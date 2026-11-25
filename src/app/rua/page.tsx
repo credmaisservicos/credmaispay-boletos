@@ -56,25 +56,6 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
 
     <FieldHomeFocus />
 
-    <section className="ob-card" aria-labelledby="rua-commission-title">
-      <div className="ob-head"><h2 id="rua-commission-title">Comissão a receber</h2><Link className="rua-link" href="/rua/comissoes">Ver extrato</Link></div>
-      <strong className="ob-big">{formatCents(Number(panel.commission.pending_cents))}</strong>
-      <div className="rua-money"><div><small>Neste mês</small><b>{formatCents(Number(panel.commission.month_cents))}</b></div><div><small>Já pago</small><b>{formatCents(Number(panel.commission.paid_cents))}</b></div></div>
-      <p className="rua-empty">Sua comissão: {percent(panel.me.rate_bps)} de cada venda feita{coordinator && panel.me.override_bps > 0 ? ` · ${percent(panel.me.override_bps)} sobre as vendas da equipe` : ""}.</p>
-    </section>
-
-    <section className="ob-card" aria-labelledby="rua-late-title">
-      <div className="ob-head"><h2 id="rua-late-title">Clientes em atraso{coordinator ? " da equipe" : ""}</h2><span className="ob-chip is-on">{panel.late.length}</span></div>
-      {panel.late.length === 0 ? <p className="rua-empty">Nenhum cliente em atraso.</p>
-        : <div className="rua-list">{panel.late.map((late, index) => <div key={`${late.customer}-${late.store}-${index}`} className="rua-row">
-          <span className="rua-main"><strong>{late.customer}</strong>
-            <small>{late.store}{coordinator ? ` · ${late.agent}` : ""} · {late.count} parcela(s) · {formatCents(Number(late.amount_cents))}</small></span>
-          <span className="rua-pill is-bad">{late.days} dia(s)</span>
-          {late.phone && <a className="rua-icon-btn" href={`tel:${late.phone}`} aria-label={`Ligar para ${late.customer}`}><Phone size={18} aria-hidden /></a>}
-        </div>)}</div>}
-      <p className="rua-empty">A cobrança oficial é feita pela CredMaisPay. Se falar com o cliente, lembre do boleto no app dele.</p>
-    </section>
-
     <section className="ob-card" aria-labelledby="rua-forms-title">
       <div className="ob-head"><h2 id="rua-forms-title">Fichas enviadas</h2><span className="ob-chip is-on">{forms.length}{moreForms ? "+" : ""}</span></div>
       {formsError && <ErrorNote retry>A lista completa está indisponível. Abaixo estão apenas as fichas que o resumo conseguiu carregar.</ErrorNote>}
@@ -89,6 +70,26 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
         })}</div>}
       {moreForms && <Link className="ob-btn" href={`/rua?fichas=${formsLimit + FORMS_STEP}#rua-forms-title`} scroll={false}>Carregar mais fichas</Link>}
     </section>
+    <section className="ob-card" aria-labelledby="rua-commission-title">
+      <div className="ob-head"><h2 id="rua-commission-title">Comissão a receber</h2><Link className="rua-link" href="/rua/comissoes">Ver ganhos</Link></div>
+      <strong className="ob-big">{formatCents(Number(panel.commission.pending_cents))}</strong>
+      <div className="rua-money"><div><small>Neste mês</small><b>{formatCents(Number(panel.commission.month_cents))}</b></div><div><small>Registrado como pago</small><b>{formatCents(Number(panel.commission.paid_cents))}</b></div></div>
+      <p className="rua-empty">Sua comissão: {percent(panel.me.rate_bps)} de cada venda feita{coordinator && panel.me.override_bps > 0 ? ` · ${percent(panel.me.override_bps)} sobre as vendas da equipe` : ""}.</p>
+    </section>
+
+    <details className="ob-card ob-fold">
+      <summary className="disclosure-button">Clientes em atraso{coordinator ? " da equipe" : ""} ({panel.late.length})</summary>
+      <div className="ob-fold-content">
+        {panel.late.length === 0 ? <p className="rua-empty">Nenhum cliente em atraso.</p>
+          : <div className="rua-list">{panel.late.map((late, index) => <div key={`${late.customer}-${late.store}-${index}`} className="rua-row">
+            <span className="rua-main"><strong>{late.customer}</strong>
+              <small>{late.store}{coordinator ? ` · ${late.agent}` : ""} · {late.count} parcela(s) · {formatCents(Number(late.amount_cents))}</small></span>
+            <span className="rua-pill is-bad">{late.days} dia(s)</span>
+            {late.phone && <a className="rua-icon-btn" href={`tel:${late.phone}`} aria-label={`Ligar para ${late.customer}`}><Phone size={18} aria-hidden /></a>}
+          </div>)}</div>}
+        <p className="rua-empty">A cobrança oficial é feita pela CredMaisPay. Se falar com o cliente, lembre do boleto no app dele.</p>
+      </div>
+    </details>
     {coordinator && <details className="ob-card ob-fold" open={Boolean(equipe)}>
       <summary className="disclosure-button"><Users size={16} className="inline" aria-hidden /> Minha equipe</summary>
       <div className="ob-fold-content">

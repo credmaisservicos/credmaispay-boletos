@@ -1,8 +1,9 @@
 import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, Store, Wallet } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, FileSignature, Headset, Package, ReceiptText, RefreshCcw, Store, Wallet } from "lucide-react";
 import { customerPaymentsAllowed, customerRpc, customerToken, openItems, paymentUpdatePendingSales, proofPendingSales, purchaseOutstandingCents, recentPayments, requireCustomerOverview } from "@/lib/customer/session";
+import { caseStatus, type CaseAftersale, type CasePage } from "@/lib/case-followup-types";
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
 import { Carne, Progress, Stars } from "../../progress";
 import { AppContractAccept } from "../../contract-accept";
@@ -23,13 +24,15 @@ import { ReloadButton } from "../../reload-button";
 import { ratePurchase } from "@/app/actions/wave2";
 import { reportUnrecognizedPurchase } from "../../atendimento/actions";
 import { paymentListHref, purchaseListQuery, requestThreadHref, supportHref } from "../../navigation.mjs";
+import { homePaymentFocus } from "../../payment-state";
 
 const PERIOD: Record<string, string> = { monthly: "ao mês", weekly: "por semana", fortnightly: "por quinzena" };
+const DELIVERY_STATES = new Set(["sent_to_lab", "ready_for_pickup", "picked_up", "delivery_scheduled", "delivered"]);
 const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 const addMonths = (day: string, months: number) => { const date = new Date(`${day}T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + months); return date.toISOString().slice(0, 10); };
 
 /** One purchase: summary, entry, installments (pay any of them), agreement and contract. */
-export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string; oferta?: string; aceito?: string; entrada?: string; q?: string | string[]; status?: string | string[] }> }) {
+export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string; oferta?: string; aceito?: string; entrada?: string; q?: string | string[]; status?: string | string[]; periodo?: string | string[] }> }) {
   const { saleId } = await params;
   const query = await searchParams;
   const { avaliacao: rated, naoreconheco: unrecognized, oferta: offerResult, aceito: accepted, entrada: entryIssue } = query;
@@ -47,13 +50,18 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const token = await customerToken();
   const contractAllowsPayments = customerPaymentsAllowed(purchase);
   // Demo mode has no token: the payoff card is hidden there.
-  const [extras, payoff, contractText] = await Promise.all([
-    customerRpc<{ store_address: string | null; store_phone: string | null; delivered_on: string | null; scheduled_on: string | null; warranty_months: number | null; product_serial: string | null; entry_paid_at: string | null; contract_accepted_at: string | null }>("customer_purchase_extras", { p_token: token!, p_sale_id: saleId }),
+  const [extras, payoff, contractText, aftersales] = await Promise.all([
+    token ? customerRpc<{ store_address: string | null; store_phone: string | null; delivered_on: string | null; scheduled_on: string | null; warranty_months: number | null; product_serial: string | null; entry_paid_at: string | null; contract_accepted_at: string | null }>("customer_purchase_extras", { p_token: token, p_sale_id: saleId }) : null,
     token && purchase.status === "active" && contractAllowsPayments ? loadSalePayoff(token, saleId) : null,
     token && purchase.contract
       ? customerRpc<{ body: string }>("customer_contract", { p_token: token, p_sale_id: saleId })
       : Promise.resolve(purchase.contract?.body ? { body: purchase.contract.body } : null),
+    token ? customerRpc<CasePage<CaseAftersale>>("case_followup_aftersales", { p_token: token, p_page: 1, p_sale_id: saleId, p_status: "all" }) : null,
   ]);
+  const delivery = aftersales?.items.filter((item) => DELIVERY_STATES.has(item.status))
+    .sort((a, b) => (b.updated_at ?? b.created_at).localeCompare(a.updated_at ?? a.created_at))[0];
+  const deliveryLabel = delivery ? caseStatus(delivery.status) : extras?.delivered_on ? "Produto entregue" : extras?.scheduled_on ? "Entrega agendada" : "Entregas, trocas e devoluções";
+  const aftersalesHref = `/cliente/pos-venda?compra=${saleId}${delivery ? `&evento=${delivery.id}#caso-${delivery.id}` : ""}`;
   const warrantyEnd = extras?.delivered_on && extras.warranty_months ? addMonths(extras.delivered_on, extras.warranty_months) : null;
   const timeline = [
     { at: localDay(purchase.created_at), text: `Compra na ${purchase.store}` },
@@ -65,8 +73,10 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid" && item.paid_at).map((item) => ({ at: localDay(item.paid_at!), text: item.is_entry ? "Entrada do acordo paga" : `Parcela ${item.number} do acordo paga` })),
     ...(purchase.agreement?.status === "completed" ? [{ at: localDay([...(purchase.agreement.installments ?? [])].map((item) => item.paid_at ?? "").sort().at(-1) || purchase.created_at), text: "Acordo concluído" }] : []),
   ].sort((a, b) => a.at.localeCompare(b.at));
-  const proofPending = proofPendingSales(overview).has(purchase.sale_id);
-  const paymentUpdatePending = paymentUpdatePendingSales(overview).has(purchase.sale_id);
+  const reviewSales = proofPendingSales(overview);
+  const updatingSales = paymentUpdatePendingSales(overview);
+  const proofPending = reviewSales.has(purchase.sale_id);
+  const paymentUpdatePending = updatingSales.has(purchase.sale_id);
   const proofRequest = overview.requests.find((item) => (item.sale_id === saleId || item.protocol === purchase.protocol) && item.kind === "comprovante" && item.status === "open");
   const paymentsPaused = proofPending || paymentUpdatePending;
   const received = recentPayments(overview).filter((item) => item.saleId === purchase.sale_id);
@@ -91,7 +101,10 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     feeBps: overview.late_fee_bps, interestBps: overview.late_interest_monthly_bps,
   };
   const pushKey = vapidPublicKey();
+  const pixEnabled = Boolean(getBankConfig());
   const payable = justAccepted && entryPending ? open.filter((item) => item.label !== "Entrada") : open;
+  const priority = homePaymentFocus(payable, reviewSales, updatingSales, pixEnabled);
+  const prioritized = priority ? [priority.item, ...payable.filter((item) => item !== priority.item)] : payable;
   const originalTotal = Number(purchase.entry_cents) + Number(purchase.total_installments_cents);
   const originalAddon = Math.max(0, originalTotal - Number(purchase.sale_amount_cents));
   const paymentList = paymentListHref({ status: open.some((item) => item.late) ? "atraso" : "aberto", purchase: saleId });
@@ -110,7 +123,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         </>}
       </div></details>;
 
-  const pendingCards = payable.map((item, index) => <PayCard key={item.key} title={item.label} subtitle={index === 0 ? "Próximo pagamento" : undefined}
+  const pendingCards = prioritized.map((item, index) => <PayCard key={item.key} title={item.label}
         due_on={item.due_on} amount_cents={item.amount_cents} state={item.late ? "late" : "open"} highlight={index === 0}
         today={overview.today} lateDays={item.late ? daysLate(item.due_on, overview.today) : undefined}
         boleto_url={item.boleto_url} digitable_line={item.digitable_line} has_boleto_charge={item.has_boleto_charge} pix={item.pix}
@@ -147,7 +160,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     {!contractAllowsPayments && openCents > 0 && <p className="capp-toast is-info" role="status">{contractPending ? "Aceite o contrato acima para liberar os pagamentos desta compra." : "O contrato desta compra ainda não está disponível para pagamento. Fale com a loja antes de pagar."}</p>}
 
     {pendingCards.length > 0 && <section id="parcelas" className="capp-finance-section" aria-labelledby="purchase-payment-title">
-      <div className="capp-section-head"><h2 id="purchase-payment-title">{paymentsPaused ? "Acompanhar pagamento" : "Próximo pagamento"}</h2></div>
+      <div className="capp-section-head"><h2 id="purchase-payment-title">{priority?.kind === "ready" ? "Próximo pagamento" : "Acompanhar pagamento"}</h2></div>
       {agreementCurrent && <p className="capp-muted">Veja os pagamentos em aberto do acordo e as parcelas originais que continuam vigentes. As parcelas substituídas estão no histórico.</p>}
       {pendingCards[0]}
     </section>}
@@ -160,8 +173,11 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     </details>}
 
     <nav className="capp-finance-links" aria-label="Ferramentas desta compra">
+      {token && purchase.contract?.status === "accepted" && contractText?.body && <a href={`/api/cliente/contrato/${saleId}`} className="capp-row"><span className="capp-row-icon"><FileSignature size={18} aria-hidden /></span><span className="capp-row-main"><strong>Baixar contrato assinado</strong><small>PDF desta compra</small></span><ChevronRight size={16} aria-hidden /></a>}
       {open.length > 0 && <Link href={paymentList} className="capp-row"><span className="capp-row-icon"><Wallet size={18} aria-hidden /></span><span className="capp-row-main"><strong>Ver pagamentos</strong><small>Filtrar por esta compra</small></span><ChevronRight size={16} aria-hidden /></Link>}
       <Link href={paidList} className="capp-row"><span className="capp-row-icon"><ReceiptText size={18} aria-hidden /></span><span className="capp-row-main"><strong>Histórico e recibos</strong><small>Pagamentos e conferências desta compra</small></span><ChevronRight size={16} aria-hidden /></Link>
+      <Link href={aftersalesHref} className="capp-row"><span className="capp-row-icon"><Package size={18} aria-hidden /></span><span className="capp-row-main"><strong>{deliveryLabel}</strong><small>Acompanhar pós-venda desta compra</small></span><ChevronRight size={16} aria-hidden /></Link>
+      <Link href={supportHref("duvida", saleId)} className="capp-row"><span className="capp-row-icon"><Headset size={18} aria-hidden /></span><span className="capp-row-main"><strong>Falar sobre esta compra</strong><small>Envie uma mensagem pelo Atendimento.</small></span><ChevronRight size={16} aria-hidden /></Link>
       {purchase.status === "active" && openCents > 0 && <Link href={`/cliente/negociar?compra=${saleId}`} className="capp-row"><span className="capp-row-icon"><RefreshCcw size={18} aria-hidden /></span><span className="capp-row-main"><strong>Renegociar</strong><small>Simular condições para este saldo</small></span><ChevronRight size={16} aria-hidden /></Link>}
     </nav>
 
@@ -178,14 +194,14 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
           {item.discount_cents > 0 && <> − <span className="sensitive-value">{money(item.discount_cents)}</span> de acréscimo</>} = <strong className="sensitive-value">{money(item.pay_cents)}</strong>
         </li>)}</ul>
       </details>
-      {getBankConfig()
+      {pixEnabled
         ? <><InstallmentPix saleId={purchase.sale_id} primary label="Gerar Pix da quitação" /><p className="capp-pay-hint">O valor vale para hoje. Quando o Pix for pago, a baixa de todas as parcelas é automática.</p></>
         : <Link className="capp-button is-secondary" href={`/cliente/atendimento?assunto=renegociacao&compra=${purchase.sale_id}`}>Pedir a quitação no Atendimento</Link>}
     </section>}
 
     {contractAllowsPayments && <AgreementOffers token={token} saleId={purchase.sale_id} result={offerResult} />}
 
-      {contractAllowsPayments && token && overdue.length >= 2 && !paymentsPaused && getBankConfig() && <details className="capp-card capp-fold scroll-mt-28" id="vencidas-juntas">
+      {contractAllowsPayments && token && overdue.length >= 2 && !paymentsPaused && pixEnabled && <details className="capp-card capp-fold scroll-mt-28" id="vencidas-juntas">
       <summary>Pagar vencidas juntas <ChevronRight size={17} aria-hidden /></summary>
       <div className="capp-fold-body">
       <p className="capp-muted">Um só Pix para as parcelas em atraso que você escolher.</p>
@@ -276,7 +292,5 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
           </form>
         </ModalAction>}
     </section>
-    <Link href={`/cliente/pos-venda?compra=${purchase.sale_id}`} className="capp-back-link action-control">Acompanhar entrega, troca ou devolução</Link>
-    <Link href={supportHref("duvida", purchase.sale_id)} className="capp-row"><span className="capp-row-icon"><Headset size={18} aria-hidden /></span><span className="capp-row-main"><strong>Falar sobre esta compra</strong><small>Envie uma mensagem pelo Atendimento.</small></span><ChevronRight size={18} aria-hidden /></Link>
   </>;
 }

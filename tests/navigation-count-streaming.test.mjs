@@ -79,7 +79,7 @@ test("atalhos móveis mantêm Solicitações como destino e indicam o módulo ab
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/solicitacoes/nova");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", role: "store_admin" }));
   const mobileNav = html.match(/<nav class="mobile-tabbar"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
-  assert.match(mobileNav, /href="\/loja\/solicitacoes" aria-current="page"[^>]*>[\s\S]*?Solicitações/);
+  assert.match(mobileNav, /href="\/loja\/solicitacoes" aria-current="page"[^>]*>[\s\S]*?Vendas/);
   assert.doesNotMatch(mobileNav, /href="\/loja\/solicitacoes\/nova"/);
 });
 
@@ -91,21 +91,30 @@ test("atalhos do financeiro e do analista levam às suas rotinas", () => {
   assert.match(mobileNav("analyst"), /href="\/operador\/fila"/);
 });
 
-test("Fichas online tem entrada própria em Atendimento e Mais representa a tela no celular", () => {
+test("Balcão e Vendas têm atalhos próprios sem perder a ficha aberta", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/fichas");
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const member = { role: "store_admin" };
-  const attendance = storeNavigation(member).find(({ label }) => label === "Atendimento");
-  for (const href of ["/loja/solicitacoes", "/loja/fichas"]) {
-    const entry = attendance.items.find((entry) => entry.href === href);
-    assert.deepEqual(entry?.tabs.map((tab) => tab.href), [href]);
-  }
+  const groups = storeNavigation(member);
+  assert.deepEqual(groups.map(({ label }) => label), ["Balcão", "Vendas", "Clientes", "Dinheiro", "Minha loja"]);
+  assert.ok(groups[0].items.some(({ href }) => href === "/loja/fichas"));
+  assert.ok(groups[1].items.some(({ href }) => href === "/loja/solicitacoes"));
+  assert.ok(groups[1].items.some(({ href }) => href === "/loja/produtos"));
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", ...member }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   const mobile = html.match(/<nav class="mobile-tabbar"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   assert.match(sidebar, /<a(?=[^>]*href="\/loja\/fichas")(?=[^>]*aria-current="page")/);
-  assert.doesNotMatch(mobile, /<a(?=[^>]*href="\/loja\/solicitacoes")(?=[^>]*aria-current="page")/);
-  assert.match(mobile, /<button[^>]*aria-current="location"[^>]*>.*?Mais<\/span>/s);
+  assert.match(mobile, /href="\/loja" aria-current="location"/);
+  assert.doesNotMatch(mobile, /<button[^>]*aria-current="location"/);
+});
+
+test("operador tem sete módulos e o menu compacto mantém o destino secundário ativo", () => {
+  const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/rua");
+  const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole: "admin" }));
+  const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  const groups = [...sidebar.matchAll(/<summary class="store-nav-group-label"><span>([^<]+)</g)].map((match) => match[1]);
+  assert.deepEqual(groups, ["Hoje", "Crédito", "Cobrança", "Financeiro", "Rede e vendas", "Resultados", "Ajustes"]);
+  assert.match(sidebar, /<details[^>]*open="">[\s\S]*?Rede e vendas[\s\S]*?href="\/operador\/rua"/);
 });
 
 test("a entrada do operador preserva os filtros e usa o destino da marca para cada papel", () => {
@@ -113,7 +122,7 @@ test("a entrada do operador preserva os filtros e usa o destino da marca para ca
   const params = { filtro: ["aberta", "em análise"], vazio: "", ignorado: undefined };
   assert.equal(operatorHomeHref("finance", params), "/operador/conciliacao?filtro=aberta&filtro=em+an%C3%A1lise&vazio=");
   assert.equal(operatorHomeHref("analyst"), "/operador/fila");
-  assert.equal(operatorHomeHref("admin"), "/operador/fila");
+  assert.equal(operatorHomeHref("admin"), "/operador/caixa");
   assert.equal(operatorHomeHref(null), "/operador/fila");
   const read = (path) => readFileSync(new URL("../src/" + path, import.meta.url), "utf8");
   assert.match(read("app/operador/page.tsx"), /await requireOperator\(\)[\s\S]*operatorHomeHref\(membership\.operator_role, await searchParams\)/);

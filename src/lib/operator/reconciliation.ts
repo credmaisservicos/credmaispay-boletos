@@ -13,7 +13,7 @@ export const ASAAS_POSTED_OUTCOMES = [
 
 export type ReconciliationKind = keyof typeof RECONCILIATION_KINDS;
 export const RECONCILIATION_KIND_KEYS = Object.keys(RECONCILIATION_KINDS) as ReconciliationKind[];
-export const isReconciliationKind = (value: unknown): value is ReconciliationKind => typeof value === "string" && value in RECONCILIATION_KINDS;
+export const isReconciliationKind = (value: unknown): value is ReconciliationKind => typeof value === "string" && Object.hasOwn(RECONCILIATION_KINDS, value);
 
 export type ReconciliationRow = {
   kind: ReconciliationKind; ref: string; happened_at: string | null; charge_id: string | null;

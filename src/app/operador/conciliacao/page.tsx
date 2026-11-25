@@ -122,9 +122,34 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const totalCents = RECONCILIATION_KIND_KEYS.reduce((sum, key) => sum + (totals.get(key)?.amount ?? 0), 0);
   const now = clock();
   const selected = requestedAlert ? rows.find((row) => alertKey(row) === requestedAlert) : null;
+  const charge = selected?.charge_id && canFinance
+    ? await client.from("bank_charge_history").select("amount_cents").eq("charge_id", selected.charge_id).maybeSingle()
+    : null;
   const urgent = selected ?? rows.find((row) => CUSTOMER_MONEY.includes(row.kind)) ?? rows[0];
   const others = rows.filter((row) => row !== urgent);
   const lanes = COLUMNS.map((column) => ({ ...column, items: others.filter((row) => reconciliationAge(row.happened_at, now) === column.key) }));
+
+  const comparison = selected && <div className="cc-comparison" role="group" aria-label="Comparação entre sistema e Asaas">
+    <section>
+      <h3>CredMaisPay</h3>
+      <dl>
+        {selected.kind !== "payout_event" && <div><dt>Referência interna</dt><dd><code>{selected.ref}</code></dd></div>}
+        {selected.kind === "payout_stuck" ? <div><dt>Valor da antecipação</dt><dd>{selected.amount_cents === null ? "Não informado" : formatCents(selected.amount_cents)}</dd></div>
+          : selected.kind === "payout_event" ? <div><dt>Vínculo interno</dt><dd>Antecipação não localizada</dd></div>
+          : <div><dt>Valor na emissão</dt><dd>{charge?.data ? formatCents(Number(charge.data.amount_cents)) : charge?.error ? "Consulta indisponível" : canFinance ? "Emissão não localizada" : "Consulte com a equipe financeira"}</dd></div>}
+      </dl>
+    </section>
+    <section>
+      <h3>Asaas</h3>
+      <dl>
+        <div><dt>Referência no provedor</dt><dd>{selected.kind === "payout_event" ? <code>{selected.ref}</code> : selected.charge_id ? <code>{selected.charge_id}</code> : "Não informada na ocorrência"}</dd></div>
+        {selected.kind === "payout_stuck" ? <div><dt>Confirmação</dt><dd>Aguardando retorno</dd></div>
+          : selected.kind === "payout_event" ? <div><dt>Retorno informado</dt><dd>{outcomeLabel(selected.outcome)}</dd></div>
+          : <div><dt>Valor recebido no evento</dt><dd>{selected.amount_cents === null ? "Não confirmado pelo evento" : formatCents(selected.amount_cents)}</dd></div>}
+      </dl>
+      {canFinance && selected.charge_id && canTrace(selected.charge_id) && <Link className="table-link" href={`/operador/movimentacoes?${new URLSearchParams({ tipo: selected.outcome?.startsWith("asaas:PAYMENT_") ? "revisoes" : "recebimentos", referencia: selected.charge_id, escopo: "referencia" })}`}>Ver movimentações desta cobrança</Link>}
+    </section>
+  </div>;
 
   // One item of the inbox: what it is, where it came from, how much, and the actions.
   const card = (row: ReconciliationRow) => <>
@@ -135,6 +160,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     <small>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store_name ?? "Loja"}</Link> : "Loja não identificada"} · <code className="recon-ref">{row.charge_id ?? row.ref}</code></small>
     <small>{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : row.outcome === "amount_below_charge" ? "Valor abaixo da cobrança emitida" : outcomeLabel(row.outcome)}{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" ? " · origem sem identificador de cobrança" : ""}</small>
     <small>Equipe indicada · Financeiro</small>
+    {row === selected && comparison}
     <div className="cc-acts">{row === selected ? <Link className="ob-btn" href={`${pageHref(page)}#cc-inbox-title`}>Voltar ao recorte</Link> : <Link className="ob-btn" href={alertHref(row)} prefetch={false} aria-label={`${canFinance ? "Abrir conferência" : "Ver ocorrência"} de ${row.ref}`}>{canFinance ? "Abrir conferência" : "Ver ocorrência"}</Link>}
       {row.kind === "payout_stuck" && canFinance
       ? <ModalAction label="Solicitar nova conferência" title="Conferir transferência" subtitle={row.store_name ?? "Loja não identificada"} triggerClassName="ob-btn"><form action={retryStorePayout} className="decision-form"><input type="hidden" name="payout_id" value={row.ref} /><input type="hidden" name="return_to" value="conciliacao" /><p>Compare o extrato do Asaas com a referência <code>{row.charge_id ?? row.ref}</code> antes de recolocar a ocorrência na fila.</p><label className="cancel-confirm"><input type="checkbox" required /> Conferi a transferência no extrato</label><PendingSubmit className="button-primary" pendingLabel="Atualizando a fila…">Solicitar conferência</PendingSubmit></form></ModalAction>

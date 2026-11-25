@@ -1,26 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { usePathname } from "next/navigation";
 
-// UI preference only (no account or customer data): the tour was seen in this browser.
-const SEEN_KEY = "cmp-store-tour-seen";
 const START_EVENT = "cmp-store-tour-start";
 
 type Step = { title: string; text: string; targets: string[]; sell?: boolean };
 
 const STEPS: Step[] = [
-  { title: "Boas-vindas ao painel da loja", text: "Em um minuto mostramos onde ficam as tarefas do dia a dia. Você pode pular agora e refazer o tour depois em Ajuda.", targets: [] },
-  { title: "Encontre as tarefas da loja", text: "Início, Solicitações e Clientes são os atalhos principais. No celular, toque em Mais para abrir as outras áreas.", targets: ['.sidebar-nav a[href="/loja/solicitacoes"]', ".mobile-tabbar"] },
+  { title: "Conheça o painel da loja", text: "Veja onde ficam as tarefas do dia a dia. Você pode fechar o tour e voltar pela Ajuda quando precisar.", targets: [] },
+  { title: "Encontre as tarefas da loja", text: "Balcão, Vendas e Clientes são os atalhos principais. No celular, toque em Mais para abrir as outras áreas.", targets: ['.sidebar-nav a[href="/loja/solicitacoes"]', ".mobile-tabbar"] },
   { title: "Nova solicitação", text: "Comece em Início ou Solicitações. Preencha os dados do cliente, anexe os documentos e envie para análise.", targets: ['.store-home .ob-acts a[href="/loja/solicitacoes/nova"]', ".store-topbar-cta", ".sidebar-cta"], sell: true },
-  { title: "Simular parcelas", text: "Mostre as parcelas ao cliente antes de preencher a ficha. No celular, abra Mais e procure Simular parcelas em Atendimento.", targets: ['.sidebar-nav a[href="/loja/simulador"]'] },
+  { title: "Simular parcelas", text: "Mostre as parcelas ao cliente antes de preencher a ficha. Abra o menu e procure Simular parcelas no Balcão.", targets: ['.sidebar-nav a[href="/loja/simulador"]'] },
   { title: "Ajuda desta tela", text: "Em qualquer tela, o botão Ajuda abre o guia daquela tela no tutorial.", targets: [".store-help-fab"] },
   { title: "Guia de uso", text: "Em Minha loja, abra Ajuda e suporte para encontrar o Guia de uso. Você também pode reiniciar este tour na Ajuda.", targets: ['.sidebar-nav a[href="/loja/tutorial"]', ".sidebar-nav .store-nav-group:last-of-type > summary"] },
 ];
 
-/** Asks the shell's tour to start (used by "Fazer o tour de novo" on /loja/ajuda). */
+/** Opens the optional tour from the help page. */
 export function RestartTourButton({ className = "ob-btn" }: { className?: string }) {
-  return <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(START_EVENT))}>Fazer o tour de novo</button>;
+  return <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(START_EVENT))}>Fazer tour do painel</button>;
 }
 
 /** The first element that is on screen and reachable (closed mobile drawers are inert or off screen). */
@@ -35,11 +32,9 @@ function findTarget(selectors: string[]) {
 }
 
 /**
- * Guided tour on the store's first visit to the home page: a modal dialog (focus kept inside, Escape skips)
- * with a ring around each highlighted control. Shown once per browser; restartable from the help page.
+ * Guided tour from Help, with focus kept in a dialog and a ring around the highlighted control.
  */
 export function StoreTour({ canSell }: { canSell: boolean }) {
-  const pathname = usePathname();
   const steps = STEPS.filter((step) => !step.sell || canSell);
   const [index, setIndex] = useState<number | null>(null);
   const [box, setBox] = useState<DOMRect | null>(null);
@@ -50,12 +45,8 @@ export function StoreTour({ canSell }: { canSell: boolean }) {
   useEffect(() => {
     const start = () => { returnFocus.current = document.activeElement as HTMLElement | null; setIndex(0); };
     window.addEventListener(START_EVENT, start);
-    let seen = true;
-    try { seen = localStorage.getItem(SEEN_KEY) === "1"; } catch { /* storage blocked: never auto-start */ }
-    // Waits for the page to settle so the highlighted controls are in place.
-    const timer = !seen && pathname === "/loja" ? window.setTimeout(start, 600) : undefined;
-    return () => { window.removeEventListener(START_EVENT, start); window.clearTimeout(timer); };
-  }, [pathname]);
+    return () => window.removeEventListener(START_EVENT, start);
+  }, []);
 
   const step = index === null ? null : steps[Math.min(index, steps.length - 1)];
   useEffect(() => {
@@ -72,7 +63,6 @@ export function StoreTour({ canSell }: { canSell: boolean }) {
 
   if (!step || index === null) return null;
   const finish = () => {
-    try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* the tour just shows again next time */ }
     if (dialog.current?.open) dialog.current.close();
     setIndex(null);
     setBox(null);

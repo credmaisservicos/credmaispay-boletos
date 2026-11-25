@@ -15,6 +15,12 @@
 .cc-lanes .ob-col { min-height: 120px; }
 .cc-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cc-item { display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: var(--surface); }
+.cc-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 8px; }
+.cc-comparison section { display: grid; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.cc-comparison h3, .cc-comparison dl, .cc-comparison dd { margin: 0; }
+.cc-comparison dl { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.cc-comparison dt { font-size: 12px; color: var(--muted); }
+.cc-comparison dd { font-weight: 700; font-variant-numeric: tabular-nums; }
 .cc-empty { display: grid; justify-items: center; gap: 10px; padding: 32px 16px; text-align: center; color: var(--muted); font-size: 13px; }
 .cc-empty strong { color: var(--ink); font-size: 16px; }
 .cc-empty span { max-width: 480px; }

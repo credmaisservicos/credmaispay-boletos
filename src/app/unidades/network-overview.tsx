@@ -26,7 +26,7 @@ type Item = {
 };
 type Result = { items: Item[]; totals: Total[]; total_count: number; page: number };
 type Category = { label: string; date: string; statuses: Record<string, string> };
-type Scope = "unidades" | "resumo" | Section;
+type Scope = "unidades" | "resumo" | "equipe" | Section;
 
 export function NetworkNavigation({ current, filters }: { current?: Scope; filters?: Filters }) {
   const period = filters ? { ...filters, category: undefined, status: undefined, page: undefined } : undefined;
@@ -35,7 +35,7 @@ export function NetworkNavigation({ current, filters }: { current?: Scope; filte
     <Link className="unit-period" aria-current={current === "resumo" ? "true" : undefined} href={filters ? summaryHref(filters) : "/unidades/resumo"}>Resumo da rede</Link>
     <Link className="unit-period" aria-current={current === "solicitacoes" ? "true" : undefined} href={period ? networkHref("solicitacoes", period) : "/unidades/solicitacoes"}>Solicitações e vendas</Link>
     <Link className="unit-period" aria-current={current === "financeiro" ? "true" : undefined} href={period ? networkHref("financeiro", period) : "/unidades/financeiro"}>Financeiro</Link>
-    <Link className="unit-period" href="/unidades/equipe">Equipe e acessos</Link>
+    <Link className="unit-period" aria-current={current === "equipe" ? "true" : undefined} href="/unidades/equipe">Equipe e acessos</Link>
   </nav>;
 }
 

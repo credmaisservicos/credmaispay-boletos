@@ -60,6 +60,8 @@ const professional: AttributeField = { key: "profissional", label: "Profissional
 const cm = (key: string, label: string): AttributeField => ({ key, label, type: "number", suffix: "cm", min: 0, max: 10000 });
 const colorAxis: VariantAxis = { key: "cor", label: "Cor", options: COLORS };
 
+export const TIRE_APPLICATIONS = ["Passeio", "Utilitários", "Caminhões e ônibus", "Motocicletas", "Agrícola", "Industrial"];
+
 export const NICHES: Record<NicheKey, Niche> = {
   otica: {
     label: "Ótica", kind: "product", unit: "un",
@@ -274,6 +276,9 @@ export const NICHES: Record<NicheKey, Niche> = {
     fields: [
       { key: "medida_pneu", label: "Medida do pneu (ex.: 205/55 R16)", type: "text" },
       { key: "aro", label: "Aro", type: "text" },
+      { key: "aplicacao", label: "Aplicação do pneu", type: "select", options: TIRE_APPLICATIONS },
+      { key: "indice_carga_velocidade", label: "Índice de carga e velocidade (ex.: 91V)", type: "text" },
+      { key: "compatibilidade", label: "Compatibilidade de veículo ou frota", type: "text" },
       warranty,
     ],
     variantAxes: [],
@@ -379,6 +384,27 @@ export const NICHES: Record<NicheKey, Niche> = {
 export const isNicheKey = (value: unknown): value is NicheKey => typeof value === "string" && (NICHE_KEYS as readonly string[]).includes(value);
 
 export type AttributeValues = Record<string, string | number | string[]>;
+
+function readTireAttributes(raw: unknown) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const data = raw as Record<string, unknown>;
+  const text = (key: string) => typeof data[key] === "string" ? data[key].trim() : undefined;
+  return { measure: text("medida_pneu"), application: text("aplicacao"), loadIndex: text("indice_carga_velocidade") };
+}
+
+export function tireCatalogFacts(raw: unknown) {
+  const { measure, application, loadIndex } = readTireAttributes(raw);
+  return [measure, application, loadIndex].filter((value): value is string => Boolean(value));
+}
+
+/** Match familiar spelling differences such as 205/55 R16 and 20555R16. */
+export function matchesTireCatalog(raw: unknown, measure: string, application: string) {
+  const attrs = readTireAttributes(raw);
+  const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const size = compact(measure);
+  return (!measure || Boolean(size && attrs.measure && compact(attrs.measure).includes(size)))
+    && (!application || attrs.application === application);
+}
 
 /**
  * Keeps only the fields of the niche with an allowed value (select options, numbers in range,

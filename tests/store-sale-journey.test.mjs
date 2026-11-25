@@ -8,20 +8,25 @@ const detailHref = "/loja/solicitacoes/id?voltar=filtro%3Dacao";
 const saleHref = "/loja/solicitacoes/id/venda?voltar=filtro%3Dacao";
 const input = {
   detailHref, saleHref, approved: false, sale: activeSale, contractStatus: "accepted",
-  contractUnavailable: false, canSell: true, canComplete: true, delivery: null, deliveryUnavailable: false,
+  contractUnavailable: false, canAccept: true, canComplete: true, canEditDelivery: true, delivery: null, deliveryUnavailable: false,
 };
 
 test("a loja entra pela confirmação da venda somente enquanto a aprovação é válida", () => {
   assert.equal(storeSaleStep({ ...input, sale: null, approved: false }), null);
   assert.equal(storeSaleStep({ ...input, sale: null, approved: true })?.action?.href, `${saleHref}#confirmar-venda`);
   assert.equal(storeSaleStep({ ...input, sale: null, approved: true, canComplete: false })?.action, undefined);
+  assert.equal(storeSaleStep({ ...input, sale: null, approved: true, approvalUntil: "2026-11-27" })?.deadline, "2026-11-27");
 });
 
 test("o contrato pendente aponta para o link e o aceite, mesmo se houver entrada", () => {
   const sale = { ...activeSale, entry_cents: 10000, entry_status: "pending" };
   assert.deepEqual(storeSaleStep({ ...input, sale, contractStatus: "pending" })?.action, { label: "Enviar link de aceite", href: `${saleHref}#contrato` });
-  assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending", canSell: false })?.action, undefined);
+  assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending", canAccept: false })?.action, undefined);
+  assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending", canComplete: false })?.action?.label, "Enviar link de aceite");
   assert.equal(storeSaleStep({ ...input, sale, contractUnavailable: true })?.title, "Status do contrato indisponível");
+  const restricted = storeSaleStep({ ...input, sale, contractStatus: "pending", contractRestricted: true });
+  assert.equal(restricted?.title, "Contrato com acesso restrito");
+  assert.equal(restricted?.action, undefined);
 });
 
 test("entrada recebida na loja vai para repasse e venda cancelada não oferece ação", () => {
@@ -34,6 +39,8 @@ test("entrada recebida na loja vai para repasse e venda cancelada não oferece a
 
 test("entrega agendada e registrada levam ao destino correspondente", () => {
   assert.equal(storeSaleStep({ ...input, delivery: { scheduled_on: "2026-11-24", delivered_on: null } })?.action?.href, `${detailHref}#entrega`);
+  assert.equal(storeSaleStep({ ...input, delivery: { scheduled_on: "2026-11-24", delivered_on: null } })?.deadline, "2026-11-24");
+  assert.equal(storeSaleStep({ ...input, canEditDelivery: false })?.action, undefined);
   assert.equal(storeSaleStep({ ...input, delivery: { scheduled_on: null, delivered_on: "2026-11-23" } })?.action?.href, `${saleHref}#carne`);
 });
 

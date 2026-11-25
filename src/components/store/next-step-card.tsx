@@ -1,11 +1,12 @@
 import { CheckCircle2, Circle } from "lucide-react";
 import Link from "next/link";
 import type { StoreSaleStep } from "@/lib/workflow/store-sale";
+import { formatDay } from "@/lib/ui/labels";
 
 export function SaleNextAction({ step }: { step: StoreSaleStep }) {
   return <section className="detail-card next-step-card" aria-label="Situação da venda">
     <h2>{step.title}</h2>
-    <p><strong>Quem precisa agir:</strong> {step.owner}</p>
+    <p><strong>Quem precisa agir:</strong> {step.owner}{step.deadline && <> · <strong>Prazo:</strong> <time dateTime={step.deadline}>{formatDay(step.deadline)}</time></>}</p>
     <p>{step.description}</p>
     {step.action && <Link className="button-primary" href={step.action.href}>{step.action.label}</Link>}
   </section>;

@@ -104,7 +104,10 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       {data.sale_status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos abaixo.</p>}
       {paymentReviewPending && <p className="status-explainer" role="status">Comprovante em verificação. Os pagamentos estão pausados até a loja concluir a conferência.</p>}
       {paymentUpdatePending && <p className="status-explainer" role="status">Estamos atualizando suas cobranças. Aguarde alguns minutos antes de tentar pagar novamente.</p>}
-      {contractPending && <p className="status-explainer"><a href="#contrato" className="table-link action-control">Ler o contrato e confirmar o aceite</a>. Depois você poderá acompanhar os pagamentos aqui.</p>}
+      {contractPending && <>
+        <p className="status-explainer">Confira os dados da compra e revise o contrato. Após confirmar o aceite, acompanhe as parcelas e a entrada, se houver, por este link.</p>
+        <div className="inline-actions"><a href="#contrato" className="button-primary">Revisar e aceitar contrato</a></div>
+      </>}
       {!canPay && data.sale_status === "active" && !contractPending && <p className="status-explainer" role="status">Aguarde a confirmação do contrato para liberar os pagamentos desta compra.</p>}
       {canPay && !paymentsPaused && !justAccepted && <div className="inline-actions">
         {entryPending ? <a className="button-primary" href="#entrada">{data.entry_pix && !expiredPix ? "Ver pagamento da entrada" : "Ver situação da entrada"}</a>
@@ -129,10 +132,10 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       <ErrorNote retry>Não foi possível carregar o contrato agora.</ErrorNote>
     </section>}
 
-    {contract && contract.status !== "cancelled" && <section className="portal-card" id="contrato">
-      <h2>Termo de aceite da compra</h2>
+    {contract && contract.status !== "cancelled" && <section className="portal-card" id="contrato" tabIndex={-1}>
+      <h2>{contract.status === "accepted" ? "Contrato assinado" : "Termo de aceite da compra"}</h2>
       {contract.status === "accepted"
-        ? contract.accepted_at && <p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at))}.</p>
+        ? contract.accepted_at && <p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at))}{Number.isInteger(contract.version) && ` · Versão ${contract.version}`}.</p>
         : <p>Confira os valores, leia o termo completo e confirme seu aceite. Este documento formaliza a compra e o crédito.</p>}
       {contract.status === "pending" && <ContractBrief facts={{
         saleCents: data.sale_amount_cents, entryCents: data.entry_cents, count: data.installment_count, totalInstallmentsCents: data.installments.reduce((sum, item) => sum + item.amount_cents, 0),

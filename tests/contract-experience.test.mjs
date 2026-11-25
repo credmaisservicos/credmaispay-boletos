@@ -33,13 +33,13 @@ const facts = { saleCents: 1500, entryCents: 500, count: 2, totalInstallmentsCen
 function brief() {
   return load("../src/app/cliente/(app)/contract-flow.tsx", { "@/components/copy-button": {}, "@/components/billing/pix-qr": {}, "./pix-poll": {}, "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "./format": { money: n => `R$ ${(n / 100).toFixed(2)}`, dayLong: String } });
 }
-function saleLinksPanel(initialUrl, hasActiveLink, { hasPhone = true, hasEmail = false } = {}) {
+function saleLinksPanel(initialUrl, hasActiveLink, { hasPhone = true, hasEmail = false, phoneHint, emailHint } = {}) {
   return load("../src/components/store/sale-links-panel.tsx", {
     react: { useActionState: (_, initial) => [initial, () => {}, false], useRef: () => ({ current: null }) },
     "@/app/actions/ux-wave": { shareSaleLinks() {} },
     "@/components/copy-button": { CopyButton() {} },
     "@/components/billing/pix-qr": { PixQr() {} },
-  }).SaleLinksPanel({ saleId: "a0000000-0000-4000-8000-000000000001", hasPhone, hasEmail, initialUrl, hasActiveLink });
+  }).SaleLinksPanel({ saleId: "a0000000-0000-4000-8000-000000000001", hasPhone, hasEmail, phoneHint, emailHint, initialUrl, hasActiveLink });
 }
 test("contract summary does not prescribe Pix or today for an entry whose method is not known", () => {
   const body = text(brief().ContractBrief({ facts }));
@@ -66,6 +66,15 @@ test("sale link panel lets an email-only customer receive the contract link", ()
   const both = saleLinksPanel(undefined, false, { hasPhone: true, hasEmail: true });
   assert.deepEqual(nodes(both, n => n.type === "button" && n.props.name === "send").map(n => n.props.value), ["whatsapp", "email"]);
 });
+test("sale link panel shows the masked destinations and can replace its newly generated QR", () => {
+  const panel = saleLinksPanel("https://example.test/c/current", false, {
+    hasEmail: true, phoneHint: "(11) *****-2222", emailHint: "l***@example.test",
+  });
+  const body = text(panel);
+  assert.ok(body.includes("(11) *****-2222"));
+  assert.ok(body.includes("l***@example.test"));
+  assert.ok(body.includes("Substituir link e gerar QR"));
+});
 test("QR and channel selection reuse the active token and require confirmation before replacing it", async t => {
   const previousHost = process.env.STORE_HOST;
   process.env.STORE_HOST = "crediario.example";
@@ -79,6 +88,8 @@ test("QR and channel selection reuse the active token and require confirmation b
   const newToken = "B".repeat(43);
   let cookieToken = savedToken;
   let created = 0;
+  let canAccept = true;
+  let blocked = false;
   const recorded = [];
   const sent = [];
   let sale = { application_id: applicationId };
@@ -90,6 +101,7 @@ test("QR and channel selection reuse the active token and require confirmation b
       };
     },
     async rpc(name, args) {
+      if (name === "store_billing_block") return { data: blocked, error: null };
       if (name === "create_portal_link") { created++; return { data: newToken, error: null }; }
       if (name === "record_sale_links_sent") recorded.push(args.p_channels);
       return { data: null, error: null };
@@ -104,7 +116,7 @@ test("QR and channel selection reuse the active token and require confirmation b
     "@/lib/billing/portal-link": { portalLinkCookieName: () => "portal", portalLinkTokenHash: token => token === savedToken ? "active-hash" : null, async rememberPortalLink() {} },
     "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, store_id: "store", role: "store_admin" } }) },
     "@/lib/operator/permissions": { operatorCan: () => false },
-    "@/lib/store/permissions": { storeCan: () => true },
+    "@/lib/store/permissions": { storeCan: (_, capability) => capability === "propostas_aceite" ? canAccept : capability === "propostas_complementar" && !canAccept },
     "@/lib/ai/document-precheck": { runDocumentPrecheck: async () => "not_allowed" },
     "@/lib/bank/entry-charge": { ENTRY_METHODS: [], issueEntryCharge: async () => "failed" },
     "@/lib/bank/pix-automatic": { startEntryAuthorization: async () => "failed" },
@@ -112,6 +124,13 @@ test("QR and channel selection reuse the active token and require confirmation b
     "@/lib/ui/money": { parseMoneyCents: () => 0 },
   });
   const form = (replace, send = "qr") => ({ get: key => ({ sale_id: saleId, send, replace: replace ? "yes" : null })[key] ?? null });
+
+  canAccept = false;
+  assert.match((await shareSaleLinks({}, form(false))).message, /aceite/);
+  canAccept = true;
+  blocked = true;
+  assert.match((await shareSaleLinks({}, form(false))).message, /mensalidade|bloqueado/);
+  blocked = false;
 
   const current = await shareSaleLinks({}, form(false));
   assert.ok(current.url.endsWith(`/c/${savedToken}`));

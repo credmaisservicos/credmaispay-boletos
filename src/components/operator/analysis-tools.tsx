@@ -11,15 +11,24 @@ export const CHECKLIST_ITEMS = [
   { key: "historico", label: "Histórico do CPF nas lojas verificado" },
 ] as const;
 
+export const COMPANY_CHECKLIST_ITEMS = [
+  { key: "empresa", label: "Razão social, CNPJ e endereço da compradora conferidos" },
+  { key: "identidade_representante", label: "Documento de identidade do representante conferido" },
+  { key: "representacao", label: "Documento que autoriza o representante a assinar pela empresa conferido" },
+  { key: "extratos_empresa", label: "Extratos em nome da empresa e meses de referência conferidos" },
+  { key: "contato_representante", label: "Telefone e e-mail cadastrados para o representante conferidos" },
+] as const;
+
 /** Manual analysis checklist: items the analyst checked, saved with the application. */
-export function ChecklistCard({ applicationId, checked, updatedAt, canEdit }: { applicationId: string; checked: string[]; updatedAt: string | null; canEdit: boolean }) {
-  const done = CHECKLIST_ITEMS.filter((item) => checked.includes(item.key)).length;
+export function ChecklistCard({ applicationId, checked, updatedAt, canEdit, company = false }: { applicationId: string; checked: string[]; updatedAt: string | null; canEdit: boolean; company?: boolean }) {
+  const items = company ? COMPANY_CHECKLIST_ITEMS : CHECKLIST_ITEMS;
+  const done = items.filter((item) => checked.includes(item.key)).length;
   return <section className="detail-card" id="checklist">
     <h2><ClipboardCheck size={15} className="mr-1 inline" />Checklist da análise</h2>
-    <p>{done} de {CHECKLIST_ITEMS.length} conferidos{updatedAt ? ` · salvo em ${formatDateTime(updatedAt)}` : ""}. Apoio à decisão; não aprova nem recusa sozinho.</p>
+    <p>{done} de {items.length} conferidos{updatedAt ? ` · salvo em ${formatDateTime(updatedAt)}` : ""}. O checklist apoia a decisão do analista.</p>
     <form action={saveChecklist} className="decision-form">
       <input type="hidden" name="application_id" value={applicationId} />
-      <div className="checklist-grid">{CHECKLIST_ITEMS.map((item) => <label key={item.key} className="checklist-item">
+      <div className="checklist-grid">{items.map((item) => <label key={item.key} className="checklist-item">
         <input type="checkbox" name="items" value={item.key} defaultChecked={checked.includes(item.key)} disabled={!canEdit} /> {item.label}
       </label>)}</div>
       {canEdit && <div><button className="button-secondary" type="submit">Salvar checklist</button></div>}

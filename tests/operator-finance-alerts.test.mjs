@@ -108,3 +108,35 @@ test("reconciliation CSV walks every page and keeps a known zero amount", async 
   assert.equal(calls.length, 1);
   assert.equal(csvRows, undefined);
 });
+
+test("finance compares the recorded charge with the reported payment only on the selected occurrence", async () => {
+  const row = { ...makeAlert("payment_problem", "event-payment-42", "amount_below_charge", 0), charge_id: "asaas:production:pay_example" };
+  const lookedUp = [];
+  const client = {
+    rpc: async (name) => ({ data: name === "operator_reconciliation_page" ? { count: 1, page: 1, items: [row] } : [], error: null }),
+    from(table) {
+      assert.equal(table, "bank_charge_history");
+      const query = {
+        select: () => query,
+        eq: (column, value) => { lookedUp.push([column, value]); return query; },
+        maybeSingle: async () => ({ data: { amount_cents: 13000 }, error: null }),
+      };
+      return query;
+    },
+  };
+  const page = load("../src/app/operador/conciliacao/page.tsx", {
+    "@/lib/operator/context": { requireOperator: async () => ({ client, membership: { operator_role: "finance" } }) },
+    "@/lib/operator/permissions": { operatorCan: () => true },
+    "@/lib/ui/labels": { formatCents: value => `BRL ${value}`, formatDateTime: String },
+    "@/lib/operator/reconciliation": reconciliation,
+    "@/lib/operator/finance-view": { reconciliationAge: () => "recente" },
+  }).default;
+  await page({ searchParams: Promise.resolve({}) });
+  assert.deepEqual(lookedUp, []);
+  const opened = await page({ searchParams: Promise.resolve({ alerta: "payment_problem:event-payment-42" }) });
+  assert.deepEqual(lookedUp, [["charge_id", row.charge_id]]);
+  const comparison = nodes(opened, node => node.props["aria-label"] === "Comparação entre sistema e Asaas")[0];
+  assert.ok(comparison);
+  assert.match(text(comparison), /Valor na emissão\s+BRL 13000/);
+  assert.match(text(comparison), /Valor recebido no evento\s+BRL 0/);
+});

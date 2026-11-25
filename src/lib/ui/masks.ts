@@ -35,3 +35,8 @@ export function hidePhone(value: string) {
   const d = digits(value, 11);
   return d.length >= 10 ? `(${d.slice(0, 2)}) *****-${d.slice(-4)}` : value ? "****" : "";
 }
+
+export function hideEmail(value: string) {
+  const parts = /^([^\s@])[^\s@]*@([^\s@]+)$/.exec(value.trim());
+  return parts ? `${parts[1]}***@${parts[2]}` : "";
+}

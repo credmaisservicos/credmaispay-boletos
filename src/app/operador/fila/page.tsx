@@ -34,11 +34,11 @@ type QueuePage = {items:(ApplicationListRow & {customer_name:string;store_name:s
 /** Sort choices. The default keeps the queue order: customer waiting in the store first, then the oldest. */
 const ORDER: Record<string, string> = { espera: "Mais antigas primeiro", maior: "Maior valor", menor: "Menor valor", recentes: "Mais recentes" };
 const FILTERS = [
-  { key: "todos", label: "Todos abertos", test: () => true },
-  { key: "na-loja", label: "Cliente na loja", test: (row: { status: string; customer_waiting: boolean }) => row.customer_waiting && row.status === "submitted" },
-  { key: "aguardando", label: "Aguardando análise", test: (row: { status: string }) => row.status === "submitted" },
-  { key: "em-analise", label: "Em análise", test: (row: { status: string }) => row.status === "in_review" },
-  { key: "informacao", label: "Aguardando a loja", test: (row: { status: string }) => row.status === "needs_information" },
+  { key: "todos", label: "Todos abertos" },
+  { key: "na-loja", label: "Cliente na loja" },
+  { key: "aguardando", label: "Aguardando análise" },
+  { key: "em-analise", label: "Em análise" },
+  { key: "informacao", label: "Aguardando a loja" },
 ];
 // The AI opinion at a glance (a suggestion only; the decision stays with the analyst).
 const AI_TAG: Record<string, string> = { approve: "IA sugere aprovar", reject: "IA sugere recusar", request_info: "IA sugere pedir informação" };
@@ -56,7 +56,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const storeFilter=params.loja&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.loja)?params.loja:"";
   const {term:rawQuery,ref}=searchTerm(params);
   const filter=FILTERS.find(item=>item.key===params.filtro)??FILTERS[0];
-  const order=params.ordem&&ORDER[params.ordem]?params.ordem:"espera";
+  const order=params.ordem&&Object.hasOwn(ORDER,params.ordem)?params.ordem:"espera";
   const requestedPage=Number(params.pagina??"1");
   const dayStart = `${todayInBrazil()}T00:00:00-03:00`;
   const [queueResult,{data:settings},{data:storeList},{data:savedFilters,error:savedFiltersError},{data:stats},{data:autoRow},{data:team},{data:decidedToday},{data:waitingApps}]=await Promise.all([
@@ -70,7 +70,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     client.from("application_decisions").select("application_id,operator_id,action,created_at").gte("created_at",dayStart).limit(1000),
     client.from("applications").select("id,protocol,customer_id,store_id").eq("status","needs_information").order("submitted_at",{ascending:true}).limit(8),
   ]);
-  const result=queueResult.data as QueuePage|null,error=queueResult.error;
+  const result=queueResult.error?null:queueResult.data as QueuePage|null;
   const pageRows=result?.items??[],page=result?.page??1;
   const counts=result?.counts??{},openCounts=result?.open_counts??{};
   const autoAssign=Boolean((autoRow as {auto_assign_enabled?:boolean}|null)?.auto_assign_enabled);
@@ -81,15 +81,15 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   // Second round: details of the rows on screen and of the "waiting for the store" lane.
   const lane=(waitingApps??[]) as {id:string;protocol:string;customer_id:string;store_id:string}[];
   const pageIds=pageRows.map(row=>row.id);
-  const [{data:customerRows},{data:priorityRows},{data:viewerRows},{data:requestRows},{data:firstSeen}]=await Promise.all([
+  const [{data:customerRows},{data:applicationContexts},{data:viewerRows},{data:requestRows},{data:firstSeen}]=await Promise.all([
     selectByIds<{id:string;full_name:string;cpf:string}>(client,"customers","id, full_name, cpf",[...pageRows.map(row=>row.customer_id),...lane.map(row=>row.customer_id)]),
-    selectByIds<{id:string;operator_priority:boolean}>(raw,"applications","id, operator_priority",pageIds),
+    selectByIds<{ id: string; operator_priority: boolean; field_agent_id: string | null; buyer_company: { legal_name: string } | null }>(raw,"applications","id, operator_priority, field_agent_id, buyer_company",pageIds),
     pageIds.length?raw.from("application_viewers").select("application_id,user_id,seen_at").in("application_id",pageIds).neq("user_id",user.id).gte("seen_at",new Date(clock()-VIEWER_WINDOW_MS).toISOString()).limit(200):Promise.resolve({data:[]}),
     selectByIds<{application_id:string;reason:string|null;created_at:string}>(client,"application_decisions","application_id, reason, created_at",lane.map(row=>row.id),"application_id",{action:"needs_information"}),
     selectByIds<{id:string;submitted_at:string|null}>(client,"applications","id, submitted_at",(decidedToday??[]).map(row=>row.application_id)),
   ]);
   const customerOf=new Map(customerRows.map(row=>[row.id,row]));
-  const priorityOf=new Map(priorityRows.map(row=>[row.id,row.operator_priority]));
+  const contextOf=new Map(applicationContexts.map(row=>[row.id,row]));
   const viewerOf=new Map<string,string>();
   for (const view of (viewerRows ?? []) as {application_id:string;user_id:string}[]) if (!viewerOf.has(view.application_id)) viewerOf.set(view.application_id, operatorName.get(view.user_id) ?? "Alguém da equipe");
   const requestOf=new Map<string,{reason:string|null;created_at:string}>();
@@ -136,11 +136,11 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const teamToday = new Set((decidedToday ?? []).map(row => row.application_id)).size;
   const mineToday = new Set(mine.map(row => row.application_id)).size;
 
-  const rows = [...pageRows].sort((a, b) => Number(priorityOf.get(b.id) ?? false) - Number(priorityOf.get(a.id) ?? false));
+  const rows = order === "espera" ? [...pageRows].sort((a, b) => Number(contextOf.get(b.id)?.operator_priority ?? false) - Number(contextOf.get(a.id)?.operator_priority ?? false)) : pageRows;
   const detailHref = (id: string) => `/operador/solicitacoes/${id}?queue_return=${encodeURIComponent(queueReturn)}`;
   const sequenceHref = (id: string) => `/operador/analise?id=${id}&queue_return=${encodeURIComponent(queueReturn)}`;
   const returnField = <input type="hidden" name="return_to" value={queueReturn} />;
-  const checkedAt = result && !error ? new Date(clock()).toISOString() : null;
+  const checkedAt = result ? new Date(clock()).toISOString() : null;
   const assignOptions = <>{creditTeam.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id)}</option>)}</>;
 
   return <div className="page-content ob-page">
@@ -193,8 +193,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             </div>
           </details>
         </SearchForm>
-        {error && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
-        {!error && (result?.count??0) === 0 && <div className="qb-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>{totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"}</strong><span>{totalOpen === 0 ? "As próximas fichas enviadas pelas lojas aparecem aqui." : "Ajuste a busca ou limpe os filtros da fila."}</span>{currentHref !== "/operador/fila" && <Link className="qb-btn" href="/operador/fila">Limpar filtros</Link>}</div>}
+        {!result && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
+        {result?.count === 0 && <div className="qb-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>{totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"}</strong><span>{totalOpen === 0 ? "As próximas fichas enviadas pelas lojas aparecem aqui." : "Ajuste a busca ou limpe os filtros da fila."}</span>{currentHref !== "/operador/fila" && <Link className="qb-btn" href="/operador/fila">Limpar filtros</Link>}</div>}
         {rows.length > 0 && <>
           {canCredit && <form className="qb-bar" id="queue-bulk" action={assignFromQueue}>{returnField}
             <label className="screen-reader-only" htmlFor="bulk-user">Atribuir fichas selecionadas a</label>
@@ -208,7 +208,9 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             const left = target - waited;
             const inStore = row.customer_waiting && row.status === "submitted";
             const sla = row.status !== "submitted" ? null : left <= 0 ? { tone: "is-late", text: `Atrasada há ${Math.max(1, Math.round(-left))} min` } : left <= target * .3 ? { tone: "is-near", text: `${Math.ceil(left)} min para estourar` } : { tone: "is-ok", text: `${Math.ceil(left)} min de folga` };
-            const priority = priorityOf.get(row.id) ?? false, viewer = viewerOf.get(row.id);
+            const context = contextOf.get(row.id);
+            const title = context?.buyer_company?.legal_name ?? row.customer_name;
+            const priority = context?.operator_priority ?? false, viewer = viewerOf.get(row.id);
             const phone = digits(store?.phone) || digits(store?.whatsapp);
             const analyzable = row.status === "submitted" || row.status === "in_review";
             const canDecide = canCredit && analyzable && (isAdmin || !row.assigned_to || row.assigned_to === user.id);
@@ -217,11 +219,13 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             const rowHref = canDecide ? sequenceHref(row.id) : detailHref(row.id) + (waitingForStore ? "#pendencia" : "");
             return <li key={row.id} className={`qb-flight${inStore ? " is-hot" : ""}`}>
               <div className="qb-who">
-                {canCredit && <label className="qb-pick"><input type="checkbox" form="queue-bulk" name="application_id" value={row.id} /><span className="screen-reader-only">Selecionar {row.customer_name}</span></label>}
-                <div className="min-w-0"><Link href={detailHref(row.id)} className="qb-name">{row.customer_name}</Link>
+                {canCredit && <label className="qb-pick"><input type="checkbox" form="queue-bulk" name="application_id" value={row.id} /><span className="screen-reader-only">Selecionar {title}</span></label>}
+                <div className="min-w-0"><Link href={detailHref(row.id)} className="qb-name">{title}</Link>
                   <small>{row.store_name} · {row.protocol}</small>
                   <span className="qb-tags">
                     {inStore && <span className="qb-tag">Cliente na loja</span>}
+                    {context?.buyer_company && <span className="qb-tag">Empresa compradora</span>}
+                    {context?.field_agent_id && <span className="qb-tag">Equipe de rua</span>}
                     <span className="qb-tag">{row.assigned_to === user.id ? "Com você" : row.assigned_to ? `Com ${operatorName.get(row.assigned_to) ?? "outra pessoa"}` : "Sem responsável"}</span>
                     {sla && <span className={`qb-tag ${sla.tone}${sla.tone === "is-late" ? " om-breathe" : ""}`}>{sla.text}</span>}
                     {viewer && <span className="qb-tag is-lock"><Eye size={12} aria-hidden="true" /> {viewer} está vendo</span>}
@@ -232,9 +236,10 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
               <div><span className="screen-reader-only">Valor da venda: </span><b>{formatCents(row.proposed_sale_amount_cents)}</b><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></div>
               <div><span className="screen-reader-only">Tempo de espera: </span>{sla && <div className={`qb-track${sla.tone === "is-late" ? " is-late" : ""}`} aria-hidden="true"><i className="om-grow" style={{ width: `${Math.max(0, Math.min(100, Math.round(waited / target * 100)))}%` }} /></div>}<small>{waitLabel(sentAt)}</small></div>
               <div><span className="screen-reader-only">Etapa: </span><small>{APPLICATION_STATUS_LABELS[row.status] ?? row.status}</small></div>
-              <Link href={rowHref} className={`qb-open${canDecide ? " is-dark" : ""}`} aria-label={`${rowAction}: ${row.customer_name}, ${row.protocol}`}>{rowAction}</Link>
-              {(canCredit || phone.length >= 10 || customer) && <div className="qb-acts">
-                <ActionMenu label="Mais opções" title={row.customer_name}>
+              <div className="qb-acts">
+              <Link href={rowHref} className={`qb-open${canDecide ? " is-dark" : ""}`} aria-label={`${rowAction}: ${title}, ${row.protocol}`}>{rowAction}</Link>
+              {(canCredit || phone.length >= 10 || customer && !context?.buyer_company) && (
+                <ActionMenu label="Mais opções" title={title}>
                   {canCredit && <form className="qb-assignment" action={assignFromQueue}>{returnField}
                     <input type="hidden" name="application_id" value={row.id} />
                     <label htmlFor={"assign-" + row.id}>Atribuir ficha a</label>
@@ -246,9 +251,10 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                   {canDecide && <Link className="button-secondary" href={detailHref(row.id) + "&pedir=documentos#analise"}>Pedir documentos</Link>}
                   {canCredit && <form action={setApplicationPriority}>{returnField}<input type="hidden" name="application_id" value={row.id} /><button className="button-secondary" type="submit" name="priority" value={priority ? "0" : "1"}>{priority ? "Tirar prioridade" : "Dar prioridade"}</button></form>}
                   {phone.length >= 10 && <a className="button-secondary" href={"tel:+55" + phone.replace(/^55(?=\d{10,11}$)/, "")}>Ligar para a loja</a>}
-                  {customer && <Link className="button-secondary" href={cpfHref(customer.cpf)}>Histórico do CPF</Link>}
+                  {customer && !context?.buyer_company && <Link className="button-secondary" href={cpfHref(customer.cpf)}>Histórico do CPF</Link>}
                 </ActionMenu>
-              </div>}
+              )}
+              </div>
             </li>;
           })}</ul>
           <ListPagination page={page} count={result?.count ?? 0} pageSize={QUEUE_PAGE_SIZE} href={(n) => hrefFor(filter.key, n)} label="Paginação da fila" />

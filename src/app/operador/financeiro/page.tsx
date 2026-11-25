@@ -26,15 +26,19 @@ export default async function OperatorFinancePage() {
   const openReviews = reviewRows?.reduce((sum, row) => sum + Number(row.item_count), 0) ?? null;
   const byStatus = new Map((payoutRows ?? []).map((row) => [row.status, row]));
   const awaiting = byStatus.get("awaiting_approval");
+  const authorized = byStatus.get("pending");
+  const processing = byStatus.get("processing");
   const failed = byStatus.get("failed");
 
   return <div className="page-content ob-page">
-    <FinanceHeading title="Financeiro de hoje" description="Confira as pendências atuais de pagamento e envio às lojas." />
+    <FinanceHeading title="Financeiro de hoje" description="Posição atual das pendências de pagamentos e transferências às lojas." />
     {(!reviewRows || !payoutsAvailable) && <ErrorNote retry>Parte do resumo financeiro está indisponível. As ferramentas abaixo continuam acessíveis.</ErrorNote>}
     <FinanceSummary label="Pendências financeiras" metrics={[
       { label: "Ocorrências para conciliar", value: openReviews ?? "Indisponível", detail: "Divergências abertas de pagamentos e repasses.", href: "/operador/conciliacao" },
       { label: "Antecipações aguardando aprovação", value: payoutsAvailable ? Number(awaiting?.item_count ?? 0) : "Indisponível", detail: payoutsAvailable ? `${formatCents(Number(awaiting?.amount_cents ?? 0))} aguardando análise` : undefined, href: "/operador/repasses#a-aprovar" },
       { label: "Envios com falha", value: payoutsAvailable ? Number(failed?.item_count ?? 0) : "Indisponível", detail: "Transferências às lojas que precisam de revisão.", href: "/operador/repasses?filtro=falhas#historico" },
+      { label: "Aprovadas, aguardando envio", value: payoutsAvailable ? Number(authorized?.item_count ?? 0) : "Indisponível", detail: payoutsAvailable ? `${formatCents(Number(authorized?.amount_cents ?? 0))} na fila de envio` : undefined, href: "/operador/repasses?filtro=autorizadas#historico" },
+      { label: "Em envio pelo banco", value: payoutsAvailable ? Number(processing?.item_count ?? 0) : "Indisponível", detail: payoutsAvailable ? `${formatCents(Number(processing?.amount_cents ?? 0))} aguardando confirmação` : undefined, href: "/operador/repasses?filtro=processando#historico" },
     ]} />
     <div className="grid gap-4 xl:grid-cols-3">
       <FinanceTools title="Conferir e transferir" items={[

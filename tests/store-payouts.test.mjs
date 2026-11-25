@@ -66,6 +66,31 @@ test("operator RPC keeps native operator scope, optional store filter, pending t
   assert.deepEqual({ ...client.calls[0].args, p_page: 1, p_export: true }, client.calls[1].args);
 });
 
+test("the approved-to-send recut excludes advances that are still awaiting approval", async () => {
+  const client = database();
+  const filters = operator.readOperatorPayoutFilters({ filtro: "autorizadas" });
+  await operator.loadOperatorPayoutPage(client, filters, 1);
+  await operator.loadOperatorPayoutPage(client, filters, 1, true);
+  assert.deepEqual(client.calls.map(({ args }) => args.p_statuses), [["pending"], ["pending"]]);
+});
+
+test("destinations for the approval page deduplicate units and keep only the masked suffix", async () => {
+  const calls = [];
+  const client = { async rpc(name, params) {
+    calls.push([name, params.p_store_id]);
+    return params.p_store_id === "unavailable" ? { error: new Error("offline"), data: null } : { error: null, data: [{ payout_destination: params.p_store_id === "short" ? "abc" : "private-destination-1234" }] };
+  } };
+  const result = await operator.loadAdvanceDestinations(client, [
+    { store_id: "one", payout_method: "pix" }, { store_id: "one", payout_method: "pix" },
+    { store_id: "none", payout_method: null },
+    { store_id: "short", payout_method: "pix" }, { store_id: "unavailable", payout_method: "pix" },
+  ]);
+  assert.deepEqual(calls, [["store_payout_account", "one"], ["store_payout_account", "short"], ["store_payout_account", "unavailable"]]);
+  assert.equal(result.get("one"), "••••1234");
+  assert.equal(result.get("short"), "••••");
+  assert.equal(result.get("unavailable"), null);
+});
+
 function storeExport(result, canFinance = true, blockedError = null) {
   const calls = [];
   const { GET } = load("../src/app/loja/repasses/exportar/route.ts", {

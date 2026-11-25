@@ -186,6 +186,25 @@ test("command palette: a failed seal keeps the dialog open and never puts the do
   assert.equal(closed, false);
 });
 
+test("operator palette seals documents through the operator guard and returns to operator search", async () => {
+  let url;
+  const checkedRoles = [];
+  const actions = loadModule(src("app/actions/search.ts"), {
+    "@/lib/auth/access": { requireRole: async (roles) => { checkedRoles.push(roles); } },
+    "@/lib/security/document-ref.mjs": { documentTerm: () => CPF, sealDocument: () => "protected" },
+    "next/navigation": { redirect: (path) => { throw new Error(path); } },
+  });
+  const view = mount("components/shell/command-palette.tsx", "CommandPalette", { entries: [], area: "operator" }, {
+    "next/navigation": { useRouter: () => ({ push: (target) => { url = target; } }) },
+    "@/app/actions/search": actions,
+  }, { window: fakeWindow(), document: { getElementById: () => null, cookie: "" } });
+  view.render().find((node) => node.type === "input").props.onChange({ target: { value: CPF } });
+  view.render().find((node) => node.type === "li").props.onClick();
+  await flush();
+  assert.deepEqual(checkedRoles, [["operator"]]);
+  assert.equal(url, "/operador/busca?ref=protected");
+});
+
 // 6 — registration errors hand the typed values back
 test("customer registration returns the typed values on error", async () => {
   const calls = [];

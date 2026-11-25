@@ -1,10 +1,12 @@
 import { customerTimelineKind } from "../../../lib/customer/timeline.mjs";
+import { validMonth } from "../../../lib/customer-field-modules.mjs";
 
-/** @param {{q?: string | string[], status?: string | string[]}} filters */
-export function purchaseListQuery({ q, status }) {
+/** @param {{q?: string | string[], status?: string | string[], periodo?: string | string[]}} filters */
+export function purchaseListQuery({ q, status, periodo }) {
   const query = new URLSearchParams();
   if (status === "andamento" || status === "quitadas") query.set("status", status);
   if (typeof q === "string" && q.trim()) query.set("q", q.trim().slice(0, 120));
+  if (typeof periodo === "string" && validMonth(periodo)) query.set("periodo", periodo);
   return query;
 }
 

@@ -25,6 +25,13 @@ export default async function NewStorePage() {
               <li><b>5</b><span>Chave Pix da loja ou do titular, para as antecipações</span></li>
             </ol>
           </details>
+          <details className="ob-card"><summary className="disclosure-button">O que conferir por segmento</summary>
+            <dl className="nv-segments">
+              <div><dt>Ótica</dt><dd>Catálogo de armações, lentes e acessórios. O pós-venda acompanha laboratório e retirada.</dd></div>
+              <div><dt>Pneus</dt><dd>Catálogo por medida, índice e aplicação. A ficha B2B identifica a empresa compradora e quem pode assinar por ela.</dd></div>
+              <div><dt>Oficina mecânica</dt><dd>Peças e serviços no catálogo, com descrição do trabalho no registro da venda.</dd></div>
+            </dl>
+          </details>
           <section className="ob-card">
             <h2>Depois de cadastrar</h2>
             <p className="ob-quiet">Convide os usuários da loja e confira a conta de recebimento na ficha. Sem conta de recebimento, as antecipações da loja falham.</p>

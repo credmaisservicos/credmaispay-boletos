@@ -5,6 +5,7 @@ import { FieldGoalForm } from "../field-forms";
 import { loadFieldGoalResults } from "@/lib/field-goal-results-data";
 import { goalProgress } from "@/lib/field-goal-results.mjs";
 import { FieldModuleFeedback } from "../oportunidades/customer-field-modules-ui";
+import { FieldEarningsNav } from "../field-nav";
 
 function Progress({ label, actual, target }: { label: string; actual: number; target: number }) {
   const progress = goalProgress(actual, target);
@@ -17,10 +18,11 @@ function Progress({ label, actual, target }: { label: string; actual: number; ta
 export default async function Goals({ searchParams }: { searchParams: Promise<{ mes?: string; erro?: string; salvo?: string }> }) {
   const params = await searchParams;
   const { results, month, previousResults, previousMonth } = await loadFieldGoalResults(params.mes);
-  if (!results) return <section className="capp-card"><p role="alert">Não foi possível carregar as metas. Tente novamente.</p></section>;
+  if (!results) return <div className="ob-page"><h1>Metas e resultados</h1><FieldEarningsNav month={month} current="metas" /><section className="capp-card"><p role="alert">Não foi possível carregar as metas. Tente novamente.</p></section></div>;
   const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   return <div className="ob-page">
     <div className="ob-hello om-rise"><div><h1>Metas e resultados</h1></div><div className="ob-acts"><a className="ob-btn" href={`/rua/exportar-modulos?modulo=metas&mes=${month}`}>Exportar CSV</a></div></div>
+    <FieldEarningsNav month={month} current="metas" />
     <FieldModuleFeedback error={params.erro} saved={params.salvo} />
     <form className="capp-form capp-period-filter" method="get"><label htmlFor="goals-month">Mês de referência</label><div className="capp-pay-actions"><input type="month" id="goals-month" name="mes" required min="2020-01" max="2099-12" defaultValue={month} /><button className="capp-button is-secondary">Ver mês</button></div></form>
     {results.items.length === 0 ? <section className="ob-card"><div className="rua-empty"><strong>Nenhum vendedor ativo disponível</strong>As metas aparecem aqui quando a equipe tiver vendedores ativos.<Link href="/rua" className="ob-btn">Voltar ao início</Link></div></section> : <div className="rua-goals">{results.items.map(goal => <section className="ob-card rua-goal-card" key={goal.seller_id} aria-labelledby={`meta-${goal.seller_id}`}>

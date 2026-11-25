@@ -90,6 +90,32 @@ test("página ocupada oferece atualizar o mesmo link e só mostra a captura quan
   assert.doesNotMatch(closed, /Autorizar captura|Atualizar situação/);
 });
 
+test("a captura abre uma única câmera e termina o stream recebido depois de sair da página", async () => {
+  const filename = new URL("../src/app/identidade/[token]/capture-form.tsx", import.meta.url);
+  const { outputText } = ts.transpileModule(readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  });
+  const module = { exports: {} };
+  let finishCamera;
+  let requests = 0;
+  let stopped = 0;
+  let unmount;
+  const mediaDevices = { getUserMedia() { requests++; return new Promise((resolve) => { finishCamera = resolve; }); } };
+  const react = { useRef: (current) => ({ current }), useEffect: (mount) => { unmount = mount(); }, useState: (value) => [value, () => {}] };
+  new Function("require", "module", "exports", "navigator", "requestAnimationFrame", outputText)(
+    (name) => name === "react" ? react : jsxRuntime, module, module.exports, { mediaDevices }, () => {},
+  );
+  const rendered = module.exports.CaptureForm({ token });
+  const open = rendered.props.children.find((child) => child?.props?.children === "Abrir a câmera").props.onClick;
+  const pending = open();
+  const duplicate = open();
+  assert.equal(requests, 1);
+  unmount();
+  finishCamera({ getTracks: () => [{ stop: () => { stopped++; } }] });
+  await Promise.all([pending, duplicate]);
+  assert.equal(stopped, 1);
+});
+
 test("identity capture checks its origin budget before reading a multipart body", async () => {
   const s = setup({ originLimit: "too_many" });
   const response = await s.post(good);

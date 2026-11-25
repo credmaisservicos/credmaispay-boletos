@@ -11,11 +11,11 @@ export type PaletteEntry = { href: string; label: string; group: string; moduleL
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
- * Store command palette (Ctrl/Cmd+K): jumps to a screen of the store menu or searches a customer/protocol.
+ * Command palette (Ctrl/Cmd+K): jumps to a screen of the active panel or searches its records.
  * The native modal <dialog> traps focus, makes the page inert and closes on Esc; the list follows the
  * combobox pattern (arrow keys move the active option, Enter opens it).
  */
-export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
+export function CommandPalette({ entries, area }: { entries: PaletteEntry[]; area: "store" | "operator" }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -35,18 +35,20 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
 
   const term = query.trim();
   const needle = normalize(term);
+  const searchPath = area === "operator" ? "/operador/busca" : "/loja/busca";
+  const searchLabel = area === "operator" ? "cliente, loja ou protocolo" : "cliente ou protocolo";
   const matches = entries.filter((entry) => normalize(`${entry.label} ${entry.group} ${entry.moduleLabel ?? ""} ${entry.description ?? ""}`).includes(needle));
   // The search entry is always last; it needs two characters, the same minimum as the search page.
-  const options = [...matches.map((entry) => ({ ...entry, key: entry.href })), ...(term.length >= 2 ? [{ key: "busca", href: `/loja/busca?q=${encodeURIComponent(term)}`, label: `Buscar cliente ou protocolo: "${term}"`, group: "Busca" }] : [])];
+  const options = [...matches.map((entry) => ({ ...entry, key: entry.href })), ...(term.length >= 2 ? [{ key: "busca", href: `${searchPath}?q=${encodeURIComponent(term)}`, label: `Buscar ${searchLabel}: "${term}"`, group: "Busca" }] : [])];
   const current = Math.min(active, Math.max(0, options.length - 1));
 
   // A typed CPF/CNPJ goes to the search page sealed; the demo refuses the action and keeps the plain term (fictitious data).
   // A document that cannot be sealed keeps the palette open with an error; it never reaches the URL as text.
   const go = async (href: string, search?: string) => {
-    const sealed = search ? await termForUrl(search, sealSearchTerm) : null;
+    const sealed = search ? await termForUrl(search, (term) => sealSearchTerm(term, area)) : null;
     if (sealed && "failed" in sealed) { setSealFailed(true); return; }
     dialog.current?.close();
-    router.push(sealed && "ref" in sealed ? `/loja/busca?ref=${sealed.ref}` : href);
+    router.push(sealed && "ref" in sealed ? `${searchPath}?ref=${sealed.ref}` : href);
   };
   const choose = (option: (typeof options)[number]) => void go(option.href, option.key === "busca" ? term : undefined);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -70,7 +72,7 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
         <div className="command-palette-field">
           <Search size={18} aria-hidden />
           <input ref={input} type="text" role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={options.length ? `${listId}-${current}` : undefined}
-            aria-label="Buscar tela, cliente ou protocolo" placeholder="Buscar tela, cliente ou protocolo" value={query} maxLength={100}
+            aria-label={`Buscar tela, ${searchLabel}`} placeholder={`Buscar tela, ${searchLabel}`} value={query} maxLength={100}
             onChange={(event) => { setQuery(event.target.value); setActive(0); setSealFailed(false); }} onKeyDown={onKeyDown} />
           <kbd aria-hidden>Esc</kbd>
         </div>

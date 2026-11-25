@@ -27,7 +27,7 @@ export async function SettingsPageHeading({ section }: { section: SettingsSectio
   const summary = last?.differences.map(([key, value]) => `${SETTING_LABELS[key] ?? key}: ${settingValue(key, value.de)} → ${settingValue(key, value.para)}`).join("\n");
   return <>
     <div className="page-heading settings-page-heading"><div>
-      <h1>{item.label}</h1>
+      <h1 tabIndex={-1}>{item.label}</h1>
       <p>{item.description}</p>
     </div>
     {last && <div className="settings-last-change">

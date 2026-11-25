@@ -5,7 +5,7 @@ import { Check, MessageSquareWarning, X } from "lucide-react";
 import { reviewApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays } from "@/lib/ui/dates";
-import { CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
+import { COMPANY_DOCUMENT_REQUESTS, COMPANY_REPRESENTATION_LABEL, CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
 
 type Props = {
   applicationId: string;
@@ -105,12 +105,12 @@ export function DecisionForm({ applicationId, company, proposedAmount, proposedE
         <p className="form-microcopy">A loja recebe o pedido e a ficha fica em <strong>Aguardando a loja</strong> até ser reenviada.</p>
         <fieldset className="weekday-picker" aria-describedby="decision-documents-hint"><legend>Documentos que a loja deve enviar</legend>
           <p id="decision-documents-hint" className="form-microcopy">Selecione pelo menos um documento.</p>
-          {[["identity", "RG ou CNH"], ["address", "Comprovante de endereço"], ["bank_statement", "Extratos bancários"], ["income", "Comprovante de renda"], ["other", "Outro documento"]].map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={requestedDocs.includes(value)} onChange={(event) => setRequestedDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {label}</label>)}
+          {[["identity", "RG ou CNH"], ["address", "Comprovante de endereço"], ["bank_statement", "Extratos bancários"], ["income", company ? COMPANY_REPRESENTATION_LABEL : "Comprovante de renda"], ["other", "Outro documento"]].map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={requestedDocs.includes(value)} onChange={(event) => setRequestedDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {label}</label>)}
         </fieldset>
       </>}
       <div className="form-field"><label htmlFor="decision-reason">{actionType === "approved" ? "Observação para a loja (opcional)" : actionType === "rejected" ? "Motivo da recusa" : "Instruções para a loja"}</label><textarea id="decision-reason" name="reason" value={reasons[actionType]} onChange={(event) => setReason(event.target.value)} minLength={actionType === "approved" ? undefined : 3} maxLength={500} required={actionType !== "approved"} placeholder={actionType === "needs_information" ? "Ex.: envie o extrato do último mês, completo e legível." : actionType === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
       {aiRequest && <button type="button" className="button-secondary ai-request-button" onClick={() => { setActionType("needs_information"); setReasons((current) => ({ ...current, needs_information: aiRequest.text })); setRequestedDocs(aiRequest.documents); }}><MessageSquareWarning size={14} aria-hidden /> Pedir o que a IA apontou</button>}
-      {actionType !== "approved" && <details className="decision-templates"><summary className="disclosure-button">Modelos de motivo</summary><div className="reason-templates">{REASON_TEMPLATES[actionType].map((text) => <button key={text} type="button" className="filter-chip" onClick={() => setReason(text)}>{text}</button>)}</div></details>}
+      {actionType !== "approved" && (!company || actionType === "needs_information") && <details className="decision-templates"><summary className="disclosure-button">Modelos de motivo</summary><div className="reason-templates">{company ? COMPANY_DOCUMENT_REQUESTS.map(({ label, text, docs }) => <button key={label} type="button" className="filter-chip" onClick={() => { setReason(text); setRequestedDocs(docs); }}>{label}</button>) : REASON_TEMPLATES[actionType].map((text) => <button key={text} type="button" className="filter-chip" onClick={() => setReason(text)}>{text}</button>)}</div></details>}
       {state.message && <p className="decision-error" role="alert">{state.message}</p>}
       <button className={`button-primary decision-submit is-${actionType}`} type="submit" disabled={pending || (actionType === "approved" && (!quote || entryTooHigh)) || (actionType === "needs_information" && requestedDocs.length === 0)}>
         {pending ? "Salvando…" : actionType === "approved" ? <><Check size={14} aria-hidden="true" /> Registrar aprovação</> : actionType === "rejected" ? <><X size={14} aria-hidden="true" /> Registrar recusa</> : <><MessageSquareWarning size={14} aria-hidden="true" /> Enviar pedido à loja</>}

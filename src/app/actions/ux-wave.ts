@@ -13,25 +13,25 @@ import { ENTRY_METHODS, issueEntryCharge } from "@/lib/bank/entry-charge";
 import { startEntryAuthorization } from "@/lib/bank/pix-automatic";
 import { sendSaleLinks } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
-import { storeCan } from "@/lib/store/permissions";
+import { storeCan, type StoreCapability } from "@/lib/store/permissions";
 import { parseMoneyCents } from "@/lib/ui/money";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const portalBase = () => (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
 
-/** Active store member allowed to sell (role re-checked here; the database checks it again). */
-async function sellerContext() {
+/** Active store member with the capability needed for this action. */
+async function storeContext(capability: StoreCapability) {
   const context = await getAccessContext();
   const role = context?.membership?.role;
   if (!context?.membership?.active || !context.membership.store_id || !(role === "store_admin" || role === "store_staff")) return null;
-  if (!storeCan(context.membership, "propostas_complementar")) return null;
+  if (!storeCan(context.membership, capability)) return null;
   return { ...context, membership: context.membership };
 }
 
 /** AI pre-check of one attached document (advisory; called by the store page right after the upload). */
 export async function precheckDocument(documentId: string): Promise<PrecheckOutcome> {
   if (!z.uuid().safeParse(documentId).success) return "not_allowed";
-  const context = await sellerContext();
+  const context = await storeContext("propostas_complementar");
   if (!context) return "not_allowed";
   const outcome = await runDocumentPrecheck(context.client, documentId);
   return outcome;
@@ -39,8 +39,8 @@ export async function precheckDocument(documentId: string): Promise<PrecheckOutc
 
 /** Sale screen: Pix of the entry (same rules as the detail page), back to the sale screen. */
 export async function createSaleEntryPix(formData: FormData) {
-  const context = await sellerContext();
-  if (!context || !storeCan(context.membership, "vendas_concluir")) redirect("/acesso-negado");
+  const context = await storeContext("vendas_concluir");
+  if (!context) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!saleId.success || !applicationId.success) redirect("/loja/solicitacoes");
@@ -60,14 +60,17 @@ export type SaleLinksState = { url?: string; message?: string; sent?: boolean };
 
 /** Sale screen: reuse the current link to send; creating a replacement requires explicit confirmation. */
 export async function shareSaleLinks(_previous: SaleLinksState, formData: FormData): Promise<SaleLinksState> {
-  const context = await sellerContext();
-  if (!context) return { message: "Sua sessão terminou ou seu perfil não pode vender. Entre novamente." };
+  const context = await storeContext("propostas_aceite");
+  if (!context) return { message: "Sua sessão terminou ou seu perfil não pode enviar o link de aceite." };
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (!saleId.success) return { message: "Venda inválida." };
   const channel = field(formData, "send");
   if (channel !== "qr" && channel !== "whatsapp" && channel !== "email") return { message: "Escolha como compartilhar o link de aceite." };
   const base = portalBase();
   if (!base) return { message: "O endereço do portal do cliente ainda não foi configurado." };
+  const { data: blocked, error: billingError } = await context.client.rpc("store_billing_block", { p_store_id: null });
+  if (billingError || typeof blocked !== "boolean") return { message: "Não foi possível verificar o acesso da loja. Atualize a tela e tente novamente." };
+  if (blocked) return { message: "A unidade está com acesso bloqueado. Consulte a mensalidade antes de enviar o link." };
   const { data: sale, error: saleError } = await context.client.from("sales")
     .select("application_id, sale_contracts!inner(status)").eq("id", saleId.data)
     .eq("status", "active").eq("sale_contracts.status", "pending").maybeSingle();
@@ -87,7 +90,7 @@ export async function shareSaleLinks(_previous: SaleLinksState, formData: FormDa
   if (channel !== "qr") {
     // Check the rate limit before creating a link, but after confirming this send can proceed.
     const { error } = await context.client.rpc("record_sale_links_sent", { p_sale_id: saleId.data, p_channels: [channel] });
-    if (error) return { message: error.message?.includes("limite_envio") ? "Você já tentou enviar 3 vezes nos últimos 10 minutos. Aguarde um pouco." : "Não foi possível enviar para esta venda." };
+    if (error) return { url: token ? `${base}/c/${token}` : undefined, message: error.message?.includes("limite_envio") ? "Você já tentou enviar 3 vezes nos últimos 10 minutos. Aguarde um pouco." : "Não foi possível enviar para esta venda." };
   }
   if (!token) {
     const { data, error } = await context.client.rpc("create_portal_link", { p_sale_id: saleId.data });

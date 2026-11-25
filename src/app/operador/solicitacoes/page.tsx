@@ -78,12 +78,13 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
     };
   });
   const firstOpen = result.first_open_id;
+  const returnTo = hrefFor({ pagina: page });
 
   return <div className="page-content ob-page sl-page">
     <header className="ob-hello">
       <h1>Todas as solicitações</h1>
       <div className="ob-acts">
-        {canCredit && firstOpen && <Link className="ob-btn is-dark" href={`/operador/analise?id=${firstOpen}`} title="A análise segue a fila do analista; o filtro escolhe só a primeira ficha">Abrir em sequência</Link>}
+        {canCredit && firstOpen && <Link className="ob-btn is-dark" href={`/operador/analise?${new URLSearchParams({ id: firstOpen, queue_return: returnTo })}`} title="A análise segue a fila do analista; o filtro escolhe só a primeira ficha">Abrir em sequência</Link>}
         {(storeFilter || canCredit) && <ActionMenu label="Mais opções" title="Solicitações">
           {storeFilter && <Link href="/operador/solicitacoes" className="button-secondary">Ver todas as lojas</Link>}
           {canCredit && <a className="button-secondary" href={exportHref}>Exportar lista filtrada (CSV)</a>}
@@ -129,7 +130,7 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
       </details>
       {result.error && <ErrorNote>Falha ao carregar solicitações.</ErrorNote>}
       {!result.error && tableRows.length === 0 ? <div className="ob-ghost">Nenhuma solicitação encontrada{rawQuery || group.key !== "todas" ? " neste filtro" : ""}. Quando uma loja enviar uma ficha, ela aparece nesta lista.</div>
-        : <ApplicationsTable rows={tableRows} canCredit={canCredit} userId={user.id} returnTo={hrefFor({ pagina: page })} />}
+        : <ApplicationsTable rows={tableRows} canCredit={canCredit} userId={user.id} returnTo={returnTo} />}
       <ListPagination page={page} count={count} pageSize={APPLICATION_PAGE_SIZE} href={(next) => hrefFor({ pagina: next })} label="Páginas de solicitações" />
     </section>
     {!result.error && <details className="ob-card sl-insights" id="indicadores" open={compare || byStore}>

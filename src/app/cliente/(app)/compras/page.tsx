@@ -6,7 +6,7 @@ import { openItems, purchaseOutstandingCents, requireCustomerOverview, type Cust
 import { dayLong, dayShort, localDay, money } from "../format";
 import { purchaseListQuery } from "../navigation.mjs";
 
-type Params = { q?: string | string[]; status?: string | string[] };
+type Params = { q?: string | string[]; status?: string | string[]; periodo?: string | string[] };
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
 export default async function CustomerPurchasesPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -14,11 +14,18 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
   const params = await searchParams;
   const q = (typeof params.q === "string" ? params.q : "").trim().slice(0, 120);
   const status = params.status === "andamento" || params.status === "quitadas" ? params.status : "todas";
-  const query = purchaseListQuery({ status, q }).toString();
+  const filters = purchaseListQuery({ status, q, periodo: params.periodo });
+  const month = filters.get("periodo") ?? "";
+  const query = filters.toString();
+  const listHref = (nextStatus = status, search = q, period = month) => {
+    const next = purchaseListQuery({ status: nextStatus, q: search, periodo: period }).toString();
+    return next ? `/cliente/compras?${next}` : "/cliente/compras";
+  };
   const items = openItems(overview);
   const openOf = (purchase: CustomerPurchase) => items.filter((item) => item.purchase.sale_id === purchase.sale_id);
   const isDone = (purchase: CustomerPurchase) => purchase.status !== "cancelled" && (purchase.status === "paid" || purchase.installments.length > 0) && purchaseOutstandingCents(purchase) === 0;
-  const matches = overview.purchases.filter((purchase) => normalize(`${purchase.product} ${purchase.store}`).includes(normalize(q)));
+  const searchTerm = normalize(q);
+  const matches = overview.purchases.filter((purchase) => (!month || localDay(purchase.created_at).startsWith(month)) && normalize(`${purchase.product} ${purchase.store}`).includes(searchTerm));
   const shown = matches.filter((purchase) => status === "todas" || (status === "quitadas" ? isDone(purchase) : purchase.status !== "cancelled" && !isDone(purchase)))
     .sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || b.created_at.localeCompare(a.created_at));
   const card = (purchase: CustomerPurchase) => {
@@ -53,10 +60,20 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
     <Form action="/cliente/compras" className="capp-search-form">
       <label className="sr-only" htmlFor="purchase-search">Buscar por produto ou loja</label><Search size={20} aria-hidden />
       <input id="purchase-search" name="q" type="search" defaultValue={q} placeholder="Buscar produto ou loja…" maxLength={120} autoComplete="off" />
-      <input type="hidden" name="status" value={status} /><button type="submit">Buscar</button>
+      <input type="hidden" name="status" value={status} />{month && <input type="hidden" name="periodo" value={month} />}<button type="submit">Buscar</button>
     </Form>
-    <nav className="capp-segments" aria-label="Filtrar compras">{[{ id: "todas", label: "Todas" }, { id: "andamento", label: "Em andamento" }, { id: "quitadas", label: "Quitadas" }].map((tab) => <Link key={tab.id} href={`/cliente/compras?${new URLSearchParams({ status: tab.id, ...(q ? { q } : {}) })}`} aria-current={tab.id === status ? "page" : undefined}>{tab.label}</Link>)}</nav>
-    {q && <div className="capp-search-result"><p>{shown.length} resultado{shown.length === 1 ? "" : "s"} para <strong>“{q}”</strong></p><Link className="action-control" href={`/cliente/compras?status=${status}`}>Limpar busca</Link></div>}
+    <nav className="capp-segments" aria-label="Filtrar compras">{([{ id: "todas", label: "Todas" }, { id: "andamento", label: "Em andamento" }, { id: "quitadas", label: "Quitadas" }] as const).map((tab) => <Link key={tab.id} href={listHref(tab.id)} aria-current={tab.id === status ? "page" : undefined}>{tab.label}</Link>)}</nav>
+    {overview.purchases.length > 0 && <details className="capp-card capp-fold">
+      <summary>Período{month && ` · ${month.split("-").reverse().join("/")}`} <ChevronRight size={17} aria-hidden /></summary>
+      <Form action="/cliente/compras" className="capp-form capp-fold-body">
+        <label htmlFor="purchase-month">Mês da compra</label>
+        <input id="purchase-month" name="periodo" type="month" defaultValue={month} min="2000-01" max="2099-12" />
+        <input type="hidden" name="status" value={status} />{q && <input type="hidden" name="q" value={q} />}
+        <button className="capp-button is-secondary" type="submit">Filtrar por mês</button>
+        {month && <Link className="capp-back-link action-control" href={listHref(status, q, "")}>Limpar mês</Link>}
+      </Form>
+    </details>}
+    {q && <div className="capp-search-result"><p>{shown.length} resultado{shown.length === 1 ? "" : "s"} para <strong>“{q}”</strong></p><Link className="action-control" href={listHref(status, "")}>Limpar busca</Link></div>}
     {shown.length > 0 ? <div className="capp-list">{shown.map(card)}</div> : <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>{overview.purchases.length ? "Nenhuma compra encontrada" : "Nenhuma compra ainda"}</strong><small>{overview.purchases.length ? "Tente outro produto, loja ou filtro." : "Suas compras no crediário aparecerão aqui."}</small><Link href={overview.purchases.length ? "/cliente/compras" : "/cliente/lojas"} className="capp-button is-secondary">{overview.purchases.length ? "Ver todas as compras" : "Conhecer lojas parceiras"}</Link></div>}
     {overview.purchases.length > 0 && <Link className="capp-back-link action-control" href="/cliente/documentos">Buscar contratos e recibos <ChevronRight size={16} aria-hidden /></Link>}
   </>;

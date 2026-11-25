@@ -43,7 +43,7 @@ test("a public agreement payment offers Pix only when there is no issued boleto"
   for (const item of [{ ...installment, boleto_url: "https://example.invalid/qa" }, { ...installment, digitable_line: "123" }]) {
     const page = await renderLink(item);
     assert.equal(find(page, "InstallmentPix").length, 0);
-    assert.equal(find(page, "FinanceSummary")[0].metrics[1].href, "#acordo-1");
+    assert.ok(find(page, "a").some((link) => link.href === "#acordo-1" && link.children === "Ver opções desta parcela"));
   }
   const page = await renderLink(installment);
   assert.equal(find(page, "InstallmentPix")[0].agreement, true);
@@ -64,6 +64,7 @@ function checkNoPaymentControls(page) {
   assert.equal(find(page, "BundlePix").length, 0);
   assert.equal(find(page, "BoletoActions").length, 0);
   assert.equal(find(page, "FinanceSummary")[0].metrics.length, 1);
+  assert.ok(!find(page, "a").some((link) => link.children === "Ver opções desta parcela"));
   assert.ok(find(page, "p").some((item) => item.role === "status" && String(item.children).includes("pausad")));
 }
 
@@ -75,6 +76,14 @@ test("a paused public payment keeps the balance and hides all payment controls e
   assert.equal(find(reopened, "InstallmentPix").length, 1);
   assert.equal(find(reopened, "FinanceSummary")[0].metrics.length, 2);
   assert.ok(find(reopened, "BoletoActions").some((item) => item.line === "67890"));
+});
+
+test("an insecure boleto URL does not create a payable shortcut or open a boleto", async () => {
+  const blocked = { ...regularBoleto, boleto_url: "http://example.invalid/qa", digitable_line: null };
+  const page = await renderLink(agreementBoleto, { installments: [blocked], agreement_installments: [] });
+  assert.equal(find(page, "FinanceSummary")[0].metrics.length, 1);
+  assert.ok(!find(page, "BoletoActions").some((item) => item.boleto || item.line));
+  assert.ok(!find(page, "a").some((link) => link.children === "Ver opções desta parcela"));
 });
 
 test("uncertain pause data from a previous RPC version does not enable payment", async () => {

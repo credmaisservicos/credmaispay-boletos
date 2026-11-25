@@ -12,7 +12,7 @@ import { ModalAction } from "@/components/modal-action";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
-import { ADVANCE_PAGE, OPERATOR_PAYOUT_FILTERS, loadAdvanceQueue, loadOperatorPayoutPage, readOperatorPayoutFilters, type OperatorPayoutRow } from "@/lib/operator/payouts";
+import { ADVANCE_PAGE, OPERATOR_PAYOUT_FILTERS, loadAdvanceDestinations, loadAdvanceQueue, loadOperatorPayoutPage, readOperatorPayoutFilters, type OperatorPayoutRow } from "@/lib/operator/payouts";
 import { PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
 import "./repasses.css";
 
@@ -33,9 +33,9 @@ const EMPTY: Record<string, string> = {
 const monthLabel = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${day.slice(0, 10)}T12:00:00Z`)).replace(".", "");
 const sourceLabel = (payout: { source: string; installment_number?: number | null }) => payout.source === "advance" ? "Antecipação da venda" : payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${payout.installment_number ?? ""}`;
 const BOARD = [
-  { status: "failed", filter: OPERATOR_PAYOUT_FILTERS[0], title: "Com falha", hint: "Revise a conta e reenvie" },
-  { status: "pending", filter: OPERATOR_PAYOUT_FILTERS[1], title: "Na fila de envio", hint: "O Pix sai na próxima rodada" },
-  { status: "processing", filter: OPERATOR_PAYOUT_FILTERS[2], title: "Enviando pelo banco", hint: "Esperando a confirmação" },
+  { status: "failed", filter: "falhas", title: "Com falha", hint: "Confira a origem e o extrato antes de solicitar nova tentativa" },
+  { status: "pending", filter: "autorizadas", title: "Aprovadas, aguardando envio", hint: "O Pix sai na próxima rodada" },
+  { status: "processing", filter: "processando", title: "Enviando pelo banco", hint: "Esperando a confirmação" },
 ] as const;
 
 function RetryPayout({ payout }: { payout: OperatorPayoutRow }) {
@@ -44,6 +44,7 @@ function RetryPayout({ payout }: { payout: OperatorPayoutRow }) {
     <form action={retryStorePayout} className="decision-form">
       <input type="hidden" name="payout_id" value={payout.id} />
       <p>Identifique o envio no extrato da conta Asaas. Se houver divergência, abra Conciliação antes de continuar.</p>
+      <p className="break-all">Referência {payout.provider_transfer_id ? "do Asaas" : "interna"} <code>{payout.provider_transfer_id ?? payout.id}</code>.</p>
       <label className="cancel-confirm"><input type="checkbox" required /> Conferi este envio no extrato</label>
       <PendingSubmit className="button-primary" pendingLabel="Atualizando a fila…">{label}</PendingSubmit>
     </form>
@@ -75,7 +76,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     loadAdvanceQueue(client, Math.max(1, Math.min(1000000, Math.floor(Number(params.aprovar) || 1)))),
   ]);
   // Board columns: the first rows of each status that has something in it (the same loader as the history below).
-  const columns = await Promise.all(BOARD.map(async (column) => {
+  const columnsPromise = Promise.all(BOARD.map(async (column) => {
     const result = !summaryError && count(column.status) === 0 ? null : await loadOperatorPayoutPage(client, { filter: { statuses: [column.status] }, store: "", from: "", to: "", q: "" }, 1);
     return { ...column, rows: result?.rows.slice(0, 5) ?? [], error: result?.error ?? null };
   }));
@@ -83,6 +84,10 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const pages = Math.max(1, Math.ceil(total / PAGE));
   // "A aprovar" shows six cards per server page: every advance stays reachable, even when the first ones lack a payout account.
   const { error: advanceError, page: advancePage, rows: advanceCards, count: advanceCount } = advanceQueue;
+  const [columns, destinations] = await Promise.all([
+    columnsPromise,
+    canFinance && !sandbox && advanceCards.length > 0 ? loadAdvanceDestinations(client, advanceCards) : new Map<string, string | null>(),
+  ]);
   const search = (extra: Record<string, string>) => { const result = new URLSearchParams({ filtro: filter.key }); for (const [key, value] of Object.entries({ loja: filters.store, de: filters.from, ate: filters.to, q: filters.q })) if (value) result.set(key, value); for (const [key, value] of Object.entries(extra)) { if (value) result.set(key, value); else result.delete(key); } return result; };
   const hrefFor = (extra: Record<string, string>) => `/operador/repasses?${search(extra)}`;
   const filtered = Boolean(filters.store || filters.from || filters.to || filters.q);
@@ -126,7 +131,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
             <form action={approveStoreAdvance} className="decision-form">
               <input type="hidden" name="payout_id" value={row.id} />
               <dl className="advance-facts"><div><dt>Loja recebe</dt><dd>{formatCents(Number(row.amount_cents))}</dd></div><div><dt>Venda</dt><dd>{formatCents(Number(row.gross_cents))}</dd></div><div><dt>Comissão</dt><dd>{formatCents(Number(row.commission_cents))}</dd></div></dl>
-              <p className="form-microcopy !m-0">Destino autorizado da unidade: {row.payout_method === "pix" ? "chave Pix cadastrada" : "conta Asaas vinculada"}. <Link href={`/operador/lojas/${row.store_id}?aba=config#conta`} target="_blank" rel="noopener">Conferir cadastro da loja em nova aba</Link>.</p>
+              <p className="form-microcopy !m-0">Destino cadastrado nesta consulta: {row.payout_method === "pix" ? "chave Pix" : "conta Asaas"} {destinations.get(row.store_id) ?? "com identificação indisponível"}. <Link href={`/operador/lojas/${row.store_id}?aba=config#conta`} target="_blank" rel="noopener">Conferir cadastro da loja em nova aba</Link>.</p>
               <p className="form-microcopy !m-0">O envio é feito pela conta Asaas da CredMaisPay. Depois de enviado, não dá para desfazer.</p>
               <label className="cancel-confirm"><input type="checkbox" required /> Conferi a unidade, o valor líquido e o destino cadastrado</label>
               <PendingSubmit className="button-primary" pendingLabel="Aprovando…">Aprovar {formatCents(Number(row.amount_cents))}</PendingSubmit>
@@ -160,7 +165,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
             {canFinance && (row.status === "failed" || row.status === "processing") && <RetryPayout payout={row} />}
           </li>;
         })}</ul>
-        {count(column.status) > column.rows.length && <Link className="ob-ghost" href={`/operador/repasses?filtro=${column.filter.key}#historico`}>Ver todas as {count(column.status)} no histórico</Link>}
+        {count(column.status) > column.rows.length && <Link className="ob-ghost" href={`/operador/repasses?filtro=${column.filter}#historico`}>Ver todos os {count(column.status)} envios no histórico</Link>}
       </section>)}
     </section>
 

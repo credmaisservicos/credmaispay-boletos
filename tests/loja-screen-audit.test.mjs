@@ -5,6 +5,16 @@ import test from "node:test";
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const store = (path) => read("src/app/loja/" + path);
 
+test("o Balcão informa quem age e envia o operador da loja ao passo correto", () => {
+  const home = store("page.tsx");
+  const priorities = read("src/components/store/priority-list.tsx");
+  assert.match(home, /const canCreate = storeCan\(membership, "propostas_criar"\)/);
+  assert.match(home, /Quem precisa agir: <strong>CredMaisPay<\/strong>/);
+  assert.match(home, /#contrato.*Enviar link de aceite/);
+  assert.match(priorities, /Quem precisa agir: \{owner\}/);
+  assert.match(priorities, /limit: 3/);
+});
+
 test("a TV não conta aprovações sem validade consultada como válidas", () => {
   const source = store("tv/page.tsx");
   assert.match(source, /select\("id", \{ count: "exact" \}\).*limit\(500\)/);

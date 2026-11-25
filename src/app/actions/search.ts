@@ -31,9 +31,9 @@ export async function submitSearch(formData: FormData) {
   redirect(query ? `${to}?${query}` : to);
 }
 
-/** Live search of the store: the sealed reference of a typed CPF/CNPJ, null for any other term. */
-export async function sealSearchTerm(term: string) {
-  await requireRole([...STORE_ROLES]);
+/** Live search returns a sealed reference after checking the role for the selected panel. */
+export async function sealSearchTerm(term: string, area: "store" | "operator" = "store") {
+  await requireRole(area === "operator" ? ["operator"] : [...STORE_ROLES]);
   const document = documentTerm(term);
   return document ? sealDocument(document) : null;
 }

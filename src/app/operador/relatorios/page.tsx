@@ -75,6 +75,11 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       <Link className="ob-btn" href="/operador/relatorios/atendimentos">Atendimentos</Link>
       {!monthError && <a className="ob-btn is-dark" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}
     </FinanceHeading>
+    <nav className="ob-chips" aria-label="Perguntas do relatório">
+      <Link className="ob-chip" href="#rp-main-title">Qual foi o resultado?</Link>
+      <Link className="ob-chip" href="#carteira">Quanto falta receber?</Link>
+      <Link className="ob-chip" href="#provisao">Qual é a perda estimada?</Link>
+    </nav>
     <form className="ob-card ob-list-tools" action="/operador/relatorios" aria-label="Filtros do relatório" key={period.key + String(compare)}>
       <label className="ob-list-field" htmlFor="financial-period">Período
         <select id="financial-period" name="periodo" defaultValue={period.key}>{REPORT_PERIODS.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select>
@@ -85,7 +90,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     <p className="ob-list-meta">{formatDay(from)} a {formatDay(to)} · horário de Brasília</p>
     {compare && previousError && <ErrorNote retry>Não foi possível carregar o período anterior para comparar.</ErrorNote>}
     {monthError ? <section className="ob-card" aria-label="Resultado do período indisponível">
-      <div className="ob-head"><div><h2>Resultado do período</h2><p>{period.label} · indicadores, gráficos e movimentos mensais</p></div></div>
+      <div className="ob-head"><div><h2 id="rp-main-title">Resultado do período</h2><p>{period.label} · indicadores, gráficos e movimentos mensais</p></div></div>
       <ErrorNote retry>Não foi possível carregar o resultado financeiro deste período.</ErrorNote>
     </section> : <>
     <FinanceSummary label={`Resultado de ${formatDay(from)} a ${formatDay(to)}`} metrics={[

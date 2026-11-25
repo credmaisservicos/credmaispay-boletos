@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth/access";
 import { fieldGoalMonth } from "@/lib/field-goal-results.mjs";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { FieldEarningsNav } from "../field-nav";
 
 type Commission={id:string;sale_id:string;agent_id:string;agent_name:string;kind:string;base_cents:number;rate_bps:number;amount_cents:number;status:string;created_at:string;paid_at:string|null};
 type Statement={count:number;pending_cents:number;paid_cents:number;cancelled_cents:number;items:Commission[];agents:{id:string;name:string}[]};
@@ -21,6 +22,7 @@ export default async function Commissions({searchParams}:{searchParams:Promise<{
   const href=(next:number)=>`/rua/comissoes?${new URLSearchParams({mes:month,filtro:status,pessoa:agent,pagina:String(next)})}`;
   return <div className="ob-page">
     <div className="ob-hello om-rise"><h1>Extrato de comissões</h1></div>
+    <FieldEarningsNav month={month} current="comissoes" />
     <form method="get" className="capp-form rua-statement-filters" aria-label="Filtrar extrato">
       <label>Mês de geração<input id="commission-month" type="month" name="mes" min="2020-01" max="2099-12" defaultValue={month} required /></label>
       <label>Situação<select name="filtro" id="commission-status" defaultValue={status}><option value="">Todas</option>{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>

@@ -126,7 +126,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   const roleLabel = ROLE_LABELS[role ?? (area === "operator" ? "operator" : "store_staff")];
   const storeMember = { role: role ?? "store_staff", staff_profile: staffProfile, staff_permissions: staffPermissions };
   const can = (capability: StoreCapability) => area === "store" && storeCan(storeMember, capability);
-  const canSell = can("vender");
+  const canSell = can("propostas_criar");
   type Item = { href: string; label: string; icon: LucideIcon };
   type Tab = { href: string; label: string; admin?: boolean; contextual?: boolean; description?: string };
   /** A menu entry; with several tabs it is a module whose pages share a tab bar (each page keeps its URL and role checks). */
@@ -148,7 +148,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/pendencias", label: "Fila de pendências" }, { href: "/operador/tarefas", label: "Lembretes" }),
         ...mod("Atendimento e suporte", Headset, { href: "/operador/atendimentos", label: "Atendimento ao cliente" }, { href: "/operador/suporte", label: "Suporte às lojas" }),
       ] },
-      { label: "Análise de crédito", items: [
+      { label: "Crédito", items: [
         ...mod("Crédito", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/solicitacoes", label: "Todas as solicitações" }, { href: "/operador/analise", label: "Analisar em sequência", contextual: true }),
         ...page("/operador/restricoes", "Restrições de CPF", ShieldAlert),
         ...page("/operador/consultas", "Consultas de crédito", SearchCheck),
@@ -164,19 +164,17 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...page("/operador/conciliacao", "Conciliação", Scale),
         ...mod("Fechamento e custos", ScrollText, { href: "/operador/fechamento", label: "Fechamento do mês" }, ...(["admin", "finance"].includes(operatorRole ?? "") ? [{ href: "/operador/custos", label: "Custos e resultado" }, { href: "/operador/tesouraria", label: "Tesouraria Asaas" }] : [])),
       ] },
-      { label: "Lojas e vendas", items: [
+      { label: "Rede e vendas", items: [
         ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/lojas/cadastros", label: "Cadastros de lojas", admin: true }, { href: "/operador/prospeccao", label: "Prospecção", admin: true }, { href: "/operador/mensalidades", label: "Mensalidades" }),
         ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }, { href: "/operador/cancelamentos", label: "Cancelamentos" }, { href: "/operador/pos-venda", label: "Pós-venda" }),
         ...mod("Clientes", UserRound, { href: "/operador/clientes", label: "Clientes" }, { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }, { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos" }),
         ...mod("Comunicados", Megaphone, { href: "/operador/comunicados", label: "Para as lojas" }, { href: "/operador/avisos-clientes", label: "No app do cliente" }),
-      ] },
-      { label: "Captação", items: [
         ...mod("Captação", Users, { href: "/operador/rua", label: "Equipe de rua" }, { href: "/operador/indicacoes", label: "Indique e ganhe" }, { href: "/operador/demonstracao", label: "Link de demonstração" }, { href: "/operador/materiais", label: "Materiais" }),
       ] },
       { label: "Resultados", items: [
         ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/relatorios", label: "Financeiro" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }, { href: "/operador/indicadores", label: "Indicadores" }, ...(["admin", "finance"].includes(operatorRole ?? "") ? [{ href: "/operador/funil-comercial", label: "Funil comercial" }] : []), { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/avaliacoes", label: "Avaliações" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
       ] },
-      { label: "Sistema", items: [
+      { label: "Ajustes", items: [
         ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Visão geral", admin: true }, { href: "/operador/configuracoes/feriados", label: "Feriados" }),
         ...mod("Mensagens", Mail, { href: "/operador/mensagens", label: "Automáticas", admin: true }, { href: "/operador/entregas", label: "Entregas e recuperação" }, { href: "/operador/whatsapp", label: "WhatsApp", admin: true }, { href: "/operador/respostas", label: "Respostas prontas" }),
         ...page("/operador/equipe", "Equipe", Users, true),
@@ -185,31 +183,33 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
       ] },
     ];
   // Routines appear first for the role that uses them. Destinations with read access remain available.
-  const priority = operatorRole === "finance" ? ["Financeiro", "Cobrança"] : canReview ? ["Análise de crédito"] : [];
+  const priority = operatorRole === "finance" ? ["Financeiro", "Cobrança"] : operatorRole === "analyst" ? ["Crédito"] : [];
   const groups = area === "operator"
     ? [...priority.flatMap((label) => navigationGroups.filter((group) => group.label === label)), ...navigationGroups.filter((group) => !priority.includes(group.label))]
     : navigationGroups;
 
-  // Ctrl/Cmd+K palette: the same store screens the menu shows (so profile and admin filters carry over).
-  const paletteEntries = area === "store" && !blocked
-    ? [...(canSell ? [{ href: "/loja/solicitacoes/nova", label: "Nova solicitação", group: "Atendimento" }] : []),
+  const paletteEntries = !blocked
+    ? [...(canSell ? [{ href: "/loja/solicitacoes/nova", label: "Nova solicitação", group: "Balcão" }] : []),
       ...groups.flatMap((group) => group.items.flatMap((item) => item.tabs.map((tab) => ({ href: tab.href, label: tab.label, group: group.label, moduleLabel: item.label, description: tab.description })))),
-      { href: "/loja/modulos", label: "Todos os módulos", group: "Minha loja" }]
+      ...(area === "store" ? [{ href: "/loja/modulos", label: "Todos os módulos", group: "Minha loja" }] : [])]
     : [];
   const badge = (...paths: string[]) => counts ? <NavigationCount counts={counts} paths={paths} /> : null;
   const isActive = (href: string) => pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`)) || (pathname.startsWith("/crediario/carnes/") && (href === "/operador/cobrancas" || href === "/loja/solicitacoes"));
   // The open module and its tab: the longest matching tab wins (/operador/cobrancas/lembretes over /operador/cobrancas).
   const current = groups.flatMap((group) => group.items).flatMap((item) => item.tabs.filter((tab) => isActive(tab.href)).map((tab) => ({ item, tab })))
     .sort((x, y) => y.tab.href.length - x.tab.href.length)[0];
-  // Store menu: the block holding the open page starts expanded; pages outside the menu open the first block.
-  const openGroup = (groups.find((group) => current && group.items.includes(current.item)) ?? groups[0])?.label;
+  const currentGroup = groups.find((group) => current && group.items.includes(current.item));
+  const openGroup = (currentGroup ?? groups[0])?.label;
+  const storeShortcuts = ["Balcão", "Vendas", "Clientes"];
   const mobileHrefs = blocked
     ? ["/loja/mensalidade", "/loja/suporte"]
-    : area === "store" ? ["/loja", "/loja/solicitacoes", "/loja/clientes"]
+    : area === "store" ? storeShortcuts.map((label) => groups.find((group) => group.label === label)?.items[0]?.href)
     : canManageFinance && !canReview ? ["/operador/financeiro", "/operador/conciliacao", "/operador/cobranca-hoje"]
-    : ["/operador/fila", "/operador/caixa", canManageFinance ? "/operador/conciliacao" : "/operador/cobranca-hoje"];
+    : canManageFinance ? ["/operador/caixa", "/operador/fila", "/operador/conciliacao"]
+    : ["/operador/fila", "/operador/caixa", "/operador/cobranca-hoje"];
   const tabs = mobileHrefs.flatMap((href) => groups.flatMap((group) => group.items.filter((item) => item.href === href)));
-  const moreIsCurrent = current && !tabs.includes(current.item);
+  const storeShortcutCurrent = area === "store" && !blocked && tabs.some((item) => currentGroup?.items.includes(item));
+  const moreIsCurrent = current && !tabs.includes(current.item) && !storeShortcutCurrent;
   const moreTabs = current?.item.tabs.filter((tab, index, all) => all.length > 4 && !tab.contextual && index >= 3 && tab !== current.tab) ?? [];
   const visibleTabs = current?.item.tabs.filter((tab, index, all) => (!tab.contextual || tab === current.tab) && (all.length <= 4 || index < 3 || tab === current.tab)) ?? [];
 
@@ -242,9 +242,8 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
               const countPaths = itemTabs[0]?.href === "/operador/caixa" ? ["/operador/caixa"] : itemTabs.map((tab) => tab.href);
               return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(...countPaths)}</Link>;
             });
-            // Store blocks fold; the group total shows on the closed heading only (CSS hides it when open).
-            if (area === "store" && !blocked && group.label !== "Atendimento") return <details key={group.label} className="store-nav-group" open={group.label === openGroup}>
-              <summary className="store-nav-group-label"><span>{group.label}</span>{badge(...group.items.flatMap((item) => item.tabs.map((tab) => tab.href)))}<ChevronDown size={14} className="store-nav-chevron" aria-hidden /></summary>
+            if (!blocked) return <details key={group.label} className="store-nav-group" open={group.label === openGroup}>
+              <summary className="store-nav-group-label"><span>{group.label}</span>{area === "store" && badge(...group.items.flatMap((item) => item.tabs.map((tab) => tab.href)))}<ChevronDown size={14} className="store-nav-chevron" aria-hidden /></summary>
               <div className="grid gap-px">{items}</div>
             </details>;
             return <div key={group.label} className="grid gap-px"><span className="sidebar-group-label">{group.label}</span>{items}</div>;
@@ -261,7 +260,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           {area === "operator" && <Link href={operatorHome} className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && storeName && <span className="topbar-context" title={storeName}>{storeName}</span>}</div>
           <div className="topbar-actions">{area === "store" && unitSwitcher}{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools />}</>}
-            {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, CPF ou protocolo</label><input id="store-search" name="q" type="search" placeholder="Cliente, CPF ou protocolo" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} />}<RealtimeRefresh area={area} />{area === "store" && canSell && !blocked && !["/loja", "/loja/solicitacoes", "/loja/solicitacoes/nova"].includes(pathname) && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+            {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, CPF ou protocolo</label><input id="store-search" name="q" type="search" placeholder="Cliente, CPF ou protocolo" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} area={area} />}<RealtimeRefresh area={area} />{area === "store" && canSell && !blocked && !["/loja", "/loja/solicitacoes", "/loja/solicitacoes/nova"].includes(pathname) && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>
@@ -275,7 +274,12 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         </main>
       </div>
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
-        {tabs.map(({ href, label, icon: Icon, tabs: moduleTabs }) => <Link key={href} href={href} aria-current={moduleTabs.some((tab) => tab === current?.tab) ? "page" : undefined}><i className="tab-icon" aria-hidden="true"><Icon size={20} /></i><span>{label}</span>{area === "store" && badge(href)}</Link>)}
+        {tabs.map((item) => {
+          const { href, label, icon: Icon, tabs: moduleTabs } = item;
+          const group = area === "store" && !blocked ? groups.find((entry) => entry.items.includes(item)) : undefined;
+          const active = moduleTabs.some((tab) => tab === current?.tab) ? "page" : group && group === currentGroup ? "location" : undefined;
+          return <Link key={href} href={href} aria-current={active}><i className="tab-icon" aria-hidden="true"><Icon size={20} /></i><span>{group?.label ?? label}</span>{area === "store" && badge(href)}</Link>;
+        })}
         <button type="button" onClick={openMenu} aria-controls="app-navigation" aria-expanded={menuOpen} aria-current={moreIsCurrent ? "location" : undefined}><i className="tab-icon" aria-hidden="true"><Menu size={20} /></i><span>Mais</span></button>
       </nav>}
     </div>

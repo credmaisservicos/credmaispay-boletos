@@ -1,7 +1,7 @@
 type SearchParams = Record<string, string | string[] | undefined>;
 
 export function operatorHomeHref(role: string | null | undefined, searchParams?: SearchParams) {
-  const path = role === "finance" ? "/operador/conciliacao" : "/operador/fila";
+  const path = role === "finance" ? "/operador/conciliacao" : role === "admin" ? "/operador/caixa" : "/operador/fila";
   if (!searchParams) return path;
 
   const query = new URLSearchParams();

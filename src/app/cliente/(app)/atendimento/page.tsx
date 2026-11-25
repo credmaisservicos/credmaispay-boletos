@@ -34,7 +34,7 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
   const message = secondCopy && paymentLabel ? `Preciso da segunda via do boleto para este pagamento (${paymentLabel}).`
     : params.assunto === "comprovante" && paymentLabel ? `Paguei a ${paymentLabel} por fora do app. Envio o comprovante a seguir.` : params.assunto === "duvida" && selected && paymentLabel ? `Tenho uma dúvida sobre este pagamento (${paymentLabel}).` : undefined;
   return <>
-    <BackToAccount history={params.voltar_historico} /><div className="capp-page-heading"><h1 className="capp-title">Atendimento</h1></div>
+    {selected && !params.voltar_historico ? <Link href={`/cliente/compras/${selected}`} className="capp-back-link action-control">Voltar à compra</Link> : <BackToAccount history={params.voltar_historico} />}<div className="capp-page-heading"><h1 className="capp-title">Atendimento</h1></div>
     <nav aria-label="Atalhos de atendimento" className="capp-pay-actions">
       <a href="#novo" className="capp-button">Novo pedido</a><a href="#pedidos" className="capp-button is-secondary">Meus pedidos</a>
     </nav>

@@ -19,11 +19,12 @@ import { ErrorNote } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
-import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
+import { applicationListHref, applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { storeSaleStep } from "@/lib/workflow/store-sale";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { formatCnpj } from "@/lib/validation/cnpj";
+import { hideEmail, hidePhone } from "@/lib/ui/masks";
 
 const ENTRY_ERRORS: Record<string, string> = {
   "entrada-not_configured": "A integração com o Asaas ainda não está configurada no servidor.",
@@ -40,8 +41,11 @@ const ENTRY_ERRORS: Record<string, string> = {
 export default async function SaleScreenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; venda?: string; voltar?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, storeName, membership } = await requireStoreCan("vendas_concluir");
+  const { client, storeName, membership } = await requireStoreCan("propostas_ler");
   const canSensitive = storeCan(membership, "vendas_concluir");
+  const canReadContract = storeCan(membership, "documentos_ler");
+  const canAccept = canReadContract && storeCan(membership, "propostas_aceite");
+  const canEditDelivery = storeCan(membership, "pos_venda_ler") && storeCan(membership, "pos_venda_editar");
   const query = await searchParams;
   const listQuery = applicationListQuery(query.voltar);
   const contextParam = applicationReturnParam(listQuery);
@@ -66,21 +70,24 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   if (!sale && !approvalValid) redirect(detailHref);
   const [{ data: customer }, { data: contract, error: contractError }, { data: holidays }, { data: firstInstallment, error: firstInstallmentError }, { data: delivery, error: deliveryError }] = await Promise.all([
     client.from("customers").select("full_name, phone, email").eq("id", application.customer_id).maybeSingle(),
-    sale ? client.from("sale_contracts").select("status, accepted_at, accepted_name").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    sale && canReadContract ? client.from("sale_contracts").select("status, accepted_at, accepted_name").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     client.from("holidays").select("day, name").gte("day", today).lte("day", addDays(today, 120)),
     sale ? client.from("installments").select("due_on, status, boleto_url, digitable_line").eq("sale_id", sale.id).order("installment_number").limit(1).maybeSingle() : Promise.resolve({ data: null, error: null }),
     sale ? client.from("sale_deliveries").select("delivered_on, scheduled_on").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
+  if (!customer && !storeCan(membership, "clientes_ler")) return <div className="page-content ob-page lv-page">
+    <header className="ob-hello"><div><StoreCrumb parent="Solicitações" href={applicationListHref(listQuery)}>Venda</StoreCrumb><h1>Venda {application.protocol}</h1></div></header>
+    <p className="info-banner">Uma pessoa com acesso ao cadastro do cliente pode acompanhar esta venda.</p>
+  </div>;
   if (!customer) notFound();
   const company = application.buyer_company as BuyerCompany | null;
-  const { data: automatic } = sale
-    ? await client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
-    : { data: null };
-  const portalCookie = await cookies();
-  const portalToken = portalCookie.get(portalLinkCookieName(id))?.value;
-  const { data: activePortalLink } = sale
-    ? await client.from("customer_portal_links").select("token_hash").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
-    : { data: null };
+  const [{ data: automatic }, portalCookie, { data: activePortalLink }, { data: lastLinkAttempt }] = await Promise.all([
+    sale ? client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
+    cookies(),
+    sale && canAccept ? client.from("customer_portal_links").select("token_hash, expires_at").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
+    sale && canAccept ? client.from("audit_events").select("created_at").eq("application_id", id).eq("event_type", "sale.links_sent").order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
+  ]);
+  const portalToken = canAccept ? portalCookie.get(portalLinkCookieName(id))?.value : undefined;
   const tokenHash = portalLinkTokenHash(portalToken);
   const portalBase = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
   const initialPortalUrl = sale && portalToken && tokenHash === activePortalLink?.token_hash ? `${portalBase}/c/${portalToken}` : undefined;
@@ -88,23 +95,24 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const entryNeeded = Boolean(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required");
   const entryPaid = sale?.entry_status === "paid";
   const accepted = contract?.status === "accepted";
-  const waiting = Boolean(sale && sale.status === "active" && ((entryNeeded && !entryPaid && sale.entry_status !== "cancelled") || contract?.status === "pending" || (!contract && !contractError)));
+  const waiting = Boolean(sale && sale.status === "active" && ((entryNeeded && !entryPaid && sale.entry_status !== "cancelled") || contract?.status === "pending" || (canReadContract && !contract && !contractError)));
   const customerPhone = customer.phone.replace(/\D/g, "");
   const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
   const firstBoletoReady = Boolean(firstInstallment?.boleto_url || firstInstallment?.digitable_line);
   const boletoPending = accepted && Boolean(firstInstallment && !["paid", "cancelled"].includes(firstInstallment.status) && !firstBoletoReady && automatic?.status !== "active");
   const entryIssue = sale && !sale.entry_pix_copy_paste && automatic?.status !== "active" ? entryIssueMessage(sale.entry_issue_status) : null;
   const nextSaleStep = storeSaleStep({
-    detailHref, saleHref, approved: approvalValid, sale, contractStatus: contract?.status,
-    contractUnavailable: Boolean(contractError), canSell: true, canComplete: canSensitive, delivery, deliveryUnavailable: Boolean(deliveryError),
+    detailHref, saleHref, approved: approvalValid, approvalUntil: decision?.valid_until, sale, contractStatus: contract?.status,
+    contractUnavailable: Boolean(contractError), contractRestricted: !canReadContract, canAccept, canComplete: canSensitive, canEditDelivery,
+    delivery, deliveryUnavailable: Boolean(deliveryError),
   });
 
   const entryDone = !entryNeeded || entryPaid;
   const steps: SaleProgressStep[] = [
     { label: "Venda confirmada", status: sale?.status === "cancelled" ? "cancelled" : sale ? "done" : "pending" },
     { label: !entryNeeded ? "Sem entrada" : sale?.entry_charge_method === "store_pix" && sale.entry_status !== "cancelled" ? "Repasse da entrada à CredMaisPay" : "Entrada recebida", status: !sale ? "unavailable" : entryDone ? "done" : sale.entry_status === "cancelled" ? "cancelled" : "pending" },
-    { label: "Aceite do contrato", status: accepted ? "done" : contract?.status === "cancelled" ? "cancelled" : sale && !contractError ? "pending" : "unavailable" },
-    { label: "Carnê disponível ao cliente", status: sale?.status !== "active" || contractError || contract?.status === "cancelled" ? "unavailable" : accepted ? "done" : "pending" },
+    { label: "Aceite do contrato", status: accepted ? "done" : contract?.status === "cancelled" ? "cancelled" : sale && canReadContract && !contractError ? "pending" : "unavailable" },
+    { label: "Carnê disponível ao cliente", status: sale?.status !== "active" || !canReadContract || contractError || contract?.status === "cancelled" ? "unavailable" : accepted ? "done" : "pending" },
     { label: automatic?.status === "active" ? "Pix Automático ativo" : "Primeiro boleto emitido", status: sale?.status !== "active" || firstInstallmentError || !firstInstallment || firstInstallment.status === "cancelled" ? "unavailable" : automatic?.status === "active" || firstBoletoReady ? "done" : firstInstallment.status === "paid" ? "unavailable" : "pending" },
   ];
   return <div className="page-content ob-page lv-page">
@@ -117,8 +125,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       Venda concluída. {accepted ? "Contrato aceito. O cliente já pode ver os vencimentos no app." : contract?.status === "pending" ? "Envie o link de aceite ao cliente abaixo." : "Confira o status do contrato abaixo."}
     </div>}
     {query.erro && Object.hasOwn(ENTRY_ERRORS, query.erro) && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
-    {sale && <p className="screen-reader-only" role="status">{sale.status === "cancelled" ? "Venda cancelada." : contractError ? "Status do contrato indisponível." : accepted ? "Contrato aceito." : contract?.status === "pending" ? "Aguardando aceite do contrato." : contract?.status === "cancelled" ? "Contrato cancelado." : "Contrato ainda não gerado."}{entryNeeded && ` ${entryPaid ? "Entrada paga." : sale.entry_status === "cancelled" ? "Entrada cancelada." : sale.entry_charge_method === "store_pix" ? "Repasse da entrada pendente." : "Entrada pendente."}`}</p>}
-    {nextSaleStep?.action?.href === `${detailHref}#entrega` && <SaleNextAction step={nextSaleStep} />}
+    {sale && <p className="screen-reader-only" role="status">{sale.status === "cancelled" ? "Venda cancelada." : !canReadContract ? "Contrato com acesso restrito." : contractError ? "Status do contrato indisponível." : accepted ? "Contrato aceito." : contract?.status === "pending" ? "Aguardando aceite do contrato." : contract?.status === "cancelled" ? "Contrato cancelado." : "Contrato ainda não gerado."}{entryNeeded && ` ${entryPaid ? "Entrada paga." : sale.entry_status === "cancelled" ? "Entrada cancelada." : sale.entry_charge_method === "store_pix" ? "Repasse da entrada pendente." : "Entrada pendente."}`}</p>}
+    {nextSaleStep && <SaleNextAction step={nextSaleStep} />}
     <div className="lv-split">
     <div className="lv-stack">
 
@@ -143,13 +151,20 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     {sale && <>
       {sale.status === "cancelled" && <section className="ob-card"><h2>Venda cancelada</h2><p className="status-explainer">Consulte o histórico na ficha da solicitação. O carnê não deve ser entregue.</p></section>}
       {sale.status === "active" && contractError && <section className="ob-card" role="alert"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Não foi possível consultar o contrato</h2><p className="status-explainer">Atualize esta página antes de orientar o cliente.</p><a className="table-link" href={saleHref}>Tentar novamente</a></section>}
-      {sale.status === "active" && !contract && !contractError && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato</h2><p className="status-explainer">A CredMaisPay ainda não gerou o contrato desta venda. Esta tela atualiza sozinha quando ele estiver disponível.</p><a className="table-link" href={saleHref}>Atualizar agora</a></section>}
+      {sale.status === "active" && canReadContract && !contract && !contractError && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato</h2><p className="status-explainer">A CredMaisPay ainda não gerou o contrato desta venda. Esta tela atualiza sozinha quando ele estiver disponível.</p><a className="table-link" href={saleHref}>Atualizar agora</a></section>}
       {sale.status === "active" && contract?.status === "cancelled" && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato cancelado</h2><p className="status-explainer">Peça à CredMaisPay para conferir a situação da venda.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
       {sale.status === "active" && contract?.status === "pending" && <section className="ob-card ob-dark lv-sale-hero" id="contrato" tabIndex={-1} aria-labelledby="await-accept">
-        <div className="ob-head"><h2 id="await-accept">Aguardando aceite do cliente</h2><span className="om-live" aria-hidden="true" /></div>
-        <p>Envie o link ao contato cadastrado ou mostre o QR para o cliente aceitar o contrato no celular. Esta tela atualiza quando ele aceitar.</p>
-        <SaleLinksPanel saleId={sale.id} hasPhone={customer.phone.replace(/\D/g, "").length >= 10} hasEmail={Boolean(customer.email?.trim())} initialUrl={initialPortalUrl} hasActiveLink={Boolean(activePortalLink)} />
-        <p className="ob-quiet">Para fazer no balcão, <Link className="table-link" href={`${detailHref}#verificacao`}>confirme o código do cliente</Link> e abra o <Link className="table-link" href={`${detailHref}#aceite`}>aceite no balcão</Link>.</p>
+        <div className="ob-head"><h2 id="await-accept">Link de aceite</h2><span className="om-live" aria-hidden="true" /></div>
+        {canAccept ? <>
+          <p>Envie o link ao contato cadastrado ou mostre o QR para o cliente aceitar o contrato no celular. Esta tela atualiza quando ele aceitar.</p>
+          <SaleLinksPanel saleId={sale.id} hasPhone={customerPhone.length >= 10} hasEmail={Boolean(customer.email?.trim())}
+            phoneHint={hidePhone(customer.phone)} emailHint={hideEmail(customer.email ?? "")} initialUrl={initialPortalUrl} hasActiveLink={Boolean(activePortalLink)} />
+          {(lastLinkAttempt || activePortalLink) && <p className="ob-quiet">
+            {lastLinkAttempt && <>Última tentativa de envio: {formatDateTime(lastLinkAttempt.created_at)}. </>}
+            {activePortalLink && <>Link ativo até {formatDateTime(activePortalLink.expires_at)}.</>}
+          </p>}
+          {storeCan(membership, "propostas_complementar") && <p className="ob-quiet">Para fazer no balcão, <Link className="table-link" href={`${detailHref}#verificacao`}>confirme o código do cliente</Link> e abra o <Link className="table-link" href={`${detailHref}#aceite`}>aceite no balcão</Link>.</p>}
+        </> : <p className="status-explainer">Uma pessoa da loja com acesso ao aceite pode enviar o link para o cliente assinar.</p>}
       </section>}
       {accepted && sale.status === "active" && <section className="ob-card ob-dark lv-sale-hero" aria-labelledby="accepted-title">
         <div className="ob-head"><h2 id="accepted-title"><svg className="lv-check-anim" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle className="om-draw" pathLength={1000} cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" /><path className="om-draw lv-check-tick" pathLength={1000} d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>Contrato aceito</h2></div>

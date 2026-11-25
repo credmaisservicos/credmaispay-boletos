@@ -150,7 +150,7 @@ test("bureau and identity flows explain their current step while waiting", () =>
   assert.match(bureau, /Pronto para consultar/);
   assert.match(identity, /Etapas da conferência de identidade/);
   assert.match(identity, /Enviando 3 fotos/);
-  assert.match(identity, /aria-busy=\{step === "sending"\}/);
+  assert.match(identity, /aria-busy=\{step === "opening" \|\| step === "sending"\}/);
 });
 
 test("mobile demo exposes selected details and gives the store a direct new-proposal action", () => {

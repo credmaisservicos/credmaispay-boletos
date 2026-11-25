@@ -22,6 +22,14 @@ export const AFTERSALE_KINDS: Record<string, string> = {
   delivery_scheduled: 'Entrega agendada', delivered: 'Entregue', exchange_requested: 'Troca solicitada',
   return_requested: 'Devolução solicitada', in_review: 'Em análise', resolved: 'Resolvida',
 };
+
+export function nextOpticalStage(latest?: string) {
+  if (!latest) return 'sent_to_lab';
+  if (latest === 'sent_to_lab') return 'ready_for_pickup';
+  if (latest === 'ready_for_pickup') return 'picked_up';
+  return null;
+}
+
 export const QUOTATION_STAGES: Record<string, string> = { open: 'Em conversa', sent: 'Orçamento enviado', closed: 'Encerrado', converted: 'Proposta iniciada' };
 export const INTEREST_STAGES: Record<string, string> = { saved: 'Aguardando a loja', contacted: 'Loja em contato', quoted: 'Orçamento em preparação', closed: 'Encerrado', cancelled: 'Cancelado por você' };
 

@@ -15,6 +15,7 @@ import { STAFF_PROFILES } from "@/lib/store/permissions";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { GrantFields, type TeamUnitOption } from "./grant-fields";
 import { proposalGrantHint } from "./grant-rules";
+import { NetworkNavigation } from "../network-overview";
 
 export const metadata: Metadata = { title: "Equipe e acessos · CredMaisPay" };
 
@@ -168,6 +169,7 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
           <InviteForm units={active} />
         </ModalAction>}
       </FinanceHeading>
+      {network.some(({ is_head_office }) => is_head_office) && <NetworkNavigation current="equipe" />}
       {message && <p className="info-banner" role="status">{message}</p>}
       {error && <p className="panel-error" role="alert">{error}</p>}
       {failed && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}

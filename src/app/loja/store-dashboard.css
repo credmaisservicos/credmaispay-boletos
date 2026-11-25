@@ -40,6 +40,7 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 /* Compact attention strips (overdue fee, online forms waiting): icon or avatars, one line of text, one button. */
 .store-shell .store-strip { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
 .store-shell .store-strip.is-bad { box-shadow: inset 4px 0 0 var(--bad); }
+.store-shell .store-inline-forms { border-top: 1px solid var(--line); margin-top: 12px; padding-inline: 0; }
 .store-shell .store-strip-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-soft); color: var(--bad); }
 .store-shell .store-strip-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .store-shell .store-strip-text strong { font-size: 14px; font-weight: 700; }
@@ -163,7 +164,6 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 /* Attention strips: .ob-card stacks in a column, so the strip sets the row back (icon, text, button on one line). */
 .store-shell .bento-attention .store-strip { flex-direction: row; justify-content: flex-start; min-height: 64px; text-align: left; }
 .store-shell .bento-attention .store-strip > .ob-btn { flex: none; margin-left: auto; }
-.store-shell .bento-strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 8px; }
 
 /* Month goal: half gauge that fills once on load, money beside it. */
 .store-shell .bento-goal { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 18px; padding-block: 12px; }

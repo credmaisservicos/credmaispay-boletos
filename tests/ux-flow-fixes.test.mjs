@@ -34,7 +34,7 @@ test("store request search has one unique and associated label id", () => {
 
 test("accepted contract completes digital carnet delivery and clears the QR prompt", () => {
   const source = read("src/app/loja/solicitacoes/[id]/venda/page.tsx");
-  expectMatch(source, /status: sale\?\.status !== "active" \|\| contractError \|\| contract\?\.status === "cancelled" \? "unavailable" : accepted \? "done" : "pending"/, "mark the digital carnet available after acceptance regardless of entry payment, while guarding failed lookups and cancelled contracts");
+  expectMatch(source, /status: sale\?\.status !== "active" \|\| !canReadContract \|\| contractError \|\| contract\?\.status === "cancelled" \? "unavailable" : accepted \? "done" : "pending"/, "mark the digital carnet available to authorized staff after acceptance, while guarding failed lookups and cancelled contracts");
   expectMatch(source, /accepted \? "Contrato aceito\. O cliente já pode ver os vencimentos no app/, "describe what the customer can see before a boleto is issued");
   expectMatch(source, /"Primeiro boleto emitido"[^\n]*firstBoletoReady/, "track boleto emission separately from contract acceptance");
   assert.equal(/Mostre os QR codes ao cliente/.test(source), false, "do not tell the operator to show QR codes after acceptance");

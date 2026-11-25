@@ -42,11 +42,13 @@ test("the operator workspace keeps open exceptions, approvals and failed sends d
       error: null,
       data: name === "operator_reconciliation_summary"
         ? [{ kind: "payment_problem", item_count: 7 }]
-        : [{ status: "awaiting_approval", amount_cents: 6500, item_count: 4 }, { status: "failed", item_count: 2 }, { status: "completed", item_count: 12 }],
+        : [{ status: "awaiting_approval", amount_cents: 6500, item_count: 4 }, { status: "pending", amount_cents: 1000, item_count: 1 }, { status: "processing", amount_cents: 3000, item_count: 3 }, { status: "failed", item_count: 2 }, { status: "completed", item_count: 12 }],
     }) },
   }));
   const tree = await page();
-  assert.deepEqual(find(tree, "FinanceSummary")[0].metrics.map((metric) => metric.value), [7, 4, 2]);
+  const metrics = find(tree, "FinanceSummary")[0].metrics;
+  assert.deepEqual(metrics.map((metric) => metric.value), [7, 4, 2, 1, 3]);
+  assert.ok(metrics.some((metric) => metric.href === "/operador/repasses?filtro=autorizadas#historico"));
   const links = find(tree, "FinanceTools").flatMap(({ items }) => items.map((item) => item.href));
   assert.ok(links.includes("/operador/conciliacao"));
   assert.ok(!links.includes("/operador/tesouraria") && !links.includes("/operador/custos") && !links.includes("/operador/cobrancas/lote"));

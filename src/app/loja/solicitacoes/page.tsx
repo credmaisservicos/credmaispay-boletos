@@ -41,6 +41,8 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const params = await searchParams;
   const canSell = storeCan(membership, "propostas_criar");
   const canComplete = storeCan(membership, "vendas_concluir");
+  const canAccept = storeCan(membership, "propostas_aceite") && storeCan(membership, "documentos_ler");
+  const canComplement = storeCan(membership, "propostas_complementar");
   const { term: rawQuery, ref } = searchTerm(params);
   const { group, args } = storeApplicationFilters(params);
   const { p_min: minCents, p_max: maxCents, p_order: order, p_waiting: atStore } = args;
@@ -121,31 +123,31 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   /** Next step for the store on a row (also the main button of the preview). */
   const actionFor = (row: Row) => {
     const status = row.display_status;
-    if (canSell && row.sale_status === "active" && (row.contract_status === "pending" || (row.contract_status === "accepted" && row.entry_status === "pending" && Number(row.entry_cents) > 0))) {
+    const saleHref = `/loja/solicitacoes/${row.id}/venda${returnParam ? `?${returnParam}` : ""}`;
+    if (status === "approved" && canComplete) return { href: `${saleHref}#confirmar-venda`, label: "Concluir venda" };
+    if (row.sale_status === "active" && (row.contract_status === "pending" || (row.contract_status === "accepted" && row.entry_status === "pending" && Number(row.entry_cents) > 0))) {
       const step = storeSaleStep({
         detailHref: detailHref(row.id),
-        saleHref: "/loja/solicitacoes/" + row.id + "/venda" + (returnParam ? "?" + returnParam : ""),
+        saleHref,
         approved: false,
         sale: {
           status: row.sale_status, entry_cents: Number(row.entry_cents), entry_status: row.entry_status ?? "",
           entry_charge_method: row.entry_charge_method,
         },
-        contractStatus: row.contract_status, contractUnavailable: false, canSell, canComplete,
+        contractStatus: row.contract_status, contractUnavailable: false, canAccept, canComplete, canEditDelivery: false,
         delivery: null, deliveryUnavailable: false,
       });
       if (step?.action) return step.action;
     }
-    return !canSell ? { href: detailHref(row.id), label: "Ver solicitação" } : status === "expired"
+    return status === "expired" && canSell
       ? { href: `${newForCustomer}${row.customer_id}${returnParam ? `&${returnParam}` : ""}`, label: "Nova solicitação" }
-      : row.status === "rejected" || row.status === "cancelled"
+      : canSell && (row.status === "rejected" || row.status === "cancelled")
       ? { href: `${newForCustomer}${row.customer_id}&valor=${(Number(row.proposed_sale_amount_cents) / 100).toFixed(2)}&parcelas=${row.proposed_installment_count}&frequencia=${row.proposed_payment_frequency}${returnParam ? `&${returnParam}` : ""}`, label: "Refazer com ajustes" }
       : row.status === "needs_information"
       ? { href: `${detailHref(row.id)}#pendencia`, label: "Ver pendência" }
-      : row.status === "draft"
+      : row.status === "draft" && canComplement
         ? { href: `/loja/solicitacoes/nova?retomar=${row.id}${returnParam ? `&${returnParam}` : ""}`, label: "Continuar" }
-        : row.status === "approved" && canComplete
-          ? { href: `/loja/solicitacoes/${row.id}/venda${returnParam ? `?${returnParam}` : ""}#confirmar-venda`, label: "Concluir venda" }
-          : { href: detailHref(row.id), label: "Abrir" };
+        : { href: detailHref(row.id), label: "Abrir" };
   };
   const statusBadge = (row: Row) => <StoreApplicationStatus status={row.display_status} />;
   // Preview drawer (?ver=<id>): only a row of the current filtered list, so the URL never reaches another store's data.
@@ -196,10 +198,11 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       {params.visao === "erro" && <p className="form-error" role="alert">Não foi possível salvar ou remover o filtro. Use um nome curto e diferente dos outros (até 12 filtros).</p>}
       <StoreSavedFilters scope="solicitacoes" current={hrefFor(group.key, true, false).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
       {invalidRange && <ErrorNote>O início do período ou valor mínimo é maior que o final. Ajuste os campos ou limpe os filtros.</ErrorNote>}
-      {(waitingCount > 0 || atStore || actionCount > 0) && <nav className="ob-chips" aria-label="Atalhos de trabalho">
-        {actionCount > 0 && group.key !== "acao" && <IntentLink className="ob-chip" href={hrefFor("acao")}>Precisa de ação <span className="chip-count">{actionCount}</span></IntentLink>}
+      <nav className="ob-chips" aria-label="Atalhos de trabalho">
+        {[["acao", "Precisa de ação"], ["andamento", "Em análise"], ["contrato", "Aguardando aceite"], ["vendidas", "Vendidas"]].map(([key, label]) =>
+          <IntentLink key={key} className="ob-chip" href={hrefFor(key)} aria-current={group.key === key ? "true" : undefined}>{label}{key === "acao" && listAvailable && <span className="chip-count">{actionCount}</span>}</IntentLink>)}
         {(waitingCount > 0 || atStore) && <IntentLink className="ob-chip" href={linkWith({ loja: atStore ? "" : "1" })} aria-current={atStore ? "true" : undefined}>Cliente na loja <span className="chip-count">{waitingCount}</span></IntentLink>}
-      </nav>}
+      </nav>
       {invalidAuthor && <ErrorNote retry={membersUnavailable}>{membersUnavailable ? "Não foi possível verificar o vendedor. Tente novamente ou remova o filtro." : "Vendedor indisponível nesta unidade. Selecione outro ou remova o filtro."}</ErrorNote>}
       {result?.error && <ErrorNote retry>Falha ao carregar solicitações. Tente novamente.</ErrorNote>}
       {listAvailable && rows.length === 0 && (activeFilters.length === 0 && count === 0

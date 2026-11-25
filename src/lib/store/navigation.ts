@@ -41,21 +41,14 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
   ];
 
   return [
-    { label: "Atendimento", items: [
+    { label: "Balcão", items: [
       page(Home, "", "Início", "Veja o que precisa de atenção no balcão desta unidade."),
-      ...(sell ? [page(FileText, "/solicitacoes", "Solicitações", "Acompanhe propostas e vendas."),
-        page(Inbox, "/fichas", "Fichas online", "Confira o que chegou pelo link da loja.")] : []),
+      ...(sell ? [page(Inbox, "/fichas", "Fichas online", "Confira o que chegou pelo link da loja.")] : []),
       ...(can("propostas_criar") ? [page(Calculator, "/simulador", "Simular parcelas", "Confira as condições de parcelamento para o cliente.")] : []),
+      ...(sell ? [page(Monitor, "/tv", "Tela do balcão", "Acompanhe o andamento das propostas em uma tela de atendimento.")] : []),
     ] },
-    { label: "Clientes", items: [
-      ...(can("clientes_ler") ? [navModule("Clientes", UserRound,
-        destination("/clientes", "Clientes", "Encontre o cadastro, o histórico da compra e as formas de contato."),
-        ...(sell ? [destination("/recompra", "Prontos para nova compra", "Veja clientes com histórico para oferecer uma nova compra.")] : []),
-        destination("/avaliacoes", "Avaliações", "Leia as avaliações que clientes fizeram das compras.")),
-        ...(can("propostas_criar") ? [page(Search, "/consulta", "Ver cadastro pelo CPF", "Localize o cliente no balcão e confira os próximos passos.")] : [])] : []),
-      ...(consultations.length ? [navModule("Consultas de crédito", SearchCheck, ...consultations)] : []),
-    ] },
-    { label: "Operação da loja", items: [
+    { label: "Vendas", items: [
+      ...(sell ? [page(FileText, "/solicitacoes", "Solicitações", "Acompanhe propostas e vendas.")] : []),
       ...(can("agenda_ler") ? [
         navModule("Orçamentos e contatos", CalendarClock,
           destination("/orcamentos", "Orçamentos", "Prepare propostas comerciais e combine o retorno com o cliente."),
@@ -65,12 +58,16 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
       ...(sell || can("caixa_lancar") ? [page(ShoppingBag, "/vendas-pagas", "Vendas pagas", "Registre ou consulte vendas pagas na loja.")] : []),
       ...(can("pos_venda_ler") ? [page(ShoppingBag, "/pos-venda", "Pós-venda", "Acompanhe laboratório, retirada, entrega, troca ou devolução.")] : []),
       ...(products.length ? [navModule("Produtos", Package, ...products)] : []),
-      navModule("Divulgação", Megaphone,
-        destination("/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
-        destination("/materiais", "Materiais", "Baixe peças da CredMaisPay para divulgar o crediário.")),
-      ...(sell ? [page(Monitor, "/tv", "Tela do balcão", "Acompanhe o andamento das propostas em uma tela de atendimento.")] : []),
     ] },
-    ...(finance || can("mensalidade_ler") ? [{ label: "Financeiro", items: [
+    { label: "Clientes", items: [
+      ...(can("clientes_ler") ? [navModule("Clientes", UserRound,
+        destination("/clientes", "Clientes", "Encontre o cadastro, o histórico da compra e as formas de contato."),
+        ...(sell ? [destination("/recompra", "Prontos para nova compra", "Veja clientes com histórico para oferecer uma nova compra.")] : []),
+        destination("/avaliacoes", "Avaliações", "Leia as avaliações que clientes fizeram das compras.")),
+        ...(can("propostas_criar") ? [page(Search, "/consulta", "Ver cadastro pelo CPF", "Localize o cliente no balcão e confira os próximos passos.")] : [])] : []),
+      ...(consultations.length ? [navModule("Consultas de crédito", SearchCheck, ...consultations)] : []),
+    ] },
+    ...(finance || can("mensalidade_ler") ? [{ label: "Dinheiro", items: [
       ...(finance ? [page(Wallet, "/financeiro", "Visão financeira", "Acompanhe os indicadores financeiros da unidade.")] : []),
       ...(money.length ? [navModule("Recebimentos e caixa", CalendarClock, ...money)] : []),
       ...(can("financeiro_ler") ? [navModule("Relatórios", LineChart,
@@ -82,6 +79,9 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
     { label: "Minha loja", items: [
       page(Building2, "/perfil", "Dados da loja", "Confira os contatos, o endereço e a apresentação da unidade."),
       page(UserRound, "/conta", "Minha conta", "Atualize sua senha, confira seus acessos e gerencie a verificação em duas etapas."),
+      navModule("Divulgação", Megaphone,
+        destination("/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
+        destination("/materiais", "Materiais", "Baixe peças da CredMaisPay para divulgar o crediário.")),
       ...(admin && multiUnit ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." }),
         page(Users, "/equipe", "Equipe e acessos", "Confira quem tem acesso às unidades.")] : []),
       page(Bell, "/notificacoes", "Notificações", "Abra avisos de propostas, vendas e atendimentos."),

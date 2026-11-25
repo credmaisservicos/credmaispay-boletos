@@ -10,19 +10,14 @@ html:root .rua .capp-main > * { min-width: 0; }
 .rua .ob-chip { min-height: 44px; }
 .rua .ob-big { white-space: normal; }
 
-/* Tab bar: five sections, always visible, labelled, current one filled black. */
-.rua-tabs { position: fixed; z-index: 30; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; max-width: 560px; margin: 0 auto; padding: 6px; border-radius: 26px; background: var(--surface); box-shadow: 0 6px 30px rgb(0 0 0 / .14); }
+.rua-tabs { position: fixed; z-index: 30; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; max-width: 560px; margin: 0 auto; padding: 6px; border-radius: 26px; background: var(--surface); box-shadow: 0 6px 30px rgb(0 0 0 / .14); }
 .rua-tabs a { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 54px; border-radius: 20px; color: var(--muted); font-size: 11px; font-weight: 700; text-decoration: none; transition: transform .12s; }
 .rua-tabs a:active { transform: scale(.96); }
 .rua-tabs a[aria-current="page"] { background: var(--ink); color: var(--surface); }
 @supports (backdrop-filter: blur(20px)) { .rua-tabs { background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(20px) saturate(1.3); } }
 @media (prefers-reduced-transparency: reduce) { .rua-tabs { background: var(--surface); backdrop-filter: none; } }
 
-/* Inicio: monthly goal ring + next visits. */
-.rua-goal { gap: 14px; }
-.rua-goal-main { display: flex; align-items: center; gap: 18px; }
-.rua-goal-main .ob-ring { flex: none; margin: 0; }
-.rua-goal-main small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+/* Agenda and goal progress. */
 .rua-meter { display: grid; gap: 6px; }
 .rua-meter-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; }
 .rua-meter-top strong { font-size: 15px; font-variant-numeric: tabular-nums; }
@@ -70,6 +65,7 @@ html:root .rua .capp-main > * { min-width: 0; }
 
 /* Extrato de comissões. */
 .rua .rua-statement-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.rua-earnings-nav { display: flex; flex-wrap: wrap; gap: 8px; }
 .rua-statement-filters > label { display: grid; flex: 1 1 132px; min-width: 0; gap: 6px; }
 .rua-statement-filters > label:has(input[type="month"]) { flex-basis: 212px; }
 .rua-statement-filters :is(input, select) { min-width: 0; }
@@ -132,7 +128,7 @@ html:root .rua .capp-main > * { min-width: 0; }
 .rua-summary dt { color: var(--muted); }
 .rua-summary dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 
-@media (max-width: 380px) { .rua-facts { grid-template-columns: 1fr; } .rua-goal-main { flex-wrap: wrap; } }
+@media (max-width: 380px) { .rua-facts { grid-template-columns: 1fr; } }
 
 /* The follow-up chips lived in a scrolling row and the second one was cut at the card edge ("1 retorno(s) hoj"): they wrap instead. */
 .capp-card .chip-row { flex-wrap: wrap; overflow: visible; padding: 0 0 4px; }

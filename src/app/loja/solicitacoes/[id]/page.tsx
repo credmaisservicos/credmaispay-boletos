@@ -174,6 +174,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const phoneDigits = customer.phone.replace(/\D/g, "");
   const canSell = storeCan(membership, "propostas_complementar");
   const canSensitive = storeCan(membership, "vendas_concluir");
+  const canReadContract = storeCan(membership, "documentos_ler");
+  const canEditDelivery = storeCan(membership, "pos_venda_ler") && storeCan(membership, "pos_venda_editar");
   const listQuery = applicationListQuery(query.voltar);
   const fichasQuery = fichasListQuery(query.voltarFichas, sealQuery);
   const contextualQuery = applicationReturnParam(listQuery);
@@ -186,9 +188,10 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const canRedo = canSell && !application.discarded_at && (["rejected", "cancelled"].includes(application.status) || (application.status === "approved" && !approvalValid));
   const newForCustomer = `/loja/solicitacoes/nova?cliente=${application.customer_id}`;
   const nextSaleStep = storeSaleStep({
-    detailHref: detailsHref, saleHref, approved: application.status === "approved" && approvalValid,
-    sale, contractStatus: contractRow?.status, contractUnavailable: Boolean(contractError),
-    canSell, canComplete: canSensitive, delivery, deliveryUnavailable: Boolean(deliveryError),
+    detailHref: detailsHref, saleHref, approved: application.status === "approved" && approvalValid, approvalUntil: decision?.valid_until,
+    sale, contractStatus: contractRow?.status, contractUnavailable: Boolean(contractError), contractRestricted: !canReadContract,
+    canAccept: storeCan(membership, "propostas_aceite"), canComplete: canSensitive, canEditDelivery,
+    delivery, deliveryUnavailable: Boolean(deliveryError),
   });
   // AI pre-check (advisory): runs for documents without one while the application is still open at the counter.
   const precheckOpen = ["draft", "submitted", "in_review", "needs_information"].includes(application.status) && storeCan(membership, "documentos_ler")
@@ -428,12 +431,12 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         </div>}
         {storeCan(membership, "propostas_aceite") && sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
         {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} automatic={automatic} canCharge={canSensitive} /></div>}
-        {storeCan(membership, "pos_venda_editar") && sale && sale.status !== "cancelled" && (deliveryError
+        {canEditDelivery && sale && sale.status !== "cancelled" && (deliveryError
           ? <section className="detail-card" id="entrega"><h2>Entrega do produto</h2><p role="alert">Não foi possível carregar o andamento da entrega.</p><a href={`${detailsHref}#entrega`} className="button-secondary">Tentar novamente</a></section>
           : <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={detailsHref} />)}
         {storeCan(membership, "propostas_aceite") && sale && sale.status !== "cancelled" && contractRow?.status !== "pending" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <Suspense fallback={null}><SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} /></Suspense>}
-        {sale && <div id="contrato-status">{contractError
+        {sale && canReadContract && <div id="contrato-status">{contractError
           ? <section className="detail-card"><h2>Contrato</h2><p role="alert">Não foi possível carregar o status do contrato.</p><a href={`${detailsHref}#contrato-status`} className="button-secondary">Tentar novamente</a></section>
           : <><ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />{contractRow?.status !== "accepted" && contractRow?.status !== "pending" && <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary">Pedir ajuda com o contrato</Link>}</>}</div>}
         {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} blocked={cancelBlocker as string | null} preview={cancellationPreview as SaleCancellationPreview | null} canRequest={storeCan(membership, "vendas_cancelar")} />}

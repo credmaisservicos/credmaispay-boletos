@@ -357,9 +357,16 @@ test("street intake drops the old query credentials and keeps valid receipts on 
     const wrongAccount = fieldReceipt.issueFieldReceipt("different-agent", reference, token);
     const denied = await streetIntakePage(null, { referencia: reference }, "foreign.example.invalid", wrongAccount);
     assert.ok(nodes(denied.tree, n => n.type === "ErrorNote").length);
+    assert.deepEqual(denied.calls, []);
     const valid = fieldReceipt.issueFieldReceipt("agent-qa", reference, token);
-    const { tree, calls } = await streetIntakePage(null, { referencia: reference }, "foreign.example.invalid", valid);
-    assert.deepEqual(calls, []);
+    const created = "2026-11-25T15:30:00+00:00";
+    const { tree, calls } = await streetIntakePage({ data: [
+      { id: reference, created_at: created, store: "Loja QA" },
+      { id: "00000000-0000-4000-8000-000000000002", created_at: "2026-11-25T17:30:00+00:00", store: "Outra loja" },
+    ], error: null }, { referencia: reference }, "foreign.example.invalid", valid);
+    assert.deepEqual(calls, ["field_forms_page"]);
+    assert.deepEqual(nodes(tree, n => n.type === "time").map(n => n.props.dateTime), [created]);
+    assert.equal(nodes(tree, n => n.type === "p" && Array.isArray(n.props.children) && n.props.children.includes("Outra loja")).length, 0);
     const photo = nodes(tree, n => n.type === "a" && n.props.href.includes("/enviar/"))[0];
     assert.equal(photo.props.href, `https://crediario.example.invalid/enviar/${token}`);
     const heading = nodes(tree, n => n.type === "h1")[0];

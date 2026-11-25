@@ -12,6 +12,13 @@ test("purchase navigation retains only the recognized filter and bounded search"
   assert.equal(purchaseListQuery({ status: "other", q: ["a"] }).toString(), "");
 });
 
+test("purchase month remains in the query when returning from a purchase", () => {
+  assert.equal(purchaseListQuery({ q: "Óculos", status: "andamento", periodo: "2026-11" }).toString(), "status=andamento&q=%C3%93culos&periodo=2026-11");
+  for (const periodo of ["2026-00", "2026-13", "2026", ["2026-11"]]) {
+    assert.equal(purchaseListQuery({ periodo }).has("periodo"), false);
+  }
+});
+
 test("the support API returns the protocol for the request created by the authenticated session", async () => {
   const { POST } = loadTs("src/app/api/cliente/pedido/route.ts", {
     "@/lib/customer/session": {

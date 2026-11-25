@@ -212,3 +212,40 @@ html:root .portal-progress > i {
     transform: none;
   }
 }
+
+/* The current navigation group starts expanded. */
+.dashboard-shell .store-nav-group { min-width: 0; }
+.dashboard-shell .store-nav-group > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; padding: 8px 12px; border-radius: 12px; color: var(--muted); font-size: 12px; font-weight: 700; list-style: none; cursor: pointer; }
+.dashboard-shell .store-nav-group > summary::-webkit-details-marker { display: none; }
+.dashboard-shell .store-nav-group > summary::after { content: none; display: none; }
+.dashboard-shell .store-nav-group > summary > span:first-child { flex: 1; min-width: 0; }
+.dashboard-shell .store-nav-group > summary > :is(.nav-count, .store-nav-chevron) { margin-left: 0; }
+.dashboard-shell .store-nav-group > summary:hover { background: var(--brand-soft); color: var(--ink); }
+.dashboard-shell .store-nav-group[open] > summary > .store-nav-chevron { transform: rotate(180deg); }
+/* The block total only while closed: open, each page shows its own count. */
+.dashboard-shell .store-nav-group[open] > summary > .nav-count { display: none; }
+
+/* Command palette (Ctrl/Cmd+K): topbar trigger and the modal list of permitted panel screens. */
+.dashboard-shell .palette-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; height: 38px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--surface-soft); color: var(--muted); cursor: pointer; }
+.dashboard-shell .palette-trigger:hover { color: var(--ink); }
+.dashboard-shell .palette-trigger kbd, .command-palette kbd { font: inherit; font-size: 11px; font-weight: 700; }
+.command-palette { width: min(100vw - 32px, 560px); max-height: min(100dvh - 64px, 520px); margin: 10vh auto auto; padding: 0; border: 0; border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / 22%); }
+.command-palette::backdrop { background: rgb(0 0 0 / 35%); }
+.command-palette-box { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: inherit; }
+.command-palette-field { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.command-palette-field input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 16px; outline: none; }
+.command-palette-field kbd { padding: 2px 6px; border-radius: 6px; background: var(--surface-soft); }
+.command-palette-list { margin: 0; padding: 6px; overflow-y: auto; list-style: none; }
+.command-palette-list li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border-radius: 12px; cursor: pointer; }
+.command-palette-list li > span { display: grid; flex: 1; min-width: 0; }
+.command-palette-list li strong { overflow: hidden; font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.command-palette-list li small { color: var(--muted); font-size: 12px; }
+.command-palette-list li > svg { flex: none; color: var(--muted); opacity: 0; }
+.command-palette-list li[aria-selected="true"] { background: var(--surface-soft); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.command-palette-list li[aria-selected="true"] > svg { opacity: 1; }
+.command-palette-empty { margin: 0; padding: 16px; color: var(--muted); font-size: 13px; }
+@media (max-width: 850px) {
+  .command-palette { margin-top: 16px; }
+  .dashboard-shell .palette-trigger kbd { display: none; }
+}
+@media print { .dashboard-shell .palette-trigger { display: none; } }

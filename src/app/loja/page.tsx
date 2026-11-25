@@ -36,6 +36,11 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const twoDaysAgo = new Date(Date.parse(todayStart) - 2 * 86_400_000).toISOString();
   const isAdmin = membership.role === "store_admin";
   const canSell = storeCan(membership, "vender");
+  const canCreate = storeCan(membership, "propostas_criar");
+  const canComplete = storeCan(membership, "vendas_concluir");
+  const canAccept = storeCan(membership, "propostas_aceite") && storeCan(membership, "documentos_ler");
+  const canComplement = storeCan(membership, "propostas_complementar");
+  const canRead = storeCan(membership, "propostas_ler");
   // The pause notice and the commercial alerts render below; start their reads now instead of after this wave.
   void loadQueuePause(client);
   if (canSell) void loadStoreCommercialAlerts();
@@ -64,7 +69,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     isAdmin ? client.from("store_nps").select("created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
    ]),
    // New online forms: the count plus the 3 oldest names for the avatars on the waiting card.
-   canSell ? client.from("pre_applications").select("id, full_name", { count: "exact" }).eq("store_id", storeId).eq("status", "new").order("created_at").limit(3) : { data: null, count: null },
+   canRead ? client.from("pre_applications").select("id, full_name", { count: "exact" }).eq("store_id", storeId).eq("status", "new").order("created_at").limit(3) : { data: null, count: null },
    // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
    Promise.all([
     loadApplicationRows(client, { storeId, limit: 8, ascending: false, managementState: "active" }),
@@ -144,31 +149,31 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const actions = actionable.rows.flatMap((row): ActionItem[] => {
     const name = actionable.customers.get(row.customer_id) ?? "Cliente";
     if (row.status === "needs_information") {
-      return [{ row, name, tone: "info", title: "Operador pediu informações", href: `/loja/solicitacoes/${row.id}#conversa`, cta: "Responder" }];
+      return [{ row, name, tone: "info", title: "Operador pediu informações", href: `/loja/solicitacoes/${row.id}#pendencia`, cta: canComplement ? "Responder" : "Ver pendência" }];
     }
     const until = validUntil.get(row.id);
     if (!until || until < today) return [];
     const left = Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
-    return [{ row, name, tone: "approved", title: `Aprovada · conclua até ${formatDay(until)}${left <= 2 ? (left === 0 ? " (vence hoje!)" : ` (faltam ${left} dia(s))`) : ""}`, ...(canSell ? { href: `/loja/solicitacoes/${row.id}/venda`, cta: "Concluir venda" } : { href: `/loja/solicitacoes/${row.id}`, cta: "Ver pedido" }) }];
+    return [{ row, name, tone: "approved", title: `Aprovada até ${formatDay(until)}${left === 0 ? " · vence hoje" : ""}`, ...(canComplete ? { href: `/loja/solicitacoes/${row.id}/venda#confirmar-venda`, cta: "Concluir venda" } : { href: `/loja/solicitacoes/${row.id}`, cta: "Ver pedido" }) }];
   });
   // One list for the panel: requests first, then sales waiting for the entry or the contract, then reminders.
   // Sales the user may not see (staff limited to their own) have no context and stay out.
   const localDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
   type TodoItem = StorePriorityItem;
-  const followUp = (saleId: string, kind: "entradas" | "contratos", title: string, anchor: string, cta: string): TodoItem[] => {
+  const followUp = (saleId: string, kind: "entradas" | "contratos", title: string, suffix: string, cta: string, owner: TodoItem["owner"]): TodoItem[] => {
     const sale = saleContexts.get(saleId);
-    return sale ? [{ key: `${anchor}-${saleId}`, kind, name: sale.customerName, tone: "info", title, detail: sale.protocol, href: `/loja/solicitacoes/${sale.applicationId}#${anchor}`, cta }] : [];
+    return sale ? [{ key: `${kind}-${saleId}`, kind, name: sale.customerName, tone: "info", title, owner, detail: sale.protocol, href: `/loja/solicitacoes/${sale.applicationId}${suffix}`, cta }] : [];
   };
   const todos: TodoItem[] = [
     ...actions.sort((a, b) => {
       const deadline = (item: ActionItem) => item.tone === "approved" ? validUntil.get(item.row.id)! : "9999-12-31";
       return deadline(a).localeCompare(deadline(b));
-    }).map(({ row, name, tone, title, href, cta }): TodoItem => ({ key: row.id, kind: tone === "approved" ? "aprovadas" : "documentos", name, tone, title, detail: `${row.protocol} · ${formatCents(row.proposed_sale_amount_cents)}`, href, cta })),
-    ...(entryPending ?? []).flatMap((row) => followUp(row.id, "entradas", `${row.entry_charge_method === "store_pix" ? "Repasse da loja pendente" : "Entrada não paga"} desde ${formatDay(localDay(row.created_at))}`, "entrada", row.entry_charge_method === "store_pix" ? "Fazer repasse" : "Ver entrada")),
-    ...(contractPending ?? []).flatMap((row) => followUp(row.sale_id, "contratos", `Contrato aguardando aceite desde ${formatDay(localDay(row.created_at))}`, "aceite", "Fazer aceite")),
-    ...(reminders ?? []).map((note) => {
+    }).map(({ row, name, tone, title, href, cta }): TodoItem => ({ key: row.id, kind: tone === "approved" ? "aprovadas" : "documentos", name, tone, title, owner: "Loja", detail: `${row.protocol} · ${formatCents(row.proposed_sale_amount_cents)}`, href, cta })),
+    ...(contractPending ?? []).flatMap((row) => followUp(row.sale_id, "contratos", `Contrato aguardando aceite desde ${formatDay(localDay(row.created_at))}`, canAccept ? "/venda#contrato" : "#contrato-status", canAccept ? "Enviar link de aceite" : "Ver contrato", "Cliente e loja")),
+    ...(entryPending ?? []).flatMap((row) => followUp(row.id, "entradas", `${row.entry_charge_method === "store_pix" ? "Repasse da loja pendente" : "Entrada não paga"} desde ${formatDay(localDay(row.created_at))}`, "#entrada", "Ver entrada", row.entry_charge_method === "store_pix" ? "Loja" : "Cliente")),
+    ...(reminders ?? []).map((note): TodoItem => {
       const customer = note.customers as unknown as { full_name: string } | null;
-      return { key: note.id, kind: "lembretes" as const, name: customer?.full_name ?? "Cliente", tone: "info" as const, title: note.remind_on! < today ? `Lembrete de ${formatDay(note.remind_on!)}` : "Lembrete para hoje", detail: note.body.length > 100 ? `${note.body.slice(0, 100)}…` : note.body, href: `/loja/clientes/${note.customer_id}`, cta: "Abrir cliente" };
+      return { key: note.id, kind: "lembretes", name: customer?.full_name ?? "Cliente", tone: "info", title: note.remind_on! < today ? `Lembrete de ${formatDay(note.remind_on!)}` : "Lembrete para hoje", owner: "Loja", detail: note.body.length > 100 ? `${note.body.slice(0, 100)}…` : note.body, href: `/loja/clientes/${note.customer_id}`, cta: "Abrir cliente" };
     }),
   ];
   const progress = setup ? storeSetupProgress({ addressLine: setup[0].data?.address_line, phone: setup[0].data?.phone, whatsapp: setup[0].data?.whatsapp,
@@ -201,7 +206,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const goalDone = Math.max(0, Number(storeGoal?.done_cents ?? 0));
   const goalProgress = goalTarget > 0 ? Math.min(100, Math.round(goalDone / goalTarget * 100)) : 0;
   // Header shortcuts this profile may open (same rules as the menu); the rest of the list never reaches the browser.
-  const shortcutKeys = [...(canSell ? ["simulador", "consulta"] : []), "clientes", "fichas", "produtos", ...(seesMoney ? ["recebimentos"] : [])];
+  const shortcutKeys = [...(canCreate ? ["simulador"] : []), ...(storeCan(membership, "clientes_ler") ? [...(canCreate ? ["consulta"] : []), "clientes"] : []), ...(canRead ? ["fichas"] : []), ...(storeCan(membership, "produtos_ler") ? ["produtos"] : []), ...(storeCan(membership, "repasses_ler") ? ["recebimentos"] : [])];
   const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const formNames = (newFormRows ?? []).slice(0, 3).map((row) => row.full_name.trim().split(/\s+/)[0]).filter(Boolean);
@@ -210,7 +215,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const notices = [
     dueSetup && <div key="setup" className="form-error mb-3" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline action-control">Pagar agora</Link></div>,
     !dueSetup && dueFees.length > 0 && <div key="fees" className="ob-card store-strip is-bad" role="alert"><span className="store-strip-icon" aria-hidden><Receipt size={18} /></span><span className="store-strip-text"><strong>{dueFees.length === 1 ? "Mensalidade do sistema vencida" : `${dueFees.length} mensalidades do sistema vencidas`}</strong><small>Total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}</small></span><Link href="/loja/mensalidade" className="ob-btn is-dark">Pagar com Pix</Link></div>,
-    canSell && Boolean(newForms) && <section key="forms" className="ob-card store-strip" aria-labelledby="store-forms-title"><span className="store-strip-avatars" aria-hidden>{(newFormRows ?? []).slice(0, 3).map((row) => <i key={row.id}>{initials(row.full_name)}</i>)}{(newForms ?? 0) > 3 && <i>+{(newForms ?? 0) - 3}</i>}</span><span className="store-strip-text"><strong id="store-forms-title">{newForms === 1 ? "1 ficha online nova" : `${newForms} fichas online novas`}</strong><small>{formNames.length ? `${formNames.join(", ")}${(newForms ?? 0) > formNames.length ? " e outros" : ""} esperando atendimento` : "Clientes esperando atendimento"}</small></span><Link href="/loja/fichas" className="ob-btn is-dark">Abrir fichas</Link></section>,
+    canRead && Boolean(newForms) && <section key="forms" className="store-strip store-inline-forms" aria-labelledby="store-forms-title"><span className="store-strip-avatars" aria-hidden>{(newFormRows ?? []).slice(0, 3).map((row) => <i key={row.id}>{initials(row.full_name)}</i>)}{(newForms ?? 0) > 3 && <i>+{(newForms ?? 0) - 3}</i>}</span><span className="store-strip-text"><strong id="store-forms-title">{newForms === 1 ? "1 ficha online nova" : `${newForms} fichas online novas`}</strong><small>{formNames.length ? `${formNames.join(", ")}${(newForms ?? 0) > formNames.length ? " e outros" : ""} esperando atendimento` : "Clientes esperando atendimento"}</small></span><Link href="/loja/fichas" className="button-secondary">Abrir fichas</Link></section>,
     unread.length > 0 && <Link key="news" href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>,
     birthdayCount > 0 && <Link key="birthday" href="/loja/clientes?filtro=aniversario_hoje" className="info-banner home-forms-banner"><Cake size={15} className="mr-1 inline" />{birthdayCount} cliente(s) fazem aniversário hoje. <strong>Mandar parabéns</strong></Link>,
     lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner home-forms-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
@@ -231,9 +236,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     <header className="ob-hello">
       <div><p>{dayLabel} · {storeName} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></p><h1>{greeting}</h1></div>
       <div className="ob-acts">
-        {canSell ? <>
+        {canCreate ? <>
           <Link className="ob-btn is-dark" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>
-        </> : <Link className="ob-btn is-dark" href={seesMoney ? "/loja/financeiro" : "/loja/solicitacoes"}>{seesMoney ? "Visão financeira" : "Ver solicitações"} <ArrowRight size={16} aria-hidden /></Link>}
+        </> : <Link className="ob-btn is-dark" href={seesMoney ? "/loja/financeiro" : canRead ? "/loja/solicitacoes" : "/loja/conta"}>{seesMoney ? "Visão financeira" : canRead ? "Ver solicitações" : "Minha conta"} <ArrowRight size={16} aria-hidden /></Link>}
       </div>
     </header>
 
@@ -251,9 +256,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       {(summaryUnavailable || inReview.error || payoutUnavailable || (!seesMoney && todayApprovals.error)) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
       {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
       <QueuePauseNotice client={client} />
-      {notices.filter((notice) => notice && notice.key === "setup")}
-      {/* Fee and online-form strips share one row on desktop and stack on phones. */}
-      {notices.some((notice) => notice && ["fees", "forms"].includes(String(notice.key))) && <div className="bento-strips">{notices.filter((notice) => notice && ["fees", "forms"].includes(String(notice.key)))}</div>}
+      {notices.filter((notice) => notice && ["setup", "fees"].includes(String(notice.key)))}
       {!terms && <form action={acceptStaffTerms} className="detail-card terms-card"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
     </div>
 
@@ -264,6 +267,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus">
           <div className="bento-counter-title"><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong className="ob-dark-title">{counterName}</strong></div>
           <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
+          <p>Quem precisa agir: <strong>CredMaisPay</strong></p>
           <Link className="ob-white-btn" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar análise <ArrowRight size={16} aria-hidden /></Link>
         </div> : <div className="store-counter-focus is-empty">
           <p className="ob-quiet">Ninguém esperando análise na loja.</p>
@@ -273,8 +277,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
           {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações.</ErrorNote>}
           {todos.length === 0 && !todosUnavailable && <p className="ob-quiet">Nenhuma ação pendente.</p>}
           {todos.length > 0 && <StorePriorityList items={todos} />}
-          {canSell && <Link href="/loja/solicitacoes?filtro=acao" className="table-link action-control">Ver solicitações que precisam de ação <ArrowRight size={14} aria-hidden /></Link>}
+          {canRead && <Link href="/loja/solicitacoes?filtro=acao" className="table-link action-control">Ver solicitações que precisam de ação <ArrowRight size={14} aria-hidden /></Link>}
         </section>
+        {notices.filter((notice) => notice && notice.key === "forms")}
       </section>
 
       <section className="ob-card bento-m1" aria-labelledby="store-month-title">
@@ -306,19 +311,19 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       <section className="ob-card bento-recent" aria-labelledby="store-recent-applications">
         <div className="ob-head"><div><h2 id="store-recent-applications">Solicitações recentes</h2><p>As 8 últimas, da mais nova para a mais antiga</p></div><Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={16} aria-hidden /></Link></div>
         {recent.error && <ErrorNote retry>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
-        {!recent.error && recent.rows.length === 0 && <div className="bento-empty"><div className="ob-ghost">Cada solicitação enviada aparece aqui com o cliente, o produto, a situação e o valor.</div>{canSell && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Criar primeira solicitação</Link>}</div>}
+        {!recent.error && recent.rows.length === 0 && <div className="bento-empty"><div className="ob-ghost">Cada solicitação enviada aparece aqui com o cliente, o produto, a situação e o valor.</div>{canCreate && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Criar primeira solicitação</Link>}</div>}
         {recent.rows.length > 0 && <table className="data-table bento-table">
           <caption className="screen-reader-only">Até 8 solicitações mais recentes, conforme seu perfil</caption>
           <thead><tr><th scope="col">Cliente</th><th scope="col">Produto</th><th scope="col">Situação</th><th scope="col" className="is-money">Valor</th><th scope="col"><span className="screen-reader-only">Ação</span></th></tr></thead>
           <tbody className="om-stagger">{recent.rows.map((row) => {
-            const canComplete = canSell && row.status === "approved" && (validUntil.get(row.id) ?? "") >= today;
+            const readyToComplete = canComplete && row.status === "approved" && (validUntil.get(row.id) ?? "") >= today;
             const name = recent.customers.get(row.customer_id) ?? "Cliente";
             return <tr key={row.id}>
               <td><span className="screen-reader-only">Cliente: </span><span className="bento-who"><span aria-hidden>{initials(name)}</span><span><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${name}`}>{name}</IntentLink><small>{row.protocol}</small></span></span></td>
               <td><span className="screen-reader-only">Produto: </span>{row.sale_description ?? "Produto não informado"}<small>{row.proposed_installment_count} parcelas · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency].toLowerCase()}</small></td>
               <td><span className="screen-reader-only">Situação: </span><ApplicationStatus status={row.status} store /></td>
               <td className="is-money"><span className="screen-reader-only">Valor: </span>{formatCents(row.proposed_sale_amount_cents)}</td>
-              <td><span className="screen-reader-only">Ação: </span>{canComplete ? <Link className="button-primary" href={`/loja/solicitacoes/${row.id}`}>Concluir venda</Link> : row.status === "needs_information" ? <Link className="button-secondary" href={`/loja/solicitacoes/${row.id}`}>Ver pedido</Link> : null}</td>
+              <td><span className="screen-reader-only">Ação: </span>{readyToComplete ? <Link className="button-primary" href={`/loja/solicitacoes/${row.id}/venda#confirmar-venda`}>Concluir venda</Link> : row.status === "needs_information" ? <Link className="button-secondary" href={`/loja/solicitacoes/${row.id}#pendencia`}>Ver pendência</Link> : null}</td>
             </tr>;
           })}</tbody>
         </table>}

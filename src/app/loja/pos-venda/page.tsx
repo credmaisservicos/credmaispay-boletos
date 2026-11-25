@@ -6,7 +6,8 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { requireStoreCan } from "@/lib/store/context";
-import { AFTERSALE_KINDS } from "@/lib/store-modules";
+import { storeCan } from "@/lib/store/permissions";
+import { AFTERSALE_KINDS, nextOpticalStage } from "@/lib/store-modules";
 import { StoreAftersaleForm } from "@/components/store-draft-forms";
 import { ErrorNote } from "@/components/ui";
 import { StoreToast } from "@/components/store/store-toast";
@@ -17,7 +18,9 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 
 type Event = { id: string; sale_id: string; kind: string; scheduled_on: string | null; notes: string; created_at: string };
 export default async function StoreAftersalesPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
-  const { client, storeId, user } = await requireStoreCan("pos_venda_ler");
+  const { client, storeId, storeSegment, user, membership } = await requireStoreCan("pos_venda_ler");
+  const canEdit = storeCan(membership, "pos_venda_editar");
+  const optical = storeSegment === "otica";
   const params=commercialParams(await searchParams),range=commercialRange(params.pagina),historyRange=commercialRange(params.h_pagina);
   type Sale = { id: string; application_id: string; sale_amount_cents: number | string; status: string; created_at: string; protocol: string; description: string | null; customer_id: string; customer_name: string };
   const { data, error: pageError } = await client.rpc("store_aftersales_page", {
@@ -36,13 +39,14 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   const eventsResult=selected?await historyQuery.range(historyRange.from,historyRange.to):{data:[],error:null,count:0};
   const { data: latestEvent, error: latestError } = selected ? await client.from("store_aftersale_events").select("kind").eq("store_id",storeId).eq("sale_id",selected.id).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(1).maybeSingle() : { data: null, error: null };
   const latestKind = (latestEvent as { kind: string } | null)?.kind;
-  const allowedOpticalKinds = !latestKind ? ["sent_to_lab"] : latestKind === "sent_to_lab" ? ["ready_for_pickup"] : latestKind === "ready_for_pickup" ? ["picked_up"] : [];
+  const nextOptical = selected && optical ? nextOpticalStage(latestKind) : null;
+  const allowedOpticalKinds = nextOptical ? [nextOptical] : [];
   const events=(eventsResult.data??[]) as Event[];
   const error = pageError || !result || eventsResult.error;
   const stages = [{ key: "active", label: "Ativas" }, { key: "paid", label: "Quitadas" }, { key: "cancelled", label: "Canceladas" }] as const;
-  const registerForm = !error && !latestError && choices.length > 0 && <StoreAftersaleForm key={`${storeId}:${user.id}:${selected?.id ?? "new"}`} choices={choices.map(sale => ({ id: sale.id, label: `${sale.customer_name} · ${sale.protocol} · ${sale.description ?? "Compra"}` }))} selectedId={selected?.id} allowedOpticalKinds={allowedOpticalKinds} requestKey={randomUUID()} today={todayInBrazil()} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />;
+  const registerForm = canEdit && !error && !latestError && choices.length > 0 && <StoreAftersaleForm key={`${storeId}:${user.id}:${selected?.id ?? "new"}`} choices={choices.map(sale => ({ id: sale.id, label: `${sale.customer_name} · ${sale.protocol} · ${sale.description ?? "Compra"}` }))} selectedId={selected?.id} allowedOpticalKinds={allowedOpticalKinds} requestKey={randomUUID()} today={todayInBrazil()} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />;
   return <div className="page-content store-list-page ob-page pv-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Pós-venda</StoreCrumb><h1>Pós-venda</h1><p>Acompanhe laboratório, retirada, entrega, troca e atendimento. Estes registros não alteram dívida, estoque nem repasse.</p></div>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Pós-venda</StoreCrumb><h1>Pós-venda</h1><p>{optical ? "Acompanhe laboratório, retirada, entrega e trocas de produtos." : "Acompanhe entrega, troca ou devolução dos produtos e serviços."} Estes registros não alteram dívida, estoque nem repasse.</p></div>
       {!pageError && <ActionMenu label="Mais opções" title="Pós-venda"><ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></ActionMenu>}</header>
     <StoreToast message={params.salvo ? "Evento registrado no histórico." : null} />
     {params.erro && <ErrorNote>Não foi possível registrar. Confira o evento, a data e a descrição e tente novamente.</ErrorNote>}
@@ -53,7 +57,7 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
         <div className="ob-acts"><a className="ob-btn" href="#historico">Ver histórico</a><a className="ob-btn" href="#vendas">Escolher outra venda</a><Link className="ob-btn" href={`/loja/solicitacoes/${selected.application_id}`}>Ver solicitação</Link></div></div>
       {latestError ? <ErrorNote retry>Não foi possível conferir a etapa atual. Atualize antes de registrar um evento.</ErrorNote> : <>
         <p className="ob-quiet">{latestKind ? `Último evento registrado · ${AFTERSALE_KINDS[latestKind] ?? "Etapa registrada"}` : "Nenhum evento registrado para esta venda."}</p>
-        {allowedOpticalKinds.some(kind => kind !== "sent_to_lab") && <p className="ob-quiet">Próxima etapa de ótica · {AFTERSALE_KINDS[allowedOpticalKinds[0]]}</p>}
+        {nextOptical && <p className="ob-quiet">Próxima etapa de ótica · {AFTERSALE_KINDS[nextOptical]}</p>}
         {registerForm && <><h3>Registrar evento</h3>{registerForm}</>}
       </>}
     </section>}

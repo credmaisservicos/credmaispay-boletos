@@ -23,6 +23,7 @@ export function ApplicationsTable({ rows, canCredit, userId, returnTo }: { rows:
   const previewTitle = useId();
   const selected = rows.filter((row) => row.open && picked.includes(row.id));
   const preview = rows.find((row) => row.id === previewId) ?? null;
+  const returnContext = new URLSearchParams({ queue_return: returnTo });
   const show = (key: string) => !hidden.includes(key);
   const close = () => dialog.current?.close();
   useEffect(() => {
@@ -67,10 +68,10 @@ export function ApplicationsTable({ rows, canCredit, userId, returnTo }: { rows:
         <p className="ob-label">{preview.terms}</p>
         <ul className="sl-events"><li><span className={`status-pill ${preview.statusClass}`}>{preview.statusLabel}</span></li><li>Enviada {preview.sentLabel}</li><li>{preview.assigned === "me" ? "Assumida por você" : preview.assigned === "other" ? `Assumida por ${preview.analyst || "outra pessoa da equipe"}` : "Sem analista"}</li></ul>
         <div className="sl-drawer-acts">
-          {canCredit && preview.open && <Link className="ob-btn is-dark" href={`/operador/analise?id=${preview.id}`}>Analisar</Link>}
+          {canCredit && preview.open && <Link className="ob-btn is-dark" href={`/operador/analise?id=${preview.id}&${returnContext}`}>Analisar</Link>}
           {canCredit && preview.open && preview.assigned !== "me" && <form action={assignApplication}><input type="hidden" name="application_id" value={preview.id} /><input type="hidden" name="user_id" value={userId} /><button className="ob-btn" type="submit">Assumir</button></form>}
-          {canCredit && preview.open && <Link className="ob-btn" href={`/operador/solicitacoes/${preview.id}#analise`}>Pedir documento</Link>}
-          <Link className="ob-btn" href={`/operador/solicitacoes/${preview.id}`}>Abrir completa</Link>
+          {canCredit && preview.open && <Link className="ob-btn" href={`/operador/solicitacoes/${preview.id}?${returnContext}&pedir=documentos#analise`}>Pedir documento</Link>}
+          <Link className="ob-btn" href={`/operador/solicitacoes/${preview.id}?${returnContext}`}>Abrir completa</Link>
           <Link className="ob-btn" href={`/operador/lojas/${preview.storeId}`}>Ver a loja</Link>
         </div>
       </div>}

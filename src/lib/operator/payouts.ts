@@ -11,6 +11,7 @@ export const OPERATOR_PAYOUT_FILTERS = [
   { key: "processando", label: "Em processamento", status: "processing", statuses: ["processing"] },
   { key: "concluidos", label: "Concluídos", status: "completed", statuses: ["completed"] },
   { key: "todos", label: "Todos", status: null, statuses: null },
+  { key: "autorizadas", label: "Aprovadas, aguardando envio", status: "pending", statuses: ["pending"] },
 ] as const;
 
 export type OperatorPayoutParams = { filtro?: string; loja?: string; de?: string; ate?: string; q?: string };
@@ -45,6 +46,15 @@ export type AdvanceQueueRow = {
   store_name: string | null; payout_method: string | null; application_id: string | null;
 };
 export const ADVANCE_PAGE = 6;
+
+export async function loadAdvanceDestinations(client: SupabaseClient, rows: Pick<AdvanceQueueRow, "store_id" | "payout_method">[]) {
+  const stores = new Set(rows.filter((row) => row.payout_method).map((row) => row.store_id));
+  return new Map(await Promise.all([...stores].map(async (store) => {
+    const { data, error } = await client.rpc("store_payout_account", { p_store_id: store });
+    const destination = !error && typeof data?.[0]?.payout_destination === "string" ? data[0].payout_destination.trim() : "";
+    return [store, destination ? `••••${destination.length > 4 ? destination.slice(-4) : ""}` : null] as const;
+  })));
+}
 
 /** One page of the advances waiting for approval, with the real totals. An incomplete answer is an error, never an empty queue. */
 export async function loadAdvanceQueue(client: SupabaseClient, page: number) {

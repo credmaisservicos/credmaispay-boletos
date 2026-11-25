@@ -52,6 +52,7 @@ type Props = {
   /** Photos already sent by the customer (self-service form), by slot. */
   initialPhoneFiles?: Record<string, PhoneFile>;
   allowCompanyBuyer?: boolean;
+  storeSegment?: string | null;
 };
 type ManifestDocument = {
   document_type: "identity" | "address" | "bank_statement" | "payslip" | "other_income";
@@ -108,11 +109,14 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
 const DRAFT_FIELDS = new Set(["product_id", "variant_id", "sale_description", "customer_waiting", "proposed_sale_amount", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
 const draftOnly = (values: Record<string, string>) => Object.fromEntries(Object.entries(values).filter(([name]) => DRAFT_FIELDS.has(name)));
 
-export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref = "/loja/solicitacoes", requestReason, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles, allowCompanyBuyer = false }: Props) {
+export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref = "/loja/solicitacoes", requestReason, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles, allowCompanyBuyer = false, storeSegment }: Props) {
   const resubmission = Boolean(existingDocuments);
   const initialBuyerType = initialValues.buyer_type ?? (allowCompanyBuyer && !resubmission ? "company" : "individual");
   const [buyerType, setBuyerType] = useState(initialBuyerType);
   const company = buyerType === "company";
+  const saleExample = storeSegment === "otica" ? "Ex.: armação + lentes multifocais com antirreflexo"
+    : storeSegment === "pneus" ? "Ex.: 4 pneus 205/55 R16 91V + montagem"
+      : "Ex.: produto, quantidade e serviço incluído";
   const documentGroups = company ? DOCUMENT_GROUPS.map(group => group.group === "income" ? COMPANY_REPRESENTATION : group) : DOCUMENT_GROUPS;
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
@@ -671,7 +675,11 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
               const description = formRef.current?.elements.namedItem("sale_description");
               if (product && description instanceof HTMLInputElement) description.value = variant ? `${product.name} · ${variant.label}` : product.name;
             }}><option value="">Sem variação</option>{productVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}{variant.price_cents ? ` · ${(variant.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : ""}</option>)}</select></div>}
-            <div className="form-field"><label htmlFor="sale_description">Produto ou composição da venda</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder="Ex.: armação + lentes multifocais com antirreflexo" /></div>
+            <div className="form-field"><label htmlFor="sale_description">Produto ou composição da venda</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder={saleExample}
+              aria-describedby={storeSegment === "otica" || storeSegment === "pneus" ? "sale_description-hint" : undefined} />
+              {storeSegment === "otica" && <small id="sale_description-hint">Descreva a armação, o tipo de lente e os tratamentos vendidos. Mantenha a receita, o grau e as medidas do cliente fora da proposta.</small>}
+              {storeSegment === "pneus" && <small id="sale_description-hint">Informe quantidade, medida, índice de carga e velocidade e os serviços incluídos. A compra empresarial fica vinculada ao CNPJ da compradora.</small>}
+            </div>
             <div className="form-field"><label htmlFor="proposed_sale_amount">Valor da venda (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="number" step="0.01" min="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
             <div className="form-field"><label htmlFor="entry-none">Entrada</label>
               <div className="chip-row !px-0" role="group" aria-label="Entrada">
@@ -721,6 +729,8 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       <summary onClick={(event) => { event.preventDefault(); openStep(2); }}><span>3. Documentos</span><small>{documentsComplete ? "Documentos disponíveis · conferir" : documentItems.some((item) => !item.done) ? `${documentItems.filter((item) => !item.done).length} grupo(s) de documentos pendente(s)` : "Confira os meses dos extratos"}</small></summary>
       <section className="form-panel">
         <p className="form-microcopy !mt-0 !mb-3">{resubmission ? "Anexe só o que o operador pediu. O que não for trocado continua valendo." : "PDF, JPG ou PNG. Identidade até 15 MiB; demais arquivos até 20 MB."}</p>
+        {!resubmission && company && <p className="form-microcopy">Use o RG ou a CNH do representante, os documentos financeiros da empresa e o comprovante dos poderes de representação.</p>}
+        {!resubmission && storeSegment === "otica" && <p className="form-microcopy">Envie os documentos da análise de crédito. Receita e imagens clínicas ficam fora desta ficha.</p>}
         {existingDocuments && existingDocuments.length > 0 && <div className="info-banner"><strong>Já enviados:</strong> {existingDocuments.map((document) => document.detail ? `${document.label} (${document.detail})` : document.label).join(" · ")}. Para trocar os extratos, envie os três meses.</div>}
         {resubmission && requestReason && <div className="info-banner" role="status"><strong>Motivo do pedido da análise</strong><p className="whitespace-pre-wrap break-words">{requestReason}</p></div>}
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: company ? COMPANY_REPRESENTATION.label.toLowerCase() : "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}

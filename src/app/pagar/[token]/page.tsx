@@ -54,12 +54,14 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
 
   const canPay = data.payment_paused === false;
   const pix = canPay && Boolean(getBankConfig());
-  const overdue = data.installments.filter((item) => item.due_on < data.today);
+  const installments = data.installments.map((item) => ({ ...item, boleto_url: item.boleto_url?.startsWith("https://") ? item.boleto_url : null }));
+  const agreements = data.agreement_installments.map((item) => ({ ...item, boleto_url: item.boleto_url?.startsWith("https://") ? item.boleto_url : null }));
+  const overdue = installments.filter((item) => item.due_on < data.today);
   const bundleItems = overdue.filter((item) => item.bundle_eligible === true);
   const payable = canPay ? [
-    ...data.installments.filter((item) => item.boleto_url || item.digitable_line || (pix && !item.has_boleto_charge))
+    ...installments.filter((item) => item.boleto_url || item.digitable_line || (pix && !item.has_boleto_charge))
       .map((item) => ({ ...item, id: `parcela-${item.number}`, label: `Parcela ${item.number}` })),
-    ...data.agreement_installments.filter((item) => item.boleto_url || item.digitable_line || pix)
+    ...agreements.filter((item) => item.boleto_url || item.digitable_line || pix)
       .map((item) => ({ ...item, id: `acordo-${item.number}`, label: item.is_entry ? "Entrada do acordo" : `Parcela ${item.number} do acordo` })),
   ].sort((a, b) => a.due_on.localeCompare(b.due_on)) : [];
   const first = payable[0];
@@ -71,8 +73,9 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       <p><strong>{data.store_name}</strong> · Protocolo {data.protocol}{data.description ? ` · ${data.description}` : ""}</p>
       <FinanceSummary label="Situação da compra" metrics={[
         { label: "Total em aberto", value: formatCents(data.open_cents), detail: "Inclui as parcelas em aberto desta compra e do acordo vigente, quando houver." },
-        ...(first ? [{ label: first.due_on < data.today ? "Parcela vencida para pagar" : "Próxima parcela para pagar", value: formatCents(first.due_on < data.today ? first.updated_cents : first.amount_cents), detail: `${first.label} · ${formatDay(first.due_on)}`, href: `#${first.id}` }] : []),
+        ...(first ? [{ label: first.due_on < data.today ? "Parcela vencida para pagar" : "Próxima parcela para pagar", value: formatCents(first.due_on < data.today ? first.updated_cents : first.amount_cents), detail: `${first.label} · ${formatDay(first.due_on)}` }] : []),
       ]} />
+      {first && <div className="inline-actions"><a className="button-primary" href={`#${first.id}`}>Ver opções desta parcela</a></div>}
       {!canPay && <p className="status-explainer" role="status">{data.payment_paused === true
         ? "Pagamentos pausados durante a conferência ou atualização das cobranças. Aguarde antes de pagar novamente."
         : "Pagamentos pausados. Atualize este link ou consulte a situação no app do cliente."}</p>}
@@ -88,9 +91,9 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       <BundlePix endpoint={`/pagar/${token}/pix-lote`} poll={false} items={bundleItems.map((item) => ({ number: item.number, label: `Parcela ${item.number}`, detail: `Venceu ${formatDay(item.due_on)} · ${formatCents(item.updated_cents)} hoje` }))} />
     </section>}
 
-    {data.installments.length > 0 && <section className="portal-card">
-      <h2>{data.agreement_installments.length ? "Parcelas em aberto da compra original" : "Parcelas em aberto"}</h2>
-      <ul className="portal-installments">{data.installments.map((item) => {
+    {installments.length > 0 && <section className="portal-card">
+      <h2>{agreements.length ? "Parcelas em aberto da compra original" : "Parcelas em aberto"}</h2>
+      <ul className="portal-installments">{installments.map((item) => {
         const late = item.due_on < data.today;
         return <li key={item.number} id={`parcela-${item.number}`} tabIndex={-1} className={late ? "is-late" : ""}>
           <div className="portal-installment-head"><strong>Parcela {item.number}</strong><span className={`status-pill ${late ? "status-declined" : "status-pending"}`}>{late ? "Vencida" : "A vencer"}</span></div>
@@ -101,9 +104,9 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       })}</ul>
     </section>}
 
-    {data.agreement_installments.length > 0 && <section className="portal-card">
+    {agreements.length > 0 && <section className="portal-card">
       <h2>Acordo de renegociação</h2>
-      <ul className="portal-installments">{data.agreement_installments.map((item) => {
+      <ul className="portal-installments">{agreements.map((item) => {
         const late = item.due_on < data.today;
         const label = item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`;
         return <li key={`a-${item.number}`} id={`acordo-${item.number}`} tabIndex={-1} className={late ? "is-late" : ""}>

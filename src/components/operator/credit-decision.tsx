@@ -5,7 +5,7 @@ import { reviewApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays } from "@/lib/ui/dates";
 import { DECISION_HOLD_EVENT, REQUEST_DOCUMENT_EVENT } from "@/components/operator/credit-viewer";
-import { CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
+import { COMPANY_DOCUMENT_REQUESTS, COMPANY_REPRESENTATION_LABEL, CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
 
 type Action = "approved" | "needs_information" | "rejected";
 const SEGMENTS: { value: Action; label: string }[] = [
@@ -147,9 +147,9 @@ export function CreditDecision({ applicationId, company, customerName, proposedA
 
       <div><label htmlFor="decision-reason">{action === "approved" ? "Observação para a loja (opcional)" : action === "rejected" ? "Motivo da recusa" : "Mensagem para a loja"}</label>
         <textarea id="decision-reason" name="reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} required={action !== "approved"} placeholder={action === "needs_information" ? "Ex.: extrato do mês mais recente legível." : action === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
-      {action !== "approved" && <div className="cd-chips" aria-label="Mensagens prontas">{TEMPLATES[action].map((template) => <button key={template.label} type="button" onClick={() => { setReason(template.text); if (template.docs) setDocs(template.docs); }}>{template.label}</button>)}</div>}
+      {action !== "approved" && (!company || action === "needs_information") && <div className="cd-chips" aria-label="Mensagens prontas">{(company ? COMPANY_DOCUMENT_REQUESTS : TEMPLATES[action]).map((template) => <button key={template.label} type="button" onClick={() => { setReason(template.text); if (template.docs) setDocs(template.docs); }}>{template.label}</button>)}</div>}
       {action === "needs_information" && <fieldset className="cd-docs"><legend>Documentos que a loja deve reenviar</legend>
-        {DOC_GROUPS.map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={docs.includes(value)} onChange={(event) => setDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {label}</label>)}</fieldset>}
+        {DOC_GROUPS.map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={docs.includes(value)} onChange={(event) => setDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {company && value === "income" ? COMPANY_REPRESENTATION_LABEL : label}</label>)}</fieldset>}
       {action === "needs_information" && docs.length === 0 && <p className="cd-hint" role="status">Marque ao menos um documento.</p>}
       {aiRequest && <button type="button" className="cd-ghost" onClick={() => { setAction("needs_information"); setReason(aiRequest.text); setDocs(aiRequest.documents); }}>Pedir o que a IA apontou</button>}
       {state.message && <p className="cd-error" role="alert">{state.message}</p>}
