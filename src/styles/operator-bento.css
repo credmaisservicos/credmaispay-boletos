@@ -19,7 +19,7 @@ html:root .page-content .ob-search input:not([type="hidden"]):not([type="checkbo
 html:root .page-content form.ob-list-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 0; }
 .ob-list-field { display: grid; flex: 1 1 135px; min-width: 0; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .ob-list-field.ob-list-search { flex-basis: 255px; }
-html:root .page-content .ob-list-tools .ob-list-field :is(input[type="search"], select) { width: 100%; min-width: 0; max-width: none; min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surface); color: var(--ink); }
+html:root .page-content .ob-list-tools .ob-list-field :is(input[type="search"], input[type="date"], select) { width: 100%; min-width: 0; max-width: none; min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surface); color: var(--ink); }
 .ob-list-tools :is(input, select, button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ob-list-tools > button { min-height: 44px; }
 .ob-list-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: 13px; }
@@ -121,3 +121,6 @@ html:root .ob-btn { flex: none; white-space: nowrap; }
 
 /* A card header with filter chips: on phones the chips go under the title instead of squeezing it into a one-word column. */
 @media (max-width: 560px) { .ob-head:has(> .ob-chips) { flex-wrap: wrap; } .ob-head > .ob-chips { flex: 1 1 100%; } }
+
+.ob-fold > summary { align-content: center; min-height: 44px; font-weight: 700; cursor: pointer; }
+.ob-fold-content { display: grid; gap: 12px; margin-top: 8px; }

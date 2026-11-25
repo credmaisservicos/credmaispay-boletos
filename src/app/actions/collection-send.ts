@@ -12,7 +12,7 @@ type Context = NonNullable<Awaited<ReturnType<typeof getAccessContext>>>;
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 const day = (iso: string) => iso.split("-").reverse().join("/");
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-const back = (value: string) => /^\/operador(\/[A-Za-z0-9_/?=&%.#-]*)?$/.test(value) ? value : "/operador/cobranca-hoje";
+const back = (value: string) => /^\/operador(\/[A-Za-z0-9_/?=&%.#+*-]*)?$/.test(value) ? value : "/operador/cobranca-hoje";
 const withParam = (path: string, param: string) => { const [base, hash] = path.split("#"); return `${base}${base.includes("?") ? "&" : "?"}${param}${hash ? `#${hash}` : ""}`; };
 
 /**
@@ -99,7 +99,8 @@ export async function sendCollectionNow(formData: FormData) {
 export async function sendCollectionToAll(formData: FormData) {
   const context = await operator();
   const channels = channelsOf(formData);
-  if (!channels.length) redirect("/operador/cobranca-hoje?cobranca=erro");
+  const path = back(String(formData.get("return_to") ?? ""));
+  if (!channels.length) redirect(withParam(path, "cobranca=erro"));
   const { data } = await context.client.rpc("collection_queue_today");
   const startOfDay = new Date(`${today()}T00:00:00-03:00`).getTime();
   const targets = ((data ?? []) as { sale_id: string; last_contact_at: string | null }[])
@@ -107,5 +108,5 @@ export async function sendCollectionToAll(formData: FormData) {
   let ok = 0;
   for (const row of targets) if ((await sendOne(context, row.sale_id, channels)).ok) ok++;
   revalidatePath("/operador/cobranca-hoje");
-  redirect(`/operador/cobranca-hoje?cobranca=lote&enviadas=${ok}&total=${targets.length}`);
+  redirect(withParam(path, `cobranca=lote&enviadas=${ok}&total=${targets.length}`));
 }

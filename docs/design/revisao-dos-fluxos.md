@@ -32,6 +32,12 @@ A lista de Lojas é a referência para as telas de operação. A primeira leitur
 - Pagamentos do cliente: uma entrada para renegociar, com a compra selecionada quando há uma única compra no recorte em atraso.
 - Contatos da rua: título igual ao item de navegação e cadastro acessível no cabeçalho.
 
+## Segunda entrega
+
+- Cobrança de hoje: fila e filtros por cliente, loja e motivo antes do resumo. A ação de contato usa o canal disponível. O lote exige revisar canais e alcance e volta aos filtros da lista.
+- Antecipações: fila de aprovação e falhas primeiro. Reenvio em lote pede revisão do extrato. O histórico reúne filtros e exportação, e os indicadores mensais ficam em uma seção expansível.
+- Conciliação: tipo de exceção por seletor, exceção prioritária em destaque, grupos sem itens recolhidos e histórico acessível por um botão próprio.
+
 ## Critérios de verificação das próximas telas
 
 - Conferir perfis, unidade ativa, links diretos e filtros ao voltar.
