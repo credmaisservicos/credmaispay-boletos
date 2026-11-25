@@ -53,6 +53,12 @@ A lista de Lojas é a referência para as telas de operação. A primeira leitur
 - Loja. O início concentra as pendências junto ao balcão, com um único seletor de tipo. A Agenda mantém o recorte ao navegar e reúne canais de contato, histórico e registro de origem no menu do compromisso.
 - Operador. O Painel gerencial mostra filas e próximas análises antes dos resultados. Lembretes apresenta os vencidos antes dos próximos, com calendário, ações secundárias e campos opcionais sob demanda.
 
+## Quinta entrega
+
+- Vendas e entregas. Busca e registros aparecem antes dos indicadores. Vendas abre a prévia na venda selecionada e volta aos mesmos filtros. A conferência de entrega mantém filtro e página, inclusive quando o registro mudou durante a revisão.
+- Parcelas e vencidas. Busca, loja e situação ou faixa ficam juntas. No celular, cada parcela mostra os dados principais sem rolagem lateral. Calendário, encargos e indicadores ficam disponíveis em seções expansíveis. A baixa segue com confirmação.
+- Loja. Vendas pagas mantém os dados opcionais do cliente recolhidos e o histórico conserva o recorte no CSV. Clientes em atraso abre na lista de orientação, com contato apenas quando há telefone válido.
+
 ## Critérios de verificação das próximas telas
 
 - Conferir perfis, unidade ativa, links diretos e filtros ao voltar.

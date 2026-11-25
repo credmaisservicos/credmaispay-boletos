@@ -68,31 +68,41 @@ export default async function RetailSalesPage({ searchParams }: { searchParams: 
   const exportHref = `/loja/vendas-pagas/exportar${filterQuery ? `?${filterQuery}` : ""}`;
 
   return <div className="page-content store-list-page ob-page retail-sales-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Vender" href="/loja">Vendas pagas</StoreCrumb><h1>Vendas pagas</h1><p>Registre vendas à vista que a loja já recebeu em dinheiro, Pix ou cartão.</p></div>
+    <header className="ob-hello"><div><StoreCrumb parent="Vender" href="/loja">Vendas pagas</StoreCrumb><h1>Vendas pagas</h1></div>
       <div className="ob-acts"><a className="ob-btn" href="#historico">Ver histórico</a>{storeCan(membership, "financeiro") && <Link className="ob-btn" href="/loja/caixa">Ver movimento do dia</Link>}</div>
     </header>
     {loadError && <ErrorNote retry>Não foi possível carregar todo o catálogo. Atualize antes de registrar uma venda.</ErrorNote>}
     <section className="ob-card retail-register scroll-mt-24" id="registrar" aria-labelledby="retail-register-title">
-      <div className="ob-head"><div><h2 id="retail-register-title">Registrar venda</h2><p>O valor e o estoque são conferidos no servidor com o catálogo atual.</p></div></div>
+      <div className="ob-head"><h2 id="retail-register-title">Registrar venda à vista recebida</h2></div>
       {!loadError && (catalog.length ? <RetailSaleForm products={catalog} requestKey={randomUUID()} /> : <div className="ob-ghost"><p>Ative um produto no catálogo para registrar a primeira venda paga.</p><Link className="ob-btn" href="/loja/produtos">Abrir catálogo</Link></div>)}
     </section>
     <section className="ob-card retail-recent-sales scroll-mt-24" id="historico" aria-labelledby="retail-recent-title">
       <div className="ob-head"><div><h2 id="retail-recent-title">Histórico de vendas pagas</h2><p>{filters.invalidRange || salesResult?.error ? "Consulta indisponível." : `${saleCount} venda(s) no filtro, até ${pageSize} por página.`}</p></div>
-        {!filters.invalidRange && <Link className="button-secondary" href={exportHref}>Exportar CSV</Link>}
+        {!filters.invalidRange && <a className="button-secondary" href={exportHref}>Exportar CSV</a>}
       </div>
-      <form className="retail-sales-filters" method="get" action="/loja/vendas-pagas#historico" aria-label="Filtrar vendas pagas">
-        <label>Cliente ou telefone<input name="q" type="search" maxLength={80} defaultValue={filters.q} placeholder="Nome ou telefone" /></label>
-        <label>Pagamento<select name="metodo" defaultValue={filters.method}><option value="">Todas as formas</option><option value="cash">Dinheiro</option><option value="pix">Pix</option><option value="debit_card">Cartão de débito</option><option value="credit_card">Cartão de crédito</option></select></label>
-        <label>De<input name="de" type="date" defaultValue={filters.from} /></label>
-        <label>Até<input name="ate" type="date" defaultValue={filters.until} /></label>
-        <div className="retail-sales-filter-actions"><button className="button-secondary" type="submit">Filtrar vendas</button>{(filterQuery || filters.invalidRange) && <Link className="row-subtle-link inline-flex min-h-11 items-center" href="/loja/vendas-pagas#historico">Limpar filtros</Link>}</div>
+      <form className="ob-work-filters" method="get" action="/loja/vendas-pagas#historico" role="search" aria-label="Filtrar vendas pagas">
+        <div className="ob-list-tools">
+          <label className="ob-list-field ob-list-search">Buscar venda<input name="q" type="search" maxLength={80} defaultValue={filters.q} placeholder="Nome ou telefone" /></label>
+          <label className="ob-list-field">Pagamento
+            <select name="metodo" defaultValue={filters.method}><option value="">Todas as formas</option><option value="cash">Dinheiro</option><option value="pix">Pix</option><option value="debit_card">Cartão de débito</option><option value="credit_card">Cartão de crédito</option></select>
+          </label>
+          <button className="ob-btn is-dark" type="submit">Aplicar</button>
+          {(filterQuery || filters.invalidRange) && <Link className="ob-btn" href="/loja/vendas-pagas#historico">Limpar</Link>}
+        </div>
+        <details open={Boolean(filters.from || filters.until || filters.invalidRange)}>
+          <summary className="disclosure-button">Período da venda</summary>
+          <div className="ob-list-tools">
+            <label className="ob-list-field">De<input name="de" type="date" defaultValue={filters.from} /></label>
+            <label className="ob-list-field">Até<input name="ate" type="date" defaultValue={filters.until} /></label>
+          </div>
+        </details>
       </form>
       {filters.invalidRange ? <ErrorNote>Confira as datas: use datas válidas e deixe a data inicial antes da final.</ErrorNote>
         : salesResult?.error ? <ErrorNote retry>Não foi possível consultar o histórico de vendas.</ErrorNote> : sales.length === 0
         ? <p className="ob-ghost">{filterQuery ? "Nenhuma venda corresponde a estes filtros. Ajuste a busca ou o período." : "As vendas aparecem aqui depois que você registra o recebimento."}</p>
         : <ul className="ob-list">{sales.map(sale => <li key={sale.id}>
           <Link href={`/loja/vendas-pagas/${sale.id}`} className="retail-sale-row">
-            <span><strong>{sale.customer_name || "Venda sem cliente identificado"}</strong><small>{formatDateTime(sale.paid_at)} · {paymentLabels[sale.payment_method] ?? "Forma registrada"}{sale.customer_phone ? ` · ${sale.customer_phone}` : ""}</small></span>
+            <span><strong>{sale.customer_name || "Sem cliente identificado"}</strong><small>{formatDateTime(sale.paid_at)} · {paymentLabels[sale.payment_method] ?? "Forma registrada"}{sale.customer_phone ? ` · ${sale.customer_phone}` : ""}</small></span>
             <strong>{formatCents(Number(sale.total_cents))}</strong><ChevronRight size={16} aria-hidden />
           </Link>
         </li>)}</ul>}

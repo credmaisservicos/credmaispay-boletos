@@ -1,9 +1,4 @@
-/* Deliveries: attention counters on top, one card per delivery below. */
-.ent-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr); }
-.ent-kpi { text-decoration: none; }
-.ent-bad { color: var(--bad); }
-.ent-seg { justify-content: center; }
-.ent-list-head p { max-width: 90ch; }
+/* Delivery list and review actions. */
 .ent-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .ent-item { display: grid; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--surface-soft); }
 .ent-item.is-bad { box-shadow: inset 3px 0 0 var(--bad); }
@@ -11,10 +6,4 @@
 .ent-top h3 { font-size: 14px; }
 .ent-top p, .ent-meta { margin: 2px 0 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .ent-actions { margin-top: 4px; }
-@media (max-width: 1100px) {
-  .ent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ent-seg { grid-column: 1 / -1; }
-}
-@media (max-width: 760px) {
-  .ent-grid { grid-template-columns: minmax(0, 1fr); }
-}
+.ent-details > summary { width: fit-content; }

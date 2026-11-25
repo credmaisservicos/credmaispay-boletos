@@ -211,3 +211,38 @@ test("announcement and invitation callers reset drafts across signed-in operator
     assert.notEqual(a.key, b.key);
   }
 });
+
+test("delivery review returns to its queue, including on a conflicting update", async () => {
+  const calls = [];
+  let conflict = false;
+  const { recoverOperationalDelivery } = load("../src/app/actions/delivery-recovery.ts", {
+    "next/navigation": { redirect: path => { throw Error(path); } },
+    "next/cache": { revalidatePath() {} },
+    "@/lib/operator/context": {
+      requireOperatorPermission: async permission => {
+        assert.equal(permission, "admin");
+        return { client: { rpc: async (name, args) => {
+          calls.push([name, args]);
+          return { error: conflict ? { code: "40001" } : null };
+        } } };
+      },
+    },
+  });
+  const values = {
+    id, updated_at: "2026-11-20T10:00:00Z", outcome: "sent", note: "Provedor confirmou a aceitação da entrega.",
+    confirmed: "yes", filtro: "incertas", pagina: "2",
+  };
+  await assert.rejects(recoverOperationalDelivery(formData(values)), {
+    message: "/operador/entregas?filtro=incertas&pagina=2&atualizada=1",
+  });
+  assert.equal(calls[0][0], "resolve_operational_delivery");
+  assert.equal(calls[0][1].p_outcome, "sent");
+  conflict = true;
+  await assert.rejects(recoverOperationalDelivery(formData(values)), {
+    message: "/operador/entregas?filtro=incertas&pagina=2&erro=alterada",
+  });
+  await assert.rejects(recoverOperationalDelivery(formData({ ...values, confirmed: "", filtro: "//example.test", pagina: "99999" })), {
+    message: "/operador/entregas?erro=dados",
+  });
+  assert.equal(calls.length, 2);
+});

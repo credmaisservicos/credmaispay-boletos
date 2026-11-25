@@ -27,12 +27,15 @@
 .retail-sale-item input, .retail-sale-item select, .retail-checkout-fields input, .retail-checkout-fields select, .retail-case-form select, .retail-case-form textarea, .retail-case-update select, .retail-case-update textarea { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); color: var(--ink); font: inherit; font-size: 13px; }
 .retail-case-form textarea, .retail-case-update textarea { resize: vertical; }
 .retail-sale-item input:focus-visible, .retail-sale-item select:focus-visible, .retail-checkout-fields input:focus-visible, .retail-checkout-fields select:focus-visible, .retail-case-form select:focus-visible, .retail-case-form textarea:focus-visible, .retail-case-update select:focus-visible, .retail-case-update textarea:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 35%, transparent); outline-offset: 1px; }
+.retail-sale-item > .retail-quantity { grid-column: 3; }
+.retail-sale-item > .retail-remove-item { grid-column: 4; }
 .retail-item-price { display: grid; align-content: center; min-height: 42px; gap: 3px; }
 .retail-item-price strong { color: var(--ink); font-size: 14px; }
 .retail-item-price small, .retail-checkout-fields label small { color: var(--muted); font-size: 11px; font-weight: 450; }
 .retail-remove-item { min-width: 44px; min-height: 44px; }
 .retail-add-item { justify-self: start; margin-top: 10px; }
-.retail-checkout-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.retail-checkout-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.retail-customer { margin-top: 12px; }
 .retail-submit-row { display: flex; align-items: end; justify-content: space-between; gap: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
 .retail-submit-row p { display: grid; gap: 3px; margin: 0; }
 .retail-submit-row p span, .retail-submit-row p small { color: var(--muted); font-size: 12px; }
@@ -43,11 +46,6 @@
 .retail-sale-row > span:first-child { display: grid; gap: 4px; min-width: 0; }
 .retail-sale-row :is(strong, small) { overflow-wrap: anywhere; }
 .retail-sale-row small { color: var(--muted); font-size: 12px; }
-.retail-sales-filters { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; margin: 0 0 14px; }
-.retail-sales-filters > label { display: grid; min-width: 0; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 650; }
-.retail-sales-filters input, .retail-sales-filters select { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); color: var(--ink); font: inherit; font-size: 13px; }
-.retail-sales-filters input:focus-visible, .retail-sales-filters select:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 35%, transparent); outline-offset: 1px; }
-.retail-sales-filter-actions { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 8px; }
 .retail-line-items { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .retail-line-items li { display: flex; justify-content: space-between; gap: 20px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .retail-line-items li:last-child { border-bottom: 0; }
@@ -68,8 +66,6 @@
 .retail-case-update { padding-top: 12px; border-top: 1px solid var(--line); }
 
 @media (max-width: 720px) {
-  .retail-sales-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .retail-sales-filter-actions { grid-column: 1 / -1; }
   .retail-sale-item { grid-template-columns: minmax(0, 1fr) minmax(90px, .42fr) 44px; }
   .retail-sale-item > label:first-child { grid-column: 1 / -1; }
   .retail-sale-item > label:nth-child(2):not(.retail-quantity) { grid-column: 1 / -1; }
@@ -80,9 +76,6 @@
 }
 
 @media (max-width: 420px) {
-  .retail-sales-filters { grid-template-columns: 1fr; }
-  .retail-sales-filters > label:first-child, .retail-sales-filter-actions { grid-column: auto; }
-  .retail-sales-filter-actions > * { flex: 1 1 auto; text-align: center; }
   .retail-submit-row { align-items: stretch; flex-direction: column; }
   .retail-submit-row > button { width: 100%; }
   .retail-case-card > header { flex-direction: column; }
