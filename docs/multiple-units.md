@@ -10,7 +10,7 @@ No painel da loja, **Minhas unidades** dá acesso às unidades, aos relatórios 
 
 Em **Equipe e acessos** a administradora cadastra a pessoa pelo e-mail e define perfil e permissões em cada unidade. Convidados novos ficam pendentes até confirmar o convite. Retirar o acesso de uma filial preserva os demais vínculos. Ao retirar a pessoa da rede, acessos concedidos por outra rede são preservados. Cada mudança de acesso tem registro de auditoria.
 
-As migrations `202611250274` a `202611250278` entregam autorização da rede, permissões por ação, equipe e relatórios. A liberação inicial é por matriz. Para interromper a gestão central, use **Desativar gestão da rede** na ficha da matriz. A opção revoga a administração herdada e preserva os vínculos de funcionários e os registros da operação.
+As migrations `202611250274` a `202611250279` entregam autorização da rede, permissões por ação, equipe e relatórios. A liberação inicial é por matriz. Para interromper a gestão central, use **Desativar gestão da rede** na ficha da matriz. A opção revoga a administração herdada e preserva os vínculos de funcionários e os registros da operação.
 
 ## Modelo
 
