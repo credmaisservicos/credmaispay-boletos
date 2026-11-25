@@ -49,9 +49,15 @@ test("a public agreement payment offers Pix only when there is no issued boleto"
   assert.equal(find(page, "InstallmentPix")[0].agreement, true);
 });
 
-const regularOpen = { ...installment, number: 1, due_on: "2026-11-20", has_boleto_charge: false };
-const regularBoleto = { ...regularOpen, number: 2, boleto_url: "https://example.invalid/qa-regular", digitable_line: "12345", has_boleto_charge: true };
+const regularOpen = { ...installment, number: 1, due_on: "2026-11-20", has_boleto_charge: false, bundle_eligible: true };
+const regularBoleto = { ...regularOpen, number: 2, boleto_url: "https://example.invalid/qa-regular", digitable_line: "12345", has_boleto_charge: true, bundle_eligible: false };
 const agreementBoleto = { ...installment, boleto_url: "https://example.invalid/qa-agreement", digitable_line: "67890" };
+
+test("an original installment with a manually registered boleto does not offer individual Pix", async () => {
+  const page = await renderLink(agreementBoleto, { installments: [{ ...regularBoleto, has_boleto_charge: false }] });
+  assert.equal(find(page, "InstallmentPix").length, 0);
+  assert.ok(find(page, "BoletoActions").some((item) => item.line === "12345"));
+});
 
 function checkNoPaymentControls(page) {
   assert.equal(find(page, "InstallmentPix").length, 0);
@@ -65,7 +71,7 @@ test("a paused public payment keeps the balance and hides all payment controls e
   const open = { installments: [regularOpen, regularBoleto], open_cents: 9000 };
   checkNoPaymentControls(await renderLink(agreementBoleto, { ...open, payment_paused: true }));
   const reopened = await renderLink(agreementBoleto, { ...open, payment_paused: false });
-  assert.equal(find(reopened, "BundlePix").length, 1);
+  assert.equal(find(reopened, "BundlePix").length, 0);
   assert.equal(find(reopened, "InstallmentPix").length, 1);
   assert.equal(find(reopened, "FinanceSummary")[0].metrics.length, 2);
   assert.ok(find(reopened, "BoletoActions").some((item) => item.line === "67890"));
@@ -74,4 +80,12 @@ test("a paused public payment keeps the balance and hides all payment controls e
 test("uncertain pause data from a previous RPC version does not enable payment", async () => {
   const page = await renderLink(agreementBoleto, { payment_paused: undefined, installments: [regularOpen, regularBoleto] });
   checkNoPaymentControls(page);
+});
+
+test("public bundle lists only overdue installments marked eligible by the RPC", async () => {
+  const installments = [regularOpen, regularBoleto, { ...regularOpen, number: 3, bundle_eligible: false },
+    { ...regularOpen, number: 4, bundle_eligible: undefined }, { ...regularOpen, number: 5 }];
+  const page = await renderLink(agreementBoleto, { installments });
+  assert.deepEqual(find(page, "BundlePix").map((bundle) => bundle.items.map((item) => item.number)), [[1, 5]]);
+  checkNoPaymentControls(await renderLink(agreementBoleto, { installments, payment_paused: true }));
 });

@@ -21,6 +21,7 @@ export function ApplicationsTable({ rows, canCredit, userId, returnTo }: { rows:
   const closeRef = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const previewTitle = useId();
+  const selected = rows.filter((row) => row.open && picked.includes(row.id));
   const preview = rows.find((row) => row.id === previewId) ?? null;
   const show = (key: string) => !hidden.includes(key);
   const close = () => dialog.current?.close();
@@ -34,10 +35,10 @@ export function ApplicationsTable({ rows, canCredit, userId, returnTo }: { rows:
   }, [preview]);
   return <>
     <div className="sl-bar" role="toolbar" aria-label="Ações da lista">
-      {canCredit && <form action={assignApplications} id="sl-assign" className="sl-assign">
+      {canCredit && selected.length > 0 && <form action={assignApplications} id="sl-assign" className="sl-assign">
         <input type="hidden" name="return_to" value={returnTo} />
-        {picked.map((id) => <input key={id} type="hidden" name="application_id" value={id} />)}
-        <button className="ob-btn is-dark" type="submit" disabled={!picked.length}>Assumir selecionadas ({picked.length})</button>
+        {selected.map(({ id }) => <input key={id} type="hidden" name="application_id" value={id} />)}
+        <button className="ob-btn is-dark" type="submit">Assumir selecionadas ({selected.length})</button>
       </form>}
       <details className="sl-cols"><summary className="ob-btn">Colunas</summary>
         <div className="sl-cols-menu" role="group" aria-label="Colunas visíveis">{COLUMNS.map(([key, label]) => <label key={key}><input type="checkbox" checked={show(key)} onChange={() => setHidden((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])} /> {label}</label>)}</div></details>
@@ -45,7 +46,7 @@ export function ApplicationsTable({ rows, canCredit, userId, returnTo }: { rows:
     </div>
     <div className="sl-scroll"><table className="sl-table">
       <thead><tr>
-        {canCredit && <th className="sl-check"><span className="screen-reader-only">Selecionar</span><input type="checkbox" aria-label="Selecionar todas desta página" checked={rows.length > 0 && picked.length === rows.filter((row) => row.open).length && picked.length > 0} onChange={(event) => setPicked(event.target.checked ? rows.filter((row) => row.open).map((row) => row.id) : [])} /></th>}
+        {canCredit && <th className="sl-check"><span className="screen-reader-only">Selecionar</span><input type="checkbox" aria-label="Selecionar todas desta página" checked={selected.length > 0 && selected.length === rows.filter((row) => row.open).length} onChange={(event) => setPicked(event.target.checked ? rows.filter((row) => row.open).map((row) => row.id) : [])} /></th>}
         <th>Cliente</th>{show("store") && <th>Loja</th>}{show("amount") && <th>Valor</th>}{show("assigned") && <th>Analista</th>}{show("status") && <th>Situação</th>}{show("sent") && <th>Quando</th>}
       </tr></thead>
       <tbody>{rows.map((row) => <tr key={row.id} className={previewId === row.id ? "is-active" : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("a,input,label,button")) return; opener.current = event.currentTarget.querySelector<HTMLButtonElement>(".sl-name"); setPreviewId(row.id); }}>

@@ -112,7 +112,7 @@ function previewApplicationRequestList(args: Row, scope: string | null) {
   return { data: {
     items: filtered.slice((page - 1) * 50, exporting ? 5000 : page * 50).map(item => ({
       ...item.row, customer_name: item.customer?.full_name ?? null, cpf: item.customer?.cpf ?? null, store_name: item.store?.name ?? null,
-      valid_until: item.approval?.valid_until ?? null, display_status: item.displayStatus, entry_cents: item.sale?.entry_cents ?? null,
+      valid_until: item.approval?.valid_until ?? null, display_status: item.displayStatus, sale_status: item.sale?.status ?? null, entry_cents: item.sale?.entry_cents ?? null,
       entry_status: item.sale?.entry_status ?? null, entry_charge_method: item.sale?.entry_charge_method ?? null,
       contract_status: item.contract?.status ?? null, assigned_to: item.assigned?.user_id ?? null,
       analyst_name: item.analyst ? item.analyst.display_name ?? "Operador" : null,
@@ -225,6 +225,42 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       const page = id === args.p_focus ? Math.max(1, Number(args.p_page) || 1) : 1;
       return [String(id), { count: events.length, items: events.slice((page - 1) * 20, page * 20) }];
     })) };
+  }
+
+  if (name === "support_center_page") {
+    const term = String(args.p_query ?? "").trim().toLowerCase();
+    const candidates = table("support_tickets").filter(inScope).flatMap(row => {
+      const store = table("stores").find(item => item.id === row.store_id);
+      const parent = table("stores").find(item => item.id === store?.parent_store_id);
+      const application = table("applications").find(item => item.id === row.application_id);
+      if (!scope && ((args.p_store_id && args.p_store_id !== row.store_id) ||
+        (args.p_category && args.p_category !== (row.category ?? "outro")) ||
+        (args.p_owner && args.p_owner !== row.assignee_id) ||
+        (args.p_unassigned && row.assignee_id) || (args.p_priority && args.p_priority !== row.priority))) return [];
+      if (term && ![row.subject, store?.name, store?.city, application?.protocol, row.id, "CH-" + String(row.id).slice(-8)].join(" ").toLowerCase().includes(term)) return [];
+      return [{ ...row, store_name: store?.name, store_city: store?.city, parent_name: parent?.name, protocol: application?.protocol,
+        category: row.category ?? "outro", unread: false, paused: false, paused_until: null,
+      } as Row];
+    });
+    const counts = { responder: 0, aguardando: 0, pausados: 0, encerrados: 0, abertos: 0, todos: candidates.length };
+    for (const row of candidates) {
+      if (row.status === "open") counts.responder++;
+      if (row.status === "answered") counts.aguardando++;
+      if (row.status === "closed") counts.encerrados++;
+      else counts.abertos++;
+    }
+    const visible = candidates.filter(row => args.p_filter === "todos" ||
+      (args.p_filter === "responder" && row.status === "open") ||
+      (args.p_filter === "aguardando" && row.status === "answered") ||
+      (args.p_filter === "encerrados" && row.status === "closed") ||
+      (args.p_filter === "abertos" && row.status !== "closed"));
+    const rank = (row: Row) => !scope && row.status === "open" ? row.priority === "alta" ? 0 : 1 : 2;
+    visible.sort((a, b) => rank(a) - rank(b) || (rank(a) < 2
+      ? String(a.last_message_at).localeCompare(String(b.last_message_at))
+      : String(b.last_message_at).localeCompare(String(a.last_message_at))) || String(b.id).localeCompare(String(a.id)));
+    const size = Number(args.p_page_size) || 20;
+    const offset = (Number(args.p_page || 1) - 1) * size;
+    return { data: { items: visible.slice(offset, offset + size), count: visible.length, counts } };
   }
 
   if (name === "support_inbox_page" || (name === "customer_request_inbox_page" && !scope)) {

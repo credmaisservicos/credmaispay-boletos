@@ -18,7 +18,7 @@ export default async function StorePromotionPage() {
   const { client, storeId, storeName, membership } = await requireStore();
   const { data: store, error } = await client.from("stores").select("slug, city, state").eq("id", storeId).maybeSingle();
   const link = publicStoreLink("ficha", store?.slug);
-  if (error || !link) return <div className="page-content store-list-page store-complete"><h1>Link e cartaz da loja</h1><ErrorNote retry>{error ? "Não foi possível carregar os dados da loja." : "O endereço público da loja ainda não está disponível. Fale com o suporte antes de divulgar."}</ErrorNote><Link className="button-secondary" href="/loja/suporte#novo">Falar com o suporte</Link></div>;
+  if (error || !link) return <div className="page-content store-list-page store-complete"><h1>Link e cartaz da loja</h1><ErrorNote retry>{error ? "Não foi possível carregar os dados da loja." : "O endereço público da loja ainda não está disponível. Fale com o suporte antes de divulgar."}</ErrorNote><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com o suporte</Link></div>;
   const qr = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
   const share = `Compre no crediário da ${storeName}! Preencha sua ficha pelo celular, sem sair de casa: ${link}`;
 
@@ -28,7 +28,6 @@ export default async function StorePromotionPage() {
     <section className="ob-card dv-hero no-print om-rise">
       <div className="dv-body">
         <h2 className="dv-title">Compartilhar a ficha da loja</h2>
-        <p className="ob-quiet">Unidade {storeName}</p>
         <label className="store-filter-field" htmlFor="store-link">Endereço da ficha online<input id="store-link" type="url" readOnly value={link} /></label>
         <div className="inline-actions">
           <CopyButton value={link} label="Copiar link" className="button-primary" />
@@ -41,15 +40,10 @@ export default async function StorePromotionPage() {
     </section>
 
     <section className="ob-card no-print" aria-labelledby="print-promotion">
-      <div className="ob-head"><div><h2 id="print-promotion">Para o balcão e a vitrine</h2><p>Cartaz A4 e QR code da unidade {storeName}.</p></div></div>
+      <div className="ob-head"><div><h2 id="print-promotion">Para o balcão e a vitrine</h2><p>Imprima o cartaz em A4 ou baixe o QR code para usar em outra peça.</p></div></div>
       <div className="inline-actions">
         <PrintCarnetButton label="Imprimir cartaz" />
         <a className="button-secondary" href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr)}`} download={`qr-ficha-${store?.slug ?? "loja"}.svg`}><Download size={14} aria-hidden /> Baixar QR code</a>
-      </div>
-    </section>
-    <section className="ob-card no-print" aria-labelledby="outros-materiais">
-      <h2 id="outros-materiais">Outros materiais da unidade</h2>
-      <div className="inline-actions">
         <a className="button-secondary" href="/loja/certificado">Baixar certificado da loja</a>
         {storeCan(membership, "produtos") && <Link className="button-secondary" href="/loja/etiquetas">Etiquetas de preço</Link>}
       </div>

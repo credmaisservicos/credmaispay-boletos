@@ -13,9 +13,6 @@
 
 .inbox-age .ob-hist { margin-top: auto; }
 .inbox-age .ob-hist b { color: var(--ink); font-size: 12px; }
-.inbox-work-head { flex-wrap: wrap; align-items: flex-start; }
-.inbox-work-head > div:first-child { margin-right: auto; }
-.inbox-work .inbox-search { min-width: min(320px, 100%); background: var(--surface-soft); }
 .inbox-row { align-items: flex-start !important; }
 .inbox-row .ob-txt strong, .inbox-row .ob-txt small { white-space: normal; overflow-wrap: anywhere; }
 .inbox-row .ob-txt small:not(.inbox-wait) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -64,8 +61,6 @@
 .inbox-routine li.is-done .ob-txt strong { text-decoration: line-through; opacity: .6; }
 .inbox-routine .ob-txt { color: var(--ink); text-decoration: none; }
 .inbox-skip { width: 100%; justify-content: center; min-height: 44px; }
-.inbox-store-filter { display: flex; gap: 6px; }
-.inbox-store-filter select { min-height: 40px; border-radius: 999px; padding-inline: 12px; font-size: 13px; }
 .inbox-keys { flex-wrap: wrap; }
 .inbox-keys kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; font: 600 11px/1.4 inherit; }
 .inbox-focus .ob-head small { color: var(--muted); font-size: 12px; }

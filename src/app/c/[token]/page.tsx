@@ -86,7 +86,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
   // Pix for installments only while the bank integration is configured and the sale is payable.
   const pix = Boolean(getBankConfig()) && canPay;
   // Right after the acceptance (?aceito=1): success screen with the entry Pix as the single next step.
-  const justAccepted = accepted && contract?.status === "accepted";
+  const justAccepted = accepted && canPay && contract?.status === "accepted";
   const entryPending = data.entry_cents > 0 && data.entry_status === "pending" && !storeRemittancePending;
   const cardLink = entryCardLink(data.entry_pix);
   // eslint-disable-next-line react-hooks/purity -- This dynamic portal must compare Pix expiry using the current request time.
@@ -132,7 +132,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
     {contract && contract.status !== "cancelled" && <section className="portal-card" id="contrato">
       <h2>Termo de aceite da compra</h2>
       {contract.status === "accepted"
-        ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at!))}.</p>
+        ? contract.accepted_at && <p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at))}.</p>
         : <p>Confira os valores, leia o termo completo e confirme seu aceite. Este documento formaliza a compra e o crédito.</p>}
       {contract.status === "pending" && <ContractBrief facts={{
         saleCents: data.sale_amount_cents, entryCents: data.entry_cents, count: data.installment_count, totalInstallmentsCents: data.installments.reduce((sum, item) => sum + item.amount_cents, 0),
@@ -140,11 +140,11 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(data.payment_frequency) ? PAYMENT_FREQUENCY_LABELS[data.payment_frequency] : null,
         feeBps: data.late_fee_bps, interestBps: data.late_interest_monthly_bps,
       }} />}
-      <ContractDocument body={contract.body} pdfHref={`/c/${token}/contrato`} />
-      {contract.status === "pending" && <ContractAcceptForm token={token} sha256={contract.sha256} />}
+      <ContractDocument body={contract.body} pdfHref={`/c/${token}/contrato`} accepted={contract.status === "accepted"} />
+      {contractPending && <ContractAcceptForm token={token} sha256={contract.sha256} />}
     </section>}
 
-    {data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && !(justAccepted && entryPending && !expiredPix) && <section className="portal-card" id="entrada">
+    {data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && !(justAccepted && entryPending && !paymentsPaused && !expiredPix) && <section className="portal-card" id="entrada">
       <h2>Entrada · {formatCents(data.entry_cents)}</h2>
       {data.entry_status === "paid"
         ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Paga{data.entry_paid_at ? ` em ${formatDay(data.entry_paid_at.slice(0, 10))}` : ""}.</p>

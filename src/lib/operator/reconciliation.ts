@@ -2,7 +2,7 @@
 export const RECONCILIATION_KINDS = {
   unknown_charge: { label: "Cobrança desconhecida", help: "Dinheiro entrou, mas nenhuma parcela, entrada, mensalidade, recarga ou quitação usa esta cobrança. Identifique o pagador no extrato do banco." },
   duplicate_payment: { label: "Pago em duplicidade", help: "O item já estava pago quando este pagamento chegou. Devolva ao cliente ou combine o crédito." },
-  payment_problem: { label: "Pagamento em revisão", help: "Confira no extrato pagamentos sem baixa, estornos e contestações. O tratamento depende do evento informado pelo banco." },
+  payment_problem: { label: "Pagamento em revisão", help: "Pode ser um pagamento recebido antes do aceite do contrato, valor abaixo do devido, item cancelado/fechado, estorno ou contestação. Confira o contrato e o extrato antes de baixar manualmente; o tratamento depende do evento informado pelo banco." },
   payout_event: { label: "Confirmação de antecipação sem par", help: "O banco confirmou uma transferência que não está nas antecipações há mais de 1 h." },
   payout_stuck: { label: "Antecipação parada", help: "Em processamento há mais de 1 h. Confira o extrato e use Reconsultar (o banco não paga duas vezes)." },
 } as const;

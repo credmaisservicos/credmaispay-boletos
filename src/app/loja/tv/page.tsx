@@ -34,10 +34,10 @@ export default async function StoreTvPage() {
   const goal = ((insights.data as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((item) => item.user_id === null);
   const goalPercent = goal && Number(goal.target_cents) > 0 ? Math.min(999, Math.round(Number(goal.done_cents) / Number(goal.target_cents) * 100)) : null;
   const tiles = [
-    { label: "Em análise", value: "—", count: waiting.error ? null : waiting.count, note: waiting.error ? "Consulta indisponível" : "Solicitações na fila da CredMaisPay", main: true },
-    { label: "Aprovadas para concluir", value: "—", count: approved.error ? null : approvedCount, note: approved.error ? "Consulta indisponível" : approvalIncomplete ? "Contagem parcial. Só aprovações com validade confirmada." : "Confira a validade antes de chamar o cliente." },
-    { label: "Vendido hoje", value: sales.error ? "—" : formatCents(Number(sales.data?.amount_cents ?? 0)), note: sales.error ? "Consulta indisponível" : `${Number(sales.data?.sale_count ?? 0)} venda(s) hoje` },
+    { label: "Vendido hoje", value: sales.error ? "—" : formatCents(Number(sales.data?.amount_cents ?? 0)), note: sales.error ? "Consulta indisponível" : `${Number(sales.data?.sale_count ?? 0)} venda(s) hoje`, main: true },
     { label: "Vendido no mês", value: monthSales.error ? "—" : formatCents(Number(monthSales.data?.amount_cents ?? 0)), note: monthSales.error ? "Consulta indisponível" : `${Number(monthSales.data?.sale_count ?? 0)} venda(s) no mês` },
+    { label: "Em análise", value: "—", count: waiting.error ? null : waiting.count, note: waiting.error ? "Consulta indisponível" : "Solicitações na fila da CredMaisPay" },
+    { label: "Aprovadas para concluir", value: "—", count: approved.error ? null : approvedCount, note: approved.error ? "Consulta indisponível" : approvalIncomplete ? "Contagem parcial. Só aprovações com validade confirmada." : "Confira a validade antes de chamar o cliente." },
     ...(goalPercent !== null ? [{ label: "Meta do mês", value: `${goalPercent}%`, note: `${formatCents(Number(goal!.done_cents))} de ${formatCents(Number(goal!.target_cents))}`, bar: Math.min(100, goalPercent) }] : []),
   ];
   return <div className="ls-tv">

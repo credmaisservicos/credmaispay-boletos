@@ -3,7 +3,6 @@ import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { dismissSimilarCustomers, linkSimilarCustomers } from "@/app/actions/sales-customers";
 import { ConfirmAction } from "@/components/confirm-action";
-import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -36,7 +35,7 @@ export default async function SimilarCustomersPage({ searchParams }: { searchPar
 
   return <div className="page-content ob-page cp-page">
     <header className="ob-hello">
-      <div><p>CPFs diferentes com o mesmo telefone, ou com o mesmo nome e data de nascimento. Pode ser parente dividindo telefone, erro de digitação ou tentativa de fraude: confira antes de aprovar.</p><h1>Cadastros parecidos</h1></div>
+      <h1>Cadastros parecidos</h1>
     </header>
     {params.separado && <div className="info-banner" role="status">Grupo marcado como pessoas diferentes. Ele saiu da lista e pode ser devolvido abaixo.</div>}
     {params.devolvido && <div className="info-banner" role="status">Grupo devolvido para a conferência.</div>}
@@ -44,21 +43,7 @@ export default async function SimilarCustomersPage({ searchParams }: { searchPar
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.separar}</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
 
-    <div className="cp-top">
-      <section className={`ob-card ob-dark${groups.length ? " cp-open" : ""}`} role="status">
-        <div className="ob-head"><div><h2>{groups.length ? "Grupos para conferir" : "Nada para conferir"}</h2><p>{groups.length ? "Nada é unido sozinho: você decide em cada grupo." : "Nenhum cadastro parecido no momento."}</p></div></div>
-        <strong className="ob-big"><CountUp value={groups.length} /></strong>
-        <small className="ob-label">{groups.length} grupo(s) · {byPhone} pelo telefone · {groups.length - byPhone} pelo nome e nascimento</small>
-      </section>
-      <section className="ob-card" aria-label="O que fazer em cada grupo">
-        <div className="ob-head"><div><h2>O que fazer</h2><p>Duas saídas, as duas ficam registradas</p></div></div>
-        <ul className="ob-list">
-          <li><div><span className="ob-ico">=</span><span className="ob-txt"><strong>Mesma pessoa</strong><small>Vincula os CPFs: a dívida de um aparece na análise do outro. É um aviso; a decisão continua manual.</small></span></div></li>
-          <li><div><span className="ob-ico">≠</span><span className="ob-txt"><strong>Pessoas diferentes</strong><small>O grupo sai desta lista. Dá para devolver depois.</small></span></div></li>
-        </ul>
-      </section>
-    </div>
-
+    {!error && groups.length > 0 && <p className="ob-list-meta">{groups.length} {groups.length === 1 ? "grupo" : "grupos"} para conferir · {byPhone} pelo telefone · {groups.length - byPhone} pelo nome e nascimento</p>}
     {!error && groups.length === 0 && <section className="ob-card cp-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum cadastro parecido.</strong><span>Quando dois CPFs tiverem o mesmo telefone, ou o mesmo nome e nascimento, o grupo aparece aqui para você conferir os documentos.</span><Link className="ob-btn is-dark" href="/operador/clientes">Ver clientes</Link></section>}
     {!canCredit && groups.length > 0 && <p className="status-explainer">Só analistas e administradores marcam grupos. Você pode abrir as fichas e consultar os CPFs.</p>}
     <div className="cp-groups om-stagger">{groups.map((group) => {
@@ -70,17 +55,21 @@ export default async function SimilarCustomersPage({ searchParams }: { searchPar
           <Link className="row-title" href={cpfHref(row.cpf)}>{row.full_name}</Link>
           <small>CPF {formatCpf(row.cpf)} · {row.store_name}</small>
           <div className="cp-acts">
-            <Link className="ob-btn" href={cpfHref(row.cpf)}>Abrir ficha</Link>
             <Link className="ob-btn" href={`/operador/consultas?ref=${sealDocument(row.cpf) ?? ""}#consultar`}>Consultar</Link>
-            {canCredit && index > 0 && first.cpf !== row.cpf && <ConfirmAction action={linkSimilarCustomers} hidden={{ cpf: first.cpf, other_cpf: row.cpf, reason: group.reason }} label={`Mesma pessoa que ${first.full_name.split(" ")[0]}`} warning={`Vincula as fichas de ${first.full_name} e ${row.full_name} para conferência. Confirme a identidade pelos documentos antes de vincular.`} confirmLabel="Conferi os documentos e confirmo o vínculo" />}
+            {canCredit && index > 0 && first.cpf !== row.cpf && <ConfirmAction action={linkSimilarCustomers}
+              hidden={{ cpf: first.cpf, other_cpf: row.cpf, reason: group.reason }}
+              label={`Mesma pessoa que ${first.full_name.split(" ")[0]}`}
+              warning={`Vincular faz a dívida de cada CPF aparecer na análise do outro. Confira os documentos de ${first.full_name} e ${row.full_name} antes de vincular.`}
+              confirmLabel="Conferi os dois cadastros e confirmo que são da mesma pessoa" />}
           </div>
         </article>)}</div>
         {canCredit && <ConfirmAction action={dismissSimilarCustomers} hidden={{ reason: group.reason, match_key: group.match_key }} label="São pessoas diferentes" warning="O grupo sai desta lista e não volta sozinho. Você pode devolvê-lo na seção abaixo." confirmLabel="Confirmo que são pessoas diferentes" />}
-        <p className="ob-quiet">Confira os documentos antes de aprovar uma nova ficha destes CPFs.</p>
       </section>;
     })}</div>
 
-    {separated.length > 0 && <details className="ob-card"><summary className="disclosure-button">Pessoas diferentes · {separated.length} grupo(s)</summary><p className="ob-quiet">Use Devolver à conferência se aparecer uma nova evidência.</p>
+    {separated.length > 0 && <details className="ob-card ob-fold" open={Boolean(params.separado || params.devolvido)}>
+      <summary>Marcados como pessoas diferentes ({separated.length})</summary>
+      <p className="ob-quiet">Use Devolver à conferência se aparecer uma nova evidência.</p>
       <ul className="ob-list">{separated.map((item) => <li key={`${item.reason}-${item.match_key}`}><div>
         <span className="ob-txt"><strong>{item.reason === "telefone" ? "Mesmo telefone" : "Mesmo nome e nascimento"}</strong><small>{item.match_key} · {formatDateTime(item.created_at)}</small></span>
         {canCredit && <form action={dismissSimilarCustomers}><input type="hidden" name="reason" value={item.reason} /><input type="hidden" name="match_key" value={item.match_key} /><input type="hidden" name="undo" value="1" /><button className="ob-btn" type="submit">Devolver à conferência</button></form>}

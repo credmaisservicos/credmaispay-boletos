@@ -8,7 +8,7 @@ test("customer cannot keep paying by app while a receipt is under review", () =>
   const source = read("src/app/cliente/(app)/pay-card.tsx");
   assert.match(source, /const paymentsPaused = Boolean\(proofPending \|\| paymentUpdatePending\)/);
   assert.match(source, /const canPay = payable && !paymentsPaused/);
-  assert.match(source, /Estamos atualizando a cobran/);
+  assert.match(source, /Estamos atualizando (?:a cobran|suas cobran)/);
   assert.match(source, /canPay && !isPix && pixFor/);
   assert.match(source, /canPay && \(cardLink/);
   assert.match(source, /canPay && saleId/);

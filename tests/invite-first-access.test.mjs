@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
+import ts from "typescript";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -17,9 +19,70 @@ test("setting the password shows the account e-mail as the username and opens th
 test("the invite link reaches the password screen: GET only forwards, the button POST spends the token", () => {
   const confirm = read("src/app/auth/confirm/route.ts");
   assert.match(confirm, /new URL\("\/auth\/confirmar", origin\)/);
-  assert.match(confirm, /return NextResponse\.redirect\(new URL\("\/definir-senha", origin\), 303\)/);
+  assert.match(confirm, /NextResponse\.redirect\(new URL\("\/definir-senha", origin\), 303\)/);
   assert.match(read("public/email-templates/invite.html"), /href="\{\{ \.RedirectTo \}\}\?token_hash=\{\{ \.TokenHash \}\}&type=invite"/);
   assert.match(read("public/email-templates/invite.html"), /\{\{ \.Email \}\}/);
+});
+
+test("only the session that confirmed an e-mail link can continue after a repeated confirmation", async (t) => {
+  t.mock.method(Date, "now", () => 1_800_000_000_000);
+  const previousSecret = process.env.SUPABASE_SECRET_KEY;
+  process.env.SUPABASE_SECRET_KEY = "test-only-link-receipt-signing-key";
+  t.after(() => {
+    if (previousSecret === undefined) delete process.env.SUPABASE_SECRET_KEY;
+    else process.env.SUPABASE_SECRET_KEY = previousSecret;
+  });
+  const require = createRequire(import.meta.url);
+  const { NextRequest } = require("next/server");
+  const origin = "https://example.test";
+  const invitedUser = { id: "invited-user" }, otherUser = { id: "other-user" };
+  let currentUser = otherUser, firstConfirmation = false;
+  const auth = {
+    verifyOtp: async () => firstConfirmation
+      ? { error: null, data: { user: invitedUser } }
+      : { error: new Error("invalid or already used"), data: { user: null } },
+    getUser: async () => ({ data: { user: currentUser } }),
+  };
+  const load = (path) => {
+    const source = ts.transpileModule(read(path), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+    }).outputText;
+    const loaded = { exports: {} };
+    new Function("require", "module", "exports", source)((name) => {
+      if (name === "server-only") return {};
+      if (name === "@/lib/security/secret") return load("src/lib/security/secret.ts");
+      if (name === "@/lib/public-origin") return { publicOrigin: () => origin };
+      if (name === "@/lib/supabase/server") return { createSupabaseServerClient: async () => ({ auth }) };
+      return require(name);
+    }, loaded, loaded.exports);
+    return loaded.exports;
+  };
+  const { POST } = load("src/app/auth/confirm/route.ts");
+  const post = (cookie = "", token = "test_invite_token", type = "invite") => POST(new NextRequest(origin + "/auth/confirm", {
+    method: "POST", headers: { origin, cookie }, body: new URLSearchParams({ token_hash: token, type }),
+  }));
+  const resultPath = async (response) => {
+    const redirect = await response;
+    assert.equal(redirect.status, 303);
+    return new URL(redirect.headers.get("location")).pathname;
+  };
+  assert.equal(await resultPath(post()), "/auth/erro");
+
+  firstConfirmation = true;
+  const confirmed = await post();
+  assert.equal(await resultPath(confirmed), "/definir-senha");
+  const receipt = confirmed.headers.get("set-cookie");
+  assert.match(receipt, /HttpOnly/i);
+  const cookie = receipt.split(";")[0];
+
+  firstConfirmation = false;
+  assert.equal(await resultPath(post(cookie)), "/auth/erro");
+  currentUser = invitedUser;
+  assert.equal(await resultPath(post(cookie)), "/definir-senha");
+  assert.equal(await resultPath(post(cookie, "other_invite_token")), "/auth/erro");
+  assert.equal(await resultPath(post(cookie, "test_invite_token", "recovery")), "/auth/erro");
+  t.mock.method(Date, "now", () => 1_800_003_600_000);
+  assert.equal(await resultPath(post(cookie)), "/auth/erro");
 });
 
 test("login normalizes the typed e-mail and tells which e-mail is the store login", () => {

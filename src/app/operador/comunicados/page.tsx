@@ -44,7 +44,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   const readTotal = list.reduce((sum, item) => sum + readStores(item.id), 0);
 
   return <div className="page-content ob-page cm-page">
-    <header className="ob-hello task-workspace">
+    <header className="ob-hello">
       <div><p>Avisos que aparecem no painel das lojas (com notificação na hora) e, se quiser, por e-mail.</p><h1>Comunicados</h1></div>
     </header>
     {params.enviado && <div className="info-banner" role="status">Comunicado publicado{Number(params.emails) ? ` e enviado por e-mail para ${params.emails} loja(s)` : ""}.</div>}

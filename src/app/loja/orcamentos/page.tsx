@@ -52,8 +52,7 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
   const returnLabel = params.interesse ? "Voltar aos interesses" : editing ? "Voltar à lista filtrada" : "Voltar aos orçamentos";
   const formTitle = editing ? "Editar orçamento" : lead ? "Preparar orçamento para o interesse" : "Novo orçamento";
   return <div className="page-content store-list-page ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Orçamentos</StoreCrumb><h1>Orçamentos</h1><p>Combine valores com o cliente e marque o próximo contato. A análise de crédito começa na proposta.</p></div></header>
-    <nav className="ob-chips" aria-label="Seções de orçamentos">{canPrepare && !unavailableSelection && <a className="ob-chip" href="#formulario">{formTitle}</a>}<a className="ob-chip" href="#orcamentos">Orçamentos salvos</a><a className="ob-chip" href="#interesses">Clientes interessados</a></nav>
+    <header className="ob-hello"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Orçamentos</StoreCrumb><h1>Orçamentos</h1><p>Combine valores com o cliente e marque o próximo contato. A análise de crédito começa na proposta.</p></div><div className="ob-acts"><a className="ob-btn" href="#interesses">Ver interesses</a></div></header>
     <StoreToast message={params.salvo ? "Registro salvo." : null} />
     {params.erro && <ErrorNote>{params.erro === "convert" ? "Não foi possível iniciar a proposta. Confira validade, cadastro, interesse do cliente e limite atual de parcelas." : "Não foi possível salvar. Confira os campos e tente novamente."}</ErrorNote>}
     {failed && <ErrorNote retry>Não foi possível carregar os orçamentos, clientes ou condições. Tente novamente.</ErrorNote>}
@@ -73,15 +72,6 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
       </div>
     </details>}
     <StoreCommercialAlerts />
-    {!failed && !editing && !lead && (() => {
-      const open = quotes.filter((quote) => ["open", "sent"].includes(quote.stage));
-      const expiring = open.filter((quote) => quote.valid_until >= today && quote.valid_until <= new Date(Date.parse(`${today}T12:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10)).length;
-      return <div className="lv-funnel om-stagger">
-        <div className="ob-card ob-dark"><div className="ob-head"><h2>Em orçamento</h2></div><strong className="lv-num">{formatCents(open.reduce((sum, quote) => sum + Number(quote.amount_cents), 0))}</strong><p className="ob-quiet">{open.length} aberto(s) nesta página</p></div>
-        <div className="ob-card"><div className="ob-head"><h2>Vencem em 3 dias</h2></div><strong className={`lv-num${expiring ? " is-bad" : ""}`}><CountUp value={expiring} /></strong><p className="ob-quiet">Orçamentos nesta página</p></div>
-        <div className="ob-card"><div className="ob-head"><h2>Viraram proposta</h2></div><strong className="lv-num"><CountUp value={quotes.filter((quote) => quote.application_id).length} /></strong><span className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${quotes.length ? Math.round(quotes.filter((quote) => quote.application_id).length / quotes.length * 100) : 0}%` }} /></span><p className="ob-quiet">de {quotes.length} nesta página</p></div>
-      </div>;
-    })()}
     <section className="panel scroll-mt-24" id="orcamentos" tabIndex={-1}>
       <div className="panel-header"><div><h2>Orçamentos salvos</h2><p>{quotesResult.error ? "Consulta indisponível." : `${quotePage?.total ?? 0} registros no filtro.`}</p></div><ModuleExportLink area="loja" module="orcamentos" params={params} /></div>
       <CommercialFilters params={params} prefix="o_" stages={QUOTATION_STAGES}/>
@@ -116,5 +106,18 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
         </div>}
       </li>)}</ul><CommercialPagination path="/loja/orcamentos" params={params} page={leadRange.page} count={leadPage?.total??0} name="i_pagina"/>
     </section>
+    {!failed && <details className="ob-card ob-fold">
+      <summary>Indicadores de orçamentos</summary>
+      {!failed && (() => {
+      const open = quotes.filter((quote) => ["open", "sent"].includes(quote.stage));
+      const expiring = open.filter((quote) => quote.valid_until >= today && quote.valid_until <= new Date(Date.parse(`${today}T12:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10)).length;
+      return <div className="lv-funnel om-stagger">
+        <div className="ob-card ob-dark"><div className="ob-head"><h2>Em orçamento</h2></div><strong className="lv-num">{formatCents(open.reduce((sum, quote) => sum + Number(quote.amount_cents), 0))}</strong><p className="ob-quiet">{open.length} aberto(s) nesta página</p></div>
+        <div className="ob-card"><div className="ob-head"><h2>Vencem em 3 dias</h2></div><strong className={`lv-num${expiring ? " is-bad" : ""}`}><CountUp value={expiring} /></strong><p className="ob-quiet">Orçamentos nesta página</p></div>
+        <div className="ob-card"><div className="ob-head"><h2>Viraram proposta</h2></div><strong className="lv-num"><CountUp value={quotes.filter((quote) => quote.application_id).length} /></strong><span className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${quotes.length ? Math.round(quotes.filter((quote) => quote.application_id).length / quotes.length * 100) : 0}%` }} /></span><p className="ob-quiet">de {quotes.length} nesta página</p></div>
+        <div className="ob-card"><div className="ob-head"><h2>Interesses no filtro</h2></div><strong className="lv-num"><CountUp value={leadPage?.total ?? 0} /></strong></div>
+      </div>;
+    })()}
+    </details>}
   </div>;
 }

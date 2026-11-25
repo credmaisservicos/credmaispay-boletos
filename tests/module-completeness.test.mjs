@@ -114,14 +114,23 @@ test("financial audit CSV applies the exact reference and rejects unsupported fo
   assert.equal(calls.length, 0);
 });
 
-test("agenda contact links accept valid local or +55 phones without duplicating the country", () => {
+test("agenda groups phone channels and history, accepts local or +55 phones and keeps the contact form available", () => {
   const { AgendaContact } = load("../src/components/store/agenda-contact.tsx", { "@/lib/store/list-filters": { storeContactPhone } });
   for (const phone of ["(11) 90000-0001", "+55 11 90000-0001"]) {
     const tree = AgendaContact({ item: { kind: "interest", source_id: "id", version: "v", due_on: null, phone }, today: "2026-11-10", filters: { page: 1, query: "", kind: "", period: "open" } });
-    const links = nodes(tree, node => node.type === "a");
+    const menu = nodes(tree, node => node.type === "ActionMenu")[0];
+    assert.ok(menu);
+    assert.equal(nodes(tree, node => node.type === "ModalAction")[0].props.label, "Registrar contato");
+    const links = nodes(menu, node => node.type === "a");
     assert.ok(links.some(link => link.props.href === "tel:+5511900000001"));
     assert.ok(links.some(link => link.props.href === "https://wa.me/5511900000001"));
   }
+  const history = { type: "Link", props: { href: "/loja/agenda?historico=id#contatos" } };
+  const expiry = AgendaContact({ item: { kind: "quotation_expiry", source_id: "id", version: "v", due_on: "2026-11-11" }, today: "2026-11-10", filters: { page: 1, query: "", kind: "", period: "open" }, children: history });
+  assert.equal(nodes(expiry, node => node.type === "ModalAction")[0].props.label, "Atualizar validade");
+  assert.ok(nodes(expiry, node => node.type === "input" && node.props.name === "next_on" && node.props.required).length);
+  const extra = nodes(expiry, node => node.type === "ActionMenu")[0];
+  assert.equal(extra.props.children[1], history);
   for (const phone of [null, "", "javascript:alert(1)", "00000000000"]) {
     const tree = AgendaContact({ item: { kind: "interest", source_id: "id", version: "v", due_on: null, phone }, today: "2026-11-10", filters: { page: 1, query: "", kind: "", period: "open" } });
     assert.equal(nodes(tree, node => node.type === "a").length, 0);

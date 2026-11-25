@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { storeSaleStep } from "../src/lib/workflow/store-sale.ts";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { storeSetupProgress } from "../src/lib/store/setup-progress.mjs";
 import * as listFilters from "../src/lib/store/list-filters.ts";
@@ -22,6 +23,7 @@ function loadModule(path, overrides) {
   });
   const compiled = { exports: {} };
   const dependencies = {
+    "@/lib/workflow/store-sale": { storeSaleStep },
     "@/lib/store/permissions": { storeCan },
     "@/lib/store/setup-progress.mjs": { storeSetupProgress },
     "@/lib/store/list-filters": listFilters,
@@ -72,17 +74,18 @@ const storeList = loadModule("../src/lib/store/application-list.ts", {
 });
 const requestList = loadModule("../src/lib/queries/applications.ts", { "server-only": {}, "@/lib/queries/batch": {} });
 
-function applicationPage(response = {}, { onLoad, onMembers } = {}) {
+function applicationPage(response = {}, { onLoad, onMembers, memberError = null } = {}) {
   const requests = [];
   const items = applications().rows.slice(0, 50).reverse().map(row => ({
-    ...row, customer_name: `Cliente ${row.customer_id}`, display_status: row.status, contract_status: "pending",
+    ...row, customer_name: `Cliente ${row.customer_id}`, display_status: row.status, sale_status: "active",
+    contract_status: Number(row.id.split("-").at(-1)) % 2 === 0 ? "pending" : "accepted",
   }));
   const page = loadPage("../src/app/loja/solicitacoes/page.tsx", {
     "@/lib/store/context": { requireStore: async () => ({ client: {
       rpc: async (name, args) => {
         if (name === "store_member_emails") {
           await onMembers?.();
-          return { data: [{ user_id: "other-user", email: "outro@example.test" }] };
+          return { data: memberError ? null : [{ user_id: "other-user", email: "outro@example.test" }], error: memberError };
         }
         assert.equal(name, "application_request_list");
         requests.push(args);
@@ -99,7 +102,11 @@ function applicationPage(response = {}, { onLoad, onMembers } = {}) {
 
 const renderedRows = (tree) => nodes(tree, (node) => node.type === "tbody").flatMap((tbody) => tbody.props.children);
 const rowIds = (tree) => renderedRows(tree).map((row) => row.key);
-const chips = (tree) => nodes(tree, (node) => node.type === "FilterChips")[0].props.items;
+const statusSelect = (tree) => nodes(tree, (node) => node.type === "select" && node.props.id === "store-status")[0];
+const statusCount = (tree, key) => {
+  const option = nodes(statusSelect(tree), (node) => node.type === "option" && node.props.value === key)[0];
+  return Number(option.props.children[1]?.match(/\((\d+)\)/)?.[1]);
+};
 
 test("repeated search parameters cannot break the application list", async () => {
   const { render, requests } = applicationPage();
@@ -110,17 +117,18 @@ test("repeated search parameters cannot break the application list", async () =>
 test("an inherited object key is not an application status", async () => {
   const { render, requests } = applicationPage();
   const tree = await render({ filtro: "__proto__" });
-  assert.equal(nodes(tree, node => node.type === "FilterChips")[0].props.active, "todas");
+  assert.equal(statusSelect(tree).props.defaultValue, "todas");
   assert.equal(requests[0].p_statuses, null);
 });
 
-test("application page renders only the returned items and preserves total chip counts", async () => {
+test("application page renders only the returned items and preserves total status counts", async () => {
   const { render, requests } = applicationPage({ page: 2, count: 120 });
   const tree = await render({ filtro: "vendidas", pagina: "2" });
   assert.deepEqual(rowIds(tree), Array.from({ length: 50 }, (_, index) => `application-${49 - index}`));
   assert.deepEqual(requests[0].p_statuses, ["sale_completed"]);
   assert.equal(requests[0].p_page, 2);
-  assert.deepEqual(chips(tree).map(({ key, count }) => [key, count]), [["todas", 123], ["acao", 1], ["documentos", 0], ["aprovadas", 1], ["andamento", 1], ["rascunhos", 0], ["vendidas", 120]]);
+  const keys = ["todas", "acao", "documentos", "aprovadas", "andamento", "rascunhos", "vendidas"];
+  assert.deepEqual(keys.map(key => [key, statusCount(tree, key)]), [["todas", 123], ["acao", 1], ["documentos", 0], ["aprovadas", 1], ["andamento", 1], ["rascunhos", 0], ["vendidas", 120]]);
   assert.ok(nodes(tree, (node) => node.type === "a" && node.props.href?.includes("/exportar?filtro=vendidas")).length);
 });
 
@@ -135,6 +143,16 @@ test("action and contract filters ask for their respective statuses and contract
   assert.equal(requests[1].p_page, 2);
 });
 
+test("pending contracts link directly to the acceptance step with the original list filters", async () => {
+  const { render } = applicationPage({ page: 2, count: 120 });
+  const tree = await render({ filtro: "vendidas", pagina: "2" });
+  const accept = nodes(tree, (node) => typeof node.props.href === "string" && node.props.href.endsWith("#contrato"));
+  assert.ok(accept.length > 0);
+  assert.ok(accept.every((node) => node.props.href.includes("/venda?") && node.props.href.includes("voltar=")));
+  assert.ok(accept.some((node) => node.props.href.includes("application-20/")));
+  assert.ok(accept.every((node) => !node.props.href.includes("application-21/")));
+});
+
 test("expiry, owner, waiting, period, amount, sorting and phone filters are sent to the database", async () => {
   const { render, requests } = applicationPage();
   await render({ filtro: "expiradas", quem: "eu", ordem: "valor", de: "2026-10-31", ate: "2026-11-01", min: "101,15", max: "101,19", loja: "1", q: "99998888" });
@@ -144,9 +162,27 @@ test("expiry, owner, waiting, period, amount, sorting and phone filters are sent
     p_author: "user-1", p_page: 1,
   });
   await render({ quem: "other-user" });
-  await render({ quem: "outside-member" });
   assert.equal(requests[1].p_author, "other-user");
-  assert.equal(requests[2].p_author, null);
+});
+
+test("an unavailable seller filter keeps the controls without loading or exporting the whole unit", async () => {
+  for (const memberError of [null, { message: "offline" }]) {
+    const { render, requests } = applicationPage({}, { memberError });
+    const params = { quem: "outside-member", filtro: "vendidas", ordem: "valor" };
+    const tree = await render(params);
+    assert.equal(requests.length, 0);
+    assert.equal(rowIds(tree).length, 0);
+    assert.equal(statusSelect(tree).props.defaultValue, "vendidas");
+    const [sellerSelect] = nodes(tree, (node) => node.type === "select" && node.props.name === "quem");
+    assert.equal(sellerSelect.props.defaultValue, params.quem);
+    assert.ok(nodes(sellerSelect, (node) => node.type === "option" && node.props.value === params.quem).length);
+    assert.equal(nodes(tree, (node) => node.type === "ErrorNote")[0].props.retry ?? false, Boolean(memberError));
+    const [filters] = nodes(tree, (node) => node.type === "StoreActiveFilters");
+    assert.ok(filters.props.items.some((item) => item.href === "/loja/solicitacoes?filtro=vendidas&ordem=valor"));
+    assert.equal(nodes(tree, (node) => node.type === "a" && node.props.href.includes("/solicitacoes/exportar")).length, 0);
+    await render({ filtro: "vendidas", ordem: "valor" });
+    assert.equal(requests[0].p_author, null);
+  }
 });
 
 test("the request preview opens only for a row of the current list and keeps the filters in its links", async () => {
@@ -159,6 +195,8 @@ test("the request preview opens only for a row of the current list and keeps the
   const row = renderedRows(tree).find((item) => item.key === "application-20");
   assert.equal(row.props["data-preview"], "/loja/solicitacoes?filtro=vendidas&pagina=2&ver=application-20");
   for (const ver of ["outra-loja", "application-60", ["application-20", "x"]]) assert.equal(nodes(await render({ filtro: "vendidas", pagina: "2", ver }), (node) => node.type === "PreviewDrawer").length, 0);
+  // A request outside the current filter is not previewed (approved row while viewing only sold ones).
+  assert.equal(nodes(await render({ filtro: "vendidas", pagina: "2", ver: "special-0" }), (node) => node.type === "PreviewDrawer").length, 0);
 });
 
 test("the list starts independently of member lookup unless an explicit teammate must be validated", async () => {

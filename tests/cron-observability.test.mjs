@@ -26,13 +26,6 @@ test("notification heartbeat reports failed reminder scheduling and promise clai
   assert.equal(health.notificationHeartbeatError({ channelCount: 1, failed: 0, feeFailed: false, overdueRemindersFailed: true, promiseReminderClaimFailed: true }), "overdue_reminders_failed,promise_reminders_claim_failed");
 });
 
-test("notification cron includes reminder claim failures in its recorded heartbeat", () => {
-  const route = readFileSync(new URL("../src/app/api/cron/notificacoes/route.ts", import.meta.url), "utf8");
-  assert.match(route, /overdueRemindersFailed\s*=\s*Boolean\(scheduleError\)/);
-  assert.match(route, /promiseReminderClaimFailed\s*=\s*!\(await sendPromiseReminders/);
-  assert.match(route, /notificationHeartbeatError\(\{[^}]*overdueRemindersFailed[^}]*promiseReminderClaimFailed/s);
-});
-
 test("enabled Asaas with invalid configuration is an operational problem", () => {
   assert.equal(health.asaasConfigurationProblem(true, false), "asaas_configuration_invalid");
   assert.equal(health.asaasConfigurationProblem(true, true), null);
@@ -68,13 +61,86 @@ test("a failed health alert is retried even when its previous successful send wa
   assert.equal(health.shouldSuppressHealthAlert({ ...previous, last_error: null }, "outro_problema", now), false);
 });
 
-test("notification cron names every failed routine RPC in its heartbeat and answers 503", () => {
-  assert.equal(health.notificationHeartbeatError({ channelCount: 1, failed: 0, feeFailed: false, failedRoutines: ["lgpd_due", "broken_promises"] }), "lgpd_due_failed,broken_promises_failed");
-  const route = readFileSync(new URL("../src/app/api/cron/notificacoes/route.ts", import.meta.url), "utf8");
-  for (const error of ["expiredDeliveryError", "lgpdError", "scheduledError", "approvalError", "taskError", "restrictionError", "preapprovalError", "closeError", "promiseError"]) {
-    assert.match(route, new RegExp(String.raw`routine\("[a-z_]+", ${error}\); if \(${error}\)`), error);
+async function runNotifications({ failingRpc, email = true, heartbeatThrows = false } = {}) {
+  const empty = { data: null, error: null };
+  const heartbeats = [];
+  const admin = {
+    rpc: async (name, args) => {
+      if (name === "record_heartbeat") {
+        heartbeats.push(args);
+        if (heartbeatThrows) throw new Error("test persistence error");
+      }
+      return name === failingRpc ? { data: null, error: { code: "XX000" } } : empty;
+    },
+    from: (table) => {
+      if (table === "platform_settings") return { select: () => ({ eq: () => ({ maybeSingle: async () => empty }) }) };
+      if (table === "message_templates") return { select: async () => empty };
+      assert.equal(table, "operational_deliveries");
+      const query = { select: () => query, eq: () => query, in: () => query, or: () => query, lte: () => query, order: () => query, limit: async () => empty };
+      return query;
+    },
+  };
+  const queue = async () => ({ claimed: 0, sent: 0, failed: 0, unknown: 0 });
+  const { POST } = loadTs("src/app/api/cron/notificacoes/route.ts", {
+    "next/server": { NextResponse: { json: Response.json } },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
+    "@/lib/billing/late-charges": { readCollectionPolicy: () => ({}) },
+    "@/lib/bank/asaas": { getBankConfig: () => null },
+    "@/lib/push/send": { pushDueReminders: queue },
+    "@/lib/customer/notices": { deliverCustomerNotices: queue },
+    "@/lib/whatsapp/evolution": { getEvolutionConfigs: async () => [] },
+    "@/lib/logger": { logger: { error() {}, warn() {}, info() {} } },
+    "@/lib/health": health,
+  }, { CRON_SECRET: "test-secret", ...(email ? { RESEND_API_KEY: "test-key", RESEND_FROM_EMAIL: "test@app.test" } : {}) });
+  const response = await POST(new Request("https://app.test/api/cron/notificacoes", { method: "POST", headers: { authorization: "Bearer test-secret" } }));
+  assert.equal(heartbeats.length, 1);
+  return { response, body: await response.json(), heartbeat: heartbeats[0] };
+}
+
+test("isolated notification routine failures reach the result, heartbeat and HTTP status", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-25T15:00:00Z") });
+  const cases = {
+    generate_monthly_fees: "fees_failed",
+    expire_operational_deliveries: "expire_deliveries_failed",
+    notify_lgpd_due: "lgpd_due_failed",
+    expire_operator_alerts: "expire_operator_alerts_failed",
+    cancel_due_channel_jobs: "cancel_due_channel_jobs_failed",
+    notify_scheduled_announcements: "scheduled_announcements_failed",
+    notify_expiring_approvals: "expiring_approvals_failed",
+    notify_due_tasks: "due_tasks_failed",
+    expire_cpf_restrictions: "cpf_restrictions_failed",
+    notify_expiring_preapprovals: "expiring_preapprovals_failed",
+    close_due_promises: "close_promises_failed",
+    notify_broken_promises: "broken_promises_failed",
+    claim_promise_deliveries: "promise_reminders_claim_failed",
+    schedule_overdue_reminders: "overdue_reminders_failed",
+    claim_due_notification_jobs: "claim_failed",
+  };
+  for (const [failingRpc, expectedError] of Object.entries(cases)) {
+    await t.test(failingRpc, async () => {
+      const { response, body, heartbeat } = await runNotifications({ failingRpc });
+      assert.equal(response.status, 503);
+      assert.equal(body.failed, 1);
+      assert.equal(heartbeat.p_ok, false);
+      assert.equal(heartbeat.p_details.failed, 1);
+      assert.ok(heartbeat.p_error.split(",").includes(expectedError));
+    });
   }
-  assert.equal((route.match(/notificationHeartbeatError\(\{[^}]*failedRoutines \}\)/g) ?? []).length, 3);
-  assert.equal((route.match(/status: failedRoutines\.length \? 503 : 200/g) ?? []).length, 2);
-  assert.match(route, /routineFailureCount = Number\(overdueRemindersFailed\) \+ Number\(promiseReminderClaimFailed\) \+ failedRoutines\.length/);
+});
+
+test("notification cron preserves the result for an intentionally unconfigured channel", async () => {
+  const { response, body, heartbeat } = await runNotifications({ email: false });
+  assert.equal(response.status, 200);
+  assert.equal(body.note, "no_channel_available");
+  assert.equal(body.failed, 0);
+  assert.equal(heartbeat.p_error, "no_channel_available");
+});
+
+test("notification cron returns 503 when it cannot persist its heartbeat", async () => {
+  for (const options of [{ failingRpc: "record_heartbeat" }, { heartbeatThrows: true, email: false }]) {
+    const { response, body } = await runNotifications(options);
+    assert.equal(response.status, 503);
+    assert.equal(body.error, "heartbeat_persistence_failed");
+    assert.equal(body.failed, 1);
+  }
 });

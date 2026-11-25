@@ -2,7 +2,6 @@ import Link from "next/link";
 import { CheckCircle2, Undo2 } from "lucide-react";
 import { decideSaleCancellation } from "@/app/actions/store-tools";
 import { ConfirmAction } from "@/components/confirm-action";
-import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { CANCEL_BLOCKED } from "@/components/cancel-form";
 import { requireOperator } from "@/lib/operator/context";
@@ -43,9 +42,8 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
   const blockers = new Map(await Promise.all(open.map(async (row) => [row.id, (await client.rpc("sale_cancel_blocker", { p_sale_id: row.sale_id }))] as const)));
   const now = clock();
   const urgent = open[0];
-  const lanes = LANES.map((lane) => ({ ...lane, items: open.slice(1).filter((row) => waitLane(row.created_at, now) === lane.key) }));
+  const lanes = [...LANES].reverse().map((lane) => ({ ...lane, items: open.slice(1).filter((row) => waitLane(row.created_at, now) === lane.key) }));
   const pendingCount = pending.count ?? 0, approvedCount = approved.count ?? 0, rejectedCount = rejected.count ?? 0;
-  const barMax = Math.max(1, pendingCount, approvedCount, rejectedCount);
 
   // One pending request: what, from whom, the rule check, the financial effect and the two decisions.
   const card = (row: Request) => {
@@ -77,33 +75,20 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
 
   return <div className="page-content ob-page cn-page">
     <header className="ob-hello">
-      <div><p>Pedidos das lojas. Ao aprovar, a venda é cancelada, as parcelas deixam de ser cobradas e a loja é avisada.</p><h1>Cancelamentos e devoluções</h1></div>
+      <h1>Cancelamentos e devoluções</h1>
     </header>
     {params.decidido && <div className="info-banner" role="status">Decisão registrada e loja avisada.</div>}
     {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada (produto entregue ou antecipação já enviada). Recuse o pedido." : params.erro === "cobranca" ? "A venda continua ativa. Uma cobrança do Asaas não foi cancelada e confirmada; confira o financeiro antes de tentar novamente." : "Não foi possível registrar a decisão."}</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
-
-    <div className="cn-top-grid">
-      <section className="ob-card ob-dark" aria-label="Pedidos esperando decisão">
-        <div className="ob-head"><div><h2>{pendingCount ? "Esperando decisão" : "Nenhum pedido esperando"}</h2><p>{pendingCount ? "Comece pelo mais antigo." : "Quando uma loja pedir cancelamento ou devolução, ele aparece aqui e na Caixa de entrada."}</p></div></div>
-        <strong className="ob-big"><CountUp value={pendingCount} /></strong>
-        <small className="ob-label">{pendingCount === 1 ? "pedido pendente" : "pedidos pendentes"}</small>
-      </section>
-      <section className="ob-card" aria-label="Pedidos por situação">
-        <div className="ob-head"><div><h2>Por situação</h2><p>{pendingCount + approvedCount + rejectedCount} pedido(s) no total</p></div></div>
-        <ul className="ob-bars">{[["Pendentes", pendingCount], ["Aprovados", approvedCount], ["Recusados", rejectedCount]].map(([label, value]) => <li key={label}><div><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${Number(value) / barMax * 100}%` }} /></span><b>{value}</b></div></li>)}</ul>
-        <ul className="rail-rules"><li>Só antes da entrega do produto.</li><li>Só antes de a antecipação ser enviada à loja.</li><li>Ao aprovar: parcelas, boletos e Pix Automático são cancelados.</li></ul>
-      </section>
-    </div>
 
     <section className="ob-card" aria-labelledby="cn-inbox">
       <div className="ob-head"><div><h2 id="cn-inbox">Caixa de entrada</h2><p>{filter === "pendentes" ? "Pedidos pendentes, do mais antigo ao mais novo." : "Pendentes e já decididos, até 200 pedidos."}</p></div></div>
       <FilterChips active={filter} items={[{ key: "pendentes", label: "Pendentes", href: "/operador/cancelamentos", count: pendingCount }, { key: "todos", label: "Todos", href: "/operador/cancelamentos?filtro=todos", count: pendingCount + approvedCount + rejectedCount }]} />
       {!error && rows.length === 0 && <div className="cn-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>{filter === "pendentes" ? "Nenhum pedido esperando decisão." : "Nenhum pedido de cancelamento ou devolução."}</strong><span>A loja pede pela ficha da venda. Você decide aqui, com a regra conferida e o efeito nas parcelas à vista.</span><Link className="ob-btn is-dark" href="/operador/vendas">Ver vendas</Link></div>}
       {urgent && <article className="cn-urgent" aria-label="Pedido mais antigo"><span className="ob-chip is-on">Mais antigo</span>{card(urgent)}</article>}
-      {open.length > 1 && <div className="ob-cols cn-lanes">{lanes.map((lane) => <section key={lane.key} className="ob-col" aria-label={lane.title}>
+      {open.length > 1 && <div className="ob-cols cn-lanes">{lanes.filter((lane) => lane.items.length > 0).map((lane) => <section key={lane.key} className="ob-col" aria-label={lane.title}>
         <header><span>{lane.title}</span><span>{lane.items.length}</span></header>
-        {lane.items.length === 0 ? <p className="ob-ghost">{lane.hint}: nada aqui</p> : <ul className="cn-items">{lane.items.map((row) => <li key={row.id} className="cn-item">{card(row)}</li>)}</ul>}
+        <ul className="cn-items">{lane.items.map((row) => <li key={row.id} className="cn-item">{card(row)}</li>)}</ul>
       </section>)}</div>}
       {decided.length > 0 && <details className="cn-history"><summary className="disclosure-button">Já decididos · {decided.length}</summary><ul className="ob-list">{decided.map((row) => {
         const sale = saleById.get(row.sale_id);
@@ -111,5 +96,9 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
       })}</ul></details>}
       {rows.length === 200 && <p className="ob-quiet">Mostrando os 200 pedidos mais recentes.</p>}
     </section>
+    <details className="ob-card ob-fold">
+      <summary>Regras de cancelamento</summary>
+      <ul className="rail-rules"><li>O pedido só pode ser aprovado antes da entrega e do envio da antecipação.</li><li>Ao aprovar, são cancelados a venda, as parcelas, os boletos e o Pix Automático. A loja recebe um aviso.</li></ul>
+    </details>
   </div>;
 }

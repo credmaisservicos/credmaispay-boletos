@@ -21,12 +21,11 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
   return <>
     <div className="page-heading settings-page-heading"><div>
       <h1>Configurações</h1>
-      <p>Encontre o que quer mudar. Abra uma opção para conferir os valores antes de salvar.</p>
     </div></div>
     <div className="settings-index-search">
-      <label htmlFor="settings-search">O que você quer configurar?</label>
+      <label htmlFor="settings-search">Buscar configuração</label>
       <form className="settings-index-search-row" action="/operador/configuracoes" method="get" role="search">
-        <input id="settings-search" type="search" name="q" defaultValue={query} placeholder="Ex.: parcelas, cobrança, WhatsApp" />
+        <input id="settings-search" type="search" name="q" maxLength={120} defaultValue={query} placeholder="Ex.: parcelas, cobrança, WhatsApp" />
         <button className="button-primary" type="submit"><Search size={16} aria-hidden="true" />Buscar</button>
         {query && <Link href="/operador/configuracoes" className="settings-clear-link">Limpar</Link>}
       </form>
@@ -39,7 +38,6 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
         return <details className="settings-category-card" key={group.label} open={Boolean(query)}>
           <summary className="settings-category-summary">
             <span><strong>{group.label}</strong><small>{group.description}</small></span>
-            <span className="settings-category-count">{items.length} {items.length === 1 ? "opção" : "opções"}</span>
             <ChevronRight size={17} aria-hidden="true" />
           </summary>
           <ul className="settings-category-list">

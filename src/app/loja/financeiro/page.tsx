@@ -37,14 +37,14 @@ export default async function StoreFinancePage({ searchParams }: { searchParams?
     <FinanceHeading title="Financeiro da unidade" description={storeName}>
       {canCompareUnits && <Link className="button-secondary" href={`/unidades/resumo?${new URLSearchParams({ unidade: storeId, de: day, ate: day })}`}>Resumo das unidades neste dia</Link>}
     </FinanceHeading>
-    <section className="store-report-section" aria-labelledby="finance-advance-title">
-      <div className="ob-head"><div><h2 id="finance-advance-title">Antecipações da unidade</h2><p>Posição atual dos envios e total creditado no histórico.</p></div></div>
-      {!payoutRows && <ErrorNote retry>Não foi possível consultar as antecipações.</ErrorNote>}
-      <FinanceSummary label="Antecipações da unidade" metrics={[
+    <section className="store-report-section" aria-labelledby="finance-payout-title">
+      <div className="ob-head"><div><h2 id="finance-payout-title">Repasses da unidade</h2><p>Posição atual dos envios e total creditado no histórico.</p></div></div>
+      {!payoutRows && <ErrorNote retry>Não foi possível consultar os repasses.</ErrorNote>}
+      <FinanceSummary label="Repasses da unidade" metrics={[
         { label: "Em aprovação", value: payoutAmount(amount("awaiting_approval")), detail: "A CredMaisPay está conferindo a venda.", href: payoutHref("aprovacao") },
-        { label: "Liberadas ou em envio", value: payoutAmount(amount("pending") + amount("processing")), detail: "A transferência ainda aguarda confirmação.", href: payoutHref("receber") },
+        { label: "Liberados ou em envio", value: payoutAmount(amount("pending") + amount("processing")), detail: "A transferência ainda aguarda confirmação.", href: payoutHref("receber") },
         { label: "Envios em revisão", value: payoutAmount(amount("failed")), detail: "A CredMaisPay está verificando o envio.", href: payoutHref("revisao") },
-        { label: "Confirmadas na conta", value: payoutAmount(amount("completed")), detail: "Total creditado em todo o histórico.", href: payoutHref("concluidos") },
+        { label: "Confirmados na conta", value: payoutAmount(amount("completed")), detail: "Total creditado em todo o histórico.", href: payoutHref("concluidos") },
       ]} />
     </section>
     <section className="store-report-section" aria-labelledby="finance-cash-title">
@@ -53,7 +53,7 @@ export default async function StoreFinancePage({ searchParams }: { searchParams?
       {(!cash?.sales || !cash.retail_sales || !cash.payouts_completed || !paidToCredMais) && <ErrorNote retry>Parte dos valores do movimento está indisponível.</ErrorNote>}
       <FinanceSummary label="Movimento do dia consultado" metrics={[
         { label: "Recebido no balcão", value: cashAmount(cash?.retail_sales?.amount_cents), detail: "Vendas pagas diretamente à loja.", href: `${cashHref}#vendas-loja` },
-        { label: "Antecipações creditadas no dia", value: cashAmount(cash?.payouts_completed?.amount_cents), detail: "Pela data em que o envio foi concluído.", href: creditsHref },
+        { label: "Repasses creditados no dia", value: cashAmount(cash?.payouts_completed?.amount_cents), detail: "Pela data em que o envio foi concluído.", href: creditsHref },
         { label: "Pago à CredMaisPay", value: cashAmount(paidToCredMais?.amount_cents), detail: "Entradas e parcelas pagas pelos clientes.", href: `${cashHref}#recebimentos` },
         { label: "Vendas no crediário", value: cashAmount(cash?.sales?.amount_cents), detail: "Valor bruto das vendas concluídas no dia.", href: `${cashHref}#conferencia` },
       ]} />

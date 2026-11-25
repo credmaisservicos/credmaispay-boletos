@@ -24,8 +24,8 @@ const SKIP = new Map([
   ["/operador/demonstracao", "gera link assinado; exige sessão real"],
   ["/loja/tv", "tela de TV com código de pareamento"],
 ]);
-// Redirects that are the page's own contract in preview, with the exact destination (null = any tab of the index).
-const EXPECTED_REDIRECTS = new Map([["/operador", null], ["/loja", null], ["/rua", null], ["/cliente", null],
+// Redirects that are part of the page's contract in preview.
+const EXPECTED_REDIRECTS = new Map([["/operador", "/operador/fila"], ["/cliente", "/cliente/inicio"],
   ["/cliente/indique", "/cliente/mais"], // the demo has no customer session, so no referral program
   ["/loja/recebiveis", "/loja/repasses"], ["/operador/feriados", "/operador/configuracoes/feriados"], // saved-link aliases
 ]);
@@ -97,7 +97,7 @@ for (const area of AREAS) {
     const finalPath = await evaluate("location.pathname").catch(() => "");
     const overflow = ready ? await evaluate("document.documentElement.scrollWidth - innerWidth") : 0;
     const { loaded: _loaded, ...seen } = visit;
-    const outcome = classifyVisit({ page, ready, finalPath, overflow, ...seen, expectedRedirect: EXPECTED_REDIRECTS.has(page) && [null, finalPath].includes(EXPECTED_REDIRECTS.get(page)), customer: area.customer });
+    const outcome = classifyVisit({ page, ready, finalPath, overflow, ...seen, expectedRedirect: EXPECTED_REDIRECTS.get(page) === finalPath, customer: area.customer });
     const ms = Date.now() - t0;
     if (outcome.skipped) results.skipped.push(`${page}: ${outcome.skipped}`);
     else if (outcome.problems.length) results.failed.push(`${page}: ${outcome.problems.join(" | ")}`);

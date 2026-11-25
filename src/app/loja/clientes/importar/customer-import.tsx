@@ -106,9 +106,8 @@ export function CustomerImport() {
       {result.errors.length > 0 && <details><summary className="disclosure-button">Conferir erros da importação</summary><ul className="ci-errors">{result.errors.map((message, index) => <li key={`${index}-${message}`}>{message}</li>)}</ul></details>}
       <div className="ob-acts"><Link className="ob-btn is-dark" href="/loja/clientes">Ver clientes</Link></div>
     </section>}
-    {rows.length > 0 && <details className="ob-card" open={!result}>
-      <summary className="disclosure-button"><h2 className="inline" ref={result ? undefined : stepHeading} tabIndex={-1}>{result ? "Ver prévia da planilha" : "2. Confira antes de importar"}</h2></summary>
-      <p>{rows.length - bad} sem problemas na prévia{bad ? ` · ${bad} com campos para corrigir` : ""}. O servidor confere os dados e ignora CPFs já cadastrados na loja.</p>
+    {rows.length > 0 && <section className="ob-card">
+      <div className="ob-head"><div><h2 ref={result ? undefined : stepHeading} tabIndex={-1}>{result ? "Prévia da planilha" : "2. Confira antes de importar"}</h2><p>{rows.length - bad} sem problemas na prévia{bad ? ` · ${bad} com campos para corrigir` : ""}. O servidor confere os dados e ignora CPFs já cadastrados na loja.</p></div></div>
       <div className="ob-acts">
         {!result && <button className="ob-btn is-dark" type="button" disabled={pending} aria-busy={pending} onClick={submitImport}>{pending ? "Importando…" : "Importar planilha"}</button>}
         {bad > 0 && <button className="ob-chip" type="button" aria-pressed={onlyBad} onClick={() => setOnlyBad(!onlyBad)}>Somente linhas com problema</button>}
@@ -116,6 +115,6 @@ export function CustomerImport() {
       {importError && <p className="form-error" role="alert">Não foi possível confirmar o resultado. Confira a lista de clientes antes de tentar de novo.</p>}
       <div className="overflow-x-auto"><table className="data-table store-cards"><thead><tr><th>Linha</th><th>Nome</th><th>CPF</th><th>Telefone</th><th>Situação</th></tr></thead><tbody>{preview.slice(0, 20).map((row) => { const issue = problem(row), marks = problems(row); return <tr key={row.line} className={issue ? "ci-row-bad" : undefined}><td data-label="Linha">{row.line}</td><td data-label="Nome" className={marks.full_name ? "ci-cell-bad" : undefined}>{row.full_name || "(vazio)"}</td><td data-label="CPF" className={marks.cpf ? "ci-cell-bad" : undefined}>{row.cpf || "(vazio)"}</td><td data-label="Telefone" className={marks.phone ? "ci-cell-bad" : undefined}>{row.phone || "(vazio)"}</td><td data-label="Situação" className={issue ? "ci-bad" : undefined}>{issue ? `Confira ${issue}` : "Ok"}</td></tr>; })}</tbody></table></div>
       {preview.length > 20 && <small className="text-muted">Mostrando 20 de {preview.length}.</small>}
-    </details>}
+    </section>}
   </div>;
 }

@@ -6,6 +6,8 @@
 .mn-page :is(#pagamentos, #historico, #mn-plan-title) { scroll-margin-top: 100px; }
 .mn-value { display: block; margin-top: 6px; font-size: clamp(24px, 3.5vw, 36px); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .mn-invoice-first { padding: clamp(16px, 3vw, 28px); }
+.mn-page .fee-months strong { font-variant-numeric: tabular-nums; }
+/* Bill layout: plan and month strip on the side, the open invoice (or the all-clear check) in the main column. */
 .mn-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 12px; align-items: start; }
 .mn-side, .mn-main { display: grid; gap: 12px; min-width: 0; }
 .mn-main > .detail-card { margin: 0; }

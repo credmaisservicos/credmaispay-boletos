@@ -521,19 +521,19 @@ html:root .page-content :is(.search-form, form[method="get"]) > input[type="sear
 html:root .application-form, html:root .store-shell .application-form { max-width: none; }
 
 /* ---------- Filter bars: every field built the same way, whatever markup the page used ---------- */
-html:root .page-content :is(.search-form, form[method="get"]) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 0 0 14px; }
-html:root .page-content :is(.search-form, form[method="get"]) :is(.form-field, .store-filter-field, .date-field) { display: grid; flex: 0 1 auto; gap: 6px; min-width: 0; height: auto; margin: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
-html:root .page-content :is(.search-form, form[method="get"]) :is(.form-field > label, .date-field > span) { color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
-html:root .page-content :is(.search-form, form[method="get"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { width: auto; max-width: 100%; height: 40px; min-height: 40px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 500; }
-html:root .page-content :is(.search-form, form[method="get"]) input[type="search"] { width: 320px; }
+html:root .page-content :is(.search-form, form[method="get"]:not(:where(.ob-list-tools, .ob-work-filters))) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 0 0 14px; }
+html:root .page-content :is(.search-form, form[method="get"]:not(:where(.ob-list-tools, .ob-work-filters))) :is(.form-field, .store-filter-field, .date-field) { display: grid; flex: 0 1 auto; gap: 6px; min-width: 0; height: auto; margin: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
+html:root .page-content :is(.search-form, form[method="get"]:not(:where(.ob-list-tools, .ob-work-filters))) :is(.form-field > label, .date-field > span) { color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
+html:root .page-content :is(.search-form, form[method="get"]:not(:where(.ob-list-tools, .ob-work-filters))) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { width: auto; max-width: 100%; height: 40px; min-height: 40px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 500; }
+html:root .page-content :is(.search-form, form[method="get"]:not(:where(.ob-list-tools, .ob-work-filters))) input[type="search"] { width: 320px; }
 /* The demo turns POST search forms into GET ones (flex rule above): grid search forms stay grids. */
 html:root .page-content form:is(.cl-search, .qb-search) { display: grid; }
-html:root .page-content :is(.search-form, form[method="get"]) > .store-filter-field:has(> input[type="search"]) { flex: 1 1 320px; max-width: 440px; gap: 6px; font-size: 12px; }
-html:root .page-content :is(.search-form, form[method="get"]) :is(input, select):focus { border-color: var(--ink); background: var(--surface); }
+html:root .page-content :is(.search-form, form[method="get"]:not(:where(.ob-list-tools, .ob-work-filters))) > .store-filter-field:has(> input[type="search"]) { flex: 1 1 320px; max-width: 440px; gap: 6px; font-size: 12px; }
+html:root .page-content :is(.search-form, form[method="get"]:not(:where(.ob-list-tools, .ob-work-filters))) :is(input, select):focus { border-color: var(--ink); background: var(--surface); }
 html:root .page-content > .chip-row, html:root .page-content > nav.chip-row { flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 0; overflow: visible; }
 html:root .store-shell .page-content .metric-card:not(.metric-accent) { padding-inline: 0; }
 @media (max-width: 850px) {
-  html:root .page-content :is(.search-form, form[method="get"]) :is(.form-field, .store-filter-field), html:root .page-content :is(.search-form, form[method="get"]) input[type="search"] { flex: 1 1 100%; width: 100%; }
+  html:root .page-content :is(.search-form, form[method="get"]:not(:where(.ob-list-tools, .ob-work-filters))) :is(.form-field, .store-filter-field), html:root .page-content :is(.search-form, form[method="get"]:not(:where(.ob-list-tools, .ob-work-filters))) input[type="search"] { flex: 1 1 100%; width: 100%; }
 }
 
 /* ---------- Refinement: attention indicators and list toolbars ---------- */

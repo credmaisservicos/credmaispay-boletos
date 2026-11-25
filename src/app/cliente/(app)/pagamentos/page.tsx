@@ -26,6 +26,10 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
   const upcoming = inMonth.filter((item) => !item.late);
   const selected = items.find((item) => item.key === params.item);
   const status = ["atraso", "aberto", "pagos"].includes(params.status ?? "") ? params.status! : selected ? (selected.late ? "atraso" : "aberto") : late.length ? "atraso" : "aberto";
+  const overduePurchases = new Set(late.map((item) => item.purchase.sale_id));
+  const negotiationHref = scope ? "/cliente/negociar?compra=" + scope.sale_id : status === "atraso" && overduePurchases.size === 1
+    ? "/cliente/negociar?compra=" + late[0].purchase.sale_id
+    : "/cliente/negociar";
   const visible = status === "atraso" ? late : upcoming;
   const filters = { status, period, purchase: scope?.sale_id };
   const paidPeriod = validPaymentPeriod(params.periodo);
@@ -46,7 +50,7 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
       <PayCard key={detail.key} title={detail.label} subtitle={`${detail.purchase.product} · ${detail.purchase.store}`} due_on={detail.due_on} amount_cents={detail.amount_cents}
         state={detail.late ? "late" : "open"} lateDays={detail.late ? daysLate(detail.due_on, overview.today) : undefined}
         boleto_url={detail.boleto_url} digitable_line={detail.digitable_line} has_boleto_charge={detail.has_boleto_charge} pix={detail.pix} today={overview.today}
-        pixFor={detail.number ? { saleId: detail.purchase.sale_id, number: detail.number } : detail.agreementNumber ? { saleId: detail.purchase.sale_id, number: detail.agreementNumber, agreement: true } : undefined}
+        pixFor={detail.number !== undefined ? { saleId: detail.purchase.sale_id, number: detail.number } : detail.agreementNumber !== undefined ? { saleId: detail.purchase.sale_id, number: detail.agreementNumber, agreement: true } : undefined}
         saleId={detail.purchase.sale_id} proofPending={proofPending.has(detail.purchase.sale_id)} proofHref={requestThreadHref(proofRequest ? proofRequest.id : undefined)} paymentUpdatePending={paymentUpdatePending.has(detail.purchase.sale_id)}
         lateCharges={detail.late && detail.original_cents !== undefined && detail.amount_cents > detail.original_cents ? { original_cents: detail.original_cents, fee_bps: overview.late_fee_bps, interest_bps: overview.late_interest_monthly_bps } : undefined} />
       <nav className="capp-finance-toolbar" aria-label="Ações deste pagamento">
@@ -144,7 +148,7 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
 
     <nav className="capp-finance-links" aria-label="Ferramentas de pagamento">
       <Link href={supportHref("comprovante", scope?.sale_id)} className="capp-row"><span className="capp-row-icon"><ReceiptText size={18} aria-hidden /></span><span className="capp-row-main"><strong>Enviar comprovante</strong><small>Se o pagamento ainda não apareceu</small></span><ChevronRight size={16} aria-hidden /></Link>
-      <Link href={scope ? `/cliente/negociar?compra=${scope.sale_id}` : "/cliente/negociar"} className="capp-row"><span className="capp-row-icon"><RefreshCcw size={18} aria-hidden /></span><span className="capp-row-main"><strong>Renegociar</strong><small>Simular condições e enviar uma proposta</small></span><ChevronRight size={16} aria-hidden /></Link>
+      <Link href={negotiationHref} className="capp-row"><span className="capp-row-icon"><RefreshCcw size={18} aria-hidden /></span><span className="capp-row-main"><strong>Renegociar</strong><small>Simular condições e enviar uma proposta</small></span><ChevronRight size={16} aria-hidden /></Link>
       <Link href={supportHref("duvida", scope?.sale_id)} className="capp-row"><span className="capp-row-icon"><Headset size={18} aria-hidden /></span><span className="capp-row-main"><strong>Pedir ajuda</strong><small>Falar com o Atendimento</small></span><ChevronRight size={16} aria-hidden /></Link>
     </nav>
 

@@ -110,7 +110,7 @@ begin
   ), items as (
     select c.*,
       case when not p_export and not p_operator then a.sale_description end as sale_description,
-      sale.entry_cents, sale.entry_status, sale.entry_charge_method, contract.status as contract_status,
+      sale.status as sale_status, sale.entry_cents, sale.entry_status, sale.entry_charge_method, contract.status as contract_status,
       assignment.user_id as assigned_to,
       case when analyst.user_id is not null then coalesce(analyst.display_name, 'Operador') end as analyst_name
     from chosen c

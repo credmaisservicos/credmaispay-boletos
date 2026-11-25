@@ -22,3 +22,13 @@ test("customer pages bounced to the login without the demo flag count as skipped
   assert.match(outcome.skipped, /demo do cliente desativada/);
   assert.equal(classifyVisit({ ...clean, page: "/cliente", finalPath: "/cliente", customer: true }).skipped, undefined);
 });
+
+test("an error after bouncing to customer login is never skipped", () => {
+  const outcome = classifyVisit({
+    ...clean, page: "/cliente/parcelas", finalPath: "/cliente", customer: true, mainStatus: 500,
+    iframes: [{ status: 404, path: "/documento" }],
+  });
+  assert.equal(outcome.skipped, undefined);
+  assert.ok(outcome.problems.includes("HTTP 500"));
+  assert.deepEqual(outcome.iframeProblems, ["iframe /documento HTTP 404"]);
+});

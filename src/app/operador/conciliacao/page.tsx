@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
+import { FinanceSummary } from "@/components/finance-workspace";
 import { ModalAction } from "@/components/modal-action";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ActionMenu } from "@/components/action-menu";
@@ -8,7 +8,7 @@ import { ReconciliationActions, RESOLUTION_LABELS } from "@/components/billing/r
 import { reopenReconciliation } from "@/app/actions/financial-management";
 import { CheckCircle2, Download } from "lucide-react";
 import { retryStorePayout } from "@/app/actions/payments";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { reconciliationAge } from "@/lib/operator/finance-view";
 import { requireOperator } from "@/lib/operator/context";
@@ -70,7 +70,7 @@ const ERRORS: Record<string, string> = {
 };
 // Exceptions that hold a customer's money come first in the inbox.
 const CUSTOMER_MONEY = ["duplicate_payment", "unknown_charge", "payment_problem"];
-const COLUMNS = [{ key: "recente", title: "Até 2 dias", hint: "Chegaram agora" }, { key: "semana", title: "Até 7 dias", hint: "Já esperam alguns dias" }, { key: "antigo", title: "Mais antigas", hint: "Passou de uma semana" }] as const;
+const COLUMNS = [{ key: "recente", title: "Até 2 dias" }, { key: "semana", title: "De 3 a 7 dias" }, { key: "antigo", title: "Mais de 7 dias" }] as const;
 
 /** Money exceptions as an inbox: the most urgent one in highlight, the rest in columns by waiting time, and the history of reviews. */
 export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string; historico?: string; pagina?: string; natureza?: string; situacao?: string; resolucao?: string; referencia?: string; ref?: string; de?: string; ate?: string; alerta?: string }> }) {
@@ -144,20 +144,20 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   </>;
 
   return <div className="page-content ob-page cc-page">
-    <FinanceHeading title="Conciliação" description="Trate alertas de pagamentos e transferências com o extrato do Asaas." backHref="/operador/financeiro">
-      <nav className="ob-acts" aria-label="Visões da conciliação">
-        <Link className="ob-btn" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Alertas em aberto</Link><Link className="ob-btn" href={historyHref()} aria-current={history ? "page" : undefined}>Histórico de conferências</Link>
-      </nav>
-    </FinanceHeading>
+    <header className="ob-hello">
+      <h1>Conciliação</h1>
+      <div className="ob-acts">
+        <Link className="ob-btn" href="/operador/financeiro">Financeiro</Link>
+        <Link className="ob-btn" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link>
+        <Link className="ob-btn" href={historyHref()} aria-current={history ? "page" : undefined}>Histórico</Link>
+        {!history && !unavailable && <ActionMenu label="Mais opções" title="Conciliação">
+          <a className="button-secondary" href={"/operador/conciliacao/exportar" + (kind ? "?tipo=" + kind : "")}><Download size={14} aria-hidden="true" /> Exportar exceções (CSV)</a>
+        </ActionMenu>}
+      </div>
+    </header>
     {params.conferido && <div className="info-banner" role="status">Conferência registrada na auditoria. O item saiu da lista.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
     {!history && (summaryError || unavailable) && <ErrorNote retry>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
-
-    {!history && <FinanceSummary label="Ocorrências em aberto em todas as lojas" metrics={[
-      { label: "Ocorrências para conferir", value: summaryError ? "Indisponível" : open, detail: "Todos os tipos em aberto" },
-      { label: "Valor identificado", value: summaryError ? "Indisponível" : formatCents(totalCents), detail: "Somente ocorrências com valor conhecido" },
-      { label: "Neste recorte", value: unavailable ? "Indisponível" : result?.count ?? 0, detail: kind ? RECONCILIATION_KINDS[kind].label : "Todos os tipos" },
-    ]} />}
 
     {history ? <section className="ob-card">
       <div className="ob-head"><div><h2>Histórico de conferências</h2><p>{historyCount === null ? "Contagem indisponível" : `${historyCount} conferência(s) no recorte`} · data do registro original</p></div>{(!historyFilters.referencia || canTrace(historyFilters.referencia)) && <Link className="ob-btn" href={`/operador/auditoria?${new URLSearchParams({ grupo: "dinheiro", foco: "conciliacao", ...(canTrace(historyFilters.referencia) ? { referencia: historyFilters.referencia } : {}), ...(historyFilters.de ? { de: historyFilters.de } : {}), ...(historyFilters.ate ? { ate: historyFilters.ate } : {}) })}`}>Eventos de conciliação neste intervalo</Link>}</div>
@@ -186,25 +186,41 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       </tbody></table></div>}
       {!historyError && historyCount !== null && <ListPagination page={page} count={historyCount} pageSize={HISTORY_PAGE_SIZE} href={historyHref} label="Páginas do histórico de conferências" />}
     </section> : <section className="ob-card" aria-labelledby="cc-inbox-title">
-      <div className="ob-head"><div><h2 id="cc-inbox-title">Central de alertas financeiros</h2><p>{kind ? `${ALERT_LABELS[kind] ?? RECONCILIATION_KINDS[kind].label} · ${RECONCILIATION_KINDS[kind].help}` : "Ocorrências em aberto, mais recentes primeiro."}</p>{!unavailable && (result?.count ?? 0) > 1000 && <p>Escolha um tipo com até mil alertas para exportar o recorte completo.</p>}</div><div className="ob-acts"><span className="ob-chip is-on">{unavailable ? "—" : result?.count}</span>{!unavailable && <a className="ob-btn" href={`/operador/conciliacao/exportar${kind ? `?tipo=${kind}` : ""}`}><Download size={14} aria-hidden="true" /> Exportar recorte</a>}</div></div>
-      <FilterChips active={kind ?? "todas"} items={[{ key: "todas", label: "Todas", href: "/operador/conciliacao", count: summaryError ? undefined : open }, ...RECONCILIATION_KIND_KEYS.map((key) => ({ key, label: ALERT_LABELS[key] ?? RECONCILIATION_KINDS[key].label, href: `/operador/conciliacao?tipo=${key}`, count: summaryError ? undefined : totals.get(key)?.count ?? 0 }))]} />
-      {!unavailable && result?.count === 0 && <div className="cc-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong><span>Pagamentos do banco são baixados sozinhos e antecipações são enviadas depois da aprovação do financeiro. Quando algo não fechar, aparece aqui e na Saúde do sistema.</span><Link className="ob-btn is-dark" href="/operador/saude">Abrir a Saúde do sistema</Link></div>}
+      <div className="ob-head"><div><h2 id="cc-inbox-title">Exceções em aberto</h2>{!unavailable && result && <p>{result.count} {result.count === 1 ? "item" : "itens"}{!summaryError && !kind && open > 0 && " · " + formatCents(totalCents) + " em conferência"}</p>}</div></div>
+      <form className="ob-list-tools" action="/operador/conciliacao" role="search" key={kind ?? "todas"}>
+        <label className="ob-list-field" htmlFor="reconciliation-kind">Tipo de exceção
+          <select id="reconciliation-kind" name="tipo" defaultValue={kind ?? ""}>
+            <option value="">Todos os tipos{!summaryError && " (" + open + ")"}</option>
+            {RECONCILIATION_KIND_KEYS.map((key) => <option key={key} value={key}>{ALERT_LABELS[key] ?? RECONCILIATION_KINDS[key].label}{!summaryError && " (" + (totals.get(key)?.count ?? 0) + ")"}</option>)}
+          </select>
+        </label>
+        <button className="ob-btn is-dark" type="submit">Aplicar</button>
+      </form>
+      {kind && <p className="ob-quiet">{RECONCILIATION_KINDS[kind].help}</p>}
+      {!unavailable && result?.count === 0 && <div className="cc-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong><span>{kind ? "Escolha outro tipo para conferir as demais exceções." : "Diferenças entre o banco e o sistema aparecem aqui."}</span><Link className="button-secondary" href="/operador/saude">Saúde do sistema</Link></div>}
+      {!unavailable && (result?.count ?? 0) > 1000 && <p className="ob-quiet">Escolha um tipo com até mil alertas para exportar o recorte completo.</p>}
       {!unavailable && requestedAlert && !selected && <div className="info-banner" role="status">Esta ocorrência saiu desta página ou foi encerrada. Confira a lista atual ou o histórico de conferências.</div>}
-      {urgent && <article className="cc-urgent scroll-mt-28" id={selected ? "alerta-selecionado" : undefined} tabIndex={selected ? -1 : undefined} aria-label={selected ? "Ocorrência selecionada" : "Primeira ocorrência para conferir"}>
-        <span className="ob-chip is-on">{selected ? "Ocorrência selecionada" : CUSTOMER_MONEY.includes(urgent.kind) ? "Pagamento do cliente" : "Primeira ocorrência neste recorte"}</span>
+      {urgent && <article className="cc-urgent scroll-mt-28" id={selected ? "alerta-selecionado" : undefined} tabIndex={selected ? -1 : undefined} aria-label={selected ? "Ocorrência selecionada" : "Prioridade desta página"}>
+        <span className="ob-chip is-on">{selected ? "Ocorrência selecionada" : "Prioridade desta página"}</span>
         {card(urgent)}
       </article>}
-      {rows.length > 0 && <div className="ob-cols cc-lanes">{lanes.map((lane) => <section key={lane.key} className="ob-col" aria-label={lane.title}>
-        <header><h3>{lane.title}</h3><small>{lane.items.length} nesta página</small></header>
-        {lane.items.length === 0 ? <p className="ob-ghost">{lane.hint}: nada aqui</p> : <ul className="cc-items">{lane.items.map((row) => <li key={`${row.kind}-${row.ref}`} className="cc-item">{card(row)}</li>)}</ul>}
+      {others.length > 0 && <div className="ob-cols cc-lanes">{lanes.filter((lane) => lane.items.length > 0).map((lane) => <section key={lane.key} className="ob-col" aria-label={lane.title}>
+        <header><span>{lane.title}</span><span>{lane.items.length}</span></header>
+        <ul className="cc-items">{lane.items.map((row) => <li key={`${row.kind}-${row.ref}`} className="cc-item">{card(row)}</li>)}</ul>
       </section>)}</div>}
       {!unavailable && result && <ListPagination page={page} count={result.count} pageSize={100} href={pageHref} label="Páginas dos alertas financeiros" />}
     </section>}
-    <details className="ob-card"><summary>Como registrar a conferência</summary><p className="ob-quiet">Vincular e reprocessar usam a confirmação original do Asaas para baixar a dívida. Registrar tratamento externo guarda autoria, motivo e evidência de uma operação feita fora do painel.</p></details>
-    <FinanceTools title="Ferramentas relacionadas" items={[
-      { label: "Antecipações", description: "Confira a etapa do Pix e os dados da unidade.", href: "/operador/repasses" },
-      { label: "Saúde do sistema", description: "Veja falhas de processamento e integrações.", href: "/operador/saude" },
-      { label: "Auditoria de pagamentos", description: "Consulte eventos anteriores e o responsável pelo registro.", href: "/operador/auditoria?tipo=payment.needs_review" },
-    ]} />
+    {!history && <details className="ob-card ob-fold">
+      <summary>Resumo financeiro</summary>
+      <FinanceSummary label="Ocorrências em aberto em todas as lojas" metrics={[
+        { label: "Ocorrências para conferir", value: summaryError ? "Indisponível" : open, detail: "Todos os tipos em aberto" },
+        { label: "Valor identificado", value: summaryError ? "Indisponível" : formatCents(totalCents), detail: "Somente ocorrências com valor conhecido" },
+        { label: "Neste recorte", value: unavailable ? "Indisponível" : result?.count ?? 0, detail: kind ? RECONCILIATION_KINDS[kind].label : "Todos os tipos" },
+      ]} />
+    </details>}
+    <details className="ob-card ob-fold">
+      <summary>Orientações de conferência</summary>
+      <p className="ob-quiet">Confira a origem e o extrato. Vincular e reprocessar usam a confirmação original do banco e as regras de baixa, com proteção contra repetição. Para devoluções ou créditos efetuados fora do sistema, registre autoria, motivo e evidência. Consulte pagamentos em revisão antigos na <Link className="table-link" href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p>
+    </details>
   </div>;
 }

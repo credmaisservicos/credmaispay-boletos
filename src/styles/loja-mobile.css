@@ -85,7 +85,8 @@
 .store-shell .filter-chip { min-height: 44px; padding: 8px 16px; border-radius: 999px; font-size: 14px; }
 .store-shell .filter-chip[aria-current="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .store-shell .module-tabs { gap: 8px; padding: 12px 28px; background: var(--surface); }
-.store-shell .module-tabs a { height: 36px; padding: 0 15px; font-size: 14px; }
+.store-shell .module-tabs { flex-wrap: wrap; overflow: visible; }
+.store-shell .module-tabs a { min-height: 44px; height: auto; padding: 0 15px; font-size: 14px; }
 .store-shell .form-field label { color: var(--ink); font-size: 14px; line-height: 1.5; }
 .store-shell :is(.form-field, .search-form, .audit-filters, .payout-filters, .cpf-lookup-form) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { min-height: 48px; border-color: var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 16px; }
 .store-shell .form-field textarea { min-height: 100px; }
@@ -247,7 +248,7 @@
   .store-shell .metric-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .store-shell .mobile-tabbar { inset: auto max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); gap: 2px; padding: 7px; border: 1px solid var(--line); border-radius: 25px; background: var(--surface); box-shadow: 0 8px 32px rgb(0 0 0 / 14%); }
   .store-shell .mobile-tabbar > :is(a, button) { position: relative; min-width: 0; min-height: 56px; gap: 5px; padding-inline: 2px; border-radius: 18px; color: var(--muted); font-size: 14px; font-weight: 600; }
-  .store-shell .mobile-tabbar > :is(a, button) > span { white-space: nowrap; }
+  .store-shell .mobile-tabbar > :is(a, button) > span { max-width: 100%; text-align: center; white-space: normal; }
   .store-shell .mobile-tabbar > :is(a, button)[aria-current], .store-shell .mobile-tabbar > button[aria-expanded="true"] { background: var(--brand); color: var(--on-brand); }
   .store-shell .mobile-tabbar .nav-count { position: absolute; top: 2px; right: 4px; min-width: 16px; min-height: 16px; padding: 1px 4px; border: 2px solid var(--surface); border-radius: 12px; background: var(--brand); color: var(--on-brand); font-size: 12px; line-height: 1.2; }
   .store-shell .notification-popover { right: -50px; width: min(350px, calc(100vw - 32px)); border-radius: 18px; }

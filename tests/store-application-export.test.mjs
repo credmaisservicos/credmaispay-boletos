@@ -21,7 +21,7 @@ function load(file, imports = {}) {
   return module.exports;
 }
 
-function storeExport({ role = "store_staff", memberResult = { data: [], error: null }, readList } = {}) {
+function storeExport({ role = "store_staff", memberResult = { data: [], error: null }, readList, listResult } = {}) {
   const calls = [];
   const getAccessContext = async () => ({
     membership: { active: true, role, store_id: "store-1" },
@@ -30,7 +30,8 @@ function storeExport({ role = "store_staff", memberResult = { data: [], error: n
       calls.push(name);
       if (name === "store_member_emails") return memberResult;
       assert.equal(name, "application_request_list");
-      return { data: { items: readList?.(args) ?? [] }, error: null };
+      const items = readList?.(args) ?? [];
+      return listResult ?? { data: { items, count: items.length }, error: null };
     } },
   });
   const labels = load("../src/lib/ui/labels.ts");
@@ -100,4 +101,11 @@ test("store CSV continues with the validated author filter", async () => {
   });
   assert.equal((await get("quem=member")).status, 200);
   assert.deepEqual(calls, ["store_member_emails", "application_request_list"]);
+});
+
+test("store CSV refuses a truncated or unavailable result", async () => {
+  const partial = storeExport({ listResult: { data: { count: 5001, items: [] }, error: null } });
+  const absent = storeExport({ listResult: { data: null, error: null } });
+  assert.equal((await partial.get("")).status, 422);
+  assert.equal((await absent.get("")).status, 500);
 });

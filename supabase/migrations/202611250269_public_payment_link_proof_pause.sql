@@ -1,3 +1,13 @@
+create function private.installment_bundle_eligible(p_item public.installments, p_today date)
+returns boolean language sql stable set search_path = '' as $$
+  select (p_item).installment_number between 1 and 48 and (p_item).status not in ('paid','cancelled')
+    and (p_item).agreement_id is null and (p_item).due_on < p_today
+    and (p_item).boleto_url is null and (p_item).digitable_line is null
+    and not ((p_item).provider_charge_id is not null and (p_item).pix_copy_paste is null)
+    and not ((p_item).pix_copy_paste is not null and (p_item).pix_expires_at > now());
+$$;
+revoke all on function private.installment_bundle_eligible(public.installments, date) from public, anon, authenticated;
+
 -- Redact payment instructions in the same snapshot that reads the pause state.
 create or replace function public.pay_link_view(p_token text)
 returns jsonb
@@ -15,13 +25,16 @@ begin
   update public.payment_links set last_viewed_at = now(), view_count = view_count + 1
   where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex');
   with payment_state as materialized (
-    select private.customer_payment_proof_pending(v_sale_id) as paused
+    select private.customer_payment_proof_pending(v_sale_id) as paused,
+      exists (select 1 from public.sale_payoffs p where p.sale_id = v_sale_id and p.status = 'open' and p.charge_expires_at > now()) as has_payoff
   ), items as (
     select i.installment_number as number, i.due_on, i.amount_cents,
            (i.amount_cents + case when i.due_on < v_today then private.late_charges_cents(i.amount_cents, i.due_on, v_today) else 0 end)::bigint as updated_cents,
            case when not state.paused and i.boleto_url ~ '^https://' then i.boleto_url end as boleto_url,
            case when not state.paused then i.digitable_line end as digitable_line,
-           (not state.paused and i.provider_charge_id is not null and i.pix_copy_paste is null) as has_boleto_charge
+           (not state.paused and (i.boleto_url is not null or i.digitable_line is not null
+             or (i.provider_charge_id is not null and i.pix_copy_paste is null))) as has_boleto_charge,
+           (not state.paused and not state.has_payoff and private.installment_bundle_eligible(i, v_today) is true) as bundle_eligible
     from public.installments i
     cross join payment_state state
     where i.sale_id = v_sale_id and i.status not in ('paid', 'cancelled') and i.agreement_id is null
@@ -79,10 +92,8 @@ begin
   from (
     select i.id,i.installment_number,i.due_on,i.amount_cents,private.late_charges_cents(i.amount_cents,i.due_on,v_today) as late
     from public.installments i
-    where i.sale_id=v_sale.id and i.installment_number=any(v_numbers) and i.status not in ('paid','cancelled')
-      and i.agreement_id is null and i.due_on<v_today and i.boleto_url is null and i.digitable_line is null
-      and not (i.provider_charge_id is not null and i.pix_copy_paste is null)
-      and not (i.pix_copy_paste is not null and i.pix_expires_at>now())
+    where i.sale_id=v_sale.id and i.installment_number=any(v_numbers)
+      and private.installment_bundle_eligible(i, v_today)
   ) x;
   if v_count is distinct from cardinality(v_numbers) then return null; end if;
   select * into v_charge from public.installment_bundles

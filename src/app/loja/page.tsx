@@ -218,17 +218,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   ].filter(Boolean);
 
   const extraNotices = notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)));
-  const nextTodos = todos.slice(0, 3);
-  const otherTodos = todos.slice(nextTodos.length);
-  const renderTodo = (todo: TodoItem, index: number) => (
-    <li key={todo.key}>
-      <div className={index === 0 ? "is-hot" : undefined}>
-        <span className="ob-ico" aria-hidden>{index + 1}</span>
-        <span className="ob-txt"><strong>{todo.title}</strong><small>{todo.name}</small></span>
-        <Link href={todo.href} className="ob-btn bento-next-action" aria-label={`${todo.cta}: ${todo.name}`}>{todo.cta}</Link>
-      </div>
-    </li>
-  );
   const counterName = counterRequest && !recent.error ? recent.customers.get(counterRequest.customer_id) ?? "Cliente" : null;
 
   // Sparkline (month sales) and month bars, both in ink: the current month is the solid one.
@@ -244,9 +233,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       <div className="ob-acts">
         {canSell ? <>
           <Link className="ob-btn is-dark" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>
-          <Link className="ob-btn" href="/loja/solicitacoes?filtro=acao">Precisa de ação</Link>
         </> : <Link className="ob-btn is-dark" href={seesMoney ? "/loja/financeiro" : "/loja/solicitacoes"}>{seesMoney ? "Visão financeira" : "Ver solicitações"} <ArrowRight size={16} aria-hidden /></Link>}
-        <Link className="ob-chip" href="/loja/modulos">Todos os módulos</Link>
       </div>
     </header>
 
@@ -277,23 +264,17 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus">
           <div className="bento-counter-title"><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong className="ob-dark-title">{counterName}</strong></div>
           <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
-          <ol className="bento-steps" aria-label="Etapas do atendimento"><li className="is-done">Enviada</li><li className={counterRequest.status === "in_review" ? "is-current" : ""} aria-current={counterRequest.status === "in_review" ? "step" : undefined}>Em análise</li><li>Resposta</li><li>Venda</li></ol>
-          <Link className="ob-white-btn" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar {formatCents(counterRequest.proposed_sale_amount_cents)} <ArrowRight size={16} aria-hidden /></Link>
+          <Link className="ob-white-btn" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar análise <ArrowRight size={16} aria-hidden /></Link>
         </div> : <div className="store-counter-focus is-empty">
-          <small>Ninguém esperando agora</small><strong className="ob-dark-title">Balcão livre</strong>
-          <p>Quando um cliente aguardar a análise na loja, ele aparece aqui com o tempo de espera.</p>
+          <p className="ob-quiet">Ninguém esperando análise na loja.</p>
         </div>}
-        <div className="bento-next">
-          <div className="ob-head"><h3>Próximas ações</h3><span className="count-pill">{todos.length}</span></div>
+        <section id="pendencias" className="bento-next bento-todos" aria-labelledby="store-next-actions">
+          <div className="ob-head"><h3 id="store-next-actions">Próximas ações</h3></div>
           {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações.</ErrorNote>}
-          {nextTodos.length === 0 && !todosUnavailable && <p className="ob-quiet"><CheckCircle2 size={16} aria-hidden /> Nada pendente agora. Aprovações, entradas e lembretes aparecem aqui.</p>}
-          {nextTodos.length > 0 && <ol className="ob-list om-stagger">{nextTodos.map(renderTodo)}</ol>}
-          {otherTodos.length > 0 && <details className="bento-fold">
-            <summary>{otherTodos.length === 1 ? "Mais 1 ação" : `Mais ${otherTodos.length} ações`}</summary>
-            <ol className="ob-list" start={nextTodos.length + 1}>{otherTodos.map((todo, index) => renderTodo(todo, nextTodos.length + index))}</ol>
-          </details>}
-          {todos.length > 3 && <Link href="#pendencias" className="table-link">Ver todas as {todos.length} ações <ArrowRight size={14} aria-hidden /></Link>}
-        </div>
+          {todos.length === 0 && !todosUnavailable && <p className="ob-quiet">Nenhuma ação pendente.</p>}
+          {todos.length > 0 && <StorePriorityList items={todos} />}
+          {canSell && <Link href="/loja/solicitacoes?filtro=acao" className="table-link action-control">Ver solicitações que precisam de ação <ArrowRight size={14} aria-hidden /></Link>}
+        </section>
       </section>
 
       <section className="ob-card bento-m1" aria-labelledby="store-month-title">
@@ -321,14 +302,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <div className="ob-head"><h2>Aprovadas hoje</h2><span className="ob-arrow"><CheckCircle2 size={15} aria-hidden /></span></div>
         <div className="ob-kpi"><div><strong className="ob-big">{todayApprovals.error ? "—" : <CountUp value={Number(todayApprovals.count ?? 0)} />}</strong><small>Consulte a validade para concluir a venda</small></div></div>
       </Link>}
-
-      <section id="resultados" className="ob-card bento-chart" aria-labelledby="store-evolution">
-        <div className="ob-head"><div><h2 id="store-evolution">Vendas por mês</h2><p>{summaryUnavailable ? "Histórico indisponível" : `${formatCents(monthSoldCents)} neste mês`}</p></div><span className="ob-chip">{chartPeriod}</span></div>
-        {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${row.label}: ${formatCents(row.value)}`} data-tip={`${row.label}
-${formatCents(row.value)}`}>
-          <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
-        {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
-      </section>
 
       <section className="ob-card bento-recent" aria-labelledby="store-recent-applications">
         <div className="ob-head"><div><h2 id="store-recent-applications">Solicitações recentes</h2><p>As 8 últimas, da mais nova para a mais antiga</p></div><Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={16} aria-hidden /></Link></div>
@@ -358,13 +331,18 @@ ${formatCents(row.value)}`}>
         </dl></>}
       </aside>
 
-      {todos.length > 3 && <section id="pendencias" className="ob-card bento-todos" aria-labelledby="store-next-actions">
-        <div className="ob-head"><div><h2 id="store-next-actions">Todas as próximas ações</h2><p>Aprovações, documentos, entradas, contratos, lembretes e retiradas ópticas.</p></div><span className="count-pill" aria-label={`${todos.length} ações carregadas`}>{todos.length}</span></div>
-        <StorePriorityList items={todos} />
-      </section>}
+      <details id="resultados" className="ob-card ob-fold bento-chart">
+        <summary className="disclosure-button">Vendas por mês</summary>
+        <div className="ob-fold-content">
+          {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${row.label}: ${formatCents(row.value)}`} data-tip={`${row.label}
+${formatCents(row.value)}`}>
+            <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
+          {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
+        </div>
+      </details>
 
       <section className="ob-card bento-extras" aria-labelledby="store-extras-title">
-        <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2></div>
+        <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2><Link href="/loja/modulos" className="ob-chip">Todos os módulos <ArrowRight size={16} aria-hidden /></Link></div>
         {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="bento-row"><span>Prontos para nova compra <small>{repurchaseCount} cliente(s) com bom histórico</small></span><ArrowRight size={15} aria-hidden /></Link>}
         <details className="bento-fold"><summary>Resultados do dia <span>Atividade e totais</span></summary><dl className="bento-legend">
           <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
@@ -394,7 +372,7 @@ ${formatCents(row.value)}`}>
     {membership.role === "store_admin" && goalTarget > 0 && <section className="ob-card bento-goal" aria-labelledby="store-goal-title">
       <svg className="bento-gauge" viewBox="0 0 220 124" role="img" aria-label={`${goalProgress}% da meta do mês`}><path d="M20 114 A90 90 0 0 1 200 114" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" /><path className="om-draw" style={{ "--om-to": 1000 - goalProgress * 10 } as CSSProperties} d="M20 114 A90 90 0 0 1 200 114" stroke="var(--ink)" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} /><text x="110" y="106" textAnchor="middle">{goalProgress}%</text></svg>
       <div><h2 id="store-goal-title">Meta da loja no mês</h2><p className="bento-goal-money">{formatCents(goalDone)} <span>de {formatCents(goalTarget)}</span></p><small>{goalDone < goalTarget ? `Faltam ${formatCents(goalTarget - goalDone)} para a meta.` : "Meta atingida."}</small></div>
-      {membership.role === "store_admin" && <Link className="ob-chip" href="/loja/desempenho">Ver meta da loja <ArrowRight size={16} aria-hidden /></Link>}
+      {membership.role === "store_admin" && <Link className="ob-chip" href="/loja/desempenho">Metas e ranking <ArrowRight size={16} aria-hidden /></Link>}
     </section>}
   </div>;
 }

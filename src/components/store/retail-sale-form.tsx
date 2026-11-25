@@ -119,7 +119,7 @@ export function RetailSaleForm({ products, requestKey }: { products: RetailProdu
             {product?.variants.length ? <label><span>Variação</span><select required value={row.variantId} onChange={event => update(row.key, { variantId: event.target.value })}>
               <option value="">Escolha a variação</option>
               {product.variants.map(variant => <option key={variant.id} value={variant.id} disabled={product.track_stock && variant.stock_qty <= 0}>{variantName(variant)} · {money(variant.price_cents ?? product.price_cents)}{product.track_stock ? ` · estoque ${variant.stock_qty}` : ""}</option>)}
-            </select></label> : <div className="retail-item-price"><span>Preço cadastrado</span><strong>{product ? money(product.price_cents) : "—"}</strong>{product?.track_stock && <small>Estoque: {product.stock_qty}</small>}</div>}
+            </select></label> : product && <div className="retail-item-price"><span>Preço cadastrado</span><strong>{money(product.price_cents)}</strong>{product.track_stock && <small>Estoque {product.stock_qty}</small>}</div>}
             <label className="retail-quantity"><span>Quantidade</span><input type="number" min="1" max={Math.min(100000, product?.track_stock ? (product.variants.length ? product.variants.find(item => item.id === row.variantId)?.stock_qty ?? 100000 : product.stock_qty) : 100000)} step="1" required value={row.quantity} onChange={event => update(row.key, { quantity: event.target.value })} /></label>
             <button className="icon-action retail-remove-item" type="button" aria-label={`Remover produto ${index + 1}`} disabled={rows.length === 1} onClick={() => setRows(current => current.filter(item => item.key !== row.key))}><Trash2 size={16} aria-hidden="true" /></button>
           </div>;
@@ -131,11 +131,16 @@ export function RetailSaleForm({ products, requestKey }: { products: RetailProdu
     <fieldset className="retail-form-section"><legend>Pagamento recebido pela loja</legend>
       <div className="retail-checkout-fields">
         <label><span>Forma de pagamento</span><select name="payment_method" required value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}><option value="" disabled>Selecione</option><option value="cash">Dinheiro</option><option value="pix">Pix</option><option value="debit_card">Cartão de débito</option><option value="credit_card">Cartão de crédito</option></select></label>
-        <label><span>Nome do cliente <small>(opcional)</small></span><input name="customer_name" maxLength={120} autoComplete="name" value={customerName} onChange={event => setCustomerName(event.target.value)} /></label>
-        <label><span>Telefone do cliente <small>(opcional)</small></span><input name="customer_phone" type="tel" maxLength={30} autoComplete="tel" value={customerPhone} onChange={event => setCustomerPhone(event.target.value)} /></label>
       </div>
+      <details className="retail-customer" open={Boolean(state.error && (customerName || customerPhone))}>
+        <summary className="disclosure-button">Identificar cliente (opcional)</summary>
+        <div className="retail-checkout-fields">
+          <label><span>Nome</span><input name="customer_name" maxLength={120} autoComplete="name" value={customerName} onChange={event => setCustomerName(event.target.value)} /></label>
+          <label><span>Telefone</span><input name="customer_phone" type="tel" maxLength={30} autoComplete="tel" value={customerPhone} onChange={event => setCustomerPhone(event.target.value)} /></label>
+        </div>
+      </details>
     </fieldset>
-    <div className="retail-submit-row"><p><span>Prévia do total</span><strong>{money(preview)}</strong><small>O valor final é recalculado pelo catálogo no servidor.</small></p><button className="ob-btn is-dark" type="submit" disabled={pending || !items.length}>{pending ? "Registrando…" : "Registrar venda paga"}</button></div>
+    <div className="retail-submit-row"><p><span>Prévia do total</span><strong>{money(preview)}</strong><small>Valor final conferido pelo catálogo ao registrar.</small></p><button className="ob-btn is-dark" type="submit" disabled={pending || !items.length}>{pending ? "Registrando…" : "Registrar venda paga"}</button></div>
     {state.error && <p className="retail-form-error" role="alert">{state.error}</p>}
   </form>;
 }

@@ -89,6 +89,8 @@ test("the store workspace reads only the authorized unit and does not show zero 
     { name: "store_daily_cash", params: { p_store_id: "unit-qa", p_day: "2026-11-25" } },
   ]);
   const [payouts, cash] = find(tree, "FinanceSummary");
+  assert.equal(payouts.label, "Repasses da unidade");
+  assert.equal(cash.metrics[1].label, "Repasses creditados no dia");
   assert.deepEqual(payouts.metrics.map((metric) => metric.value), ["Indisponível", "Indisponível", "Indisponível", "Indisponível"]);
   assert.deepEqual(cash.metrics.map((metric) => metric.value), ["Indisponível", "Indisponível", "Indisponível", "BRL 3500"]);
   assert.equal(payouts.metrics[0].href, "/loja/repasses?filtro=aprovacao&voltarDia=2026-11-25#extrato");

@@ -78,7 +78,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
           </tbody></table> : <p className="ob-ghost">Sem dados de perdas para este mês. Quando uma parcela for baixada como perda em Vencidas, ela entra aqui.</p>}
         </section>
       </div>
-      <details className="ob-card fc-chart"><summary>Como o resultado se forma</summary><Waterfall title="Como o resultado se forma" caption={label} format={formatCents} steps={[
+      <details className="ob-card ob-fold fc-chart"><summary>Como o resultado se forma</summary><Waterfall title="Como o resultado se forma" caption={label} format={formatCents} steps={[
         { label: "Parcelas", value: Number(closing.installments_cents) },
         { label: "Entradas", value: Number(closing.entries_cents) },
         { label: "Acordos", value: Number(closing.agreements_cents) },
@@ -92,8 +92,9 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
         {stores.map((row) => <tr key={row.store_id}><td><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.name}</Link></td><td>{formatCents(Number(row.received_cents))}</td><td>{formatCents(Number(row.payouts_cents))}</td><td>{formatCents(Number(row.commission_cents))}</td><td>{formatCents(Number(row.fees_cents))}</td><td className="fc-result"><b className={Number(row.result_cents) < 0 ? "is-negative" : undefined}>{formatCents(Number(row.result_cents))}</b><i aria-hidden="true"><u className={`om-grow${Number(row.result_cents) < 0 ? " is-negative" : ""}`} style={{ width: `${Math.abs(Number(row.result_cents)) / storeMax * 100}%` }} /></i></td></tr>)}
       </tbody></table></div>}
     </section>
-    {(forecastError || cash.length > 0) && <details className="ob-card"><summary>Projeção de recebimentos futuros</summary>
-      <div className="ob-head"><div><h2>Fluxo de caixa projetado</h2><p>O que deve entrar nos próximos 12 meses se os clientes pagarem em dia (valores brutos)</p></div></div>
+    {(forecastError || cash.length > 0) && <details className="ob-card ob-fold">
+      <summary>Fluxo de caixa projetado</summary>
+      <p className="ob-quiet">Previsão bruta para os próximos 12 meses se os clientes pagarem em dia.</p>
       {forecastError ? <ErrorNote retry>Não foi possível calcular a projeção.</ErrorNote> : <MonthBars title="Previsto por mês" caption="Parcelas e acordos com vencimento em cada mês" points={cash.map((row) => { const total = Number(row.installments_cents) + Number(row.agreements_cents); return { key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month}T12:00:00Z`)).replace(".", ""), value: total, display: formatCents(total) }; })} />}
     </details>}
     {query.meta && <div className="info-banner" role="status">Meta mensal salva.</div>}

@@ -166,11 +166,12 @@ test("mobile demo exposes selected details and gives the store a direct new-prop
   assert.match(skin, /html:root \.page-content \.panel\.detail-panel \{[^}]*background: #141414; color: #f6f7f8;/);
 });
 
-test("operator queue keeps the list in the wide column: the board comes first, indicators sit in the 300px side column", () => {
+test("operator queue keeps the list in the wide column and stacks the indicators on narrower screens", () => {
   const page = read("src/app/operador/fila/page.tsx"), board = read("src/app/operador/fila/queue-board.css");
   const hero = page.slice(page.indexOf('className="qb-hero"'));
   assert.ok(hero.indexOf("qb-board") < hero.indexOf('aria-label="Indicadores e controles da fila"'), "board must render before the side column");
-  assert.match(board, /\.qb-hero \{[^}]*grid-template-columns: minmax\(0, 1fr\) 300px;/);
+  assert.match(board, /\.qb-hero \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 260px\);/);
+  assert.match(board, /@media \(max-width: 1280px\)\s*\{\s*\.qb-hero, \.qb-lanes \{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
 });
 
 test("side navigation groups cannot grow past the rail: their grid track is minmax(0, 1fr), so long labels ellipsize", () => {

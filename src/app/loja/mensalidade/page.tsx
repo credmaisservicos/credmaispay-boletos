@@ -56,7 +56,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   return <div className="page-content ob-page mn-page">
     <FinanceHeading title="Mensalidade" backHref={blocked || billingCheckError ? undefined : "/loja/financeiro"} description="Pague a adesão e as mensalidades da unidade.">
       {open.length > 0 && <Link className="ob-btn is-dark" href="#pagamentos">{blocked ? "Ver cobrança de adesão" : "Ver cobranças em aberto"}</Link>}
-      <Link className="button-secondary" href="/loja/suporte#novo">Falar com a CredMaisPay</Link>
+      <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link>
     </FinanceHeading>
     {blocked && <div className="form-error mb-4" role="alert"><strong>Loja bloqueada:</strong> a taxa de adesão está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
     {billingCheckError && params.erro !== "verificacao" && <div className="form-error mb-4" role="alert"><strong>Não foi possível confirmar o acesso da loja.</strong> As operações permanecem pausadas; atualize a tela ou fale com a CredMaisPay.</div>}
@@ -82,7 +82,10 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
       return <section key={fee.id} className={`detail-card mn-invoice${index === 0 ? " mn-invoice-first" : ""} ${overdue ? "fee-overdue" : "action-card"}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2>{feeTitle(fee.kind, fee.reference_month)}</h2><strong className="mn-value">{formatCents(Number(fee.amount_cents))}</strong><p className="mt-1.5 text-sm text-muted">Vencimento em {formatDay(fee.due_on)}</p>{fee.kind === "setup" && !blocked && <p className="mt-1 text-xs font-semibold text-[var(--bad)]">Sem pagamento, a loja é bloqueada em {formatDay(blockOn(fee))}.</p>}</div>
-          <span className={`status-pill ${overdue ? "status-declined" : "status-pending"}`}>{overdue ? "Em atraso" : "Em aberto"}</span>
+          <div className="inline-actions">
+            <span className={`status-pill ${overdue ? "status-declined" : "status-pending"}`}>{overdue ? "Em atraso" : "Em aberto"}</span>
+            <Link className="row-subtle-link" href={"/loja/suporte?novo=1&mensalidade=" + fee.id + "#novo"}>Pedir ajuda</Link>
+          </div>
         </div>
         <div className="fee-pay">
           {pixActive ? <div className="pix-box mn-pix">
@@ -111,12 +114,12 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
         <tbody className="om-stagger">{fees!.map((fee) => {
           const status = FEE_STATUS[fee.status] ?? { label: fee.status, tone: "status-review" };
           const overdue = fee.status === "open" && fee.due_on < today;
-          return <tr key={fee.id}>
+          return <tr key={fee.id} id={"mensalidade-" + fee.id}>
             <td><strong>{feeTitle(fee.kind, fee.reference_month)}</strong></td>
             <td data-label="Valor" className="font-bold">{formatCents(Number(fee.amount_cents))}</td>
             <td data-label="Vencimento">{formatDay(fee.due_on)}</td>
             <td data-label="Situação"><span className={`status-pill ${overdue ? "status-declined" : status.tone}`}>{overdue ? "Em atraso" : status.label}</span></td>
-            <td data-label="Pago em" className="text-muted">{fee.paid_at ? formatDateTime(fee.paid_at) : "—"}</td>
+            <td data-label="Pago em" className="text-muted">{fee.paid_at ? formatDateTime(fee.paid_at) : "—"}<Link className="row-subtle-link" href={"/loja/suporte?novo=1&mensalidade=" + fee.id + "#novo"}>Pedir ajuda</Link></td>
           </tr>;
         })}</tbody>
       </table></div>}
@@ -134,6 +137,11 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
       {planUnavailable && <ErrorNote retry>Não foi possível confirmar todas as condições do plano.</ErrorNote>}
       <Link className="ob-chip" href="/loja/tutorial/mensalidade">Guia da mensalidade</Link>
     </section>
+    {!error && (fees ?? []).length > 0 && <section className="ob-card om-rise" aria-labelledby="fee-months-title"><h2 id="fee-months-title">Últimas cobranças</h2>
+      <ol className="fee-months om-stagger">{[...(fees ?? [])].sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(-12).map((fee) => { const state = fee.status === "paid" ? "is-paid" : fee.due_on < today ? "is-late" : "is-open"; return <li key={fee.id} className={state} title={`${formatCents(Number(fee.amount_cents))} · vence ${formatDay(fee.due_on)}`}>
+        <small>{fee.kind === "setup" ? "Adesão" : `${(fee.reference_month ?? fee.due_on).slice(5, 7)}/${(fee.reference_month ?? fee.due_on).slice(2, 4)}`}</small><strong>{formatCents(Number(fee.amount_cents))}</strong><span>{state === "is-paid" ? "Paga" : state === "is-late" ? "Em atraso" : "Em aberto"}</span>
+      </li>; })}</ol>
+    </section>}
     </aside>
     </div>
   </div>;

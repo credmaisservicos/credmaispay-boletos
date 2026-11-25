@@ -121,7 +121,6 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     {query.erro && Object.hasOwn(ENTRY_ERRORS, query.erro) && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
     {sale && <p className="screen-reader-only" role="status">{sale.status === "cancelled" ? "Venda cancelada." : contractError ? "Status do contrato indisponível." : accepted ? "Contrato aceito." : contract?.status === "pending" ? "Aguardando aceite do contrato." : contract?.status === "cancelled" ? "Contrato cancelado." : "Contrato ainda não gerado."}{entryNeeded && ` ${entryPaid ? "Entrada paga." : sale.entry_status === "cancelled" ? "Entrada cancelada." : sale.entry_charge_method === "store_pix" ? "Repasse da entrada pendente." : "Entrada pendente."}`}</p>}
     {nextSaleStep?.action?.href === `${detailHref}#entrega` && <SaleNextAction step={nextSaleStep} />}
-    {sale && <SaleProgress steps={steps} />}
     <div className="lv-split">
     <div className="lv-stack">
 
@@ -184,16 +183,19 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
             {delivery?.delivered_on && <div><dt>Entrega registrada</dt><dd>{formatDay(delivery.delivered_on)}</dd></div>}
         </dl>
       </section>}
-      <section className="ob-card">
-        <h2>Na hora da venda</h2>
-        <ul className="lv-need">
-          <li><CheckCircle2 size={15} aria-hidden /> Confira o documento com foto do cliente</li>
-          <li><CheckCircle2 size={15} aria-hidden /> O cliente aceita o contrato pelo QR ou no balcão</li>
-          <li><CheckCircle2 size={15} aria-hidden /> Entregue o carnê só depois do aceite</li>
-        </ul>
-        <div className="lv-side-links"><Link className="ob-chip" href="/loja/tutorial/concluir-venda" target="_blank" rel="noreferrer">Guia: concluir a venda</Link><Link className="ob-chip" href="/loja/tutorial/aceite-do-contrato" target="_blank" rel="noreferrer">Guia: aceite</Link></div>
-      </section>
+      <details className="ob-card ob-fold">
+        <summary>Guia da venda</summary>
+        <div className="ob-fold-content">
+          <ul className="lv-need">
+            <li><CheckCircle2 size={15} aria-hidden /> Confira o documento com foto do cliente</li>
+            <li><CheckCircle2 size={15} aria-hidden /> O cliente aceita o contrato pelo QR ou no balcão</li>
+            <li><CheckCircle2 size={15} aria-hidden /> Entregue o carnê só depois do aceite</li>
+          </ul>
+          <div className="lv-side-links"><Link className="ob-chip" href="/loja/tutorial/concluir-venda" target="_blank" rel="noreferrer">Guia: concluir a venda</Link><Link className="ob-chip" href="/loja/tutorial/aceite-do-contrato" target="_blank" rel="noreferrer">Guia: aceite</Link></div>
+        </div>
+      </details>
     </aside>
     </div>
+    {sale && <SaleProgress steps={steps} />}
   </div>;
 }

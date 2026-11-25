@@ -1,7 +1,8 @@
 import { searchTerm } from "@/lib/security/document-ref.mjs";
+import { ActionMenu } from "@/components/action-menu";
 import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
-import { Search, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { CountUp } from "@/components/operator/count-up";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
@@ -80,29 +81,39 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
 
   return <div className="page-content ob-page sl-page">
     <header className="ob-hello">
-      <div><p>{storeFilter ? `Registros da loja ${storeName ?? ""}` : "Todas as fichas de todas as lojas"}</p><h1>Todas as solicitações</h1></div>
+      <h1>Todas as solicitações</h1>
       <div className="ob-acts">
-        {storeFilter && <Link href="/operador/solicitacoes" className="ob-btn">Ver todas as lojas</Link>}
         {canCredit && firstOpen && <Link className="ob-btn is-dark" href={`/operador/analise?id=${firstOpen}`} title="A análise segue a fila do analista; o filtro escolhe só a primeira ficha">Abrir em sequência</Link>}
-        {canCredit && <a className="ob-btn" href={exportHref} title="Baixa a lista inteira do filtro atual, até 5.000 fichas">Exportar lista filtrada (CSV)</a>}
+        {(storeFilter || canCredit) && <ActionMenu label="Mais opções" title="Solicitações">
+          {storeFilter && <Link href="/operador/solicitacoes" className="button-secondary">Ver todas as lojas</Link>}
+          {canCredit && <a className="button-secondary" href={exportHref}>Exportar lista filtrada (CSV)</a>}
+        </ActionMenu>}
       </div>
     </header>
     {params.atribuidas && <div className="info-banner" role="status">{params.atribuidas} solicitação(ões) assumida(s) por você.</div>}
     {(params.salvo || params.removido) && <div className="info-banner" role="status">{params.salvo ? "Visão salva." : "Visão removida."}</div>}
     {params.erro && <div className="form-error" role="alert">{params.erro === "selecao" ? "Marque ao menos uma solicitação." : params.erro === "filtro" ? "Não foi possível salvar ou remover a visão. Use um nome de até 40 caracteres (limite de 10 filtros por operador)." : "Não foi possível atribuir. Atualize a página e tente de novo."}</div>}
     <section className="ob-card sl-list" aria-labelledby="sl-title">
-      <div className="ob-head"><div><h2 id="sl-title">Lista</h2><p>Selecione uma solicitação para abrir a prévia</p></div><span className="ob-chip">{count}</span></div>
-      <div className="sl-filters">
-        <SearchForm to="/operador/solicitacoes" className="ob-search" role="search">
-          {group.key !== "todas" && <input type="hidden" name="filtro" value={group.key} />}
-          {storeFilter && <input type="hidden" name="loja" value={storeFilter} />}
-          {compare && <input type="hidden" name="comparar" value="1" />}{byStore && <input type="hidden" name="taxa" value="1" />}
-          <Search size={15} aria-hidden="true" /><label className="screen-reader-only" htmlFor="operator-search">Buscar cliente, CPF, protocolo ou loja</label>
-          <input id="operator-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, CPF, protocolo ou loja" />
-          <button className="ob-btn is-dark" type="submit">Buscar</button>
-        </SearchForm>
-        <nav className="ob-chips" aria-label="Filtros">{GROUPS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor({ key: item.key })} aria-current={item.key === group.key ? "true" : undefined}>{item.label}{!result.error && ` · ${requestGroupCount(result.status_counts, item.statuses)}`}</Link>)}</nav>
-        <div className="sl-views" aria-label="Visões salvas">
+      <div className="ob-head"><div><h2 id="sl-title">Lista de solicitações</h2>{storeFilter && <p>{storeName ?? "Loja selecionada"}</p>}</div></div>
+      <SearchForm key={hrefFor({})} to="/operador/solicitacoes" className="ob-list-tools" role="search">
+        {storeFilter && <input type="hidden" name="loja" value={storeFilter} />}
+        {compare && <input type="hidden" name="comparar" value="1" />}
+        {byStore && <input type="hidden" name="taxa" value="1" />}
+        <label className="ob-list-field ob-list-search" htmlFor="operator-search">Buscar solicitação
+          <input id="operator-search" name="q" type="search" defaultValue={rawQuery} maxLength={100} autoComplete="off" placeholder="Cliente, CPF, protocolo ou loja" />
+        </label>
+        <label className="ob-list-field" htmlFor="operator-status">Situação
+          <select id="operator-status" name="filtro" defaultValue={group.key}>{GROUPS.map((item) => <option key={item.key} value={item.key}>{item.label}{!result.error && " (" + requestGroupCount(result.status_counts, item.statuses) + ")"}</option>)}</select>
+        </label>
+        <button className="ob-btn is-dark" type="submit">Aplicar</button>
+      </SearchForm>
+      {!result.error && <div className="ob-list-meta">
+        <span>{count} {count === 1 ? "solicitação" : "solicitações"}</span>
+        {(rawQuery || group.key !== "todas") && <Link href={storeFilter ? "/operador/solicitacoes?loja=" + storeFilter : "/operador/solicitacoes"}>Limpar filtros</Link>}
+      </div>}
+      <details className="sl-saved">
+        <summary className="ob-chip">Visões salvas</summary>
+        <div className="sl-views">
           {savedViewsError ? <p className="form-error" role="alert">Não foi possível carregar as visões salvas.</p> : (savedViews ?? []).map((view) => {
             const query = normalizeSavedRequestsView(view.query);
             return <span key={view.id} className="sl-view">
@@ -110,34 +121,37 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
               <form action={deleteRequestsView}><input type="hidden" name="id" value={view.id} /><input type="hidden" name="query" value={currentQuery ?? ""} />
                 <button className="sl-view-x" type="submit" aria-label={`Remover visão ${view.name}`}><Trash2 size={14} aria-hidden="true" /></button></form></span>;
           })}
-          {!savedViewsError && (savedViews ?? []).length < 10 && currentQuery !== null && <details className="sl-view-new"><summary className="ob-chip">+ visão</summary>
+          {!savedViewsError && (savedViews ?? []).length < 10 && currentQuery !== null && <details className="sl-view-new"><summary className="ob-chip">Salvar filtro atual</summary>
             <form action={saveRequestsView} className="sl-view-form"><label className="screen-reader-only" htmlFor="sl-view-name">Nome da visão</label>
               <input id="sl-view-name" name="name" required maxLength={40} placeholder="Ex.: abertas da loja X" /><input type="hidden" name="query" value={currentQuery} />
               <button className="ob-btn is-dark" type="submit">Salvar visão atual</button></form></details>}
         </div>
-      </div>
+      </details>
       {result.error && <ErrorNote>Falha ao carregar solicitações.</ErrorNote>}
       {!result.error && tableRows.length === 0 ? <div className="ob-ghost">Nenhuma solicitação encontrada{rawQuery || group.key !== "todas" ? " neste filtro" : ""}. Quando uma loja enviar uma ficha, ela aparece nesta lista.</div>
         : <ApplicationsTable rows={tableRows} canCredit={canCredit} userId={user.id} returnTo={hrefFor({ pagina: page })} />}
       <ListPagination page={page} count={count} pageSize={APPLICATION_PAGE_SIZE} href={(next) => hrefFor({ pagina: next })} label="Páginas de solicitações" />
     </section>
-    {!result.error && <details className="ob-card" open={compare || byStore}><summary className="disclosure-button">Indicadores das solicitações</summary>
-      <p className="ob-quiet">Os gráficos consideram a loja e a busca atuais. O filtro de situação aplica-se à lista.</p>
-      <div className="ob-acts">
-        <Link className="ob-btn" href={hrefFor({ comparar: !compare })}>{compare ? "Ocultar comparação" : "Comparar períodos"}</Link>
-        <Link className="ob-btn" href={hrefFor({ taxa: !byStore })}>{byStore ? "Ocultar taxa por loja" : "Taxa por loja"}</Link>
+    {!result.error && <details className="ob-card sl-insights" id="indicadores" open={compare || byStore}>
+      <summary>Indicadores das solicitações</summary>
+      <div className="sl-insights-body">
+        <div className="ob-acts">
+          <Link className="ob-btn" href={hrefFor({ comparar: !compare }) + "#indicadores"}>{compare ? "Ocultar comparação" : "Comparar períodos"}</Link>
+          <Link className="ob-btn" href={hrefFor({ taxa: !byStore }) + "#indicadores"}>{byStore ? "Ocultar taxa por loja" : "Taxa por loja"}</Link>
+        </div>
+        <div className="sl-top">
+          <section className="ob-card om-rise" aria-labelledby="sl-funnel"><div className="ob-head"><div><h2 id="sl-funnel">Funil de 30 dias</h2><p>Fichas enviadas até a venda concluída</p></div><span className="ob-chip">30 dias</span></div>
+            <ol className="sl-funnel">{FUNNEL.map((label, index) => <li key={label} style={{ width: `${Math.max(46, current[0] ? Math.min(100, percent(current[index], current[0])) : 100 - index * 14)}%` }} className="om-grow"><span>{label}</span><b><CountUp value={current[index]} /></b>{previous && <small>antes: {previous[index]}</small>}</li>)}</ol>
+            <p className="ob-quiet">{current[0] ? `${percent(current[3], current[0])}% das fichas enviadas viraram venda.` : "Sem fichas enviadas nos últimos 30 dias. Quando as lojas enviarem, o funil se enche aqui."}</p></section>
+          <section className="ob-card om-rise" aria-labelledby="sl-heat"><div className="ob-head"><div><h2 id="sl-heat">Envios por dia</h2><p>Últimos 90 dias · cada quadrado é um dia</p></div><span className="ob-chip">pico {Math.max(0, ...days.map((item) => item.count))}</span></div>
+            <ol className="sl-heat" aria-label="Fichas enviadas por dia, últimos 90 dias">{days.map((item, index) => <li key={item.key} className={`l${heatLevel(item.count)}${item.key === today ? " is-today" : ""}`} style={{ animationDelay: `${index * 6}ms` }} title={`${item.key.split("-").reverse().join("/")}: ${item.count} ficha(s)`}><span className="screen-reader-only">{item.key.split("-").reverse().join("/")}: {item.count}</span></li>)}</ol>
+            <p className="ob-quiet">Mais escuro, mais fichas. O contorno azul é hoje.</p></section>
+        </div>
+        <p className="ob-quiet">Os gráficos consideram a loja e a busca atuais. O filtro de situação aplica-se à lista.</p>
+        {byStore && <section className="ob-card" aria-labelledby="sl-rate"><div className="ob-head"><div><h2 id="sl-rate">Taxa de aprovação por loja</h2><p>Aprovadas ou vendidas sobre enviadas, 30 dias</p></div></div>
+          {result.store_rates.length === 0 ? <div className="ob-ghost">Nenhuma loja enviou ficha em 30 dias. As taxas aparecem aqui.</div>
+            : <ul className="ob-bars">{result.store_rates.map((row) => <li key={row.id}><Link href={`/operador/solicitacoes?loja=${row.id}`}><span>{row.name}</span><span className="ob-track"><i className="om-grow" style={{ width: `${percent(row.approved, row.sent)}%` }} /></span><b>{percent(row.approved, row.sent)}%</b></Link></li>)}</ul>}</section>}
       </div>
-      <div className="sl-top">
-      <section className="ob-card om-rise" aria-labelledby="sl-funnel"><div className="ob-head"><div><h2 id="sl-funnel">Funil de 30 dias</h2><p>Fichas enviadas até a venda concluída</p></div><span className="ob-chip">30 dias</span></div>
-        <ol className="sl-funnel">{FUNNEL.map((label, index) => <li key={label} style={{ width: `${Math.max(46, current[0] ? Math.min(100, percent(current[index], current[0])) : 100 - index * 14)}%` }} className="om-grow"><span>{label}</span><b><CountUp value={current[index]} /></b>{previous && <small>antes: {previous[index]}</small>}</li>)}</ol>
-        <p className="ob-quiet">{current[0] ? `${percent(current[3], current[0])}% das fichas enviadas viraram venda.` : "Sem fichas enviadas nos últimos 30 dias. Quando as lojas enviarem, o funil se enche aqui."}</p></section>
-      <section className="ob-card om-rise" aria-labelledby="sl-heat"><div className="ob-head"><div><h2 id="sl-heat">Envios por dia</h2><p>Últimos 90 dias · cada quadrado é um dia</p></div><span className="ob-chip">pico {Math.max(0, ...days.map((item) => item.count))}</span></div>
-        <ol className="sl-heat" aria-label="Fichas enviadas por dia, últimos 90 dias">{days.map((item, index) => <li key={item.key} className={`l${heatLevel(item.count)}${item.key === today ? " is-today" : ""}`} style={{ animationDelay: `${index * 6}ms` }} title={`${item.key.split("-").reverse().join("/")}: ${item.count} ficha(s)`}><span className="screen-reader-only">{item.key.split("-").reverse().join("/")}: {item.count}</span></li>)}</ol>
-        <p className="ob-quiet">Mais escuro, mais fichas. O contorno azul é hoje.</p></section>
-      </div>
-    {byStore && <section className="ob-card" aria-labelledby="sl-rate"><div className="ob-head"><div><h2 id="sl-rate">Taxa de aprovação por loja</h2><p>Aprovadas ou vendidas sobre enviadas, 30 dias</p></div></div>
-      {result.store_rates.length === 0 ? <div className="ob-ghost">Nenhuma loja enviou ficha em 30 dias. As taxas aparecem aqui.</div>
-        : <ul className="ob-bars">{result.store_rates.map((row) => <li key={row.id}><Link href={`/operador/solicitacoes?loja=${row.id}`}><span>{row.name}</span><span className="ob-track"><i className="om-grow" style={{ width: `${percent(row.approved, row.sent)}%` }} /></span><b>{percent(row.approved, row.sent)}%</b></Link></li>)}</ul>}</section>}
     </details>}
   </div>;
 }

@@ -48,7 +48,7 @@ export default async function StoreAccountPage({ searchParams }: { searchParams:
           <div className="data-item"><small>Este aparelho</small><strong>Conectado agora{protectedAccount ? " · duas etapas confirmadas" : ""}</strong></div>
           {user.last_sign_in_at && <div className="data-item"><small>Última entrada com senha</small><strong>{formatDateTime(user.last_sign_in_at)}</strong></div>}
         </div>
-        {query.sessoes === "erro" && <p className="form-error" role="alert">Não foi possível confirmar a saída dos outros aparelhos. Tente de novo. Se continuar, <Link className="row-subtle-link" href="/loja/suporte#novo">fale com a CredMaisPay</Link>.</p>}
+        {query.sessoes === "erro" && <p className="form-error" role="alert">Não foi possível confirmar a saída dos outros aparelhos. Tente de novo. Se continuar, <Link className="row-subtle-link" href="/loja/suporte?novo=1#novo">fale com a CredMaisPay</Link>.</p>}
         <div className="inline-actions mt-2"><ConfirmAction action={signOutOtherStoreDevices} hidden={{}} label="Sair de todos os outros aparelhos" warning="Quem estiver usando sua conta em outro celular ou computador precisará entrar de novo com senha e código." confirmLabel="Quero desconectar os outros aparelhos" /></div>
       </section>
     </div>

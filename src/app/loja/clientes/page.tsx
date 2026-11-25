@@ -46,7 +46,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     client.rpc("store_customer_list", { ...listArgs, p_filter: filter, p_page: requestedPage, p_page_size: PAGE }),
     client.rpc("store_customer_list", { ...listArgs, p_filter: "atraso", p_page: 1, p_page_size: 1 }),
     client.rpc("store_customer_neighborhoods", { p_store_id: storeId }),
-    // shortcut: tag chips come from the first 2,000 tagged customers; move to a distinct-tags RPC if a store passes that.
+    // shortcut: tag options come from the first 2,000 tagged customers; move to a distinct-tags RPC if a store passes that.
     client.from("store_customer_tags").select("tags").eq("store_id", storeId).limit(2000),
     client.from("store_saved_filters").select("id, name, query").eq("user_id", user.id).eq("store_id", storeId).eq("scope", "clientes").order("created_at", { ascending: false }).limit(12),
   ]);
@@ -108,14 +108,16 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     <PullRefresh />
     <section className="ob-card cl-panel om-rise" aria-label="Lista de clientes">
       <SearchForm to="/loja/clientes" className="cl-search" role="search">
-        {filter && <input type="hidden" name="filtro" value={filter} />}
-        {tag && <input type="hidden" name="etiqueta" value={tag} />}
         <label className="text-sm font-semibold" htmlFor="customer-search">Buscar cliente</label>
         <LiveSearchInput id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" />
-        <nav className="cl-groups" aria-label="Grupos de clientes"><h2>Grupos</h2><div className="ob-chips">{segments.map((item) => <Link key={item.key} href={link({ filtro: item.key, pagina: "" })} className="ob-chip" aria-current={filter === item.key ? "true" : undefined}>{item.label}{item.key === "atraso" && lateCount > 0 ? <b className="cl-bad">{lateCount}</b> : null}</Link>)}</div></nav>
-        <details className="cl-more" open={Boolean(tag || bairro || minSpentCents !== null)}><summary className="ob-chip">Bairro, compras e etiquetas</summary>
-          {storeTags.length > 0 && <nav className="cl-groups" aria-label="Etiquetas de clientes"><h2>Etiquetas</h2><div className="ob-chips">{storeTags.map((name) => <Link key={name} href={link({ etiqueta: tag === name ? "" : name, pagina: "" })} className="ob-chip" aria-current={tag === name ? "true" : undefined}>{name}</Link>)}</div></nav>}
+        <details className="cl-more" open={Boolean(filter || tag || bairro || minSpentCents !== null)}><summary className="ob-chip">Filtros da lista</summary>
           <div className="store-filter-grid">
+          <label className="store-filter-field" htmlFor="store-customer-segment">Grupo
+            <select key={filter} id="store-customer-segment" name="filtro" defaultValue={filter}>{segments.map((item) => <option key={item.key} value={item.key}>{item.label}{item.key === "atraso" && lateCount > 0 ? " (" + lateCount + ")" : ""}</option>)}</select>
+          </label>
+          {storeTags.length > 0 && <label className="store-filter-field" htmlFor="store-customer-tag">Etiqueta
+            <select key={tag} id="store-customer-tag" name="etiqueta" defaultValue={tag}><option value="">Todas as etiquetas</option>{storeTags.map((name) => <option key={name} value={name}>{name}</option>)}</select>
+          </label>}
           <label className="store-filter-field" htmlFor="customer-neighborhood">Bairro<select id="customer-neighborhood" name="bairro" defaultValue={neighborhoods.find((name) => neighborhoodKey(name) === bairro) ?? ""}><option value="">Todos os bairros</option>{neighborhoods.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
           <label className="store-filter-field" htmlFor="customer-spent">Comprou a partir de (R$)<input id="customer-spent" name="valor" inputMode="decimal" autoComplete="off" defaultValue={params.valor ?? ""} placeholder="Ex.: 500,00" /></label>
           <button className="button-secondary" type="submit">Aplicar filtros</button>

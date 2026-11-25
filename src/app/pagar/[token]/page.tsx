@@ -18,7 +18,7 @@ type Item = { number: number; due_on: string; amount_cents: number; updated_cent
 type PayLink = {
   customer_first_name: string; protocol: string; description: string | null; store_name: string; today: string;
   late_fee_bps: number; late_interest_monthly_bps: number; support_phone: string | null; support_email: string | null;
-  installments: (Item & { has_boleto_charge: boolean })[]; agreement_installments: (Item & { is_entry: boolean })[];
+  installments: (Item & { has_boleto_charge: boolean; bundle_eligible?: boolean })[]; agreement_installments: (Item & { is_entry: boolean })[];
   open_cents: number; overdue_count: number; payment_paused?: boolean;
 };
 
@@ -55,6 +55,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
   const canPay = data.payment_paused === false;
   const pix = canPay && Boolean(getBankConfig());
   const overdue = data.installments.filter((item) => item.due_on < data.today);
+  const bundleItems = overdue.filter((item) => item.bundle_eligible === true);
   const payable = canPay ? [
     ...data.installments.filter((item) => item.boleto_url || item.digitable_line || (pix && !item.has_boleto_charge))
       .map((item) => ({ ...item, id: `parcela-${item.number}`, label: `Parcela ${item.number}` })),
@@ -81,10 +82,10 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       {canPay && !pix && <p className="status-explainer">O Pix está indisponível agora. Use o boleto, se houver, ou fale com a CredMaisPay.</p>}
     </section>
 
-    {pix && overdue.length >= 2 && <section className="portal-card">
+    {pix && bundleItems.length >= 2 && <section className="portal-card">
       <h2>Pagar vencidas juntas</h2>
       <p>Escolha parcelas vencidas da compra original para gerar um único Pix. As parcelas de acordo aparecem separadamente.</p>
-      <BundlePix endpoint={`/pagar/${token}/pix-lote`} poll={false} items={overdue.map((item) => ({ number: item.number, label: `Parcela ${item.number}`, detail: `Venceu ${formatDay(item.due_on)} · ${formatCents(item.updated_cents)} hoje` }))} />
+      <BundlePix endpoint={`/pagar/${token}/pix-lote`} poll={false} items={bundleItems.map((item) => ({ number: item.number, label: `Parcela ${item.number}`, detail: `Venceu ${formatDay(item.due_on)} · ${formatCents(item.updated_cents)} hoje` }))} />
     </section>}
 
     {data.installments.length > 0 && <section className="portal-card">
@@ -94,7 +95,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
         return <li key={item.number} id={`parcela-${item.number}`} tabIndex={-1} className={late ? "is-late" : ""}>
           <div className="portal-installment-head"><strong>Parcela {item.number}</strong><span className={`status-pill ${late ? "status-declined" : "status-pending"}`}>{late ? "Vencida" : "A vencer"}</span></div>
           <p>Vencimento {formatDay(item.due_on)} · {formatCents(item.amount_cents)}{late ? <> · <strong>hoje {formatCents(item.updated_cents)}</strong></> : null}</p>
-          {pix && !item.has_boleto_charge && <InstallmentPix endpoint={`/pagar/${token}/pix`} number={item.number} primary={!item.boleto_url && !item.digitable_line} item={`Parcela ${item.number} · ${data.protocol}`} poll={false} />}
+          {pix && !item.has_boleto_charge && !item.boleto_url && !item.digitable_line && <InstallmentPix endpoint={`/pagar/${token}/pix`} number={item.number} primary item={`Parcela ${item.number} · ${data.protocol}`} poll={false} />}
           {canPay && <BoletoActions boleto={item.boleto_url} line={item.digitable_line} />}
         </li>;
       })}</ul>

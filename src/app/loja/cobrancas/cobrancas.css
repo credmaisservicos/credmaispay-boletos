@@ -1,14 +1,12 @@
-.cb-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
-.cb-steps li { display: flex; align-items: flex-start; gap: 10px; }
-.cb-steps b { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-soft); font-size: 12px; }
+/* Late customers and available contact channels. */
 .cb-list li { transition: box-shadow .15s ease; }
 .cb-list li:hover { box-shadow: inset 4px 0 0 var(--bad); }
 .cb-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cb-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 60px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
 .cb-main { display: grid; flex: 1 1 220px; min-width: 0; gap: 2px; }
 .cb-main small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.cb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
-.cb-actions .button-secondary, .cb-actions .icon-action { min-height: 44px; }
+.cb-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cb-actions .ob-chip, .cb-actions .icon-action { min-height: 44px; }
 .cb-actions .icon-action { min-width: 44px; }
 .cb-total { font-size: clamp(24px, 4vw, 32px); font-variant-numeric: tabular-nums; }
 .cb-help > :not(summary) { margin-top: 12px; }

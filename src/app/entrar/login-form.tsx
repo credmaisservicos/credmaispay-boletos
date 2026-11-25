@@ -7,6 +7,7 @@ import { createSupabaseBrowserClient, supabaseConfigured } from "@/lib/supabase/
 
 export function LoginForm({ previewOnly = false, notice, noticeIsError = false }: { previewOnly?: boolean; notice?: string; noticeIsError?: boolean }) {
   const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(notice ?? "");
   const [isError, setIsError] = useState(noticeIsError);
@@ -20,6 +21,7 @@ export function LoginForm({ previewOnly = false, notice, noticeIsError = false }
     event.preventDefault();
     setMessage("");
     setIsError(true);
+    setShowPassword(false);
     const client = createSupabaseBrowserClient();
     if (!client) {
       setMessage("O serviço de acesso está indisponível. Atualize a página e tente novamente.");
@@ -57,10 +59,13 @@ export function LoginForm({ previewOnly = false, notice, noticeIsError = false }
     </div>
     <div className="form-field">
       <label htmlFor="password">Senha</label>
-      <input id="password" name="password" type="password" autoComplete="current-password" required placeholder="Sua senha" />
+      <div className="auth-password">
+        <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required placeholder="Sua senha" />
+        <button type="button" className="action-control" aria-controls="password" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Ocultar senha" : "Mostrar senha"}</button>
+      </div>
     </div>
     <button className="button-primary auth-submit" type="submit" disabled={busy || !supabaseConfigured || previewOnly}>
-      <LockKeyhole size={15} /> {busy ? "Entrando…" : "Entrar no sistema"} <ArrowRight size={15} />
+      <LockKeyhole size={15} aria-hidden /> {busy ? "Entrando…" : "Entrar"} <ArrowRight size={15} aria-hidden />
     </button>
     {previewOnly && <p className="auth-notice">Esta sessão usa dados de demonstração. Para acessar o painel, use o link de demonstração.</p>}
     {!supabaseConfigured && !previewOnly && !message && <p className="auth-notice" role="status">O serviço de acesso está indisponível. Tente novamente em instantes.</p>}

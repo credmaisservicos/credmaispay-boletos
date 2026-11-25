@@ -177,6 +177,13 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
         <div className="pk-values">
           <p className="pk-plan">À vista <strong className="pk-price">{formatCents(Number(product.price_cents))}</strong></p>
           <p className="pk-plan">Entrada {formatCents(Number(product.entry_cents))} · {plan}</p>
+          {canEdit && <details className="pk-price-edit"><summary className="disclosure-button">Alterar preço</summary>
+            <form action={updateProductPrice} className="pk-price-form">
+              <input type="hidden" name="id" value={product.id} /><input type="hidden" name="back" value={link({ pagina: page > 1 ? String(page) : "" })} />
+              <label htmlFor={`price-${product.id}`}>Novo preço à vista (R$)<input id={`price-${product.id}`} name="price" inputMode="decimal" autoComplete="off" required maxLength={15} pattern="\d{1,3}(\.?\d{3}){0,2}([.,]\d{1,2})?" defaultValue={(Number(product.price_cents) / 100).toFixed(2).replace(".", ",")} /></label>
+              <PendingSubmit className="button-primary">Salvar preço</PendingSubmit>
+            </form>
+          </details>}
         </div>
         <div className="pk-actions">
           {product.active && canMove && <Link className="button-secondary" href={`/loja/solicitacoes/nova?produto=${product.id}&valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&parcelas=${product.installment_count}&frequencia=${product.payment_frequency}`}><FilePlus2 size={15} aria-hidden /> Iniciar solicitação</Link>}
@@ -189,22 +196,15 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
             {canEdit && <><ConfirmAction action={toggleProduct} hidden={{ id: product.id, active: product.active ? "false" : "true" }} label={product.active ? "Desativar produto" : "Reativar produto"} warning="O histórico de propostas e movimentações será preservado. A disponibilidade do produto para novas vendas será alterada." confirmLabel="Confirmo a alteração da disponibilidade" />
             <ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"duplicate"}} label="Duplicar produto" warning="Cria uma cópia inativa, sem saldo, movimentos, fotos, SKU ou código de barras. Confira antes de reativar." confirmLabel="Criar cópia do produto"/>
             <ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"delete"}} label="Excluir produto nunca utilizado" warning="Somente produto sem propostas ou movimentos e com saldo zero pode ser excluído. Produtos utilizados devem ser desativados." confirmLabel="Excluir definitivamente este produto"/></>}
-            {canEdit && <details className="pk-price-edit"><summary className="disclosure-button">Alterar preço</summary>
-              <form action={updateProductPrice} className="pk-price-form">
-                <input type="hidden" name="id" value={product.id} /><input type="hidden" name="back" value={link({ pagina: page > 1 ? String(page) : "" })} />
-                <label htmlFor={`price-${product.id}`}>Novo preço à vista (R$)<input id={`price-${product.id}`} name="price" inputMode="decimal" autoComplete="off" required maxLength={15} pattern="\d{1,3}(\.?\d{3}){0,2}([.,]\d{1,2})?" defaultValue={(Number(product.price_cents) / 100).toFixed(2).replace(".", ",")} /></label>
-                <PendingSubmit className="button-primary">Salvar preço</PendingSubmit>
-              </form>
-            </details>}
-            {quick && <form action={adjustStock} className="pk-stepper" aria-label={`Estoque de ${product.name}`}>
-              <input type="hidden" name="item" value={product.id} /><input type="hidden" name="back" value="lista" />
-              {/* Require an explicit stock direction, including when Enter is pressed in the quantity input. */}
-              <button type="submit" hidden disabled />
-              <PendingSubmit name="reason" value="ajuste_menos" aria-label={`Tirar a quantidade do estoque de ${product.name} (hoje ${product.stock})`} title="Tirar do estoque" disabled={product.stock <= 0} pendingLabel="…"><Minus size={16} aria-hidden /></PendingSubmit>
-              <input className="pk-qty" name="quantity" type="number" inputMode="numeric" min={1} max={100000} step={1} defaultValue={1} required aria-label={`Quantidade a mover no estoque de ${product.name}`} />
-              <PendingSubmit name="reason" value="entrada" aria-label={`Somar a quantidade ao estoque de ${product.name} (hoje ${product.stock})`} title="Somar ao estoque" pendingLabel="…"><Plus size={16} aria-hidden /></PendingSubmit>
-            </form>}
           </ActionMenu>}
+          {quick && <form action={adjustStock} className="pk-stepper" aria-label={`Estoque de ${product.name}`}>
+            <input type="hidden" name="item" value={product.id} /><input type="hidden" name="back" value="lista" />
+            {/* Require an explicit stock direction, including when Enter is pressed in the quantity input. */}
+            <button type="submit" hidden disabled />
+            <PendingSubmit name="reason" value="ajuste_menos" aria-label={`Tirar a quantidade do estoque de ${product.name} (hoje ${product.stock})`} title="Tirar do estoque" disabled={product.stock <= 0} pendingLabel="…"><Minus size={16} aria-hidden /></PendingSubmit>
+            <input className="pk-qty" name="quantity" type="number" inputMode="numeric" min={1} max={100000} step={1} defaultValue={1} required aria-label={`Quantidade a mover no estoque de ${product.name}`} />
+            <PendingSubmit name="reason" value="entrada" aria-label={`Somar a quantidade ao estoque de ${product.name} (hoje ${product.stock})`} title="Somar ao estoque" pendingLabel="…"><Plus size={16} aria-hidden /></PendingSubmit>
+          </form>}
         </div>
       </li>;
     })}</ul>

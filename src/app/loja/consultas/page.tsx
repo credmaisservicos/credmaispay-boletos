@@ -75,15 +75,15 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
         </form>
       </details>}
     </section>
-    <section className="ob-card task-workspace" id="consultar" aria-labelledby="nova-consulta">
+    <section className={`ob-card ob-dark ${styles.consult}`} id="consultar" aria-labelledby="nova-consulta">
       <div className="ob-head"><div><h2 id="nova-consulta">Nova consulta</h2><p>Informe o documento, escolha os itens e confirme a autorização ou finalidade legítima antes de enviar.</p></div></div>
       {params.erro && params.erro !== "alerta" && <p className="form-error" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</p>}
       {pendingSubmissionError && <ErrorNote retry>Não foi possível conferir se há uma consulta sem protocolo confirmado.</ErrorNote>}
-      {pendingSubmission && <p className="form-error" role="alert">Uma consulta aguarda confirmação do birô. Confira o andamento no histórico para evitar cobrança duplicada. <Link className="table-link action-control" href="/loja/consultas/historico#consultas">Abrir histórico</Link> <Link className="table-link action-control" href="/loja/suporte#novo">Falar com a CredMaisPay</Link></p>}
+      {pendingSubmission && <p className="form-error" role="alert">Uma consulta aguarda confirmação do birô. Confira o andamento no histórico para evitar cobrança duplicada. <Link className="table-link action-control" href="/loja/consultas/historico#consultas">Abrir histórico</Link> <Link className="table-link action-control" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></p>}
       {catalog.loadError ? <ErrorNote retry>Não foi possível carregar os itens e preços da consulta.</ErrorNote>
         : !catalog.configured && !catalog.preview ? <p className="form-error" role="alert">Nova consulta indisponível. Você ainda pode abrir o histórico.</p>
         : !catalog.storeEnabled ? <p className="form-error" role="alert">{BUREAU_ERRORS.consulta_desligada}</p>
-        : catalog.items.length === 0 ? <p className="empty-state">Nenhum item disponível. <Link className="table-link action-control" href="/loja/suporte#novo">Falar com a CredMaisPay</Link></p>
+        : catalog.items.length === 0 ? <p className="empty-state">Nenhum item disponível. <Link className="table-link action-control" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></p>
         : !balanceError && !consultationSubmissionBlocked && <>
           <BureauConsultForm key={initialDocument ? params.ref : undefined} items={catalog.items} balanceCents={balanceCents} requestNonce={randomUUID()} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />
           <p className="ob-quiet">Os preços incluem a taxa da CredMaisPay{catalog.updatedAt ? ` e foram atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Itens que o birô não retornar serão estornados no saldo.</p>

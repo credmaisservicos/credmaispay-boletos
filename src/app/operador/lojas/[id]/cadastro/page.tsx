@@ -17,7 +17,7 @@ export default async function EditStoreRegistrationPage({ params, searchParams }
   const row = store as unknown as StoreRegistrationRow;
   const missing = registrationMissing(row);
   return <div className="page-content ob-page nv-page">
-    <header className="ob-hello task-workspace">
+    <header className="ob-hello">
       <div><p>Lojas · {store.slug}</p><h1>Cadastro de {store.name}</h1></div>
       <div className="ob-acts"><Link href={operatorStoreHref(id, { voltar })} className="ob-btn"><ArrowLeft size={14} aria-hidden="true" /> Voltar à loja</Link></div>
     </header>

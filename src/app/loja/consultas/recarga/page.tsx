@@ -86,7 +86,7 @@ export default async function StoreBureauTopupPage({ searchParams }: { searchPar
     {params.pix && !active.error && <p className="info-banner" role="status">Pix gerado. {activeRows.length ? "Abra o código em Pix disponíveis para pagar." : "Confira a situação no histórico de recargas."}</p>}
     {params.erro && !invalidAmount && <div className="form-error" role="alert">{ERRORS[params.erro] ?? ERRORS.failed}</div>}
     {balanceError && <ErrorNote retry>Não foi possível consultar o saldo. A geração de uma nova recarga fica indisponível até os dados carregarem.</ErrorNote>}
-    {!bankReady && <div className="info-banner">{preview ? "Demonstração: recargas e pagamentos estão desativados." : "A geração de Pix está indisponível no momento. Para recarregar, fale com a CredMaisPay."} <Link className="button-secondary" href="/loja/suporte#novo">Falar com a CredMaisPay</Link></div>}
+    {!bankReady && <div className="info-banner">{preview ? "Demonstração: recargas e pagamentos estão desativados." : "A geração de Pix está indisponível no momento. Para recarregar, fale com a CredMaisPay."} <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></div>}
     <div className={`lv-split ${styles.topupMain}`}>
       {showPixFirst ? <>{pixPanel}{createPanel}</> : <>{createPanel}{pixPanel}</>}
     </div>

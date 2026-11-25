@@ -19,9 +19,14 @@ values(current_setting('qa.payments.store')::uuid, current_setting('qa.payments.
 reset role;
 
 set local role anon;
-do $$ begin
+do $$ declare v_view jsonb; begin
+  v_view := public.pay_link_view(current_setting('qa.paylink.token'));
   if public.pay_link_bundle(current_setting('qa.paylink.token'), array[1,2]) is null then
     raise exception 'fixture does not offer an eligible bundle before the pause';
+  end if;
+  if v_view #>> '{installments,0,bundle_eligible}' is distinct from 'true'
+    or v_view #>> '{installments,1,bundle_eligible}' is distinct from 'true' then
+    raise exception 'public view did not mark the two payable installments eligible for a bundle';
   end if;
   if public.pay_link_view(repeat('B', 43)) is not null then raise exception 'unknown token returned a payment view'; end if;
 end $$;
@@ -31,6 +36,8 @@ reset role;
 set local role service_role;
 update public.installments set boleto_url = 'https://example.invalid/regular-pay-link-qa', digitable_line = '11111111111111111111'
 where id = current_setting('qa.payments.installment')::uuid;
+update public.installments set provider_charge_id = 'asaas:production:pay_public_link_qa', pix_copy_paste = 'public-link-test-pix', pix_expires_at = now() + interval '1 day'
+where sale_id = current_setting('qa.payments.sale')::uuid and installment_number = 2;
 update public.agreement_installments set boleto_url = 'https://example.invalid/agreement-pay-link-qa', digitable_line = '22222222222222222222'
 where id = current_setting('qa.payments.agreement_item')::uuid;
 reset role;
@@ -66,7 +73,9 @@ do $$ declare v_view jsonb; begin
   end if;
   if jsonb_array_length(v_view->'installments') <> 2 or jsonb_array_length(v_view->'agreement_installments') <> 1
     or v_view #>> '{installments,0,boleto_url}' is not null or v_view #>> '{installments,0,digitable_line}' is not null
-    or v_view #>> '{agreement_installments,0,boleto_url}' is not null or v_view #>> '{agreement_installments,0,digitable_line}' is not null then
+    or v_view #>> '{agreement_installments,0,boleto_url}' is not null or v_view #>> '{agreement_installments,0,digitable_line}' is not null
+    or v_view #>> '{installments,0,bundle_eligible}' is distinct from 'false'
+    or v_view #>> '{installments,1,bundle_eligible}' is distinct from 'false' then
     raise exception 'public view retained an instruction during charge update';
   end if;
 end $$;
@@ -102,9 +111,16 @@ do $$ declare v_view jsonb; begin
   v_view := public.pay_link_view(current_setting('qa.paylink.token'));
   if v_view->>'payment_paused' is distinct from 'false'
     or v_view #>> '{installments,0,boleto_url}' is distinct from 'https://example.invalid/regular-pay-link-qa'
+    or v_view #>> '{installments,0,has_boleto_charge}' is distinct from 'true'
     or v_view #>> '{agreement_installments,0,digitable_line}' is distinct from '22222222222222222222' then
     raise exception 'the same valid link did not resume after charge update';
   end if;
+  if v_view #>> '{installments,0,bundle_eligible}' is distinct from 'false'
+    or v_view #>> '{installments,1,bundle_eligible}' is distinct from 'false'
+    or public.pay_link_bundle(current_setting('qa.paylink.token'), array[1,2]) is not null then
+    raise exception 'a boleto or active individual Pix was accepted for a public bundle';
+  end if;
+  if v_view::text like '%public-link-test-pix%' then raise exception 'the public view returned an individual Pix code'; end if;
 end $$;
 reset role;
 

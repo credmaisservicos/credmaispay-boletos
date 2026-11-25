@@ -55,13 +55,12 @@ export default async function OperatorAccountPage() {
             <div className="data-item"><small>E-mail</small><strong>{email}</strong></div>
             <div className="data-item"><small>Perfil</small><strong>{OPERATOR_ROLE_LABELS[membership.operator_role ?? "admin"] ?? "Operador"}</strong></div>
           </div>
-          <details><summary>Trocar e-mail de acesso</summary><AccessEmailForm /></details>
+          <AccessEmailForm />
         </section>
-        <details className="detail-card">
-          <summary><KeyRound size={15} aria-hidden="true" /> Trocar senha</summary>
-          <p className="form-microcopy">Use pelo menos 12 caracteres.</p>
+        <section className="detail-card">
+          <div className="form-panel-heading"><span className="form-step"><KeyRound size={15} aria-hidden="true" /></span><div><h2>Trocar senha</h2><p>Use pelo menos 12 caracteres.</p></div></div>
           <SetPasswordForm email={user.email ?? ""} />
-        </details>
+        </section>
       </div>
     </div>
   </div>;

@@ -8,6 +8,8 @@
 
 /* Funnel and summary strips: one highlighted card (4px bar) followed by plain cards. */
 .lv-funnel { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lv-request-funnel { grid-template-columns: minmax(240px, 1.4fr) repeat(3, minmax(0, 1fr)); }
+.lv-request-funnel .lv-side-links .ob-chip { max-width: 100%; white-space: normal; }
 .lv-funnel > * { min-width: 0; }
 .lv-funnel .lv-num { font-size: clamp(30px, 3vw, 40px); font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .lv-funnel .lv-num.is-bad { color: var(--bad); }
@@ -97,9 +99,17 @@ html:root body .store-shell .page-content .lv-cards > .detail-card.detail-card {
 
 @media (max-width: 1100px) {
   .lv-funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lv-request-funnel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lv-request-funnel > :first-child { grid-column: 1 / -1; }
   .lv-split, .lv-duo { grid-template-columns: minmax(0, 1fr); }
   .lv-sticky { position: static; }
 }
+@media (max-width: 540px) {
+  .lv-request-funnel > a.ob-card { min-height: 96px; padding: 12px; }
+  .lv-request-funnel > a.ob-card h2 { font-size: clamp(12px, 3.4vw, 15px); }
+  .lv-request-funnel > a.ob-card .lv-num { font-size: 26px; }
+}
+.lv-page :is(#confirmar-venda, #contrato, #pagamento-entrada, #carne, #entrega) { scroll-margin-top: 88px; }
 @media (max-width: 640px) {
   .lv-empty { grid-template-columns: minmax(0, 1fr); }
   .lv-empty .ob-acts > * { flex: 1 1 auto; justify-content: center; }

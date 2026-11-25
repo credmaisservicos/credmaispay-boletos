@@ -9,7 +9,7 @@ import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finan
 import { PendingSubmit } from "@/components/pending-submit";
 import { MonthBars } from "@/components/month-bars";
 import { ModalAction } from "@/components/modal-action";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { ADVANCE_PAGE, OPERATOR_PAYOUT_FILTERS, loadAdvanceQueue, loadOperatorPayoutPage, readOperatorPayoutFilters, type OperatorPayoutRow } from "@/lib/operator/payouts";
@@ -33,9 +33,9 @@ const EMPTY: Record<string, string> = {
 const monthLabel = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${day.slice(0, 10)}T12:00:00Z`)).replace(".", "");
 const sourceLabel = (payout: { source: string; installment_number?: number | null }) => payout.source === "advance" ? "Antecipação da venda" : payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${payout.installment_number ?? ""}`;
 const BOARD = [
-  { status: "failed", filter: OPERATOR_PAYOUT_FILTERS[0], title: "Falhas para revisar", hint: "Confira o extrato e corrija a causa antes de voltar à fila." },
-  { status: "processing", filter: OPERATOR_PAYOUT_FILTERS[2], title: "Aguardando confirmação do Asaas", hint: "A confirmação do Asaas determina a conclusão." },
-  { status: "pending", filter: OPERATOR_PAYOUT_FILTERS[1], title: "Preparadas para envio", hint: "Aprovadas e aguardando a próxima rodada de envio." },
+  { status: "failed", filter: OPERATOR_PAYOUT_FILTERS[0], title: "Com falha", hint: "Revise a conta e reenvie" },
+  { status: "pending", filter: OPERATOR_PAYOUT_FILTERS[1], title: "Na fila de envio", hint: "O Pix sai na próxima rodada" },
+  { status: "processing", filter: OPERATOR_PAYOUT_FILTERS[2], title: "Enviando pelo banco", hint: "Esperando a confirmação" },
 ] as const;
 
 function RetryPayout({ payout }: { payout: OperatorPayoutRow }) {
@@ -97,7 +97,9 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const lateAdvance = oldestAdvance !== null && now - Date.parse(oldestAdvance) > 20 * 3_600_000;
 
   return <div className="page-content ob-page rp-page">
-    <FinanceHeading title="Antecipações às lojas" description="Aprove o valor líquido por loja e acompanhe a confirmação do Pix." backHref="/operador/financeiro" />
+    <FinanceHeading title="Antecipações às lojas" description="Aprove o valor líquido por loja e acompanhe a confirmação do Pix." backHref="/operador/financeiro">
+      <Link className="ob-btn" href="#historico">Ver histórico de envios</Link>
+    </FinanceHeading>
     {params.reenviados && <div className="info-banner" role="status">{params.reenviados} envio(s) voltaram para a fila.</div>}
     {params.erro === "lote" && <div className="form-error" role="alert">Não foi possível reenviar em lote. Seu papel precisa ser financeiro ou administrador.</div>}
     {params.reenviado && <div className="info-banner">Conferência solicitada. Acompanhe a atualização na fila de envio.</div>}
@@ -107,15 +109,11 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. {dailyBatch ? "O Pix sai no envio diário agrupado." : "O Pix sai na próxima rodada de envio, em poucos minutos."}</div>}
     {params.erro === "antecipacao" && <div className="form-error" role="alert">Não foi possível aprovar. A antecipação pode já ter sido aprovada ou cancelada; atualize a página.</div>}
 
-    <FinanceSummary label="Antecipações de todas as lojas" metrics={[
-      { label: "A aprovar", value: advanceError ? "Indisponível" : formatCents(awaitingCents), detail: advanceError ? undefined : `${advanceCount} antecipação(ões)`, href: "#a-aprovar" },
-      ...columns.map((column) => ({ label: column.title, value: summaryError ? "Indisponível" : amount(column.status), detail: summaryError ? undefined : `${count(column.status)} envio(s)`, href: `#envio-${column.status}` })),
-    ]} />
-    <nav className="ob-chips" aria-label="Consultas de antecipações"><a className="ob-chip" href="#historico">Consultar histórico e exportar</a><Link className="ob-chip" href="/operador/conciliacao">Conferir divergências</Link></nav>
     <section aria-labelledby="board-title" className="rp-board">
-      <h2 id="board-title" className="screen-reader-only">Fila de aprovação e envio</h2>
-      <section className="ob-card rp-col rp-approvals" id="a-aprovar" aria-labelledby="rp-approval-title">
-        <div className="ob-head"><div><h3 id="rp-approval-title">Aprovar antecipações</h3><p>Contrato aceito e entrada paga ou dispensada. Mais antigas primeiro.</p></div>{oldestAdvance && !advanceError && <span className={`status-pill${lateAdvance ? " status-review" : ""}`}>Mais antiga há {stuckHours(oldestAdvance)} h</span>}</div>
+      <h2 id="board-title" className="rp-board-title">Fila de antecipações</h2>
+      <section className="rp-col" id="a-aprovar" aria-labelledby="rp-approval-title">
+        <header><h3 id="rp-approval-title">A aprovar</h3><span>{advanceError ? "—" : `${advanceCount} · ${formatCents(awaitingCents)}`}</span></header>
+        <p className="rp-hint">Contrato aceito e entrada paga ou dispensada. Mais antigas primeiro.</p>
         {advanceError && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
         {!advanceError && advanceCount === 0 && <p className="ob-ghost">Nenhuma antecipação esperando aprovação. Quando uma venda for concluída, ela aparece aqui.</p>}
         <ul className="rp-cards">{advanceCards.map((row) => { const application = row.application_id; const gross = Number(row.gross_cents) || 1; return <li key={row.id} className={`rp-card${now - Date.parse(row.created_at) > 20 * 3_600_000 ? " is-late" : ""}`}>
@@ -137,10 +135,16 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         </li>; })}</ul>
         <ListPagination page={advancePage} count={advanceCount} pageSize={ADVANCE_PAGE} href={(n) => `${hrefFor({ aprovar: n > 1 ? String(n) : "" })}#a-aprovar`} label="Páginas das antecipações a aprovar" />
       </section>
-      <div className="rp-monitor">{columns.map((column) => <section key={column.status} id={`envio-${column.status}`} aria-labelledby={`rp-title-${column.status}`} className={`ob-card rp-col${column.status === "failed" && count("failed") ? " is-hot" : ""}`}>
+      {columns.map((column) => <section key={column.status} id={`envio-${column.status}`} aria-labelledby={`rp-title-${column.status}`} className={`rp-col${column.status === "failed" && count("failed") ? " is-hot" : ""}`}>
         <header><h3 id={`rp-title-${column.status}`}>{column.title}</h3><span>{summaryError ? "—" : `${count(column.status)} · ${amount(column.status)}`}</span></header>
-        <p className="rp-hint">{column.hint}</p>
-        {column.status === "failed" && canFinance && !column.error && count("failed") > 0 && <ModalAction label="Voltar falhas à fila em lote" title="Voltar falhas à fila em lote" triggerClassName="ob-btn"><form action={retryFailedPayouts} className="decision-form"><p>Recoloca até {Math.min(count("failed"), 200)} falhas na fila para nova tentativa, começando pelas mais antigas de todas as lojas. O filtro do histórico não limita o lote.</p><label className="cancel-confirm"><input type="checkbox" required /> Conferi no Asaas as falhas que serão recolocadas na fila</label><PendingSubmit className="button-primary" pendingLabel="Atualizando a fila…">Colocar na fila</PendingSubmit></form></ModalAction>}
+        {count(column.status) > 0 && <p className="rp-hint">{column.hint}</p>}
+        {column.status === "failed" && canFinance && !column.error && count("failed") > 0 && <ModalAction label="Reenviar falhas em lote" title="Reenviar antecipações com falha" triggerClassName="ob-btn">
+          <form action={retryFailedPayouts} className="decision-form">
+            <p>Recoloca até {Math.min(count("failed"), 200)} falhas na fila para nova tentativa, começando pelas mais antigas de todas as lojas. O filtro do histórico não limita o lote.</p>
+            <label className="cancel-confirm"><input type="checkbox" required /> Conferi no Asaas as falhas que serão recolocadas na fila</label>
+            <PendingSubmit className="button-primary" pendingLabel="Atualizando a fila…">Confirmar reenvio em lote</PendingSubmit>
+          </form>
+        </ModalAction>}
         {column.error && <ErrorNote retry>Não foi possível carregar os envios desta etapa.</ErrorNote>}
         {!column.error && !summaryError && count(column.status) === 0 && <p className="ob-ghost">{EMPTY[column.status]}</p>}
         <ul className="rp-cards">{column.rows.map((row) => {
@@ -157,22 +161,28 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           </li>;
         })}</ul>
         {count(column.status) > column.rows.length && <Link className="ob-ghost" href={`/operador/repasses?filtro=${column.filter.key}#historico`}>Ver todas as {count(column.status)} no histórico</Link>}
-      </section>)}</div>
+      </section>)}
     </section>
 
     <section className="ob-card" id="historico">
-      <div className="ob-head"><div><h2>Histórico de envios às lojas</h2><p>{filter.label} · período pela criação{!error && ` · página ${page} de ${pages}`}</p></div><span className="ob-chip is-on">{error ? "—" : total}</span></div>
-      {!error && <div className="ob-acts"><a className="ob-btn" href={`/operador/repasses/exportar?${search({})}`}><Download size={14} aria-hidden="true" /> Exportar este recorte</a></div>}
-      <FilterChips active={filter.key} items={OPERATOR_PAYOUT_FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor({ filtro: item.key, pagina: "" }), count: !summaryError && item.statuses ? item.statuses.reduce((sum, status) => sum + count(status), 0) : undefined }))} />
-      <form method="get" className="rp-filters" role="search">
-        <input type="hidden" name="filtro" value={filter.key} />
-        <label>Protocolo ou cliente<input id="payout-q" name="q" defaultValue={filters.q} placeholder="Protocolo ou nome do cliente" minLength={3} maxLength={40} /></label>
-        <label>Loja<select id="payout-store" name="loja" defaultValue={filters.store}><option value="">Todas as lojas</option>{(storeOptions ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-        <label>Gerado de<input id="payout-from" type="date" name="de" defaultValue={filters.from} /></label>
-        <label>Gerado até<input id="payout-to" type="date" name="ate" defaultValue={filters.to} /></label>
-        <button className="ob-btn is-dark" type="submit">Filtrar</button>
-        {filtered && <Link className="ob-btn" href={`/operador/repasses?filtro=${filter.key}`}>Limpar</Link>}
+      <div className="ob-head"><div><h2>Histórico de envios</h2>{!error && <p>{total} {total === 1 ? "envio" : "envios"}{pages > 1 && " · página " + page + " de " + pages}</p>}</div>
+        {!error && <a className="ob-btn" href={"/operador/repasses/exportar?" + search({})}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}
+      </div>
+      <form className="ob-list-tools" action="/operador/repasses#historico" role="search" key={search({}).toString()}>
+        <label className="ob-list-field ob-list-search" htmlFor="payout-q">Buscar envio
+          <input id="payout-q" type="search" name="q" defaultValue={filters.q} placeholder="Protocolo ou nome do cliente" minLength={3} maxLength={40} />
+        </label>
+        <label className="ob-list-field" htmlFor="payout-status">Situação
+          <select id="payout-status" name="filtro" defaultValue={filter.key}>{OPERATOR_PAYOUT_FILTERS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+        </label>
+        <label className="ob-list-field" htmlFor="payout-store">Loja
+          <select id="payout-store" name="loja" defaultValue={filters.store}><option value="">Todas as lojas</option>{(storeOptions ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
+        </label>
+        <label className="ob-list-field" htmlFor="payout-from">Gerado de<input id="payout-from" type="date" name="de" defaultValue={filters.from} /></label>
+        <label className="ob-list-field" htmlFor="payout-to">Gerado até<input id="payout-to" type="date" name="ate" defaultValue={filters.to} /></label>
+        <button className="ob-btn is-dark" type="submit">Aplicar</button>
       </form>
+      {filtered && <div className="ob-list-meta"><Link href={hrefFor({ loja: "", de: "", ate: "", q: "" }) + "#historico"}>Limpar busca, loja e datas</Link></div>}
       {error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
       {!error && payouts.length === 0 && <p className="ob-ghost">{filtered ? "Nenhuma antecipação com estes filtros." : EMPTY[filter.status ?? ""] ?? "Nenhuma antecipação ainda. Ela surge quando o contrato é aceito e a entrada é paga (ou não há entrada)."}</p>}
       {payouts.length > 0 && <div className="rp-scroll"><table className="rp-table">
@@ -195,13 +205,28 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           </tr>;
         })}</tbody>
       </table></div>}
-      {!error && <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => hrefFor({ pagina: String(n) })} label="Páginas" />}
+      {!error && <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => hrefFor({ pagina: String(n) }) + "#historico"} label="Páginas" />}
     </section>
-    <details className="ob-card rp-overview">
-      <summary>Resumo mensal das antecipações</summary>
-      {monthlyError ? <ErrorNote retry>Não foi possível carregar as antecipações por mês.</ErrorNote> : <MonthBars title="Antecipado por mês" caption="Antecipações enviadas nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} />}
+    <details className="ob-card ob-fold">
+      <summary>Indicadores de antecipação</summary>
+      <div className="ob-fold-content">
+        <dl className="rp-facts">
+          <div><dt>Vendas na fila de aprovação</dt><dd>{advanceError ? "—" : formatCents(advanceQueue.gross_cents)}</dd></div>
+          <div><dt>Comissão CredMaisPay</dt><dd>{advanceError ? "—" : formatCents(advanceQueue.commission_cents)}</dd></div>
+          <div className={lateAdvance ? "is-hot" : undefined}><dt>Espera mais longa</dt><dd>{oldestAdvance && !advanceError ? stuckHours(oldestAdvance) + " h" : "—"}</dd></div>
+          <div><dt>Envios concluídos</dt><dd>{summaryError ? "—" : count("completed") + " · " + amount("completed")}</dd></div>
+        </dl>
+        {monthlyError ? <ErrorNote retry>Não foi possível carregar as antecipações por mês.</ErrorNote> : <MonthBars title="Antecipado por mês" caption="Antecipações enviadas nos últimos 12 meses" points={((monthly ?? []) as { month: string; completed_cents: number }[]).map((row) => ({ key: row.month, label: monthLabel(row.month), value: Number(row.completed_cents), display: formatCents(Number(row.completed_cents)) }))} />}
+      </div>
     </details>
-    <p className="ob-quiet">Se o banco ainda não confirmou a transferência, confira o extrato antes de reconsultar. Exceções ficam na <Link className="table-link" href="/operador/conciliacao">Conciliação</Link>.</p>
+    <p className="ob-quiet">Confira o extrato antes de reconsultar um envio em processamento. Exceções de dinheiro ficam na <Link className="table-link" href="/operador/conciliacao">Conciliação</Link>.</p>
+    <details className="ob-card ob-fold">
+      <summary>Resumo das antecipações</summary>
+      <FinanceSummary label="Antecipações de todas as lojas" metrics={[
+        { label: "A aprovar", value: advanceError ? "Indisponível" : formatCents(awaitingCents), detail: advanceError ? undefined : `${advanceCount} antecipação(ões)`, href: "#a-aprovar" },
+        ...columns.map((column) => ({ label: column.title, value: summaryError ? "Indisponível" : amount(column.status), detail: summaryError ? undefined : `${count(column.status)} envio(s)`, href: `#envio-${column.status}` })),
+      ]} />
+    </details>
     <FinanceTools title="Ferramentas relacionadas" items={[
       { label: "Conciliação", description: "Investigue transferências, pagamentos e registros divergentes.", href: "/operador/conciliacao" },
       { label: "Auditoria de antecipações", description: "Veja aprovações, falhas e solicitações de reenvio registradas.", href: "/operador/auditoria?grupo=dinheiro&foco=antecipacoes" },

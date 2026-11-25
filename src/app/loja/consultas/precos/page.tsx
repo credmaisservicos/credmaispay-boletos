@@ -42,7 +42,7 @@ export default async function StoreBureauPricesPage({ searchParams }: { searchPa
       </form>
       {!catalog.loadError && <p className="store-result-summary" role="status">{items.length} de {catalog.items.length} itens do catálogo.</p>}
     </section>
-    {!catalog.loadError && items.length === 0 && <section className="detail-card"><h2>{catalog.items.length ? "Nenhum item neste filtro" : "Catálogo vazio"}</h2><p>{catalog.items.length ? "Ajuste a busca ou limpe os filtros acima." : "Fale com a CredMaisPay para conferir a disponibilidade do catálogo."}</p>{!catalog.items.length && <Link className="button-secondary" href="/loja/suporte#novo">Pedir ajuda</Link>}</section>}
+    {!catalog.loadError && items.length === 0 && <section className="detail-card"><h2>{catalog.items.length ? "Nenhum item neste filtro" : "Catálogo vazio"}</h2><p>{catalog.items.length ? "Ajuste a busca ou limpe os filtros acima." : "Fale com a CredMaisPay para conferir a disponibilidade do catálogo."}</p>{!catalog.items.length && <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Pedir ajuda</Link>}</section>}
     {BUREAU_GROUPS.map(name => {
       const groupItems = items.filter(item => bureauGroup(item.code) === name);
       if (!groupItems.length) return null;

@@ -29,7 +29,7 @@ test("store request search has one unique and associated label id", () => {
   const page = read("src/app/loja/solicitacoes/page.tsx");
   const occurrences = `${shell}\n${page}`.match(/id="store-search"/g) ?? [];
   assert.equal(occurrences.length, 1, "the shared topbar ID must occur only once");
-  expectMatch(page, /htmlFor="application-search"[^\n]*id="application-search"/, "associate the request search label with its unique field");
+  expectMatch(page, /htmlFor="application-search">[^<]*<input id="application-search"/, "associate the request search label with its unique field");
 });
 
 test("accepted contract completes digital carnet delivery and clears the QR prompt", () => {

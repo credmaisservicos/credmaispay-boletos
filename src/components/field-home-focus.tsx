@@ -6,7 +6,7 @@ import { goalProgress } from "@/lib/field-goal-results.mjs";
 
 const day = (value: string) => value.split("-").reverse().join("/");
 
-/** Street home: the month goal as the main figure, the next visits and the alerts (one query, same rules as Agenda and Metas). */
+/** Street home: scheduled returns before monthly goals (one query, same rules as Agenda and Metas). */
 async function FieldHomeData() {
   const { panel } = await loadFieldModules(undefined, {}, true);
   if (!panel) return <section className="ob-card"><p className="rua-empty" role="alert">Não foi possível carregar a meta e as visitas. Tente de novo em instantes.</p></section>;
@@ -24,44 +24,45 @@ async function FieldHomeData() {
   const next = panel.opportunities.filter((item) => item.return_on).sort((a, b) => a.return_on!.localeCompare(b.return_on!)).slice(0, 4);
   return <>
     <section className="ob-card" aria-labelledby="rua-next-title">
-      <div className="ob-head"><h2 id="rua-next-title">Próximas visitas</h2><Link className="rua-link" href="/rua/agenda">Ver agenda</Link></div>
-      {next.length === 0 ? <div className="rua-empty"><strong>Nenhuma visita com data marcada</strong>Cadastre um contato com a data de retorno e ele aparece aqui.<Link href="/rua/oportunidades" className="ob-btn is-dark">Cadastrar contato</Link></div>
+      <div className="ob-head"><h2 id="rua-next-title">Retornos agendados</h2><Link className="rua-link" href="/rua/agenda">Ver agenda</Link></div>
+      {next.length === 0 ? <div className="rua-empty"><strong>Nenhum retorno agendado</strong>Cadastre um contato com a data de retorno e ele aparece aqui.<Link href="/rua/oportunidades" className="ob-btn is-dark">Cadastrar contato</Link></div>
         : <div className="rua-list">{next.map((item) => {
           const late = item.return_on! < panel.today;
           return <div className="rua-visit" key={item.id}>
             <CalendarClock size={20} aria-hidden />
-            <div><strong>{item.full_name}</strong><small className={late ? "is-late" : undefined}>{late ? "Retorno vencido: " : item.return_on === panel.today ? "Hoje · " : ""}{day(item.return_on!)} · {item.interest}</small></div>
+            <div><Link className="rua-visit-name" href={`/rua/agenda?foco=${item.id}#${item.id}`} aria-label={"Abrir retorno de " + item.full_name}>{item.full_name}</Link><small className={late ? "is-late" : undefined}>{late ? "Retorno vencido: " : item.return_on === panel.today ? "Hoje · " : ""}{day(item.return_on!)} · {item.interest}</small></div>
             <a className="rua-icon-btn" href={`tel:${item.phone}`} aria-label={`Ligar para ${item.full_name}`}><Phone size={18} aria-hidden /></a>
           </div>;
         })}</div>}
-      <div className="ob-chips">
-        <Link className="ob-chip" href="/rua/agenda?retorno=overdue">{panel.alerts.overdue} vencido{panel.alerts.overdue === 1 ? "" : "s"}</Link>
-        <Link className="ob-chip" href="/rua/agenda?retorno=today">{panel.alerts.today} para hoje</Link>
-        <Link className="ob-chip" href="/rua/oportunidades?retorno=uncontacted">{panel.alerts.uncontacted} sem contato</Link>
-      </div>
+      {Boolean(panel.alerts.overdue || panel.alerts.today || panel.alerts.uncontacted) && <div className="ob-chips">
+        {panel.alerts.overdue > 0 && <Link className="ob-chip" href="/rua/agenda?retorno=overdue">{panel.alerts.overdue} vencido{panel.alerts.overdue === 1 ? "" : "s"}</Link>}
+        {panel.alerts.today > 0 && <Link className="ob-chip" href="/rua/agenda?retorno=today">{panel.alerts.today} para hoje</Link>}
+        {panel.alerts.uncontacted > 0 && <Link className="ob-chip" href="/rua/oportunidades?retorno=uncontacted">{panel.alerts.uncontacted} sem contato</Link>}
+      </div>}
     </section>
-
-    <section className="ob-card ob-dark rua-goal om-rise" aria-labelledby="rua-goal-title">
-      <h2 id="rua-goal-title">Meta de visitas de {month}{coordinator ? " · equipe" : ""}</h2>
-      <div className="rua-goal-main">
-        <div className="ob-ring" style={{ "--v": percent } as CSSProperties} role="img" aria-label={visits.percent === null ? "Sem meta de visitas definida" : `${visits.percent}% da meta de visitas`}><span>{visits.percent === null ? "—" : `${visits.percent}%`}<small>{visits.percent === null ? "sem meta" : "da meta"}</small></span></div>
-        <div>
-          <strong className="ob-big">{total.actualVisits} de {total.visits}</strong>
-          <small>{visits.percent === null ? "Nenhuma meta de visitas definida para este mês." : visits.remaining > 0 ? `Faltam ${visits.remaining} visita${visits.remaining === 1 ? "" : "s"} para a meta.` : "Meta de visitas batida."}</small>
+    <details className="ob-card ob-fold rua-goal">
+      <summary className="disclosure-button">Meta de visitas de {month}{coordinator ? " · equipe" : ""}</summary>
+      <div className="ob-fold-content">
+        <div className="rua-goal-main">
+          <div className="ob-ring" style={{ "--v": percent } as CSSProperties} role="img" aria-label={visits.percent === null ? "Sem meta de visitas definida" : `${visits.percent}% da meta de visitas`}><span>{visits.percent === null ? "—" : `${visits.percent}%`}<small>{visits.percent === null ? "sem meta" : "da meta"}</small></span></div>
+          <div>
+            <strong className="ob-big">{total.actualVisits}{visits.percent === null ? " visitas" : " de " + total.visits}</strong>
+            <small>{visits.percent === null ? "Nenhuma meta de visitas definida para este mês." : visits.remaining > 0 ? `Faltam ${visits.remaining} visita${visits.remaining === 1 ? "" : "s"} para a meta.` : "Meta de visitas batida."}</small>
+          </div>
         </div>
+        <div className="ob-bars">{meters.map((meter) => {
+          const progress = goalProgress(meter.actual, meter.target);
+          return <div className="rua-meter" key={meter.label}>
+            <div className="rua-meter-top"><span>{meter.label}</span><strong>{meter.actual} / {meter.target > 0 ? meter.target : "sem meta"}</strong></div>
+            <div className="ob-track" aria-hidden><i className="om-grow" style={{ width: `${Math.min(100, progress.percent ?? 0)}%` }} /></div>
+          </div>;
+        })}</div>
+        <Link href="/rua/metas" className="rua-link">Ver metas do mês</Link>
       </div>
-      <div className="ob-bars">{meters.map((meter) => {
-        const progress = goalProgress(meter.actual, meter.target);
-        return <div className="rua-meter" key={meter.label}>
-          <div className="rua-meter-top"><span>{meter.label}</span><strong>{meter.actual} / {meter.target > 0 ? meter.target : "sem meta"}</strong></div>
-          <div className="ob-track" aria-hidden><i className="om-grow" style={{ width: `${Math.min(100, progress.percent ?? 0)}%` }} /></div>
-        </div>;
-      })}</div>
-      {visits.percent === null && <Link href="/rua/metas" className="ob-btn">Ver metas do mês</Link>}
-    </section>
+    </details>
   </>;
 }
 
 export function FieldHomeFocus() {
-  return <Suspense fallback={<section className="ob-card om-shimmer rua-skeleton" aria-busy="true" aria-label="Carregando a meta do mês" />}><FieldHomeData /></Suspense>;
+  return <Suspense fallback={<section className="ob-card om-shimmer rua-skeleton" aria-busy="true" aria-label="Carregando os retornos agendados" />}><FieldHomeData /></Suspense>;
 }

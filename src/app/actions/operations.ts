@@ -6,11 +6,12 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 import { MESSAGE_KEYS } from "@/lib/messages/templates";
-import { supportFormValues, supportListQuery, type SupportFormState } from "@/lib/support-form-state";
+import { supportCategory, supportFormValues, supportId, supportListQuery, type SupportFormState } from "@/lib/support-form-state";
 import { storeListPage } from "@/lib/store/list-filters";
 import { listReturnQuery } from "@/lib/operator/list-return";
 
-const TICKET_CATEGORIES = ["documentos", "antecipacao", "acesso", "cobranca", "contrato", "outro"] as const;
+import { addSupportAttachment, MAX_OPENING_ATTACHMENT_BYTES } from "@/lib/support-attachments";
+import { inspectUpload } from "@/lib/attachment-file.mjs";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -70,18 +71,40 @@ export async function openSupportTicket(_previous: SupportFormState, formData: F
   if (subject.length < 3 || subject.length > 140 || !body || body.length > 4000 || application?.success === false || store?.success === false) {
     return { message: "Informe o assunto (3 a 140 caracteres), a mensagem (até 4000) e confira o vínculo à loja ou solicitação.", values };
   }
+  const payoutId = field(formData, "payout_id");
+  const feeId = field(formData, "fee_id");
+  const rawCategory = field(formData, "category");
+  const category = supportCategory(rawCategory);
+  if ((rawCategory && !category) || (payoutId && !supportId(payoutId)) || (feeId && !supportId(feeId)) || [applicationId, payoutId, feeId].filter(Boolean).length > 1) {
+    return { message: "Confira a categoria e o registro vinculado.", values };
+  }
+  const file = formData.get("file");
+  const attachment = file instanceof File && file.size > 0 ? file : null;
+  if (attachment) {
+    if (attachment.size > MAX_OPENING_ATTACHMENT_BYTES) return { message: "O anexo inicial deve ter até 5 MB. Arquivos maiores podem ser enviados pela conversa.", values };
+    if ("error" in await inspectUpload(attachment)) return { message: "Selecione um arquivo PDF, JPG ou PNG válido.", values };
+  }
   let ticketId: string;
   try {
-   const { data, error } = await context.client.rpc("open_support_ticket", {
+   const { data, error } = await context.client.rpc("open_support_case", {
     p_subject: subject, p_body: body,
     p_application_id: application?.data ?? null,
     p_store_id: area === "operador" ? store?.data ?? null : null,
+    p_category: category ?? "outro",
+    p_payout_id: payoutId || null,
+    p_fee_id: feeId || null,
   });
    if (error || typeof data !== "string") return { message: error?.code === "54000" ? "Há chamados demais em aberto para esta loja. Encerre os resolvidos antes de abrir outro." : "Não foi possível abrir o chamado. Seus campos foram mantidos.", values };
    ticketId = data;
   } catch (error) { unstable_rethrow(error); return { message: "Não conseguimos confirmar a abertura. Confira os chamados antes de tentar novamente. Seus campos foram mantidos.", values }; }
   revalidatePath(`/${area}/suporte`);
-  redirect(`/${area}/suporte/${ticketId}?aberto=1&retorno=${encodeURIComponent(supportListQuery(field(formData, "return_query"), area === "operador"))}`);
+  const query = new URLSearchParams({ aberto: "1", retorno: supportListQuery(field(formData, "return_query"), area === "operador") });
+  if (attachment) {
+    // The ticket already exists. If storage is unavailable, return to its conversation to retry the file only.
+    const result = await addSupportAttachment(context.client, ticketId, attachment).catch(() => "erro");
+    query.set("anexo", result === "not-found" ? "erro" : result);
+  }
+  redirect(`/${area}/suporte/${ticketId}?${query}`);
 }
 
 export async function replySupportTicket(_previous: SupportFormState, formData: FormData): Promise<SupportFormState> {
@@ -91,7 +114,7 @@ export async function replySupportTicket(_previous: SupportFormState, formData: 
   const body = field(formData, "body");
   if (!id.success || !body || body.length > 4000) return { message: "Confira o chamado e escreva uma mensagem com até 4000 caracteres.", values };
   try {
-   const { error } = await context.client.rpc("reply_support_ticket", { p_ticket_id: id.data, p_body: body });
+   const { error } = await context.client.rpc("reply_support_case", { p_ticket_id: id.data, p_body: body, p_request_reply: area === "operador" && field(formData, "solicitar_resposta") === "1" });
    if (error) return { message: "Não foi possível enviar a mensagem. O texto foi mantido.", values };
   } catch (error) { unstable_rethrow(error); return { message: "Não conseguimos confirmar o envio. Confira a conversa antes de tentar novamente. O texto foi mantido.", values }; }
   revalidatePath(`/${area}/suporte/${id.data}`);
@@ -101,14 +124,46 @@ export async function replySupportTicket(_previous: SupportFormState, formData: 
   redirect(`/${area}/suporte/${id.data}?${query}`);
 }
 
+/** Read receipts are scoped to the signed-in user and to the conversation actually displayed. */
+export async function markSupportRead(ticketId: string, through: string) {
+  const { context, area } = await requireTicketUser();
+  if (!supportId(ticketId) || !Number.isFinite(Date.parse(through))) return;
+  const { data } = await context.client.from("support_tickets").select("id").eq("id", ticketId).maybeSingle();
+  if (!data) return;
+  await context.client.from("user_notifications").update({ read_at: new Date().toISOString() })
+    .eq("user_id", context.user.id).eq("event_type", "support.message")
+    .eq("href", `/${area}/suporte/${ticketId}`).is("read_at", null).is("archived_at", null)
+    .lte("created_at", through);
+}
+
+export async function manageSupportCase(formData: FormData) {
+  const { context, area } = await requireTicketUser();
+  const id = supportId(field(formData, "ticket_id"));
+  if (!id) redirect("/" + area + "/suporte");
+  const operation = field(formData, "operation");
+  const query = new URLSearchParams({ retorno: supportListQuery(field(formData, "return_query"), area === "operador") });
+  const location = "/" + area + "/suporte/" + id;
+  const allowed = area === "operador" ? ["pausar_1h", "pausar_24h", "retomar", "escalonar"] : ["avaliar"];
+  if (!allowed.includes(operation)) redirect(location + "?erro=permissao&" + query);
+  const rating = operation === "avaliar" ? Number(field(formData, "rating")) : null;
+  const comment = operation === "avaliar" ? field(formData, "comment") : null;
+  if ((rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) || (comment && comment.length > 500)) {
+    redirect(location + "?erro=gestao&" + query);
+  }
+  const { error } = await context.client.rpc("manage_support_case", { p_id: id, p_operation: operation, p_rating: rating, p_comment: comment });
+  query.set(error ? "erro" : "gestao", error ? "gestao" : operation);
+  revalidatePath("/" + area + "/suporte");
+  redirect(location + "?" + query);
+}
+
 export async function closeSupportTicket(formData: FormData) {
   const { context, area } = await requireTicketUser();
   const id = z.uuid().safeParse(field(formData, "ticket_id"));
   if (!id.success) redirect(`/${area}/suporte`);
   const { error } = await context.client.rpc("close_support_ticket", { p_ticket_id: id.data });
-  if (error) redirect(`/${area}/suporte/${id.data}?erro=fechar`);
+  if (error) redirect(`/${area}/suporte/${id.data}?erro=fechar&retorno=${encodeURIComponent(supportListQuery(field(formData, "return_query"), area === "operador"))}`);
   revalidatePath(`/${area}/suporte`);
-  redirect(`/${area}/suporte/${id.data}?fechado=1`);
+  redirect(`/${area}/suporte/${id.data}?fechado=1&retorno=${encodeURIComponent(supportListQuery(field(formData, "return_query"), area === "operador"))}`);
 }
 
 export async function reopenSupportTicket(formData: FormData) {
@@ -116,21 +171,21 @@ export async function reopenSupportTicket(formData: FormData) {
   const id = z.uuid().safeParse(field(formData, "ticket_id"));
   if (!id.success) redirect(`/${area}/suporte`);
   const { error } = await context.client.rpc("reopen_support_ticket", { p_id: id.data });
-  if (error) redirect(`/${area}/suporte/${id.data}?erro=reabrir`);
+  if (error) redirect(`/${area}/suporte/${id.data}?erro=reabrir&retorno=${encodeURIComponent(supportListQuery(field(formData, "return_query"), area === "operador"))}`);
   revalidatePath(`/${area}/suporte`);
-  redirect(`/${area}/suporte/${id.data}?reaberto=1`);
+  redirect(`/${area}/suporte/${id.data}?reaberto=1&retorno=${encodeURIComponent(supportListQuery(field(formData, "return_query"), area === "operador"))}`);
 }
 
 /** Operator assigns, categorises and prioritises a ticket ("mine" assigns to the caller); the database re-checks everything. */
 export async function updateSupportTicket(formData: FormData) {
   const context = await requireOperatorAction(null);
   const id = z.uuid().safeParse(field(formData, "ticket_id"));
-  const category = z.enum(TICKET_CATEGORIES).safeParse(field(formData, "category"));
+  const category = supportCategory(field(formData, "category"));
   const priority = z.enum(["normal", "alta"]).safeParse(field(formData, "priority"));
   const assignee = formData.get("mine") ? { success: true as const, data: context.user.id } : field(formData, "assignee") ? z.uuid().safeParse(field(formData, "assignee")) : { success: true as const, data: null };
-  if (!id.success || !category.success || !priority.success || !assignee.success) redirect("/operador/suporte?erro=dados");
-  const { error } = await context.client.rpc("operator_update_support_ticket", { p_id: id.data, p_assignee: assignee.data, p_category: category.data, p_priority: priority.data });
-  if (error) redirect(`/operador/suporte/${id.data}?erro=classificar`);
+  if (!id.success || !category || !priority.success || !assignee.success) redirect("/operador/suporte?erro=dados");
+  const { error } = await context.client.rpc("operator_update_support_ticket", { p_id: id.data, p_assignee: assignee.data, p_category: category, p_priority: priority.data });
+  if (error) redirect(`/operador/suporte/${id.data}?erro=classificar&retorno=${encodeURIComponent(supportListQuery(field(formData, "return_query"), true))}`);
   revalidatePath("/operador/suporte");
   redirect(`/operador/suporte/${id.data}?${new URLSearchParams({ equipe: "1", retorno: supportListQuery(field(formData, "return_query"), true) })}`);
 }

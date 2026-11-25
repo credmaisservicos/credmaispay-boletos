@@ -33,7 +33,7 @@ export default async function NewFieldForm({ searchParams }: { searchParams: Pro
       <CheckCircle2 size={40} aria-hidden />
       <h1>Ficha enviada</h1>
       <p className="capp-muted">Protocolo {reference.slice(0, 8).toUpperCase()}</p>
-      <p className="capp-muted">Agora as fotos dos documentos: RG ou CNH, comprovante de endereço e comprovante de renda (holerite ou extratos dos últimos 3 meses).</p>
+      <p className="capp-muted">Separe o RG ou a CNH, o comprovante de endereço, os extratos bancários dos últimos 3 meses e um holerite ou outro comprovante de renda.</p>
       <p className="capp-muted">O link de fotos vale por 3 dias. Você pode reabrir esta confirmação neste navegador por 30 minutos.</p>
       <a className="capp-button" href={photos}><Camera size={18} /> Tirar fotos agora</a>
       <a className="capp-button is-secondary" href={`https://wa.me/?text=${encodeURIComponent(`Olá! Envie as fotos dos seus documentos por este link: ${photos}`)}`} target="_blank" rel="noreferrer"><MessageCircle size={18} /> Mandar o link das fotos ao cliente</a>

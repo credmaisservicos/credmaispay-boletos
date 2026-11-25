@@ -2,6 +2,9 @@
 .balance form { max-width: 380px; }
 .lowBalance { display: flex; align-items: baseline; gap: 6px; margin: 0; color: var(--bad); font-size: 14px; }
 .lowBalance svg { flex: none; align-self: center; }
+.consult :global(.bureau-steps) { margin: 0; }
+.consult :global(.bureau-summary) > label { min-height: 44px; }
+.consult :global(.bureau-item-option):focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .filters :global(.store-filter-grid) { align-items: end; }
 .historyForm { display: grid; gap: 12px; padding: 0 20px 16px; }

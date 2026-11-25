@@ -23,7 +23,7 @@ const row = (over) => ({ id: 'a1', protocol: 'P-1', status: 'submitted', store_i
 
 const queries = load('../src/lib/queries/applications.ts', { 'server-only': {}, '@/lib/queries/batch': {} });
 
-function route(role, rows, asked) {
+function route(role, rows, asked, result) {
   const client = { rpc: async (name, args) => {
     assert.equal(name, 'application_request_list');
     asked.push(args);
@@ -31,7 +31,7 @@ function route(role, rows, asked) {
       ...row, customer_name: '=HYPERLINK("x")', cpf: '12345678909', store_name: 'Loja A',
       assigned_to: row.id === 'a1' ? 'u1' : null, analyst_name: '+Ana',
     }));
-    return { data: { items }, error: null };
+    return { data: result ?? { items, count: items.length }, error: null };
   } };
   return load('../src/app/operador/solicitacoes/exportar/route.ts', {
     '@/lib/auth/access': { getAccessContext: async () => role ? { client, membership: { active: true, role: role.kind, operator_role: role.operator } } : null },
@@ -69,4 +69,12 @@ test('export neutralizes spreadsheet formulas and applies the page filter', asyn
   assert.equal(lines.length, 2);
   assert.match(lines[1], /^P-1;"'=HYPERLINK\(""x""\)";/);
   assert.ok(lines[1].includes(';\'+Ana;'));
+});
+
+test('operator export rejects a partial result instead of returning a truncated CSV', async () => {
+  const get = route({ kind: 'operator', operator: 'analyst' }, [], [], { items: [row()], count: 5001 });
+  const response = await get(new Request('https://x.test/operador/solicitacoes/exportar'));
+  assert.equal(response.status, 422);
+  assert.match(await response.text(), /filtr/i);
+  assert.equal(response.headers.get('content-disposition'), null);
 });

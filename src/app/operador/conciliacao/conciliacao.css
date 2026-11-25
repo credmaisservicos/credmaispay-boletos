@@ -11,7 +11,7 @@
 .cc-urgent small, .cc-item small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .cc-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .cc-acts :is(.ob-btn, .disclosure-button, summary, button) { min-height: 44px; }
-.cc-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cc-lanes { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .cc-lanes .ob-col { min-height: 120px; }
 .cc-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cc-item { display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: var(--surface); }

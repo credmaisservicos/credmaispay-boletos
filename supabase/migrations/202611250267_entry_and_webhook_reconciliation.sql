@@ -144,6 +144,11 @@ begin
   end if;
 end; $$;
 
+-- The reconciliation event stores the remote ID with its provider and environment prefix.
+alter table public.provider_webhook_events
+  drop constraint provider_webhook_events_charge_id_check,
+  add constraint provider_webhook_events_charge_id_check check (length(charge_id) <= 140);
+
 create function public.record_asaas_payment_review(p_event_id text, p_charge_id text, p_outcome text, p_amount_cents bigint)
 returns void language plpgsql security definer set search_path = '' as $$
 begin

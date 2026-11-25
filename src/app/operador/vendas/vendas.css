@@ -1,8 +1,8 @@
 /* Vendas: dense list with a side preview of the chosen sale. */
-.vd-top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: stretch; }
-.vd-top > * { min-width: 0; }
-.vd-top .ob-big { margin-top: auto; }
-.vd-split { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; }
+.vd-split { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.vd-split.has-preview { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }
+.vd-page :is(#lista-vendas, #venda-selecionada) { scroll-margin-block-start: 108px; }
+.vd-mobile-label { display: none; }
 .vd-split > * { min-width: 0; }
 .vd-scroll { max-height: 640px; overflow: auto; border-radius: 14px; }
 .vd-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13px; }
@@ -17,8 +17,8 @@
 .vd-bad { color: var(--bad); font-weight: 700; }
 .vd-preview { position: sticky; top: 12px; display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: var(--surface-soft); }
 .vd-preview .ob-head h2 { font-size: 16px; }
-.vd-pick, .vd-empty { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 220px; padding: 24px 16px; text-align: center; color: var(--muted); font-size: 13px; }
-.vd-pick strong, .vd-empty strong { color: var(--ink); font-size: 15px; }
+.vd-empty { display: grid; justify-items: center; align-content: center; gap: 8px; padding: 24px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.vd-empty strong { color: var(--ink); font-size: 15px; }
 .vd-empty { min-height: 260px; border: 1.5px dashed var(--line); border-radius: 16px; }
 .vd-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .vd-facts div { padding: 10px 12px; border-radius: 12px; background: var(--surface); }
@@ -31,9 +31,23 @@
 .vd-parcels li.is-late { box-shadow: inset 0 0 0 1.5px var(--bad); }
 .vd-parcels li.is-late em { color: var(--bad); font-weight: 700; }
 .vd-parcels li.is-paid em { color: var(--ink); font-weight: 700; }
-@media (max-width: 1100px) { .vd-top, .vd-split { grid-template-columns: minmax(0, 1fr); } .vd-preview { position: static; } }
-/* Phones: search and selects take the full row so "Ativas e canceladas" stays on one line; dates share a row. */
+@media (max-width: 1100px) {
+  .vd-split.has-preview { grid-template-columns: minmax(0, 1fr); }
+  .vd-preview { position: static; }
+}
 @media (max-width: 640px) {
-  html:root .vd-page .search-form > :is(input[type="search"], select) { flex: 1 1 100%; width: 100%; white-space: nowrap; }
-  html:root .vd-page .search-form > .date-field { flex: 1 1 140px; }
+  .vd-scroll { max-height: none; overflow: visible; }
+  .vd-table { display: block; min-width: 0; }
+  .vd-columns { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vd-table tbody { display: grid; gap: 8px; }
+  .vd-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .vd-table td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .vd-table tr.is-late { border-inline-start: 3px solid var(--bad); }
+  .vd-table tr.is-late td:first-child { box-shadow: none; }
+  .vd-table tr.is-chosen { background: var(--surface-soft); }
+  .vd-table td:first-child, .vd-table .vd-store { grid-column: 1 / -1; }
+  .vd-table td:last-child { grid-column: 1 / -1; }
+  .vd-mobile-label { display: block; color: var(--muted); font-size: 11px; font-weight: 600; }
+  .vd-table .row-title { min-height: 44px; }
+  .vd-money { white-space: normal; }
 }

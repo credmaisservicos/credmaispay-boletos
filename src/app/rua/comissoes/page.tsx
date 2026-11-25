@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ErrorNote } from "@/components/ui";
-import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/access";
 import { fieldGoalMonth } from "@/lib/field-goal-results.mjs";
@@ -21,46 +20,35 @@ export default async function Commissions({searchParams}:{searchParams:Promise<{
   const result=!error&&data ? data as Statement : null;
   const href=(next:number)=>`/rua/comissoes?${new URLSearchParams({mes:month,filtro:status,pessoa:agent,pagina:String(next)})}`;
   return <div className="ob-page">
-    <FinanceHeading title="Extrato de comissões" description={`Comissões geradas em ${month.split("-").reverse().join("/")}, no horário de Brasília. Confira a venda, a base e a taxa de cada lançamento.`} />
-    <details className="capp-card" open={Boolean(params.mes||status||agent)}><summary className="disclosure-button">Filtrar extrato · {month.split("-").reverse().join("/")}</summary>
-    <form method="get" className="capp-form">
-      <label htmlFor="commission-month">Mês de geração</label><input id="commission-month" type="month" name="mes" min="2020-01" max="2099-12" defaultValue={month} required/>
-      <label htmlFor="commission-status">Situação</label><select name="filtro" id="commission-status" defaultValue={status}><option value="">Todas</option>{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
-      {result && <><label htmlFor="commission-agent">Pessoa</label><select id="commission-agent" name="pessoa" defaultValue={agent}><option value="">Todas as pessoas autorizadas</option>{result.agents.map(person=><option value={person.id} key={person.id}>{person.name}</option>)}</select></>}
-      <button className="capp-button is-secondary">Consultar extrato</button>
-    </form></details>
+    <div className="ob-hello om-rise"><h1>Extrato de comissões</h1></div>
+    <form method="get" className="capp-form rua-statement-filters" aria-label="Filtrar extrato">
+      <label>Mês de geração<input id="commission-month" type="month" name="mes" min="2020-01" max="2099-12" defaultValue={month} required /></label>
+      <label>Situação<select name="filtro" id="commission-status" defaultValue={status}><option value="">Todas</option>{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+      {result && (result.agents.length > 1 || agent) && <label>Pessoa<select id="commission-agent" name="pessoa" defaultValue={agent}><option value="">Todas</option>{result.agents.map(person=><option value={person.id} key={person.id}>{person.name}</option>)}</select></label>}
+      <button className="ob-btn is-dark" type="submit">Aplicar</button>
+    </form>
     {!result ? <ErrorNote retry>Não foi possível carregar o extrato. Os filtros foram mantidos.</ErrorNote> : <>
-      <FinanceSummary label="Totais no período e filtros escolhidos" metrics={[
-        { label: "Comissões a pagar", value: formatCents(result.pending_cents), detail: "Lançamentos pendentes neste filtro." },
-        { label: "Registradas como pagas", value: formatCents(result.paid_cents), detail: "Registro interno da CredMaisPay, sem confirmação bancária." },
-        { label: "Canceladas", value: formatCents(result.cancelled_cents), detail: "Fora do total a pagar." },
-      ]} />
-      <p className="rua-empty">{result.count} lançamento(s) em {month.split("-").reverse().join("/")}{status ? ` · ${statuses[status]}` : ""}{agent ? ` · ${result.agents.find((person) => person.id === agent)?.name ?? "Pessoa selecionada"}` : ""}</p>
+      <section className="ob-card" aria-label="Totais do extrato">
+        <dl className="rua-facts rua-statement-totals">
+          <div><dt>A pagar</dt><dd>{formatCents(result.pending_cents)}</dd></div>
+          <div><dt>Registrado como pago</dt><dd>{formatCents(result.paid_cents)}</dd></div>
+          <div><dt>Cancelado</dt><dd>{formatCents(result.cancelled_cents)}</dd></div>
+        </dl>
+      </section>
       {!result.items.length ? <section className="ob-card"><div className="rua-empty">
-        <strong>{result.count > 0 ? "Nenhum lançamento nesta página" : "Nenhuma comissão neste filtro"}</strong>
-        <p>{result.count > 0 ? "Volte à primeira página para consultar os lançamentos do período." : "Troque o mês ou limpe os filtros para consultar outros lançamentos."}</p>
+        <strong>{result.count > 0 ? "Nenhuma comissão nesta página" : "Nenhuma comissão neste filtro"}</strong>
         <Link href={result.count > 0 ? href(1) : "/rua/comissoes"} className="ob-btn">{result.count > 0 ? "Voltar à primeira página" : "Ver o mês atual"}</Link>
       </div></section>
-      : <section className="ob-card" aria-labelledby="commission-list-title">
-        <h2 className="mb-3 font-semibold" id="commission-list-title">Lançamentos</h2>
-        <ul className="rua-ledger">{result.items.map((item) => <li className={item.status === "cancelled" ? "is-cancelled" : undefined} key={item.id}>
-          <div className="min-w-0">
-            <strong title={`Venda #${item.sale_id.toUpperCase()}`}>Venda #{item.sale_id.slice(0, 8).toUpperCase()}</strong>
-            <small className="block">{item.agent_name} · {item.kind === "override" ? "Comissão de coordenação" : "Comissão de venda"}</small>
-          </div>
-          <div className="grid content-start justify-items-end gap-1 text-right tabular-nums">
-            <strong>{formatCents(item.amount_cents)}</strong>
-            <span className={`rua-pill${item.status === "cancelled" ? " is-bad" : item.status === "paid" ? " is-good" : ""}`}>{statuses[item.status] ?? "Situação indisponível"}</span>
-          </div>
-          <dl className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[var(--line)] pt-2 text-sm lg:grid-cols-4">
-            <div><dt className="text-muted">Base da comissão</dt><dd className="m-0 font-semibold tabular-nums">{formatCents(item.base_cents)}</dd></div>
-            <div><dt className="text-muted">Taxa aplicada</dt><dd className="m-0 font-semibold tabular-nums">{rate.format(item.rate_bps / 10_000)}</dd></div>
-            <div><dt className="text-muted">Gerada em</dt><dd className="m-0"><time dateTime={item.created_at}>{formatDateTime(item.created_at)}</time></dd></div>
-            {item.paid_at && <div><dt className="text-muted">Pagamento registrado em</dt><dd className="m-0"><time dateTime={item.paid_at}>{formatDateTime(item.paid_at)}</time></dd></div>}
-          </dl>
-        </li>)}</ul>
-      </section>}
+      : <section className="ob-card" aria-labelledby="commission-ledger"><div className="ob-head"><h2 id="commission-ledger">Lançamentos</h2><span className="ob-chip">{result.count}</span></div><ul className="rua-ledger">{result.items.map(item=><li className={item.status==="cancelled"?"is-cancelled":undefined} key={item.id}>
+        <strong>{item.agent_name} · {item.kind==="override"?"Comissão de coordenação":"Comissão de venda"}</strong>
+        <small title={`Venda #${item.sale_id.toUpperCase()}`}>Venda #{item.sale_id.slice(0,8).toUpperCase()} · base {formatCents(item.base_cents)} · taxa {rate.format(item.rate_bps / 10_000)}<br/>Gerada em <time dateTime={item.created_at}>{formatDateTime(item.created_at)}</time>{item.paid_at && <> · pagamento registrado em <time dateTime={item.paid_at}>{formatDateTime(item.paid_at)}</time></>}</small>
+        <span className="rua-amount"><b>{formatCents(item.amount_cents)}</b><span className={`rua-pill${item.status==="cancelled"?" is-bad":item.status==="paid"?" is-good":""}`}>{statuses[item.status]??"Situação indisponível"}</span></span>
+      </li>)}</ul></section>}
       <ListPagination page={page} count={result.count} pageSize={25} href={href} label="Páginas do extrato de comissões"/>
     </>}
+    <details className="ob-card ob-fold">
+      <summary className="disclosure-button">Como o extrato é calculado</summary>
+      <p className="rua-empty">O mês segue a data em que a comissão foi gerada, no horário de Brasília. Taxa e base são as gravadas na venda. “Registrada como paga” indica a baixa interna da comissão. A transferência é conferida no extrato bancário.</p>
+    </details>
   </div>;
 }

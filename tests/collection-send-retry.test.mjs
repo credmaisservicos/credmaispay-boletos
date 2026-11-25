@@ -91,6 +91,10 @@ function collectionAction() {
   });
   return {
     calls,
+    sendBatch: (returnTo, channels = ["whatsapp"]) => action.sendCollectionToAll({
+      get: (key) => key === "return_to" ? returnTo : null,
+      getAll: (key) => key === "channel" ? channels : [],
+    }),
     send: () => action.sendCollectionNow({
       get: (key) => key === "sale_id" ? saleId : key === "return_to" ? "/operador/cobranca-hoje" : null,
       getAll: (key) => key === "channel" ? ["whatsapp"] : [],
@@ -141,4 +145,17 @@ test("a definitive WhatsApp rejection releases the collection claim for retry", 
     p_channels: ["whatsapp"],
   });
   assert.equal(providerSendCount, 2);
+});
+
+test("batch collection keeps the visible filters while loading the full daily queue", async () => {
+  const { sendBatch, calls } = collectionAction();
+  const path = "/operador/cobranca-hoje?razao=nunca&loja=Loja+QA&q=Maria+Silva*";
+  await assert.rejects(sendBatch(path), (error) =>
+    error.message === "redirect:" + path + "&cobranca=lote&enviadas=0&total=0");
+  assert.deepEqual(calls.map(({ name }) => name), ["collection_queue_today"]);
+
+  await assert.rejects(sendBatch(path, []), (error) =>
+    error.message === "redirect:" + path + "&cobranca=erro");
+  await assert.rejects(sendBatch("https://example.invalid/operador/cobranca-hoje", []), (error) =>
+    error.message === "redirect:/operador/cobranca-hoje?cobranca=erro");
 });

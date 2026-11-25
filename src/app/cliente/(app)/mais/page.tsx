@@ -26,7 +26,7 @@ export default async function CustomerMorePage({ searchParams }: { searchParams:
     { title: "Cuidar do acesso", items: [
       { href: "/cliente/seguranca", icon: KeyRound, title: "Segurança e privacidade", text: "Contatos, biometria, aparelhos e dados pessoais" },
     ] },
-    { title: "Planeje sua próxima compra", items: [
+    { title: "Próxima compra", items: [
       { href: "/cliente/lojas", icon: Store, title: "Lojas parceiras", text: "Encontre onde comprar com a CredMaisPay" },
       { href: "/cliente/oportunidades", icon: Store, title: "Minha próxima compra", text: "Salve intenções de compra e acompanhe o contato da loja" },
       { href: "/cliente/simular", icon: Calculator, title: "Simular uma compra", text: "Veja como as parcelas cabem no seu orçamento" },
@@ -49,11 +49,14 @@ export default async function CustomerMorePage({ searchParams }: { searchParams:
         <ChevronRight size={17} aria-hidden />
       </Link>)}</div>
     </section>)}
-    <section className="capp-card"><div className="capp-card-head"><h2>Preferências</h2></div>
-      <div className="capp-preference-row"><Link href="/cliente/seguranca#lembretes" className="capp-back-link action-control">Gerenciar notificações e lembretes</Link></div>
-      <div className="capp-preference-row"><span>Aparência</span><ThemeToggle className="capp-link-button" /></div>
-      <div className="capp-preference-row"><span>Tamanho do texto</span><FontSize initial={jar.get("cmp-font")?.value === "large"} /></div>
-    </section>
+    <details className="capp-card capp-fold">
+      <summary>Preferências <ChevronRight size={18} aria-hidden /></summary>
+      <div className="capp-fold-body">
+        <div className="capp-preference-row"><Link href="/cliente/seguranca#lembretes" className="capp-back-link action-control">Gerenciar notificações e lembretes</Link></div>
+        <div className="capp-preference-row"><span>Aparência</span><ThemeToggle className="capp-link-button" /></div>
+        <div className="capp-preference-row"><span>Tamanho do texto</span><FontSize initial={jar.get("cmp-font")?.value === "large"} /></div>
+      </div>
+    </details>
     <InstallApp />
     <form action="/api/cliente/sair" method="post"><button type="submit" className="capp-button is-secondary capp-logout"><LogOut size={18} aria-hidden /> Sair da conta</button></form>
     <p className="capp-muted capp-account-footer">CredMaisPay · <a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a></p>

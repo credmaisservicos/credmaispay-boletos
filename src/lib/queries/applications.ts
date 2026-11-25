@@ -121,6 +121,7 @@ type ApplicationRequestListItem = ApplicationListRow & {
   store_name: string | null;
   valid_until: string | null;
   display_status: string;
+  sale_status: string | null;
   entry_cents: number | null;
   entry_status: string | null;
   entry_charge_method: string | null;
@@ -151,7 +152,11 @@ const emptyRequestList: ApplicationRequestList = {
 
 export async function loadApplicationRequestList(client: SupabaseClient, args: ApplicationRequestListArgs) {
   const { data, error } = await client.rpc("application_request_list", args);
-  return { ...((data as ApplicationRequestList | null) ?? emptyRequestList), error };
+  const result = data as ApplicationRequestList | null;
+  if (error || !result || !Array.isArray(result.items) || !Number.isSafeInteger(result.count) || result.count < 0) {
+    return { ...emptyRequestList, error: error ?? { message: "Invalid application request list" } };
+  }
+  return { ...result, error: null };
 }
 
 export function requestGroupCount(counts: Record<string, number>, statuses: string[] | null) {

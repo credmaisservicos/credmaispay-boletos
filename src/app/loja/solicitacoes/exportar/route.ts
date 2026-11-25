@@ -32,6 +32,7 @@ export async function GET(request: Request) {
     ...args, p_store_id: storeId, p_query: term, p_export: true, p_ids: ids, p_author: author,
   });
   if (result.error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
+  if (result.count > result.items.length) return new Response("Refine os filtros para exportar até 5.000 solicitações.", { status: 422 });
 
   return csvResponse("solicitacoes.csv", ["Criada em", "Protocolo", "Cliente", "CPF", "Valor da venda (R$)", "Parcelas", "Valor da parcela (R$)", "Frequência", "Status"],
     result.items.map(row => [

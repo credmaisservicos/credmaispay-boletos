@@ -8,8 +8,10 @@ const CUSTOMER_LOGIN = "/cliente";
  */
 export function classifyVisit(visit) {
   const redirected = visit.finalPath && visit.finalPath !== visit.page;
+  const iframeProblems = visit.iframes.filter((frame) => frame.status >= 400).map((frame) => `iframe ${frame.path} HTTP ${frame.status}`);
   // Without the customer demo flag every customer page goes back to the login; that is "not tested", never a pass.
-  if (visit.customer && visit.page !== CUSTOMER_LOGIN && visit.finalPath === CUSTOMER_LOGIN) {
+  if (visit.customer && redirected && visit.finalPath === CUSTOMER_LOGIN && visit.ready && visit.mainStatus === 200
+    && visit.overflow <= 1 && !visit.errors.length && !iframeProblems.length) {
     return { problems: [], iframeProblems: [], skipped: "demo do cliente desativada (ENABLE_PRODUCTION_DEMO_PREVIEW)" };
   }
   const problems = [
@@ -19,6 +21,5 @@ export function classifyVisit(visit) {
     visit.overflow > 1 && `horizontal scroll ${visit.overflow}px`,
     ...visit.errors,
   ].filter(Boolean);
-  const iframeProblems = visit.iframes.filter((frame) => frame.status >= 400).map((frame) => `iframe ${frame.path} HTTP ${frame.status}`);
   return { problems, iframeProblems };
 }

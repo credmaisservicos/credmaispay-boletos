@@ -46,6 +46,11 @@ begin
   end if;
   perform public.record_asaas_payment_review(v_event, v_charge, 'asaas:PAYMENT_CHARGEBACK_REQUESTED', 5000);
   perform public.record_asaas_payment_review(v_event, v_charge, 'asaas:PAYMENT_CHARGEBACK_REQUESTED', 5000);
+  perform public.record_asaas_payment_review(v_event || '-long', 'asaas:production:' || repeat('a', 120), 'asaas:PAYMENT_REFUNDED', 5000);
+  if not exists (select 1 from public.provider_webhook_events where event_id = v_event || '-long'
+    and charge_id = 'asaas:production:' || repeat('a', 120)) then
+    raise exception 'a valid prefixed Asaas charge ID did not fit in reconciliation';
+  end if;
 end $$;
 reset role;
 

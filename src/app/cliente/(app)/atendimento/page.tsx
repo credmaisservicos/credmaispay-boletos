@@ -1,5 +1,5 @@
 import { ModalAction } from "@/components/modal-action";
-import { MessageCircle, Phone } from "lucide-react";
+import { MessageCircle, Phone, ChevronRight } from "lucide-react";
 import { customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { requestFeedback } from "@/app/actions/wave2";
 import { dayLong, KIND_LABELS, localDay } from "../format";
@@ -34,10 +34,9 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
   const message = secondCopy && paymentLabel ? `Preciso da segunda via do boleto para este pagamento (${paymentLabel}).`
     : params.assunto === "comprovante" && paymentLabel ? `Paguei a ${paymentLabel} por fora do app. Envio o comprovante a seguir.` : params.assunto === "duvida" && selected && paymentLabel ? `Tenho uma dúvida sobre este pagamento (${paymentLabel}).` : undefined;
   return <>
-    <BackToAccount history={params.voltar_historico} /><div className="capp-page-heading"><h1 className="capp-title">Atendimento</h1><p>Peça uma segunda via de boleto, renegocie ou tire dúvidas. A resposta chega por aqui.</p></div>
+    <BackToAccount history={params.voltar_historico} /><div className="capp-page-heading"><h1 className="capp-title">Atendimento</h1></div>
     <nav aria-label="Atalhos de atendimento" className="capp-pay-actions">
       <a href="#novo" className="capp-button">Novo pedido</a><a href="#pedidos" className="capp-button is-secondary">Meus pedidos</a>
-      <Link href={selected ? `/cliente/pos-venda?compra=${selected}` : "/cliente/pos-venda"} className="capp-back-link action-control">Acompanhar entregas, trocas e devoluções</Link>
     </nav>
     {params.atualizado && <p className="capp-toast is-good" role="status">Pedido atualizado. O histórico foi preservado.</p>}
     {token && details === null && <p className="capp-toast is-bad" role="alert">Não foi possível carregar o histórico e os anexos. Tente novamente.</p>}
@@ -55,7 +54,6 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
         defaultMessage={message} />
     </section>
     <p className="capp-muted">Respondemos em até 1 dia útil, por aqui e pelo WhatsApp ou e-mail.</p>
-    {overview.support && (overview.support.phone || overview.support.email) && <p className="capp-muted"><Phone size={14} className="inline" /> Também pelo {overview.support.phone && <a className="capp-back-link action-control" href={`tel:+55${overview.support.phone.replace(/\D/g, "")}`}>{overview.support.phone}</a>}{overview.support.phone && overview.support.email && " · "}{overview.support.email && <a className="capp-back-link action-control" href={`mailto:${overview.support.email}`}>{overview.support.email}</a>}</p>}
     <CaseCustomerDecisions token={token} page={positivePage(params.reneg_pagina)} />
     <section className="capp-section scroll-mt-28" id="pedidos">
       <div className="capp-section-head"><h2>Meus pedidos</h2></div>
@@ -90,5 +88,12 @@ export default async function CustomerSupportPage({ searchParams }: { searchPara
         </ModalAction>}
       </article>)}
     </section>
+    <details className="capp-card capp-fold">
+      <summary>Outros canais e serviços <ChevronRight size={18} aria-hidden /></summary>
+      <div className="capp-fold-body">
+        <Link href={selected ? `/cliente/pos-venda?compra=${selected}` : "/cliente/pos-venda"} className="capp-back-link action-control">Acompanhar entregas, trocas e devoluções</Link>
+        {overview.support && (overview.support.phone || overview.support.email) && <p className="capp-muted"><Phone size={14} className="inline" aria-hidden /> Também pelo {overview.support.phone && <a className="capp-back-link action-control" href={`tel:+55${overview.support.phone.replace(/\D/g, "")}`}>{overview.support.phone}</a>}{overview.support.phone && overview.support.email && " · "}{overview.support.email && <a className="capp-back-link action-control" href={`mailto:${overview.support.email}`}>{overview.support.email}</a>}</p>}
+      </div>
+    </details>
   </>;
 }

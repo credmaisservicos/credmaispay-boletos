@@ -49,6 +49,7 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
     {!preview && processing && <BureauPoller ids={[row.id]} />}
     <header className="ob-hello"><div className="min-w-0">{history}<h1>Laudo de consulta</h1><p>{row.document_type.toUpperCase()} {doc} · {formatDateTime(row.created_at)}</p></div>
       <div className="ob-acts">
+        {row.status === "concluido" && row.provider_id && <a className="ob-btn is-dark" href={`/api/consultas/${row.id}/pdf`}><Download size={16} aria-hidden /> Baixar laudo em PDF</a>}
         {customer && <Link className="ob-btn" href={`/loja/clientes/${customer.id}`}>Abrir ficha do cliente</Link>}
         {canConsult && !uncertain && <Link className="ob-btn" href="/loja/consultas">Nova consulta</Link>}
       </div>
@@ -69,11 +70,11 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
       {row.reused_from && row.cached_at && <p className="mt-2 text-xs font-semibold">Resultado guardado de {formatDateTime(row.cached_at)}: este documento já tinha sido consultado, por isso não foi feita uma nova busca nos birôs. Para o dado de hoje, faça uma consulta nova marcando “Fazer consulta nova”.</p>}
       {uncertain ? <p className="form-error" role="alert">O birô pode ter recebido a solicitação. Aguarde a conferência da CredMaisPay antes de repetir a consulta para evitar cobrança duplicada.</p>
         : processing && <p className="ob-quiet" role="status">{preview ? "Demonstração de uma consulta em processamento." : "Alguns itens levam até dois minutos. Esta página atualiza automaticamente."}</p>}
-      {row.status === "erro" && <div className="ob-acts"><Link className="ob-btn" href="/loja/suporte#novo">Pedir ajuda com a consulta</Link></div>}
+      {row.status === "erro" && <div className="ob-acts"><Link className="ob-btn" href="/loja/suporte?novo=1#novo">Pedir ajuda com a consulta</Link></div>}
     </section>
     {processing && !uncertain && <section className="ob-card lv-loading" aria-label="Resultado em preparo"><div className="ob-head"><h2>Resultado</h2><span className="ob-quiet"><span className="om-live" aria-hidden="true" /> consultando</span></div>{row.items.map((code: string) => <div key={code} className="lv-loading-row"><span>{nameOf[code] ?? code}</span><i className="om-shimmer" aria-hidden="true" /></div>)}</section>}
     {/* Same data as before, laid out as one card per subject (score, lists, plain fields) by the page CSS. */}
-    {row.status === "concluido" && <section className="lc-report grid min-w-0 gap-3" aria-labelledby="laudo-resultado"><div className="ob-head"><h2 className="text-base font-bold" id="laudo-resultado">Resultado por item</h2>{row.provider_id && <a className="ob-btn is-dark" href={`/api/consultas/${row.id}/pdf`}><Download size={16} aria-hidden /> Baixar laudo em PDF</a>}</div><BureauResultView results={row.results} names={nameOf} /></section>}
+    {row.status === "concluido" && <section className="lc-report grid min-w-0 gap-3" aria-labelledby="laudo-resultado"><h2 className="text-base font-bold" id="laudo-resultado">Resultado por item</h2><BureauResultView results={row.results} names={nameOf} /></section>}
     <p className="mt-3 text-xs text-muted">Informação de apoio. A decisão de crédito do crediário CredMaisPay continua com o analista.</p>
   </div>;
 }

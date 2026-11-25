@@ -76,9 +76,9 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   // Several overdue installments can be paid with one Pix (total computed by the database when it is generated).
   const overdue = purchase.status === "active" ? purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated && item.due_on < overview.today) : [];
 
-  const contractPending = purchase.contract?.status === "pending";
+  const contractPending = purchase.status === "active" && purchase.contract?.status === "pending";
   // Right after the acceptance (?aceito=1) the success screen carries the entry Pix, so the entry card is not repeated below.
-  const justAccepted = accepted === "1" && purchase.contract?.status === "accepted";
+  const justAccepted = accepted === "1" && purchase.status === "active" && purchase.contract?.status === "accepted";
   const entryReceivedByStore = purchase.entry_cents > 0 && purchase.entry_status === "pending" && purchase.entry_charge_method === "store_pix";
   const entryPending = purchase.entry_cents > 0 && purchase.entry_status === "pending" && !entryReceivedByStore;
   const entryPaidAt = purchase.entry_paid_at ?? extras?.entry_paid_at;
@@ -96,7 +96,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const originalAddon = Math.max(0, originalTotal - Number(purchase.sale_amount_cents));
   const paymentList = paymentListHref({ status: open.some((item) => item.late) ? "atraso" : "aberto", purchase: saleId });
   const paidList = paymentListHref({ status: "pagos", purchase: saleId });
-  const contractBlock = purchase.contract && <details className="capp-card capp-fold" id="contrato" open={purchase.contract.status === "pending"}>
+  const contractBlock = purchase.contract && <details className="capp-card capp-fold" id="contrato" open={contractPending}>
         <summary><FileSignature size={18} aria-hidden /><span>{contractPending ? "Ler e aceitar contrato" : "Ver contrato"}</span>{purchase.contract.status === "accepted" && <span className="capp-pill is-good">Aceito</span>}<ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
         {purchase.contract.status === "accepted"
           ? purchase.contract.accepted_at && <p className="capp-muted"><CheckCircle2 size={14} className="inline" aria-hidden /> Você aceitou em {dayLong(localDay(purchase.contract.accepted_at))}.</p>
@@ -152,6 +152,8 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       {pendingCards[0]}
     </section>}
 
+    {!contractPending && contractBlock}
+
     {pendingCards.length > 1 && <details className="capp-card capp-fold">
       <summary>Outros pagamentos em aberto ({pendingCards.length - 1}) <ChevronRight size={17} aria-hidden /></summary>
       <div className="capp-fold-body">{pendingCards.slice(1)}</div>
@@ -190,8 +192,6 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <BundlePix saleId={purchase.sale_id} items={overdue.map((item) => ({ number: item.number, label: `Parcela ${item.number} de ${purchase.installment_count}`, detail: `Venceu ${dayShort(item.due_on)} · ${money(item.updated_cents ?? item.amount_cents)} hoje` }))} />
       </div>
     </details>}
-
-    {!contractPending && contractBlock}
 
     {purchase.entry_cents > 0 && purchase.entry_status === "paid" && <section className="capp-finance-feature" aria-labelledby="purchase-paid-entry-title">
       <div className="capp-finance-feature-head"><h2 id="purchase-paid-entry-title">Entrada paga</h2><strong className="sensitive-value">{money(purchase.entry_cents)}</strong></div>

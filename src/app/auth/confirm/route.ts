@@ -1,9 +1,13 @@
+import { createHmac } from "node:crypto";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { publicOrigin } from "@/lib/public-origin";
+import { bearerMatches } from "@/lib/security/secret";
 
 const allowedEmailTypes = new Set<EmailOtpType>(["invite", "signup", "email", "email_change", "recovery", "magiclink"]);
+const receiptName = "cmp_confirmed_email_link";
+const receiptSeconds = 5 * 60;
 
 /**
  * GET never spends a one-time e-mail token: mail scanners and link previews open links before the person does,
@@ -31,7 +35,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.redirect(new URL("/definir-senha", origin));
 }
 
-/** The person pressed "Continuar": spend the token now. If it was already used here, the session is already open. */
+/** A retry may continue only for the same link and the account that confirmed it. */
 export async function POST(request: NextRequest) {
   const origin = publicOrigin(request);
   const sender = request.headers.get("origin");
@@ -43,14 +47,29 @@ export async function POST(request: NextRequest) {
   const type = String(form?.get("type") ?? "") as EmailOtpType;
   if (!/^[A-Za-z0-9_-]{10,200}$/.test(tokenHash) || !allowedEmailTypes.has(type)) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);
 
-  const { error } = await client.auth.verifyOtp({ token_hash: tokenHash, type });
+  const { data: verified, error } = await client.auth.verifyOtp({ token_hash: tokenHash, type });
   if (type === "email_change") {
     if (error) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);
     return NextResponse.redirect(new URL("/entrar?email=confirmado", origin), 303);
   }
-  if (error) {
-    const { data } = await client.auth.getUser();
-    if (!data.user) return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  const signature = (userId: string, expires: string) => secret
+    ? createHmac("sha256", secret).update(`email-link-confirmation:${type}:${tokenHash}:${userId}:${expires}`).digest("base64url")
+    : undefined;
+  const now = Math.floor(Date.now() / 1000);
+  const next = NextResponse.redirect(new URL("/definir-senha", origin), 303);
+  if (!error) {
+    const expires = String(now + receiptSeconds);
+    const proof = verified.user && signature(verified.user.id, expires);
+    if (proof) next.cookies.set(receiptName, `${expires}.${proof}`, {
+      path: "/auth/confirm", maxAge: receiptSeconds, httpOnly: true, sameSite: "lax", secure: origin.startsWith("https://"),
+    });
+    return next;
   }
-  return NextResponse.redirect(new URL("/definir-senha", origin), 303);
+  const [expires, proof] = request.cookies.get(receiptName)?.value.split(".", 2) ?? [];
+  if (secret && expires && proof && Number(expires) > now) {
+    const { data: { user } } = await client.auth.getUser();
+    if (user && bearerMatches(proof, signature(user.id, expires))) return next;
+  }
+  return NextResponse.redirect(new URL("/auth/erro?motivo=convite", origin), 303);
 }

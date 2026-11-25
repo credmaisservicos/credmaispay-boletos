@@ -91,8 +91,11 @@ test("payout summary and monthly failures never render zero metrics or an empty 
   assert.ok(failingStages.every(metric => metric.value === "Indisponível" && metric.detail === undefined));
   assert.equal(nodes(tree, node => node.type === "MonthBars").length, 0);
   assert.match(text(tree), /receber|carregar.*mês/i);
-  const filters = nodes(tree, node => node.type === "FilterChips")[0].props.items;
-  assert.ok(filters.every(item => item.count === undefined));
+  const statusOptions = nodes(tree, (node) => node.type === "option" && node.props.value === "pendentes");
+  assert.equal(statusOptions.length, 1);
+  assert.equal(text(statusOptions[0]), "Pendentes");
+  assert.match(text(tree), /Não foi possível carregar o resumo das antecipações/);
+  assert.doesNotMatch(text(tree), /Envios concluídos\s*0/);
 });
 test("reconciliation failure distinguishes unknown totals from no pending money", async () => {
   const tree = await page("../src/app/operador/conciliacao/page.tsx", client({ rpc: { operator_reconciliation_summary: failure, operator_reconciliation_page: failure } }), {
@@ -102,7 +105,10 @@ test("reconciliation failure distinguishes unknown totals from no pending money"
   assert.deepEqual(summary.props.metrics.map(metric => metric.label), ["Ocorrências para conferir", "Valor identificado", "Neste recorte"]);
   assert.ok(summary.props.metrics.every(metric => metric.value === "Indisponível"));
   assert.doesNotMatch(text(tree), /Nada a conferir|nada em aberto/);
-  assert.ok(nodes(tree, node => node.type === "FilterChips")[0].props.items.every(item => item.count === undefined));
+  const select = nodes(tree, (node) => node.type === "select" && node.props.name === "tipo")[0];
+  assert.ok(select);
+  assert.match(text(select), /Todos os tipos/);
+  assert.doesNotMatch(text(select), /\(0\)/);
 });
 test("unknown billing state never labels an active store as financially clear", async () => {
   const db = client({ tables: { stores: { data: [{ id: "store-1", name: "Example", active: true }], error: null } }, rpc: { store_billing_block: failure } });

@@ -30,7 +30,7 @@ Os novos resumos consultam as mesmas operações autorizadas que alimentam as á
 
 ## Pendência de publicação
 
-A correção do link público está no worktree. A migration precisa passar pelo teste de integração com banco descartável e ser aplicada para que a resposta pública oculte boleto e linha digitável durante toda a pausa. A tela também oculta as ações quando a resposta ainda não confirma o estado. [Migration proposta](../../supabase/migrations/202611250266_public_payment_link_proof_pause.sql) · [Teste SQL](../../tests/db/public-payment-link-proof-pause.sql)
+A correção do link público está no worktree. A migration precisa passar pelo teste de integração com banco descartável e ser aplicada para que a resposta pública oculte boleto e linha digitável durante toda a pausa. A tela também oculta as ações quando a resposta ainda não confirma o estado. [Migration proposta](../../supabase/migrations/202611250269_public_payment_link_proof_pause.sql) · [Teste SQL](../../tests/db/public-payment-link-proof-pause.sql)
 
 A emissão de quitação e nada consta passou a usar o saldo contratual integral. Esse saldo inclui a entrada a cargo do cliente e os pagamentos do acordo. A obrigação de repasse da loja permanece separada. [Critério de emissão](../../src/app/api/cliente/documento/route.ts#L52)
 

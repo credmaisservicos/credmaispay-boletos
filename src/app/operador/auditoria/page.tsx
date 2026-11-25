@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Download, Search } from "lucide-react";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 import { requireOperator } from "@/lib/operator/context";
@@ -98,22 +98,29 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
     <p className="ob-quiet">{financial ? "Consulte quem registrou cada conferência, correção, baixa ou antecipação." : "Consulte eventos registrados pelo sistema, incluindo decisões, acessos e movimentações financeiras."}</p>
     <section className="ob-card" aria-labelledby="aud-events">
       <div className="ob-head"><div><h2 id="aud-events">Linha do tempo</h2><p>{error || count === null ? "Contagem indisponível" : `${count} evento(s) · página ${page} de ${totalPages}`}</p></div></div>
-      <FilterChips active={group || (type ? "" : "todos")} items={[{ key: "todos", label: "Tudo", href: filterHref({ grupo: "", tipo: "", foco: "", referencia: "" }) }, ...AUDIT_GROUPS.map((item) => ({ key: item.key, label: item.key === "dinheiro" ? "Financeiro" : item.label, href: filterHref({ grupo: item.key, tipo: "", foco: "", referencia: item.key === "dinheiro" ? reference : "" }) }))]} />
       {financial && <nav className="ob-chips" aria-label="Históricos financeiros"><Link className="ob-chip" href={filterHref({ foco: "", tipo: "" })} aria-current={!focus ? "page" : undefined}>Todo o financeiro</Link>{AUDIT_FINANCIAL_SCOPES.map((item) => <Link key={item.key} className="ob-chip" href={filterHref({ foco: item.key, tipo: "" })} aria-current={focus === item.key ? "page" : undefined}>{item.label}</Link>)}</nav>}
-      <form method="get" className="aud-filters">
-        {group && <input type="hidden" name="grupo" value={group} />}
+      <form method="get" className="ob-work-filters" aria-label="Filtrar eventos">
         {focus && <input type="hidden" name="foco" value={focus} />}
-        {financial && <label>Referência<input name="referencia" maxLength={120} aria-describedby="audit-reference-help" defaultValue={reference} /><small id="audit-reference-help">Código exato da conciliação ou antecipação.</small></label>}
-        <label>Loja<select name="loja" defaultValue={storeId}><option value="">Todas</option>{storeId && !storeName.has(storeId) && <option value={storeId}>Unidade selecionada</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-        <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{type && financialTypes && !financialTypes.has(type) && <option value={type}>{AUDIT_EVENT_LABELS[type]} · fora deste grupo</option>}{TYPE_OPTIONS.map(([area, options]) => {
-          const visible = financialTypes ? options.filter(([key]) => financialTypes.has(key)) : options;
-          return visible.length > 0 && <optgroup key={area} label={area}>{visible.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>;
-        })}</select></label>
-        <label>De<input type="date" name="de" defaultValue={from} /></label>
-        <label>Até<input type="date" name="ate" defaultValue={to} /></label>
-        <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas</option>{person && !emailById.has(person) && <option value={person}>Usuário …{person.slice(-6)}</option>}{((team ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (operador)</option>)}{((emails ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (loja)</option>)}</select></label>
-        <button className="button-secondary" type="submit"><Search size={14} aria-hidden="true" /> Filtrar</button>
-        {filtered && <Link href={financial ? "/operador/auditoria?grupo=dinheiro" : "/operador/auditoria"} className="button-secondary">Limpar filtros</Link>}
+        <div className="aud-filters">
+          <label>Área<select name="grupo" defaultValue={group}><option value="">Todas</option>{AUDIT_GROUPS.map((item) => <option key={item.key} value={item.key}>{item.key === "dinheiro" ? "Financeiro" : item.label}</option>)}</select></label>
+          <label>Loja<select name="loja" defaultValue={storeId}><option value="">Todas</option>{storeId && !storeName.has(storeId) && <option value={storeId}>Unidade selecionada</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+          {financial && <label>Referência<input name="referencia" maxLength={120} aria-describedby="audit-reference-help" defaultValue={reference} /><small id="audit-reference-help">Código exato da conciliação ou antecipação.</small></label>}
+          <button className="button-secondary" type="submit"><Search size={14} aria-hidden="true" /> Filtrar</button>
+          {filtered && <Link href={financial ? "/operador/auditoria?grupo=dinheiro" : "/operador/auditoria"} className="button-secondary">Limpar filtros</Link>}
+        </div>
+        <details open={Boolean(type || from || to || person)}>
+          <summary className="disclosure-button">Tipo, período e pessoa</summary>
+          <div className="aud-filters">
+            <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{type && financialTypes && !financialTypes.has(type) && <option value={type}>{AUDIT_EVENT_LABELS[type]} · fora deste grupo</option>}{TYPE_OPTIONS.map(([area, options]) => {
+              const visible = financialTypes ? options.filter(([key]) => financialTypes.has(key)) : options;
+              return visible.length > 0 && <optgroup key={area} label={area}>{visible.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>;
+            })}</select></label>
+            <label>De<input type="date" name="de" defaultValue={from} /></label>
+            <label>Até<input type="date" name="ate" defaultValue={to} /></label>
+            <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas</option>{person && !emailById.has(person) && <option value={person}>Usuário …{person.slice(-6)}</option>}{((team ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (operador)</option>)}{((emails ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (loja)</option>)}</select></label>
+          </div>
+          <p className="ob-quiet">Selecione uma loja e aplique os filtros para carregar seus usuários. O tipo de evento tem prioridade quando uma área também está selecionada.</p>
+        </details>
       </form>
       {!error && <div className="ob-acts"><a className="ob-btn is-dark" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`}><span className="ob-btn-icon"><Download size={14} aria-hidden="true" /></span>Exportar CSV{filtered ? " filtrado" : ""}</a><p className="ob-quiet">{(count ?? 0) > 10_000 ? "O recorte passa de 10 mil eventos. O arquivo traz os 10 mil mais recentes." : "O arquivo usa os filtros selecionados nesta consulta."}</p></div>}
       {error && <ErrorNote retry={!invalidFinancialScope}>{invalidFinancialScope ? "Recorte financeiro inválido. Revise a referência e os filtros." : "Não foi possível carregar a auditoria. Atualize o recorte antes de exportar."}</ErrorNote>}
@@ -130,14 +137,14 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
       </div>)}
       <ListPagination page={page} count={count ?? 0} pageSize={PAGE_SIZE} href={pageHref} label="Paginação" />
     </section>
-    <details className="ob-card">
-      <summary>Atividade de todas as lojas nos últimos 14 dias</summary>
+    <details className="ob-card ob-fold">
+      <summary className="disclosure-button">Atividade dos últimos 14 dias</summary>
       {recentError ? <ErrorNote retry>O resumo de atividade está indisponível.</ErrorNote> : <>
         {recentCount !== null && recentCount > recentRows.length && <p className="ob-quiet">Resumo parcial dos {recentRows.length} eventos mais recentes, de {recentCount} no período.</p>}
-    <div className="ob-grid aud-band">
-      <section className="ob-card aud-chart"><MonthBars title="Atividade dos últimos 14 dias" caption={`${recentRows.length} evento(s) em todas as lojas`} points={perDay} /></section>
-      <section className="ob-card"><RankBars title="Por área" empty="Nenhum evento no período." rows={perGroup} /></section>
-    </div>
+        <div className="ob-grid aud-band">
+          <section className="ob-card aud-chart"><MonthBars title="Eventos por dia" caption={`${recentRows.length} evento(s) em todas as lojas`} points={perDay} /></section>
+          <section className="ob-card"><RankBars title="Por área" empty="Nenhum evento no período." rows={perGroup} /></section>
+        </div>
       </>}
     </details>
     <p className="ob-quiet">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>

@@ -18,13 +18,11 @@
 .vc-tiles i b { display: block; width: 100%; border-radius: 6px; background: var(--ink); }
 .vc-tiles .is-mild i b { opacity: .3; } .vc-tiles .is-mid i b { opacity: .6; }
 .vc-tiles .is-severe i b { background: var(--bad); }
-.vc-work { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
+.vc-work { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.vc-work.has-side { grid-template-columns: minmax(0, 1fr) 380px; }
+.vc-page :is(#lista-vencidas, #parcela-selecionada) { scroll-margin-block-start: 108px; }
 .vc-work > * { min-width: 0; }
 .vc-side { display: grid; gap: 12px; align-content: start; }
-.vc-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.vc-filters .ob-search { flex: 1 1 240px; background: var(--surface-soft); }
-.vc-store { display: grid; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
-.vc-store select { min-height: 44px; min-width: 180px; }
 .vc-scroll { max-height: 640px; overflow: auto; border-radius: 14px; }
 .vc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .vc-table th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: var(--surface); box-shadow: 0 1px 0 var(--line); color: var(--muted); font-size: 12px; font-weight: 700; text-align: left; }
@@ -35,25 +33,22 @@
 .vc-table tr.is-priority .vc-late { color: var(--bad); }
 .vc-late { font-weight: 700; }
 .vc-amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.vc-open { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--muted); }
-.vc-open:hover { background: var(--surface-soft); color: var(--ink); }
 .vc-empty { display: grid; justify-items: center; gap: 10px; padding: 32px 16px; text-align: center; color: var(--muted); font-size: 13px; }
 .vc-empty strong { color: var(--ink); font-size: 16px; }
 .vc-pane h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
 .vc-pane-amount { display: grid; gap: 4px; }
 .vc-pane-amount small { color: var(--muted); font-size: 12px; }
-.vc-pane-acts, .vc-send { display: flex; flex-wrap: wrap; gap: 6px; }
+.vc-send { display: flex; flex-wrap: wrap; gap: 6px; }
 .vc-pane .ob-btn { background: var(--surface-soft); }
 .vc-pane .ob-btn.is-dark { background: var(--ink); }
 .vc-reminders { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .vc-reminders li { padding: 4px 10px; border-radius: 999px; background: var(--surface-soft); color: var(--muted); font-size: 11px; font-weight: 600; }
 .vc-forms { display: grid; gap: 8px; }
 .vc-forms :is(summary, .disclosure-button) { min-height: 44px; }
-.vc-pane-empty { min-height: 160px; }
 .vc-agenda.is-late strong { color: var(--bad); }
 .vc-agenda { flex-wrap: wrap; }
 @media (max-width: 1200px) {
-  .vc-work { grid-template-columns: minmax(0, 1fr); }
+  .vc-work.has-side { grid-template-columns: minmax(0, 1fr); }
   .vc-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) { .vc-top { grid-template-columns: minmax(0, 1fr); } }
@@ -64,3 +59,15 @@
 .vc-recovery-list { display: grid; gap: 10px; min-width: 0; }
 .vc-recovery-list h3 { margin: 0; font-size: 15px; }
 .vc-recovery-list .vc-table { min-width: 640px; }
+@media (max-width: 640px) {
+  .vc-main-table { display: block; }
+  .vc-main-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vc-main-table tbody { display: grid; gap: 8px; }
+  .vc-main-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .vc-main-table td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .vc-main-table td:first-child, .vc-main-table td:last-child { grid-column: 1 / -1; }
+  .vc-main-table tr.is-picked { border-color: var(--ink); background: var(--surface-soft); }
+  .vc-main-table tr.is-picked td:first-child { box-shadow: none; }
+  .vc-main-table .row-title { display: inline-flex; align-items: center; min-height: 44px; }
+  .vc-main-table .vc-amount { white-space: normal; }
+}

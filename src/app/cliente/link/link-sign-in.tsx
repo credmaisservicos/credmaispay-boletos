@@ -58,8 +58,8 @@ export function LinkSignIn() {
   if (token === undefined) return <p className="capp-hint" role="status"><LoaderCircle size={14} className="spin" aria-hidden /> Abrindo o link…</p>;
   if (!token) return <div className="capp-form">
     <p className="form-error" role="alert">{message || ERRORS.invalid}</p>
-    <a className="capp-button" href="/cliente">Voltar e pedir novo link ou código</a>
-    <p className="capp-hint">Na tela de entrada, informe seu CPF para receber outro link ou um código.</p>
+    <p className="capp-hint">Informe seu CPF na tela de entrada para receber outro link ou um código.</p>
+    <a className="capp-button" href="/cliente">Pedir novo link ou código</a>
   </div>;
   return <div className="capp-form">
     <p>Confirme para entrar no crediário. O link funciona uma vez só. Só escolha manter a sessão se este aparelho for seu.</p>

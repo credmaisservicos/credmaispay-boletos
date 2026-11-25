@@ -1,20 +1,15 @@
 /* Antecipações às lojas: a board for the money path (to approve, queued, sent, failed) and a history table below. */
-.rp-overview[open] > summary { margin-bottom: 12px; }
 .rp-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: auto 0 0; }
 .rp-facts div { display: grid; gap: 2px; min-width: 0; }
 .rp-facts dt { color: var(--muted); font-size: 12px; }
 .rp-facts dd { margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rp-facts .is-hot dd { color: var(--bad); }
-.rp-board { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
-.rp-monitor { display: grid; gap: 12px; min-width: 0; }
-.rp-approvals .rp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.rp-approvals .rp-card { border: 1px solid var(--line); }
-.rp-col h3 { margin: 0; font-size: 15px; }
-.rp-col .ob-head { gap: 8px; }
-.rp-col { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px; border-radius: 16px; scroll-margin-top: 80px; }
+.rp-board { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+.rp-col { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px; border-radius: 16px; background: var(--surface-soft); scroll-margin-top: 80px; }
 .rp-col.is-hot { box-shadow: inset 0 0 0 1.5px var(--bad); }
 .rp-col > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; font-size: 13px; }
 .rp-col > header span { color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-col > header h3 { margin: 0; font-size: 13px; }
 .rp-hint { margin: 0; color: var(--muted); font-size: 12px; }
 .rp-cards { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .rp-card { display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: var(--surface); font-size: 12px; }
@@ -30,9 +25,6 @@
 .rp-card .ob-btn { width: 100%; justify-content: center; background: var(--surface-soft); }
 .rp-card .ob-btn.is-dark { background: var(--ink); }
 .rp-card .ob-btn:disabled { opacity: .45; cursor: not-allowed; }
-.rp-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.rp-filters label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
-.rp-filters :is(input, select) { min-height: 44px; }
 .rp-scroll { max-height: 640px; overflow: auto; border-radius: 14px; }
 .rp-table { width: 100%; min-width: 960px; border-collapse: collapse; font-size: 13px; }
 .rp-table th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: var(--surface); box-shadow: 0 1px 0 var(--line); color: var(--muted); font-size: 12px; font-weight: 700; text-align: left; }
@@ -40,5 +32,8 @@
 .rp-table small { display: block; color: var(--muted); font-size: 12px; }
 .rp-table .is-money { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rp-table tr.is-stuck td:first-child { box-shadow: inset 4px 0 0 var(--bad); }
-@media (max-width: 1000px) { .rp-board { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) { .rp-approvals .rp-cards, .rp-facts { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1280px) { .rp-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .rp-board { grid-template-columns: minmax(0, 1fr); } .rp-facts { grid-template-columns: minmax(0, 1fr); } }
+
+.rp-board-title { grid-column: 1 / -1; margin: 0; font-size: 16px; font-weight: 700; }
+.rp-page #historico { scroll-margin-top: 120px; }

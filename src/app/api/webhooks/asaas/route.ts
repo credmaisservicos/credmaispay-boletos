@@ -225,4 +225,4 @@ export async function POST(request: Request) {
     logger.error({ eventType: /^[A-Z_]{1,80}$/.test(type) ? type : "unknown", code: safeFailureCode(caught) }, "Asaas webhook processing failed; provider will retry");
     return json({ error: "provider_confirmation_unavailable" }, { status: 503 });
   }
-}
+}

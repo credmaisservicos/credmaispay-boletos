@@ -68,6 +68,7 @@ begin
   end if;
   p := public.application_request_list(p_statuses => array['sale_completed'], p_pending_contract => true);
   if p->>'count' is distinct from '1' or p->'items'->0->>'contract_status' is distinct from 'pending'
+     or p->'items'->0->>'sale_status' is distinct from 'active'
      or p->'items'->0->>'id' is distinct from current_setting('qa.ag.app') then
     raise exception 'pending contract filter lost the visible sale or admitted another unit';
   end if;

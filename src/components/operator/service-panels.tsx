@@ -46,9 +46,11 @@ export function InternalNotes({ entity, entityId, notes, authors, hidden }: {
 }
 
 /** Multipart form to the upload route; PDF, JPG or PNG up to 10 MB. */
-export function AttachmentUpload({ action, field, id, label }: { action: string; field: "request_id" | "ticket_id"; id: string; label: string }) {
+export function AttachmentUpload({ action, field, id, label, returnQuery }: { action: string; field: "request_id" | "ticket_id"; id: string; label: string; returnQuery?: string }) {
   // The id also goes in the URL so an oversized upload (body not read) still returns to the same item.
-  return <form action={`${action}?${field}=${encodeURIComponent(id)}`} method="post" encType="multipart/form-data" className="svc-panel">
+  const params = new URLSearchParams({ [field]: id });
+  if (returnQuery) params.set("retorno", returnQuery);
+  return <form action={`${action}?${params}`} method="post" encType="multipart/form-data" className="svc-panel">
     <input type="hidden" name={field} value={id} />
     <div className="form-field"><label htmlFor={`file-${id}`}>{label}</label><input id={`file-${id}`} name="file" type="file" required accept="application/pdf,image/png,image/jpeg" /><small className="form-microcopy">PDF, JPG ou PNG, até 10 MB.</small></div>
     <PendingSubmit className="button-secondary" pendingLabel="Enviando…">Enviar arquivo</PendingSubmit>
