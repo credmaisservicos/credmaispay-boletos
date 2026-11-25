@@ -21,7 +21,9 @@ export function TaskCard({ task, stores }: { task: ReminderCardData; stores?: St
   const editTrigger = useRef<HTMLButtonElement>(null);
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const close = () => {
-    (panel === "edit" ? editTrigger : deleteTrigger).current?.focus();
+    const trigger = (panel === "edit" ? editTrigger : deleteTrigger).current;
+    const menu = trigger?.closest("details");
+    (menu?.open ? trigger : menu?.querySelector("summary"))?.focus();
     setPanel(null);
   };
   return <li id={`lembrete-${task.id}`} className={`reminder-card${task.overdue ? " is-due" : ""}`}>
@@ -41,17 +43,22 @@ export function TaskCard({ task, stores }: { task: ReminderCardData; stores?: St
           {task.done_at ? <><RotateCcw size={16} aria-hidden="true" /> Reabrir</> : <><Check size={16} aria-hidden="true" /> Concluir</>}
         </TaskSubmitButton>
       </form>
-      {!task.done_at && <button ref={editTrigger} className="button-secondary" type="button" aria-expanded={panel === "edit"} aria-controls={`${id}-edit`} onClick={() => setPanel(panel === "edit" ? null : "edit")}><Pencil size={15} aria-hidden="true" /> Editar</button>}
-      {!task.done_at && <form action={updateTask}>
-        <input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} />
-        <TaskSubmitButton className="button-secondary" pendingLabel="Adiando…" name="snooze" value="1h"><AlarmClock size={15} aria-hidden="true" /> +1 h</TaskSubmitButton>
-        <TaskSubmitButton className="button-secondary" pendingLabel="Adiando…" name="snooze" value="amanha">Amanhã 9h</TaskSubmitButton>
-      </form>}
-      {task.store_id && <Link className="button-secondary" href={`/operador/lojas/${task.store_id}`}>Abrir loja</Link>}
-      {task.customerHref && <Link className="button-secondary" href={task.customerHref}>Abrir cliente</Link>}
-      {task.application_id && <Link className="button-secondary" href={`/operador/solicitacoes/${task.application_id}`}><ArrowUpRight size={16} aria-hidden="true" /> Ver solicitação</Link>}
-      {taskProtocolHref(task) && <Link className="button-secondary" href={taskProtocolHref(task)!}>Abrir protocolo</Link>}
-      <button ref={deleteTrigger} className="button-secondary task-delete-trigger" type="button" aria-expanded={panel === "delete"} aria-controls={`${id}-delete`} onClick={() => setPanel(panel === "delete" ? null : "delete")}><Trash2 size={15} aria-hidden="true" /> Excluir</button>
+      <details className="task-more">
+        <summary className="disclosure-button">Mais ações</summary>
+        <div className="task-more-actions">
+          {!task.done_at && <button ref={editTrigger} className="button-secondary" type="button" aria-expanded={panel === "edit"} aria-controls={`${id}-edit`} onClick={() => setPanel(panel === "edit" ? null : "edit")}><Pencil size={15} aria-hidden="true" /> Editar</button>}
+          {!task.done_at && <form action={updateTask}>
+            <input type="hidden" name="id" value={task.id} /><input type="hidden" name="version" value={task.updated_at} />
+            <TaskSubmitButton className="button-secondary" pendingLabel="Adiando…" name="snooze" value="1h"><AlarmClock size={15} aria-hidden="true" /> +1 h</TaskSubmitButton>
+            <TaskSubmitButton className="button-secondary" pendingLabel="Adiando…" name="snooze" value="amanha">Amanhã 9h</TaskSubmitButton>
+          </form>}
+          {task.store_id && <Link className="button-secondary" href={`/operador/lojas/${task.store_id}`}>Abrir loja</Link>}
+          {task.customerHref && <Link className="button-secondary" href={task.customerHref}>Abrir cliente</Link>}
+          {task.application_id && <Link className="button-secondary" href={`/operador/solicitacoes/${task.application_id}`}><ArrowUpRight size={16} aria-hidden="true" /> Ver solicitação</Link>}
+          {taskProtocolHref(task) && <Link className="button-secondary" href={taskProtocolHref(task)!}>Abrir protocolo</Link>}
+          <button ref={deleteTrigger} className="button-secondary task-delete-trigger" type="button" aria-expanded={panel === "delete"} aria-controls={`${id}-delete`} onClick={() => setPanel(panel === "delete" ? null : "delete")}><Trash2 size={15} aria-hidden="true" /> Excluir</button>
+        </div>
+      </details>
     </div>
     {!task.done_at && <div id={`${id}-edit`} className="task-inline-panel" hidden={panel !== "edit"} onKeyDown={event => { if (event.key === "Escape") close(); }}>
       <h4>Editar lembrete</h4>

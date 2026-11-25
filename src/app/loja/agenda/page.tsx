@@ -2,7 +2,6 @@ import { z } from "zod";
 import { AgendaContact } from "@/components/store/agenda-contact";
 import { formatDateTime } from "@/lib/ui/labels";
 import Link from "next/link";
-import { CountUp } from "@/components/operator/count-up";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { ListPagination } from "@/components/list-pagination";
@@ -12,7 +11,6 @@ import { StoreToast } from "@/components/store/store-toast";
 import { AFTERSALE_KINDS, INTEREST_STAGES, QUOTATION_STAGES } from "@/lib/store-modules";
 import { todayInBrazil } from "@/lib/ui/labels";
 import { AGENDA_KINDS, AGENDA_PERIODS, agendaFilters, agendaHref, agendaSourceHref, agendaPeriodLabel } from "@/lib/store/agenda.mjs";
-import styles from "./agenda.module.css";
 
 type AgendaItem = {
   id: string; kind: keyof typeof AGENDA_KINDS; source_id: string; customer_name: string; phone: string | null;
@@ -28,11 +26,11 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
   const historyId=typeof params.historico==="string" && z.uuid().safeParse(params.historico).success ? params.historico : "";
   const historyKind=typeof params.historico_tipo==="string" && Object.hasOwn(AGENDA_KINDS,params.historico_tipo) ? params.historico_tipo : "";
   const historyPage=Math.max(1,Math.min(1000000,Number(params.contatos)||1));
-  const historyResult=historyId&&historyKind ? await client.rpc("store_agenda_contact_history",{p_kind:historyKind,p_id:historyId,p_page:Math.floor(historyPage)}) : null;
-  const history=historyResult?.data as {count:number;items:{id:string;result:string;created_at:string;responsible_name:string;next_on:string|null}[]}|null;
-  const { data, error } = await client.rpc("store_agenda_page", {
-    p_page: filters.page, p_query: filters.query, p_kind: filters.kind, p_period: filters.period,
-  });
+  const [{ data, error }, historyResult] = await Promise.all([
+    client.rpc("store_agenda_page", { p_page: filters.page, p_query: filters.query, p_kind: filters.kind, p_period: filters.period }),
+    historyId && historyKind ? client.rpc("store_agenda_contact_history", { p_kind: historyKind, p_id: historyId, p_page: Math.floor(historyPage) }) : null,
+  ]);
+  const history = historyResult?.data as { count: number; items: { id: string; result: string; created_at: string; responsible_name: string; next_on: string | null }[] } | null;
   const result = data as AgendaPage | null;
   const today = result?.today ?? todayInBrazil();
   const groups = PERIODS.map(label => ({
@@ -42,7 +40,7 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
   const hasFilters = filters.query || filters.kind || filters.period !== "open";
   const historyItem = result?.items.find(item => item.source_id === historyId && item.kind === historyKind);
   return <div className="page-content store-list-page ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Início" href="/loja">Agenda</StoreCrumb><h1>Agenda da loja</h1><p>Comece pelos contatos atrasados e depois confira os de hoje.</p></div><div className="ob-acts"><Link className="ob-btn" href={agendaHref(filters, 1, true)}>Exportar CSV</Link></div></header>
+    <header className="ob-hello"><div><StoreCrumb parent="Início" href="/loja">Agenda</StoreCrumb><h1>Agenda da loja</h1></div><div className="ob-acts"><Link className="ob-btn" href={agendaHref(filters, 1, true)}>Exportar CSV</Link></div></header>
     <StoreToast message={params.salvo ? "Contato e data atualizados." : null} />
     {params.erro && <ErrorNote>{params.erro==="versao" ? "Este registro mudou. Confira a agenda atualizada antes de tentar novamente." : "Não foi possível salvar. Confira o resultado, a data e seu acesso ao registro."}</ErrorNote>}
     {historyId && historyKind && <section className="ob-card scroll-mt-24" id="contatos">
@@ -56,19 +54,17 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
         <ListPagination page={Math.floor(historyPage)} count={history.count} pageSize={25} href={page=>`${listHref}&historico=${historyId}&historico_tipo=${historyKind}&contatos=${page}#contatos`} label="Páginas dos contatos"/>
       </>}
     </section>}
-    <section className="panel scroll-mt-24" id="atendimentos">
-      <div className="panel-header"><div><h2>Atendimentos em aberto</h2><p>{error ? "Consulta indisponível." : `${result?.count ?? 0} registros no filtro.`} Datas no horário de Brasília.</p></div></div>
-      <form method="get" className="form-grid p-4 pt-0">
-        <label className="form-field form-field-wide">Buscar cliente ou descrição<input name="q" type="search" maxLength={80} defaultValue={filters.query} /></label>
-        <label className="form-field">Tipo<select name="tipo" defaultValue={filters.kind}><option value="">Todos os tipos</option>{Object.entries(AGENDA_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="form-field">Período<select name="periodo" defaultValue={filters.period}>{Object.entries(AGENDA_PERIODS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <div className="inline-actions form-field-wide"><button className="button-secondary" type="submit">Filtrar agenda</button>{hasFilters && <Link className="row-subtle-link inline-flex min-h-11 items-center" href="/loja/agenda">Limpar filtros</Link>}</div>
+    <section className="ob-card scroll-mt-24" id="atendimentos">
+      <div className="ob-head"><div><h2>Atendimentos em aberto</h2>{!error && <p>{result?.count ?? 0} registros</p>}</div></div>
+      <form method="get" action="/loja/agenda#atendimentos" className="ob-list-tools" role="search">
+        <label className="ob-list-field ob-list-search">Buscar cliente ou descrição<input name="q" type="search" maxLength={80} defaultValue={filters.query} /></label>
+        <label className="ob-list-field">Tipo<select name="tipo" defaultValue={filters.kind}><option value="">Todos os tipos</option>{Object.entries(AGENDA_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="ob-list-field">Prazo<select name="periodo" defaultValue={filters.period}>{Object.entries(AGENDA_PERIODS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <button className="ob-btn is-dark" type="submit">Aplicar</button>{hasFilters && <Link className="ob-btn" href="/loja/agenda#atendimentos">Limpar</Link>}
       </form>
-      <p className="form-microcopy p-4 pt-0">Sem data reúne registros sem agendamento. Retorno e validade do mesmo orçamento são compromissos separados. Registre o contato ou reagende por aqui; as demais alterações continuam no módulo de origem.</p>
-      {error ? <div className="p-4 pt-0"><ErrorNote retry>Não foi possível carregar a agenda. Tente novamente.</ErrorNote></div> : <>
-        <ul className={`ob-week om-stagger ${styles.periods}`} aria-label="Compromissos por prazo nesta página">{groups.map(({ label, items }) => <li key={label} className={label === "Hoje" ? "is-today" : ""}><b className={label === "Atrasado" && items.length ? styles.overdue : undefined}><CountUp value={items.length} /></b>{label}</li>)}</ul>
+      {error ? <ErrorNote retry>Não foi possível carregar a agenda. Tente novamente.</ErrorNote> : <>
         {!result?.items.length && <div className="empty-state"><p>{hasFilters ? "Nenhum atendimento corresponde a estes filtros. Ajuste a busca para ver outros compromissos." : "Marque um retorno em Orçamentos ou acompanhe uma entrega em Pós-venda para ver os compromissos aqui."}</p>{!hasFilters && <div className="inline-actions mt-3"><Link className="button-secondary" href="/loja/orcamentos">Abrir orçamentos</Link><Link className="button-secondary" href="/loja/pos-venda">Abrir pós-venda</Link></div>}</div>}
-        <div className="p-4 pt-0 grid gap-4">{groups.map(({ label, items }) => items.length > 0 && <section key={label} className="lv-agenda-group">
+        <div className="grid gap-4">{groups.map(({ label, items }) => items.length > 0 && <section key={label} className="lv-agenda-group">
           <h3 className="mb-2">{label} <small className="text-muted">({items.length})</small></h3>
           <ul className="grid list-none gap-2 p-0">{items.map(item => {
           const href = agendaSourceHref(item);
@@ -80,15 +76,17 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
               {item.due_on && <time className="font-semibold" dateTime={item.due_on}>{item.due_on.split("-").reverse().join("/")}</time>}
             </div>
             {item.last_contact && <p className="text-muted [overflow-wrap:anywhere]">Último contato: {item.last_contact.result}<br/><small>{item.last_contact.responsible_name} · {formatDateTime(item.last_contact.created_at)}</small></p>}
-            <div className={`inline-actions flex-wrap ${styles.contactActions}`}>
-              <AgendaContact item={item} today={today} filters={filters} />
-              <Link className="row-subtle-link inline-flex min-h-11 items-center" aria-label={`Ver histórico de ${item.customer_name} · ${item.title}`} aria-current={historyId === item.source_id && historyKind === item.kind ? "true" : undefined} href={`${listHref}&historico=${item.source_id}&historico_tipo=${item.kind}#contatos`}>Ver histórico</Link>
-              {href && (href !== "/loja/clientes/novo" || canRegisterCustomer) && <Link className="row-subtle-link inline-flex min-h-11 items-center" href={href}>{href === "/loja/clientes/novo" ? "Conferir e cadastrar cliente" : `Abrir ${item.kind === "aftersale" ? "pós-venda" : item.kind === "interest" ? "interesse" : "orçamento"}`}</Link>}
-            </div>
+            <AgendaContact item={item} today={today} filters={filters}>
+              <Link className="button-secondary" aria-label={`Ver histórico de ${item.customer_name} · ${item.title}`} aria-current={historyId === item.source_id && historyKind === item.kind ? "true" : undefined} href={`${listHref}&historico=${item.source_id}&historico_tipo=${item.kind}#contatos`}>Ver histórico</Link>
+              {href && (href !== "/loja/clientes/novo" || canRegisterCustomer) && <Link className="button-secondary" href={href}>{href === "/loja/clientes/novo" ? "Conferir e cadastrar cliente" : `Abrir ${item.kind === "aftersale" ? "pós-venda" : item.kind === "interest" ? "interesse" : "orçamento"}`}</Link>}
+            </AgendaContact>
           </li>;
         })}</ul></section>)}</div>
-        <ListPagination page={filters.page} count={result?.count ?? 0} pageSize={25} href={page => agendaHref(filters, page)} label="Páginas da agenda" />
+        <ListPagination page={filters.page} count={result?.count ?? 0} pageSize={25} href={page => agendaHref(filters, page) + "#atendimentos"} label="Páginas da agenda" />
       </>}
     </section>
+    <details className="ob-card ob-fold"><summary className="disclosure-button">Sobre os compromissos</summary>
+      <p className="ob-quiet">As datas seguem o horário de Brasília. Sem data reúne registros sem agendamento. Retorno e validade do mesmo orçamento são compromissos separados. Registre o contato ou reagende por aqui; as demais alterações continuam no módulo de origem.</p>
+    </details>
   </div>;
 }

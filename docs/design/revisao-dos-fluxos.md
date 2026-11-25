@@ -47,6 +47,12 @@ A lista de Lojas é a referência para as telas de operação. A primeira leitur
 - Portal do cliente e Rua. O início do cliente reúne as ações rápidas e abre o envio de comprovante com assunto preenchido. Compras vem antes da central de documentos. Conta recolhe as preferências e Atendimento recolhe os canais alternativos. Agenda mostra retornos antes do calendário.
 - Administração e acesso. Configurações abre na busca por ajuste. Auditoria prioriza filtros e eventos e usa o mesmo recorte no CSV. Saúde exibe filas com itens e ordena rotinas com problemas primeiro. O formulário de entrada tem controle para visualizar a senha digitada.
 
+## Quarta entrega
+
+- Rua. O início abre nos retornos agendados, com link para cada contato na Agenda. Metas apresenta o resultado por vendedor antes da comparação. Comissões alinha mês e situação com os totais e os lançamentos.
+- Loja. O início concentra as pendências junto ao balcão, com um único seletor de tipo. A Agenda mantém o recorte ao navegar e reúne canais de contato, histórico e registro de origem no menu do compromisso.
+- Operador. O Painel gerencial mostra filas e próximas análises antes dos resultados. Lembretes apresenta os vencidos antes dos próximos, com calendário, ações secundárias e campos opcionais sob demanda.
+
 ## Critérios de verificação das próximas telas
 
 - Conferir perfis, unidade ativa, links diretos e filtros ao voltar.

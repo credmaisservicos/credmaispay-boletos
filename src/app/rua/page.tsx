@@ -63,33 +63,6 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
       <p className="rua-empty">Sua comissão: {percent(panel.me.rate_bps)} de cada venda feita{coordinator && panel.me.override_bps > 0 ? ` · ${percent(panel.me.override_bps)} sobre as vendas da equipe` : ""}.</p>
     </section>
 
-    {coordinator && <section className="ob-card" aria-labelledby="rua-team-title">
-      <div className="ob-head"><h2 id="rua-team-title"><Users size={16} className="inline" aria-hidden /> Minha equipe</h2></div>
-      {equipe && <p className={`capp-toast ${equipe === "ok" ? "" : "is-bad"}`} role="status">{Object.hasOwn(TEAM_MESSAGES, equipe) ? TEAM_MESSAGES[equipe] : TEAM_MESSAGES.erro}</p>}
-      {panel.team.length === 0 ? <p className="rua-empty">Nenhum vendedor na sua equipe ainda. Adicione abaixo.</p>
-        : <div className="rua-list">{panel.team.map((member) => <div key={member.id} className="rua-row">
-          <span className="rua-main"><strong>{member.name}{member.active ? "" : " (desativado)"}</strong>
-            <small>Este mês: {member.forms_month} ficha(s) · {member.sales_month} venda(s) · {formatCents(Number(member.sales_month_cents))}</small></span>
-          <ModalAction label={member.active ? "Desativar" : "Reativar"} title="Acesso do vendedor" tone="danger">
-            <form action={coordinatorSaveSeller}>
-              <input type="hidden" name="user_id" value={member.id} /><input type="hidden" name="full_name" value={member.name} /><input type="hidden" name="phone" value={member.phone ?? ""} />
-              <input type="hidden" name="active" value={member.active ? "false" : "true"} />
-              <button className="capp-button is-secondary" type="submit">Confirmar: {member.active ? "desativar" : "reativar"} {member.name.split(" ")[0]}</button>
-            </form>
-          </ModalAction>
-        </div>)}</div>}
-      <details className="capp-card">
-        <summary className="capp-form-title disclosure-button"><UserPlus size={16} className="inline" aria-hidden /> Adicionar vendedor</summary>
-        <form action={coordinatorSaveSeller} className="capp-form">
-          <label htmlFor="s-name">Nome</label><input id="s-name" name="full_name" required minLength={3} maxLength={120} />
-          <label htmlFor="s-email">E-mail (ele recebe o convite)</label><input id="s-email" name="email" type="email" required />
-          <label htmlFor="s-phone">Celular</label><input id="s-phone" name="phone" type="tel" inputMode="tel" />
-          <p className="capp-muted">Comissão do vendedor: {percent(panel.me.seller_rate_bps)} de cada venda (definida pela CredMaisPay).</p>
-          <button className="capp-button" type="submit">Adicionar vendedor</button>
-        </form>
-      </details>
-    </section>}
-
     <section className="ob-card" aria-labelledby="rua-late-title">
       <div className="ob-head"><h2 id="rua-late-title">Clientes em atraso{coordinator ? " da equipe" : ""}</h2><span className="ob-chip is-on">{panel.late.length}</span></div>
       {panel.late.length === 0 ? <p className="rua-empty">Nenhum cliente em atraso.</p>
@@ -115,5 +88,34 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
         })}</div>}
       {moreForms && <Link className="ob-btn" href={`/rua?fichas=${formsLimit + FORMS_STEP}#rua-forms-title`} scroll={false}>Carregar mais fichas</Link>}
     </section>
+    {coordinator && <details className="ob-card ob-fold" open={Boolean(equipe)}>
+      <summary className="disclosure-button"><Users size={16} className="inline" aria-hidden /> Minha equipe</summary>
+      <div className="ob-fold-content">
+        {equipe && <p className={`capp-toast ${equipe === "ok" ? "" : "is-bad"}`} role="status">{Object.hasOwn(TEAM_MESSAGES, equipe) ? TEAM_MESSAGES[equipe] : TEAM_MESSAGES.erro}</p>}
+        {panel.team.length === 0 ? <p className="rua-empty">Nenhum vendedor na sua equipe ainda. Adicione abaixo.</p>
+          : <div className="rua-list">{panel.team.map((member) => <div key={member.id} className="rua-row">
+            <span className="rua-main"><strong>{member.name}{member.active ? "" : " (desativado)"}</strong>
+              <small>Este mês: {member.forms_month} ficha(s) · {member.sales_month} venda(s) · {formatCents(Number(member.sales_month_cents))}</small></span>
+            <ModalAction label={member.active ? "Desativar" : "Reativar"} title="Acesso do vendedor" tone="danger">
+              <form action={coordinatorSaveSeller}>
+                <input type="hidden" name="user_id" value={member.id} /><input type="hidden" name="full_name" value={member.name} /><input type="hidden" name="phone" value={member.phone ?? ""} />
+                <input type="hidden" name="active" value={member.active ? "false" : "true"} />
+                <button className="capp-button is-secondary" type="submit">Confirmar: {member.active ? "desativar" : "reativar"} {member.name.split(" ")[0]}</button>
+              </form>
+            </ModalAction>
+          </div>)}</div>}
+        <details className="capp-card">
+          <summary className="capp-form-title disclosure-button"><UserPlus size={16} className="inline" aria-hidden /> Adicionar vendedor</summary>
+          <form action={coordinatorSaveSeller} className="capp-form">
+            <label htmlFor="s-name">Nome</label><input id="s-name" name="full_name" required minLength={3} maxLength={120} />
+            <label htmlFor="s-email">E-mail (ele recebe o convite)</label><input id="s-email" name="email" type="email" required />
+            <label htmlFor="s-phone">Celular</label><input id="s-phone" name="phone" type="tel" inputMode="tel" />
+            <p className="capp-muted">Comissão do vendedor: {percent(panel.me.seller_rate_bps)} de cada venda (definida pela CredMaisPay).</p>
+            <button className="capp-button" type="submit">Adicionar vendedor</button>
+          </form>
+        </details>
+      </div>
+    </details>}
+
   </div>;
 }

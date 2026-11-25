@@ -12,21 +12,19 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .bento-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas:
   "focus focus m1 m2"
   "focus focus m3 money"
-  "chart chart chart chart"
   "recent recent recent tools"
-  "recent recent recent todos"
-  "extras extras extras extras";
-  /* The action list takes the height left beside the recent table, so neither card ends in an empty block. */
-  grid-template-rows: auto auto auto auto 1fr auto; }
+  "chart chart chart chart"
+  "extras extras extras extras"; }
 .store-shell .bento-m1 { grid-area: m1; } .store-shell .bento-m2 { grid-area: m2; } .store-shell .bento-m3 { grid-area: m3; }
 .store-shell .bento-focus { grid-area: focus; } .store-shell .bento-chart { grid-area: chart; } .store-shell .bento-money { grid-area: money; }
 .store-shell .bento-recent { grid-area: recent; } .store-shell .bento-tools { grid-area: tools; }
-.store-shell .bento-todos { grid-area: todos; } .store-shell .bento-extras { grid-area: extras; }
+.store-shell .bento-extras { grid-area: extras; }
 .store-shell .bento-grid > * { min-width: 0; }
 
 
 /* Metric tiles: number and small trend line share the bottom row. */
 .store-shell .bento-grid > .ob-card { min-height: 132px; }
+.store-shell .bento-grid > .bento-chart:not([open]) { min-height: 0; }
 .store-shell .bento-spark { flex: none; width: 76px; height: 30px; overflow: visible; }
 /* Money keeps whole on one line inside a quarter-width card. */
 .store-shell .bento-m1 .ob-big { font-size: clamp(22px, 2vw, 30px); }
@@ -37,18 +35,7 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .store-counter-focus p { margin: 0; font-size: 14px; }
 .store-shell .bento-counter-title { display: grid; gap: 2px; color: inherit; text-decoration: none; }
 .store-shell .bento-counter-title small { color: var(--muted); font-size: 12px; }
-.store-shell .bento-counter-title:hover .ob-dark-title { text-decoration: underline; }
-.store-shell .bento-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
-.store-shell .bento-steps li { padding-top: 7px; border-top: 3px solid color-mix(in srgb, var(--ink) 14%, var(--surface)); color: var(--muted); font-size: 12px; }
-.store-shell .bento-steps :is(.is-done, .is-current) { border-top-color: var(--ink); color: var(--ink); }
-.store-shell .bento-steps .is-current { border-top-color: var(--accent); font-weight: 700; animation: om-breathe 1.4s ease-in-out infinite; }
 .store-shell .bento-next { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
-.store-shell .bento-next .ob-list > li > .is-hot { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.store-shell .bento-next .ob-list > li > .is-hot .ob-ico { background: var(--ink); color: var(--surface); }
-/* Each next action carries its own button (Concluir venda, Responder...); the row itself is not a link. */
-.store-shell .bento-next .bento-next-action { min-height: 44px; padding: 0 14px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 12px; }
-.store-shell .bento-next .ob-list > li > .is-hot .bento-next-action { background: var(--ink); color: var(--surface); box-shadow: none; }
-.store-shell .bento-next .bento-next-action:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* Compact attention strips (overdue fee, online forms waiting): icon or avatars, one line of text, one button. */
 .store-shell .store-strip { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
@@ -64,7 +51,6 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
   .store-shell .store-strip { flex-wrap: wrap; }
   .store-shell .store-strip > .ob-btn { flex: 1 1 100%; justify-content: center; }
 }
-.store-shell .bento-next .ob-list > li > a > svg { flex: none; color: var(--muted); }
 
 /* Chart: month bars in ink; the current month is solid, the others soft. */
 .store-shell .bento-hist { height: 170px; gap: 10px; }
@@ -141,9 +127,9 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
     "focus focus"
     "m1 m2"
     "m3 money"
-    "chart chart"
     "recent recent"
-    "todos tools"
+    "tools tools"
+    "chart chart"
     "extras extras"; }
 }
 @media (max-width: 760px) {
@@ -156,10 +142,9 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
     "m1 m1"
     "m2 m3"
     "money money"
-    "chart chart"
     "recent recent"
-    "todos todos"
     "tools tools"
+    "chart chart"
     "extras extras"; }
   /* Phones: only the current month keeps its value above the bar (the others stay in the bar title). */
   .store-shell .bento-hist li:not(.is-on) b { visibility: hidden; }
@@ -227,11 +212,6 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 /* Focus card lives in the narrowest column: title and timer wrap instead of overflowing, steps keep one line, actions wrap under the text. */
 .store-shell .bento-focus .ob-head { flex-wrap: wrap; row-gap: 4px; }
 .store-shell .bento-focus .ob-head h2 { white-space: nowrap; }
-.store-shell .bento-steps { grid-template-columns: repeat(4, max-content); justify-content: space-between; }
-.store-shell .bento-steps li { white-space: nowrap; }
-.store-shell .bento-next .ob-list > li > div { flex-wrap: wrap; row-gap: 8px; }
-.store-shell .bento-next .ob-list > li > div > .ob-txt { flex: 1 1 110px; min-width: 0; }
-.store-shell .bento-next .bento-next-action { margin-left: auto; flex: none; }
 
 /* Very narrow phones (320 px): the gauge shrinks and the amount wraps inside the card instead of running past its edge. */
 @media (max-width: 380px) {
