@@ -27,6 +27,11 @@ test("Anthropic requests do not enable automatic model fallback", () => {
   assert.match(review, /client\.beta\.messages\.create\(\{\s*model,/);
 });
 
+test("OpenAI requests do not persist the response as application state", () => {
+  const review = read("src/lib/ai/credit-review.ts");
+  assert.match(review, /client\.responses\.create\(\{\s*model,\s*store: false,/);
+});
+
 test("a failed document or identity read stops the AI review and releases its claim", () => {
   const route = read("src/app/api/cron/analise-ia/route.ts");
   assert.match(route, /const \{ data: rows, error: rowsError \} = await admin\.from\("application_documents"\)[\s\S]*if \(rowsError\) throw new ReviewContextLoadError/);

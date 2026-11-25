@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { aiStatementExtraction, aiStatementFromText, AI_REVIEW_MODEL } from "@/lib/ai/credit-review";
+import { aiStatementExtraction, aiStatementFromText, AI_REVIEW_MODEL, isOpenAi } from "@/lib/ai/credit-review";
 import { createHash } from "node:crypto";
 import { nativePdfPages } from "@/lib/ai/pdf-text";
 import { ocrUsable, visionConfigured, visionOcr } from "@/lib/vision/client";
@@ -48,12 +48,12 @@ export async function extractPendingStatements(admin: SupabaseClient, maxDocumen
         await finish({ status: "unavailable", summary: realProblem === "tipo" ? "O formato do arquivo não confere com o envio." : "Arquivo grande demais para a leitura automática." });
         continue;
       }
-      // Order of reading: native PDF text, then the local OCR worker (free), and only then the paid vision read of the pages.
+      // OpenAI reads scanned statements directly. Native PDF text still avoids an image request.
       let texts = doc.mime_type === "application/pdf" ? await nativePdfPages(bytes) : null;
       let source: "pdf_text" | "ocr" | "vision" = texts ? "pdf_text" : "vision";
       let evidence = (texts ?? []).map((text, index) => ({ page: index + 1, text, confidence: null as number | null }));
       let ocrError: string | null = null, ocrTruncated = false;
-      if (!texts) {
+      if (!texts && !isOpenAi(AI_REVIEW_MODEL)) {
         if (!visionConfigured()) ocrError = "nao_configurado";
         else {
           const ocr = await visionOcr(bytes);

@@ -8,7 +8,7 @@ const MAGIC = { "image/jpeg": [0xff, 0xd8, 0xff, 0xe0], "image/png": [0x89, 0x50
 const LINES = { legible: true, truncated: false, lines: [{ page: 1, date: "2026-08-05", amount_cents: 123456, direction: "out", counterparty: "JOAO", description: "PIX" }] };
 const ai = (value = LINES) => ({ value, model: "m", inputTokens: 10, outputTokens: 5 });
 
-function setup({ mime = "application/pdf", native = null, configured = true, ocr = null, runs = [], aiText = ai(), aiVision = ai(), stored = null } = {}) {
+function setup({ mime = "application/pdf", native = null, configured = true, ocr = null, runs = [], aiText = ai(), aiVision = ai(), stored = null, model = "m" } = {}) {
   const log = { writes: [], calls: [] };
   const docs = [{ id: "doc1", store_id: "st", application_id: "app", mime_type: mime, file_size_bytes: 1000, object_path: "st/app/x", statement_month: "2026-08-01" }];
   const tables = { applications: [{ id: "app" }], application_documents: docs, application_statement_runs: runs };
@@ -37,7 +37,8 @@ function setup({ mime = "application/pdf", native = null, configured = true, ocr
   const module = loadTs("src/lib/ai/statement-extraction.ts", {
     "server-only": {},
     "@/lib/ai/credit-review": {
-      AI_REVIEW_MODEL: "m",
+      AI_REVIEW_MODEL: model,
+      isOpenAi: (name) => name.startsWith("gpt-"),
       aiStatementFromText: async (pages) => { log.calls.push({ text: pages }); return aiText; },
       aiStatementExtraction: async () => { log.calls.push("vision-ai"); return aiVision; },
     },
@@ -53,13 +54,24 @@ function setup({ mime = "application/pdf", native = null, configured = true, ocr
 const okOcr = { ok: true, value: { pages: [{ page: 1, text: "05/08 PIX JOAO 1.234,56", chars: 400, confidence: 0.93, unreadable: 0, source: "ocr" }, { page: 2, text: "segunda", chars: 300, confidence: 0.9, unreadable: 0, source: "ocr" }], total_pages: 2, truncated: false, timed_out: false, engine: "e", ms: 9 } };
 
 test("PDF com texto: nem OCR nem IA de visão; evidência por página (pdf_text) gravada", async () => {
-  const s = setup({ native: ["pagina um", "pagina dois"] });
+  const s = setup({ model: "gpt-ocr-test", native: ["pagina um", "pagina dois"] });
   await s.run();
   assert.ok(!s.log.calls.includes("ocr") && !s.log.calls.includes("vision-ai"));
   assert.equal(s.final().source, "pdf_text");
   assert.deepEqual(s.pages().map((p) => [p.page, p.source]), [[1, "pdf_text"], [2, "pdf_text"]]);
   assert.match(s.pages()[0].text_sha256, /^[0-9a-f]{64}$/);
   assert.equal(s.pages()[0].confidence_bp, null);
+});
+
+test("OpenAI configurada lê o extrato escaneado em uma chamada sem depender do worker facial", async () => {
+  for (const mime of ["application/pdf", "image/jpeg"]) {
+    const s = setup({ model: "gpt-ocr-test", mime, ocr: okOcr });
+    await s.run();
+    assert.deepEqual(s.log.calls.filter((call) => call === "ocr" || call === "vision-ai"), ["vision-ai"]);
+    assert.equal(s.final().source, "vision");
+    assert.equal(s.final().ocr_error, null);
+    assert.equal(s.final().status, "done");
+  }
 });
 
 test("PDF/imagem escaneado: OCR local alimenta a IA só com texto (sem imagem), origem ocr e confiança por página", async () => {

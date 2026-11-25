@@ -1,4 +1,4 @@
-# Worker de visão (OCR + rosto) do projeto crediario. Construído no GitHub Actions, nunca na VPS.
+# Worker de visão (OCR + rosto) do projeto crediario. Prepare as dependências e os pesos fora da VPS.
 # Base fixada por digest; dependências com hash (--require-hashes); pesos com SHA-256 (fetch_models.py).
 FROM python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c AS build
 WORKDIR /build
@@ -20,5 +20,5 @@ ENV PYTHONPATH=/deps PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREAD
 USER vision
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=15s --start-period=60s --retries=3 \
-  CMD python -c "import os,urllib.request;r=urllib.request.Request('http://127.0.0.1:8080/readyz',headers={'Authorization':'Bearer '+os.environ['VISION_TOKEN']});urllib.request.urlopen(r,timeout=12)" || exit 1
+  CMD ["python", "-c", "import os,urllib.request;r=urllib.request.Request('http://127.0.0.1:8080/readyz',headers={'Authorization':'Bearer '+os.environ['VISION_TOKEN']});urllib.request.urlopen(r,timeout=12)"]
 CMD ["python", "app.py"]

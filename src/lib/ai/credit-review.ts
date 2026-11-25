@@ -6,7 +6,7 @@ import { z } from "zod";
 // Model and provider are selected by deployment configuration and never by request data.
 export const AI_REVIEW_MODEL = process.env.AI_REVIEW_MODEL?.trim() ?? "";
 const isReviewModel = (model: string) => /^(claude|gpt)-[a-z0-9.-]{2,40}$/.test(model);
-const isOpenAi = (model: string) => model.startsWith("gpt-");
+export const isOpenAi = (model: string) => model.startsWith("gpt-");
 const hasKey = (model: string) => Boolean(isOpenAi(model) ? process.env.OPENAI_API_KEY : process.env.ANTHROPIC_API_KEY);
 const SUPPORT_AI_MODEL = process.env.SUPPORT_AI_MODEL?.trim() || AI_REVIEW_MODEL;
 
@@ -263,7 +263,7 @@ async function openAiJson(model: string, call: JsonCall, facts: string, document
   content.push({ type: "input_text", text: facts });
   const response = await client.responses.create({
     model,
-    ...(call.interactive && { store: false }),
+    store: false,
     instructions: call.system,
     input: [{ role: "user", content }],
     max_output_tokens: call.maxTokens,

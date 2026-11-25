@@ -1,5 +1,6 @@
 """Worker de ponta a ponta com fixtures sintéticos. Roda no CI (precisa de onnxruntime/opencv/rapidocr/pypdfium2 e dos pesos)."""
 import base64
+from http.client import HTTPConnection
 import json
 import os
 import sys
@@ -100,7 +101,14 @@ class Ocr(Base):
         self.assertEqual(self.post("/v1/ocr", b"%PDF-1.4 isto nao e um pdf")[0], 422)
 
     def test_corpo_acima_do_limite_e_recusado(self):
-        self.assertEqual(self.post("/v1/ocr", b"\xff\xd8\xff" + b"0" * (limits.MAX_BYTES + 1))[0], 413)
+        client = HTTPConnection(*self.server.server_address, timeout=5)
+        self.addCleanup(client.close)
+        client.request("POST", "/v1/ocr", headers={
+            "Authorization": "Bearer teste-token",
+            "Content-Length": str(limits.MAX_BYTES + 1),
+        })
+        with client.getresponse() as response:
+            self.assertEqual(response.status, 413)
 
     def test_prazo_vencido_devolve_parcial_marcado(self):
         out = engines.ocr(helpers.scanned_pdf(), time.monotonic() - 1)
