@@ -64,22 +64,29 @@ export async function shareSaleLinks(_previous: SaleLinksState, formData: FormDa
   if (!context) return { message: "Sua sessão terminou ou seu perfil não pode vender. Entre novamente." };
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (!saleId.success) return { message: "Venda inválida." };
-  const send = field(formData, "send") === "whatsapp";
-  const { data: sale } = await context.client.from("sales").select("application_id, entry_cents, entry_status, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method").eq("id", saleId.data).maybeSingle();
-  if (!sale) return { message: "Não foi possível carregar esta venda." };
+  const channel = field(formData, "send");
+  if (channel !== "qr" && channel !== "whatsapp" && channel !== "email") return { message: "Escolha como compartilhar o link de aceite." };
+  const base = portalBase();
+  if (!base) return { message: "O endereço do portal do cliente ainda não foi configurado." };
+  const { data: sale, error: saleError } = await context.client.from("sales")
+    .select("application_id, sale_contracts!inner(status)").eq("id", saleId.data)
+    .eq("status", "active").eq("sale_contracts.status", "pending").maybeSingle();
+  if (saleError) return { message: "Não foi possível carregar esta venda. Atualize a tela e tente novamente." };
+  if (!sale) return { message: "O link de aceite está disponível para vendas ativas com contrato pendente." };
   const { data: activeLink, error: linkError } = await context.client.from("customer_portal_links").select("token_hash")
     .eq("sale_id", saleId.data).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (linkError) return { message: "Não foi possível confirmar o link ativo. Atualize a tela e tente novamente." };
   const cookieStore = await cookies();
   const savedToken = cookieStore.get(portalLinkCookieName(sale.application_id))?.value;
   const savedHash = portalLinkTokenHash(savedToken);
-  let token = savedHash && savedHash === activeLink?.token_hash && field(formData, "replace") !== "yes" ? savedToken : undefined;
-  if (!token && activeLink && field(formData, "replace") !== "yes") {
-    return { message: send ? "Já existe um link ativo em outro acesso. Atualize a tela; para substituí-lo, confirme antes." : "Marque a confirmação para substituir o link ativo e gerar outro QR." };
+  const replace = field(formData, "replace") === "yes";
+  let token = savedHash && savedHash === activeLink?.token_hash && !replace ? savedToken : undefined;
+  if (!token && activeLink && !replace) {
+    return { message: "Já existe um link ativo em outro acesso. Atualize a tela ou confirme a substituição." };
   }
-  if (send) {
+  if (channel !== "qr") {
     // Check the rate limit before creating a link, but after confirming this send can proceed.
-    const { error } = await context.client.rpc("record_sale_links_sent", { p_sale_id: saleId.data, p_channels: ["whatsapp", "email"] });
+    const { error } = await context.client.rpc("record_sale_links_sent", { p_sale_id: saleId.data, p_channels: [channel] });
     if (error) return { message: error.message?.includes("limite_envio") ? "Você já tentou enviar 3 vezes nos últimos 10 minutos. Aguarde um pouco." : "Não foi possível enviar para esta venda." };
   }
   if (!token) {
@@ -88,15 +95,17 @@ export async function shareSaleLinks(_previous: SaleLinksState, formData: FormDa
     token = data;
   }
   await rememberPortalLink(sale.application_id, token);
-  const url = `${portalBase()}/c/${token}`;
-  if (!send) return { url };
-  // Only a customer Pix goes in the message; a card link or the store's own Pix is not for the customer to copy.
-  const pixActive = sale?.entry_status === "pending" && (sale.entry_charge_method ?? "customer_pix") === "customer_pix" && sale.entry_pix_copy_paste && sale.entry_charge_expires_at && Date.parse(sale.entry_charge_expires_at) > Date.now();
-  const result = await sendSaleLinks(context.client, saleId.data, url, portalBase(), pixActive ? { cents: Number(sale.entry_cents), pix: sale.entry_pix_copy_paste! } : null);
-  const label = (name: string, status: string) => `${name}: ${status === "accepted" ? "provedor aceitou" : status === "unknown" ? "sem confirmação" : status === "failed" ? "não enviado" : "sem contato cadastrado"}`;
-  const details = [label("WhatsApp", result.whatsapp), label("E-mail", result.email)].join(" · ");
-  const accepted = result.whatsapp === "accepted" || result.email === "accepted";
-  return { url, sent: accepted, message: `${accepted ? `Link aceito por ${[result.whatsapp === "accepted" ? "WhatsApp" : null, result.email === "accepted" ? "e-mail" : null].filter(Boolean).join(" e ")}` : "Link gerado, mas nenhum canal confirmou o envio"}${pixActive ? " com o Pix da entrada" : ""}. ${details}.` };
+  const url = `${base}/c/${token}`;
+  if (channel === "qr") return { url };
+  const result = await sendSaleLinks(context.client, saleId.data, url, base, channel);
+  const label = channel === "whatsapp" ? "WhatsApp" : "e-mail";
+  const message = {
+    accepted: `O provedor aceitou o envio por ${label}.`,
+    unknown: `O envio por ${label} ficou sem confirmação. Confira com o cliente antes de reenviar.`,
+    failed: `O link foi gerado, mas o envio por ${label} falhou.`,
+    skipped: `A venda não tem ${label} cadastrado para este cliente.`,
+  }[result];
+  return { url, sent: result === "accepted", message };
 }
 
 /** Store: low-balance alert threshold of the consultation balance (R$ 0 turns the alert off). */

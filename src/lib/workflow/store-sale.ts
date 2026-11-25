@@ -36,8 +36,8 @@ export function storeSaleStep({
   if (contractStatus === "pending") return {
     title: "Aguardando aceite do cliente",
     owner: "Cliente e loja",
-    description: "O cliente lê e aceita o contrato. A loja pode mostrar o QR, copiar ou reenviar o link ou confirmar o código para o aceite no balcão.",
-    action: canSell ? { label: "Abrir link e opções de aceite", href: `${saleHref}#contrato` } : undefined,
+    description: "Envie o link pelo WhatsApp ou e-mail cadastrado, ou mostre o QR ao cliente.",
+    action: canSell ? { label: "Enviar link de aceite", href: `${saleHref}#contrato` } : undefined,
   };
   if (contractStatus !== "accepted") return {
     title: contractStatus === "cancelled" ? "Contrato cancelado" : "Aguardando geração do contrato",

@@ -19,7 +19,7 @@ test("a loja entra pela confirmação da venda somente enquanto a aprovação é
 
 test("o contrato pendente aponta para o link e o aceite, mesmo se houver entrada", () => {
   const sale = { ...activeSale, entry_cents: 10000, entry_status: "pending" };
-  assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending" })?.action?.href, `${saleHref}#contrato`);
+  assert.deepEqual(storeSaleStep({ ...input, sale, contractStatus: "pending" })?.action, { label: "Enviar link de aceite", href: `${saleHref}#contrato` });
   assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending", canSell: false })?.action, undefined);
   assert.equal(storeSaleStep({ ...input, sale, contractUnavailable: true })?.title, "Status do contrato indisponível");
 });

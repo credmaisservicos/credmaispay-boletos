@@ -31,13 +31,11 @@ const ENTRY_ERRORS: Record<string, string> = {
   "entrada-uncertain": "O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredMaisPay para conferir a autorização antes de continuar.",
   "entrada-not_needed": "Esta venda não tem entrada pendente.",
 };
-const deliveryLabel = (status?: string) => ({ accepted: "aceito pelo provedor", failed: "não enviado", unknown: "sem confirmação", skipped: "sem contato cadastrado" }[status ?? ""] ?? "não informado");
-
 /**
  * Sale in one screen: confirm the approved sale, then show the entry Pix QR code and the QR code of the
  * customer link (contract acceptance on the customer's phone) side by side, with live status of both.
  */
-export default async function SaleScreenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; venda?: string; aviso?: string; link?: string; whatsapp?: string; email?: string; voltar?: string }> }) {
+export default async function SaleScreenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; venda?: string; voltar?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client, storeName, membership } = await requireStoreCan("vender");
@@ -112,11 +110,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       <div><StoreCrumb parent="Ficha da solicitação" href={detailHref}>Venda</StoreCrumb><h1 className="break-words">{customer.full_name}</h1><p>Protocolo {application.protocol}</p></div>
     </header>
     {query.venda && sale && <div className="info-banner" role="status">
-      Venda concluída. {accepted ? "Contrato aceito. O cliente já pode ver os vencimentos no app." : <>Confira o status do contrato e do link de aceite.
-        {query.aviso === "incerto" ? " O envio ficou sem confirmação; confira a seção Contrato abaixo e gere outro link se necessário."
-          : query.link === "failed" ? " Não foi possível criar o link do contrato. Gere o QR abaixo ou avise a CredMaisPay."
-          : query.link === "unknown" ? " Não foi possível confirmar a criação do link. Confira a seção Contrato abaixo."
-          : query.link === "created" || query.whatsapp || query.email ? ` Link criado. WhatsApp: ${deliveryLabel(query.whatsapp)}; e-mail: ${deliveryLabel(query.email)}. “Aceito” significa que o provedor recebeu o pedido, não confirma entrega no aparelho.` : ""}</>}
+      Venda concluída. {accepted ? "Contrato aceito. O cliente já pode ver os vencimentos no app." : contract?.status === "pending" ? "Envie o link de aceite ao cliente abaixo." : "Confira o status do contrato abaixo."}
     </div>}
     {query.erro && Object.hasOwn(ENTRY_ERRORS, query.erro) && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
     {sale && <p className="screen-reader-only" role="status">{sale.status === "cancelled" ? "Venda cancelada." : contractError ? "Status do contrato indisponível." : accepted ? "Contrato aceito." : contract?.status === "pending" ? "Aguardando aceite do contrato." : contract?.status === "cancelled" ? "Contrato cancelado." : "Contrato ainda não gerado."}{entryNeeded && ` ${entryPaid ? "Entrada paga." : sale.entry_status === "cancelled" ? "Entrada cancelada." : sale.entry_charge_method === "store_pix" ? "Repasse da entrada pendente." : "Entrada pendente."}`}</p>}
@@ -149,7 +143,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       {sale.status === "active" && contract?.status === "cancelled" && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato cancelado</h2><p className="status-explainer">Peça à CredMaisPay para conferir a situação da venda.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
       {sale.status === "active" && contract?.status === "pending" && <section className="ob-card ob-dark lv-sale-hero" id="contrato" tabIndex={-1} aria-labelledby="await-accept">
         <div className="ob-head"><h2 id="await-accept">Aguardando aceite do cliente</h2><span className="om-live" aria-hidden="true" /></div>
-        <p>O cliente aponta a câmera para o QR, lê e aceita o contrato no celular dele. Esta tela atualiza sozinha assim que ele aceitar.</p>
+        <p>Envie o link ao contato cadastrado ou mostre o QR para o cliente aceitar o contrato no celular. Esta tela atualiza quando ele aceitar.</p>
         <SaleLinksPanel saleId={sale.id} hasPhone={customer.phone.replace(/\D/g, "").length >= 10} hasEmail={Boolean(customer.email?.trim())} initialUrl={initialPortalUrl} hasActiveLink={Boolean(activePortalLink)} />
         <p className="ob-quiet">Para fazer no balcão, <Link className="table-link" href={`${detailHref}#verificacao`}>confirme o código do cliente</Link> e abra o <Link className="table-link" href={`${detailHref}#aceite`}>aceite no balcão</Link>.</p>
       </section>}

@@ -61,17 +61,27 @@ test("sale link panel shows the current QR and requires confirmation before repl
 });
 test("sale link panel lets an email-only customer receive the contract link", () => {
   const emailOnly = saleLinksPanel(undefined, false, { hasPhone: false, hasEmail: true });
-  assert.ok(text(emailOnly).includes("Enviar link ao cliente"));
+  assert.ok(text(emailOnly).includes("Enviar link por e-mail"));
+  assert.doesNotMatch(text(emailOnly), /WhatsApp/);
+  const both = saleLinksPanel(undefined, false, { hasPhone: true, hasEmail: true });
+  assert.deepEqual(nodes(both, n => n.type === "button" && n.props.name === "send").map(n => n.props.value), ["whatsapp", "email"]);
 });
-test("QR generation reuses the active cookie token and creates a new one only after explicit confirmation", async () => {
+test("QR and channel selection reuse the active token and require confirmation before replacing it", async t => {
+  const previousHost = process.env.STORE_HOST;
+  process.env.STORE_HOST = "crediario.example";
+  t.after(() => {
+    if (previousHost === undefined) delete process.env.STORE_HOST;
+    else process.env.STORE_HOST = previousHost;
+  });
   const applicationId = "a0000000-0000-4000-8000-000000000001";
   const saleId = "a0000000-0000-4000-8000-000000000002";
   const savedToken = "A".repeat(43);
   const newToken = "B".repeat(43);
   let cookieToken = savedToken;
   let created = 0;
-  let recorded = 0;
-  const sale = { application_id: applicationId, entry_status: null };
+  const recorded = [];
+  const sent = [];
+  let sale = { application_id: applicationId };
   const client = {
     from(table) {
       return {
@@ -79,9 +89,9 @@ test("QR generation reuses the active cookie token and creates a new one only af
         async maybeSingle() { return { data: table === "sales" ? sale : { token_hash: "active-hash" }, error: null }; },
       };
     },
-    async rpc(name) {
+    async rpc(name, args) {
       if (name === "create_portal_link") { created++; return { data: newToken, error: null }; }
-      if (name === "record_sale_links_sent") recorded++;
+      if (name === "record_sale_links_sent") recorded.push(args.p_channels);
       return { data: null, error: null };
     },
   };
@@ -98,7 +108,7 @@ test("QR generation reuses the active cookie token and creates a new one only af
     "@/lib/ai/document-precheck": { runDocumentPrecheck: async () => "not_allowed" },
     "@/lib/bank/entry-charge": { ENTRY_METHODS: [], issueEntryCharge: async () => "failed" },
     "@/lib/bank/pix-automatic": { startEntryAuthorization: async () => "failed" },
-    "@/lib/messages/welcome": { sendSaleLinks: async () => ({}) },
+    "@/lib/messages/welcome": { sendSaleLinks: async (...args) => { sent.push(args); return "accepted"; } },
     "@/lib/ui/money": { parseMoneyCents: () => 0 },
   });
   const form = (replace, send = "qr") => ({ get: key => ({ sale_id: saleId, send, replace: replace ? "yes" : null })[key] ?? null });
@@ -113,7 +123,25 @@ test("QR generation reuses the active cookie token and creates a new one only af
   cookieToken = "C".repeat(43);
   const refused = await shareSaleLinks({}, form(false, "whatsapp"));
   assert.match(refused.message, /link ativo em outro acesso/);
-  assert.equal(recorded, 0);
+  assert.deepEqual(recorded, []);
+
+  cookieToken = savedToken;
+  const invalid = await shareSaleLinks({}, form(false, "both"));
+  assert.equal(invalid.url, undefined);
+  assert.deepEqual(recorded, []);
+  assert.equal(sent.length, 0);
+
+  const delivered = await shareSaleLinks({}, form(false, "email"));
+  assert.equal(delivered.url, current.url);
+  assert.equal(delivered.sent, true);
+  assert.deepEqual(recorded, [["email"]]);
+  assert.deepEqual(sent.map(args => [args[1], args[2], args.at(-1)]), [[saleId, current.url, "email"]]);
+
+  sale = null;
+  const closed = await shareSaleLinks({}, form(false, "whatsapp"));
+  assert.match(closed.message, /contrato pendente/);
+  assert.deepEqual(recorded, [["email"]]);
+  assert.equal(sent.length, 1);
 });
 test("contract summary warns when installment amounts can vary by rounding", () => {
   const body = text(brief().ContractBrief({ facts: { ...facts, count: 3, installmentCents: 334, totalInstallmentsCents: 1000 } }));

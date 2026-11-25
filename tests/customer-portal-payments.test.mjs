@@ -91,6 +91,7 @@ test('sale completion waits for consent and both customer payment targets redact
   const completion = applications.match(/export async function completeSale[\s\S]*?(?=export async function retryNotification)/)?.[0];
   assert.ok(completion);
   assert.doesNotMatch(completion, /issueEntryCharge/);
+  assert.doesNotMatch(completion, /sendWelcome|sendSaleLinks|create_portal_link/);
   assert.match(migration, /reserve_entry_payment[\s\S]*?sale_contracts c[\s\S]*?status='accepted'/);
   assert.match(migration, /customer_overview_before_entry_contract_consent/);
   assert.match(migration, /portal_view_before_entry_contract_consent/);

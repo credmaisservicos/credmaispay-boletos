@@ -6,13 +6,13 @@ const token = "Q".repeat(43);
 const portalUrl = `https://crediario.example/c/${token}`;
 const templatesModule = loadTs("src/lib/messages/templates.ts");
 
-function loadWelcome(sendCustomerMessageDelivery) {
+function loadSendSaleLinks(sendCustomerMessageDelivery) {
   return loadTs("src/lib/messages/welcome.ts", {
     "server-only": {},
     "@/lib/logger": { logger: { warn() {} } },
     "@/lib/messages/templates": templatesModule,
     "@/lib/messages/delivery": { sendCustomerMessageDelivery },
-  }).sendWelcome;
+  }).sendSaleLinks;
 }
 
 const rows = {
@@ -24,7 +24,6 @@ const rows = {
 
 function welcomeClient(templates) {
   return {
-    rpc: async () => ({ data: token, error: null }),
     from(table) {
       const query = {
         select() { return this; },
@@ -38,6 +37,21 @@ function welcomeClient(templates) {
   };
 }
 
+test("manual contract delivery sends only to the selected registered channel", async () => {
+  const sent = [];
+  const sendSaleLinks = loadSendSaleLinks(async message => {
+    sent.push(message);
+    return { whatsapp: message.phone ? "accepted" : "skipped", email: message.email ? "accepted" : "skipped" };
+  });
+  const client = welcomeClient([]);
+  for (const channel of ["email", "whatsapp"]) {
+    assert.equal(await sendSaleLinks(client, "sale", portalUrl, "https://crediario.example", channel), "accepted");
+    const message = sent.at(-1);
+    assert.equal(message.phone ?? null, channel === "whatsapp" ? rows.customers.phone : null);
+    assert.equal(message.email ?? null, channel === "email" ? rows.customers.email : null);
+  }
+});
+
 test("welcome messages contain the contract link exactly once with or without the template placeholder", async () => {
   for (const body of ["Ola, {{nome}}. Sua compra foi aprovada.", "Ola, {{nome}}. Link: {{link_cliente}}"]){
     const sent = [];
@@ -46,38 +60,20 @@ test("welcome messages contain the contract link exactly once with or without th
       { key: "whatsapp_welcome", subject: null, body },
     ];
     const client = welcomeClient(templates);
-    const sendWelcome = loadWelcome(async message => { sent.push(message); return { whatsapp: "accepted", email: "accepted" }; });
+    const sendSaleLinks = loadSendSaleLinks(async message => { sent.push(message); return { whatsapp: "accepted", email: "skipped" }; });
 
-    const result = await sendWelcome(client, "sale", "https://crediario.example");
+    const result = await sendSaleLinks(client, "sale", portalUrl, "https://crediario.example", "whatsapp");
 
-    assert.equal(result.portalToken, token);
+    assert.equal(result, "accepted");
     assert.equal(sent.length, 1);
     assert.equal(sent[0].whatsappText.split(portalUrl).length - 1, 1);
     assert.equal(sent[0].emailText.split(portalUrl).length - 1, 1);
   }
 });
 
-test("welcome keeps the generated portal token available when message preparation throws", async () => {
-  const sendWelcome = loadWelcome(async () => ({ whatsapp: "accepted", email: "accepted" }));
-  const client = { rpc: async () => ({ data: token, error: null }), from() { throw new Error("temporary read failure"); } };
-
-  const result = await sendWelcome(client, "sale", "https://crediario.example");
-
-  assert.equal(result.portalToken, token);
-  assert.equal(result.whatsapp, "unknown");
-  assert.equal(result.email, "unknown");
-});
-
-test("welcome reports portal-link creation failure separately and does not send a broken link", async () => {
-  const sent = [];
-  const client = welcomeClient([]);
-  client.rpc = async () => ({ data: null, error: { message: "template unavailable" } });
-  const sendWelcome = loadWelcome(async message => { sent.push(message); return { whatsapp: "accepted", email: "accepted" }; });
-
-  const result = await sendWelcome(client, "sale", "https://crediario.example");
-
-  assert.equal(result.portalLink, "failed");
-  assert.equal(result.whatsapp, "skipped");
-  assert.equal(result.email, "skipped");
-  assert.equal(sent.length, 0);
+test("an ambiguous provider error does not try the other contact", async () => {
+  let attempts = 0;
+  const sendSaleLinks = loadSendSaleLinks(async () => { attempts++; throw new Error("temporary failure"); });
+  assert.equal(await sendSaleLinks(welcomeClient([]), "sale", portalUrl, "https://crediario.example", "email"), "unknown");
+  assert.equal(attempts, 1);
 });
