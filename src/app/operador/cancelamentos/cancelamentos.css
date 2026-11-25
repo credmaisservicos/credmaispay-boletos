@@ -1,7 +1,4 @@
 /* Cancelamentos: inbox. The oldest pending request is in highlight, the others sit in columns by waiting time. */
-.cn-top-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: stretch; }
-.cn-top-grid > * { min-width: 0; }
-.cn-top-grid .ob-big { margin-top: auto; }
 .cn-urgent { display: grid; gap: 10px; padding: 16px; border-top: 4px solid var(--ink); border-radius: 16px; background: var(--surface-soft); }
 .cn-urgent .ob-chip { justify-self: start; min-height: 28px; }
 .cn-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
@@ -13,7 +10,7 @@
 .cn-effect dt { color: var(--muted); font-size: 12px; }
 .cn-effect dd { margin: 2px 0 0; font-size: 16px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .cn-acts { display: grid; gap: 8px; }
-.cn-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cn-lanes { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .cn-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cn-item { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface); }
 .cn-history { display: grid; gap: 8px; }
@@ -23,4 +20,3 @@
 .cn-empty { display: grid; justify-items: center; gap: 10px; padding: 32px 16px; text-align: center; color: var(--muted); font-size: 13px; }
 .cn-empty strong { color: var(--ink); font-size: 16px; }
 .cn-empty span { max-width: 460px; }
-@media (max-width: 1000px) { .cn-top-grid, .cn-lanes { grid-template-columns: minmax(0, 1fr); } }

@@ -16,7 +16,7 @@ html:root .page-content .ob-search input:not([type="hidden"]):not([type="checkbo
 .ob-search:focus-within { border-color: var(--ink); }
 
 /* Search and list filters share a baseline and wrap when the available width shrinks. */
-html:root .page-content form.ob-list-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 0; }
+html:root .page-content .ob-list-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 0; }
 .ob-list-field { display: grid; flex: 1 1 135px; min-width: 0; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .ob-list-field.ob-list-search { flex-basis: 255px; }
 html:root .page-content .ob-list-tools .ob-list-field :is(input[type="search"], input[type="date"], select) { width: 100%; min-width: 0; max-width: none; min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surface); color: var(--ink); }
@@ -124,3 +124,6 @@ html:root .ob-btn { flex: none; white-space: nowrap; }
 
 .ob-fold > summary { align-content: center; min-height: 44px; font-weight: 700; cursor: pointer; }
 .ob-fold-content { display: grid; gap: 12px; margin-top: 8px; }
+
+html:root .page-content form.ob-work-filters { display: grid; gap: 8px; padding: 0; align-items: stretch; }
+.ob-work-filters details > summary { width: fit-content; }

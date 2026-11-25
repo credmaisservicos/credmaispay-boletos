@@ -3,7 +3,7 @@ import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-
 import { storeListPage } from "@/lib/store/list-filters";
 import Link from "next/link";
 import "./repasses.css";
-import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, Landmark, Search } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, Landmark } from "lucide-react";
 import { ActionMenu } from "@/components/action-menu";
 import { PayoutSteps } from "@/components/store/payout-steps";
 import { INSTALLMENTS_NOTE, advanceProgress } from "@/lib/store/advance-progress.mjs";
@@ -92,7 +92,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const landedTotal = [...landed.values()].reduce((sum, cents) => sum + cents, 0), expectedTotal = [...expected.values()].reduce((sum, cents) => sum + cents, 0);
   const calendarDays = monthDays.filter((day) => landed.has(day) || expected.has(day));
   return <div className="page-content store-list-page store-payouts ob-page rp-page">
-    <header className="ob-hello om-rise"><div><p>Financeiro · Antecipações</p><h1>Recebimentos</h1><p>Quanto a loja vai receber de cada venda, o que já caiu na conta e o extrato para a contabilidade.</p></div>
+    <header className="ob-hello om-rise"><h1>Recebimentos</h1>
       <div className="ob-acts"><Link className="ob-btn is-dark" href="#extrato">Ver extrato</Link><ActionMenu label="Exportar" title="Exportar antecipações"><a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={16} aria-hidden /> Planilha CSV (com os filtros aplicados)</a><a className="button-secondary" href="/loja/repasses/ofx"><Download size={16} aria-hidden /> Extrato OFX (banco ou contabilidade)</a></ActionMenu></div></header>
     <PullRefresh />
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Falta a conta de recebimento da loja.</strong> A CredMaisPay só envia as antecipações depois de cadastrar a conta (chave Pix da loja). Envie a chave pelo suporte. <Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></div>}
@@ -113,29 +113,34 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
 ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3, Math.round(row.cents / weekPeak * 36)), animationDelay: `${index * 40}ms` }} />{weekday(row.day)}</li>)}</ol>}</dd></div>
         <div id="conta-recebimento"><dt><Landmark size={14} aria-hidden /> Conta de recebimento</dt><dd>{storeError ? "—" : store?.payout_method === "pix" ? "Pix" : store?.payout_method === "transfer" ? "Conta CredMaisPay" : "Pendente"}</dd><dd className="rp-note"><small>{storeError ? "Conta indisponível" : store?.payout_destination ? `${maskDestination(store.payout_destination)} · trocar com a CredMaisPay` : "Cadastro feito pela CredMaisPay"}</small><small><Link className="font-bold underline" href="/loja/suporte">Falar com a CredMaisPay</Link></small></dd></div>
       </dl>
-      {!error && payouts.length > 0 && <ol className="rp-timeline om-stagger" aria-label="Últimas antecipações">{payouts.slice(0, 5).map((payout) => {
-        const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
-        return <li key={payout.id} className={payout.status === "completed" ? "is-done" : payout.status === "failed" ? "is-bad" : "is-wait"}><i aria-hidden /><span><strong>{formatCents(payout.amount_cents)}</strong><small>{payout.status === "failed" ? "Em revisão" : status.label} · {formatDateTime(payout.completed_at ?? payout.created_at)}</small></span></li>;
-      })}</ol>}
     </section>
 
     <div className="rp-body">
     <section id="extrato" className="ob-card rp-history om-rise">
       <div className="ob-head"><div><h2>Extrato de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : <>{filterCount} antecipação(ões) no filtro · <strong key={`${exportSearch}`} className="sv-swap">{formatCents(filterCents)}</strong></>} · 50 por página</p></div></div>
-      <nav className="ob-chips" aria-label="Filtros rápidos do extrato">
-        <Link className="ob-chip" href="/loja/repasses" aria-current={!filtering ? "true" : undefined}>Todos</Link>
-        <Link className="ob-chip" href={link({ de: monthStart, ate: today })} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
-        <Link className="ob-chip" href={link({ de: lastMonthStart, ate: lastMonthEnd })} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
-        <Link className="ob-chip" href={link({ filtro: "receber" })} aria-current={filters.status.key === "receber" ? "true" : undefined}>Aguardando envio</Link>
-      </nav>
-      <form method="get" className="search-form payout-filters" role="search"><div className="store-filter-grid w-full">
-        <label className="store-filter-field" htmlFor="payout-search">Cliente, CPF ou protocolo<input id="payout-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou protocolo…" /></label>
-        <label className="store-filter-field" htmlFor="payout-status">Situação<select id="payout-status" name="filtro" defaultValue={filters.status.key}>{PAYOUT_FILTERS.status.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
-        <label className="store-filter-field" htmlFor="payout-source">Origem<select id="payout-source" name="origem" defaultValue={filters.source.key}>{PAYOUT_FILTERS.source.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
-        <label className="store-filter-field" htmlFor="payout-from">Gerado a partir de<input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} max={filters.to} /></label>
-        <label className="store-filter-field" htmlFor="payout-to">Gerado até<input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} min={filters.from} /></label>
-        <button className="button-secondary" type="submit"><Search size={16} aria-hidden /> Filtrar</button>
-      </div></form>
+      <form method="get" action="/loja/repasses#extrato" className="ob-work-filters" role="search" key={exportSearch.toString()}>
+        <div className="ob-list-tools">
+          <label className="ob-list-field ob-list-search" htmlFor="payout-search">Buscar antecipação
+            <input id="payout-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou protocolo" />
+          </label>
+          <label className="ob-list-field" htmlFor="payout-status">Situação
+            <select id="payout-status" name="filtro" defaultValue={filters.status.key}>{PAYOUT_FILTERS.status.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+          </label>
+          <button className="ob-btn is-dark" type="submit">Aplicar</button>
+        </div>
+        <details open={Boolean(filters.from || filters.to || filters.source.key !== "todas")}>
+          <summary className="disclosure-button">Origem e período</summary>
+          <div className="store-filter-grid">
+            <label className="store-filter-field" htmlFor="payout-source">Origem<select id="payout-source" name="origem" defaultValue={filters.source.key}>{PAYOUT_FILTERS.source.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+            <label className="store-filter-field" htmlFor="payout-from">Gerado a partir de<input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} max={filters.to} /></label>
+            <label className="store-filter-field" htmlFor="payout-to">Gerado até<input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} min={filters.from} /></label>
+          </div>
+          <nav className="ob-chips" aria-label="Períodos do extrato">
+            <Link className="ob-chip" href={link({ de: monthStart, ate: today }) + "#extrato"} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
+            <Link className="ob-chip" href={link({ de: lastMonthStart, ate: lastMonthEnd }) + "#extrato"} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
+          </nav>
+        </details>
+      </form>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/repasses" />
       {filters.from && filters.to && filters.from > filters.to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={payouts.length} total={resultCount} />}

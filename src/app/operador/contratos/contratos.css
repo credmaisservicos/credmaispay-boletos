@@ -1,7 +1,4 @@
 /* Contratos: work queue. The contract waiting the longest is in highlight, the others sit in columns by waiting time. */
-.ct-top-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: stretch; }
-.ct-top-grid > * { min-width: 0; }
-.ct-top-grid .ob-ring { margin: auto auto 0; }
 .ct-urgent { display: grid; gap: 8px; padding: 16px; border-top: 4px solid var(--ink); border-radius: 16px; background: var(--surface-soft); }
 .ct-urgent .ob-chip { justify-self: start; min-height: 28px; }
 .ct-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -9,10 +6,9 @@
 .ct-top .ob-ico { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); }
 .ct-urgent small, .ct-item small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .ct-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.ct-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ct-lanes { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .ct-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ct-item { display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: var(--surface); }
 .ct-empty { display: grid; justify-items: center; gap: 10px; padding: 36px 16px; text-align: center; color: var(--muted); font-size: 13px; }
 .ct-empty strong { color: var(--ink); font-size: 16px; }
 .ct-empty span { max-width: 460px; }
-@media (max-width: 1000px) { .ct-top-grid, .ct-lanes { grid-template-columns: minmax(0, 1fr); } }

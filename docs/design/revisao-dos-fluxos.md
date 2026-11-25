@@ -38,6 +38,15 @@ A lista de Lojas é a referência para as telas de operação. A primeira leitur
 - Antecipações: fila de aprovação e falhas primeiro. Reenvio em lote pede revisão do extrato. O histórico reúne filtros e exportação, e os indicadores mensais ficam em uma seção expansível.
 - Conciliação: tipo de exceção por seletor, exceção prioritária em destaque, grupos sem itens recolhidos e histórico acessível por um botão próprio.
 
+## Terceira entrega
+
+- Crédito e venda. A fila de análise e as solicitações da loja usam seletores e deixam a ação principal junto da ficha. A atribuição em lote aparece após selecionar fichas. A loja retoma pelo aceite ou pela entrada quando essa é a etapa registrada da venda.
+- Pendências e qualidade de cadastro. Busca e filtros abrem a tela de Pendências. Cancelamentos e Contratos mostram primeiro os casos mais antigos. Contatos inválidos tem busca por cliente ou loja e filtro pelo problema. Vincular cadastros parecidos pede confirmação.
+- Atendimento, captação e relatórios. A conversa vem antes dos indicadores. A carteira de prospecção vem antes do formulário. Relatórios usa o período selecionado na comparação e no CSV. Fechamento prioriza as movimentações do período.
+- Operação da loja. Fichas online combina busca e situação. Orçamentos abre na lista. Pós-venda mostra os grupos com vendas. Recebimentos agrupa filtros e permanece no extrato depois de aplicar um recorte.
+- Portal do cliente e Rua. O início do cliente reúne as ações rápidas e abre o envio de comprovante com assunto preenchido. Compras vem antes da central de documentos. Conta recolhe as preferências e Atendimento recolhe os canais alternativos. Agenda mostra retornos antes do calendário.
+- Administração e acesso. Configurações abre na busca por ajuste. Auditoria prioriza filtros e eventos e usa o mesmo recorte no CSV. Saúde exibe filas com itens e ordena rotinas com problemas primeiro. O formulário de entrada tem controle para visualizar a senha digitada.
+
 ## Critérios de verificação das próximas telas
 
 - Conferir perfis, unidade ativa, links diretos e filtros ao voltar.
@@ -47,7 +56,7 @@ A lista de Lojas é a referência para as telas de operação. A primeira leitur
 
 ## Inventário de telas
 
-Rotas de páginas do código. Os parâmetros entre colchetes representam detalhes de registros. A inclusão no inventário indica cobertura do levantamento, com a primeira entrega identificada acima.
+Rotas de páginas do código. Os parâmetros entre colchetes representam detalhes de registros. A inclusão no inventário indica cobertura do levantamento. As entregas acima registram as rotas trabalhadas.
 
 <details>
 <summary>Operador (94)</summary>

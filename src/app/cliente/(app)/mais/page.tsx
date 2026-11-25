@@ -21,13 +21,13 @@ export default async function CustomerMorePage() {
       { href: "/cliente/seguranca#lembretes", icon: Bell, title: "Notificações e lembretes", text: "Escolha como e quando receber avisos" },
       { href: "/cliente/documentos", icon: FolderOpen, title: "Meus documentos", text: "Contratos, recibos, quitação e extratos" },
     ] },
-    { title: "Como podemos ajudar?", items: [
+    { title: "Atendimento e histórico", items: [
       { href: "/cliente/historico", icon: History, title: "Meu histórico", text: "Veja seus pedidos e atendimentos em uma linha do tempo" },
       { href: "/cliente/atendimento", icon: Headset, title: "Atendimento", text: "Acompanhe pedidos e fale com a CredMaisPay" },
       { href: "/cliente/avisos", icon: Bell, title: "Avisos e atividades", text: "Respostas e novidades das suas compras" },
       { href: "/cliente/ajuda", icon: ShieldAlert, title: "Ajuda e proteção", text: "Tire dúvidas e aprenda a conferir seu boleto" },
     ] },
-    { title: "Planeje sua próxima compra", items: [
+    { title: "Próxima compra", items: [
       { href: "/cliente/lojas", icon: Store, title: "Lojas parceiras", text: "Encontre onde comprar com a CredMaisPay" },
       { href: "/cliente/oportunidades", icon: Store, title: "Minha próxima compra", text: "Salve intenções de compra e acompanhe o contato da loja" },
       { href: "/cliente/simular", icon: Calculator, title: "Simular uma compra", text: "Veja como as parcelas cabem no seu orçamento" },
@@ -36,7 +36,7 @@ export default async function CustomerMorePage() {
     ] },
   ];
   return <>
-    <div className="capp-page-heading"><h1 className="capp-title">Sua conta</h1><p>Seu espaço na CredMaisPay.</p></div>
+    <div className="capp-page-heading"><h1 className="capp-title">Sua conta</h1></div>
     <section className="capp-account-profile" aria-label="Seus dados">
       <span className="capp-avatar"><UserRound size={26} aria-hidden /></span>
       <div><strong>{overview.name || "Cliente CredMaisPay"}</strong><p>CPF {maskCpf(overview.cpf)}</p></div>
@@ -49,10 +49,13 @@ export default async function CustomerMorePage() {
         <ChevronRight size={17} aria-hidden />
       </Link>)}</div>
     </section>)}
-    <section className="capp-card"><div className="capp-card-head"><h2>Do seu jeito</h2></div>
-      <div className="capp-preference-row"><span>Aparência</span><ThemeToggle className="capp-link-button" /></div>
-      <div className="capp-preference-row"><span>Tamanho do texto</span><FontSize initial={jar.get("cmp-font")?.value === "large"} /></div>
-    </section>
+    <details className="capp-card capp-fold">
+      <summary>Preferências de exibição <ChevronRight size={18} aria-hidden /></summary>
+      <div className="capp-fold-body">
+        <div className="capp-preference-row"><span>Aparência</span><ThemeToggle className="capp-link-button" /></div>
+        <div className="capp-preference-row"><span>Tamanho do texto</span><FontSize initial={jar.get("cmp-font")?.value === "large"} /></div>
+      </div>
+    </details>
     <InstallApp />
     <form action="/api/cliente/sair" method="post"><button type="submit" className="capp-button is-secondary capp-logout"><LogOut size={18} aria-hidden /> Sair da conta</button></form>
     <p className="capp-muted capp-account-footer">CredMaisPay · <a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a></p>

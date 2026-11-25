@@ -1,15 +1,17 @@
 import { searchTerm } from "@/lib/security/document-ref.mjs";
+import { ActionMenu } from "@/components/action-menu";
 import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { StoreCrumb } from "@/components/store/store-crumb";
+import { storeSaleStep } from "@/lib/workflow/store-sale";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { Calculator, Download, Eye, FilePlus2, Search } from "lucide-react";
+import { Calculator, Download, Eye, FilePlus2 } from "lucide-react";
 import { PreviewDrawer, PreviewRows } from "@/components/store/preview-drawer";
 import { selectByIds } from "@/lib/queries/batch";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { applicationTone, StoreApplicationStatus } from "@/components/store/store-status";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { CopyProtocol } from "@/components/store/copy-protocol";
@@ -46,8 +48,8 @@ function waitedFor(iso: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
   return minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 1440)} dia(s)`;
 }
-/** Groups shown as chips; the others stay in the "Mais filtros" select. */
-const CHIPS = ["todas", "acao", "documentos", "aprovadas", "andamento", "rascunhos", "vendidas"];
+/** Familiar status counts for the options that describe the loaded list. */
+const COUNTED_GROUPS = ["todas", "acao", "documentos", "aprovadas", "andamento", "rascunhos", "vendidas"];
 
 export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string; lote?: string; ref?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
@@ -96,7 +98,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const waitingCount = periodFiltered.filter(isWaiting).length;
   const filtered = atStore ? periodFiltered.filter(isWaiting) : periodFiltered;
   const loadSaleDetails = async (applications: typeof filtered) => {
-    const { data: saleRows } = await selectByIds<{ id: string; application_id: string; entry_cents: number; entry_status: string; entry_charge_method: string | null }>(client, "sales", "id, application_id, entry_cents, entry_status, entry_charge_method", applications.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
+    const { data: saleRows } = await selectByIds<{ id: string; application_id: string; status: string; entry_cents: number; entry_status: string; entry_charge_method: string | null }>(client, "sales", "id, application_id, status, entry_cents, entry_status, entry_charge_method", applications.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
     const entryByApp = new Map(saleRows.map((row) => [row.application_id, row]));
     const { data: contractRows } = await selectByIds<{ sale_id: string; status: string }>(client, "sale_contracts", "sale_id, status", saleRows.map((row) => row.id), "sale_id");
     const contractBySale = new Map(contractRows.map((row) => [row.sale_id, row.status]));
@@ -155,6 +157,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const invalidRange = Boolean(from && to && from > to) || (minCents !== null && maxCents !== null && minCents > maxCents);
 
   const countOf = (key: string) => filtered.filter((row) => inGroup(GROUPS.find((entry) => entry.key === key)!, row)).length;
+  const actionCount = result.error ? 0 : countOf("acao");
   const listHref = page > 1 ? `${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page}` : hrefFor(group.key);
   const returnParam = applicationReturnParam(applicationListQuery(listHref.split("?")[1]));
   const detailHref = (id: string) => `/loja/solicitacoes/${id}${returnParam ? `?${returnParam}` : ""}`;
@@ -162,6 +165,17 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   /** Next step for the store on a row (also the main button of the preview). */
   const actionFor = (row: (typeof allRows)[number]) => {
     const status = statusOf(row);
+    const sale = entryByApp.get(row.id);
+    const contractStatus = contractOf(row.id);
+    if (canSell && sale?.status === "active" && (contractStatus === "pending" || (contractStatus === "accepted" && sale.entry_status === "pending" && sale.entry_cents > 0))) {
+      const step = storeSaleStep({
+        detailHref: detailHref(row.id),
+        saleHref: "/loja/solicitacoes/" + row.id + "/venda" + (returnParam ? "?" + returnParam : ""),
+        approved: false, sale, contractStatus, contractUnavailable: false, canSell, canComplete,
+        delivery: null, deliveryUnavailable: false,
+      });
+      if (step?.action) return step.action;
+    }
     return !canSell ? { href: detailHref(row.id), label: "Ver solicitação" } : status === "expired"
       ? { href: `${newForCustomer}${row.customer_id}${returnParam ? `&${returnParam}` : ""}`, label: "Nova solicitação" }
       : row.status === "rejected" || row.status === "cancelled"
@@ -188,39 +202,45 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     {params.lote === "vazio" && <ErrorNote>Selecione pelo menos um rascunho para descartar.</ErrorNote>}
     <header className="ob-hello">
       <div><StoreCrumb parent="Loja" href="/loja">Solicitações</StoreCrumb><h1>Solicitações</h1></div>
-      {canSell && <div className="ob-acts"><Link href={returnParam ? `/loja/solicitacoes/nova?${returnParam}` : "/loja/solicitacoes/nova"} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link><Link className="ob-btn" href="/loja/simulador"><Calculator size={16} aria-hidden /> Simular parcelas</Link></div>}
+      {canSell && <div className="ob-acts"><Link href={returnParam ? `/loja/solicitacoes/nova?${returnParam}` : "/loja/solicitacoes/nova"} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link><ActionMenu label="Mais opções" title="Solicitações"><Link className="button-secondary" href="/loja/simulador"><Calculator size={16} aria-hidden /> Simular parcelas</Link></ActionMenu></div>}
     </header>
     <section className="panel">
-      <div className="[&_.chip-row]:!flex-wrap [&_.chip-row]:!overflow-visible"><FilterChips label="Situação das solicitações" active={group.key} items={CHIPS.map((key) => ({
-        key, label: GROUPS.find((item) => item.key === key)!.label, href: hrefFor(key),
-        count: result.error ? undefined : countOf(key),
-      }))} /></div>
-      <SearchForm to="/loja/solicitacoes" className="search-form" role="search">
-        <label className="store-filter-field" htmlFor="application-search">Buscar solicitação<input id="application-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo…" /></label>
+      <SearchForm key={hrefFor(group.key)} to="/loja/solicitacoes" className="ob-work-filters" role="search">
         {atStore && <input type="hidden" name="loja" value="1" />}
-        <button className="button-secondary" type="submit"><Search size={16} aria-hidden /> Buscar</button>
-        <details className="w-full" open={Boolean(from || to || params.min || params.max || who || order !== "recentes" || !CHIPS.includes(group.key))}>
-          <summary className="disclosure-button">Filtros e ordenação</summary>
+        <div className="ob-list-tools">
+          <label className="ob-list-field ob-list-search" htmlFor="application-search">Buscar solicitação
+            <input id="application-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo" />
+          </label>
+          <label className="ob-list-field" htmlFor="store-status">Situação
+            <select id="store-status" name="filtro" defaultValue={group.key}>
+              {[...GROUPS, ...(GROUPS.includes(group) ? [] : [group])].map((item) => <option key={item.key} value={item.key}>{item.label}{!result.error && COUNTED_GROUPS.includes(item.key) && " (" + countOf(item.key) + ")"}</option>)}
+            </select>
+          </label>
+          <button className="ob-btn is-dark" type="submit">Aplicar</button>
+        </div>
+        <details open={Boolean(from || to || params.min || params.max || who || order !== "recentes")}>
+          <summary className="disclosure-button">Mais filtros</summary>
           <div className="store-filter-grid">
-            <label className="store-filter-field" htmlFor="store-status">Situação<select id="store-status" name="filtro" defaultValue={group.key}>{[...GROUPS, ...(GROUPS.includes(group) ? [] : [group])].map((item) => <option key={item.key} value={item.key}>{item.key === "todas" ? "Todas as situações" : item.label}</option>)}</select></label>
             <label className="store-filter-field" htmlFor="store-from">Criada a partir de<input id="store-from" name="de" type="date" defaultValue={from} max={to || undefined} /></label>
             <label className="store-filter-field" htmlFor="store-to">Criada até<input id="store-to" name="ate" type="date" defaultValue={to} min={from || undefined} /></label>
             <label className="store-filter-field" htmlFor="store-min">Valor mínimo (R$)<input id="store-min" name="min" inputMode="decimal" autoComplete="off" defaultValue={params.min ?? ""} placeholder="Ex.: 100,00" /></label>
             <label className="store-filter-field" htmlFor="store-max">Valor máximo (R$)<input id="store-max" name="max" inputMode="decimal" autoComplete="off" defaultValue={params.max ?? ""} placeholder="Ex.: 2000,00" /></label>
             {memberList.length > 1 && <label className="store-filter-field" htmlFor="store-who">Quem cadastrou<select id="store-who" name="quem" defaultValue={params.quem ?? ""}><option value="">Toda a equipe</option><option value="eu">Só as minhas</option>{memberList.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)}</select></label>}
             <label className="store-filter-field" htmlFor="store-order">Ordenação<select id="store-order" name="ordem" defaultValue={order}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas</option><option value="valor">Maior valor</option><option value="cliente">Cliente (A–Z)</option></select></label>
-            <button className="button-secondary" type="submit">Aplicar filtros</button>
           </div>
+          <nav className="chip-row !flex-wrap !overflow-visible" aria-label="Atalhos de período">
+            {periods.map((period) => { const active = from === period.de && to === period.ate; return <IntentLink key={period.key} className="filter-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</IntentLink>; })}
+          </nav>
         </details>
       </SearchForm>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/solicitacoes" />
       {params.visao === "erro" && <p className="form-error" role="alert">Não foi possível salvar ou remover o filtro. Use um nome curto e diferente dos outros (até 12 filtros).</p>}
       <StoreSavedFilters scope="solicitacoes" current={hrefFor(group.key, true, false).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
       {invalidRange && <ErrorNote>O início do período ou valor mínimo é maior que o final. Ajuste os campos ou limpe os filtros.</ErrorNote>}
-      <nav className="chip-row !pt-0 !flex-wrap !overflow-visible" aria-label="Atalhos de período e atendimento">
-        <IntentLink className="filter-chip" href={linkWith({ loja: atStore ? "" : "1" })} aria-current={atStore ? "true" : undefined}>Cliente na loja <span className="chip-count">{waitingCount}</span></IntentLink>
-        {periods.map((period) => { const active = from === period.de && to === period.ate; return <IntentLink key={period.key} className="filter-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</IntentLink>; })}
-      </nav>
+      {(waitingCount > 0 || atStore || actionCount > 0) && <nav className="ob-chips" aria-label="Atalhos de trabalho">
+        {actionCount > 0 && group.key !== "acao" && <IntentLink className="ob-chip" href={hrefFor("acao")}>Precisa de ação <span className="chip-count">{actionCount}</span></IntentLink>}
+        {(waitingCount > 0 || atStore) && <IntentLink className="ob-chip" href={linkWith({ loja: atStore ? "" : "1" })} aria-current={atStore ? "true" : undefined}>Cliente na loja <span className="chip-count">{waitingCount}</span></IntentLink>}
+      </nav>}
       {result.error && <ErrorNote retry>Falha ao carregar solicitações. Tente novamente.</ErrorNote>}
       {!result.error && rows.length === 0 && (activeFilters.length === 0 && result.rows.length === 0
         ? <div className="lv-empty-start"><div><h2>Nenhuma solicitação ainda</h2><p className="ob-quiet">As solicitações aparecem aqui com a situação e o próximo passo.{canSell ? " Simule as parcelas ou abra uma solicitação para começar." : ""}</p></div></div>

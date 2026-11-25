@@ -41,7 +41,7 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
     </Link>;
   };
   return <>
-    <div className="capp-page-heading"><h1 className="capp-title">Suas compras</h1><p>Escolha uma compra para consultar o contrato e as parcelas.</p><Link className="capp-back-link action-control" href="/cliente/documentos">Buscar contratos e recibos <ChevronRight size={16} aria-hidden /></Link></div>
+    <div className="capp-page-heading"><h1 className="capp-title">Suas compras</h1></div>
     <Form action="/cliente/compras" className="capp-search-form">
       <label className="sr-only" htmlFor="purchase-search">Buscar por produto ou loja</label><Search size={20} aria-hidden />
       <input id="purchase-search" name="q" type="search" defaultValue={q} placeholder="Buscar produto ou loja…" maxLength={120} autoComplete="off" />
@@ -50,5 +50,6 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
     <nav className="capp-segments" aria-label="Filtrar compras">{[{ id: "todas", label: "Todas" }, { id: "andamento", label: "Em andamento" }, { id: "quitadas", label: "Quitadas" }].map((tab) => <Link key={tab.id} href={`/cliente/compras?${new URLSearchParams({ status: tab.id, ...(q ? { q } : {}) })}`} aria-current={tab.id === status ? "page" : undefined}>{tab.label}</Link>)}</nav>
     {q && <div className="capp-search-result"><p>{shown.length} resultado{shown.length === 1 ? "" : "s"} para <strong>“{q}”</strong></p><Link className="action-control" href={`/cliente/compras?status=${status}`}>Limpar busca</Link></div>}
     {shown.length > 0 ? <div className="capp-list">{shown.map(card)}</div> : <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>{overview.purchases.length ? "Nenhuma compra encontrada" : "Nenhuma compra ainda"}</strong><small>{overview.purchases.length ? "Tente outro produto, loja ou filtro." : "Suas compras no crediário aparecerão aqui."}</small><Link href={overview.purchases.length ? "/cliente/compras" : "/cliente/lojas"} className="capp-button is-secondary">{overview.purchases.length ? "Ver todas as compras" : "Conhecer lojas parceiras"}</Link></div>}
+    <Link className="capp-back-link action-control" href="/cliente/documentos">Ver contratos e recibos <ChevronRight size={16} aria-hidden /></Link>
   </>;
 }

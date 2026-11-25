@@ -7,15 +7,17 @@ import { createSupabaseBrowserClient, supabaseConfigured } from "@/lib/supabase/
 
 export function LoginForm({ previewOnly = false }: { previewOnly?: boolean }) {
   const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
+    setShowPassword(false);
     const client = createSupabaseBrowserClient();
     if (!client) {
-      setMessage("O acesso ainda não está configurado. Adicione as variáveis do Supabase ao ambiente do app.");
+      setMessage("O serviço de acesso está indisponível. Tente novamente mais tarde.");
       return;
     }
 
@@ -49,10 +51,13 @@ export function LoginForm({ previewOnly = false }: { previewOnly?: boolean }) {
     </div>
     <div className="form-field">
       <label htmlFor="password">Senha</label>
-      <input id="password" name="password" type="password" autoComplete="current-password" required placeholder="Sua senha" />
+      <div className="auth-password">
+        <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required placeholder="Sua senha" />
+        <button type="button" className="action-control" aria-controls="password" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Ocultar senha" : "Mostrar senha"}</button>
+      </div>
     </div>
     <button className="button-primary auth-submit" type="submit" disabled={busy || !supabaseConfigured || previewOnly}>
-      <LockKeyhole size={15} /> {busy ? "Entrando…" : "Entrar no sistema"} <ArrowRight size={15} />
+      <LockKeyhole size={15} aria-hidden /> {busy ? "Entrando…" : "Entrar"} <ArrowRight size={15} aria-hidden />
     </button>
     {previewOnly && <div className="auth-notice">Esta sessão é de demonstração. Use os acessos fictícios abaixo; o login real está desativado.</div>}
     {!supabaseConfigured && !previewOnly && <div className="auth-notice">O Supabase ainda não foi conectado. A prévia interativa abaixo usa apenas dados fictícios e não salva informações.</div>}

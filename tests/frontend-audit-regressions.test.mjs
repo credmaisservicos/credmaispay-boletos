@@ -264,7 +264,7 @@ test("staff login: a rejected auth request shows an error and unlocks the form",
   await form.props.onSubmit({ preventDefault() {}, currentTarget: {} });
   const nodes = view.render();
   assert.ok(nodes.some((node) => node.props?.role === "alert"), "the connection failure is announced");
-  assert.equal(nodes.find((node) => node.type === "button").props.disabled, false, "the form can be retried");
+  assert.equal(nodes.find((node) => node.type === "button" && node.props.type === "submit").props.disabled, false, "the form can be retried");
 });
 
 test("customer login: database failure is unavailable, not an invalid code", async () => {

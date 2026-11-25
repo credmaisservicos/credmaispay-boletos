@@ -1,8 +1,4 @@
 /* Cadastros parecidos: attention list. Each group puts the look-alike records side by side. */
-.cp-top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: stretch; }
-.cp-top > * { min-width: 0; }
-.cp-top .ob-big { margin-top: auto; }
-.cp-open { border-top-color: var(--bad); }
 .cp-groups { display: grid; gap: 12px; }
 .cp-cols { display: grid; gap: 10px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); }
 .cp-person { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px; border-radius: 16px; background: var(--surface-soft); }
@@ -15,4 +11,4 @@
 .cp-empty span { max-width: 460px; }
 .cp-page .ob-list > li > div { flex-wrap: wrap; }
 .cp-page .ob-list .ob-txt small { white-space: normal; overflow-wrap: anywhere; }
-@media (max-width: 1000px) { .cp-top { grid-template-columns: minmax(0, 1fr); } .cp-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1000px) { .cp-cols { grid-template-columns: minmax(0, 1fr); } }

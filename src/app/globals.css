@@ -199,7 +199,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .auth-brand-panel p { max-width: 450px; color: #c5c5c5; font-size: 15px; line-height: 1.7; }
 .auth-main { display: grid; place-items: center; padding: 28px; }
 .auth-card { box-sizing: border-box; min-width: 0; width: min(100%, 410px); }
-.auth-card h2 { margin: 0; font-size: 27px; letter-spacing: -.045em; }
+.auth-card :is(h1, h2) { margin: 0; font-size: 27px; letter-spacing: -.045em; }
 .auth-card > p { margin: 9px 0 27px; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .form-field { display: grid; gap: 7px; margin: 16px 0; }
 .form-field label { color: #363636; font-size: 12px; font-weight: 700; }
@@ -208,6 +208,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .form-field input:focus { border-color: var(--brand); }
 .auth-submit { width: 100%; min-height: 46px; margin-top: 10px; }
 .auth-notice { margin-top: 17px; padding: 12px 13px; border: 1px solid #f0dfb9; border-radius: 12px; background: #fff8e9; color: #785413; font-size: 12px; line-height: 1.55; }
+.auth-password { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.auth-password input { min-width: 0; }
+.auth-password input::-ms-reveal { display: none; }
+.auth-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.auth-links a { min-height: 32px; display: inline-flex; align-items: center; }
 .auth-message { margin: 14px 0 0; color: var(--bad); font-size: 12px; }
 .auth-preview-link { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 42px; margin-top: 13px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-size: 12px; font-weight: 700; text-decoration: none; }
 

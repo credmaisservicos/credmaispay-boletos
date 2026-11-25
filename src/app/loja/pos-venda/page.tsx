@@ -1,3 +1,4 @@
+import { ActionMenu } from "@/components/action-menu";
 import { ModuleExportLink } from "@/components/module-export-link";
 import { commercialFocusHref,commercialParams,commercialRange, commercialSearch, commercialUuid, commercialDate } from "@/lib/commercial-reporting";
 import { CommercialFilters, CommercialPagination } from "@/components/commercial-reporting-filters";
@@ -41,8 +42,8 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   const stages = [{ key: "active", label: "Ativas" }, { key: "paid", label: "Quitadas" }, { key: "cancelled", label: "Canceladas" }] as const;
   const registerForm = !error && !latestError && choices.length > 0 && <StoreAftersaleForm key={`${storeId}:${user.id}:${selected?.id ?? "new"}`} choices={choices.map(sale => ({ id: sale.id, label: `${sale.customer_name} · ${sale.protocol} · ${sale.description ?? "Compra"}` }))} selectedId={selected?.id} allowedOpticalKinds={allowedOpticalKinds} requestKey={randomUUID()} today={todayInBrazil()} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />;
   return <div className="page-content store-list-page ob-page pv-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Pós-venda</StoreCrumb><h1>Pós-venda</h1><p>Acompanhe laboratório, retirada, entrega, troca e atendimento. Estes registros não alteram dívida, estoque nem repasse.</p></div>
-      <div className="ob-acts"><ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></div></header>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Pós-venda</StoreCrumb><h1>Pós-venda</h1></div>
+      <ActionMenu label="Mais opções" title="Pós-venda"><ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></ActionMenu></header>
     <StoreToast message={params.salvo ? "Evento registrado no histórico." : null} />
     {params.erro && <ErrorNote>Não foi possível registrar. Confira o evento, a data e a descrição e tente novamente.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível consultar as vendas ou o histórico.</ErrorNote>}
@@ -61,14 +62,14 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
       { label: "Registre a entrega do produto", hint: "Fica no histórico da compra" },
       { label: "Chame quem quitou para uma nova compra", href: "/loja/recompra" },
     ]} /></section>}
-    {!error && sales.length > 0 && <div className="grid min-w-0 gap-3">{stages.map((stage) => { const list = sales.filter((sale) => sale.status === stage.key); return <section key={stage.key} className="ob-col" aria-label={stage.label}>
+    {!error && sales.length > 0 && <div className="grid min-w-0 gap-3">{stages.map((stage) => { const list = sales.filter((sale) => sale.status === stage.key); return list.length > 0 && <section key={stage.key} className="ob-col" aria-label={stage.label}>
       <header><span>{stage.label}</span><b className="pv-count">{list.length}</b></header>
-      {list.length === 0 ? <p className="ob-ghost">Nenhuma venda nesta etapa na página.</p> : <ul className="ob-list">{list.map(sale => <li key={sale.id}>
+      <ul className="ob-list">{list.map(sale => <li key={sale.id}>
         <Link className="pv-sale" aria-current={selected?.id === sale.id ? "true" : undefined} href={`${commercialFocusHref("/loja/pos-venda",params,"venda",sale.id)}#registrar`}>
           <span className="ob-txt"><strong>{sale.customer_name} · {sale.protocol}</strong><small>{sale.description ?? "Compra"}</small></span>
           <strong>{formatCents(Number(sale.sale_amount_cents))}</strong><ChevronRight size={16} aria-hidden />
         </Link>
-      </li>)}</ul>}
+      </li>)}</ul>
     </section>; })}</div>}
     <CommercialPagination path="/loja/pos-venda" params={params} page={range.page} count={salesResult.count??0}/>
     {!selected && registerForm && <details className="ob-card scroll-mt-24" id="registrar" open={Boolean(params.erro)}>

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { storeSaleStep } from "../src/lib/workflow/store-sale.ts";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { storeSetupProgress } from "../src/lib/store/setup-progress.mjs";
 import * as listFilters from "../src/lib/store/list-filters.ts";
@@ -22,6 +23,7 @@ function loadPage(path, overrides) {
   });
   const compiled = { exports: {} };
   const dependencies = {
+    "@/lib/workflow/store-sale": { storeSaleStep },
     "@/lib/store/permissions": { storeCan },
     "@/lib/store/setup-progress.mjs": { storeSetupProgress },
     "@/lib/store/list-filters": listFilters,
@@ -82,7 +84,7 @@ function applicationPage(result = applications(), { onLoad, onMembers, onPhone, 
     "@/lib/queries/batch": { selectByIds: async (_client, table, _columns, ids) => {
       selected.push({ table, ids: [...ids] });
       return { data: table === "sales"
-        ? ids.map((id) => ({ id: `sale-${id}`, application_id: id, entry_cents: 100, entry_status: "paid" }))
+        ? ids.map((id) => ({ id: `sale-${id}`, application_id: id, status: "active", entry_cents: 100, entry_status: "paid", entry_charge_method: null }))
         : ids.map((id) => ({ sale_id: id, status: Number(id.split("-").at(-1)) % 2 === 0 ? "pending" : "accepted" })), error: null };
     } },
   });
@@ -91,7 +93,11 @@ function applicationPage(result = applications(), { onLoad, onMembers, onPhone, 
 
 const renderedRows = (tree) => nodes(tree, (node) => node.type === "tbody").flatMap((tbody) => tbody.props.children);
 const rowIds = (tree) => renderedRows(tree).map((row) => row.key);
-const chips = (tree) => nodes(tree, (node) => node.type === "FilterChips")[0].props.items;
+const statusSelect = (tree) => nodes(tree, (node) => node.type === "select" && node.props.id === "store-status")[0];
+const statusCount = (tree, key) => {
+  const option = nodes(statusSelect(tree), (node) => node.type === "option" && node.props.value === key)[0];
+  return Number(option.props.children[1]?.match(/\((\d+)\)/)?.[1]);
+};
 
 test("repeated search parameters cannot break the application list", async () => {
   const { render } = applicationPage();
@@ -101,17 +107,17 @@ test("repeated search parameters cannot break the application list", async () =>
 test("an inherited object key is not an application status", async () => {
   const { render } = applicationPage();
   const tree = await render({ filtro: "__proto__" });
-  assert.equal(nodes(tree, node => node.type === "FilterChips")[0].props.active, "todas");
+  assert.equal(statusSelect(tree).props.defaultValue, "todas");
 });
 
-test("application page hydrates only the 50 displayed rows and keeps global chip counts", async () => {
+test("application page hydrates only the 50 displayed rows and keeps global status counts", async () => {
   const { render, selected } = applicationPage();
   const tree = await render({ filtro: "vendidas", pagina: "2" });
   const expected = Array.from({ length: 50 }, (_, index) => `application-${69 - index}`);
   assert.deepEqual(rowIds(tree), expected);
   assert.deepEqual(selected.find((call) => call.table === "sales").ids, expected);
   assert.equal(selected.find((call) => call.table === "sale_contracts").ids.length, 50);
-  assert.deepEqual(chips(tree).map(({ key, count }) => [key, count]), [["todas", 123], ["acao", 1], ["documentos", 0], ["aprovadas", 1], ["andamento", 1], ["rascunhos", 0], ["vendidas", 120]]);
+  assert.deepEqual(["todas", "acao", "documentos", "aprovadas", "andamento", "rascunhos", "vendidas"].map((key) => [key, statusCount(tree, key)]), [["todas", 123], ["acao", 1], ["documentos", 0], ["aprovadas", 1], ["andamento", 1], ["rascunhos", 0], ["vendidas", 120]]);
   assert.ok(nodes(tree, (node) => node.type === "a" && node.props.href?.includes("/exportar?filtro=vendidas")).length);
 });
 
@@ -120,12 +126,22 @@ test("the existing action filter still finds approved requests awaiting sale", a
   assert.deepEqual(rowIds(await render({ filtro: "acao" })), ["special-0"]);
 });
 
+test("pending contracts link directly to the acceptance step with the original list filters", async () => {
+  const { render } = applicationPage();
+  const tree = await render({ filtro: "vendidas", pagina: "2" });
+  const accept = nodes(tree, (node) => typeof node.props.href === "string" && node.props.href.endsWith("#contrato"));
+  assert.ok(accept.length > 0);
+  assert.ok(accept.every((node) => node.props.href.includes("/venda?") && node.props.href.includes("voltar=")));
+  assert.ok(accept.some((node) => node.props.href.includes("application-60/")));
+  assert.ok(accept.every((node) => !node.props.href.includes("application-61/")));
+});
+
 test("contract filter checks all candidate sales before paging, with unchanged totals", async () => {
   const { render, selected } = applicationPage();
   const tree = await render({ filtro: "contrato", pagina: "2" });
   assert.deepEqual(rowIds(tree), Array.from({ length: 10 }, (_, index) => `application-${18 - index * 2}`));
   assert.equal(selected.find((call) => call.table === "sales").ids.length, 120);
-  assert.equal(chips(tree).find((chip) => chip.key === "vendidas").count, 120);
+  assert.equal(statusCount(tree, "vendidas"), 120);
 });
 
 test("expiry, owner, waiting, period, amount, sorting and phone filters preserve results", async () => {

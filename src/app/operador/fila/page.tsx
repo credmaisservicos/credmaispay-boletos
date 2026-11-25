@@ -1,10 +1,11 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
+import { ActionMenu } from "@/components/action-menu";
 import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ChevronDown, Eye, Play, Search, ShieldCheck, Trash2 } from "lucide-react";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ChevronDown, Eye, Play, ShieldCheck, Trash2 } from "lucide-react";
+import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { ModalAction } from "@/components/modal-action";
 import { CountUp } from "@/components/operator/count-up";
@@ -139,7 +140,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const detailHref = (id: string) => `/operador/solicitacoes/${id}?queue_return=${encodeURIComponent(queueReturn)}`;
   const sequenceHref = (id: string) => `/operador/analise?id=${id}&queue_return=${encodeURIComponent(queueReturn)}`;
   const returnField = <input type="hidden" name="return_to" value={queueReturn} />;
-  const assignOptions = <>{creditTeam.map(member => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id)}{member.user_id === user.id ? " (você)" : ""}</option>)}</>;
+  const assignOptions = <>{creditTeam.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id)}</option>)}</>;
 
   return <div className="page-content ob-page">
     <div className="ob-hello">
@@ -167,18 +168,29 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     <div className="qb-hero">
       <section className="ob-card qb-board om-rise" aria-labelledby="board-title">
         <div className="ob-head"><div><h2 id="board-title">Fichas na fila</h2>{result && <p>{result.count} {result.count === 1 ? "ficha" : "fichas"} neste filtro</p>}</div><span className="ob-quiet"><span className="om-live" aria-hidden="true" /> Atualiza a cada 30 s</span></div>
-        <SearchForm key={currentHref} to="/operador/fila" className="qb-search" role="search">
-          {filter.key !== "todos" && <input type="hidden" name="filtro" value={filter.key} />}
-          <div className="ob-search"><label className="screen-reader-only" htmlFor="queue-search">Buscar cliente, protocolo ou loja</label><Search size={16} aria-hidden="true" /><input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /><button className="qb-btn" type="submit">Buscar</button></div>
-          <details className="qb-filters w-full" open={Boolean(storeFilter || params.min || params.max || params.minhas || order !== "espera")}><summary>Ordenar e filtrar</summary><div className="filter-drawer">
-          <label className="filter-drawer-field" htmlFor="queue-store">Loja<select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-          <label className="filter-drawer-field is-amount" htmlFor="queue-min">Valor mínimo<input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="R$ 0,00" /></label>
-          <label className="filter-drawer-field is-amount" htmlFor="queue-max">Valor máximo<input id="queue-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="R$ 0,00" /></label>
-          <label className="filter-drawer-field" htmlFor="queue-order">Ordenar por<select id="queue-order" name="ordem" defaultValue={order}>{Object.entries(ORDER).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-          <label className="filter-drawer-check"><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as minhas</label>
-          <button className="button-primary" type="submit">Aplicar filtros</button></div></details>
+        <SearchForm key={currentHref} to="/operador/fila" className="ob-work-filters" role="search">
+          <div className="ob-list-tools">
+            <label className="ob-list-field ob-list-search" htmlFor="queue-search">Buscar ficha
+              <input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
+            </label>
+            <label className="ob-list-field" htmlFor="queue-stage">Etapa
+              <select id="queue-stage" name="filtro" defaultValue={filter.key}>
+                {FILTERS.map((item) => <option key={item.key} value={item.key}>{item.label}{result && " (" + (counts[item.key] ?? 0) + ")"}</option>)}
+              </select>
+            </label>
+            <button className="ob-btn is-dark" type="submit">Aplicar</button>
+          </div>
+          <details className="qb-filters" open={Boolean(storeFilter || params.min || params.max || params.minhas || order !== "espera")}>
+            <summary className="disclosure-button">Mais filtros</summary>
+            <div className="filter-drawer">
+              <label className="filter-drawer-field" htmlFor="queue-store">Loja<select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+              <label className="filter-drawer-field is-amount" htmlFor="queue-min">Valor mínimo<input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="R$ 0,00" /></label>
+              <label className="filter-drawer-field is-amount" htmlFor="queue-max">Valor máximo<input id="queue-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="R$ 0,00" /></label>
+              <label className="filter-drawer-field" htmlFor="queue-order">Ordenar por<select id="queue-order" name="ordem" defaultValue={order}>{Object.entries(ORDER).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+              <label className="filter-drawer-check"><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as minhas</label>
+            </div>
+          </details>
         </SearchForm>
-        <FilterChips label="Etapa da solicitação" active={filter.key} items={FILTERS.map((item) => ({ key: item.key, label: item.label, href: hrefFor(item.key), count: counts[item.key]??0 }))} />
         {error && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
         {!error && (result?.count??0) === 0 && <div className="qb-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>{totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"}</strong><span>{totalOpen === 0 ? "As próximas fichas enviadas pelas lojas aparecem aqui." : "Ajuste a busca ou limpe os filtros da fila."}</span>{currentHref !== "/operador/fila" && <Link className="qb-btn" href="/operador/fila">Limpar filtros</Link>}</div>}
         {rows.length > 0 && <>
@@ -198,7 +210,9 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             const phone = digits(store?.phone) || digits(store?.whatsapp);
             const analyzable = row.status === "submitted" || row.status === "in_review";
             const canDecide = canCredit && analyzable && (isAdmin || !row.assigned_to || row.assigned_to === user.id);
-            const rowAction = canDecide ? row.status === "in_review" ? "Continuar análise" : "Analisar" : "Abrir ficha";
+            const waitingForStore = row.status === "needs_information";
+            const rowAction = canDecide ? row.status === "in_review" ? "Continuar análise" : "Analisar" : waitingForStore ? "Ver pendência" : "Abrir ficha";
+            const rowHref = canDecide ? sequenceHref(row.id) : detailHref(row.id) + (waitingForStore ? "#pendencia" : "");
             return <li key={row.id} className={`qb-flight${inStore ? " is-hot" : ""}`}>
               <div className="qb-who">
                 {canCredit && <label className="qb-pick"><input type="checkbox" form="queue-bulk" name="application_id" value={row.id} /><span className="screen-reader-only">Selecionar {row.customer_name}</span></label>}
@@ -215,18 +229,23 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
               <div><span className="screen-reader-only">Valor da venda: </span><b>{formatCents(row.proposed_sale_amount_cents)}</b><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></div>
               <div><span className="screen-reader-only">Tempo de espera: </span>{sla && <div className={`qb-track${sla.tone === "is-late" ? " is-late" : ""}`} aria-hidden="true"><i className="om-grow" style={{ width: `${Math.max(0, Math.min(100, Math.round(waited / target * 100)))}%` }} /></div>}<small>{waitLabel(sentAt)}</small></div>
               <div><span className="screen-reader-only">Etapa: </span><small>{APPLICATION_STATUS_LABELS[row.status] ?? row.status}</small></div>
-              <Link href={canDecide ? sequenceHref(row.id) : detailHref(row.id)} className={`qb-open${canDecide ? " is-dark" : ""}`} aria-label={`${rowAction}: ${row.customer_name}, ${row.protocol}`}>{rowAction}</Link>
-              <div className="qb-acts">
-                {canCredit && row.assigned_to !== user.id && <form action={assignFromQueue}>{returnField}<input type="hidden" name="application_id" value={row.id} /><button className="qb-act" type="submit" name="user_id" value="me">Assumir</button></form>}
-                {canCredit && <details className="qb-menu"><summary className="qb-act">Atribuir a…</summary><form action={assignFromQueue}>{returnField}<input type="hidden" name="application_id" value={row.id} />
-                  <label className="screen-reader-only" htmlFor={`assign-${row.id}`}>Atribuir {row.customer_name} a</label>
-                  <select id={`assign-${row.id}`} name="user_id" defaultValue={row.assigned_to ?? "me"}>{assignOptions}<option value="">Ninguém</option></select><button className="qb-act" type="submit">Atribuir</button></form></details>}
-                {canDecide && <Link className="qb-act" href={`${detailHref(row.id)}&pedir=documentos#analise`} aria-label={`Pedir documentos: ${row.customer_name}, ${row.protocol}`}>Pedir documentos</Link>}
-                {row.status === "needs_information" && <Link className="qb-act" href={`${detailHref(row.id)}#pendencia`} aria-label={`Ver pendência: ${row.customer_name}, ${row.protocol}`}>Ver pendência</Link>}
-                {canCredit && <form action={setApplicationPriority}>{returnField}<input type="hidden" name="application_id" value={row.id} /><button className="qb-act" type="submit" name="priority" value={priority ? "0" : "1"}>{priority ? "Tirar prioridade" : "Prioridade"}</button></form>}
-                {phone.length >= 10 ? <a className="qb-act" href={`tel:+55${phone.replace(/^55(?=\d{10,11}$)/, "")}`}>Ligar para a loja</a> : <span className="qb-act" aria-disabled="true">Loja sem telefone</span>}
-                {customer && <Link className="qb-act" href={cpfHref(customer.cpf)}>Histórico do CPF</Link>}
-              </div>
+              <Link href={rowHref} className={`qb-open${canDecide ? " is-dark" : ""}`} aria-label={`${rowAction}: ${row.customer_name}, ${row.protocol}`}>{rowAction}</Link>
+              {(canCredit || phone.length >= 10 || customer) && <div className="qb-acts">
+                <ActionMenu label="Mais opções" title={row.customer_name}>
+                  {canCredit && <form className="qb-assignment" action={assignFromQueue}>{returnField}
+                    <input type="hidden" name="application_id" value={row.id} />
+                    <label htmlFor={"assign-" + row.id}>Atribuir ficha a</label>
+                    <select id={"assign-" + row.id} name="user_id" defaultValue={row.assigned_to === user.id ? "me" : row.assigned_to ?? "me"}>
+                      <option value="me">A mim</option>{assignOptions}<option value="">Ninguém</option>
+                    </select>
+                    <button className="button-secondary" type="submit">Atribuir</button>
+                  </form>}
+                  {canDecide && <Link className="button-secondary" href={detailHref(row.id) + "&pedir=documentos#analise"}>Pedir documentos</Link>}
+                  {canCredit && <form action={setApplicationPriority}>{returnField}<input type="hidden" name="application_id" value={row.id} /><button className="button-secondary" type="submit" name="priority" value={priority ? "0" : "1"}>{priority ? "Tirar prioridade" : "Dar prioridade"}</button></form>}
+                  {phone.length >= 10 && <a className="button-secondary" href={"tel:+55" + phone.replace(/^55(?=\d{10,11}$)/, "")}>Ligar para a loja</a>}
+                  {customer && <Link className="button-secondary" href={cpfHref(customer.cpf)}>Histórico do CPF</Link>}
+                </ActionMenu>
+              </div>}
             </li>;
           })}</ul>
           <ListPagination page={page} count={result?.count ?? 0} pageSize={QUEUE_PAGE_SIZE} href={(n) => hrefFor(filter.key, n)} label="Paginação da fila" />

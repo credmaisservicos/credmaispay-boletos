@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Banknote, Download, Percent, TrendingUp, Wallet } from "lucide-react";
 import { LineChart } from "@/components/charts";
-import { ErrorNote, PeriodFilter } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
 import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
@@ -62,7 +62,6 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
   const previousReceived = previousSum("installments_received_cents") + previousSum("entries_received_cents");
   const compareOn = compare && !previousError;
   const delta = (now: number, before: number) => !compareOn ? "" : before === 0 && now === 0 ? "sem movimento nos dois períodos" : `${now >= before ? "+" : "−"}${formatCents(Math.abs(now - before))} vs. período anterior`;
-  const query = (extra: Record<string, string>) => `/operador/relatorios?${new URLSearchParams({ periodo: period.key, ...extra })}`;
   const cashSeries = months.map((row, index) => {
     const before = previousMonths[index];
     return { key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.credmais_revenue_cents), display: formatCents(Number(row.credmais_revenue_cents)), ...(compareOn && before ? { compare: Number(before.credmais_revenue_cents), compareDisplay: formatCents(Number(before.credmais_revenue_cents)) } : {}) };
@@ -71,17 +70,17 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
 
   return <div className="page-content ob-page rp-page">
     <header className="ob-hello">
-      <div><p>Resultado da CredMaisPay de {formatDay(from)} a {formatDay(to)} e carteira em aberto por faixa de atraso.</p><h1>Relatórios financeiros</h1></div>
-      <div className="ob-acts">
-        <Link className="ob-btn" href="/operador/relatorios/montar">Montar relatório</Link>
-        <Link className="ob-btn" href="/operador/relatorios/atendimentos">Atendimentos</Link>
-        <a className="ob-btn is-dark" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a>
-      </div>
+      <h1>Relatórios financeiros</h1>
+      <a className="ob-btn" href={"/operador/relatorios/exportar?periodo=" + period.key}><Download size={14} aria-hidden="true" /> Exportar CSV</a>
     </header>
-    <div className="rp-filters" role="group" aria-label="Filtros do relatório">
-      <PeriodFilter path="/operador/relatorios" params={compare ? { comparar: "1" } : {}} active={period.key} options={REPORT_PERIODS} />
-      <Link className="ob-chip" href={compare ? query({}) : query({ comparar: "1" })} aria-pressed={compare} aria-current={compare ? "true" : undefined}>{compare ? "Comparando com o período anterior" : "Comparar com o período anterior"}</Link>
-    </div>
+    <form className="ob-card ob-list-tools" action="/operador/relatorios" aria-label="Filtros do relatório" key={period.key + String(compare)}>
+      <label className="ob-list-field" htmlFor="financial-period">Período
+        <select id="financial-period" name="periodo" defaultValue={period.key}>{REPORT_PERIODS.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select>
+      </label>
+      <label className="filter-drawer-check"><input type="checkbox" name="comparar" value="1" defaultChecked={compare} /> Comparar com período anterior</label>
+      <button className="ob-btn is-dark" type="submit">Aplicar</button>
+    </form>
+    <p className="ob-list-meta">{formatDay(from)} a {formatDay(to)}</p>
     {compare && previousError && <ErrorNote retry>Não foi possível carregar o período anterior para comparar.</ErrorNote>}
     {monthError ? <section className="ob-card" aria-label="Resultado do período indisponível">
       <div className="ob-head"><div><h2>Resultado do período</h2><p>{period.label} · indicadores, gráficos e movimentos mensais</p></div></div>
@@ -99,9 +98,10 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       <div className="ob-card"><span className="ob-label"><TrendingUp size={14} aria-hidden="true" /> Antecipações geradas</span><span className="ob-big">{formatCents(sum("payouts_generated_cents"))}</span><small className="ob-quiet">{delta(sum("payouts_generated_cents"), previousSum("payouts_generated_cents")) || "saem antes de o cliente pagar"}</small></div>
     </section>
 
-    <section className="ob-card">
+    <details className="ob-card ob-fold">
+      <summary>Recebimentos por mês</summary>
       <LineChart title="Recebido de clientes por mês" caption="Parcelas e entradas pagas, com encargos" points={months.map((row, index) => { const before = previousMonths[index]; return { key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.installments_received_cents) + Number(row.entries_received_cents), display: formatCents(Number(row.installments_received_cents) + Number(row.entries_received_cents)), ...(compareOn && before ? { compare: Number(before.installments_received_cents) + Number(before.entries_received_cents), compareDisplay: formatCents(Number(before.installments_received_cents) + Number(before.entries_received_cents)) } : {}) }; })} legend="Período" compareLegend={compareOn ? "Anterior" : undefined} />
-    </section>
+    </details>
 
     <section className="ob-card">
       <div className="ob-head"><div><h2>Mês a mês</h2><p>{period.label} · valores por mês de pagamento (antecipações pelo mês em que foram geradas){quietMonths ? ` · ${quietMonths} mês(es) sem movimento ocultos` : ""}</p></div>

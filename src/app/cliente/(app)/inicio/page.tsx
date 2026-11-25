@@ -101,9 +101,9 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     <Suspense fallback={null}><AgreementOffers token={token} result={offerResult} /></Suspense>
 
     <section className="capp-section customer-dashboard-shortcuts" aria-labelledby="customer-shortcuts-title">
-      <div className="capp-section-head"><h2 id="customer-shortcuts-title">O que você precisa fazer?</h2></div>
+      <div className="capp-section-head"><h2 id="customer-shortcuts-title">Ações rápidas</h2></div>
       <nav className="capp-quick" aria-label="Acesso rápido">
-        <Link href="/cliente/pagamentos"><span><Wallet size={23} aria-hidden /></span>Ver parcelas</Link>
+        <Link href="/cliente/atendimento?assunto=comprovante"><span><ReceiptText size={23} aria-hidden /></span>Enviar comprovante</Link>
         <Link href="/cliente/documentos"><span><FileSignature size={23} aria-hidden /></span>Contratos e recibos</Link>
         <Link href="/cliente/negociar"><span><RefreshCcw size={23} aria-hidden /></span>Renegociar</Link>
         <Link href="/cliente/atendimento"><span><Headset size={23} aria-hidden /></span>Atendimento</Link>
@@ -119,37 +119,26 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
       </div>
     </section>
 
-    <div className="customer-dashboard-details">
-      <section className="capp-section capp-home-purchases" aria-labelledby="customer-purchases-title">
-        <div className="capp-section-head"><div><h2 id="customer-purchases-title">Suas compras</h2><p className="capp-muted">{purchases.length ? "Acompanhe suas compras mais recentes." : "Seus produtos e contratos ficam aqui."}</p></div><Link className="action-control" href="/cliente/compras">Ver todas <ChevronRight size={16} aria-hidden /></Link></div>
-        {!purchases.length && <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>Sua próxima conquista começa aqui</strong><small>Quando fizer uma compra, acompanhe tudo por aqui.</small><Link href="/cliente/lojas" className="capp-button is-secondary">Conhecer lojas parceiras</Link></div>}
-        <div className="capp-list">{purchases.map((purchase) => {
-          const pending = items.filter((item) => item.purchase.sale_id === purchase.sale_id);
-          const agreement = purchase.agreement?.status === "active" || purchase.agreement?.status === "completed";
-          const installments = agreement ? purchase.agreement!.installments : purchase.installments;
-          const paid = installments.filter((item) => item.status === "paid").length;
-          const cancelled = purchase.status === "cancelled";
-          const overdue = pending.some((item) => item.late);
-          const finished = !cancelled && (purchase.status === "paid" || installments.length > 0) && pending.length === 0;
-          const status = cancelled ? "Cancelada" : overdue ? "Em atraso" : finished ? "Quitada" : "Em andamento";
-          const progressText = `${paid} de ${installments.length} ${agreement ? "pagamentos do acordo pagos" : "parcelas pagas"}`;
-          return <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}`} className="capp-row capp-home-purchase-row">
-            <span className="capp-row-icon"><ShoppingBag size={22} aria-hidden /></span>
-            <span className="capp-row-main"><strong>{purchase.product}</strong><small>{purchase.store}</small>{!cancelled && installments.length > 0 && <><small>{progressText}</small>{installments.length <= 24 ? <Carne statuses={installments.map((item) => item.status)} text={progressText} /> : <Progress value={paid} max={installments.length} text={progressText} />}</>}</span>
-            <span className="capp-purchase-end"><span className={`capp-pill ${cancelled ? "" : overdue ? "is-bad" : finished ? "is-good" : "is-info"}`}>{status}</span><ChevronRight size={18} aria-hidden /></span>
-          </Link>;
-        })}</div>
-      </section>
-
-      <section className="capp-section customer-dashboard-help" aria-labelledby="customer-help-title">
-        <div className="capp-section-head"><h2 id="customer-help-title">Recibos e ajuda</h2></div>
-        <div className="capp-list">
-          <Link href="/cliente/pagamentos?status=pagos" className="capp-row"><span className="capp-row-icon"><ReceiptText size={22} aria-hidden /></span><span className="capp-row-main"><strong>Histórico e recibos</strong><small>Consulte os pagamentos já registrados.</small></span><ChevronRight size={18} aria-hidden /></Link>
-          <Link href="/cliente/atendimento?assunto=comprovante" className="capp-row"><span className="capp-row-icon"><CheckCircle2 size={22} aria-hidden /></span><span className="capp-row-main"><strong>Já pagou?</strong><small>Envie um comprovante para conferência.</small></span><ChevronRight size={18} aria-hidden /></Link>
-          <Link href="/cliente/atendimento" className="capp-row"><span className="capp-row-icon"><Headset size={22} aria-hidden /></span><span className="capp-row-main"><strong>Fale com a CredMaisPay</strong><small>Tire dúvidas e acompanhe seus pedidos.</small></span><ChevronRight size={18} aria-hidden /></Link>
-        </div>
-      </section>
-    </div>
+    <section className="capp-section capp-home-purchases" aria-labelledby="customer-purchases-title">
+      <div className="capp-section-head"><div><h2 id="customer-purchases-title">Suas compras</h2><p className="capp-muted">{purchases.length ? "Acompanhe suas compras mais recentes." : "Seus produtos e contratos ficam aqui."}</p></div><Link className="action-control" href="/cliente/compras">Ver todas <ChevronRight size={16} aria-hidden /></Link></div>
+      {!purchases.length && <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>Nenhuma compra ainda</strong><small>Suas compras no crediário aparecerão aqui.</small><Link href="/cliente/lojas" className="capp-button is-secondary">Conhecer lojas parceiras</Link></div>}
+      <div className="capp-list">{purchases.map((purchase) => {
+        const pending = items.filter((item) => item.purchase.sale_id === purchase.sale_id);
+        const agreement = purchase.agreement?.status === "active" || purchase.agreement?.status === "completed";
+        const installments = agreement ? purchase.agreement!.installments : purchase.installments;
+        const paid = installments.filter((item) => item.status === "paid").length;
+        const cancelled = purchase.status === "cancelled";
+        const overdue = pending.some((item) => item.late);
+        const finished = !cancelled && (purchase.status === "paid" || installments.length > 0) && pending.length === 0;
+        const status = cancelled ? "Cancelada" : overdue ? "Em atraso" : finished ? "Quitada" : "Em andamento";
+        const progressText = `${paid} de ${installments.length} ${agreement ? "pagamentos do acordo pagos" : "parcelas pagas"}`;
+        return <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}`} className="capp-row capp-home-purchase-row">
+          <span className="capp-row-icon"><ShoppingBag size={22} aria-hidden /></span>
+          <span className="capp-row-main"><strong>{purchase.product}</strong><small>{purchase.store}</small>{!cancelled && installments.length > 0 && <><small>{progressText}</small>{installments.length <= 24 ? <Carne statuses={installments.map((item) => item.status)} text={progressText} /> : <Progress value={paid} max={installments.length} text={progressText} />}</>}</span>
+          <span className="capp-purchase-end"><span className={`capp-pill ${cancelled ? "" : overdue ? "is-bad" : finished ? "is-good" : "is-info"}`}>{status}</span><ChevronRight size={18} aria-hidden /></span>
+        </Link>;
+      })}</div>
+    </section>
 
     <Suspense fallback={null}><HomeExtras token={token} cpf={overview.cpf} /></Suspense>
   </div>;

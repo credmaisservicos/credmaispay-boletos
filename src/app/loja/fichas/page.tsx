@@ -10,7 +10,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { PendingSubmit } from "@/components/pending-submit";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import Link from "next/link";
-import { Camera, ClipboardList, Megaphone, Search } from "lucide-react";
+import { Camera, ClipboardList, Megaphone } from "lucide-react";
 import { restorePreApplication } from "@/app/actions/store-edits";
 import { setPreApplicationStatus } from "@/app/actions/store-tools";
 import { ErrorNote } from "@/components/ui";
@@ -124,21 +124,28 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     <StoreToast message={params.restaurada ? "Ficha restaurada. Ela voltou para “Para atender”." : null} />
     <section className="panel" aria-labelledby="forms-filter-title">
       <h2 id="forms-filter-title" className="screen-reader-only">Buscar fichas</h2>
-      <nav className="ob-chips" aria-label="Situação das fichas">{filters.map((item) => {
-        const total = item.key === "novas" ? newCount : item.key === "atendimento" ? openedCount : null;
-        return <Link key={item.key} className="ob-chip" href={link({ filtro: item.key, pagina: "" })} aria-current={filter === item.key ? "true" : undefined}>{item.label}{total !== null && <b>{total}</b>}</Link>;
-      })}</nav>
-      <SearchForm to="/loja/fichas" className="search-form" role="search">
-        <label className="store-filter-field" htmlFor="forms-search">Buscar ficha<input id="forms-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou telefone…" /></label>
-        <input type="hidden" name="filtro" value={filter} />
-        <button className="button-secondary" type="submit"><Search size={16} aria-hidden /> Buscar</button>
-        <details className="w-full" open={Boolean(source || from || to || order === "antigas")}><summary className="disclosure-button">Origem, período e ordenação</summary><div className="store-filter-grid">
+      <SearchForm key={link({ pagina: "" })} to="/loja/fichas" className="ob-work-filters" role="search">
+        <div className="ob-list-tools">
+          <label className="ob-list-field ob-list-search" htmlFor="forms-search">Buscar ficha
+            <input id="forms-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou telefone" />
+          </label>
+          <label className="ob-list-field" htmlFor="forms-status">Situação
+            <select id="forms-status" name="filtro" defaultValue={filter}>{filters.map((item) => {
+              const total = item.key === "novas" ? newCount : item.key === "atendimento" ? openedCount : null;
+              return <option key={item.key} value={item.key}>{item.label}{!error && total !== null && " (" + total + ")"}</option>;
+            })}</select>
+          </label>
+          <button className="ob-btn is-dark" type="submit">Aplicar</button>
+        </div>
+        <details open={Boolean(source || from || to || order === "antigas")}>
+          <summary className="disclosure-button">Mais filtros</summary>
+          <div className="store-filter-grid">
           <label className="store-filter-field" htmlFor="forms-source">Origem exata<input id="forms-source" name="origem" defaultValue={source} list="forms-sources" autoComplete="off" maxLength={100} placeholder="Todas as origens" /><datalist id="forms-sources">{[...new Set(["whatsapp", "instagram", "facebook", "qr", "equipe_rua", ...[...visits.keys()].filter((value) => value !== "direto")])].map((value) => <option key={value} value={value} />)}</datalist></label>
           <label className="store-filter-field" htmlFor="forms-from">Recebida a partir de<input id="forms-from" name="de" type="date" defaultValue={from} max={to || undefined} /></label>
           <label className="store-filter-field" htmlFor="forms-to">Recebida até<input id="forms-to" name="ate" type="date" defaultValue={to} min={from || undefined} /></label>
           <label className="store-filter-field" htmlFor="forms-order">Ordenação<select id="forms-order" name="ordem" defaultValue={order}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas primeiro</option></select></label>
-          <button className="button-secondary" type="submit">Aplicar filtros</button>
-        </div></details>
+          </div>
+        </details>
       </SearchForm>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/fichas" />
       {from && to && from > to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
