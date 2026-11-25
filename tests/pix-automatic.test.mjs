@@ -110,9 +110,10 @@ test("a failed cancelled-sale authorization query is reported to the cron", asyn
 });
 
 function startSetup({ saleReadError = false, authorizationReadError = false, updateError = false, live = null, saleOverrides = {}, cancelEntryChargeResult = true,
-  reservationOverride = null, authorizationError = null,
+  reservationOverride = null, authorizationError = null, companyPayer = null, payerBlocked = false,
   operationClaim = { id: "operation-1", creator: "creator-1", owner: true, external_reference: "CM01234567890123456789012345678901", created_at: new Date().toISOString() } } = {}) {
   const providerCalls = [];
+  const customerCalls = [];
   const cancelCalls = [];
   const rpcCalls = [];
   const operationUpdates = [];
@@ -157,14 +158,25 @@ function startSetup({ saleReadError = false, authorizationReadError = false, upd
   }
   const module = loadTs("src/lib/bank/pix-automatic.ts", {
     "server-only": {},
-    "@/lib/bank/asaas": { getBankConfig: () => ({ environment: "sandbox" }), asaasCustomerFor: async () => "asaas-customer", cancelOpenCharge: async (...args) => { cancelCalls.push(args); return cancelEntryChargeResult; }, centsToAmount: cents => (cents / 100).toFixed(2), createPixCharge: async () => ({}) },
+    "@/lib/bank/asaas": {
+      getBankConfig: () => ({ environment: "sandbox" }),
+      resolveChargePayer: async (_admin, reference, fallback) => {
+        assert.equal(reference, "pix-auto-entry:sale-1");
+        if (payerBlocked) throw new Error("payment_target_unavailable");
+        return { store: "store-1", payer: companyPayer ?? fallback };
+      },
+      asaasCustomerFor: async (_config, storeId, payer) => { customerCalls.push({ storeId, payer }); return "asaas-customer"; },
+      cancelOpenCharge: async (...args) => { cancelCalls.push(args); return cancelEntryChargeResult; },
+      centsToAmount: cents => (cents / 100).toFixed(2),
+      createPixCharge: async () => ({}),
+    },
     "@/lib/bank/asaas-api": { BankError: class BankError extends Error { constructor(code, status, ambiguous) { super(code); this.code = code; this.status = status; this.ambiguous = ambiguous; } },
       asaasRequest: async (...args) => { providerCalls.push(args); if (args[1] === "/pix/automatic/authorizations" && args[2] === "POST" && authorizationError) throw authorizationError;
         return { id: "remote-auth-1", payload: "qr-payload", immediateQrCode: { conciliationIdentifier: "conciliation-1", expirationDate: "2026-11-26 12:00:00" } }; } },
     "@/lib/logger": { logger: { warn() {}, error() {} } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
   });
-  return { module, client, providerCalls, cancelCalls, rpcCalls, operationUpdates };
+  return { module, client, providerCalls, customerCalls, cancelCalls, rpcCalls, operationUpdates };
 }
 
 test("entry authorization stops when the sale read fails", async () => {
@@ -223,5 +235,17 @@ test("the Asaas authorization request stays within its documented contract and d
   const request = s.providerCalls.find((call) => call[1] === "/pix/automatic/authorizations" && call[2] === "POST")?.[3];
   assert.equal(request.contractId.length, 34);
   assert.ok(request.description.length <= 35);
+});
+
+test("Pix Automático uses the signed company payer and invalid evidence cannot contact Asaas", async () => {
+  const payer = { name: "COMPRADORA QA", document: "12ABC34501DE35" };
+  const s = startSetup({ companyPayer: payer });
+  assert.equal(await s.module.startEntryAuthorization(s.client, "sale-1"), "created");
+  assert.deepEqual(s.customerCalls, [{ storeId: "store-1", payer }]);
+  const blocked = startSetup({ payerBlocked: true, saleOverrides: { entry_charge_id: "asaas:sandbox:pay_old" } });
+  assert.equal(await blocked.module.startEntryAuthorization(blocked.client, "sale-1"), "failed");
+  assert.deepEqual(blocked.customerCalls, []);
+  assert.deepEqual(blocked.providerCalls, []);
+  assert.deepEqual(blocked.cancelCalls, []);
 });
 

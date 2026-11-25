@@ -14,14 +14,14 @@ function documents() {
     statement_month: index >= 3 ? `2026-0${index}-01` : null,
   }));
 }
-function setup({ status = "draft", applicationError = null, knownError = null, missing = false, copyError = null, rpcError = null, refreshedStatus = "draft" } = {}) {
+function setup({ status = "draft", applicationError = null, knownError = null, missing = false, copyError = null, rpcError = null, refreshedStatus = "draft", company = null } = {}) {
   const events = [];
   let applicationReads = 0;
   const client = {
     from(table) {
       events.push(table);
       const result = table === "applications"
-        ? { data: status === null ? null : { id: applicationId, status: applicationReads++ ? refreshedStatus : status }, error: applicationError }
+        ? { data: status === null ? null : { id: applicationId, status: applicationReads++ ? refreshedStatus : status, buyer_company: company }, error: applicationError }
         : { data: missing ? [] : documents().map(({ object_path }) => ({ object_path })), error: knownError };
       const query = { select: () => query, eq: () => query, in: () => query, maybeSingle: () => Promise.resolve(result), then: (resolve, reject) => Promise.resolve(result).then(resolve, reject) };
       return query;
@@ -102,6 +102,17 @@ test("valid first submission copies photos after validation and submits owned pa
   assert.equal(call.args.p_application_id, applicationId);
   assert.ok(call.args.p_documents.every(doc => doc.object_path.startsWith(`${storeId}/${applicationId}/`)));
   assert.ok(docs.every(doc => doc.object_path.includes("/sessions/")));
+});
+test("company first submission requires proof of powers of representation in place of a payslip", async () => {
+  const company = { cnpj: "12ABC34501DE35", legal_name: "Compradora QA", address: "Rua A, 10" };
+  const withoutProof = setup({ company });
+  assert.match((await withoutProof.submit(documents())).message, /poderes do representante/);
+  assert.deepEqual(withoutProof.events, ["applications"]);
+
+  const withProof = setup({ company });
+  const docs = documents().map(document => document.document_type === "payslip" ? { ...document, document_type: "other_income" } : document);
+  assert.deepEqual(await withProof.submit(docs), { ok: true });
+  assert.equal(withProof.events.find(event => event.rpc).args.p_documents[2].document_type, "other_income");
 });
 test("RPC response failure still recognizes a completed submission", async () => {
   const { submit } = setup({ rpcError: { message: "timeout" }, refreshedStatus: "submitted" });

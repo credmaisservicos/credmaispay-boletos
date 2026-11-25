@@ -12,7 +12,7 @@ export type PhoneFile = { object_path: string; mime_type: string; file_size_byte
  * phone" (QR code). Photos taken on the phone show up here (polling the session files, readable only
  * by this store) and are used in place of the file fields at submit.
  */
-export function PhoneUploadPanel({ onFiles, onModeChange, slots }: { onFiles: (files: Record<string, PhoneFile>) => void; onModeChange?: (mode: "here" | "phone") => void; slots?: string[] }) {
+export function PhoneUploadPanel({ onFiles, onModeChange, slots, company = false }: { onFiles: (files: Record<string, PhoneFile>) => void; onModeChange?: (mode: "here" | "phone") => void; slots?: string[]; company?: boolean }) {
   const [mode, setMode] = useState<"here" | "phone">("here");
   const [qr, setQr] = useState<string | null>(null);
   const [url, setUrl] = useState("");
@@ -75,7 +75,8 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots }: { onFiles: (f
         const expiresAt = Date.parse(validity?.data?.expires_at ?? "");
         if (validity?.error || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) { setMessage("Não foi possível confirmar a validade do link. Tente gerar o QR code novamente."); return; }
         // When only some documents were requested, the phone shows only those.
-        link = slots?.length ? `${result.url}?pedidos=${slots.join(",")}` : result.url;
+        const query = [slots?.length ? `pedidos=${slots.join(",")}` : "", company ? "empresa=1" : ""].filter(Boolean).join("&");
+        link = query ? `${result.url}?${query}` : result.url;
         setUrl(link); setQr(null); setExpired(false);
         setSession({ id: result.sessionId, expiresAt });
       }

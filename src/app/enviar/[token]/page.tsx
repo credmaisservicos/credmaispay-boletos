@@ -12,10 +12,12 @@ export const metadata: Metadata = { title: "Enviar documentos · CredMaisPay", r
 type SessionInfo = { session_id: string; store_name: string; expires_at: string; files: { slot: string; created_at: string }[] };
 
 /** Page opened on the phone from the QR code: take photos of the customer's documents. */
-export default async function PhoneUploadPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ pedidos?: string | string[] }> }) {
+export default async function PhoneUploadPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ pedidos?: string | string[]; empresa?: string | string[] }> }) {
   await connection();
   const { token } = await params;
-  const only = requestedPhoneSlots((await searchParams).pedidos);
+  const query = await searchParams;
+  const company = query.empresa === "1";
+  const only = requestedPhoneSlots(query.pedidos, company);
   const result = only && /^[A-Za-z0-9_-]{40,60}$/.test(token)
     ? await readPublicRpc<SessionInfo>("upload_session_info", { p_token: token })
     : null;
@@ -29,7 +31,7 @@ export default async function PhoneUploadPage({ params, searchParams }: { params
       {only && info && <>
         <p>Loja <strong>{info.store_name}</strong>{only.length > 0 ? " · documentos solicitados pela loja" : ""}.</p>
         <p>Tire a foto de cada documento com boa luz, sem cortes, ou escolha um arquivo da galeria ou do banco.</p>
-        <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} only={only} />
+        <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} only={only} company={company} />
       </>}
     </section>
     <p className="form-microcopy">As fotos vão direto para o armazenamento privado da CredMaisPay. Este link tem validade limitada. <a href="/privacidade">Política de privacidade</a></p>

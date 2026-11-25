@@ -7,21 +7,35 @@ export const phoneDocumentSlots = [
   { slot: "payslip", label: "Holerite ou outro comprovante de renda" },
 ];
 
-export function requestedPhoneSlots(value: string | string[] | undefined): string[] | null {
+export function phoneDocumentSlotsFor(company: boolean) {
+  if (!company) return phoneDocumentSlots;
+  const labels: Record<string, string> = {
+    identity: "RG ou CNH do representante (frente e verso na mesma foto)",
+    address: "Comprovante de endereço da empresa",
+    bank_statement_1: "Extrato bancário da empresa (mês mais recente)",
+    bank_statement_2: "Extrato da empresa do mês anterior",
+    bank_statement_3: "Extrato da empresa de 2 meses antes",
+  };
+  return phoneDocumentSlots.map(item => item.slot === "payslip"
+    ? { slot: "other_income", label: "Comprovante de poderes de representação (contrato social ou procuração)" }
+    : { ...item, label: labels[item.slot] ?? item.label });
+}
+
+export function requestedPhoneSlots(value: string | string[] | undefined, company = false): string[] | null {
   if (value === undefined) return [];
   if (typeof value !== "string" || value.length > 160) return null;
   const requested = value.split(",");
-  const valid = phoneDocumentSlots.map(({ slot }) => slot).filter((slot) => requested.includes(slot));
+  const valid = phoneDocumentSlotsFor(company).map(({ slot }) => slot).filter((slot) => requested.includes(slot));
   return valid.length > 0 ? valid : null;
 }
 
-/** Required set for a new proposal (mirrors submitApplication): identity, address, 3 statements and a separate proof of income. */
-export function phoneChecklist(done: { has(slot: string): boolean }) {
+/** Required documents for a new individual or company proposal. */
+export function phoneChecklist(done: { has(slot: string): boolean }, company = false) {
   const statements = ["bank_statement_1", "bank_statement_2", "bank_statement_3"].filter((slot) => done.has(slot)).length;
   return [
     { label: "Identidade", done: done.has("identity"), detail: "" },
     { label: "Endereço", done: done.has("address"), detail: "" },
     { label: "Extratos", done: statements === 3, detail: `${statements} de 3` },
-    { label: "Renda", done: done.has("payslip"), detail: "" },
+    { label: company ? "Poderes de representação" : "Renda", done: done.has(company ? "other_income" : "payslip"), detail: "" },
   ];
 }

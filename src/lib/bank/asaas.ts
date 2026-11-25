@@ -1,13 +1,15 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { normalizeCnpj } from "@/lib/validation/cnpj";
 import { asaasRequest, getPayment, getTransfer, paymentData, amountToCents, centsToAmount, BankError, type BankConfig, type AsaasPayment } from "./asaas-api";
 export { getBankConfig, verifyAsaasWebhook, BANK_PROVIDER, amountToCents, centsToAmount, BankError } from "./asaas-api";
 export type { BankConfig } from "./asaas-api";
 
 type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
 type Operation = { id: string; store_id: string; creator: string; owner: boolean; amount_cents: number; external_reference: string; target_reference: string; remote_id: string | null; customer_id: string | null; state: string; created_at?: string; result?: Record<string, unknown>; billing_type: string | null };
-type ChargeInput = { amountCents: number; description: string; externalReference: string; expiresInSeconds: number; payer?: { name: string; email?: string; document?: string }; idempotencyKey: string; previousChargeId?: string; dueDate?: string; fineBps?: number; interestBps?: number; pixAutomaticAuthorizationId?: string; initialEntryOnly?: boolean };
+type Payer = { name: string; email?: string; document?: string };
+type ChargeInput = { amountCents: number; description: string; externalReference: string; expiresInSeconds: number; payer?: Payer; idempotencyKey: string; previousChargeId?: string; dueDate?: string; fineBps?: number; interestBps?: number; pixAutomaticAuthorizationId?: string; initialEntryOnly?: boolean; storePaysEntry?: boolean };
 export type PixCharge = { id: string; status: "open" | "paid" | "expired" | "cancelled" | "refunded"; amount: string; copyPaste: string; expiresAt: string; externalReference?: string; boletoUrl?: string; digitableLine?: string; invoiceUrl?: string };
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const internalChargeId = (id: string, environment: BankConfig["environment"]) => `asaas:${environment}:${id}`;
@@ -17,14 +19,19 @@ export function remoteChargeId(id: string, environment: BankConfig["environment"
   return id.slice(prefix.length);
 }
 function adminClient() { const client = createSupabaseAdminClient(); if (!client) throw new BankError("not_configured", 0, false); return client; }
-async function targetStore(admin: Admin, reference: string) {
-  const match = /^(installment|agreement_installment|entry|fee|topup|payoff|bundle):([0-9a-f-]{36})$/i.exec(reference);
-  if (!match) throw new BankError("invalid_payment_reference", 0, false);
-  const table = { installment: "installments", agreement_installment: "agreement_installments", entry: "sales", fee: "store_fees", topup: "store_credit_topups", payoff: "sales", bundle: "sales" }[match[1]];
-  if (!table) throw new BankError("invalid_payment_reference", 0, false);
-  const { data, error } = await admin.from(table).select("store_id").eq("id", match[2]).maybeSingle();
-  if (error || !data?.store_id) throw new BankError("payment_target_unavailable", 0, false);
-  return String(data.store_id);
+export async function resolveChargePayer(admin: Admin, reference: string, fallback?: Payer, storePaysEntry = false) {
+  const { data, error } = await admin.rpc("charge_payer_context", {
+    p_reference: reference, p_store_pays_entry: storePaysEntry,
+  });
+  if (error || typeof data?.store_id !== "string" || !Object.hasOwn(data, "company_payer")) {
+    throw new BankError("payment_target_unavailable", 0, false);
+  }
+  const payer = data.company_payer === null ? fallback : data.company_payer as Payer;
+  const document = typeof payer?.document === "string" ? normalizeCnpj(payer.document) : "";
+  if (!/^(?:\d{11}|[A-Z0-9]{12}\d{2})$/.test(document) || typeof payer?.name !== "string" || !payer.name) {
+    throw new BankError("payer_document_required", 0, false);
+  }
+  return { store: String(data.store_id), payer: { ...payer, document } };
 }
 async function claim(admin: Admin, config: BankConfig, kind: "charge" | "transfer", key: string, reference: string, amount: number, store: string, billing: string | null, request: unknown, initialEntryOnly = false) {
   centsToAmount(amount);
@@ -47,11 +54,12 @@ async function remember(admin: Admin, op: Operation) {
 }
 /** The Asaas customer of one payer in one store (found by its reference, created once). */
 export async function asaasCustomerFor(config: BankConfig, storeId: string, payer: { name: string; document: string }) {
-  const externalReference = `cmp_customer_${hash(`${storeId}:${payer.document}`).slice(0, 40)}`;
+  const document = normalizeCnpj(payer.document);
+  const externalReference = `cmp_customer_${hash(`${storeId}:${document}`).slice(0, 40)}`;
   const existing = await asaasRequest(config, `/customers?externalReference=${externalReference}&limit=100`);
   if (!Array.isArray(existing.data)) throw new BankError("asaas_invalid_customer_list", 0, true);
-  const found = existing.data.find((row: Record<string, unknown>) => row.externalReference === externalReference && String(row.cpfCnpj ?? "").replace(/\D/g, "") === payer.document);
-  const row = found ?? await asaasRequest(config, "/customers", "POST", { name: payer.name, cpfCnpj: payer.document, notificationDisabled: true, externalReference });
+  const found = existing.data.find((row: Record<string, unknown>) => row.externalReference === externalReference && normalizeCnpj(String(row.cpfCnpj ?? "")) === document);
+  const row = found ?? await asaasRequest(config, "/customers", "POST", { name: payer.name, cpfCnpj: document, notificationDisabled: true, externalReference });
   if (typeof row.id !== "string" || !/^cus_[A-Za-z0-9_-]+$/.test(row.id)) throw new BankError("asaas_invalid_customer", 0, true);
   return row.id;
 }
@@ -75,11 +83,13 @@ function checkPayment(payment: AsaasPayment, op: Operation) {
 }
 async function createCharge(config: BankConfig, input: ChargeInput, billing: "PIX" | "BOLETO" | "CREDIT_CARD"): Promise<PixCharge> {
   if (input.previousChargeId) remoteChargeId(input.previousChargeId, config.environment);
-  const document = input.payer?.document?.replace(/\D/g, "") ?? "";
-  if (![11, 14].includes(document.length) || !input.payer?.name) throw new BankError("payer_document_required", 0, false);
+  if (!/^(installment|agreement_installment|entry|fee|topup|payoff|bundle):[0-9a-f-]{36}$/i.test(input.externalReference)) {
+    throw new BankError("invalid_payment_reference", 0, false);
+  }
   if (input.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)) throw new BankError("invalid_due_date", 0, false);
   const admin = adminClient();
-  const store = await targetStore(admin, input.externalReference);
+  const { store, payer } = await resolveChargePayer(admin, input.externalReference, input.payer, input.storePaysEntry);
+  const { document } = payer;
   const dueDate = input.dueDate ?? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   // A replacement is only allowed after the provider proves the previous charge was cancelled unpaid.
   const { data: active, error: activeError } = await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "charge").eq("target_reference", input.externalReference).in("state", ["created", "creating", "uncertain"]).maybeSingle();
@@ -111,7 +121,7 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
       if (!Array.isArray(list.data) || list.data.length !== 1 || !op.customer_id) throw new BankError("asaas_creation_pending_reconciliation", 0, true);
       payment = paymentData(list.data[0]); checkPayment(payment, op);
     } else {
-      const customerId = await customer(admin, config, op, { ...input.payer, document });
+      const customerId = await customer(admin, config, op, payer);
       payment = paymentData(await asaasRequest(config, "/payments", "POST", { customer: customerId, billingType: billing, value: Number(centsToAmount(input.amountCents)), dueDate,
         description: input.description.slice(0, 500), externalReference: op.external_reference,
         fine: { value: (input.fineBps ?? 0) / 100, type: "PERCENTAGE" }, interest: { value: (input.interestBps ?? 0) / 100 },

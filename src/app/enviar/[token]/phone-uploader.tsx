@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Camera, CheckCircle2, FileUp, LoaderCircle } from "lucide-react";
-import { phoneChecklist, phoneDocumentSlots } from "@/lib/uploads/phone-checklist";
+import { phoneChecklist, phoneDocumentSlotsFor } from "@/lib/uploads/phone-checklist";
 import { compressImage, photoQualityWarning } from "@/lib/ui/image";
 
 const ERRORS: Record<string, string> = {
@@ -14,8 +14,9 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_IDENTITY_BYTES = 15 * 1024 * 1024;
 
 /** One row per document: take a photo or pick a file (gallery or PDF from the bank app); the photo is shrunk and sent. */
-export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token: string; initial: string[]; expiresAt: string; only?: string[] }) {
-  const slots = only.length ? phoneDocumentSlots.filter((item) => only.includes(item.slot)) : phoneDocumentSlots;
+export function PhoneUploader({ token, initial, expiresAt, only = [], company = false }: { token: string; initial: string[]; expiresAt: string; only?: string[]; company?: boolean }) {
+  const available = phoneDocumentSlotsFor(company);
+  const slots = only.length ? available.filter((item) => only.includes(item.slot)) : available;
   const [done, setDone] = useState<Set<string>>(new Set(initial));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ slot: string; message: string } | null>(null);
@@ -48,7 +49,7 @@ export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token:
   }
 
   const sent = slots.filter((item) => done.has(item.slot)).length;
-  const required = phoneChecklist(done);
+  const required = phoneChecklist(done, company);
   const picker = (slot: string, camera: boolean) => <label className="button-secondary file-pick">
     {busy === slot ? <LoaderCircle size={14} className="spin" /> : camera ? <Camera size={14} /> : <FileUp size={14} />} {camera ? (done.has(slot) ? "Trocar foto" : "Tirar foto") : "Escolher arquivo"}
     <input type="file" accept="image/*,application/pdf" {...(camera ? { capture: "environment" as const } : {})} aria-disabled={Boolean(busy)} aria-describedby={error?.slot === slot ? `upload-error-${slot}` : undefined} onChange={(event) => { void send(slot, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />

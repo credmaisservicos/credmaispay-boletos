@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { normalizeCnpj } from "../src/lib/validation/cnpj.ts";
 const require = createRequire(import.meta.url);
 function moduleAt(path, imports) {
   const source = readFileSync(new URL(path, import.meta.url), "utf8");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} }; new Function("require", "module", "exports", output)(name => name === "server-only" ? {} : Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports); return module.exports;
 }
-function setup({ timeout = false, qrFailure = false, preExisting = false, transferTimeout = false } = {}) {
+function setup({ timeout = false, qrFailure = false, preExisting = false, transferTimeout = false, listedDocument, companyPayer, blockCharge = false } = {}) {
   const api = moduleAt("../src/lib/bank/asaas-api.ts", {}), calls = [], writes = [];
   let expiredQr = false, claimed = false, op, remotePayment, qrCalls = 0, generation = 0, paymentNumber = 122;
   const client = {
@@ -21,6 +22,9 @@ function setup({ timeout = false, qrFailure = false, preExisting = false, transf
       } }; return q;
     },
     async rpc(name, args) {
+      if (name === "charge_payer_context") return { data: blockCharge ? null : {
+        store_id: "store", company_payer: args.p_store_pays_entry ? null : companyPayer ?? null,
+      }, error: null };
       if (name === "remember_asaas_charge") return { error: null };
       if (op?.state === "closed") { op = undefined; claimed = false; generation++; }
       op ??= { id: `operation-${generation}`, created_at: new Date().toISOString(), creator: "creator", store_id: "store", amount_cents: args.p_amount, external_reference: `${args.p_external}:${generation}`, target_reference: args.p_reference, remote_id: null, customer_id: null, state: "creating", billing_type: args.p_billing };
@@ -29,7 +33,10 @@ function setup({ timeout = false, qrFailure = false, preExisting = false, transf
   };
   async function request(config, path, method = "GET", body) {
     calls.push({ path, method, body });
-    if (path.startsWith("/customers?")) return { data: [] };
+    if (path.startsWith("/customers?")) return { data: listedDocument ? [{
+      id: "cus_existing", cpfCnpj: listedDocument,
+      externalReference: new URLSearchParams(path.split("?")[1]).get("externalReference"),
+    }] : [] };
     if (path === "/customers") return { id: "cus_123" };
     if (path.startsWith("/payments?")) return { data: [] };
     if (path === "/payments") {
@@ -42,7 +49,7 @@ function setup({ timeout = false, qrFailure = false, preExisting = false, transf
     if (path === "/transfers") { if (transferTimeout) throw new api.BankError("timeout", 0, true); return { id: "transfer_123", status: "PENDING", value: body.value }; }
     throw Error(`Unexpected request: ${path}`);
   }
-  const provider = moduleAt("../src/lib/bank/asaas.ts", { "@/lib/supabase/admin": { createSupabaseAdminClient: () => client }, "./asaas-api": { ...api, asaasRequest: request,
+  const provider = moduleAt("../src/lib/bank/asaas.ts", { "@/lib/validation/cnpj": { normalizeCnpj }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => client }, "./asaas-api": { ...api, asaasRequest: request,
     getPayment: async () => remotePayment, getTransfer: async () => ({ id: "transfer_123", status: "DONE", value: 285 }) } });
   return { provider, calls, writes, api, get operation() { return op; }, set expiredQr(v) { expiredQr = v; }, set paid(v) { remotePayment.status = v ? "RECEIVED" : "PENDING"; }, cancelPayment() { remotePayment.status = "DELETED"; }, config: { environment: "sandbox", baseUrl: "https://api-sandbox.asaas.com/v3", apiKey: "test" } };
 }
@@ -66,6 +73,38 @@ test("QR retrieval failure preserves the remote payment for the next attempt", a
 test("boleto returns provider PDF and digit line without changing the contracted amount", async () => {
   const s = setup(); const result = await s.provider.createBoletoCharge(s.config, { ...input, dueDate: "2026-12-09", fineBps: 200, interestBps: 100 });
   const posted = s.calls.find(c => c.path === "/payments").body; assert.equal(posted.billingType, "BOLETO"); assert.equal(posted.value, 407.91); assert.equal(posted.dueDate, "2026-12-09"); assert.equal(posted.fine.value, 2); assert.equal(result.digitableLine.length, 47);
+});
+test("business boleto preserves the complete CNPJ and reuses only the matching Asaas customer", async () => {
+  const buyer = { ...input, payer: { name: "EMPRESA QA", document: "12.ABC.345/01de-35" } };
+  const created = setup({ listedDocument: "12.ABC.345/01DF-35" });
+  await created.provider.createBoletoCharge(created.config, buyer);
+  assert.equal(created.calls.find(call => call.path === "/customers").body.cpfCnpj, "12ABC34501DE35");
+  assert.equal(created.calls.find(call => call.path === "/payments").body.customer, "cus_123");
+
+  const existing = setup({ listedDocument: "12.ABC.345/01DE-35" });
+  await existing.provider.createBoletoCharge(existing.config, buyer);
+  assert.equal(existing.calls.some(call => call.path === "/customers"), false);
+  assert.equal(existing.calls.find(call => call.path === "/payments").body.customer, "cus_existing");
+});
+test("a company sale uses the contract debtor instead of the representative for boleto and buyer entry", async () => {
+  for (const reference of [input.externalReference, "entry:11111111-1111-4111-8111-111111111111"]) {
+    const s = setup({ companyPayer: { name: "COMPRADORA QA", document: "12ABC34501DE35" } });
+    await s.provider.createBoletoCharge(s.config, { ...input, externalReference: reference });
+    assert.deepEqual(s.calls.find(call => call.path === "/customers").body.cpfCnpj, "12ABC34501DE35");
+    assert.equal(s.calls.find(call => call.path === "/customers").body.name, "COMPRADORA QA");
+  }
+});
+test("the charge guard fails closed while seller-paid entry keeps the seller document", async () => {
+  const reference = "entry:11111111-1111-4111-8111-111111111111";
+  const blocked = setup({ blockCharge: true });
+  await assert.rejects(blocked.provider.createPixCharge(blocked.config, { ...input, externalReference: reference }), /payment_target_unavailable/);
+  assert.deepEqual(blocked.calls, []);
+
+  const seller = setup({ companyPayer: { name: "COMPRADORA QA", document: "12ABC34501DE35" } });
+  await seller.provider.createPixCharge(seller.config, {
+    ...input, externalReference: reference, storePaysEntry: true, payer: { name: "LOJA QA", document: "11444777000161" },
+  });
+  assert.equal(seller.calls.find(call => call.path === "/customers").body.cpfCnpj, "11444777000161");
 });
 test("old bank nicknames are rejected without any financial request", () => {
   const s = setup(); assert.throws(() => s.provider.createTransfer(s.config, { amountCents: 28500, storeId: "store", to: "@old-bank", description: "QA", idempotencyKey: "payout-key" })); assert.deepEqual(s.calls, []);

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { loadTs } from "./_ts-module.mjs";
+import * as cnpj from "../src/lib/validation/cnpj.ts";
 
 const token = Buffer.from(Array.from({ length: 32 }, (_, i) => i + 1)).toString("base64url");
+const buyerCompany = loadTs("src/lib/billing/buyer-company.ts", { "@/lib/validation/cnpj": cnpj });
 const body = (submission_token, overrides = {}) => ({
   submission_token, full_name: "Cliente QA", cpf: "529.982.247-25", phone: "11988887777", consent: true, ...overrides,
 });
@@ -36,6 +38,7 @@ function setup() {
     "@/lib/messages/welcome": { sendCustomerMessage: async message => { messages.push(message); return {}; } },
     "@/lib/ui/money": { parseMoneyCents: () => 0 },
     "@/lib/http/bounded-body": { BodyTooLargeError: class extends Error {}, readBoundedJson: request => request.json() },
+    "@/lib/billing/buyer-company": buyerCompany,
   });
   const post = data => api.POST(new Request("https://loja.example.test/api/ficha/otica-qa", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }), { params: Promise.resolve({ slug: "otica-qa" }) });
   return { post, rpcCalls, messages };
@@ -99,6 +102,24 @@ test("public retries fingerprint normalized identity, contact, and address field
   const retry = await s.post({ ...first, cpf: "52998224725", phone: "11988887777", email: "maria@example.com", postal_code: "01234567", source: "INSTAGRAM", referral: "ABCD2345" });
   assert.equal(retry.status, 200);
   assert.deepEqual(s.rpcCalls[0].args.p_data, s.rpcCalls[1].args.p_data);
+});
+
+test("public company ficha binds normalized legal entity data to the representative and the idempotent token", async () => {
+  const s = setup();
+  const company = { buyer_type: "company", buyer_cnpj: "12.ABC.345/01de-35", buyer_legal_name: "  Oficina QA LTDA  ", buyer_address: "Rua A, 10,   São Paulo" };
+  assert.equal((await s.post(body(token, company))).status, 503);
+  assert.deepEqual(s.rpcCalls[0].args.p_data.buyer_company, { cnpj: "12ABC34501DE35", legal_name: "Oficina QA LTDA", address: "Rua A, 10, São Paulo" });
+  assert.equal(s.rpcCalls[0].args.p_data.cpf, "52998224725");
+  const retry = await s.post(body(token, { ...company, buyer_cnpj: "12ABC34501DE35", buyer_legal_name: "Oficina QA LTDA" }));
+  assert.equal(retry.status, 200);
+  assert.match((await retry.json()).upload_url, /\?empresa=1$/);
+  assert.equal((await s.post(body(token, { ...company, buyer_legal_name: "Outra LTDA" }))).status, 409);
+});
+
+test("public company ficha rejects partial or invalid CNPJ data before the RPC", async () => {
+  const s = setup();
+  assert.equal((await s.post(body(token, { buyer_type: "company", buyer_cnpj: "123" }))).status, 400);
+  assert.deepEqual(s.rpcCalls, []);
 });
 
 test("database submission serializes the token and returns the existing ficha before rate limits", () => {

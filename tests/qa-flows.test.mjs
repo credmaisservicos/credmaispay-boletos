@@ -11,6 +11,7 @@ import * as documentRef from "../src/lib/security/document-ref.mjs";
 import * as fieldReceipt from "../src/lib/security/field-receipt.mjs";
 import { trainingScore } from "../src/lib/store/training.ts";
 import { publicStoreLink } from "../src/lib/store/public-link.ts";
+import * as cnpj from "../src/lib/validation/cnpj.ts";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -24,6 +25,7 @@ function load(path, overrides = {}) {
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "lucide-react" || name.startsWith("@/components/")) return components;
     if (name === "@/lib/billing/payment-terms") return terms;
+    if (name === "@/lib/billing/buyer-company") return load("../src/lib/billing/buyer-company.ts", { "@/lib/validation/cnpj": cnpj });
     if (name === "@/lib/ui/money") return { parseMoneyCents };
     if (name === "@/lib/security/document-ref.mjs") return documentRef;
     if (name === "@/lib/security/field-receipt.mjs") return fieldReceipt;
@@ -186,7 +188,7 @@ async function newApplicationPage(failure, params = {}, tables = {}, identity = 
   const Page = load("../src/app/loja/solicitacoes/nova/page.tsx", {
     "node:crypto": require("node:crypto"),
     react: require("react"),
-    "@/lib/store/context": { requireStoreCan: async () => ({ client, storeId: identity.storeId, user: { id: identity.userId } }) },
+    "@/lib/store/context": { requireStoreCan: async () => ({ client, storeId: identity.storeId, storeSegment: identity.storeSegment, user: { id: identity.userId } }) },
     "@/lib/queries/batch": { selectAllPages: async () => tables.product_variants ?? ({ data: [], error: failure === "variants" ? { message: "offline" } : null }) },
     "@/lib/store/niches": { variantLabel: String },
     "@/lib/ui/labels": { DOCUMENT_LABELS: {}, formatMonth: String, todayInBrazil: () => "2026-11-06" },
@@ -208,6 +210,18 @@ test("a fresh proposal remains available with verified configuration", async () 
   const tree = await newApplicationPage(null);
   const form = nodes(tree, node => node.type === "ApplicationForm")[0];
   assert.ok(form); assert.equal(form.props.maxInstallments, 12); assert.equal(form.props.commissionRateBps, 500);
+});
+test("opening a public company ficha preserves the company and representative for the tire store", async () => {
+  const tree = await newApplicationPage(null, { ficha: "00000000-0000-4000-8000-000000000001" }, {
+    pre_applications: { data: { full_name: "Maria Souza QA", cpf: "52998224725", buyer_company: { cnpj: "12ABC34501DE35", legal_name: "Oficina QA LTDA", address: "Rua A, 10" } }, error: null },
+  }, { storeId: "store-1", userId: "user-1", storeSegment: "pneus" });
+  const form = nodes(tree, node => node.type === "ApplicationForm")[0];
+  assert.equal(form.props.allowCompanyBuyer, true);
+  assert.equal(form.props.initialValues.buyer_type, "company");
+  assert.equal(form.props.initialValues.buyer_cnpj, "12ABC34501DE35");
+  assert.equal(form.props.initialValues.buyer_legal_name, "Oficina QA LTDA");
+  assert.equal(form.props.initialValues.buyer_address, "Rua A, 10");
+  assert.equal(form.props.initialValues.cpf, "52998224725");
 });
 test("an unavailable selected product cannot silently become a generic proposal", async () => {
   const tree = await newApplicationPage(null, { produto: "00000000-0000-4000-8000-000000000001" });

@@ -11,6 +11,7 @@ import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-car
 import { CHECKLIST_ITEMS } from "@/components/operator/analysis-tools";
 import { CountUp } from "@/components/operator/count-up";
 import { CreditDecision } from "@/components/operator/credit-decision";
+import type { ApprovalCompany } from "@/components/operator/company-approval";
 import { CreditViewer, type CreditDocument } from "@/components/operator/credit-viewer";
 import { isPreviewMode } from "@/lib/preview/client";
 import { ModalAction } from "@/components/modal-action";
@@ -109,8 +110,10 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     </div>;
   }
 
-  const { data: application } = await client.from("applications").select("id, protocol, status, store_id, customer_id, customer_waiting, submitted_at, created_at, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, store_notes").eq("id", currentId).maybeSingle();
+  const { data: application } = await client.from("applications").select("id, protocol, status, store_id, customer_id, customer_waiting, submitted_at, created_at, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, buyer_company, sale_description, store_notes").eq("id", currentId).maybeSingle();
   if (!application) return <div className="page-content"><p className="empty-state">Solicitação não encontrada.</p><Link href={`/operador/analise?${queueContext}`} className="button-secondary">Próxima da fila</Link><Link href={queueReturn} className="button-secondary">Voltar à fila</Link></div>;
+  const company = application.buyer_company as ApprovalCompany | null;
+  const companyRef = company ? sealDocument(company.cnpj) : null;
   const [{ data: customer }, { data: store }, { data: documents }, { data: flags }, { data: settings }, { data: commitment }, { data: signals }, { data: lastDecision }, { data: aiReview }, { data: checklist }, { data: events }, { data: noteRows }, { data: viewerRows }, { data: team }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, city, state, occupation, monthly_income_cents").eq("id", application.customer_id).maybeSingle(),
     client.from("stores").select("name, city, state, segment").eq("id", application.store_id).maybeSingle(),
@@ -250,9 +253,10 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           {((signals ?? []) as Signal[]).map((signal) => <div key={signal.kind} className="aw-signal">{signal.text}</div>)}
           <span className="ob-label">Apoio à análise. A decisão é sua; nada aqui aprova, recusa ou bloqueia.</span></section>
         <FieldAgentNote client={client} applicationId={application.id} />
-        <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
-        <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.capacidade} />
-        <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.bureau} />
+        {!company && <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />}
+        {!company && <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.capacidade} />}
+        {company && <section className="detail-card"><h2>Cr?dito da empresa</h2><p>A an?lise desta proposta ? manual. Confira os extratos no nome da compradora e o documento de representa??o.</p>{canCredit && companyRef && <Link className="button-secondary" href={`/operador/consultas?ref=${companyRef}`}>Consultar CNPJ</Link>}</section>}
+        {!company && <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.bureau} />}
       </div>
 
       <div className="aw-center">
@@ -277,7 +281,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
             {currentStep >= 0 && <small>Falta conferir: {CHECKLIST_ITEMS[currentStep].label}</small>}
             <small>{nextHref ? "Há outra ficha na sequência." : "Última ficha disponível na sequência."} <Link className="table-link" href={queueReturn}>Voltar à fila com os filtros</Link></small>
           </section>
-          <CreditDecision key={application.id} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} proposedInstallmentCents={application.proposed_installment_cents} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={aiRequest} />
+          <CreditDecision key={application.id} company={company} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} proposedInstallmentCents={application.proposed_installment_cents} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={company ? null : aiRequest} />
           <form action={saveChecklistInSequence} className="aw-check"><input type="hidden" name="application_id" value={application.id} />
             <fieldset><legend>Checklist (apoio; não decide nada)</legend>{CHECKLIST_ITEMS.map((item) => <label key={item.key}><input type="checkbox" name="items" value={item.key} defaultChecked={checked.has(item.key)} /> {item.label}</label>)}</fieldset>
             <button className="ob-white-btn" type="submit">Salvar checklist</button></form>

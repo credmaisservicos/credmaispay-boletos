@@ -33,6 +33,8 @@ function applicationHarness(entries = [], { unavailable = false } = {}) {
     "@/lib/ui/masks": { formatBytes: String, maskCep: String, maskCpf: String, maskPhone: String },
     "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": {}, "@/lib/ui/field-checks": { customerFieldError: () => "" }, "@/lib/ui/image": {},
     "@/components/phone-upload-panel": { PhoneUploadPanel: "phone-upload" },
+    "@/components/buyer-company-fields": { BuyerCompanyFields: "buyer-company-fields" },
+    "@/lib/billing/buyer-company": { parseBuyerCompany: () => ({ ok: true, value: null }) },
   };
   const module = { exports: {} };
   const source = readFileSync(new URL("../src/components/application-form.tsx", import.meta.url), "utf8");
@@ -117,7 +119,7 @@ test("the device draft keeps only sale fields, never customer data", async () =>
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/components/application-form.tsx", import.meta.url), "utf8");
   const fields = JSON.parse(source.match(/const DRAFT_FIELDS = new Set\((\[[^\]]*\])\)/)[1]);
-  for (const personal of ["full_name", "cpf", "birth_date", "phone", "email", "postal_code", "address_line", "address_number", "neighborhood", "city", "state", "monthly_income", "other_income", "occupation"]) assert.ok(!fields.includes(personal), personal);
+  for (const personal of ["full_name", "cpf", "birth_date", "phone", "email", "postal_code", "address_line", "address_number", "neighborhood", "city", "state", "monthly_income", "other_income", "occupation", "buyer_type", "buyer_cnpj", "buyer_legal_name", "buyer_address"]) assert.ok(!fields.includes(personal), personal);
   assert.ok(fields.includes("proposed_sale_amount"));
 });
 
@@ -128,4 +130,26 @@ test("retomar a proposta devolve as despesas declaradas aos campos do formulári
   assert.equal(input("exp_moradia").props.defaultValue, "1200.00");
   assert.equal(input("exp_alimentacao").props.defaultValue, "800.50");
   assert.equal(input("exp_pensao").props.defaultValue, "");
+});
+
+test("changing the buyer type does not reclassify an earlier attachment", () => {
+  const app = applicationHarness();
+  const key = scope("store-a", "user-a", "ficha:company");
+  const props = {
+    allowCompanyBuyer: true,
+    initialValues: { buyer_type: "company", buyer_cnpj: "12ABC34501DE35" },
+    initialPhoneFiles: { other_income: { object_path: "company-proof.pdf", mime_type: "application/pdf", file_size_bytes: 100 } },
+  };
+  const buyerType = tree => tree.find(node => node.type === "select" && node.props.name === "buyer_type");
+  const document = tree => tree.find(node => node.type?.name === "FileField" && node.props.name === "other_income");
+  const phone = tree => tree.find(node => node.type === "phone-upload");
+  const company = app.mount(key, props);
+  assert.equal(document(company).props.phone, true);
+  assert.equal(phone(company).key, "company");
+  buyerType(company).props.onChange({ currentTarget: { value: "individual" } });
+  const individual = app.render(key, props);
+  assert.equal(document(individual).props.phone, false);
+  assert.equal(phone(individual).key, "individual");
+  buyerType(individual).props.onChange({ currentTarget: { value: "company" } });
+  assert.equal(document(app.render(key, props)).props.phone, true);
 });

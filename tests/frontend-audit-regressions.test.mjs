@@ -71,6 +71,17 @@ test("phone checklist: three statements and a separate proof of income are requi
   assert.ok(phoneChecklist(new Set(["identity", "address", "bank_statement_1", "bank_statement_2", "bank_statement_3", "payslip"])).every((item) => item.done));
 });
 
+test("company phone checklist and requested slots use representation proof", async () => {
+  const { phoneChecklist, requestedPhoneSlots, phoneDocumentSlotsFor } = await import("../src/lib/uploads/phone-checklist.ts");
+  const docs = new Set(["identity", "address", "bank_statement_1", "bank_statement_2", "bank_statement_3", "payslip"]);
+  assert.equal(phoneChecklist(docs, true).at(-1).done, false);
+  docs.add("other_income");
+  assert.ok(phoneChecklist(docs, true).every(item => item.done));
+  assert.deepEqual(requestedPhoneSlots("other_income", true), ["other_income"]);
+  assert.equal(requestedPhoneSlots("other_income"), null);
+  assert.match(phoneDocumentSlotsFor(true).find(item => item.slot === "other_income").label, /poderes de representação/);
+});
+
 // 11 — the file inputs are real focusable controls (no `hidden` attribute)
 test("phone upload pickers keep a focusable file input", () => {
   const source = readFileSync(src("app/enviar/[token]/phone-uploader.tsx"), "utf8");

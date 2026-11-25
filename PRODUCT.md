@@ -8,6 +8,8 @@ Lojas precisam vender a prazo (crediário) sem assumir o risco de crédito nem a
 
 O operador pode cadastrar ou convidar óticas, oficinas mecânicas e lojas de pneus. O cadastro público e a abertura de unidades pelo titular atendem óticas. Um convite específico do operador pode liberar comércio variado. Oficina mecânica e loja de pneus usam as condições padrão da plataforma e têm categorias próprias no catálogo de produtos e serviços. A ótica registra a composição comercial (por exemplo, armação e lentes), o valor e as condições da venda; grau, receita, medidas e imagens clínicas não fazem parte da proposta de crédito. Acompanhar laboratório, disponibilidade para retirada e retirada é informativo e não altera contrato, cobrança, estoque ou repasse. Recursos de equipe, ranking por vendedor e mural ficam fora da experiência inicial da loja; os painéis e tarefas do operador continuam separados.
 
+Para o segmento de pneus, o foco comercial é a venda para empresas compradoras (B2B). A CredMaisPay financia a compra no CNPJ da empresa, e o representante assina por ela. O operador confere os poderes do representante na análise e a cobrança usa os dados da compradora no contrato aceito. A venda usa a mesma antecipação das óticas, com um repasse do valor da venda menos a comissão, após o aceite e o pagamento da entrada, quando exigida. O financeiro autoriza o envio à loja.
+
 ## Papéis
 
 - **Operador CredMaisPay**: cadastra lojas e usuários, analisa e decide as propostas, define taxas, cobra, concilia e aprova as antecipações às lojas. Painel em `adminboletos.sejacredmais.com` (`/operador`).

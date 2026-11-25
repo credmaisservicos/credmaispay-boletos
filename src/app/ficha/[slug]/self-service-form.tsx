@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Camera, CheckCircle2, LoaderCircle } from "lucide-react";
 import { fillAddressFromCep } from "@/lib/ui/cep";
 import { maskCpf } from "@/lib/ui/masks";
+import { BuyerCompanyFields } from "@/components/buyer-company-fields";
 
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.",
@@ -12,15 +13,22 @@ const ERRORS: Record<string, string> = {
   submission_conflict: "Este envio já está ligado a uma ficha com outros dados. Fale com a loja antes de enviar outra.",
   store_not_found: "Esta loja não está disponível.",
   invalid: "Confira estes campos:",
+  invalid_buyer_company: "Confira os dados e o CNPJ da empresa compradora.",
 };
 const LABELS: Record<string, string> = { full_name: "nome completo", cpf: "CPF", phone: "celular", email: "e-mail", birth_date: "nascimento", state: "UF", consent: "autorização" };
 
 ERRORS.invalid_money = "Informe valores em reais válidos para renda e compra.";
 LABELS.monthly_income = "renda mensal";
 LABELS.amount = "valor aproximado";
+LABELS.buyer_type = "tipo de comprador";
+LABELS.buyer_cnpj = "CNPJ da empresa";
+LABELS.buyer_legal_name = "razão social";
+LABELS.buyer_address = "endereço da empresa";
 
 /** Customer self-service credit form: data first, then the document photos (phone camera). */
-export function SelfServiceForm({ slug, storeName, source = "", referral = "" }: { slug: string; storeName: string; source?: string; referral?: string }) {
+export function SelfServiceForm({ slug, storeName, source = "", referral = "", allowCompanyBuyer = false }: { slug: string; storeName: string; source?: string; referral?: string; allowCompanyBuyer?: boolean }) {
+  const [buyerType, setBuyerType] = useState(allowCompanyBuyer ? "company" : "individual");
+  const company = buyerType === "company";
   const [cpf, setCpf] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -69,17 +77,24 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "" }:
   if (uploadUrl) return <section className="capp-card capp-done">
     <CheckCircle2 size={40} />
     <h2 ref={confirmation} tabIndex={-1}>Ficha enviada para a {storeName}!</h2>
-    <p className="capp-muted">Agora as fotos dos documentos: RG ou CNH, comprovante de endereço e comprovante de renda (holerite ou extratos dos últimos 3 meses). Assim a análise fica mais rápida.</p>
+    <p className="capp-muted">{company ? "Envie o RG ou a CNH do representante, o comprovante de endereço, os extratos dos últimos três meses e o documento que comprova os poderes de representação." : "Agora as fotos dos documentos: RG ou CNH, comprovante de endereço e comprovante de renda (holerite ou extratos dos últimos 3 meses). Assim a análise fica mais rápida."}</p>
     <a className="capp-button" href={uploadUrl}><Camera size={18} /> Enviar fotos dos documentos</a>
     <p className="capp-muted">O link das fotos vale por 3 dias. A loja entra em contato com você.</p>
   </section>;
 
   return <form onSubmit={submit} className="capp-card capp-form">
-    <h2 className="capp-form-title">Seus dados</h2>
-    <p className="capp-muted">Tenha em mãos seu CPF e número de celular. Prepare também os documentos de identidade, endereço e renda para enviar após a ficha.</p>
-    <label htmlFor="f-name">Nome completo</label>
+    {allowCompanyBuyer && <>
+      <label htmlFor="f-buyer-type">Tipo de comprador</label>
+      <select id="f-buyer-type" name="buyer_type" value={buyerType} disabled={busy} onChange={event => setBuyerType(event.currentTarget.value)}>
+        <option value="company">Empresa compradora</option><option value="individual">Pessoa física</option>
+      </select>
+      {company && <BuyerCompanyFields prefix="f-company" />}
+    </>}
+    <h2 className="capp-form-title">{company ? "Dados do representante" : "Seus dados"}</h2>
+    <p className="capp-muted">{company ? "Informe o CPF e o contato de quem representa a empresa. A proposta de compra será feita no CNPJ informado." : "Tenha em mãos seu CPF e número de celular. Prepare também os documentos de identidade, endereço e renda para enviar após a ficha."}</p>
+    <label htmlFor="f-name">{company ? "Nome completo do representante" : "Nome completo"}</label>
     <input id="f-name" name="full_name" autoComplete="name" required minLength={5} maxLength={180} />
-    <label htmlFor="f-cpf">CPF</label>
+    <label htmlFor="f-cpf">{company ? "CPF do representante" : "CPF"}</label>
     <input id="f-cpf" name="cpf" inputMode="numeric" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} placeholder="000.000.000-00" required minLength={14} maxLength={14} />
     <div className="capp-form-row">
       <div><label htmlFor="f-birth">Nascimento (opcional)</label><input id="f-birth" name="birth_date" type="date" /></div>
@@ -88,7 +103,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "" }:
     <label htmlFor="f-email">E-mail (opcional)</label>
     <input id="f-email" name="email" type="email" autoComplete="email" />
 
-    <h2 className="capp-form-title">Endereço (opcional)</h2>
+    <h2 className="capp-form-title">{company ? "Endereço do representante (opcional)" : "Endereço (opcional)"}</h2>
     <div className="capp-form-row">
       <div><label htmlFor="f-cep">CEP</label><input id="f-cep" name="postal_code" inputMode="numeric" maxLength={9} autoComplete="postal-code" onChange={(event) => void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" })} /></div>
       <div><label htmlFor="f-number">Número</label><input id="f-number" name="address_number" maxLength={30} /></div>
@@ -104,19 +119,19 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "" }:
       <div><label htmlFor="f-state">UF</label><input id="f-state" name="state" maxLength={2} placeholder="SP" /></div>
     </div>
 
-    <h2 className="capp-form-title">Renda e compra (opcional)</h2>
-    <div className="capp-form-row">
+    <h2 className="capp-form-title">{company ? "Compra (opcional)" : "Renda e compra (opcional)"}</h2>
+    {!company && <div className="capp-form-row">
       <div><label htmlFor="f-job">Profissão</label><input id="f-job" name="occupation" maxLength={120} /></div>
       <div><label htmlFor="f-income">Renda mensal (R$)</label><input id="f-income" name="monthly_income" inputMode="decimal" placeholder="2.500,00" /></div>
-    </div>
+    </div>}
     <div className="capp-form-row">
-      <div><label htmlFor="f-product">O que quer comprar</label><input id="f-product" name="product" maxLength={200} placeholder="Ex.: óculos de grau" /></div>
+      <div><label htmlFor="f-product">O que quer comprar</label><input id="f-product" name="product" maxLength={200} placeholder={allowCompanyBuyer ? "Ex.: 4 pneus 205/55 R16" : "Ex.: óculos de grau"} /></div>
       <div><label htmlFor="f-amount">Valor aproximado (R$)</label><input id="f-amount" name="amount" inputMode="decimal" placeholder="1.200,00" /></div>
     </div>
 
     <label htmlFor="f-visit">Quando prefere ir à loja? (opcional)</label>
     <select id="f-visit" name="preferred_visit" defaultValue=""><option value="">Tanto faz</option><option>Hoje</option><option>Amanhã</option><option>Esta semana, de manhã</option><option>Esta semana, à tarde</option><option>No fim de semana</option><option>Prefiro que a loja me chame</option></select>
-    <label className="capp-check"><input type="checkbox" name="consent" value="yes" required /> Autorizo a {storeName} e a CredMaisPay a usar estes dados para analisar meu crédito.</label>
+    <label className="capp-check"><input type="checkbox" name="consent" value="yes" required /> {company ? `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar a proposta de crédito da empresa que represento.` : `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar meu crédito.`}</label>
     {message && <p className="capp-toast is-bad" role="alert">{message}</p>}
     <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null} Enviar ficha</button>
   </form>;

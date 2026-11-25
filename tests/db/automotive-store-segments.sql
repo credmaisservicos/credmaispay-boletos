@@ -8,6 +8,10 @@ declare
   v_request uuid;
   v_store uuid;
   v_cpf text;
+  v_customer uuid;
+  v_application uuid;
+  v_sale uuid;
+  v_advance uuid;
 begin
   insert into auth.users(id, email) values (v_operator, v_operator || '@example.invalid');
   insert into public.user_memberships(user_id, role, operator_role) values (v_operator, 'operator', 'admin');
@@ -49,4 +53,50 @@ begin
     values (v_store, 'Item QA ' || v_segment, 10000, 0, 1, 'monthly', v_operator,
       case v_segment when 'oficina' then 'service' else 'product' end, v_segment, false);
   end loop;
+
+  -- The tire store uses the same advance rule, even while the applicant model is CPF-only.
+  if not exists (select 1 from public.stores where id = v_store and segment = 'pneus') then
+    raise exception 'tire-store fixture missing';
+  end if;
+  insert into public.customers (store_id, full_name, cpf, phone, email, created_by)
+  values (v_store, 'Comprador QA', '19100000146', '', '', v_operator) returning id into v_customer;
+  insert into public.applications (
+    store_id, customer_id, request_key, created_by, consent_at,
+    proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_first_due_on
+  ) values (v_store, v_customer, gen_random_uuid(), v_operator, now(), 100000, 20000, 2, 40000, current_date + 30)
+  returning id into v_application;
+  insert into public.sales (
+    store_id, application_id, created_by, sale_amount_cents, entry_cents, installment_count,
+    installment_cents, total_installments_cents, commission_rate_bps, commission_cents
+  ) values (v_store, v_application, v_operator, 100000, 20000, 2, 40000, 80000, 500, 5000)
+  returning id into v_sale;
+  insert into public.installments (store_id, sale_id, installment_number, due_on, amount_cents)
+  values (v_store, v_sale, 1, current_date + 30, 40000), (v_store, v_sale, 2, current_date + 60, 40000);
+  set constraints all immediate;
+  if exists (select 1 from public.store_payouts where sale_id = v_sale) then
+    raise exception 'tire sale generated a payout before acceptance';
+  end if;
+
+  update public.sale_contracts set status = 'accepted', accepted_at = now(), accepted_name = 'Comprador QA',
+    accepted_sha256 = body_sha256 where sale_id = v_sale;
+  if not found then raise exception 'tire sale did not create a contract'; end if;
+  if exists (select 1 from public.store_payouts where sale_id = v_sale) then
+    raise exception 'tire sale generated a payout before payment of the required entry';
+  end if;
+
+  update public.sales set entry_status = 'paid', entry_paid_at = now() where id = v_sale;
+  perform private.create_sale_advance(v_sale);
+  if (select count(*) from public.store_payouts where sale_id = v_sale) <> 1 then
+    raise exception 'tire sale must generate exactly one advance';
+  end if;
+  select id into v_advance from public.store_payouts where sale_id = v_sale and store_id = v_store and source = 'advance'
+    and status = 'awaiting_approval' and amount_cents = 95000 and gross_cents = 100000 and commission_cents = 5000;
+  if not found then raise exception 'tire-store advance amount or initial state was incorrect'; end if;
+
+  set local role authenticated;
+  perform public.approve_store_advance(v_advance);
+  reset role;
+  if not exists (select 1 from public.store_payouts where id = v_advance and status = 'pending' and approved_by = v_operator) then
+    raise exception 'finance did not release the tire-store advance';
+  end if;
 end $$;

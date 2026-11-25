@@ -7,6 +7,7 @@ import { createSaleEntryPix } from "@/app/actions/ux-wave";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { EntryPaymentOptions } from "@/components/billing/entry-payment-options";
 import { entryIssueMessage } from "@/lib/billing/entry-payment";
+import type { BuyerCompany } from "@/lib/billing/buyer-company";
 import { portalLinkCookieName, portalLinkTokenHash } from "@/lib/billing/portal-link";
 import { DueDateInput } from "@/components/store/due-date-input";
 import { SaleLinksPanel } from "@/components/store/sale-links-panel";
@@ -22,6 +23,7 @@ import { applicationListQuery, applicationReturnParam } from "@/lib/store/applic
 import { storeSaleStep } from "@/lib/workflow/store-sale";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
+import { formatCnpj } from "@/lib/validation/cnpj";
 
 const ENTRY_ERRORS: Record<string, string> = {
   "entrada-not_configured": "A integração com o Asaas ainda não está configurada no servidor.",
@@ -48,7 +50,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const saleHref = `${detailPath}/venda${contextParam ? `?${contextParam}` : ""}`;
   const summaryHref = `${detailPath}/resumo?origem=venda${contextParam ? `&${contextParam}` : ""}`;
   const [{ data: application }, { data: decision, error: decisionError }, { data: sale, error: saleError }] = await Promise.all([
-    client.from("applications").select("id, protocol, status, customer_id, proposed_first_due_on").eq("id", id).maybeSingle(),
+    client.from("applications").select("id, protocol, status, customer_id, proposed_first_due_on, buyer_company").eq("id", id).maybeSingle(),
     client.from("application_decisions").select("action, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_total_installments_cents, valid_until")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     client.from("sales").select("id, status, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_issue_status, installment_count, installment_cents, payment_frequency")
@@ -70,6 +72,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     sale ? client.from("sale_deliveries").select("delivered_on, scheduled_on").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   if (!customer) notFound();
+  const company = application.buyer_company as BuyerCompany | null;
   const { data: automatic } = sale
     ? await client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle()
     : { data: null };
@@ -107,7 +110,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   return <div className="page-content ob-page lv-page">
     {(waiting || boletoPending) && <AutoRefresh seconds={waiting ? 5 : 20} />}
     <header className="ob-hello om-rise">
-      <div><StoreCrumb parent="Ficha da solicitação" href={detailHref}>Venda</StoreCrumb><h1 className="break-words">{customer.full_name}</h1><p>Protocolo {application.protocol}</p></div>
+      <div><StoreCrumb parent="Ficha da solicitação" href={detailHref}>Venda</StoreCrumb><h1 className="break-words">{company?.legal_name ?? customer.full_name}</h1>
+        {company && <p>CNPJ {formatCnpj(company.cnpj)} · Representante {customer.full_name}</p>}<p>Protocolo {application.protocol}</p></div>
     </header>
     {query.venda && sale && <div className="info-banner" role="status">
       Venda concluída. {accepted ? "Contrato aceito. O cliente já pode ver os vencimentos no app." : contract?.status === "pending" ? "Envie o link de aceite ao cliente abaixo." : "Confira o status do contrato abaixo."}

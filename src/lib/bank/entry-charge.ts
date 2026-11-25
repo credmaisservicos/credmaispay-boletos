@@ -101,6 +101,7 @@ async function performEntryCharge(client: SupabaseClient, saleId: string, method
       externalReference: `entry:${sale.id}`,
       expiresInSeconds: 86_400,
       payer,
+      storePaysEntry: method === "store_pix",
       idempotencyKey: `entrada-${sale.id}-${method}-${previous}`,
       initialEntryOnly: automatic,
     };

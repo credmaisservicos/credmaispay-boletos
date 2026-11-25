@@ -18,6 +18,7 @@ import { queueReturnHref } from "@/app/operador/queue-context";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { validCpf } from "@/lib/validation/cpf";
+import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 
 const moneyToCents = (value: string) => {
   const match = /^(\d{1,9})(?:[.,](\d{1,2}))?$/.exec(value.trim());
@@ -68,10 +69,10 @@ function value(formData: FormData, key: string) {
 const EXPENSE_FIELDS = ["moradia", "alimentacao", "servicos", "transporte", "saude", "educacao", "pensao", "cartoes", "emprestimos", "outros"] as const;
 
 /** Monthly expenses declared by the store (optional, blank = none). Saved apart from the proposal; the database replaces them as a whole. */
-async function saveDeclaredExpenses(client: NonNullable<Awaited<ReturnType<typeof getAccessContext>>>["client"], applicationId: string, formData: FormData) {
+async function saveDeclaredExpenses(client: NonNullable<Awaited<ReturnType<typeof getAccessContext>>>["client"], applicationId: string, formData: FormData | null) {
   const items: { category: string; monthly_cents: number }[] = [];
   for (const category of EXPENSE_FIELDS) {
-    const raw = value(formData, `exp_${category}`).trim();
+    const raw = formData ? value(formData, `exp_${category}`).trim() : "";
     if (!raw) continue;
     const cents = moneyToCents(raw);
     if (!Number.isFinite(cents) || cents < 0) return "Confira os valores das despesas mensais.";
@@ -107,6 +108,13 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   const client = context.client;
   const storeId = context.membership.store_id;
   const fields = parsed.data;
+  const company = parseBuyerCompany({
+    buyer_type: value(formData, "buyer_type"),
+    buyer_cnpj: value(formData, "buyer_cnpj"),
+    buyer_legal_name: value(formData, "buyer_legal_name"),
+    buyer_address: value(formData, "buyer_address"),
+  });
+  if (!company.ok) return { ok: false, message: company.message };
   if (fields.proposed_entry >= fields.proposed_sale_amount) return { ok: false, message: "A entrada precisa ser menor que o valor da venda." };
   const { data: rates, error: ratesError } = await client.from("platform_settings")
     .select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps")
@@ -124,7 +132,7 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     rateBps: rateByFrequency[fields.proposed_payment_frequency],
   });
   const { data: previous, error: previousError } = await client.from("applications")
-    .select("id, status")
+    .select("id, status, buyer_company")
     .eq("store_id", storeId)
     .eq("request_key", fields.request_key)
     .maybeSingle();
@@ -134,6 +142,18 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   }
   if (previous && !["draft", "needs_information"].includes(previous.status)) {
     return { ok: false, message: "Esta solicitação já foi analisada. Atualize a página para iniciar outra." };
+  }
+  const previousCompany = previous?.buyer_company ?? null;
+  const companyChanged = previousCompany?.cnpj !== company.value?.cnpj
+    || previousCompany?.legal_name !== company.value?.legal_name
+    || previousCompany?.address !== company.value?.address;
+  if (previous?.status === "needs_information" && companyChanged) {
+    return { ok: false, message: "A empresa compradora de uma solicitação já enviada não pode ser trocada. Cancele esta e envie uma nova solicitação." };
+  }
+  if (company.value && companyChanged) {
+    const { data: store, error } = await client.from("stores").select("segment").eq("id", storeId).maybeSingle();
+    if (error || !store) return { ok: false, message: "Não foi possível conferir o segmento da loja. Tente novamente." };
+    if (store.segment !== "pneus") return { ok: false, message: "A ficha para empresa compradora está disponível para lojas de pneus." };
   }
 
   const customerValues = {
@@ -149,8 +169,7 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     neighborhood: fields.neighborhood,
     city: fields.city,
     state: fields.state,
-    occupation: fields.occupation || null,
-    monthly_income_cents: fields.monthly_income,
+    ...(!company.value ? { occupation: fields.occupation || null, monthly_income_cents: fields.monthly_income } : {}),
     updated_at: new Date().toISOString(),
   };
 
@@ -182,6 +201,7 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   const variantId = z.uuid().safeParse(value(formData, "variant_id"));
   const applicationValues = {
     customer_id: customerId,
+    buyer_company: company.value,
     product_id: productId.success ? productId.data : null,
     variant_id: productId.success && variantId.success ? variantId.data : null,
     proposed_sale_amount_cents: fields.proposed_sale_amount,
@@ -199,7 +219,7 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   if (previous) {
     const { error } = await client.from("applications").update(applicationValues).eq("id", previous.id);
     if (error) return { ok: false, message: error.code === "55000" ? "O CPF de uma solicitação já enviada não pode ser trocado. Cancele esta e envie uma nova solicitação." : "Não foi possível atualizar a proposta. Tente novamente." };
-    const expensesError = await saveDeclaredExpenses(client, previous.id, formData);
+    const expensesError = await saveDeclaredExpenses(client, previous.id, company.value ? null : formData);
     return expensesError ? { ok: false, message: expensesError } : { ok: true, applicationId: previous.id, storeId };
   }
 
@@ -208,7 +228,7 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   if (error || !application) {
     return { ok: false, message: error?.code === "23505" ? "Esta solicitação já foi iniciada. Atualize a página e continue." : "Não foi possível iniciar a solicitação." };
   }
-  const expensesError = await saveDeclaredExpenses(client, application.id, formData);
+  const expensesError = await saveDeclaredExpenses(client, application.id, company.value ? null : formData);
   return expensesError ? { ok: false, message: expensesError } : { ok: true, applicationId: application.id, storeId };
 }
 
@@ -238,7 +258,7 @@ export async function submitDraftApplication(applicationId: string, documents: u
   }
 
   const { data: application, error: applicationError } = await context.client.from("applications")
-    .select("id, status").eq("id", applicationId).eq("store_id", context.membership.store_id).maybeSingle();
+    .select("id, status, buyer_company").eq("id", applicationId).eq("store_id", context.membership.store_id).maybeSingle();
   if (applicationError) return { ok: false, message: "Não foi possível conferir a solicitação. Tente novamente." };
   if (application?.status === "submitted") return { ok: true };
   if (!application || !["draft", "needs_information"].includes(application.status)) {
@@ -256,12 +276,17 @@ export async function submitDraftApplication(applicationId: string, documents: u
   const months = new Set(statements.map((document) => document.statement_month));
   const statementsOk = statements.length === 3 && months.size === 3
     && statements.every((document) => /^\d{4}-\d{2}-01$/.test(document.statement_month ?? ""));
+  if (application.buyer_company && application.status === "draft" && count(["other_income"]) !== 1) {
+    return { ok: false, message: "Anexe o documento que comprova os poderes do representante da empresa." };
+  }
   const valid = application.status === "draft"
     ? list.length >= 6 && count(["identity"]) === 1 && count(["address"]) === 1 && statementsOk && count(["payslip", "other_income"]) >= 1
     : count(["identity"]) <= 1 && count(["address"]) <= 1 && (statements.length === 0 || statementsOk) && count(["payslip", "other_income"]) <= 2;
   if (!valid) {
     return { ok: false, message: application.status === "draft"
-      ? "Envie uma identificação, comprovante de endereço, três extratos de meses diferentes e um comprovante de renda."
+      ? application.buyer_company
+        ? "Envie a identificação do representante, o comprovante de endereço e três extratos da empresa de meses diferentes."
+        : "Envie uma identificação, comprovante de endereço, três extratos de meses diferentes e um comprovante de renda."
       : "Revise os documentos: para trocar os extratos, envie os três meses diferentes." };
   }
 
@@ -356,7 +381,8 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
   // One step: a decision on a request still in the queue takes it first (already in review: nothing changes).
   // Errors here are left to review_application, which refuses a request taken by someone else.
   await context.client.rpc("start_application_review", { p_application_id: id.data });
-  const { error } = await context.client.rpc("review_application", {
+  const companyApproval = action.data === "approved" && value(formData, "company_representative_verified") === "yes";
+  const { error } = await context.client.rpc(companyApproval ? "review_company_application" : "review_application", {
     p_application_id: id.data,
     p_action: action.data,
     p_reason: reason || null,
@@ -367,7 +393,9 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
     p_valid_until: validUntil,
     p_requested_documents: requested,
   });
-  if (error) return { message: error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila."
+  if (error) return { message: error.message.includes("company authority document required") ? "Peça à loja o documento que autoriza o representante a assinar pela empresa."
+    : error.message.includes("company representative must be verified") ? "Confirme os poderes do representante antes de aprovar esta empresa."
+    : error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila."
     : error.message.includes("assigned to another operator") ? "Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir."
     : error.message.includes("parcelas_acima_do_limite") ? `Parcelas acima do limite desta loja (${/no máximo (\d+)/.exec(error.message)?.[1] ?? ""}x). Diminua a quantidade.` : "Não foi possível salvar a decisão." };
   // Web Push to the store after the response (never blocks the decision).
@@ -397,7 +425,7 @@ export async function completeSale(formData: FormData) {
     p_first_due_on: firstDue.data,
   });
   if (error) {
-    if (error.message.includes("sale contract required")) redirect(resultHref("erro=contrato"));
+    if (error.message.includes("sale contract required") || error.message.includes("business contract template incompatible")) redirect(resultHref("erro=contrato"));
     // A retry after a committed sale may receive a stale-status error; confirm the result with this store session.
     const { data: existingSale, error: readError } = await context.client.from("sales").select("id, status").eq("application_id", id.data).maybeSingle();
     if (!readError && existingSale?.status === "active") {

@@ -17,12 +17,13 @@ import { variantLabel } from "@/lib/store/niches";
 import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 import { openDocument, sealDocument, sealQuery } from "@/lib/security/document-ref.mjs";
 import { withWantedProduct } from "@/lib/store/wanted-product";
+import { buyerCompanyInitialValues } from "@/lib/billing/buyer-company";
 import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery, fichasReturnParam } from "@/lib/store/application-list-return";
 
 const PRODUCT_COLUMNS = "id, name, price_cents, entry_cents, installment_count, payment_frequency";
 
 export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string; voltar?: string; voltarFichas?: string; origem?: string }> }) {
-  const { client, storeId, user } = await requireStoreCan("vender");
+  const { client, storeId, storeSegment, user } = await requireStoreCan("vender");
   const query = await searchParams;
   const listQuery = applicationListQuery(query.voltar);
   const returnParam = applicationReturnParam(listQuery);
@@ -55,7 +56,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
 
   if (retomar && /^[0-9a-f-]{36}$/i.test(retomar)) {
     const { data: application, error: applicationError } = await client.from("applications")
-      .select("id, request_key, customer_id, status, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, product_id, variant_id")
+      .select("id, request_key, customer_id, status, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, product_id, variant_id, buyer_company")
       .eq("id", retomar).eq("store_id", storeId).is("discarded_at",null)
       .maybeSingle();
     if (applicationError || !application || !["draft", "needs_information"].includes(application.status)) prefillUnavailable = true;
@@ -80,12 +81,13 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
           requestedDocuments = (lastDecision?.requested_documents as string[] | undefined) ?? [];
           requestReason = decision?.reason ?? undefined;
           existingDocuments = (documents ?? []).map((document) => ({
-            label: DOCUMENT_LABELS[document.document_type] ?? document.document_type,
+            label: application.buyer_company && document.document_type === "other_income" ? "Comprovante de poderes de representação" : DOCUMENT_LABELS[document.document_type] ?? document.document_type,
             detail: document.statement_month ? formatMonth(document.statement_month) : undefined,
           }));
         }
         const { data: declaredExpenses } = await client.from("application_declared_expenses").select("category, monthly_cents").eq("application_id", application.id);
         initialValues = {
+          ...buyerCompanyInitialValues(application.buyer_company),
           ...Object.fromEntries((declaredExpenses ?? []).map((row) => [`exp_${row.category}`, (Number(row.monthly_cents) / 100).toFixed(2)])),
           full_name: customer.full_name,
           cpf: customer.cpf,
@@ -136,13 +138,14 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   // Self-service form sent by the customer: data and photos are used in the new application.
   if (!initialValues && ficha && /^[0-9a-f-]{36}$/i.test(ficha)) {
     const { data: pre, error: preError } = await client.from("pre_applications")
-      .select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, product, amount_cents, upload_session_id")
+      .select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, product, amount_cents, upload_session_id, buyer_company")
       .eq("id", ficha).eq("store_id", storeId).maybeSingle();
     if (preError || !pre) prefillUnavailable = true;
     if (pre) {
       draftOrigin = `ficha:${ficha}`;
       fromFicha = pre.full_name;
       initialValues = {
+        ...buyerCompanyInitialValues(pre.buyer_company),
         full_name: pre.full_name, cpf: pre.cpf, birth_date: pre.birth_date ?? "", phone: pre.phone, email: pre.email ?? "",
         postal_code: pre.postal_code ?? "", address_line: pre.address_line ?? "", address_number: pre.address_number ?? "",
         address_complement: pre.address_complement ?? "", neighborhood: pre.neighborhood ?? "", city: pre.city ?? "", state: pre.state ?? "",
@@ -178,7 +181,8 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   }
 
   // The CPF is ready before the independent catalog/configuration queries finish.
-  const preapprovalCpf = !retomar && initialValues?.cpf && /^\d{11}$/.test(initialValues.cpf) ? initialValues.cpf : null;
+  const individualPrefill = (initialValues?.buyer_type ?? (storeSegment === "pneus" ? "company" : "individual")) === "individual";
+  const preapprovalCpf = individualPrefill && !retomar && initialValues?.cpf && /^\d{11}$/.test(initialValues.cpf) ? initialValues.cpf : null;
   const [
     [{ data: productRows, error: productsError }, { data: variantRows, error: variantsError }, { data: settings, error: settingsError }, { data: storeFees, error: feesError }, { data: maxInstallmentsData, error: limitError }],
     { data: preapproval },
@@ -256,6 +260,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredMaisPay para este CPF. A proposta passa pela análise normal.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
       {(productsError || variantsError) && <ErrorNote retry>O catálogo de produtos não pôde ser carregado. Preencha a descrição e os valores manualmente ou tente novamente.</ErrorNote>}
-      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} returnParam={submissionReturnParam} cancelHref={back.href} requestReason={complementing && requestedDocuments?.length ? requestReason ?? undefined : undefined} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
+      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} returnParam={submissionReturnParam} cancelHref={back.href} requestReason={complementing && requestedDocuments?.length ? requestReason ?? undefined : undefined} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} allowCompanyBuyer={storeSegment === "pneus" || initialValues?.buyer_type === "company"} />
     </div>;
 }

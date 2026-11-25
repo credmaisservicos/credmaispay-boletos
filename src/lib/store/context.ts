@@ -19,14 +19,14 @@ const loadStore = cache(async () => {
   if (context.unit.needsChoice) redirect("/unidades");
   const storeId = context.membership.store_id!;
   const [{ data: store }, { data: blocked, error: billingError }] = await Promise.all([
-    context.client.from("stores").select("id, name").eq("id", storeId).maybeSingle(),
+    context.client.from("stores").select("id, name, segment").eq("id", storeId).maybeSingle(),
     context.client.rpc("store_billing_block", { p_store_id: storeId }),
   ]);
   // Setup fee overdue beyond the grace period: only the fee page and the account stay available.
   // The database also refuses new customers, proposals and sales for a blocked store.
   // Pages call requireStore() and are blocked; only the layout, the fee page and the account page
   // pass allowWhenBlocked.
-  return { ...context, storeId, storeName: store?.name ?? "Loja", blocked: blocked === true, billingCheckError: Boolean(billingError) || typeof blocked !== "boolean" };
+  return { ...context, storeId, storeName: store?.name ?? "Loja", storeSegment: store?.segment ?? null, blocked: blocked === true, billingCheckError: Boolean(billingError) || typeof blocked !== "boolean" };
 });
 
 export async function requireStore(allowWhenBlocked = false) {

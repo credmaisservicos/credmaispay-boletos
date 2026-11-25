@@ -1,4 +1,4 @@
-import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { cpfHref, sealDocument } from "@/lib/security/document-ref.mjs";
 import { ModalAction } from "@/components/modal-action";
 import { maskCep, maskPhone } from "@/lib/ui/masks";
 import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
@@ -16,6 +16,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { CancelForm } from "@/components/cancel-form";
 import { DecisionForm } from "@/components/decision-form";
+import type { ApprovalCompany } from "@/components/operator/company-approval";
 import { queueReturnHref } from "@/app/operador/queue-context";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
 import { AgreementCard, type AgreementView } from "@/components/billing/agreement-card";
@@ -73,7 +74,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const { client, membership: operatorMembership, user } = await requireOperator();
   const preview = await isPreviewMode();
   const [{ data: application }, query] = await Promise.all([
-    client.from("applications").select("id, archived_at, discarded_at, protocol, store_id, status, customer_waiting, customer_id, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at")
+    client.from("applications").select("id, archived_at, discarded_at, protocol, store_id, status, customer_waiting, customer_id, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, buyer_company, sale_description, submitted_at, created_at")
       .eq("id", id).maybeSingle(),
     searchParams,
   ]);
@@ -88,6 +89,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const { data: replies } = await client.from("reply_templates").select("id, title, body").order("title").limit(200);
   const { data: messageRows } = await client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200);
   if (!application) notFound();
+  const company = application.buyer_company as ApprovalCompany | null;
+  const companyRef = company ? sealDocument(company.cnpj) : null;
   const [{ data: customer }, { data: store }, { data: documents }, { data: decisions }, { data: audit }, { data: settings }, { data: sale }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
@@ -397,7 +400,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
       </div>
       <div className="sd-col">
-        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />}
+        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
         {inReview && !canDecide && <section className="detail-card" id="analise" tabIndex={-1}>
           <h2>Decisão de crédito</h2>
           <p>{canCredit ? "A solicitação está com outro analista. Somente ele ou um administrador pode registrar a decisão." : "A análise de crédito é feita por analistas e administradores."}</p>
@@ -448,10 +451,11 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>}
       </div>
       <aside className="sd-col">
-        {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
-        <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
-        <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.capacidade} />
-        <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.bureau} />
+        {!company && ["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
+        {!company && <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />}
+        {!company && <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.capacidade} />}
+        {company && <section className="detail-card"><h2>Cr?dito da empresa</h2><p>A an?lise desta proposta ? manual. Confira os extratos no nome da compradora e o documento de representa??o.</p>{canCredit && companyRef && <Link className="button-secondary" href={`/operador/consultas?ref=${companyRef}`}>Consultar CNPJ</Link>}</section>}
+        {!company && <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.bureau} />}
         <FieldAgentNote client={client} applicationId={application.id} />
         {["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend={false} query={{}} />}
         {["submitted", "in_review"].includes(application.status) && <AssignmentCard applicationId={application.id} assignedToMe={assignment?.user_id === user.id} assignedToOther={Boolean(assignment && assignment.user_id !== user.id)} assignedAt={assignment?.assigned_at ?? null} canEdit={canCredit} userId={user.id} />}

@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { asaasCustomerFor, cancelOpenCharge, centsToAmount, createPixCharge, getBankConfig } from "@/lib/bank/asaas";
+import { asaasCustomerFor, cancelOpenCharge, centsToAmount, createPixCharge, getBankConfig, resolveChargePayer } from "@/lib/bank/asaas";
 import { asaasRequest, BankError, getPixAutomaticAuthorization } from "@/lib/bank/asaas-api";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -57,6 +57,9 @@ export async function startEntryAuthorization(client: SupabaseClient, saleId: st
   let attached = false;
   let remoteAuthorizationId: string | undefined;
   try {
+    const reference = `pix-auto-entry:${sale.id}`;
+    const { store, payer } = await resolveChargePayer(admin, reference, { name: customer.full_name, document: customer.cpf });
+    if (store !== sale.store_id) return "failed";
     const entryChargeId = reservation.entry_charge_id ?? sale.entry_charge_id;
     if (entryChargeId) {
       if (!(await cancelOpenCharge(config, entryChargeId))) return "failed";
@@ -71,7 +74,7 @@ export async function startEntryAuthorization(client: SupabaseClient, saleId: st
         return "failed";
       }
     }
-    const customerId = await asaasCustomerFor(config, sale.store_id, { name: customer.full_name, document: customer.cpf });
+    const customerId = await asaasCustomerFor(config, store, payer);
     const contractId = `CM${randomUUID().replaceAll("-", "")}`;
     const request = {
       customerId, contractId, frequency,
@@ -82,7 +85,7 @@ export async function startEntryAuthorization(client: SupabaseClient, saleId: st
     const requestHash = createHash("sha256").update(JSON.stringify({ ...request, contractId: undefined })).digest("hex");
     const { data: operationData, error: operationError } = await admin.rpc("claim_asaas_operation", {
       p_store: sale.store_id, p_environment: config.environment, p_kind: "authorization", p_key: `pix-auto-${randomUUID()}`,
-      p_reference: `pix-auto-entry:${sale.id}`, p_hash: requestHash,
+      p_reference: reference, p_hash: requestHash,
       p_amount: Number(sale.entry_cents), p_billing: null, p_external: contractId,
     });
     const operation = operationData as { id?: string; creator?: string; owner?: boolean; external_reference?: string } | null;

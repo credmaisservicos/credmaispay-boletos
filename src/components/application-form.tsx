@@ -13,11 +13,13 @@ import { fillAddressFromCep, validPhone } from "@/lib/ui/cep";
 import { customerFieldError, type CheckedField } from "@/lib/ui/field-checks";
 import { compressImage, photoQualityWarning } from "@/lib/ui/image";
 import { PhoneUploadPanel, type PhoneFile } from "@/components/phone-upload-panel";
+import { BuyerCompanyFields } from "@/components/buyer-company-fields";
+import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 
 type InitialValues = Partial<Record<
   "full_name" | "cpf" | "birth_date" | "phone" | "email" | "postal_code" | "address_line" |
   "address_number" | "address_complement" | "neighborhood" | "city" | "state" | "occupation" |
-  "monthly_income" | "proposed_sale_amount" | "proposed_entry" | "proposed_installment_count" |
+  "monthly_income" | "buyer_type" | "buyer_cnpj" | "buyer_legal_name" | "buyer_address" | "proposed_sale_amount" | "proposed_entry" | "proposed_installment_count" |
   "proposed_payment_frequency" | "proposed_first_due_on" | "sale_description" | "customer_waiting" | "product_id" | "variant_id" | `exp_${string}`, string
 >>;
 
@@ -49,6 +51,7 @@ type Props = {
   products?: { id: string; name: string; price_cents: number; entry_cents: number; installment_count: number; payment_frequency: PaymentFrequency; variants?: { id: string; label: string; price_cents: number | null }[] }[];
   /** Photos already sent by the customer (self-service form), by slot. */
   initialPhoneFiles?: Record<string, PhoneFile>;
+  allowCompanyBuyer?: boolean;
 };
 type ManifestDocument = {
   document_type: "identity" | "address" | "bank_statement" | "payslip" | "other_income";
@@ -80,6 +83,11 @@ const DOCUMENT_GROUPS = [
   { group: "bank_statement", label: "Extratos dos 3 meses", slots: ["bank_statement_1", "bank_statement_2", "bank_statement_3"], all: true },
   { group: "income", label: "Comprovante de renda", slots: ["payslip", "other_income"], all: false },
 ];
+const COMPANY_REPRESENTATION = { group: "income", label: "Comprovante de poderes de representação", slots: ["other_income"], all: true };
+
+function canRestoreDraft(savedAt: number) {
+  return Number.isFinite(savedAt) && Date.now() - savedAt < 24 * 3600_000;
+}
 
 function allowedInstallmentCount(value: string | number | undefined, maximum: number) {
   const count = Number(value ?? 6);
@@ -100,8 +108,12 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
 const DRAFT_FIELDS = new Set(["product_id", "variant_id", "sale_description", "customer_waiting", "proposed_sale_amount", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
 const draftOnly = (values: Record<string, string>) => Object.fromEntries(Object.entries(values).filter(([name]) => DRAFT_FIELDS.has(name)));
 
-export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref = "/loja/solicitacoes", requestReason, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
+export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref = "/loja/solicitacoes", requestReason, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles, allowCompanyBuyer = false }: Props) {
   const resubmission = Boolean(existingDocuments);
+  const initialBuyerType = initialValues.buyer_type ?? (allowCompanyBuyer && !resubmission ? "company" : "individual");
+  const [buyerType, setBuyerType] = useState(initialBuyerType);
+  const company = buyerType === "company";
+  const documentGroups = company ? DOCUMENT_GROUPS.map(group => group.group === "income" ? COMPANY_REPRESENTATION : group) : DOCUMENT_GROUPS;
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
   const errorRef = useRef<HTMLDivElement>(null);
@@ -121,15 +133,16 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   // Photos received from the phone (QR code), by file slot.
   const [phoneFiles, setPhoneFiles] = useState<Record<string, PhoneFile>>(initialPhoneFiles ?? {});
   const phoneFilesSignature = useRef("");
+  const prefilledPhoneFiles = buyerType === initialBuyerType ? initialPhoneFiles : undefined;
   // Photos already received with a self-service form stay; new phone photos are added on top.
   const onPhoneFiles = useCallback((files: Record<string, PhoneFile>) => {
     const signature = JSON.stringify(Object.entries(files).map(([slot, file]) => [slot, file.object_path]).sort());
     if (signature === phoneFilesSignature.current) return;
     phoneFilesSignature.current = signature;
-    setPhoneFiles({ ...(initialPhoneFiles ?? {}), ...files });
+    setPhoneFiles({ ...(prefilledPhoneFiles ?? {}), ...files });
     setReviewReady(false);
     if (Object.keys(files).length) dirty.current = true;
-  }, [initialPhoneFiles]);
+  }, [prefilledPhoneFiles]);
   const [uploadMode, setUploadMode] = useState<"here" | "phone">("here");
   // Files chosen on this device, by slot, with the photo warning (feeds the document checklist).
   const [picked, setPicked] = useState<Record<string, { has: boolean; warning: string; invalid: boolean }>>({});
@@ -141,7 +154,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   const phoneSlots = focus ? [
     ...(requested("identity") ? ["identity"] : []), ...(requested("address") ? ["address"] : []),
     ...(requested("bank_statement") ? ["bank_statement_1", "bank_statement_2", "bank_statement_3"] : []),
-    ...(requested("income") || requested("other") ? ["payslip"] : []),
+    ...(requested("income") || requested("other") ? [company ? "other_income" : "payslip"] : []),
   ] : undefined;
   const formRef = useRef<HTMLFormElement>(null);
   const refreshForm = useCallback(() => {
@@ -152,7 +165,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     setFormValues(values);
     setSectionComplete([0, 1].map((step) => {
       const fields = form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(`[data-form-step="${step}"] input, [data-form-step="${step}"] select`);
-      return Array.from(fields).every((field) => field.validity.valid) && (step !== 0 || (validCpf(values.cpf ?? "") && validPhone(values.phone ?? "")));
+      return Array.from(fields).every((field) => field.validity.valid) && (step !== 0 || (validCpf(values.cpf ?? "") && validPhone(values.phone ?? "") && (!values.buyer_type || parseBuyerCompany(values).ok)));
     }));
   }, []);
   useEffect(() => {
@@ -175,6 +188,11 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       const phone = formRef.current.elements.namedItem("phone") as HTMLInputElement;
       cpf.setCustomValidity(validCpf(cpf.value) ? "" : "Informe um CPF válido.");
       phone.setCustomValidity(validPhone(phone.value) ? "" : "Informe um telefone válido com DDD.");
+      const companyData = new FormData(formRef.current);
+      if (companyData.has("buyer_type")) {
+        const buyer = parseBuyerCompany(Object.fromEntries([...companyData].filter((entry): entry is [string, string] => typeof entry[1] === "string")));
+        if (!buyer.ok) { fail(buyer.message, formRef.current.elements.namedItem(buyer.field) as HTMLElement); return; }
+      }
     }
     const section = formRef.current?.querySelector(`[data-form-step="${step}"]`);
     const invalid = Array.from(section?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select") ?? []).find((field) => !field.validity.valid);
@@ -223,7 +241,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   const perMonth = { monthly: 1, fortnightly: 26 / 12, weekly: 52 / 12 }[paymentFrequency];
   const maxInstallmentCents = Math.floor(incomeCents * 0.3 / perMonth);
   // installment = ceil((sale - entry + surcharge × n) / n) <= max  <=>  entry >= sale + surcharge × n - max × n
-  const entryForIncome = quote && incomeCents > 0 ? Math.max(0, saleAmountCents + quote.surchargePerInstallmentCents * count - maxInstallmentCents * count) : null;
+  const entryForIncome = !company && quote && incomeCents > 0 ? Math.max(0, saleAmountCents + quote.surchargePerInstallmentCents * count - maxInstallmentCents * count) : null;
 
   useEffect(() => {
     // Older versions kept the draft key in sessionStorage, which could reuse another customer's draft.
@@ -243,8 +261,8 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
         const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { at: number; values: Record<string, string> } | null;
         // Drafts saved by older versions held personal data: keep only the sale fields.
         if (saved && Object.keys(saved.values).some((name) => !DRAFT_FIELDS.has(name))) { saved.values = draftOnly(saved.values); localStorage.setItem(DRAFT_KEY, JSON.stringify(saved)); }
-        if (saved && Date.now() - saved.at < 24 * 3600_000 && (!initial.full_name || Object.entries(saved.values).some(([name, value]) => value && name in initial && value !== (initial as Record<string, string | undefined>)[name]))) setDraftSavedAt(new Date(saved.at).toISOString());
-        else if (saved && Date.now() - saved.at >= 24 * 3600_000) localStorage.removeItem(DRAFT_KEY);
+        if (saved && !canRestoreDraft(saved.at)) localStorage.removeItem(DRAFT_KEY);
+        else if (saved && (!initial.full_name || Object.entries(saved.values).some(([name, value]) => value && name in initial && value !== (initial as Record<string, string | undefined>)[name]))) setDraftSavedAt(new Date(saved.at).toISOString());
       } catch { /* storage blocked */ }
     }, 0);
     return () => window.clearTimeout(timer);
@@ -287,10 +305,22 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     if (changeFrame.current !== null) return;
     changeFrame.current = requestAnimationFrame(() => { changeFrame.current = null; refreshForm(); saveDraft(); });
   }
+  function changeBuyerType(type: string) {
+    if (type === buyerType) return;
+    if (Object.values(picked).some(file => file.has) || Object.keys(phoneFiles).length) {
+      setMessage("O tipo de comprador mudou. Confira os documentos desta proposta na etapa Documentos.");
+    }
+    setBuyerType(type);
+    setPhoneFiles(type === initialBuyerType ? initialPhoneFiles ?? {} : {});
+    phoneFilesSignature.current = "";
+    setPicked({});
+    setUploadMode("here");
+    markChanged();
+  }
   function restoreDraft() {
     try {
       const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { at: number; values: Record<string, string> } | null;
-      if (!saved || !formRef.current || !Number.isFinite(saved.at) || Date.now() - saved.at >= 24 * 3600_000) return;
+      if (!saved || !formRef.current || !canRestoreDraft(saved.at)) return;
       for (const [name, value] of Object.entries(draftOnly(saved.values))) {
         const element = formRef.current.elements.namedItem(name);
         if (element instanceof HTMLInputElement && element.type === "checkbox") element.checked = value === "1";
@@ -391,6 +421,10 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     if (!Number.isInteger(count) || count < 1 || count > maxInstallments) return fail(`Escolha de 1 a ${maxInstallments} parcelas.`, form.elements.namedItem("proposed_installment_count") as HTMLElement);
 
     const data = new FormData(form);
+    if (data.has("buyer_type")) {
+      const buyer = parseBuyerCompany(Object.fromEntries([...data].filter((entry): entry is [string, string] => typeof entry[1] === "string")));
+      if (!buyer.ok) return fail(buyer.message, form.elements.namedItem(buyer.field) as HTMLElement);
+    }
     const localFile = (key: string) => data.get(key) instanceof File && (data.get(key) as File).size > 0;
     const hasFile = (key: string) => localFile(key) || Boolean(phoneFiles[key]);
     const statementKeys = ["bank_statement_1", "bank_statement_2", "bank_statement_3"];
@@ -399,7 +433,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       ...(!resubmission || hasFile("identity") ? [{ key: "identity", type: "identity" as const, month: null }] : []),
       ...(!resubmission || hasFile("address") ? [{ key: "address", type: "address" as const, month: null }] : []),
       ...(sendStatements ? [1, 2, 3].map((number) => ({ key: `bank_statement_${number}`, type: "bank_statement" as const, month: `${String(data.get(`bank_month_${number}`))}-01` })) : []),
-      ...(hasFile("payslip") ? [{ key: "payslip", type: "payslip" as const, month: null }] : []),
+      ...(!company && hasFile("payslip") ? [{ key: "payslip", type: "payslip" as const, month: null }] : []),
       ...(hasFile("other_income") ? [{ key: "other_income", type: "other_income" as const, month: null }] : []),
     ];
     if (sendStatements) {
@@ -407,8 +441,8 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       if (new Set(bankMonths).size !== 3) return fail("Escolha três meses diferentes para os extratos bancários.", form.elements.namedItem("bank_month_1") as HTMLElement);
       if (resubmission && !statementKeys.every(hasFile)) return fail("Para trocar os extratos, anexe os três meses.", form.elements.namedItem(statementKeys.find((key) => !hasFile(key))!) as HTMLElement);
     }
-    if (!resubmission && !hasFile("payslip") && !hasFile("other_income")) return fail("Anexe um holerite ou outro comprovante de renda.", form.elements.namedItem("payslip") as HTMLElement);
-    const missingRequested = DOCUMENT_GROUPS.find((item) => (requested(item.group) || (item.group === "income" && requested("other"))) && !(item.all ? item.slots.every(hasFile) : item.slots.some(hasFile)));
+    if (!resubmission && !hasFile("other_income") && (company || !hasFile("payslip"))) return fail(company ? "Anexe o comprovante de poderes de representação." : "Anexe um holerite ou outro comprovante de renda.", form.elements.namedItem(company ? "other_income" : "payslip") as HTMLElement);
+    const missingRequested = documentGroups.find((item) => (requested(item.group) || (item.group === "income" && requested("other"))) && !(item.all ? item.slots.every(hasFile) : item.slots.some(hasFile)));
     if (missingRequested) return fail(`Anexe o documento pedido: ${missingRequested.label}.`, form.elements.namedItem(missingRequested.slots.find((slot) => !hasFile(slot)) ?? missingRequested.slots[0]) as HTMLElement);
 
     const files: { key: string; type: ManifestDocument["document_type"]; month: string | null; file: File | null; phone?: PhoneFile }[] = [];
@@ -422,7 +456,8 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       }
       const maxSize = slot.key === "identity" ? maxIdentityFileSize : maxFileSize;
       const sizeLabel = slot.key === "identity" ? "15 MiB" : "20 MB";
-      if (!allowedTypes.includes(item.type) || item.size > maxSize) return fail(`O arquivo de ${FILE_LABELS[slot.key]} precisa ser PDF, JPG ou PNG com até ${sizeLabel}.`, field);
+      const label = company && slot.key === "other_income" ? COMPANY_REPRESENTATION.label.toLowerCase() : FILE_LABELS[slot.key];
+      if (!allowedTypes.includes(item.type) || item.size > maxSize) return fail(`O arquivo de ${label} precisa ser PDF, JPG ou PNG com até ${sizeLabel}.`, field);
       files.push({ key: slot.key, type: slot.type, month: slot.month, file: item });
     }
 
@@ -525,7 +560,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   }
 
   const v = (key: keyof InitialValues, fallback = "") => initialValues[key] ?? fallback;
-  const documentItems = DOCUMENT_GROUPS.filter((item) => showDoc(item.group) || (item.group === "income" && showDoc("other"))).map((item) => {
+  const documentItems = documentGroups.filter((item) => showDoc(item.group) || (item.group === "income" && showDoc("other"))).map((item) => {
     const attached = item.slots.filter((slot) => Boolean(picked[slot]?.has || phoneFiles[slot])).length;
     const kept = resubmission && attached === 0 && !requested(item.group) && !(item.group === "income" && requested("other"));
     return { label: item.label, done: !item.slots.some((slot) => picked[slot]?.invalid) && (kept || (item.all ? attached === item.slots.length : attached > 0)), kept, progress: item.all && item.slots.length > 1 ? `${attached}/${item.slots.length}` : "", warning: item.slots.map((slot) => picked[slot]?.warning).find(Boolean) ?? "" };
@@ -549,27 +584,38 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       <details id="application-step-0" data-form-step="0" open={activeStep === 0} className="application-stage">
       <summary onClick={(event) => { event.preventDefault(); openStep(0); }}><span>1. Cliente</span><small>{completedSteps[0] ? "Dados preenchidos · editar" : "Dados pessoais e endereço"}</small></summary>
       <section className="form-panel">
-        <div className="form-panel-heading"><span className="form-step">01</span><div><h2>Dados do cliente</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
+        <div className="form-panel-heading"><span className="form-step">01</span><div><h2>{company ? "Empresa compradora e representante" : "Dados do cliente"}</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
         <div className="form-grid">
-          <div className="form-field form-field-wide"><label htmlFor="full_name">Nome completo</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
-          <div className="form-field"><label htmlFor="cpf">CPF</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); checkField(event.currentTarget, false); }} onBlur={(event) => checkField(event.currentTarget, true)} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} aria-invalid={ariaInvalid("cpf")} aria-describedby={describedBy("cpf")} /><FieldCheck id="cpf-check" error={checks.cpf} ok="CPF válido" /></div>
+          {allowCompanyBuyer && <>
+            <div className="form-field form-field-wide"><label htmlFor="buyer-type">Tipo de comprador</label>
+              <select id="buyer-type" name="buyer_type" value={buyerType} disabled={resubmission} onChange={event => changeBuyerType(event.currentTarget.value)}>
+                <option value="company">Empresa compradora</option><option value="individual">Pessoa física</option>
+              </select>
+              {resubmission && <input type="hidden" name="buyer_type" value={buyerType} />}
+            </div>
+            {company && <BuyerCompanyFields prefix="buyer-company" values={initialValues} readOnly={resubmission} />}
+          </>}
+          <div className="form-field form-field-wide"><label htmlFor="full_name">{company ? "Nome completo do representante" : "Nome completo"}</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
+          <div className="form-field"><label htmlFor="cpf">{company ? "CPF do representante" : "CPF"}</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); checkField(event.currentTarget, false); }} onBlur={(event) => checkField(event.currentTarget, true)} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} aria-invalid={ariaInvalid("cpf")} aria-describedby={describedBy("cpf")} /><FieldCheck id="cpf-check" error={checks.cpf} ok="CPF válido" /></div>
           <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></div>
           <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); checkField(event.currentTarget, false); }} onBlur={(event) => checkField(event.currentTarget, true)} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} aria-invalid={ariaInvalid("phone")} aria-describedby={describedBy("phone", "phone-hint")} /><FieldCheck id="phone-check" error={checks.phone} ok="Celular válido" /><small id="phone-hint">Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
           <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" onBlur={(event) => setEmailHint(emailSuggestion(event.currentTarget.value))} />{emailHint && <small className="field-warning">Quis dizer <button type="button" className="table-link" onClick={() => { const input = formRef.current?.elements.namedItem("email"); if (input instanceof HTMLInputElement) input.value = emailHint; setEmailHint(""); markChanged(); }}>{emailHint}</button>?</small>}</div>
-          <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
-          <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} onChange={(event) => setIncome(event.target.value)} inputMode="decimal" /></div>
+          {!company && <>
+            <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
+            <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} onChange={(event) => setIncome(event.target.value)} inputMode="decimal" /></div>
+          </>}
         </div>
-        <details className="form-field" open={Object.keys(initialValues).some((key) => key.startsWith("exp_"))}>
+        {!company && <details className="form-field" open={Object.keys(initialValues).some((key) => key.startsWith("exp_"))}>
           <summary>Despesas mensais do cliente (opcional)</summary>
           <p className="status-explainer">O que o cliente declara pagar por mês. A análise usa o maior valor entre o declarado e o que aparece nos extratos de cada categoria, sem somar os dois. Deixe em branco o que não existe.</p>
           <div className="form-grid">
             {EXPENSE_FIELDS.map(([key, label]) => <div className="form-field" key={key}><label htmlFor={`exp_${key}`}>{label} (R$)</label><input id={`exp_${key}`} name={`exp_${key}`} type="number" step="0.01" min="0" max="1000000" inputMode="decimal" defaultValue={initialValues[`exp_${key}`] ?? ""} /></div>)}
           </div>
-        </details>
+        </details>}
       </section>
 
       <section className="form-panel">
-        <div className="form-panel-heading"><span className="form-step">02</span><div><h2>Endereço</h2><p>Informe o endereço atual do cliente.</p></div></div>
+        <div className="form-panel-heading"><span className="form-step">02</span><div><h2>{company ? "Endereço do representante" : "Endereço"}</h2><p>Informe o endereço atual.</p></div></div>
         <div className="form-grid form-grid-address">
           <div className="form-field"><label htmlFor="postal_code">CEP</label><input id="postal_code" name="postal_code" defaultValue={maskCep(v("postal_code"))} onChange={(event) => {
             masked(maskCep)(event);
@@ -675,21 +721,21 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
         <p className="form-microcopy !mt-0 !mb-3">{resubmission ? "Anexe só o que o operador pediu. O que não for trocado continua valendo." : "PDF, JPG ou PNG. Identidade até 15 MiB; demais arquivos até 20 MB."}</p>
         {existingDocuments && existingDocuments.length > 0 && <div className="info-banner"><strong>Já enviados:</strong> {existingDocuments.map((document) => document.detail ? `${document.label} (${document.detail})` : document.label).join(" · ")}. Para trocar os extratos, envie os três meses.</div>}
         {resubmission && requestReason && <div className="info-banner" role="status"><strong>Motivo do pedido da análise</strong><p className="whitespace-pre-wrap break-words">{requestReason}</p></div>}
-        {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
-        <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
+        {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: company ? COMPANY_REPRESENTATION.label.toLowerCase() : "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
+        <PhoneUploadPanel key={buyerType} onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} company={company} />
         <DocumentChecklist items={documentItems} />
-        <details open={uploadMode === "here"} className="documents-here"><summary className="disclosure-button">{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid">
+        <details open={uploadMode === "here"} className="documents-here"><summary className="disclosure-button">{uploadMode === "phone" ? "Prefere anexar algum arquivo por aqui? Abrir os campos" : "Anexar arquivos"}</summary><div className="documents-form-grid" key={buyerType}>
           {showDoc("identity") && <FileField name="identity" label="RG ou CNH" required={uploadMode === "here" && (!resubmission || requested("identity")) && !phoneFiles.identity} phone={Boolean(phoneFiles.identity)} highlight={requested("identity")} onPick={onPick} sending={sendState} />}
-          {showDoc("address") && <FileField name="address" label="Comprovante de endereço" required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} onPick={onPick} sending={sendState} />}
+          {showDoc("address") && <FileField name="address" label={company ? "Comprovante de endereço da empresa" : "Comprovante de endereço"} required={uploadMode === "here" && (!resubmission || requested("address")) && !phoneFiles.address} phone={Boolean(phoneFiles.address)} highlight={requested("address")} onPick={onPick} sending={sendState} />}
           {showDoc("bank_statement") && <div className="form-microcopy" style={{ gridColumn: "1 / -1" }}>
             <p>Extratos dos últimos 3 meses ({[1, 2, 3].map((number) => monthLabel(monthBefore(today, number))).join(", ")}). Se um único PDF tiver os 3 meses, anexe o mesmo arquivo nos três campos.</p>
             <details><summary className="cursor-pointer font-semibold disclosure-button">Mudar os meses</summary><div className="inline-actions mt-2">
               {[1, 2, 3].map((number) => <label key={number}>Extrato {number} <input className="month-input" aria-label={`Mês do extrato bancário ${number}`} type="month" name={`bank_month_${number}`} defaultValue={monthBefore(today, number)} max={monthBefore(today, 0)} required /></label>)}
             </div></details>
           </div>}
-          {showDoc("bank_statement") && [1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={`Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} onPick={onPick} sending={sendState} />)}
-          {(showDoc("income") || showDoc("other")) && <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} onPick={onPick} sending={sendState} />}
-          {(showDoc("income") || showDoc("other")) && <FileField name="other_income" label="Outro comprovante de renda" hint="Ex.: extrato de benefício ou declaração." phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} onPick={onPick} sending={sendState} />}
+          {showDoc("bank_statement") && [1, 2, 3].map((number) => <FileField key={number} name={`bank_statement_${number}`} label={company ? `Extrato bancário ${number} da empresa` : `Extrato bancário ${number}`} required={uploadMode === "here" && (!resubmission || requested("bank_statement")) && !phoneFiles[`bank_statement_${number}`]} phone={Boolean(phoneFiles[`bank_statement_${number}`])} highlight={requested("bank_statement")} onPick={onPick} sending={sendState} />)}
+          {!company && (showDoc("income") || showDoc("other")) && <FileField name="payslip" label="Holerite" hint="Holerite ou outro comprovante: envie pelo menos um." phone={Boolean(phoneFiles.payslip)} highlight={requested("income")} onPick={onPick} sending={sendState} />}
+          {(showDoc("income") || showDoc("other")) && <FileField name="other_income" label={company ? COMPANY_REPRESENTATION.label : "Outro comprovante de renda"} hint={company ? "Ex.: contrato social ou procuração com os poderes do representante." : "Ex.: extrato de benefício ou declaração."} phone={Boolean(phoneFiles.other_income)} highlight={requested("income") || requested("other")} onPick={onPick} sending={sendState} />}
         </div></details>
       </section>
       <div className="application-stage-actions"><button type="button" className="button-secondary" onClick={() => openStep(1)}><ArrowLeft size={16} /> Voltar</button><button type="button" className="button-primary" onClick={() => reviewReady ? openStep(3) : formRef.current?.requestSubmit()}>Revisar solicitação <ArrowRight size={16} /></button></div>
@@ -699,8 +745,9 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
         <summary onClick={(event) => { event.preventDefault(); if (reviewReady) openStep(3); else formRef.current?.requestSubmit(); }}><span>4. Revisão</span><small>{reviewReady ? "Confira os dados antes de enviar" : "Disponível após conferir as etapas anteriores"}</small></summary>
         <section className="application-review form-panel lv-receipt">
           <div className="lv-receipt-head"><ReceiptText size={20} aria-hidden /><h2>Confira com o cliente</h2><p>Esta é a proposta enviada à análise. A CredMaisPay confirma as condições finais.</p></div>
-          <div className="application-review-heading"><h3>Cliente</h3><button type="button" className="button-secondary" onClick={() => openStep(0)}>Editar cliente</button></div>
-          <dl><div><dt>Nome e CPF</dt><dd>{formValues.full_name} · {formValues.cpf}</dd></div><div><dt>Nascimento</dt><dd>{formValues.birth_date ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.birth_date}T12:00:00Z`)) : "—"}</dd></div><div><dt>Contato</dt><dd>{formValues.phone} · {formValues.email}</dd></div><div><dt>Endereço</dt><dd>{[formValues.address_line, formValues.address_number, formValues.address_complement, formValues.neighborhood, formValues.city, formValues.state, formValues.postal_code].filter(Boolean).join(", ")}</dd></div><div><dt>Profissão / renda mensal</dt><dd>{formValues.occupation || "Não informada"} · {formValues.monthly_income ? currency.format(Number(formValues.monthly_income)) : "Renda não informada"}</dd></div></dl>
+          <div className="application-review-heading"><h3>{company ? "Empresa e representante" : "Cliente"}</h3><button type="button" className="button-secondary" onClick={() => openStep(0)}>{company ? "Conferir dados" : "Editar cliente"}</button></div>
+          {company && <dl><div><dt>Empresa e CNPJ</dt><dd>{formValues.buyer_legal_name} · {formValues.buyer_cnpj}</dd></div><div><dt>Endereço da empresa</dt><dd>{formValues.buyer_address}</dd></div></dl>}
+          <dl><div><dt>{company ? "Nome e CPF do representante" : "Nome e CPF"}</dt><dd>{formValues.full_name} · {formValues.cpf}</dd></div><div><dt>Nascimento</dt><dd>{formValues.birth_date ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.birth_date}T12:00:00Z`)) : "—"}</dd></div><div><dt>Contato</dt><dd>{formValues.phone} · {formValues.email}</dd></div><div><dt>Endereço</dt><dd>{[formValues.address_line, formValues.address_number, formValues.address_complement, formValues.neighborhood, formValues.city, formValues.state, formValues.postal_code].filter(Boolean).join(", ")}</dd></div>{!company && <div><dt>Profissão / renda mensal</dt><dd>{formValues.occupation || "Não informada"} · {formValues.monthly_income ? currency.format(Number(formValues.monthly_income)) : "Renda não informada"}</dd></div>}</dl>
           <div className="application-review-heading"><h3>Proposta</h3><button type="button" className="button-secondary" onClick={() => openStep(1)}>Editar proposta</button></div>
           <dl><div><dt>Produto</dt><dd>{formValues.sale_description || "Não informado"}</dd></div><div><dt>Venda / entrada</dt><dd>{currency.format(saleAmountCents / 100)} / {entryAmountCents > 0 ? currency.format(entryAmountCents / 100) : "sem entrada"}</dd></div><div><dt>Parcelamento estimado</dt><dd>{count} × {quote ? currency.format(quote.installmentCents / 100) : "—"} · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</dd></div><div><dt>Primeiro vencimento</dt><dd>{formValues.proposed_first_due_on ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.proposed_first_due_on}T12:00:00Z`)) : "—"}</dd></div><div><dt>Total das parcelas</dt><dd>{quote ? currency.format(quote.totalCents / 100) : "—"}</dd></div></dl>
           <p className="lv-receipt-total"><span>Parcela estimada</span><strong>{quote ? `${count} × ${currency.format(quote.installmentCents / 100)}` : "—"}</strong></p>

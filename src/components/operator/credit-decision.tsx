@@ -5,6 +5,7 @@ import { reviewApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays } from "@/lib/ui/dates";
 import { DECISION_HOLD_EVENT, REQUEST_DOCUMENT_EVENT } from "@/components/operator/credit-viewer";
+import { CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
 
 type Action = "approved" | "needs_information" | "rejected";
 const SEGMENTS: { value: Action; label: string }[] = [
@@ -35,6 +36,7 @@ const UNDO_MS = 8000;
 
 export type CreditDecisionProps = {
   applicationId: string;
+  company?: ApprovalCompany | null;
   customerName: string;
   proposedAmount: number;
   proposedEntry: number;
@@ -54,7 +56,7 @@ export type CreditDecisionProps = {
  * Decision panel of the sequence screen. Choosing Aprovar/Ajuste/Recusar (button or key A/J/R) never sends anything:
  * "Registrar" starts an 8 s countdown with "Desfazer" and only then submits the form. The AI is not consulted here.
  */
-export function CreditDecision({ applicationId, customerName, proposedAmount, proposedEntry, proposedInstallmentCount, proposedInstallmentCents, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest }: CreditDecisionProps) {
+export function CreditDecision({ applicationId, company, customerName, proposedAmount, proposedEntry, proposedInstallmentCount, proposedInstallmentCents, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest }: CreditDecisionProps) {
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [action, setAction] = useState<Action>("approved");
   const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
@@ -126,6 +128,7 @@ export function CreditDecision({ applicationId, customerName, proposedAmount, pr
       </fieldset>
 
       {action === "approved" && <>
+        {company && <CompanyApproval company={company} />}
         <div className="cd-grid">
           <div><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="number" min="0.01" max={(proposedAmount / 100).toFixed(2)} step="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
           <div><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="number" min="0" step="0.01" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /></div>

@@ -6,6 +6,7 @@ import { publicOrigin } from "@/lib/public-origin";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
+import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -20,6 +21,7 @@ const schema = z.object({
   neighborhood: optional(100), city: optional(100), state: z.string().regex(/^[A-Za-z]{2}$/).optional().or(z.literal("")),
   occupation: optional(120), monthly_income: optional(20), product: optional(200), amount: optional(20), preferred_visit: optional(60), source: optional(40),
   referral: optional(20),
+  buyer_type: optional(16), buyer_cnpj: optional(18), buyer_legal_name: optional(180), buyer_address: optional(300),
   submission_token: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
   consent: z.literal(true),
 });
@@ -45,6 +47,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "invalid", fields: [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))] }, { status: 400 });
+  const company = parseBuyerCompany(parsed.data);
+  if (!company.ok) return NextResponse.json({ error: "invalid", fields: [company.field] }, { status: 400 });
   const invalidMoneyFields = [
     ...(parsed.data.monthly_income && (!Number.isSafeInteger(parseMoneyCents(parsed.data.monthly_income)) || parseMoneyCents(parsed.data.monthly_income) < 0) ? ["monthly_income"] : []),
     ...(parsed.data.amount && (!Number.isSafeInteger(parseMoneyCents(parsed.data.amount)) || parseMoneyCents(parsed.data.amount) < 1) ? ["amount"] : []),
@@ -61,9 +65,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       full_name: data.full_name.replace(/\s+/g, " ").trim(), cpf: data.cpf.replace(/\D/g, ""), birth_date: data.birth_date ?? "", phone: data.phone, email: data.email ?? "",
       postal_code: (data.postal_code ?? "").replace(/\D/g, ""), address_line: data.address_line ?? "", address_number: data.address_number ?? "",
       address_complement: data.address_complement ?? "", neighborhood: data.neighborhood ?? "", city: data.city ?? "",
-      state: (data.state ?? "").toUpperCase(), occupation: data.occupation ?? "", monthly_income_cents: toCents(data.monthly_income, true),
+      state: (data.state ?? "").toUpperCase(), occupation: company.value ? "" : data.occupation ?? "", monthly_income_cents: company.value ? "" : toCents(data.monthly_income, true),
       product: data.product ?? "", amount_cents: toCents(data.amount), source: (data.source ?? "").toLowerCase(),
       preferred_visit: data.preferred_visit ?? "", referral: (data.referral ?? "").toUpperCase(),
+      ...(company.value ? { buyer_company: company.value } : {}),
     },
   });
   if (error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
@@ -77,5 +82,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. Se ainda não mandou, envie as fotos dos documentos pelo link que apareceu na tela. CredMaisPay`;
   // Automated tests use names ending in "QA": never message them.
   if (!/\bQA$/.test(data.full_name)) await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
-  return NextResponse.json({ ok: true, upload_url: `${publicOrigin(request)}/enviar/${token}` }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ok: true, upload_url: `${publicOrigin(request)}/enviar/${token}${company.value ? "?empresa=1" : ""}` }, { headers: { "Cache-Control": "no-store" } });
 }
