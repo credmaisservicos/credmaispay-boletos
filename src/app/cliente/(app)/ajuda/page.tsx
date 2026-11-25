@@ -43,6 +43,7 @@ export default async function CustomerHelpPage() {
       <div className="capp-card-head"><ShieldAlert size={18} /><h2>Conferir se um boleto é seu</h2></div>
       <p className="capp-muted">Recebeu um boleto por mensagem? Cole o código (linha digitável) para ver se ele é de uma parcela sua.</p>
       <BoletoCheck known={lines} />
+      <p className="capp-muted">Se o boleto não aparecer, revise o código e confira em Pagamentos. Se ainda não reconhecer, peça ajuda com a data, o valor e o canal de recebimento. Evite incluir senhas ou dados bancários completos.</p>
     </section>
     <section className="capp-card">
       <div className="capp-card-head"><ShieldAlert size={18} /><h2>Cuidado com golpes</h2></div>
@@ -72,10 +73,6 @@ export default async function CustomerHelpPage() {
         {phone.length >= 10 && <a className="capp-button is-secondary" href={`tel:+55${phone}`}>Ligar</a>}
       </div>
       <p className="capp-muted">Ouvidoria: se o atendimento não resolveu, abra um pedido com o assunto “Outro” e escreva “Ouvidoria”. {support?.email ? `Ou escreva para ${support.email}.` : ""}</p>
-    </section>
-    <section className="capp-card">
-      <h2 className="capp-form-title">Dicas para ter o crédito aprovado</h2>
-      <ul className="capp-bullets"><li>Envie fotos nítidas dos documentos e extratos recentes.</li><li>Informe a renda real; ela ajuda a definir parcelas que cabem no bolso.</li><li>Uma entrada maior ou menos parcelas facilitam a aprovação.</li><li>Pague em dia: o histórico conta nas próximas compras.</li></ul>
     </section>
   </>;
 }

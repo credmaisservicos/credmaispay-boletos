@@ -528,7 +528,7 @@ html:root .page-content :is(.search-form, form[method="get"]) :is(input:not([typ
 html:root .page-content :is(.search-form, form[method="get"]) input[type="search"] { width: 320px; }
 /* The demo turns POST search forms into GET ones (flex rule above): grid search forms stay grids. */
 html:root .page-content form:is(.cl-search, .qb-search) { display: grid; }
-html:root .page-content :is(.search-form, form[method="get"]) > .store-filter-field:has(> input[type="search"]) { flex: 0 1 auto; gap: 6px; font-size: 12px; }
+html:root .page-content :is(.search-form, form[method="get"]) > .store-filter-field:has(> input[type="search"]) { flex: 1 1 320px; max-width: 440px; gap: 6px; font-size: 12px; }
 html:root .page-content :is(.search-form, form[method="get"]) :is(input, select):focus { border-color: var(--ink); background: var(--surface); }
 html:root .page-content > .chip-row, html:root .page-content > nav.chip-row { flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 0; overflow: visible; }
 html:root .store-shell .page-content .metric-card:not(.metric-accent) { padding-inline: 0; }
@@ -597,7 +597,7 @@ html:root .operator-dashboard .panel-error { flex-direction: row; align-items: c
 /* Top bar names the open module (the tabs below name the page); the store name stays beside it. */
 html:root .topbar-brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 html:root .topbar-context { overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 850px) { html:root .topbar-context { display: none; } }
+@media (max-width: 850px) { html:root .store-shell .topbar-context { display: block; max-width: 100%; font-size: 12px; } }
 /* Dashboard opens on the numbers: a compact heading, then the attention strip. */
 html:root .operator-dashboard { gap: 18px; }
 html:root .operator-dashboard .page-heading { margin-bottom: 0; }
@@ -837,7 +837,7 @@ html:root .data-table tr.is-priority td:first-child { padding-left: 12px; }
 html:root :is(.live-indicator, .date-field > span, .timeline span, .help-list dd, .inbox-main span, .material-body p) { color: var(--muted); }
 html:root .chip-count { background: var(--surface-soft); color: var(--muted); }
 html:root :is(.health-delta.is-bad, .commitment.is-bad strong, .commitment.is-bad .commitment-bar, .closing-table .is-negative, .cpf-result.is-bad .cpf-result-head svg) { color: var(--bad); }
-.mobile-tabbar > :is(a, button):not([aria-current="page"], [aria-expanded="true"]) { color: var(--muted); }
+.mobile-tabbar > :is(a, button):not([aria-current], [aria-expanded="true"]) { color: var(--muted); }
 @media (max-width: 640px) {
   html:root .action-list { min-width: 0; }
   html:root .action-item { flex-wrap: wrap; min-width: 0; }
@@ -1818,8 +1818,8 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
   html:root .mobile-tabbar > :is(a, button) { min-width: 0; min-height: 50px; gap: 3px; padding: 6px 2px 4px; border-radius: 14px; background: none; font-size: 11px; font-weight: 600; line-height: 1.15; }
   html:root .mobile-tabbar > :is(a, button) > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; }
   html:root .mobile-tabbar .tab-icon { display: grid; place-items: center; width: 48px; height: 30px; border-radius: 999px; font-style: normal; transition: background .15s ease; }
-  html:root .mobile-tabbar > a[aria-current="page"], html:root .mobile-tabbar > button[aria-expanded="true"] { background: none; color: var(--ink); font-weight: 800; }
-  html:root .mobile-tabbar > a[aria-current="page"] .tab-icon, html:root .mobile-tabbar > button[aria-expanded="true"] .tab-icon { background: var(--ink); color: var(--on-brand); }
+  html:root .mobile-tabbar > :is(a, button)[aria-current], html:root .mobile-tabbar > button[aria-expanded="true"] { background: none; color: var(--ink); font-weight: 800; }
+  html:root .mobile-tabbar > :is(a, button)[aria-current] .tab-icon, html:root .mobile-tabbar > button[aria-expanded="true"] .tab-icon { background: var(--ink); color: var(--on-brand); }
   html:root .store-shell .mobile-tabbar > :is(a, button) { min-height: 54px; font-size: 11px; }
   html:root .store-shell .mobile-tabbar .nav-count { top: 0; right: calc(50% - 30px); }
 }

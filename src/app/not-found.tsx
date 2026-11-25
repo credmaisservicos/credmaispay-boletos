@@ -4,10 +4,10 @@ import { SearchX } from "lucide-react";
 export default function NotFound() {
   return <main className="status-page">
     <section className="status-page-card">
-      <SearchX className="mx-auto text-muted" size={34} />
+      <SearchX className="mx-auto text-muted" size={34} aria-hidden />
       <h1>Página não encontrada</h1>
-      <p>O endereço não existe ou o registro não está disponível para a sua conta.</p>
-      <div className="status-page-actions"><Link href="/inicio" className="button-primary">Ir para o início</Link></div>
+      <p>Este endereço ou registro não está disponível.</p>
+      <div className="status-page-actions"><Link href="/inicio" className="button-primary">Voltar ao painel</Link><Link href="/cliente" className="button-secondary">Abrir app do cliente</Link></div>
     </section>
   </main>;
 }

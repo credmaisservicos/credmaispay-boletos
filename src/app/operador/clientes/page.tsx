@@ -42,14 +42,14 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
         <strong className="ob-big"><CountUp value={total} /></strong>
         <small className="ob-label">{error ? "não foi possível contar" : overdueRows ? `${overdueRows} em atraso nesta página` : "cliente(s)"}</small>
       </section>
-      <section className="ob-card" aria-label="Segmentos de clientes">
-        <div className="ob-head"><div><h2>Segmentos</h2><p>Toque para filtrar a lista</p></div></div>
+      <details className="ob-card" open={Boolean(filter)}>
+        <summary className="disclosure-button">Filtrar por segmento{filter ? ` · ${CUSTOMER_FILTERS[filter]}` : ""}</summary>
         <div className="ob-chips">
           <Link className="ob-chip" href={link({ filtro: "", pagina: "", ver: "" })} aria-current={!filter ? "page" : undefined}>Todos</Link>
           {Object.entries(CUSTOMER_FILTERS).map(([key, label]) => <Link key={key} className="ob-chip" href={link({ filtro: key, pagina: "", ver: "" })} aria-current={filter === key ? "page" : undefined}>{label}</Link>)}
         </div>
         <p className="ob-quiet">{filter ? HINT[filter] : "Escolha um segmento para trabalhar: cobrar quem atrasa, oferecer crédito a quem paga em dia."}{filter === "bons" && ` Sem parcela vencida e com ao menos uma compra quitada ou ${ON_TIME_MIN} parcelas pagas até o vencimento.`}</p>
-      </section>
+      </details>
     </div>
 
     <section className="ob-card" aria-label="Lista de clientes">
@@ -64,7 +64,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
         <div className="cl-list">
           {!error && rows.length === 0 && <div className="cl-empty"><strong>{raw || filter ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda."}</strong><span>{raw || filter ? "Confira o nome ou CPF digitado, ou tire o filtro." : "Os clientes aparecem aqui quando as lojas enviam a primeira ficha."}</span>{(raw || filter) ? <Link className="ob-btn is-dark" href="/operador/clientes">Ver todos</Link> : <Link className="ob-btn is-dark" href="/operador/lojas">Ver lojas</Link>}</div>}
           {rows.length > 0 && <div className="cl-scroll"><table className="cl-table">
-            <thead><tr><th>Cliente</th><th>Lojas</th><th>Compras</th><th>Em aberto</th><th>Vencido</th></tr></thead>
+            <thead><tr><th scope="col">Cliente</th><th scope="col">Lojas</th><th scope="col">Compras</th><th scope="col">Em aberto</th><th scope="col">Vencido</th></tr></thead>
             <tbody>{rows.map((row) => <tr key={row.cpf} className={`${row.overdue ? "is-late" : ""}${chosen?.cpf === row.cpf ? " is-chosen" : ""}`}>
               <td><Link className="row-title" href={link({ ver: sealDocument(row.cpf) ?? "", pagina: page > 1 ? String(page) : "" })} aria-current={chosen?.cpf === row.cpf ? "true" : undefined}>{row.name}</Link><small>CPF {formatCpf(row.cpf)}{filter === "aniversariantes" && row.birthDate ? ` · aniversário ${row.birthDate.slice(8, 10)}/${row.birthDate.slice(5, 7)}` : ""}{isGoodPayer(row) ? ` · bom pagador (${row.paidOff} quitada(s), ${row.onTime} em dia)` : ""}</small></td>
               <td>{[...row.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</td>
@@ -77,6 +77,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
         <aside className="cl-preview" aria-label="Prévia do cliente">
           {!chosen ? <div className="cl-pick"><strong>Escolha um cliente</strong><span>Toque num nome para ver saldo, contato e atalhos aqui, sem sair da lista.</span></div> : <>
             <div className="cl-id"><span className="ob-ico" aria-hidden="true">{initials(chosen.name)}</span><div><h2>{chosen.name}</h2><p>CPF {formatCpf(chosen.cpf)}</p></div></div>
+            <p className="ob-quiet">Os valores abaixo somam as compras do cliente nas lojas listadas.</p>
             <dl className="cl-facts">
               <div><dt>Em aberto</dt><dd>{formatCents(chosen.open)}</dd></div>
               <div><dt>Vencido</dt><dd className={chosen.overdue ? "cl-bad" : undefined}>{formatCents(chosen.overdue)}</dd></div>

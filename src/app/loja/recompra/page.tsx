@@ -32,36 +32,39 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
   const href = (next: number) => `/loja/recompra?${new URLSearchParams({ q, filtro: status, ordem: order, pagina: String(next) })}`;
   const paidOff = all.filter((row) => row.paid >= row.total).length;
   return <div className="page-content store-list-page ob-page rc-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Prontos para nova compra</StoreCrumb><h1>Prontos para nova compra</h1><p>Clientes sem atraso e com metade das parcelas paga, com a oferta pronta para mandar no WhatsApp.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/clientes">Ver clientes</Link><Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link></div></header>
-    <div className="ob-grid rc-kpis om-stagger">
-      <section className="ob-card ob-dark"><div className="ob-head"><h2>Oportunidades</h2><span className="ob-quiet"><span className="om-live" aria-hidden /> hoje</span></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={all.length} />}</strong><small>cliente(s) prontos para voltar</small></div></div></section>
-      <section className="ob-card"><div className="ob-head"><h2>Quitaram tudo</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={paidOff} />}</strong><small>os que mais aceitam uma nova compra</small></div></div></section>
-      <section className="ob-card"><div className="ob-head"><h2>Ainda em aberto</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : formatCents(all.reduce((sum, row) => sum + row.open_cents, 0))}</strong><small>nos carnês desses clientes</small></div></div></section>
-    </div>
-    <form method="get" className="rc-filters">
-      <label className="ob-search" htmlFor="rc-q"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar cliente</span><input id="rc-q" name="q" type="search" defaultValue={q} maxLength={100} placeholder="Nome ou telefone…" /><button className="ob-chip is-on" type="submit">Buscar</button></label>
-      <label className="rc-select" htmlFor="rc-f">Pagamento<select id="rc-f" name="filtro" defaultValue={status}><option value="">Todos os elegíveis</option><option value="quitados">Quitaram tudo</option><option value="pagando">Ainda pagando</option></select></label>
-      <label className="rc-select" htmlFor="rc-o">Ordenação<select id="rc-o" name="ordem" defaultValue={order}><option value="pagos">Maior percentual pago</option><option value="recentes">Compra mais recente</option><option value="nome">Nome</option></select></label>
-      {(q || status || order !== "pagos") && <Link className="ob-chip" href="/loja/recompra">Limpar filtros</Link>}
-    </form>
-    {!error && <p className="store-result-summary" role="status">{filtered.length} cliente(s) no filtro, de {all.length} retornado(s). O serviço retorna até 300 candidatos por vez.</p>}
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Recompra</StoreCrumb><h1>Recompra</h1><p>Convide clientes sem atraso e com pelo menos metade das parcelas pagas para voltar à loja.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link></div></header>
+    <section className="ob-card ob-dark">
+      <form method="get" className="store-filter-grid rc-filters" role="search" aria-label="Buscar candidatos à recompra">
+        <label className="store-filter-field" htmlFor="rc-q">Cliente<input id="rc-q" name="q" type="search" defaultValue={q} maxLength={100} placeholder="Nome ou telefone" /></label>
+        <label className="store-filter-field" htmlFor="rc-f">Pagamento<select id="rc-f" name="filtro" defaultValue={status}><option value="">Todos os elegíveis</option><option value="quitados">Quitaram tudo</option><option value="pagando">Ainda pagando</option></select></label>
+        <label className="store-filter-field" htmlFor="rc-o">Ordenar por<select id="rc-o" name="ordem" defaultValue={order}><option value="pagos">Maior percentual pago</option><option value="recentes">Compra mais recente</option><option value="nome">Nome</option></select></label>
+        <div className="ob-acts"><button className="ob-btn is-dark" type="submit"><Search size={16} aria-hidden /> Aplicar filtros</button>{(q || status || order !== "pagos") && <Link className="ob-chip" href="/loja/recompra">Limpar filtros</Link>}</div>
+      </form>
+      {!error && <p className="store-result-summary" role="status">{filtered.length} de {all.length} clientes na lista. O serviço retorna até 300 candidatos.</p>}
+    </section>
+    <dl className="ob-card rc-kpis" aria-label="Resumo dos candidatos carregados antes dos filtros">
+      <div><dt>Candidatos carregados</dt><dd>{error ? "—" : <CountUp value={all.length} />}</dd></div>
+      <div><dt>Quitaram tudo</dt><dd>{error ? "—" : paidOff}</dd></div>
+      <div><dt>Saldo em aberto</dt><dd>{error ? "—" : formatCents(all.reduce((sum, row) => sum + row.open_cents, 0))}</dd></div>
+    </dl>
     {error && <ErrorNote retry>Não foi possível consultar os clientes elegíveis.</ErrorNote>}
-    {offersError && <ErrorNote retry>As ofertas de crédito não puderam ser conferidas. Nenhuma oferta foi presumida.</ErrorNote>}
-    {!error && !rows.length && <section className="ob-card rc-empty">{q || status
-      ? <EmptyGuide title="Nenhum cliente neste filtro" text="Tente outro nome ou mostre todos os elegíveis." guide="nova-compra"><Link className="ob-btn is-dark" href="/loja/recompra">Limpar filtros</Link></EmptyGuide>
-      : <><div className="rc-ghost" aria-hidden><span /><i /><span /></div><EmptyGuide title="Os cupons aparecem aqui" text="Quando um cliente pagar metade do carnê sem atraso, ele vira um cupom com a mensagem de nova compra pronta para o WhatsApp." guide="nova-compra" steps={[
-        { label: "Veja quem já é cliente recorrente", hint: "Duas compras ou mais na loja", href: "/loja/clientes?filtro=recorrentes" },
-        { label: "Faça o pós-venda das compras recentes", hint: "Cliente bem atendido volta a comprar", href: "/loja/pos-venda" },
-      ]} /></>}</section>}
+    {offersError && <ErrorNote retry>Não foi possível conferir o crédito pré-aprovado. Atualize antes de informar uma oferta de crédito.</ErrorNote>}
+    {!error && !rows.length && <section className="ob-card">{q || status
+      ? <EmptyGuide title="Nenhum cliente neste filtro" text="Tente outro nome ou telefone, ou limpe os filtros acima." guide="nova-compra" />
+      : <EmptyGuide title="Nenhum cliente elegível agora" text="A lista é atualizada conforme os clientes pagam as parcelas." guide="nova-compra">
+        <Link className="ob-btn" href="/loja/clientes?filtro=recorrentes">Ver clientes recorrentes</Link>
+        <Link className="ob-btn" href="/loja/pos-venda">Abrir pós-venda</Link>
+      </EmptyGuide>}</section>}
     {!error && rows.length > 0 && <ul className="rc-grid om-stagger">{rows.map(row => {
       const phone = storeContactPhone(row.phone ?? ""), done = row.paid >= row.total, percentage = Math.min(100, Math.max(0, Math.round(row.paid / Math.max(1, row.total) * 100)));
       const message = `Olá, ${row.full_name.split(" ")[0]}! Aqui é da ${storeName}. Obrigado por pagar seu crediário em dia! Temos novidades na loja. Quer conhecer as opções de compra no carnê? Uma nova proposta depende de análise.`;
       return <li key={row.customer_id} className="ob-card rc-coupon om-lift">
-        <div className="rc-top"><div><Link href={`/loja/clientes/${row.customer_id}`} className="row-title">{row.full_name}</Link><small>{row.purchases} compra(s) · última em {formatDateTime(row.last_sale_at)}</small></div><span className={`status-pill ${done ? "status-approved" : "status-review"}`}>{done ? "Quitou tudo" : `${percentage}% pago`}</span></div>
+        <div className="rc-top"><div><Link href={`/loja/clientes/${row.customer_id}`} className="row-title">{row.full_name}</Link><small>{row.purchases} compra(s) · última em {formatDateTime(row.last_sale_at)}</small></div>{done && <span className="status-pill status-approved">Quitou tudo</span>}</div>
         <PreapprovalBadge preapproval={offerByCustomer.get(row.customer_id)} />
         <div className="rc-tear" aria-hidden />
         <div className="rc-mid"><div><small>{row.paid} de {row.total} parcelas</small><span className="progress-line repurchase-progress" role="progressbar" aria-label={`${row.paid} de ${row.total} parcelas pagas`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}><span className="om-grow" style={{ width: `${percentage}%` }} /></span></div><strong>{formatCents(row.open_cents)}<small>em aberto</small></strong></div>
-        <div className="rc-actions">{phone ? <a className="ob-btn is-dark" href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" aria-label={`Chamar ${row.full_name} no WhatsApp com a oferta pronta`}><MessageCircle size={16} aria-hidden /> Enviar oferta</a> : <small>Sem telefone válido</small>}<Link className="ob-btn" href={`/loja/solicitacoes/nova?cliente=${row.customer_id}`}>Nova solicitação</Link></div>
+        {!phone && <p className="ob-quiet">Sem telefone válido. Confira o cadastro na ficha do cliente.</p>}
+        <div className="rc-actions">{phone && <a className="ob-btn is-dark" href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" aria-label={`Abrir convite para ${row.full_name} no WhatsApp`}><MessageCircle size={16} aria-hidden /> Abrir convite no WhatsApp</a>}<Link className={`ob-btn${phone ? "" : " is-dark"}`} href={`/loja/solicitacoes/nova?cliente=${row.customer_id}`}>Nova solicitação</Link></div>
       </li>;
     })}</ul>}
     {!error && <ListPagination page={page} count={filtered.length} pageSize={pageSize} href={href} label="Páginas de clientes para nova compra" />}

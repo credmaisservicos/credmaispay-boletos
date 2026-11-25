@@ -58,3 +58,9 @@
 }
 @media (max-width: 900px) { .vc-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .vc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vc-scroll { max-height: none; } }
+
+.vc-loss-balance { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-block: 10px; border-block: 1px solid var(--line); }
+.vc-loss-balance p { margin: 0; }
+.vc-recovery-list { display: grid; gap: 10px; min-width: 0; }
+.vc-recovery-list h3 { margin: 0; font-size: 15px; }
+.vc-recovery-list .vc-table { min-width: 640px; }

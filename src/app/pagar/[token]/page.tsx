@@ -7,7 +7,9 @@ import { CopyButton } from "@/components/copy-button";
 import { BundlePix } from "@/app/cliente/(app)/bundle-pix";
 import { InstallmentPix } from "@/app/cliente/(app)/installment-pix";
 import { getBankConfig } from "@/lib/bank/asaas";
-import { customerRpc } from "@/lib/customer/session";
+import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
+import { ErrorNote } from "@/components/ui";
+import { FinanceSummary } from "@/components/finance-workspace";
 import { formatCents, formatDay } from "@/lib/ui/labels";
 
 export const metadata: Metadata = { title: "Pagar parcela · CredMaisPay", robots: { index: false, follow: false } };
@@ -17,7 +19,7 @@ type PayLink = {
   customer_first_name: string; protocol: string; description: string | null; store_name: string; today: string;
   late_fee_bps: number; late_interest_monthly_bps: number; support_phone: string | null; support_email: string | null;
   installments: (Item & { has_boleto_charge: boolean })[]; agreement_installments: (Item & { is_entry: boolean })[];
-  open_cents: number; overdue_count: number;
+  open_cents: number; overdue_count: number; payment_paused?: boolean;
 };
 
 const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(".", ",")}%`;
@@ -39,45 +41,61 @@ function BoletoActions({ boleto, line }: { boleto: string | null; line: string |
 export default async function PayLinkPage({ params }: { params: Promise<{ token: string }> }) {
   await connection();
   const { token } = await params;
-  const data = /^[A-Za-z0-9_-]{43}$/.test(token) ? await customerRpc<PayLink>("pay_link_view", { p_token: token }) : null;
-  const pix = Boolean(getBankConfig());
-
+  const lookup = /^[A-Za-z0-9_-]{43}$/.test(token) ? await readPublicRpc<PayLink>("pay_link_view", { p_token: token }) : null;
+  const data = lookup?.status === "ok" ? lookup.data : null;
   if (!data) return <main className="portal-page">
     <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
-      <h1>Link indisponível</h1><p>Este link de pagamento expirou ou não existe. Entre no app do cliente com o seu CPF para ver e pagar as suas parcelas.</p>
+      {lookup?.status === "unavailable" ? <>
+        <h1>Não foi possível carregar os pagamentos</h1>
+        <ErrorNote retry>Tente abrir este mesmo link novamente. Você também pode consultar os pagamentos no app.</ErrorNote>
+      </> : <><h1>Link indisponível</h1><p>Este link de pagamento expirou ou não existe. Entre no app do cliente com o seu CPF para ver e pagar as suas parcelas.</p></>}
       <div className="inline-actions"><a className="button-primary" href="/cliente">Abrir o app do cliente</a></div></section>
   </main>;
 
+  const canPay = data.payment_paused === false;
+  const pix = canPay && Boolean(getBankConfig());
   const overdue = data.installments.filter((item) => item.due_on < data.today);
+  const payable = canPay ? [
+    ...data.installments.filter((item) => item.boleto_url || item.digitable_line || (pix && !item.has_boleto_charge))
+      .map((item) => ({ ...item, id: `parcela-${item.number}`, label: `Parcela ${item.number}` })),
+    ...data.agreement_installments.filter((item) => item.boleto_url || item.digitable_line || pix)
+      .map((item) => ({ ...item, id: `acordo-${item.number}`, label: item.is_entry ? "Entrada do acordo" : `Parcela ${item.number} do acordo` })),
+  ].sort((a, b) => a.due_on.localeCompare(b.due_on)) : [];
+  const first = payable[0];
+
   return <main className="portal-page">
     <section className="portal-card">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
-      <p className="eyebrow">Pagamento · protocolo {data.protocol}</p>
-      <h1>Olá, {data.customer_first_name}</h1>
-      <p>Compra em <strong>{data.store_name}</strong>{data.description ? ` · ${data.description}` : ""}. Pague por Pix, sem login.</p>
-      <div className="portal-summary">
-        <div><small>Em aberto hoje</small><strong>{formatCents(data.open_cents)}</strong></div>
-        <div><small>Vencidas</small><strong>{data.overdue_count}</strong></div>
-      </div>
-      {data.overdue_count > 0 && <p className="form-error" role="alert">Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês; o valor de hoje aparece em cada parcela.</p>}
-      {!pix && <p className="status-explainer">O Pix está indisponível agora. Use o boleto, se houver, ou fale com a CredMaisPay.</p>}
+      <h1>Pagamentos da compra</h1>
+      <p><strong>{data.store_name}</strong> · Protocolo {data.protocol}{data.description ? ` · ${data.description}` : ""}</p>
+      <FinanceSummary label="Situação da compra" metrics={[
+        { label: "Total em aberto", value: formatCents(data.open_cents), detail: "Inclui as parcelas em aberto desta compra e do acordo vigente, quando houver." },
+        ...(first ? [{ label: first.due_on < data.today ? "Parcela vencida para pagar" : "Próxima parcela para pagar", value: formatCents(first.due_on < data.today ? first.updated_cents : first.amount_cents), detail: `${first.label} · ${formatDay(first.due_on)}`, href: `#${first.id}` }] : []),
+      ]} />
+      {!canPay && <p className="status-explainer" role="status">{data.payment_paused === true
+        ? "Pagamentos pausados durante a conferência ou atualização das cobranças. Aguarde antes de pagar novamente."
+        : "Pagamentos pausados. Atualize este link ou consulte a situação no app do cliente."}</p>}
+      {overdue.length > 0 && <p className="status-explainer">{overdue.length} parcela(s) vencida(s) da compra original. Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês.</p>}
+      {!data.installments.length && !data.agreement_installments.length && <p role="status">Nenhuma parcela em aberto nesta compra.</p>}
+      {canPay && !first && (data.installments.length > 0 || data.agreement_installments.length > 0) && <p className="status-explainer">Ainda não há uma forma de pagamento disponível neste link. Consulte a situação no app ou fale com a CredMaisPay.</p>}
+      {canPay && !pix && <p className="status-explainer">O Pix está indisponível agora. Use o boleto, se houver, ou fale com a CredMaisPay.</p>}
     </section>
 
     {pix && overdue.length >= 2 && <section className="portal-card">
       <h2>Pagar vencidas juntas</h2>
-      <p>Um só Pix para as parcelas em atraso que você escolher.</p>
+      <p>Escolha parcelas vencidas da compra original para gerar um único Pix. As parcelas de acordo aparecem separadamente.</p>
       <BundlePix endpoint={`/pagar/${token}/pix-lote`} poll={false} items={overdue.map((item) => ({ number: item.number, label: `Parcela ${item.number}`, detail: `Venceu ${formatDay(item.due_on)} · ${formatCents(item.updated_cents)} hoje` }))} />
     </section>}
 
     {data.installments.length > 0 && <section className="portal-card">
-      <h2>Parcelas em aberto</h2>
+      <h2>{data.agreement_installments.length ? "Parcelas em aberto da compra original" : "Parcelas em aberto"}</h2>
       <ul className="portal-installments">{data.installments.map((item) => {
         const late = item.due_on < data.today;
-        return <li key={item.number} className={late ? "is-late" : ""}>
+        return <li key={item.number} id={`parcela-${item.number}`} tabIndex={-1} className={late ? "is-late" : ""}>
           <div className="portal-installment-head"><strong>Parcela {item.number}</strong><span className={`status-pill ${late ? "status-declined" : "status-pending"}`}>{late ? "Vencida" : "A vencer"}</span></div>
           <p>Vencimento {formatDay(item.due_on)} · {formatCents(item.amount_cents)}{late ? <> · <strong>hoje {formatCents(item.updated_cents)}</strong></> : null}</p>
           {pix && !item.has_boleto_charge && <InstallmentPix endpoint={`/pagar/${token}/pix`} number={item.number} primary={!item.boleto_url && !item.digitable_line} item={`Parcela ${item.number} · ${data.protocol}`} poll={false} />}
-          <BoletoActions boleto={item.boleto_url} line={item.digitable_line} />
+          {canPay && <BoletoActions boleto={item.boleto_url} line={item.digitable_line} />}
         </li>;
       })}</ul>
     </section>}
@@ -87,18 +105,18 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       <ul className="portal-installments">{data.agreement_installments.map((item) => {
         const late = item.due_on < data.today;
         const label = item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`;
-        return <li key={`a-${item.number}`} className={late ? "is-late" : ""}>
+        return <li key={`a-${item.number}`} id={`acordo-${item.number}`} tabIndex={-1} className={late ? "is-late" : ""}>
           <div className="portal-installment-head"><strong>{label}</strong><span className={`status-pill ${late ? "status-declined" : "status-pending"}`}>{late ? "Vencida" : "A vencer"}</span></div>
           <p>Vencimento {formatDay(item.due_on)} · {formatCents(item.amount_cents)}{late ? <> · <strong>hoje {formatCents(item.updated_cents)}</strong></> : null}</p>
-          {pix && <InstallmentPix endpoint={`/pagar/${token}/pix`} number={item.number} agreement primary={!item.boleto_url && !item.digitable_line} item={`${label} · ${data.protocol}`} poll={false} />}
-          <BoletoActions boleto={item.boleto_url} line={item.digitable_line} />
+          {pix && !item.boleto_url && !item.digitable_line && <InstallmentPix endpoint={`/pagar/${token}/pix`} number={item.number} agreement primary item={`${label} · ${data.protocol}`} poll={false} />}
+          {canPay && <BoletoActions boleto={item.boleto_url} line={item.digitable_line} />}
         </li>;
       })}</ul>
     </section>}
 
     <section className="portal-card portal-contact">
       <h2>Dúvidas sobre pagamento</h2>
-      <p>O Pix é da <strong>CredMaisPay</strong>, que administra o crediário. A baixa é automática.</p>
+      <p>O Pix é da <strong>CredMaisPay</strong>. Se você acabou de pagar, aguarde a confirmação e consulte o app antes de pagar novamente.</p>
       {(data.support_phone || data.support_email) && <p>Atendimento: {[data.support_phone, data.support_email].filter(Boolean).join(" · ")}</p>}
       <p>Quer ver todas as compras ou pedir um acordo? <a className="table-link" href="/cliente">Abra o app do cliente</a>.</p>
       <p className="privacy-note"><ShieldCheck size={14} /> Link pessoal, válido por 7 dias. Não compartilhe. <a href="/termos">Termos de uso</a> · <a href="/privacidade">Privacidade</a></p>

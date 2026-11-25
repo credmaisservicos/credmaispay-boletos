@@ -16,7 +16,7 @@ export default async function StoreTutorialPage({ searchParams }: { searchParams
     const guide = guideForPath(String(params.tela).slice(0, 200));
     redirect(guide ? `/loja/tutorial/${guide.slug}` : "/loja/tutorial");
   }
-  const term = String(params.q ?? "").trim().slice(0, 80);
+  const term = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
   const sections = TUTORIAL_SECTIONS.map(section => ({ ...section, guides: section.guides.filter(guide => guideMatches(guide, term)) })).filter(section => section.guides.length > 0);
   const found = sections.reduce((total, section) => total + section.guides.length, 0);
   const start = START_HERE.map(findGuide).filter(guide => guide !== undefined);
@@ -42,7 +42,7 @@ export default async function StoreTutorialPage({ searchParams }: { searchParams
         <div className="tu-sections">{sections.map(section => <section key={section.id} id={section.id} className="ob-card tu-section" aria-labelledby={`${section.id}-titulo`}>
           <div className="ob-head"><div><h2 id={`${section.id}-titulo`}>{section.title}</h2><p>{section.summary}</p></div></div>
           {!term && <SectionProgress slugs={section.guides.map(guide => guide.slug)} />}
-          <ul className="tu-guides">{section.guides.map(guide => <li key={guide.slug}><Link href={`/loja/tutorial/${guide.slug}`}><strong>{guide.title}<GuideReadMark slug={guide.slug} /></strong><small>{guide.summary}</small></Link></li>)}</ul>
+          <ul className="tu-guides">{section.guides.map(guide => <li key={guide.slug}><Link href={`/loja/tutorial/${guide.slug}${term ? `?busca=${encodeURIComponent(term)}` : ""}`}><strong>{guide.title}<GuideReadMark slug={guide.slug} /></strong><small>{guide.summary}</small></Link></li>)}</ul>
         </section>)}</div>
       </div>
     </div>

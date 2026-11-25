@@ -20,7 +20,7 @@ export function MessageEditor({ messageKey, channel, hint, subject: initialSubje
     setBody(`${body.slice(0, start)}${field}${body.slice(end)}`);
     requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(start + field.length, start + field.length); });
   };
-  return <div className="msg-editor">
+  return <div className="msg-editor task-split">
     <form action={saveMessageTemplate} className="decision-form">
       <input type="hidden" name="key" value={messageKey} />
       <p className="form-microcopy !m-0">{hint}</p>

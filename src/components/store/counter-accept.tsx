@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { CheckCircle2, FileSignature, Tablet } from "lucide-react";
 import { counterAcceptContract, type CounterAcceptState } from "@/app/actions/store-tools";
+import { entryIssueMessage } from "@/lib/billing/entry-payment";
 
 /**
  * Contract accepted at the store counter: the customer reads and accepts on the store's device.
@@ -11,7 +12,7 @@ import { counterAcceptContract, type CounterAcceptState } from "@/app/actions/st
 export function CounterAccept({ saleId, body, sha256, verified }: { saleId: string; body: string; sha256: string; verified: boolean }) {
   const [state, action, pending] = useActionState<CounterAcceptState, FormData>(counterAcceptContract, {});
   const [open, setOpen] = useState(false);
-  if (state.ok) return <section className="detail-card" id="aceite"><p className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Contrato aceito no balcão. O aceite ficou registrado com data, hora e aparelho.</p></section>;
+  if (state.ok) return <section className="detail-card" id="aceite"><p className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Contrato aceito no balcão. O aceite ficou registrado com data, hora e aparelho. {entryIssueMessage(state.entryCharge)}</p></section>;
 
   return <section className="detail-card" id="aceite">
     <div className="form-panel-heading"><span className="form-step"><Tablet size={15} /></span><div><h2>Aceite no balcão</h2><p>O cliente lê e aceita o contrato aqui, no aparelho da loja.</p></div></div>

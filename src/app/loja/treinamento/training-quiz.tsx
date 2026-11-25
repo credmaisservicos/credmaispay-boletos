@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { completeTraining } from "@/app/actions/wave3";
 import { TRAINING_QUIZ, trainingScore } from "@/lib/store/training";
 
-export function TrainingQuiz({ module, preview = false, disabled = false }: { module: string; preview?: boolean; disabled?: boolean }) {
+export function TrainingQuiz({ module, preview = false, disabled = false, nextModule }: { module: string; preview?: boolean; disabled?: boolean; nextModule?: { id: string; title: string } }) {
   const router = useRouter();
   const questions = Object.hasOwn(TRAINING_QUIZ, module) ? TRAINING_QUIZ[module] : [];
   const [answers, setAnswers] = useState<Record<number, number>>({});
@@ -23,7 +23,7 @@ export function TrainingQuiz({ module, preview = false, disabled = false }: { mo
     try {
       const response = await completeTraining(module, values);
       if (!response.ok) { setError(response.error); return; }
-      setResult(response.score); setSaved(true); router.refresh();
+      setResult(response.score); setSaved(true);
     } catch { setError("Não foi possível salvar sua conclusão. Confira a conexão e tente novamente."); }
   });
   return <div className="quiz" aria-busy={pending}>
@@ -33,6 +33,8 @@ export function TrainingQuiz({ module, preview = false, disabled = false }: { mo
     <p className="form-microcopy" aria-live="polite">{Object.keys(answers).length} de {questions.length} perguntas respondidas.</p>
     <div className="inline-actions"><button className="button-secondary" type="button" disabled={pending || disabled || !questions.length || Object.keys(answers).length < questions.length} onClick={submit}>{pending ? "Salvando resultado…" : "Conferir respostas"}</button>{result !== null && <button className="button-secondary" type="button" disabled={pending} onClick={() => { setAnswers({}); setResult(null); setError(""); setSaved(false); }}>Refazer quiz</button>}</div>
     {result !== null && <p className={result >= 50 ? "info-banner" : "form-error"} role="status">{result}% de acertos. {preview ? "Demonstração: resultado local, sem salvar conclusão." : result < 50 ? "Releia o módulo e tente de novo." : saved ? "Conclusão salva com sucesso." : "A conclusão ainda não foi salva."}</p>}
+    {result !== null && <ul className="form-microcopy">{questions.map((question, index) => answers[index] !== question.answer && <li key={question.question}>Revise a questão {index + 1}. {question.question}</li>)}</ul>}
+    {saved && <div className="inline-actions">{nextModule ? <a className="button-secondary" href={`#modulo-${nextModule.id}`} onClick={() => router.refresh()}>Continuar em {nextModule.title}</a> : <button type="button" className="button-secondary" onClick={() => router.refresh()}>Atualizar meu progresso</button>}</div>}
     {error && <p className="form-error" role="alert">{error}</p>}
   </div>;
 }

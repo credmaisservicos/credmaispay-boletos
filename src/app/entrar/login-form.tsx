@@ -1,21 +1,28 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { createSupabaseBrowserClient, supabaseConfigured } from "@/lib/supabase/client";
 
-export function LoginForm({ previewOnly = false }: { previewOnly?: boolean }) {
+export function LoginForm({ previewOnly = false, notice, noticeIsError = false }: { previewOnly?: boolean; notice?: string; noticeIsError?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(notice ?? "");
+  const [isError, setIsError] = useState(noticeIsError);
+  const messageRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (message && isError) messageRef.current?.focus();
+  }, [message, isError]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
+    setIsError(true);
     const client = createSupabaseBrowserClient();
     if (!client) {
-      setMessage("O acesso ainda não está configurado. Adicione as variáveis do Supabase ao ambiente do app.");
+      setMessage("O serviço de acesso está indisponível. Atualize a página e tente novamente.");
       return;
     }
 
@@ -23,11 +30,11 @@ export function LoginForm({ previewOnly = false }: { previewOnly?: boolean }) {
     try {
       const form = new FormData(event.currentTarget);
       const { error } = await client.auth.signInWithPassword({
-        email: String(form.get("email")),
+        email: String(form.get("email") ?? "").trim().toLowerCase(),
         password: String(form.get("password")),
       });
       if (error) {
-        setMessage("Não foi possível entrar. Confira o e-mail e a senha ou procure o administrador da plataforma.");
+        setMessage("E-mail ou senha não conferem. Use o e-mail que recebeu o convite desta loja (cada loja ou filial tem o seu). Se esqueceu a senha, use “Esqueci minha senha”.");
         return;
       }
 
@@ -43,6 +50,7 @@ export function LoginForm({ previewOnly = false }: { previewOnly?: boolean }) {
   }
 
   return <form onSubmit={handleSubmit} aria-busy={busy}>
+    {message && <p className={isError ? "auth-message" : "auth-notice"} role={isError ? "alert" : "status"} ref={messageRef} tabIndex={isError ? -1 : undefined}>{message}</p>}
     <div className="form-field">
       <label htmlFor="email">E-mail</label>
       <input id="email" name="email" type="email" autoComplete="username" inputMode="email" spellCheck={false} required placeholder="voce@sualoja.com.br" />
@@ -54,8 +62,7 @@ export function LoginForm({ previewOnly = false }: { previewOnly?: boolean }) {
     <button className="button-primary auth-submit" type="submit" disabled={busy || !supabaseConfigured || previewOnly}>
       <LockKeyhole size={15} /> {busy ? "Entrando…" : "Entrar no sistema"} <ArrowRight size={15} />
     </button>
-    {previewOnly && <div className="auth-notice">Esta sessão é de demonstração. Use os acessos fictícios abaixo; o login real está desativado.</div>}
-    {!supabaseConfigured && !previewOnly && <div className="auth-notice">O Supabase ainda não foi conectado. A prévia interativa abaixo usa apenas dados fictícios e não salva informações.</div>}
-    {message && <p className="auth-message" role="alert">{message}</p>}
+    {previewOnly && <p className="auth-notice">Esta sessão usa dados de demonstração. Para acessar o painel, use o link de demonstração.</p>}
+    {!supabaseConfigured && !previewOnly && !message && <p className="auth-notice" role="status">O serviço de acesso está indisponível. Tente novamente em instantes.</p>}
   </form>;
 }

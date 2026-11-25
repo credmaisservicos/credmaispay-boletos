@@ -7,7 +7,7 @@ export type { BankConfig } from "./asaas-api";
 
 type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
 type Operation = { id: string; store_id: string; creator: string; owner: boolean; amount_cents: number; external_reference: string; target_reference: string; remote_id: string | null; customer_id: string | null; state: string; created_at?: string; result?: Record<string, unknown>; billing_type: string | null };
-type ChargeInput = { amountCents: number; description: string; externalReference: string; expiresInSeconds: number; payer?: { name: string; email?: string; document?: string }; idempotencyKey: string; previousChargeId?: string; dueDate?: string; fineBps?: number; interestBps?: number; pixAutomaticAuthorizationId?: string };
+type ChargeInput = { amountCents: number; description: string; externalReference: string; expiresInSeconds: number; payer?: { name: string; email?: string; document?: string }; idempotencyKey: string; previousChargeId?: string; dueDate?: string; fineBps?: number; interestBps?: number; pixAutomaticAuthorizationId?: string; initialEntryOnly?: boolean };
 export type PixCharge = { id: string; status: "open" | "paid" | "expired" | "cancelled" | "refunded"; amount: string; copyPaste: string; expiresAt: string; externalReference?: string; boletoUrl?: string; digitableLine?: string; invoiceUrl?: string };
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const internalChargeId = (id: string, environment: BankConfig["environment"]) => `asaas:${environment}:${id}`;
@@ -26,11 +26,14 @@ async function targetStore(admin: Admin, reference: string) {
   if (error || !data?.store_id) throw new BankError("payment_target_unavailable", 0, false);
   return String(data.store_id);
 }
-async function claim(admin: Admin, config: BankConfig, kind: "charge" | "transfer", key: string, reference: string, amount: number, store: string, billing: string | null, request: unknown) {
+async function claim(admin: Admin, config: BankConfig, kind: "charge" | "transfer", key: string, reference: string, amount: number, store: string, billing: string | null, request: unknown, initialEntryOnly = false) {
   centsToAmount(amount);
-  const { data, error } = await admin.rpc("claim_asaas_operation", { p_store: store, p_environment: config.environment, p_kind: kind, p_key: key,
-    p_reference: reference, p_hash: hash(JSON.stringify(request)), p_amount: amount, p_billing: billing,
-    p_external: `cmp_${hash(`${config.environment}:${kind}:${key}`).slice(0, 40)}` });
+  const args = { p_store: store, p_environment: config.environment, p_key: key,
+    p_reference: reference, p_hash: hash(JSON.stringify(request)), p_amount: amount,
+    p_external: `cmp_${hash(`${config.environment}:${kind}:${key}`).slice(0, 40)}` };
+  const { data, error } = initialEntryOnly
+    ? await admin.rpc("claim_initial_asaas_entry", args)
+    : await admin.rpc("claim_asaas_operation", { ...args, p_kind: kind, p_billing: billing });
   if (error || !data?.id) throw new BankError("asaas_operation_pending_or_changed", 0, true);
   return data as Operation;
 }
@@ -81,7 +84,7 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
   // A replacement is only allowed after the provider proves the previous charge was cancelled unpaid.
   const { data: active, error: activeError } = await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "charge").eq("target_reference", input.externalReference).in("state", ["created", "creating", "uncertain"]).maybeSingle();
   if (activeError) throw new BankError("asaas_operation_unavailable", 0, true);
-  if (active?.remote_id) {
+  if (active?.remote_id && !input.initialEntryOnly) {
     let previous = await getPayment(config, active.remote_id);
     checkPayment(previous, active as Operation);
     // An expired Pix QR code stays PENDING/OVERDUE remotely and would fail forever: cancel it (paid or uncertain states never reach here as cancelled) and re-read.
@@ -99,7 +102,7 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
     }
   }
   const op = await claim(admin, config, "charge", input.idempotencyKey, input.externalReference, input.amountCents, store, billing,
-    { amount: input.amountCents, document, billing, dueDate: input.dueDate ?? null, fine: input.fineBps ?? 0, interest: input.interestBps ?? 0 });
+    { amount: input.amountCents, document, billing, dueDate: input.dueDate ?? null, fine: input.fineBps ?? 0, interest: input.interestBps ?? 0 }, input.initialEntryOnly);
   let payment: AsaasPayment;
   try {
     if (op.remote_id) payment = await getPayment(config, op.remote_id);
@@ -162,7 +165,7 @@ export async function cancelOpenCharge(config: BankConfig, chargeId: string) {
   if (isUnpaidCancellation(payment)) return true;
   if (!["PENDING", "OVERDUE"].includes(payment.status)) return false;
   await asaasRequest(config, `/payments/${raw}`, "DELETE");
-  return true;
+  return isUnpaidCancellation(await getPayment(config, raw));
 }
 export async function getPixCharge(config: BankConfig, chargeId: string): Promise<PixCharge> {
   const raw = remoteChargeId(chargeId, config.environment), admin = adminClient();

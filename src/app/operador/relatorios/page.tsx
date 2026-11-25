@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Banknote, Download, Percent, TrendingUp, Wallet } from "lucide-react";
+import { Download } from "lucide-react";
+import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { LineChart } from "@/components/charts";
 import { ErrorNote, PeriodFilter } from "@/components/ui";
 import { CsvButton } from "@/components/operator/csv-button";
@@ -70,34 +71,34 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
   const csvMoney = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
   return <div className="page-content ob-page rp-page">
-    <header className="ob-hello">
-      <div><p>Resultado da CredMaisPay de {formatDay(from)} a {formatDay(to)} e carteira em aberto por faixa de atraso.</p><h1>Relatórios financeiros</h1></div>
-      <div className="ob-acts">
-        <Link className="ob-btn" href="/operador/relatorios/montar">Montar relatório</Link>
-        <Link className="ob-btn" href="/operador/relatorios/atendimentos">Atendimentos</Link>
-        <a className="ob-btn is-dark" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a>
-      </div>
-    </header>
+    <FinanceHeading title="Relatórios financeiros" description="Compare resultados por período e confira os recebíveis em aberto." backHref="/operador/financeiro">
+      <Link className="ob-btn" href="/operador/relatorios/montar">Montar relatório</Link>
+      <Link className="ob-btn" href="/operador/relatorios/atendimentos">Atendimentos</Link>
+    </FinanceHeading>
+    <section className="ob-card" aria-labelledby="report-period"><div className="ob-head"><div><h2 id="report-period">Período do resultado</h2><p>{formatDay(from)} a {formatDay(to)} · horário de Brasília</p></div></div>
     <div className="rp-filters" role="group" aria-label="Filtros do relatório">
       <PeriodFilter path="/operador/relatorios" params={compare ? { comparar: "1" } : {}} active={period.key} options={REPORT_PERIODS} />
-      <Link className="ob-chip" href={compare ? query({}) : query({ comparar: "1" })} aria-pressed={compare} aria-current={compare ? "true" : undefined}>{compare ? "Comparando com o período anterior" : "Comparar com o período anterior"}</Link>
+      <Link className="ob-chip" href={compare ? query({}) : query({ comparar: "1" })} aria-current={compare ? "true" : undefined}>{compare ? "Comparando com o período anterior" : "Comparar com o período anterior"}</Link>
+      {!monthError && <a className="ob-btn is-dark" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar resultado do período</a>}
     </div>
+    </section>
     {compare && previousError && <ErrorNote retry>Não foi possível carregar o período anterior para comparar.</ErrorNote>}
     {monthError ? <section className="ob-card" aria-label="Resultado do período indisponível">
       <div className="ob-head"><div><h2>Resultado do período</h2><p>{period.label} · indicadores, gráficos e movimentos mensais</p></div></div>
       <ErrorNote retry>Não foi possível carregar o resultado financeiro deste período.</ErrorNote>
     </section> : <>
+    <FinanceSummary label={`Resultado de ${formatDay(from)} a ${formatDay(to)}`} metrics={[
+      { label: "Recebido de clientes", value: formatCents(received), detail: delta(received, previousReceived) || "Entradas, parcelas e acordos com encargos" },
+      { label: "Comissão nas antecipações", value: formatCents(commission), detail: delta(commission, previousSum("commission_cents")) || `Multa e juros recebidos: ${formatCents(late)}` },
+      { label: "Mensalidades e adesões", value: formatCents(fees), detail: delta(fees, previousSum("fees_received_cents")) || "Pagas pelas lojas no período" },
+      { label: "Antecipações geradas", value: formatCents(sum("payouts_generated_cents")), detail: delta(sum("payouts_generated_cents"), previousSum("payouts_generated_cents")) || "Pela data de criação do repasse" },
+    ]} />
     <section className="ob-card rp-main om-rise" aria-labelledby="rp-main-title">
-      <div className="ob-head"><div><h2 id="rp-main-title">Resultado de caixa por mês</h2><p>{period.label} · recebido − antecipações + mensalidades{compareOn ? ` · linha tracejada: ${formatDay(previousFrom)} a ${formatDay(previousTo)}` : ""}</p></div>
+      <div className="ob-head"><div><h2 id="rp-main-title">Resultado bruto por mês</h2><p>{period.label} · recebido dos clientes − antecipações geradas + mensalidades e adesões pagas{compareOn ? ` · linha tracejada: ${formatDay(previousFrom)} a ${formatDay(previousTo)}` : ""}</p></div>
         <div className="rp-total"><span className="ob-big">{formatCents(revenue)}</span><small>{delta(revenue, previousSum("credmais_revenue_cents"))}</small></div></div>
-      <LineChart title="Resultado de caixa" points={cashSeries} legend="Período" compareLegend={compareOn ? "Anterior" : undefined} />
+      <LineChart title="Resultado bruto" points={cashSeries} legend="Período" compareLegend={compareOn ? "Anterior" : undefined} />
     </section>
-    <section className="ob-grid rp-kpis om-stagger" aria-label="Resultado do período">
-      <div className="ob-card"><span className="ob-label"><Wallet size={14} aria-hidden="true" /> Recebido de clientes</span><span className="ob-big">{formatCents(received)}</span><small className="ob-quiet">{delta(received, previousReceived) || "entradas + parcelas (com encargos)"}</small></div>
-      <div className="ob-card"><span className="ob-label"><Percent size={14} aria-hidden="true" /> Comissão sobre produtos</span><span className="ob-big">{formatCents(commission)}</span><small className="ob-quiet">{delta(commission, previousSum("commission_cents")) || `multa e juros: ${formatCents(late)}`}</small></div>
-      <div className="ob-card"><span className="ob-label"><Banknote size={14} aria-hidden="true" /> Mensalidades e setup</span><span className="ob-big">{formatCents(fees)}</span><small className="ob-quiet">{delta(fees, previousSum("fees_received_cents")) || "pagas pelas lojas"}</small></div>
-      <div className="ob-card"><span className="ob-label"><TrendingUp size={14} aria-hidden="true" /> Antecipações geradas</span><span className="ob-big">{formatCents(sum("payouts_generated_cents"))}</span><small className="ob-quiet">{delta(sum("payouts_generated_cents"), previousSum("payouts_generated_cents")) || "saem antes de o cliente pagar"}</small></div>
-    </section>
+
 
     <section className="ob-card">
       <LineChart title="Recebido de clientes por mês" caption="Parcelas e entradas pagas, com encargos" points={months.map((row, index) => { const before = previousMonths[index]; return { key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.installments_received_cents) + Number(row.entries_received_cents), display: formatCents(Number(row.installments_received_cents) + Number(row.entries_received_cents)), ...(compareOn && before ? { compare: Number(before.installments_received_cents) + Number(before.entries_received_cents), compareDisplay: formatCents(Number(before.installments_received_cents) + Number(before.entries_received_cents)) } : {}) }; })} legend="Período" compareLegend={compareOn ? "Anterior" : undefined} />
@@ -126,8 +127,9 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
 
     </>}
 
-    <section className="ob-card">
-      <div className="ob-head"><div><h2>Safras de venda</h2><p>Vendas de cada mês e como estão as parcelas hoje · inadimplência = vencido ÷ total das parcelas da safra</p></div></div>
+    <details className="ob-card"><summary>Safras de venda</summary>
+      <p className="ob-quiet">Inadimplência da safra = parcelas vencidas hoje ÷ valor total das parcelas das vendas do mês.</p>
+      <Link href="/operador/safra" className="ob-chip">Abrir mapa de safras por loja</Link>
       {cohortError ? <ErrorNote retry>Não foi possível carregar as safras de venda.</ErrorNote> : cohorts.length === 0 ? <p className="empty-state">Nenhuma venda no período.</p> : <div className="overflow-x-auto"><table className="data-table min-w-[860px]">
         <thead><tr><th>Mês da venda</th><th>Vendas</th><th>Vendido</th><th>Parcelas (total)</th><th>Pago</th><th>Vencido hoje</th><th>Mais de 30 dias</th><th>Inadimplência</th></tr></thead>
         <tbody>{cohorts.map((row) => <tr key={row.month}>
@@ -139,10 +141,10 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
           <td className="font-bold">{row.financed ? `${(Math.round(row.late / row.financed * 1000) / 10).toString().replace(".", ",")}%` : "—"}</td>
         </tr>)}</tbody>
       </table></div>}
-    </section>
+    </details>
 
     <section className="ob-card">
-      <div className="ob-head"><div><h2>Carteira em aberto por atraso</h2><p>Parcelas não pagas de vendas ativas{!agingError && <> · inadimplência {pct(overdueTotal, portfolio)} da carteira ({formatCents(overdueTotal)} de {formatCents(portfolio)})</>}</p></div></div>
+      <div className="ob-head"><div><h2 id="carteira">Carteira em aberto por atraso</h2><p>Posição atual das parcelas não pagas de vendas ativas{!agingError && <> · inadimplência {pct(overdueTotal, portfolio)} da carteira ({formatCents(overdueTotal)} de {formatCents(portfolio)})</>}</p></div></div>
       {agingError && <ErrorNote retry>Não foi possível carregar a carteira em aberto.</ErrorNote>}
       {!agingError && aging.length === 0 && <p className="empty-state">Nenhuma parcela em aberto.</p>}
       {!agingError && aging.length > 0 && <div className="overflow-x-auto"><table className="data-table min-w-[900px]">
@@ -160,7 +162,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     </section>
 
     <section className="ob-card">
-      <div className="ob-head"><div><h2>Provisão para devedores duvidosos (estimativa)</h2><p>Informativo · percentuais padrão fixos por faixa de atraso aplicados às parcelas vencidas em aberto (sem as baixadas como perda) · não é lançamento contábil</p></div></div>
+      <div className="ob-head"><div><h2 id="provisao">Estimativa de perdas na carteira</h2><p>Percentuais fixos por faixa de atraso aplicados às parcelas vencidas em aberto, excluídas as baixadas como perda. Uso informativo.</p></div></div>
       {provisionError ? <ErrorNote retry>Não foi possível calcular a provisão.</ErrorNote> : <div className="overflow-x-auto"><table className="data-table min-w-[640px]">
         <thead><tr><th>Faixa de atraso</th><th>Parcelas</th><th>Valor vencido</th><th>Percentual padrão</th><th>Provisão estimada</th></tr></thead>
         <tbody>{provision.map((row) => <tr key={row.label}>
@@ -170,6 +172,11 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
         </tbody>
       </table></div>}
     </section>
-    <p className="page-footnote">Resultado de caixa = valores recebidos dos clientes (entradas e parcelas, com multa e juros) − antecipações geradas às lojas + mensalidades e setup pagos. A antecipação sai antes de o cliente pagar as parcelas, então o resultado pode ficar negativo nos primeiros meses e não é lucro. Valores das parcelas em aberto sem encargos.</p>
+    <p className="page-footnote">Recebimentos entram pela data do pagamento. Antecipações entram pela data em que foram geradas. Carteira em aberto e estimativa usam a posição atual e o valor original das parcelas.</p>
+    <FinanceTools title="Ferramentas financeiras" items={[
+      { label: "Fechamento mensal", description: "Confira o demonstrativo mensal e os Pix efetivamente enviados.", href: "/operador/fechamento" },
+      { label: "Tesouraria", description: "Consulte saldo no Asaas, compromissos e projeções.", href: "/operador/tesouraria" },
+      { label: "Parcelas vencidas", description: "Localize a parcela e confira encargos e registro de pagamento.", href: "/operador/vencidas" },
+    ]} />
   </div>;
 }

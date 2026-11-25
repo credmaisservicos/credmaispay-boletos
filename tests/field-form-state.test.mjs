@@ -7,6 +7,7 @@ import ts from 'typescript';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as fieldRules from '../src/lib/customer-field-modules.mjs';
 import * as filters from '../src/lib/commercial-alerts.mjs';
+import * as fieldReceipt from '../src/lib/security/field-receipt.mjs';
 
 const require = createRequire(import.meta.url);
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -21,6 +22,8 @@ function harness({ denied = false, rpcError = null, rpcThrows = false } = {}) {
   const calls = [], roles = [], invalidated = [];
   const imports = {
     'next/cache': { revalidatePath: path => invalidated.push(path) },
+    'next/headers': { cookies: async () => ({ set() {} }) },
+    '@/lib/security/field-receipt.mjs': fieldReceipt,
     'next/navigation': { redirect: path => { throw new Error(`REDIRECT ${path}`); } },
     '@/lib/auth/access': { requireRole: async allowed => { roles.push([...allowed]); if (denied) throw new Error('access denied'); return { user: { id: ID }, client: { rpc: async (name, args) => { calls.push({ name, args }); if (rpcThrows) throw new Error('network unavailable'); return { error: rpcError }; } } }; } },
     '@/lib/customer/session': {}, '@/lib/ui/money': {},

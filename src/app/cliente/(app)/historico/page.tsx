@@ -7,6 +7,7 @@ import { ListPagination, positivePage } from "@/components/list-pagination";
 import { formatDateTime } from "@/lib/ui/labels";
 import { SensitiveText } from "../sensitive-text";
 import { BackToAccount } from "../back-to-account";
+import { requestThreadHref } from "../navigation.mjs";
 
 type TimelineItem = {
   read_at:string|null; id: string; kind: string; title: string; message: string | null; created_at: string; source_id: string;
@@ -20,7 +21,7 @@ export default async function CustomerHistoryPage({ searchParams }: { searchPara
   const result = token ? await customerRpc<TimelinePage>("customer_timeline_inbox", { p_token: token, p_page: page, p_kind: kind, p_unread:unread }) : null;
   const href = (next: number) => `/cliente/historico?${new URLSearchParams({ pagina: String(next), ...(kind ? { tipo: kind } : {}), ...(unread ? {novidades:"1"} : {}) })}`;
   return <>
-    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Meu histórico</h1><p>Seus interesses de compra, pedidos e atendimentos, do mais recente ao mais antigo.</p></div>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Meu histórico</h1><p>Consulte interesses de compra, pedidos e pós-venda em ordem de data. Em Avisos, acompanhe comunicações recentes.</p></div>
     {params.atualizado && <p className="capp-toast is-good" role="status">Leitura atualizada.</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">Não foi possível atualizar a leitura. Atualize o histórico e tente novamente.</p>}
     <form method="get" className="capp-card capp-form">
@@ -31,11 +32,14 @@ export default async function CustomerHistoryPage({ searchParams }: { searchPara
     </form>
     {!token ? <div className="capp-empty"><strong>Entre para ver seu histórico</strong><small>Entre com sua conta para consultar seu histórico real.</small><Link href="/cliente" className="capp-button">Entrar na minha conta</Link></div> : !result ? <p className="capp-toast is-bad" role="alert">Não foi possível carregar seu histórico. Atualize a página para tentar novamente.</p> : <>
       <p className="capp-muted">{result.count} registro(s) neste filtro · {result.unread_count} não lido(s) em todo o histórico.</p>
-      {result.items.length === 0 ? <div className="capp-empty"><strong>Nenhum registro aqui</strong><small>Experimente outro filtro ou volte à primeira página. Para abrir algo novo, fale com o atendimento.</small><Link href="/cliente/historico" className="capp-button is-secondary">Ver todos os registros</Link><Link href="/cliente/atendimento" className="capp-button is-secondary">Abrir um atendimento</Link></div> : <section className="capp-card" aria-label="Linha do tempo dos seus pedidos e atendimentos">
+      {result.items.length === 0 ? <div className="capp-empty"><strong>Nenhum registro aqui</strong><small>Experimente outro filtro ou volte à primeira página.</small><Link href="/cliente/historico" className="capp-button is-secondary">Ver todos os registros</Link><Link href="/cliente/atendimento" className="capp-button is-secondary">Abrir um atendimento</Link></div> : <section className="capp-card" aria-label="Linha do tempo dos seus pedidos e atendimentos">
         <ol className="capp-timeline">{result.items.map(item => {
-          const destination = customerTimelineHref(item);
+          const thread = (item.kind === "atendimento" || item.kind === "renegociacao") && item.request_id ? requestThreadHref(item.request_id) : customerTimelineHref(item);
+          const [path, anchor] = thread?.split("#") ?? [];
+          const context = new URLSearchParams({ voltar_historico: href(page).split("?")[1] });
+          const destination = path ? `${path}${path.includes("?") ? "&" : "?"}${context}${anchor ? `#${anchor}` : ""}` : null;
           return <li key={item.id}>
-            <strong>{item.title}</strong>{!item.read_at && <span className="capp-pill is-info">Não lido</span>}
+            <strong>{item.title}</strong> <span className="capp-pill">{CUSTOMER_TIMELINE_KINDS[customerTimelineKind(item.kind) as keyof typeof CUSTOMER_TIMELINE_KINDS] ?? "Atividade"}</span>{!item.read_at && <span className="capp-pill is-info">Não lido</span>}
             <span><time dateTime={item.created_at}>{formatDateTime(item.created_at)}</time>{item.store_name ? ` · ${item.store_name}` : ""}</span>
             <p className="capp-muted break-all">Protocolo #{item.source_id.toUpperCase()}{item.protocol ? ` · Compra ${item.protocol}` : ""}</p>
             {item.message && <p className="whitespace-pre-wrap break-words"><SensitiveText>{item.message}</SensitiveText></p>}

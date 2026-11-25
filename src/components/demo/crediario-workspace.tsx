@@ -7,9 +7,10 @@ import {
   Search, ShieldCheck, Store, WalletCards, X,
 } from "lucide-react";
 import { approveDemoApplication, completeDemoSale, provideDemoInformation, rejectDemoApplication } from "@/lib/demo/workflow";
-import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { addPaymentDays, calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { DemoShell } from "@/components/demo/demo-shell";
 import { demoSeedRequests, demoStorageKey, demoStoreId, type DemoRequest } from "@/lib/demo/model";
+import { makeDemoRows, readDemoRows } from "@/components/demo/demo-storage";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const exactMoney = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -23,7 +24,10 @@ const statusLabels = {
   sale_completed: "Venda concluída",
 } as const;
 const filters = ["Todas", "Aguardando análise", "Em análise", "Aguardando informação", "Aprovado", "Recusado", "Venda concluída"];
-const today = new Date().toISOString().slice(0, 10);
+const now = new Date();
+const today = now.toISOString().slice(0, 10);
+const exampleDueOn = addPaymentDays(now, 14);
+const exampleValidUntil = addPaymentDays(now, 7);
 
 function statusClass(status: string) {
   if (status === "Aguardando análise") return "status-pill status-pending";
@@ -55,12 +59,6 @@ function minutesLabel(minutes: number) {
   return `${minutes} min`;
 }
 
-function validSavedRows(input: unknown): input is DemoRequest[] {
-  return Array.isArray(input) && input.every((row) => row && typeof row === "object"
-    && typeof row.application?.id === "string" && typeof row.application?.storeId === "string"
-    && typeof row.application?.status === "string" && typeof row.customerName === "string");
-}
-
 export function CrediarioWorkspace() {
   const [rows, setRows] = useState(demoSeedRequests);
   const [ready, setReady] = useState(false);
@@ -73,9 +71,9 @@ export function CrediarioWorkspace() {
   const [approvedEntry, setApprovedEntry] = useState("");
   const [approvedCount, setApprovedCount] = useState("5");
   const [addonPercent, setAddonPercent] = useState((DEFAULT_PAYMENT_RATES_BPS.monthly / 100).toFixed(2));
-  const [validUntil, setValidUntil] = useState("2026-11-07");
+  const [validUntil, setValidUntil] = useState(exampleValidUntil);
   const [decisionReason, setDecisionReason] = useState("");
-  const [firstDueOn, setFirstDueOn] = useState("2026-11-10");
+  const [firstDueOn, setFirstDueOn] = useState(exampleDueOn);
   const [newSaleAmount, setNewSaleAmount] = useState("");
   const [newEntryAmount, setNewEntryAmount] = useState("0");
   const [newInstallmentCount, setNewInstallmentCount] = useState("5");
@@ -97,15 +95,7 @@ export function CrediarioWorkspace() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      try {
-        const stored = window.localStorage.getItem(demoStorageKey);
-        if (stored) {
-          const parsed: unknown = JSON.parse(stored);
-          if (validSavedRows(parsed)) setRows(parsed);
-        }
-      } catch {
-        window.localStorage.removeItem(demoStorageKey);
-      }
+      setRows(readDemoRows(window.localStorage));
       setReady(true);
     }, 0);
     return () => window.clearTimeout(timer);
@@ -132,7 +122,7 @@ export function CrediarioWorkspace() {
       setApprovedCount(String(terms?.installmentCount ?? selected.application.proposedInstallmentCount));
       const frequency = selected.application.proposedPaymentFrequency ?? "monthly";
       setAddonPercent(((terms?.addonRateBps ?? DEFAULT_PAYMENT_RATES_BPS[frequency]) / 100).toFixed(2));
-      setValidUntil(terms?.validUntil ?? "2026-11-07");
+      setValidUntil(terms?.validUntil ?? exampleValidUntil);
       setFirstDueOn(selected.firstDueOn);
       setDecisionReason("");
     }, 0);
@@ -161,6 +151,16 @@ export function CrediarioWorkspace() {
     window.requestAnimationFrame(() => {
       panel.querySelector<HTMLElement>(".demo-detail-heading")?.focus({ preventScroll: true });
       panel.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    });
+  }
+
+  function openExample(next: "operador" | "loja") {
+    changeView(next);
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById(next === "loja" ? "demo-new-request" : "solicitacoes");
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      target?.querySelector<HTMLElement>("summary, button")?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "start" });
     });
   }
 
@@ -265,12 +265,12 @@ export function CrediarioWorkspace() {
   }
 
   function resetDemo() {
-    window.localStorage.removeItem(demoStorageKey);
-    setRows(demoSeedRequests);
+    if (!window.confirm("Reiniciar o cenário? Isso apaga as alterações de demonstração neste navegador.")) return;
+    setRows(makeDemoRows());
     setSelectedId(demoSeedRequests[0].application.id);
     setActiveFilter("Todas");
     setSearch("");
-    changeView("operador");
+    setView("operador");
     showNotice("Demonstração restaurada para os dados iniciais.");
   }
 
@@ -300,8 +300,17 @@ export function CrediarioWorkspace() {
 
   return <DemoShell title={view === "operador" ? "An\u00e1lise de cr\u00e9dito" : "\u00c1rea da loja \u00b7 \u00d3tica Central"} view={view} active="home" onReset={resetDemo} description="Prévia interativa do CredMaisPay com dados fictícios guardados apenas neste navegador.">
     <div className="page-content">
+          <section className="panel mb-4 p-4" aria-labelledby="demo-examples">
+            <h1 id="demo-examples" className="text-xl font-bold">Escolha uma tarefa de exemplo</h1>
+            <p className="my-2 text-sm text-muted">Use apenas nomes, documentos e contatos fictícios. As alterações ficam neste navegador.</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="button-secondary" disabled={!ready} onClick={() => openExample("operador")}>Analisar uma proposta</button>
+              <button type="button" className="button-secondary" disabled={!ready} onClick={() => openExample("loja")}>Simular uma proposta na loja</button>
+              <Link className="button-secondary" href="/demo/carne">Ver um carnê de exemplo</Link>
+            </div>
+          </section>
           <div className="page-heading">
-            <div><p className="eyebrow">{view === "operador" ? "Painel do operador" : "Painel da loja"}</p><h1>{view === "operador" ? "Fila de análise" : "Solicitações da loja"}</h1><p>{view === "operador" ? "Revise a proposta e devolva as condições para a loja." : "Cadastre a venda enquanto o cliente está na loja e acompanhe a resposta."}</p></div>
+            <div><h2 className="text-xl font-bold">{view === "operador" ? "Fila de análise" : "Solicitações da loja"}</h2><p>{view === "operador" ? "Revise uma proposta de exemplo." : "Acompanhe uma proposta de crediário simulada."}</p></div>
             <div className="page-heading-actions">
               {view === "loja" && <a className="button-primary demo-mobile-action" href="#demo-new-request">Nova proposta</a>}
               <div className="view-switch" role="group" aria-label="Trocar perfil da demonstração">
@@ -442,7 +451,7 @@ function StoreDetail({ request, firstDueOn, setFirstDueOn, newSaleAmount, setNew
             <Field label="Entrada (R$)" name="entry" value={newEntryAmount} onChange={setNewEntryAmount} required type="number" min="0" step="0.01" />
             <Field label="Quantidade de parcelas" name="installment_count" value={newInstallmentCount} onChange={setNewInstallmentCount} required type="number" min="1" max="48" step="1" />
             <label className="form-field"><span>Frequência de pagamento</span><select name="payment_frequency" value={newPaymentFrequency} onChange={(event) => setNewPaymentFrequency(event.target.value as PaymentFrequency)} required>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]} · {(DEFAULT_PAYMENT_RATES_BPS[frequency] / 100).toFixed(2)}%</option>)}</select></label>
-            <Field label="Primeiro vencimento" name="first_due_on" required type="date" min={today} defaultValue="2026-11-10" />
+            <Field label="Primeiro vencimento" name="first_due_on" required type="date" min={today} defaultValue={exampleDueOn} />
           </div>
           <div className="approved-preview"><span>Prévia da proposta · taxa sobre o valor integral por parcela</span><strong>{proposedPreviewCents ? exactMoney.format(proposedPreviewCents / 100) : "Informe o valor"} cada</strong><small>{PAYMENT_FREQUENCY_LABELS[newPaymentFrequency]} · entrada reduz o saldo parcelado, mas não reduz a base da taxa.</small></div>
           <p className="demo-form-note">Use dados fictícios. Este modo local não envia nem armazena documentos pessoais.</p>

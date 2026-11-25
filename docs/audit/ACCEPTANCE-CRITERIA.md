@@ -1,0 +1,16 @@
+# Critérios de aceitação
+
+| Área | Cenário sintético | Evidência exigida |
+| --- | --- | --- |
+| Entrega | Candidato e rollback identificados. CI faz build reprodutível, com cada artefato ligado ao seu commit | Hash do código, imagem e execução, migrations/testes rastreados e revisão de ordem. Lint, tipos e build com saída completa |
+| Unidade e autorização | Responsável multiunidade com duas abas, funcionário limitado, caixa, operador admin/analista/financeiro e cliente | Asserções de autorização em página, action, API e banco. Select/write/export e Storage dentro do escopo correto. Convite só após obrigação de MFA |
+| Loja e operador | Nova solicitação, ficha recebida, caso aguardando documento, retomada de venda e retorno após chat | Em Início, abrir criação em uma ação e lista de pendências em até duas. Fila em uma ação pelo menu e abrir caso em mais uma. URL, busca, filtros e unidade preservados |
+| Crédito | Aceite/reenvio de documentos, revisão humana, aprovação vencida, fila com parecer e bloqueio de duplicação | Evidência da versão da decisão, da matrícula autorizada e da idempotência. Nenhuma recusa ou bloqueio por IA. Sem dados de bureau no parecer |
+| Pagamento | Link válido, expirado e serviço indisponível. Aceite no app, link e balcão. Entrada pendente, paga e incerta | Texto e ações condizem com o estado. Um aceite, origem rastreável, sem cobrança duplicada. Próxima parcela acessível em até duas ações a partir de Início |
+| Conciliação | Sandbox com emissão, baixa, evento repetido, outro recebimento, contestação e repasse | Eventos distintos, pendência humana quando aplicável, preservação de baixa e elegibilidade de repasse. Asaas único e dados sintéticos |
+| CSV e relatórios | Tela com filtro de documentos, unidade A/B, loja por nome e ordenação de valor em histórico acima do corte | CSV e lista compartilham recorte autorizado. Contagem explica sua coorte e ausência de dados não equivale a erro |
+| Acessibilidade | 360/390/768/1280/1440 px, 200% de zoom, claro, escuro e alto contraste | Teclado, Esc, Shift+Tab, leitor de tela, retorno de foco, títulos, nomes e cabeçalhos. Ações operacionais visadas a 44 px e estados com contraste aferido |
+| Rua e uploads | Queda de rede, retomada de formulário, retry, captura e arquivo acima de orçamento ou em formato não aceito | Protocolo único e sem credencial em URL de confirmação. Arquivo real validado antes de OCR/IA. Câmera avaliada em aparelho autorizado |
+| Saúde e performance | Erro independente de rotina, jobs repetidos, carteira de 10 mil registros e perfis concorrentes | Heartbeat condiz com impacto e retry preserva idempotência. Medidas de p95 e volume de consultas comparadas ao baseline. Sem compilação dev na medição |
+
+Registro mínimo por execução. SHA, ambiente, cenários, contagem de aprovação e falha, evidências sanitizadas e limites. Documentar observação em prévia e mapa estático separadamente da homologação. A revisão em 25/11 entregou prévia parcial, Node com mocks, typecheck e consulta ao scanner npm. Lint não obteve resultado verde e build ficou inconclusivo após a interrupção solicitada. Novas execuções dependem de ambiente autorizado que não sobrecarregue o computador do usuário.

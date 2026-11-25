@@ -1,0 +1,74 @@
+# Status da execução
+
+Responsável real: Claude Code (Opus 5.5), sessão única, papéis executados em sequência. Sem agentes paralelos ativos salvo indicação.
+Branch `fullfocussdev/implementacao-auditoria-20261125`, HEAD `b1bd14f`. O trabalho está **fora do Git** (≈491 modificados, 208 novos, 2 removidos): não há artefato reproduzível por SHA.
+Backup do estado inicial: ref local `refs/backup/entrega-20261125-inicio` (`84173fb`), criada com índice temporário; working tree e índice intactos. Restaurar arquivo: `git checkout refs/backup/entrega-20261125-inicio -- <arquivo>`.
+Ambiente: Windows, Node 24.22.0, pnpm 12.14.0. Prévia `next dev` já ativa em `127.0.0.1:3100` (processo preexistente, reutilizado; sem `.env.local`, dados fictícios). Sem Postgres/Docker local.
+
+## Fases
+- [x] 01 Baseline e arquitetura (2026-11-25)
+- [ ] 02 Design system e UX
+- [ ] 03 Operador
+- [ ] 04 Loja
+- [ ] 05 Cliente e rua
+- [ ] 06 Backend e segurança
+- [ ] 07 QA, desempenho e acessibilidade
+- [ ] 08 Integrações em homologação
+- [ ] 09 Revisão final
+
+## 01 Baseline
+Inventário: 215 páginas (operador 97, loja 59, cliente 21, rua 7), 42 rotas `/api`, 36 outras rotas, 76 arquivos de actions (339 funções exportadas), 252 migrations (55 fora do Git, ordem por nome sem colisão), 64 testes SQL, 159 arquivos de teste Node, 40 roteiros e2e.
+Baseline antes de editar: `pnpm.cmd lint` 0 (75 s) · `pnpm.cmd typecheck` 0 (14 s) · `pnpm.cmd test` 988/988 (28 s).
+Fonte Manrope local (`src/app/fonts/manrope-latin.woff2` + `OFL.txt`) via `next/font/local`: sem download no build.
+
+Auditorias confrontadas (docs/audit/SECURITY-AUDIT.md):
+- P1 MFA em convite: corrigido antes desta sessão (`field.ts` checa MFA antes do cliente admin).
+- P1 CSV além do filtro: corrigido antes (REDESIGN-ROADMAP, implementação 25/11).
+- P1 credencial na URL de confirmação da rua: corrigido antes (recibo em cookie ligado ao usuário, `rua/nova/page.tsx`).
+- P1 orçamento OCR/IA por metadado declarado: **estava aberto, corrigido nesta sessão** (abaixo).
+- P1 escrita divergente de cliente (INSERT OR vs UPDATE AND): depende de decisão de produto; não alterado.
+
+Correções desta fase:
+- `storedBytesProblem()` em `src/lib/attachment-file.mjs`: confere tamanho real e tipo por magic bytes do objeto baixado. Aplicado em `api/cron/analise-ia/route.ts` (orçamento acumulado usa bytes reais), `lib/ai/statement-extraction.ts` e `lib/ai/document-precheck.ts`. Arquivo divergente não vai a OCR/IA e impede aprovação automática. Testes: `ai-review-cron`, `statement-ocr`, `service-uploads`.
+- Texto corrompido (mojibake) em `document-precheck.ts` e logs de `bank/pix-automatic.ts`.
+- `tests/e2e/preview-smoke.mjs` reescrito: separa documento principal de iframe (por `frameId`), detecta redirecionamento inesperado e timeout, lista rotas puladas com motivo, cliente sem demo conta como pulado (não aprovado), largura por argumento, Edge padrão no Windows. Veredito puro em `tests/e2e/smoke-classify.mjs` com teste `tests/preview-smoke-classify.test.mjs`.
+
+Build de produção: `pnpm.cmd build` 0 (158 s, sem avisos).
+
+### SQL/RLS em Postgres descartável (resolve o bloqueio anterior)
+- Sem Docker: binários nativos PG 17.12 (`@embedded-postgres/windows-x64`) + `pg` instalados **fora do repo**, no scratchpad da sessão. Novo `scripts/run-sql-tests-local.mjs` cria cluster temporário em loopback (porta 54329), carrega `tests/db/_supabase-shim/bootstrap.sql` (auth/storage/papéis/publicação com os nomes e tipos usados), aplica as migrations em transação única cada e roda cada teste com fixtures `-- requires:` em transação revertida. Cluster apagado ao fim.
+- Resultado: 252/252 migrations aplicadas; 63/64 testes na 1ª execução. Falha real: `public-payment-link-proof-pause.sql` gravava boleto **durante** a reserva de comprovante e o gatilho `guard_new_customer_charge_during_proof` (migration 225) barrava, corretamente. Fixture reordenado (instruções antes da pausa; asserções mantidas). Agora 64/64.
+- Limite: o shim imita Auth/Storage; o job de CI com `supabase start` continua sendo a referência.
+- Comando: `PG_BIN=<...>/native/bin PG_MODULES=<...>/node_modules node scripts/run-sql-tests-local.mjs [filtro]`.
+
+### Smoke de navegador (build de produção em `127.0.0.1:3101`, `ENABLE_PRODUCTION_DEMO_PREVIEW=true` só nesse processo)
+- 6 larguras (320/360/390/768/1280/1440), 159 rotas estáticas cada: 157 aprovadas em 390+; 2 puladas com motivo (`/loja/tv`, `/operador/demonstracao`).
+- Achados e destino: redirecionamentos de aliases legados (`/loja/recebiveis`, `/operador/feriados`, `/cliente/indique` na demo) = contrato, registrados com destino exato; 404 do `<object>` de documento em `/operador/analise` = corrigido (abaixo); overflow 2 px em `/cliente/financas` a 320 px não reproduziu (doc=0 na sonda; medido antes da carga) → espera por `Page.loadEventFired`.
+- Cliente sem a flag responde 404 (proteção de produção preservada); com o cookie de painel em produção `/cliente` também fica fechado (correto). O runner manda só `cmp_cliente_demo` na área do cliente.
+
+## 02/03 Design e operador (em andamento)
+Correções com regressão:
+- **Fila do operador esmagada** (`/operador` a 1280–1440 px: lista numa coluna de 300 px, nome quebrando letra a letra). Causa: alteração local pôs a fila antes do painel lateral, mas o grid `.qb-hero` seguia `300px | 1fr`. Agora `minmax(0, 1fr) 300px` (`operador/fila/queue-board.css`). Teste em `ux-audit-regressions`.
+- **Barra lateral com rolagem horizontal** (operador; loja escondia com `overflow-x: hidden`). Causa: grupo `grid gap-px` com trilha implícita `auto` cresce até o rótulo `nowrap`. `globals.css`: `.sidebar-nav > .grid { grid-template-columns: minmax(0, 1fr) }`; reticência já prevista volta a funcionar. Teste em `ux-audit-regressions`.
+- **Documento na prévia**: `src/lib/preview/document-src.mjs` → na prévia, `<object>`/`<img>`/links usam `public/previa/documentos/ficticio.{pdf,svg}` (prefixo já permitido); fora da prévia continua `/api/documentos/{id}` (auditado). API privada continua bloqueada. `credit-viewer.tsx`, `document-preview.tsx`, `operador/analise`, `operador/solicitacoes/[id]`. Teste `preview-document-src.test.mjs`.
+- Busca das listas truncava o placeholder: `mono.css` `flex: 1 1 320px; max-width: 440px`.
+- Prévia 3100 (processo preexistente) não recompila mudanças: validar sempre no build de produção 3101.
+
+## 06 Backend (antecipado)
+- IR-18 corrigido: `api/cron/notificacoes` agora nomeia cada RPC de rotina que falhar (`failed_routines`: expiração, LGPD, anúncios, aprovações, tarefas, restrições, pré-aprovações, promessas) no heartbeat (`<nome>_failed`), soma em `failed` e responde 503. `lib/health.ts` aceita `failedRoutines`. `deploy/cron.sh` só registra não-2xx em log (sem retry), então sem efeito colateral. Teste em `cron-observability`.
+- IR-17 já tratado antes (aceite retorna `entry_charge`). IR-15 (INSERT OR vs UPDATE AND de cliente) aguarda decisão de produto: não alterado.
+
+## Bug reportado pelo usuário: ótica afiliada (filial) não consegue entrar (2026-11-25)
+Investigação em produção **somente leitura** (autorizada pelo usuário): logs do `crediario_supabase-auth-1`, variáveis de URL/template do GoTrue e um SELECT em transação `read only`, sem imprimir e-mails nem segredos.
+- Configuração correta: `GOTRUE_SITE_URL`, `GOTRUE_URI_ALLOW_LIST` com os dois hosts, templates de convite/recuperação servidos com 200.
+- Três filiais aprovadas em 24/11 (`store_admin` ativo, `parent_store_id` preenchido). Duas aceitaram o convite hoje e **gravaram a senha** (`/verify` 200 e `PUT /user` 200, `encrypted_password` presente). Depois, só falhas `invalid_credentials` em `crediario`. O dono da matriz estava logado no mesmo navegador e entrou com sucesso às 14:42. A terceira filial ainda não aceitou o convite.
+- Causa no app: a tela "Defina sua senha" não mostrava o e-mail ativado nem tinha campo `username`. Assim o gerenciador de senhas guardava a senha nova sem o e-mail certo, e quem também usa a matriz no mesmo navegador recebia o par errado no login. A mensagem genérica "Confira o e-mail e a senha" fazia parecer que o e-mail estava errado. No convite direcionado, nem o e-mail nem a ficha diziam que o "e-mail do responsável" tem de ser o endereço convidado.
+- Correções: `SetPasswordForm({ email })` mostra o e-mail (somente leitura, `autoComplete="username"`) e, depois de salvar, abre o painel com navegação completa (`window.location.assign("/inicio")`, que leva a `/loja`, `/unidades`, `/operador` ou `/rua`). O login normaliza o e-mail (`trim`/minúsculas) e explica que cada loja/filial tem o próprio login. O template `invite.html` informa o login (`{{ .Email }}`) e que o painel abre direto. O e-mail e a mensagem de erro do convite direcionado orientam usar o e-mail convidado. Teste `tests/invite-first-access.test.mjs`.
+- Validação: typecheck ✓, `pnpm test` 1004/1004 ✓, lint ✓.
+- **Publicado em 2026-11-25 a pedido do usuário**, sem migration e sem GitHub Actions (bloqueado por cobrança; o usuário proibiu o uso dali em diante). Produção rodava `6387f73` (ramo `ao/boletos-aceite-fixes/release-6387f73`, com a Central de Suporte), divergente deste worktree em 473 arquivos e na migration 264. Por isso a correção foi aplicada sobre o `6387f73` no worktree `../convite-fix-6387f73`, ramo `fix/convite-primeiro-acesso`, commit `35b74bf` (lint, tipos e 906/906 testes). O ramo `release/convite-94ad0bd` no GitHub tem a mesma árvore com os workflows do `main`.
+- Imagem `crediario-boletos:release-35b74bf` (`sha256:e843b5a7…`), criada só por cópia sobre `release-6387f73`. A 1ª tentativa deu 500 na prévia isolada (link do `pino` materializado) e foi corrigida antes de tocar a produção. Verificação isolada: saída 0, 22 checagens HTTP 200. Ativada com `activate.sh`. Rollback: `crediario-boletos:rollback-pre-35b74bf` (= `6387f73`). Saúde: `healthy`, `/entrar` 200 nos dois hosts, template de convite com `{{ .Email }}`, sem erros no log. Artefatos em `/opt/crediario-boletos/releases/35b74bf/`.
+- Ações em produção pedidas pelo usuário: convite reenviado à 3ª filial (`eab5e141`) e link de recuperação para `oticaperus1@gmail.com` (`ba9b8a89`).
+- **Pendente:** este worktree (auditoria) continua sem a Central de Suporte do `6387f73` e com a migration 264 em conflito. Integrar antes de qualquer publicação dele. O template de convite é lido pelo GoTrue no site publicado e só muda após o deploy. As duas filiais com senha gravada podem entrar já com o e-mail convidado, ou usar "Esqueci minha senha".
+
+## Próximo passo
+Rebuild → recapturar `/operador`, `/loja/solicitacoes`, celular 390 e escuro → seguir revisão visual por família (02) e jornadas por papel (03–05).

@@ -42,10 +42,10 @@ export default async function OperatorSupportPage({ searchParams }: { searchPara
     <article className="ob-card sp-k4"><span className="ob-label">Resolvidas no mês</span><div className="ob-kpi"><div><span className="ob-big">{shown(closedMonth, closedError)}</span><small>chamados encerrados</small></div></div></article>
   </>;
   const insights = <>
-    <article className="ob-card sp-stores"><div className="ob-head"><div><h2>Lojas que mais pedem ajuda</h2><p>Chamados abertos pelas lojas</p></div><span className="ob-chip">30 dias</span></div>
+    <details className="ob-card sp-stores"><summary className="disclosure-button">Lojas que mais pedem ajuda · 30 dias</summary><p className="ob-quiet">Chamados abertos pelas lojas</p>
       {askError ? <div className="ob-ghost">Não foi possível carregar este bloco.</div> : top.length === 0 ? <div className="ob-ghost">Nenhuma loja abriu chamado nos últimos 30 dias. As que mais pedirem ajuda aparecem aqui.</div>
         : <ul className="ob-bars">{top.map(([id, total]) => <li key={id}><Link href={`/operador/suporte?filtro=todos&loja=${id}`}><span>{storeName.get(id) ?? "Loja"}</span><span className="ob-track"><i style={{ width: `${Math.round(total / topMax * 100)}%` }} /></span><b>{total}</b></Link></li>)}</ul>}
-      <p className="ob-quiet">Muitos pedidos da mesma loja indicam treinamento ou cadastro a revisar.</p></article>
+      <p className="ob-quiet">Muitos pedidos da mesma loja indicam treinamento ou cadastro a revisar.</p></details>
     <article className="ob-card sp-help"><div className="ob-head"><h2>Atalhos</h2></div>
       <ul className="ob-list">
         <li><Link href="/operador/saude-lojas"><span className="ob-ico"><HeartPulse size={14} aria-hidden="true" /></span><span className="ob-txt"><strong>Saúde das lojas</strong><small>Veja quem precisa de acompanhamento</small></span></Link></li>
@@ -55,10 +55,10 @@ export default async function OperatorSupportPage({ searchParams }: { searchPara
     <article className="ob-card sp-topics"><div className="ob-head"><div><h2>Assuntos frequentes</h2><p>Chamados por assunto</p></div><span className="ob-chip">30 dias</span></div>
       {topicError ? <div className="ob-ghost">Não foi possível carregar este bloco.</div> : topTopics.length === 0 ? <div className="ob-ghost">Nenhum chamado nos últimos 30 dias. Os assuntos mais comuns aparecem aqui.</div>
         : <ul className="ob-bars">{topTopics.map(([key, total]) => <li key={key}><Link href={`/operador/suporte?filtro=todos&categoria=${key}`}><span>{TICKET_CATEGORIES[key] ?? key}</span><span className="ob-track"><i style={{ width: `${Math.round(total / topicMax * 100)}%` }} /></span><b>{total}</b></Link></li>)}</ul>}</article>
-    <article className="ob-card sp-mat"><div className="ob-head"><h2>Material para enviar</h2><Link className="ob-arrow" href="/operador/materiais" aria-label="Abrir materiais"><ArrowUpRight size={16} aria-hidden="true" /></Link></div>
+    <details className="ob-card sp-mat"><summary className="disclosure-button">Material para enviar</summary><div className="ob-head"><Link className="ob-arrow" href="/operador/materiais" aria-label="Abrir materiais"><ArrowUpRight size={16} aria-hidden="true" /></Link></div>
       {materialError ? <div className="ob-ghost">Não foi possível carregar este bloco.</div> : (materials ?? []).length === 0 ? <div className="ob-ghost">Nenhum material ativo. Cadastre em Materiais.</div>
         : <ul className="ob-list">{(materials ?? []).map((item) => <li key={item.id}><Link href="/operador/materiais"><span className="ob-ico"><ImageIcon size={14} aria-hidden="true" /></span><span className="ob-txt"><strong>{item.title}</strong><small>{item.kind}</small></span></Link></li>)}</ul>}
-      <p className="ob-quiet">A loja vê estes materiais em Materiais, no menu da loja (<code>/loja/materiais</code>).</p></article>
+      <p className="ob-quiet">A loja vê estes materiais em Materiais, no menu da loja (<code>/loja/materiais</code>).</p></details>
   </>;
   return <SupportInbox client={client} area="operator" userId={user.id} filter={params.filtro} error={params.erro} applicationId={applicationId} stores={stores ?? []} search={params.q} page={params.pagina} storeId={params.loja} category={params.categoria} kpis={kpis} insights={insights} />;
 }

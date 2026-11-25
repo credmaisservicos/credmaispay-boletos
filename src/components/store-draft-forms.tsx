@@ -57,7 +57,7 @@ export function StoreAftersaleForm({ choices, selectedId, requestKey, today, ret
 
 export function StoreBoardForm({ post, canPin, preview, returnQuery }: { post?: { id: string; body: string }; canPin: boolean; preview: boolean; returnQuery: string }) {
   const [state, action, pending] = useDraftAction(post ? updateBoardPost : postBoard);
-  return <form action={action} className={post ? "complete-editor" : "detail-card complete-card complete-editor"} id={post ? undefined : "novo-recado"} key={JSON.stringify(state.values ?? {})}>
+  return <form action={action} className={post ? "complete-editor" : "detail-card complete-card complete-editor"} key={JSON.stringify(state.values ?? {})}>
     {post ? <input type="hidden" name="id" value={post.id} /> : <h2>Novo recado</h2>}<input type="hidden" name="return_query" value={returnQuery} /><ErrorMessage state={state} />
     <label className="store-filter-field">{post ? "Mensagem" : "Mensagem para a equipe"}<textarea name="body" rows={4} required maxLength={1000} defaultValue={state.values?.body ?? post?.body ?? ""} disabled={preview} placeholder="Escreva um recado para a equipe…" /></label>
     {!post && <p className="form-microcopy">Até 1.000 caracteres. Não inclua documentos ou dados sigilosos de clientes.</p>}

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
+import { z } from "zod";
+import { ErrorNote } from "@/components/ui";
 import { CarnetDocument, type CarnetBeneficiary, type CarnetCustomer, type CarnetInstallment, type CarnetSale, type CarnetStoreProfile } from "@/components/billing/carnet-document";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
@@ -13,13 +15,21 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
   // Store users: same block rule as the store area (overdue setup redirects to the fee page).
   const { client, membership } = roleContext.membership.role === "operator" ? roleContext : await requireStore();
   const { saleId } = await params;
+  if (!z.uuid().safeParse(saleId).success) notFound();
+  const area = membership.role === "operator" ? "operator" : "store";
+  const unavailable = <main className="portal-page"><section className="portal-card">
+    <h1>Prévia do carnê indisponível</h1>
+    <ErrorNote retry>Não foi possível consultar todos os dados para imprimir. Tente novamente antes de imprimir.</ErrorNote>
+    <Link className="button-secondary" href={area === "operator" ? "/operador/cobrancas" : "/loja/solicitacoes"}>Voltar ao painel</Link>
+  </section></main>;
 
   let saleQuery = client.from("sales")
     .select("id, store_id, application_id, sale_amount_cents, entry_cents, installment_count, payment_frequency, addon_rate_bps, total_installments_cents, entry_status, entry_paid_at")
     .eq("id", saleId);
   if (membership.store_id) saleQuery = saleQuery.eq("store_id", membership.store_id);
   const { data: sale, error: saleError } = await saleQuery.maybeSingle();
-  if (saleError || !sale) notFound();
+  if (saleError) return unavailable;
+  if (!sale) notFound();
 
   const [{ data: application, error: applicationError }, { data: installments, error: installmentsError }, { data: store, error: storeError }, { data: contact }] = await Promise.all([
     client.from("applications").select("customer_id, protocol, sale_description")
@@ -29,19 +39,19 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
     client.from("stores").select("name, legal_name, cnpj, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state ").eq("id", sale.store_id).maybeSingle(),
     client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, beneficiary_address, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
   ]);
-  const { data: agreementRows } = await client.from("agreements").select("id, total_cents").eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1);
-  const { data: agreementItems } = agreementRows?.[0]
+  const { data: agreementRows, error: agreementError } = await client.from("agreements").select("id, total_cents").eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1);
+  const { data: agreementItems, error: agreementItemsError } = agreementRows?.[0]
     ? await client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, status, boleto_url, digitable_line").eq("agreement_id", agreementRows[0].id).order("number")
-    : { data: [] };
+    : { data: [], error: null };
   const agreement = agreementRows?.[0] ? { total_cents: Number(agreementRows[0].total_cents), installments: (agreementItems ?? []).map((item) => ({ ...item, amount_cents: Number(item.amount_cents) })) } : null;
   const beneficiary: CarnetBeneficiary | null = contact ? { legal_name: contact.beneficiary_legal_name, cnpj: contact.beneficiary_cnpj, phone: contact.support_phone, email: contact.support_email, address: contact.beneficiary_address } : null;
-  if (applicationError || installmentsError || storeError || !application || !store || !installments?.length) notFound();
+  if (applicationError || installmentsError || storeError || agreementError || agreementItemsError) return unavailable;
+  if (!application || !store || !installments?.length) notFound();
 
   const { data: customer, error: customerError } = await client.from("customers")
     .select("full_name, cpf").eq("id", application.customer_id).eq("store_id", sale.store_id).maybeSingle();
-  if (customerError || !customer) notFound();
-
-  const area = membership.role === "operator" ? "operator" : "store";
+  if (customerError) return unavailable;
+  if (!customer) notFound();
   // QR code of each issued boleto (SVG rendered on the server, printed on the payment slips).
   const qrSvgs: Record<string, string> = {};
   for (const item of installments ?? []) {

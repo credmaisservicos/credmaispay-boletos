@@ -4,6 +4,7 @@ import { logger } from "@/lib/logger";
 import { validAuthHookSignature } from "@/lib/security/auth-hook";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { BodyTooLargeError, readBoundedText } from "@/lib/http/bounded-body";
 
 const fail = (status: number, message: string) => NextResponse.json({ error: { http_code: status, message } }, { status });
 
@@ -13,8 +14,10 @@ const fail = (status: number, message: string) => NextResponse.json({ error: { h
  * nothing is sent, so the hook cannot be used to message arbitrary numbers.
  */
 export async function POST(request: Request) {
-  const body = await request.text();
-  if (body.length > 20_000 || !validAuthHookSignature(process.env.AUTH_SMS_HOOK_SECRET, request.headers, body)) return fail(401, "invalid signature");
+  let body: string;
+  try { body = await readBoundedText(request, 20_000); }
+  catch (error) { return fail(error instanceof BodyTooLargeError ? 413 : 400, "invalid body"); }
+  if (!validAuthHookSignature(process.env.AUTH_SMS_HOOK_SECRET, request.headers, body)) return fail(401, "invalid signature");
   let payload: { user?: { id?: string; email?: string }; sms?: { otp?: string } };
   try { payload = JSON.parse(body); } catch { return fail(400, "invalid body"); }
   const userId = payload.user?.id, otp = payload.sms?.otp;

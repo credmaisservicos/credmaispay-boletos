@@ -29,7 +29,7 @@ type SenderRow = { instance_name: string; priority: number; created_at: string }
 export default async function OperatorWhatsAppPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; teste?: string; adicionado?: string; desconectado?: string; principal?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
-  const [{ data: phones }, { data: settings }, { data: alerts }, senderResult] = await Promise.all([
+  const [{ data: phones }, { data: settings }, { data: alerts, error: alertsError }, senderResult] = await Promise.all([
     client.rpc("operator_alert_phones"),
     client.from("platform_settings").select("overdue_reminder_days").eq("singleton", true).maybeSingle(),
     client.from("operator_whatsapp_alerts").select("id, status, created_at, sent_at, last_error_code").order("created_at", { ascending: false }).limit(10),
@@ -46,6 +46,8 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
       return { instance, priority: savedSenders.find((sender) => sender.instance_name === instance)?.priority ?? index + 1, state, qr };
     } catch { return { instance, priority: index + 1, state: "unreachable", qr: null }; }
   }));
+  const checkedAt = new Date().toISOString();
+  const senderUnavailable = Boolean(senderResult.error) || senders.some((sender) => sender.state === "unreachable");
   const phoneList = String(phones ?? "").split(",").filter(Boolean);
   const list = alerts ?? [];
   const sent = list.filter((alert) => alert.status === "sent").length;
@@ -68,17 +70,14 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
     <div className="ob-grid wa-grid">
       <section className="ob-card ob-dark wa-status" aria-label="Situação do WhatsApp">
         <div className="ob-head"><h2>Conexão</h2><Smartphone size={18} aria-hidden="true" /></div>
-        <p className="wa-state">{connected ? <span className="om-live" aria-hidden="true" /> : <span className="wa-off" aria-hidden="true" />}<strong>{connected ? `${connected} conectado(s)` : senders.length ? "Nenhum remetente conectado" : "Não configurado"}</strong></p>
+        <p className="wa-state">{connected ? <span className="om-live" aria-hidden="true" /> : <span className="wa-off" aria-hidden="true" />}<strong>{connected ? `${connected} conectado(s)` : senderUnavailable ? "Estado indisponível" : senders.length ? "Nenhum remetente conectado" : "Não configurado"}</strong></p>
+        <p className="ob-quiet">Consulta ao provedor em <time dateTime={checkedAt}>{formatDateTime(checkedAt)}</time>.</p>
         <p className="ob-quiet">A contingência entra quando a principal não está conectada ou o provedor rejeita claramente o envio. Timeout não dispara uma segunda mensagem.</p>
         <dl className="wa-facts">
           <div><dt>Telefones de aviso</dt><dd className="ob-big"><CountUp value={phoneList.length} /></dd></div>
           <div><dt>Remetentes de envio</dt><dd className="ob-big"><CountUp value={senders.length} /></dd></div>
           <div><dt>Lembretes a clientes</dt><dd>No vencimento e com {((settings?.overdue_reminder_days ?? [3, 7]) as number[]).join(", ")} dia(s) de atraso</dd></div>
         </dl>
-      </section>
-      <section className="ob-card wa-last" aria-label="Últimos 10 avisos">
-        <div className="ob-head"><h2>Últimos 10 avisos</h2></div>
-        <div className="ob-kpi"><div><strong className="ob-big"><CountUp value={sent} /></strong><small>enviados</small></div><div><strong className="ob-big wa-bad"><CountUp value={failed} /></strong><small>falharam</small></div><div><strong className="ob-big"><CountUp value={list.length - sent - failed} /></strong><small>na fila</small></div></div>
       </section>
       <section className="ob-card wa-qr">
         <div className="ob-head"><div><h2>Remetentes WhatsApp</h2><p>O principal é tentado primeiro; a contingência fica em espera.</p></div></div>
@@ -90,6 +89,7 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
             <img src={sender.qr} alt={`QR code para conectar o WhatsApp ${sender.priority === 1 ? "principal" : "de contingência"}`} width={220} height={220} />
             <p className="form-microcopy">No celular do número, abra WhatsApp → Aparelhos conectados → Conectar aparelho e leia o QR. O código expira e é renovado automaticamente.</p>
           </div> : null}
+          <p className="form-microcopy">{sender.priority === 1 ? "Ao desconectar o principal, os próximos envios dependem de uma contingência conectada." : "Ao tornar este número principal, ele passa a ser a primeira opção de envio."} Uma nova conexão requer a leitura do QR code.</p>
           <div className="inline-actions">
             {sender.priority === 2 && <form action={makeWhatsAppSenderPrimary}><input type="hidden" name="instance" value={sender.instance} /><PendingSubmit className="button-secondary" pendingLabel="Atualizando…">Tornar principal</PendingSubmit></form>}
             {(sender.state === "open" || sender.state === "connecting") && <form action={disconnectWhatsAppSender}><input type="hidden" name="instance" value={sender.instance} /><PendingSubmit className="button-secondary" pendingLabel="Desconectando…">Desconectar</PendingSubmit></form>}
@@ -108,12 +108,13 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
       </section>
       <section className="ob-card wa-history">
         <div className="ob-head"><div><h2>Avisos de solicitação</h2><p>Saem em até 1 minuto depois que a loja envia a solicitação.</p></div></div>
-        {list.length === 0 ? <p className="ob-ghost">Nenhum aviso ainda. Quando uma loja enviar uma solicitação, o aviso aparece aqui.</p>
+        {alertsError ? <p role="alert">O histórico de avisos está indisponível.</p> : <p className="ob-quiet">Últimos 10 avisos · {sent} enviados · {failed} falharam · {list.length - sent - failed} na fila</p>}
+        {!alertsError && (list.length === 0 ? <p className="ob-ghost">Nenhum aviso ainda. Quando uma loja enviar uma solicitação, o aviso aparece aqui.</p>
           : <ol className="timeline">{list.map((alert) => <li key={alert.id}>
             <strong>{ALERT_LABEL[alert.status] ?? "Na fila"}</strong>
             {alert.last_error_code && <span>Código do erro: {alert.last_error_code}</span>}
             <small>{formatDateTime(alert.sent_at ?? alert.created_at)}</small>
-          </li>)}</ol>}
+          </li>)}</ol>)}
       </section>
     </div>
   </div>;

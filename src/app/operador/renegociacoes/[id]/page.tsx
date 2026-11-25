@@ -1,3 +1,4 @@
+import { PublicMessagePreview } from "@/components/operator/public-message-preview";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/lib/operator/context";
@@ -68,8 +69,9 @@ export default async function CaseRenegotiationPage({ params, searchParams }: { 
             <input type="hidden" name="id" value={item.request_id} /><input type="hidden" name="expected_total" value={item.current_balance_cents} />
             <div className="form-field"><label htmlFor="case-outcome">Resultado da análise</label><select id="case-outcome" name="outcome" required defaultValue={changed ? "revise" : ""}><option value="" disabled>Selecione</option><option value="proceed" disabled={Boolean(changed) || Number(item.current_balance_cents) < 1}>Prosseguir para formalização</option><option value="revise">Revisar proposta</option><option value="declined">Proposta não aceita</option></select></div>
             <div className="form-field"><label htmlFor="case-reason">Motivo interno da decisão</label><textarea id="case-reason" name="reason" required minLength={3} maxLength={1000} rows={3} /><p className="form-microcopy">Visível somente aos operadores autorizados.</p></div>
-            <div className="form-field"><label htmlFor="case-public">Mensagem ao cliente</label><textarea id="case-public" name="public_message" required minLength={3} maxLength={500} rows={3} /><p className="form-microcopy">Este texto aparece no app junto do resultado. Não inclua anotações internas.</p></div>
+            <PublicMessagePreview id="case-public" required />
             <p className="form-microcopy">A proposta é analisada por uma pessoa. Registrar não cria acordo, não muda parcelas e não representa aceite do cliente.</p>
+            <p className="form-microcopy">Proposta {gap === 0 ? "igual ao saldo consultado" : `${formatCents(Math.abs(gap))} ${gap < 0 ? "abaixo" : "acima"} do saldo consultado`}.</p>
             <label className="cancel-confirm"><input type="checkbox" required /> Conferi o saldo atual ({formatCents(item.current_balance_cents)}) e a proposta ({formatCents(proposedTotal)}).</label>
             <div><PendingSubmit className="button-primary" pendingLabel="Registrando…">Registrar decisão humana</PendingSubmit></div>
           </form></section> : <p className="info-banner">A decisão financeira é reservada ao financeiro e ao administrador.</p>}

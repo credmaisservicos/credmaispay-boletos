@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { historyReturnHref, paymentListHref, paymentDetailHref, purchaseListQuery, supportHref } from "../src/app/cliente/(app)/navigation.mjs";
+import { loadTs } from "./_ts-module.mjs";
+import { z } from "zod";
+import { boundedInteger } from "../src/lib/customer-field-modules.mjs";
+
+test("purchase navigation retains only the recognized filter and bounded search", () => {
+  const query = purchaseListQuery({ q: "  Óculos & sol  ", status: "quitadas", next: "https://other.test" });
+  assert.equal(query.toString(), "status=quitadas&q=%C3%93culos+%26+sol");
+  assert.equal(purchaseListQuery({ status: ["quitadas"], q: "a".repeat(130) }).get("q").length, 120);
+  assert.equal(purchaseListQuery({ status: "other", q: ["a"] }).toString(), "");
+});
+
+test("the support API returns the protocol for the request created by the authenticated session", async () => {
+  const { POST } = loadTs("src/app/api/cliente/pedido/route.ts", {
+    "@/lib/customer/session": {
+      customerToken: async () => "customer-session-qa",
+      customerRpc: async () => "123e4567-e89b-12d3-a456-426614174000",
+    },
+    "@/lib/http/bounded-body": { readBoundedFormData: (request) => request.formData() },
+  });
+  const body = new FormData();
+  body.set("kind", "duvida");
+  body.set("message", "Quero acompanhar este pedido.");
+  const response = await POST(new Request("https://example.test/api/cliente/pedido", { method: "POST", body, headers: { accept: "application/json" } }));
+  const { location } = await response.json();
+  const next = new URL(location, "https://example.test");
+  assert.equal(next.pathname, "/cliente/atendimento");
+  assert.equal(next.searchParams.get("pedido"), "123e4567-e89b-12d3-a456-426614174000");
+  assert.equal(next.hash, "#confirmacao");
+  assert.ok(!next.searchParams.has("message"));
+});
+
+test("renegotiation shows the protocol returned by the server without resubmitting the quote", async () => {
+  const id = "123e4567-e89b-12d3-a456-426614174000";
+  let calls = 0;
+  const { sendRenegotiation } = loadTs("src/app/actions/customer-field-modules.ts", {
+    "next/cache": { revalidatePath() {} },
+    "next/navigation": { redirect: (path) => { throw new Error(path); } },
+    zod: { z },
+    "@/lib/customer/session": {
+      customerToken: async () => "customer-session-qa",
+      customerRpc: async () => { calls++; return { request_id: id }; },
+    },
+    "@/lib/ui/money": { parseMoneyCents: () => 100 },
+    "@/lib/customer-field-modules.mjs": { boundedInteger },
+  });
+  const body = new FormData();
+  Object.entries({ sale_id: id, entry: "1,00", count: "2", total: "400", confirm: "yes" }).forEach(([name, value]) => body.set(name, value));
+  await assert.rejects(sendRenegotiation(body), { message: `/cliente/atendimento?enviado=1&pedido=${id}#confirmacao` });
+  assert.equal(calls, 1);
+});
+
+test("support links keep the selected purchase and payment without accepting URL fragments from their labels", () => {
+  assert.equal(supportHref("comprovante", "sale-1", "Entrada do acordo #1"), "/cliente/atendimento?assunto=comprovante&compra=sale-1&item=Entrada+do+acordo+%231#novo");
+  assert.equal(supportHref("comprovante"), "/cliente/atendimento?assunto=comprovante#novo");
+});
+
+test("history return uses the current filter, page and read state without accepting another destination", () => {
+  assert.equal(historyReturnHref("pagina=4&tipo=renegociacao&novidades=1"), "/cliente/historico?pagina=4&tipo=renegociacao&novidades=1");
+  assert.equal(historyReturnHref("pagina=4&tipo=invalid&voltar=https%3A%2F%2Fexample.test"), "/cliente/historico?pagina=4");
+  assert.equal(historyReturnHref("https://other.test"), "/cliente/historico");
+  assert.equal(historyReturnHref(undefined), null);
+});
+
+test("payment details preserve purchase and period when returning to the list", () => {
+  const filters = { status: "atraso", period: "2026-11", purchase: "sale-1" };
+  assert.equal(paymentListHref(filters), "/cliente/pagamentos?status=atraso&periodo=2026-11&compra=sale-1#lista");
+  const view = new URL(paymentDetailHref(filters, "sale-1-Entrada #1"), "https://example.test");
+  assert.equal(view.searchParams.get("compra"), "sale-1");
+  assert.equal(view.searchParams.get("periodo"), "2026-11");
+  assert.equal(view.searchParams.get("item"), "sale-1-Entrada #1");
+  assert.equal(view.hash, "#detalhe");
+});
+
+test("payment review honors both the server state and older open proof requests", () => {
+  const { proofPendingSales } = loadTs("src/lib/customer/session.ts", { react: { cache: (fn) => fn } });
+  const purchases = [
+    { sale_id: "a", payment_review_pending: true },
+    { sale_id: "b", payment_review_pending: false },
+    { sale_id: "c" },
+    { sale_id: "d", protocol: "stored-before-sale-id" },
+  ];
+  const requests = [
+    { sale_id: "b", kind: "comprovante", status: "open" },
+    { protocol: "stored-before-sale-id", kind: "comprovante", status: "open" },
+    { sale_id: "c", kind: "comprovante", status: "closed" },
+  ];
+  assert.deepEqual([...proofPendingSales({ purchases, requests })].sort(), ["a", "b", "d"]);
+});

@@ -1,6 +1,8 @@
 "use server";
 import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { fieldReceiptCookie } from "@/lib/security/field-receipt.mjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/access";
@@ -29,7 +31,7 @@ export async function sendRenegotiation(form: FormData) {
  const result=await customerRpc<{request_id?:string;error?:string}>("customer_renegotiation",{p_token:token,p_sale_id:sale,p_entry:entry,p_count:count,p_capacity:0,p_submit:true,p_expected_total:expected});
  if (!result?.request_id || !uuid(result.request_id)) redirect(`/cliente/negociar?erro=${result?.error==="changed"?"changed":"envio"}`);
  revalidatePath("/cliente/atendimento");
- redirect(`/cliente/atendimento?enviado=1#pedidos`);
+ redirect(`/cliente/atendimento?enviado=1&pedido=${encodeURIComponent(result.request_id)}#confirmacao`);
 }
 export async function saveOpportunity(_previous: FieldFormState, form: FormData): Promise<FieldFormState> {
  const {client,user}=await requireRole(["field_agent"]);
@@ -67,13 +69,14 @@ export async function saveFieldGoal(_previous: FieldFormState, form: FormData): 
  revalidatePath("/rua/metas");redirect(`/rua/metas?mes=${month}&salvo=1`);
 }
 export async function submitOpportunityForm(form: FormData) {
- const {client}=await requireRole(["field_agent"]);
+ const { client, user } = await requireRole(["field_agent"]);
  const id=text(form,"id"),cpf=text(form,"cpf").replace(/\D/g,""),consent=text(form,"consent")==="yes";
  if(!uuid(id)) redirect("/rua/oportunidades?erro=dados");
  if(!/^\d{11}$/.test(cpf)||!consent) redirect(`/rua/oportunidades/${id}/ficha?erro=dados`);
  const token=randomBytes(32).toString("base64url");
  const {data,error}=await client.rpc("field_opportunity_submit",{p_id:id,p_cpf:cpf,p_consent:consent,p_hash:createHash("sha256").update(token).digest("hex")});
- if(error||!data?.id) redirect(`/rua/oportunidades/${id}/ficha?erro=${data?.error==="already_sent"?"enviada":"salvar"}`);
+ if (error || !data?.id || !uuid(data.id)) redirect(`/rua/oportunidades/${id}/ficha?erro=${data?.error === "already_sent" ? "enviada" : "salvar"}`);
+ (await cookies()).set(fieldReceiptCookie(user.id, data.id, token));
  revalidatePath("/rua");revalidatePath("/rua/oportunidades");
- redirect(`/rua/nova?ok=${encodeURIComponent(text(form,"first_name"))}&loja=${encodeURIComponent(data.store_name??"")}&fotos=${token}`);
+ redirect(`/rua/nova?referencia=${data.id}`);
 }

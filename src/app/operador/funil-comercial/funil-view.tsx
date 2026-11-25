@@ -48,7 +48,7 @@ export function OperatorFunnelView({ params, data, failed, stores, sellers }: { 
         </section>
         <section className="ob-card" aria-labelledby="fn-cohort-title">
           <div className="ob-head"><div><h2 id="fn-cohort-title">Evolução dos interesses criados no período</h2><p>Base: {data.cohort.interests} interesse(s) criado(s) no período, acompanhados até a consulta, inclusive depois do período.</p></div></div>
-          <ul className="fn-bars is-cohort">{STAGES.map(([key, label]) => { const rate = conversionPercent(data.cohort[key], data.cohort.interests); return <li key={key}><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${rate ?? 0}%` }} /></span><b>{rate === null ? "Sem base" : `${rate.toLocaleString("pt-BR")}%`}</b><small>{data.cohort[key]}</small></li>; })}</ul>
+          <ul className="fn-bars is-cohort">{STAGES.map(([key, label]) => { const rate = conversionPercent(data.cohort[key], data.cohort.interests); return <li key={key}><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${rate ?? 0}%` }} /></span><b>{rate === null ? "Sem base" : `${rate.toLocaleString("pt-BR")}%`}</b><small>{data.cohort[key]} de {data.cohort.interests} interesses</small></li>; })}</ul>
         </section>
       </div>
       <details className="ob-card fn-rules"><summary>Como cada número é contado</summary>

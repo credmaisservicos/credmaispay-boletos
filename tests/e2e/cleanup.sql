@@ -1,5 +1,5 @@
--- Removes every QA store (slug loja-teste-qa-*) and QA user (qa-*@example.com) with their data.
-create temp table qa_stores as select id from public.stores where slug like 'loja-teste-qa-%';
+-- Removes QA stores (loja-teste-qa*/loja-sandbox-asaas-*) and QA users (qa-*@example.com) with their data.
+create temp table qa_stores as select id from public.stores where slug like 'loja-teste-qa%' or slug like 'loja-sandbox-asaas-%';
 create temp table qa_users as select id from auth.users where email like 'qa-%@example.com';
 update public.platform_settings
 set updated_by = (select m.user_id from public.user_memberships m where m.role = 'operator' and m.active and m.user_id not in (select id from qa_users) order by m.created_at limit 1)
@@ -14,7 +14,7 @@ delete from public.store_credit_balances where store_id in (select id from qa_st
 delete from public.field_commissions where agent_id in (select id from qa_users) or sale_id in (select id from public.sales where store_id in (select id from qa_stores));
 -- Field-team opportunities of QA agents or QA stores (children first: contact events and application links).
 create temp table qa_field_opportunities as select id from public.field_opportunities
-  where team_id in (select id from qa_users) or owner_id in (select id from qa_users) or store_slug like 'loja-teste-qa-%'
+  where team_id in (select id from qa_users) or owner_id in (select id from qa_users) or store_slug like 'loja-teste-qa%' or store_slug like 'loja-sandbox-asaas-%'
   or pre_application_id in (select id from public.pre_applications where store_id in (select id from qa_stores)) or application_id in (select id from public.applications where store_id in (select id from qa_stores));
 delete from public.field_contact_events where opportunity_id in (select id from qa_field_opportunities);
 delete from public.field_opportunity_applications where opportunity_id in (select id from qa_field_opportunities) or application_id in (select id from public.applications where store_id in (select id from qa_stores));
@@ -107,6 +107,12 @@ alter table public.sale_contracts disable trigger sale_contracts_immutable;
 delete from public.sale_contracts where store_id in (select id from qa_stores);
 alter table public.sale_contracts enable trigger sale_contracts_immutable;
 delete from public.contract_templates where created_by in (select id from qa_users);
+-- Earlier QA runs may have deleted the creator account before cleanup; remove only their exact synthetic templates.
+delete from public.contract_templates t
+where t.body like 'QA MODELO %'
+   or t.body like 'QA MODELO DE TESTE %'
+   or t.body like 'QA SANDBOX %'
+   or t.body like 'CONTRATO DE COMPRA A PRAZO%';
 delete from public.notification_jobs where store_id in (select id from qa_stores);
 delete from public.store_payouts where store_id in (select id from qa_stores);
 update public.installments set agreement_id = null where store_id in (select id from qa_stores);
@@ -145,10 +151,13 @@ set local session_replication_role = origin;
 delete from public.audit_events where store_id in (select id from qa_stores) or actor_id in (select id from qa_users);
 delete from public.stores where id in (select id from qa_stores);
 delete from auth.users where id in (select id from qa_users);
-select (select count(*) from public.stores where slug like 'loja-teste-qa-%') as lojas_qa, (select count(*) from auth.users where email like 'qa-%@example.com') as usuarios_qa;
+select (select count(*) from public.stores where slug like 'loja-teste-qa%' or slug like 'loja-sandbox-asaas-%') as lojas_qa, (select count(*) from auth.users where email like 'qa-%@example.com') as usuarios_qa;
 do $$
 begin
-  if exists (select 1 from public.stores where slug like 'loja-teste-qa-%') then
+  if exists (select 1 from public.stores where slug like 'loja-teste-qa%' or slug like 'loja-sandbox-asaas-%') then
     raise exception 'QA cleanup incomplete: QA stores remain';
+  end if;
+  if exists (select 1 from public.contract_templates t where t.body like 'QA MODELO %' or t.body like 'QA MODELO DE TESTE %' or t.body like 'QA SANDBOX %' or t.body like 'CONTRATO DE COMPRA A PRAZO%') then
+    raise exception 'QA cleanup incomplete: synthetic contract templates remain';
   end if;
 end $$;

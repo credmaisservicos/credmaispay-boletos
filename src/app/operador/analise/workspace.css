@@ -12,6 +12,8 @@
 .aw-stepper span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .aw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border-radius: 16px; background: var(--surface); }
+.aw-cpf-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.aw-decision-context { display: grid; gap: 4px; padding-block: 8px; border-block: 1px solid var(--line); }
 .aw-sep { width: 1px; height: 24px; margin: 0 4px; background: var(--line); }
 .aw-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface-soft); color: var(--ink); font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .aw-btn:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }

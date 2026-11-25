@@ -8,6 +8,7 @@ import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { storeQueryText, storeListPage, storeFilterDay, storeContactPhone } from "../src/lib/store/list-filters.ts";
 import * as documentRef from "../src/lib/security/document-ref.mjs";
+import * as fieldReceipt from "../src/lib/security/field-receipt.mjs";
 import { trainingScore } from "../src/lib/store/training.ts";
 import { publicStoreLink } from "../src/lib/store/public-link.ts";
 
@@ -25,7 +26,9 @@ function load(path, overrides = {}) {
     if (name === "@/lib/billing/payment-terms") return terms;
     if (name === "@/lib/ui/money") return { parseMoneyCents };
     if (name === "@/lib/security/document-ref.mjs") return documentRef;
+    if (name === "@/lib/security/field-receipt.mjs") return fieldReceipt;
     if (name === "@/lib/store/wanted-product") return load("../src/lib/store/wanted-product.ts");
+    if (name === "@/lib/store/application-list-return") return load("../src/lib/store/application-list-return.ts");
     if (name === "next/navigation") return { redirect(path) { throw Object.assign(new Error(`REDIRECT ${path}`), { path }); }, notFound() { throw new Error("NOT_FOUND"); } };
     if (name === "@/lib/ui/labels") return { formatCents: String, formatDateTime: String };
     throw new Error(`Unexpected import: ${name}`);
@@ -87,7 +90,7 @@ test("valid simulation uses actual rates, fee and store limit", async () => {
   assert.equal(simulator.props.maxInstallments, 12);
 });
 for (const frequency of terms.PAYMENT_FREQUENCIES) test(`a store limited to 1 installment has a usable ${frequency} simulation`, () => {
-  const Simulator = load("../src/app/loja/simulador/simulator.tsx", { react: { useMemo: callback => callback(), useState: value => [value, () => {}] } }).Simulator;
+  const Simulator = load("../src/app/loja/simulador/simulator.tsx", { react: { useMemo: callback => callback(), useState: value => [value, () => {}] }, "./store-sale-comparison": { StoreSaleComparison: "StoreSaleComparison" } }).Simulator;
   const tree = Simulator({ rates: terms.DEFAULT_PAYMENT_RATES_BPS, commissionRateBps: 500, storeName: "Loja", products: [], maxInstallments: 1, initial: { amount: "1000,00", entry: "0", frequency } });
   assert.ok(nodes(tree, n => n.props?.href?.includes("parcelas=1")).length);
 });
@@ -277,13 +280,13 @@ test("street team keeps valid feedback, role checks and coordinator visibility",
   const { tree } = await streetHome("ok", "seller");
   assert.equal(nodes(tree, n => n.props?.role === "status").length, 0);
 });
-async function streetIntakePage(response, params = {}, requestHost = "crediario.example.invalid") {
+async function streetIntakePage(response, params = {}, requestHost = "crediario.example.invalid", receipt) {
   const roles = [], calls = [];
   const { queryText } = await import("../src/lib/ui/search-params.mjs");
   const Page = load("../src/app/rua/nova/page.tsx", {
     zod: require("zod"),
-    "next/headers": { headers: async () => new Headers({ "x-forwarded-host": requestHost }) },
-    "@/lib/auth/access": { requireRole: async requested => { roles.push(requested); return { client: { rpc: async name => { calls.push(name); return response; } } }; } },
+    "next/headers": { headers: async () => new Headers({ "x-forwarded-host": requestHost }), cookies: async () => ({ get: () => receipt && ({ value: receipt }) }) },
+    "@/lib/auth/access": { requireRole: async requested => { roles.push(requested); return { user: { id: "agent-qa" }, client: { rpc: async name => { calls.push(name); return response; } } }; } },
     "@/lib/ui/search-params.mjs": { queryText },
     "./field-form": { FieldForm: "FieldForm" },
   }).default;
@@ -319,42 +322,49 @@ test("street intake keeps the form available with verified partner stores", asyn
 });
 
 test("street intake never converts incomplete or repeated confirmation into a new blank form", async () => {
-  for (const params of [{ ok: "Ana" }, { fotos: "a".repeat(43) }, { ok: ["Ana"], fotos: "a".repeat(43) }, { ok: "Ana", fotos: ["a".repeat(43)] }, { ok: "Ana", fotos: "a".repeat(42) }]) {
+  for (const params of [{ referencia: "bad" }, { referencia: "00000000-0000-4000-8000-000000000001" }, { confirmacao: "indisponivel" }]) {
     const { tree, calls } = await streetIntakePage({ data: [], error: null }, params);
     assert.equal(nodes(tree, n => n.type === "FieldForm").length, 0);
     assert.ok(nodes(tree, n => n.type === "ErrorNote").length);
-    assert.ok(nodes(tree, n => n.props?.href === "/rua").length);
+    assert.ok(nodes(tree, n => n.props?.href === "/rua#rua-forms-title").length);
     assert.deepEqual(calls, []);
   }
 });
 
-test("street intake normalizes valid confirmation and keeps photo links on the configured store host", async () => {
+test("street intake drops the old query credentials and keeps valid receipts on the configured store host", async () => {
   const previous = process.env.STORE_HOST;
   process.env.STORE_HOST = "crediario.example.invalid";
   try {
     const token = "a".repeat(43);
-    const { tree, calls } = await streetIntakePage(null, { ok: "  Ana  ", loja: "  Loja QA  ", fotos: token }, "foreign.example.invalid");
+    const reference = "00000000-0000-4000-8000-000000000001";
+    await assert.rejects(streetIntakePage(null, { ok: "Ana", fotos: token, referencia: reference }), error => error.path === `/rua/nova?referencia=${reference}`);
+    const wrongAccount = fieldReceipt.issueFieldReceipt("different-agent", reference, token);
+    const denied = await streetIntakePage(null, { referencia: reference }, "foreign.example.invalid", wrongAccount);
+    assert.ok(nodes(denied.tree, n => n.type === "ErrorNote").length);
+    const valid = fieldReceipt.issueFieldReceipt("agent-qa", reference, token);
+    const { tree, calls } = await streetIntakePage(null, { referencia: reference }, "foreign.example.invalid", valid);
     assert.deepEqual(calls, []);
     const photo = nodes(tree, n => n.type === "a" && n.props.href.includes("/enviar/"))[0];
     assert.equal(photo.props.href, `https://crediario.example.invalid/enviar/${token}`);
-    const heading = nodes(tree, n => n.type === "h2")[0];
-    assert.equal(heading.props.children[1], "Ana");
+    const heading = nodes(tree, n => n.type === "h1")[0];
+    assert.equal(heading.props.children, "Ficha enviada");
   } finally { if (previous === undefined) delete process.env.STORE_HOST; else process.env.STORE_HOST = previous; }
 });
 
 function streetSubmission(response, role = "field_agent", consent = "yes") {
-  const effects = { rpc: [], messages: [], paths: [], redirects: [] };
+  const effects = { rpc: [], messages: [], paths: [], redirects: [], receipts: [] };
   const action = load("../src/app/actions/field.ts", {
     "node:crypto": require("node:crypto"), zod: require("zod"),
     "next/cache": { revalidatePath: path => effects.paths.push(path) },
+    "next/headers": { cookies: async () => ({ set: (...args) => effects.receipts.push(args) }) },
     "next/navigation": { redirect: location => { effects.redirects.push(location); throw Object.assign(new Error("redirect"), { location }); } },
-    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role }, client: { rpc: async (name, args) => { effects.rpc.push({ name, args }); if (response instanceof Error) throw response; return response; } } }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ user: { id: "agent-qa" }, membership: { active: true, role }, client: { rpc: async (name, args) => { effects.rpc.push({ name, args }); if (response instanceof Error) throw response; return response; } } }) },
     "@/lib/auth/invite": {},
     "@/lib/messages/welcome": { sendCustomerMessage: async input => effects.messages.push(input) },
     "@/lib/operator/permissions": {},
     "@/lib/supabase/admin": {},
   }).submitFieldForm;
-  const values = { store: "loja-qa", full_name: "Cliente Teste", cpf: "529.982.247-25", birth_date: "", phone: "00000000000", email: "qa@example.invalid", postal_code: "01001000", product: "Produto QA", amount: "100,00", consent };
+  const values = { store: "loja-qa", full_name: "Cliente Teste", cpf: "529.982.247-25", birth_date: "", phone: "00000000000", email: "qa@example.invalid", postal_code: "01001000", product: "Produto QA", amount: "100,00", consent, submission_token: "A".repeat(43) };
   const form = new FormData();
   for (const [name, value] of Object.entries(values)) form.set(name, value);
   return { run: () => action({}, form), values, effects };
@@ -383,16 +393,23 @@ test("street submission preserves specific refusal, consent and role checks", as
   assert.equal(denied.effects.rpc.length, 0);
 });
 
-test("street submission only announces a confirmed UUID and retains the photo token in the redirect", async () => {
+test("street submission only announces a confirmed UUID and keeps the photo credential out of the URL", async () => {
   const { run, effects } = streetSubmission({ data: { id: "00000000-0000-4000-8000-000000000001", store_name: "Loja QA" }, error: null });
-  await assert.rejects(run, error => /^\/rua\/nova\?ok=Cliente&loja=Loja%20QA&fotos=[A-Za-z0-9_-]{43}$/.test(error.location));
+  await assert.rejects(run, error => {
+    const url = new URL(error.location, "https://local.test");
+    assert.equal(url.pathname, "/rua/nova");
+    assert.deepEqual([...url.searchParams.keys()], ["referencia"]);
+    assert.equal(url.searchParams.get("referencia"), "00000000-0000-4000-8000-000000000001");
+    return true;
+  });
   assert.equal(effects.rpc.length, 1); assert.equal(effects.messages.length, 1);
   assert.deepEqual(effects.paths, ["/rua"]);
+  assert.equal(effects.receipts.length, 1);
 });
 
 async function streetFormState(error) {
   return load("../src/app/rua/nova/field-form.tsx", {
-    react: { useActionState: () => [{ error, values: { cpf: "529.982.247-25", full_name: "Cliente Teste" } }, () => {}, false], useState: initial => [initial, () => {}] },
+    react: { useActionState: () => [{ error, values: { cpf: "529.982.247-25", full_name: "Cliente Teste" } }, () => {}, false], useRef: initial => ({ current: initial }), useEffect() {}, useState: initial => [initial, () => {}] },
     "@/app/actions/field": { submitFieldForm: () => {} },
     "@/lib/ui/cep": {}, "@/lib/ui/masks": { maskCpf: String },
   }).FieldForm({ stores: [{ slug: "loja-qa", name: "Loja QA", city: null, state: null }] });
@@ -457,6 +474,7 @@ async function receivedForms(source = "equipe_rua", origin) {
     "@/lib/store/list-filters": { storeFilterDay, storeListPage, storeContactPhone },
     "@/lib/store/permissions": { storeCan },
     "@/lib/queries/applications": { searchTerm: () => null },
+    "@/lib/ui/masks": load("../src/lib/ui/masks.ts"),
     "@/app/actions/store-edits": {}, "@/app/actions/store-tools": {},
     "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-a", storeName: "Loja QA", membership: { role: "store_admin" } }) },
     "@/lib/ui/labels": { formatCents: String, formatCpf: String, formatDateTime: String },

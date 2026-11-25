@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { LoaderCircle, LogIn } from "lucide-react";
 
 const ERRORS: Record<string, string> = {
-  used: "Este link já foi usado. Peça um novo na tela de entrada.", expired: "O link expirou (vale 10 minutos). Peça um novo.",
-  invalid: "Link inválido. Peça um novo na tela de entrada.",
+  used: "Este link já foi usado.", expired: "Este link venceu. Cada link vale por 10 minutos.",
+  invalid: "Este link é inválido ou está incompleto.",
 };
 /** Temporary failures: the link was not consumed, so the token stays in memory and the button stays. */
 const RETRY: Record<string, string> = {
-  too_many: "Muitas tentativas. Aguarde alguns minutos e toque em Entrar de novo; o link continua valendo.",
-  unavailable: "O serviço está instável. Toque em Entrar de novo em instantes; o link continua valendo.",
+  too_many: "Muitas tentativas. Aguarde alguns minutos antes de tentar entrar novamente.",
+  unavailable: "O serviço está instável. Tente entrar novamente em instantes.",
 };
 
 /**
@@ -26,8 +26,10 @@ export function LinkSignIn() {
   const [message, setMessage] = useState("");
   useEffect(() => {
     const value = window.location.hash.slice(1);
-    window.history.replaceState(null, "", window.location.pathname);
-    const timer = window.setTimeout(() => setToken(/^[A-Za-z0-9_-]{43}$/.test(value) ? value : null), 0);
+    const timer = window.setTimeout(() => {
+      window.history.replaceState(null, "", window.location.pathname);
+      setToken(/^[A-Za-z0-9_-]{43}$/.test(value) ? value : null);
+    }, 0);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -53,16 +55,18 @@ export function LinkSignIn() {
     router.refresh();
   }
 
-  if (token === undefined) return <p className="capp-hint"><LoaderCircle size={14} className="spin" /> Abrindo o link…</p>;
+  if (token === undefined) return <p className="capp-hint" role="status"><LoaderCircle size={14} className="spin" aria-hidden /> Abrindo o link…</p>;
   if (!token) return <div className="capp-form">
     <p className="form-error" role="alert">{message || ERRORS.invalid}</p>
-    <a className="capp-button" href="/cliente">Ir para a tela de entrada</a>
+    <a className="capp-button" href="/cliente">Voltar e pedir novo link ou código</a>
+    <p className="capp-hint">Na tela de entrada, informe seu CPF para receber outro link ou um código.</p>
   </div>;
   return <div className="capp-form">
-    <p>Toque em Entrar para abrir o app do cliente. O link funciona uma vez só.</p>
+    <p>Confirme para entrar no crediário. O link funciona uma vez só. Só escolha manter a sessão se este aparelho for seu.</p>
     <label className="capp-hint capp-check-line"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
-    <button className="capp-button" type="button" onClick={signIn} disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : <LogIn size={16} />} Entrar</button>
-    <p className="capp-hint">Não pediu este link? Não toque em Entrar e feche esta página.</p>
+    <button className="capp-button" type="button" onClick={signIn} disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" aria-hidden /> : <LogIn size={16} aria-hidden />} {busy ? "Entrando…" : "Entrar no crediário"}</button>
+    <p className="capp-hint">Se você não pediu este link, feche esta página.</p>
     {message && <p className="form-error" role="alert">{message}</p>}
+    <a className="table-link action-control" href="/cliente">Voltar à tela de entrada</a>
   </div>;
 }

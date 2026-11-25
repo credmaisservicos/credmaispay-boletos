@@ -60,7 +60,6 @@ try {
 
   // Store.
   for (const [path, tabs] of [
-    ["/loja/fichas", ["/loja/solicitacoes"]],
     ["/loja/recompra", ["/loja/clientes"]],
     ["/loja/repasses", ["/loja/caixa"]],
     ["/loja/desempenho", ["/loja/relatorios"]],
@@ -80,8 +79,8 @@ try {
   // Pending counts on the menu and the tabs; visible date labels.
   await service("POST", "/rest/v1/pre_applications", [1, 2].map((i) => ({ store_id: store.id, full_name: `Cliente QA ${i}`, cpf: `0000000000${i}`, phone: "11999999999", consent_at: new Date().toISOString() })), { Prefer: "return=minimal" });
   const formsPage = await page(STORE_HOST, "/loja/fichas", sa);
-  check("contador de fichas na aba", /href="\/loja\/fichas">Fichas online<span class="nav-count"[^>]*>2</.test(tabBar(formsPage)) || /Fichas online<span class="nav-count"[^>]*>2</.test(tabBar(formsPage)), tabBar(formsPage).slice(0, 400));
-  check("contador de fichas no menu", /Solicitações<\/span><span class="nav-count"[^>]*>2</.test(sidebar(formsPage)));
+  check("Fichas online tem entrada própria no menu", /<a(?=[^>]*href="\/loja\/fichas")(?=[^>]*aria-current="page")[^>]*>[\s\S]*?Fichas online<\/span><span class="nav-count"[^>]*>2</.test(sidebar(formsPage)));
+  check("Fichas online abre sem as abas de Solicitações", !tabBar(formsPage));
   check("datas com rótulo visível", (await page(STORE_HOST, "/loja/solicitacoes", sa)).includes('Criada a partir de<input id="store-from"'));
   check("operador vê contadores sem erro", !(await page(ADMIN_HOST, "/operador/caixa", op)).includes("Não foi possível carregar esta tela"));
 } catch (error) {

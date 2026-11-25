@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const store = (path) => read("src/app/loja/" + path);
+
+test("a TV não conta aprovações sem validade consultada como válidas", () => {
+  const source = store("tv/page.tsx");
+  assert.match(source, /select\("id", \{ count: "exact" \}\).*limit\(500\)/);
+  assert.match(source, /const deadline = validUntil\.get\(row\.id\);\s+return deadline !== undefined && deadline >= today/);
+  assert.match(source, /validUntil\.size !== approvedRows\.length/);
+  assert.match(source, /Contagem parcial/);
+  assert.doesNotMatch(source, /om-ticker/);
+});
+
+test("uma ficha convertida mantém o retorno à fila e protege o CPF na lista", () => {
+  const source = store("fichas/page.tsx");
+  assert.match(source, /fichasReturnParam\(returnQuery\)/);
+  assert.match(source, /href=.*application\.id.*returnParam/);
+  assert.match(source, /hideCpf\(row\.cpf\)/);
+  assert.match(source, /canSell.*Ver CPF completo.*formatCpf\(row\.cpf\)/);
+});
+
+test("recebimentos distingue o valor bruto da venda do total líquido", () => {
+  const source = store("repasses/page.tsx");
+  assert.match(source, /payout\.source === "advance" \? "Valor da venda antes da comissão"/);
+  assert.match(source, /scope="col">Valor bruto/);
+  assert.match(source, /scope="col">Valor líquido da loja/);
+});
+
+test("recebimentos separa o que aguarda aprovação, o envio pendente, a revisão e o valor creditado", () => {
+  const source = store("repasses/page.tsx");
+  assert.match(source, /label: "Previsto · em aprovação".*total\(\["awaiting_approval"\]\)/);
+  assert.match(source, /label: "Liberado · a enviar".*total\(\["pending", "processing"\]\)/);
+  assert.match(source, /label: "Envio em revisão".*total\(\["failed"\]\)/);
+  assert.match(source, /label: "Confirmado na conta".*formatCents\(landedTotal\)/);
+  assert.match(source, /if \(!row\.approved_at\) \{[\s\S]*?undatedCents \+= Number\(row\.amount_cents\);[\s\S]*?continue;/);
+
+  const home = store("page.tsx");
+  assert.match(home, /toReceive = payoutTotal\(\["awaiting_approval", "pending", "processing"\]\)/);
+  assert.match(home, /payoutInReview = payoutTotal\(\["failed"\]\)/);
+});
+
+test("bloqueio de mensalidade mantém o suporte e omite o retorno ao hub financeiro", () => {
+  const source = store("mensalidade/page.tsx");
+  assert.match(source, /requireStore\(true\)/);
+  assert.match(source, /if \(!storeCan\(membership, "financeiro"\)\)/);
+  assert.match(source, /backHref=\{blocked \|\| billingCheckError \? undefined : "\/loja\/financeiro"\}/);
+  assert.match(source, /Aguardando confirmação do banco/);
+  assert.match(source, /href="\/loja\/suporte#novo"/);
+});
+
+test("o resumo só anuncia recibo para uma entrada confirmada", () => {
+  const source = store("solicitacoes/[id]/resumo/page.tsx");
+  assert.match(source, /const hasReceipt = sale\.entry_cents > 0 && sale\.entry_status === "paid"/);
+  assert.match(source, /hasReceipt \? "Resumo e recibo" : "Resumo da compra"/);
+  assert.match(source, /hasReceipt && <section className="sale-receipt">/);
+  assert.doesNotMatch(source, /Os boletos ficam no app do cliente/);
+});

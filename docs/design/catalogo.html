@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogo de design — CredMaisPay</title>
+  <link rel="stylesheet" href="../../src/app/globals.css">
+  <link rel="stylesheet" href="../../src/styles/action-controls.css">
+  <link rel="stylesheet" href="../../src/styles/record-actions.css">
+  <link rel="stylesheet" href="../../src/styles/mono.css">
+  <link rel="stylesheet" href="../../src/styles/skin.css">
+  <link rel="stylesheet" href="../../src/styles/operator-bento.css">
+  <link rel="stylesheet" href="../../src/styles/task-layout.css">
+  <style>
+    @font-face {
+      font-family: Manrope;
+      src: url("../../src/app/fonts/manrope-latin.woff2") format("woff2");
+      font-weight: 200 800;
+      font-display: swap;
+    }
+    html { --font-manrope: Manrope; }
+    body { margin: 0; color: var(--ink); font-family: var(--font-ui); }
+    .catalogo { max-width: 1060px; margin: auto; padding: clamp(16px, 3vw, 40px); }
+    .catalogo h1, .catalogo h2, .catalogo h3, .catalogo p { margin-block-start: 0; }
+    .catalogo > header { margin-block-end: 28px; }
+    .catalogo > header h1 { margin-block-end: 8px; }
+    .catalogo > section + section { margin-block-start: 28px; }
+    .catalogo > section > h2 { margin-block-end: 10px; font-size: 18px; }
+    .catalogo .amostras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+    .catalogo .amostras > * { min-width: 0; }
+    .catalogo .amostras h3 { font-size: 15px; }
+    .catalogo .amostras p { margin: 0; }
+    .catalogo .tema { display: grid; gap: 4px; min-width: 145px; }
+    .catalogo .tema select { width: 100%; min-height: 44px; }
+    .catalogo .data-table .status-pill { white-space: normal; }
+  </style>
+</head>
+<body class="operator-shell">
+  <main class="catalogo">
+    <header class="ob-hello">
+      <div><h1>Catálogo de design</h1><p>CredMaisPay · Exemplos com dados fictícios</p></div>
+      <div class="tema">
+        <label for="tema">Tema</label>
+        <select id="tema">
+          <option value="light" selected>Claro</option>
+          <option value="dark">Escuro</option>
+          <option value="contrast">Alto contraste</option>
+        </select>
+      </div>
+    </header>
+    <section aria-labelledby="catalogo-tarefa">
+      <h2 id="catalogo-tarefa">Formulário e revisão</h2>
+      <div class="ob-card task-workspace">
+        <div class="task-fields">
+          <div class="form-field"><label for="documento-exemplo">Documento</label><input id="documento-exemplo" value="000.000.000-00" readonly></div>
+          <div class="form-field"><label for="finalidade-exemplo">Finalidade</label><select id="finalidade-exemplo"><option>Análise de crédito</option><option>Prevenção à fraude</option></select></div>
+        </div>
+        <div class="task-review">
+          <h3>Revisar e consultar</h3>
+          <p>2 itens selecionados · R$ 7,80</p>
+          <div class="ob-acts"><button type="button" class="ob-btn is-dark" disabled>Consultar · R$ 7,80</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="cards">
+      <h2 id="cards">Cards</h2>
+      <div class="amostras">
+        <article class="ob-card" aria-labelledby="indicador">
+          <h3 id="indicador">Indicador</h3>
+          <div class="ob-head"><span class="ob-label">Cadastros em análise</span><strong class="ob-big">7</strong></div>
+          <p class="ob-quiet">Mais antigo recebido há 2 dias.</p>
+          <div><a class="ob-btn is-dark" href="#lista">Ver fila de cadastros</a></div>
+        </article>
+        <article class="ob-card ob-dark" aria-labelledby="acao">
+          <h3 id="acao">Ação pendente</h3>
+          <strong>Configurar recebimento</strong>
+          <p class="ob-quiet">A loja precisa de uma conta para receber antecipações.</p>
+          <div><a class="ob-btn is-dark" href="#ficha">Ver dados da loja</a></div>
+        </article>
+        <article class="ob-card" id="ficha" aria-labelledby="resumo">
+          <h3 id="resumo">Resumo de ficha</h3>
+          <strong>Ótica Horizonte Unidade Centro</strong>
+          <p class="ob-quiet">Campinas, SP</p>
+          <div class="ob-chips">
+            <span class="status-pill status-approved">Loja ativa</span>
+            <span class="status-pill status-pending">Recebimento pendente</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="lista" aria-labelledby="registros">
+      <h2 id="registros">Lista de registros</h2>
+      <div class="ob-card">
+        <table class="data-table">
+          <thead><tr><th scope="col">Loja</th><th scope="col">Situação do cadastro</th><th scope="col">Espera</th></tr></thead>
+          <tbody>
+            <tr><td>Ótica Vista do Vale</td><td><span class="status-pill status-review">Em análise</span></td><td>2 dias</td></tr>
+            <tr><td>Ótica Central Comércio de Armações e Lentes</td><td><span class="status-pill status-pending">Aguardando correção</span></td><td>1 dia</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="estados">
+      <h2 id="estados">Estados da seção</h2>
+      <div class="amostras">
+        <article class="ob-card"><h3>Vazio</h3><p class="ob-ghost">Nenhum cadastro aguardando análise.</p></article>
+        <article class="ob-card"><h3>Erro</h3><p class="panel-error">Não foi possível consultar os cadastros. Atualize a página para tentar de novo.</p></article>
+        <article class="ob-card"><h3>Indisponível</h3><p class="ob-quiet">A situação financeira está indisponível. O status da loja continua visível.</p></article>
+      </div>
+    </section>
+  </main>
+  <script>
+    document.querySelector("#tema").addEventListener("change", (event) => {
+      document.documentElement.dataset.theme = event.currentTarget.value;
+    });
+  </script>
+</body>
+</html>

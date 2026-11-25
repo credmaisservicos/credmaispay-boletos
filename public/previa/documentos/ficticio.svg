@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500" role="img" aria-label="Documento fictício da prévia">
+  <rect width="800" height="500" fill="#f4f4f5"/>
+  <rect x="40" y="40" width="720" height="420" rx="16" fill="#fff" stroke="#d4d4d8" stroke-width="2"/>
+  <text x="400" y="230" font-family="Manrope, Arial, sans-serif" font-size="34" font-weight="700" fill="#18181b" text-anchor="middle">Documento fictício</text>
+  <text x="400" y="280" font-family="Manrope, Arial, sans-serif" font-size="20" fill="#52525b" text-anchor="middle">Prévia com dados de demonstração. Nenhum arquivo real.</text>
+</svg>

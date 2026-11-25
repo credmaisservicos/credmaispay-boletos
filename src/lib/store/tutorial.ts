@@ -63,16 +63,16 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         keywords: "início dashboard painel próximas ações balcão termo de responsabilidade primeiros passos",
         steps: [
           "Abra Início. No primeiro acesso de um funcionário, leia o Termo de responsabilidade e toque em Li e aceito.",
-          "Veja Vendas no mês, Em análise e Esperando na loja; com acesso ao financeiro aparece também A receber.",
-          "Em Agora no balcão, acompanhe quem está esperando resposta.",
+          "Em Agora no balcão, acompanhe quem está esperando resposta. Veja também Vendas no mês, Em análise e Esperando na loja.",
+          "Com acesso ao financeiro, acompanhe A receber e abra os detalhes da antecipação.",
           "Em Próximas ações, resolva o que é com a loja: Ver pedido, Concluir venda, Ver entrada, Fazer aceite ou Abrir cliente.",
-          "Use os botões do topo: Nova solicitação, Simular parcelas e Consultar CPF.",
+          "Use Nova solicitação e Precisa de ação no topo. Abra Todos os módulos para encontrar Simular parcelas, Ver cadastro pelo CPF e as demais rotinas.",
         ],
         notes: [
           "O responsável vê também Primeiros passos da loja: completar os dados, convidar a equipe, divulgar o link, enviar a primeira solicitação e concluir a primeira venda.",
           "Uma aprovação vencida não aparece como ação: faça uma nova solicitação.",
         ],
-        links: [{ href: "/loja", label: "Início" }],
+        links: [{ href: "/loja", label: "Início" }, { href: "/loja/modulos", label: "Todos os módulos" }],
         related: ["visao-geral", "buscar"],
       },
       {
@@ -132,6 +132,27 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     title: "Vendas e fichas",
     summary: "Do primeiro contato à solicitação enviada para análise.",
     guides: [
+      {
+        slug: "vendas-pagas",
+        title: "Registrar uma venda paga e acompanhar o pós-venda",
+        summary: "Registre vendas recebidas diretamente pela loja e organize garantia, troca, devolução ou assistência por item.",
+        access: "vender",
+        keywords: "venda direta balcão dinheiro pix cartão garantia troca devolução reparo assistência",
+        steps: [
+          "Abra Vendas pagas no menu Vender.",
+          "Busque pelo nome, SKU ou código de barras. Depois de escanear um código único, pressione Enter para adicionar; se houver mais de uma correspondência, escolha o produto na lista.",
+          "Em Registrar venda, adicione os produtos e variações, informe as quantidades e selecione Dinheiro, Pix ou cartão. Nome e telefone do cliente são opcionais.",
+          "Confira a prévia e toque em Registrar venda paga. O sistema confirma o preço e o estoque do catálogo.",
+          "Em Vendas recentes, abra a venda para ver os itens e o pagamento registrado.",
+          "Use Imprimir comprovante para entregar um resumo da venda ao cliente. Ele é interno e não substitui documento fiscal.",
+          "Na venda, abra Garantia e pós-venda no item correspondente, escolha o tipo de atendimento e registre a descrição. Depois, atualize a situação e o histórico conforme o atendimento avançar.",
+        ],
+        notes: [
+          "Essa venda é recebida pela loja e fica separada do crediário CredMaisPay.",
+          "O atendimento registra o histórico, mas não processa reembolso, troca do pagamento nem ajuste de estoque.",
+        ],
+        links: [{ href: "/loja/vendas-pagas", label: "Vendas pagas pela loja" }, { href: "/loja/caixa", label: "Movimento do dia" }],
+      },
       {
         slug: "simular-parcelas",
         title: "Simular parcelas no balcão",
@@ -199,7 +220,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "situação status análise falta informação aprovada recusada expirada pedido conversa",
         steps: [
-          "Abra Solicitações. Os cards Sua vez, Em análise, Vendidas e Rascunhos mostram onde agir.",
+          "Abra Solicitações. Os cartões Precisa de ação, Em análise, Vendidas e Rascunhos ajudam você a encontrar as fichas.",
           "Busque por nome, CPF, telefone ou protocolo, ou use Filtros e ordenação.",
           "Abra a solicitação para ver a Resposta da análise e a Conversa com a CredMaisPay.",
           "Se aparecer Falta informação (sua vez), toque em Enviar documentos e complemente.",
@@ -211,7 +232,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Arquivar proposta vale para recusadas, canceladas e vendidas. Exportar CSV traz CPFs completos e pede o perfil de vendas.",
           "Só o responsável pode transferir uma solicitação para outro vendedor.",
         ],
-        links: [{ href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/solicitacoes?filtro=acao", label: "Sua vez" }, { href: "/loja/solicitacoes/exportar", label: "Exportar CSV", access: "vender" }],
+        links: [{ href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/solicitacoes?filtro=acao", label: "Precisa de ação" }, { href: "/loja/solicitacoes/exportar", label: "Exportar CSV", access: "vender" }],
         related: ["concluir-venda", "cancelar-solicitacao"],
       },
       {
@@ -293,7 +314,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "vender",
         keywords: "concluir venda aprovada validade vencimento primeira parcela venda em uma tela",
         steps: [
-          "Abra a solicitação aprovada (Próximas ações › Concluir venda, ou Solicitações › Sua vez).",
+          "Abra a solicitação aprovada pelo botão Concluir venda ou pelo filtro Precisa de ação em Solicitações.",
           "Toque em Concluir venda. Na Venda em uma tela, siga Confirmar a venda, Receber a entrada, Aceite do contrato e Entregar o carnê.",
           "Escolha o Vencimento da primeira parcela, entre hoje e os próximos 90 dias, e toque em Confirmar venda.",
         ],
@@ -624,16 +645,32 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     summary: "Antecipações das vendas, movimento do dia, saúde da carteira e mensalidade.",
     guides: [
       {
+        slug: "visao-financeira",
+        title: "Abrir a visão financeira da unidade",
+        summary: "Confira antecipações, movimento do dia e ferramentas da unidade em um só lugar.",
+        access: "financeiro",
+        keywords: "financeiro visão financeira antecipações caixa mensalidade pendências",
+        steps: [
+          "Abra Financeiro › Visão financeira. No celular, acesse pelo menu Mais.",
+          "Veja as antecipações em aprovação, em envio ou revisão e o valor bruto vendido no crediário no dia.",
+          "Toque no valor para abrir a consulta da unidade. Use Movimento e recebimentos para encontrar caixa, extrato e mensalidade.",
+          "Abra Acompanhar a carteira para ver os relatórios e os clientes em atraso.",
+        ],
+        notes: ["O movimento de hoje ainda é parcial. Confira os créditos confirmados em Recebimentos."],
+        links: [{ href: "/loja/financeiro", label: "Visão financeira" }],
+        related: ["recebimentos", "movimento-do-dia", "saude-da-carteira"],
+      },
+      {
         slug: "recebimentos",
         title: "Acompanhar os recebimentos (antecipações)",
         summary: "Veja quanto a loja vai receber de cada venda, o que já foi enviado e exporte o extrato.",
         access: "financeiro",
         keywords: "repasse repasses antecipação antecipações pagamento à loja receber pix ofx csv extrato comissão",
         steps: [
-          "Abra Recebimentos no menu Financeiro (no celular, Receber na barra inferior).",
-          "Confira os cards Quanto vou receber, Já antecipado e Conta de recebimento.",
+          "Abra Visão financeira › Conferir recebimentos, ou Recebimentos no menu Financeiro.",
+          "Confira os valores em aprovação, em envio, em revisão e confirmados. Use Conta de recebimento para conferir o destino.",
           "Use os atalhos Todos, Este mês, Mês passado ou Aguardando envio, ou filtre por Cliente, CPF ou protocolo, Situação, Origem e datas e toque em Filtrar.",
-          "Abra um item para ver Valor pago pelo cliente, Comissão CredMaisPay, Valor líquido da loja e Concluído em.",
+          "Abra um item para conferir o valor bruto da venda, a comissão, o valor líquido da loja e a situação do envio.",
           "Para a contabilidade, use Exportar CSV (mesmos filtros) ou Extrato OFX (só antecipações enviadas).",
         ],
         notes: [

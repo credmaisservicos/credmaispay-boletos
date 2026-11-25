@@ -51,18 +51,6 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
       <div className="ob-acts"><a className="ob-btn" href={`/operador/vendas/exportar?${params}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a></div>
     </header>
 
-    <div className="vd-top">
-      <section className="ob-card ob-dark" aria-label="Resumo das vendas">
-        <div className="ob-head"><div><h2>Vendido em 12 meses</h2><p>{storeFilter ? (stores ?? []).find((store) => store.id === storeFilter)?.name : "Todas as lojas"}</p></div></div>
-        <strong className="ob-big"><CountUp value={soldCents} format="brl" /></strong>
-        <div className="ob-chips">
-          <Link className="ob-chip" href="/operador/vendas?filtro=active" aria-current={filters.filtro === "active" ? "page" : undefined}><i className="ob-dot" aria-hidden="true" /> {activeCount ?? 0} ativas</Link>
-          <Link className="ob-chip" href="/operador/vendas?filtro=cancelled" aria-current={filters.filtro === "cancelled" ? "page" : undefined}>{cancelledCount ?? 0} canceladas</Link>
-        </div>
-      </section>
-      <section className="ob-card" aria-label="Vendido por mês"><LineChart title="Vendido por mês" caption={storeFilter ? (stores ?? []).find((store) => store.id === storeFilter)?.name : "Todas as lojas · últimos 12 meses"} legend="Vendido" points={months} /></section>
-    </div>
-
     <section className="ob-card" aria-label="Lista de vendas">
       <SearchForm to="/operador/vendas" className="search-form" role="search">
         <label className="screen-reader-only" htmlFor="sales-q">Cliente, CPF ou protocolo</label>
@@ -119,5 +107,17 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
       </div>
       <ListPagination page={page} count={total} pageSize={SALES_PAGE_SIZE} href={pageHref} label="Páginas" />
     </section>
+    <div className="vd-top">
+      <section className="ob-card ob-dark" aria-label="Resumo das vendas">
+        <div className="ob-head"><div><h2>Vendido em 12 meses</h2><p>{storeFilter ? (stores ?? []).find((store) => store.id === storeFilter)?.name : "Todas as lojas"}</p></div></div>
+        <strong className="ob-big"><CountUp value={soldCents} format="brl" /></strong>
+        <div className="ob-chips">
+          <Link className="ob-chip" href="/operador/vendas?filtro=active" aria-current={filters.filtro === "active" ? "page" : undefined}><i className="ob-dot" aria-hidden="true" /> {activeCount ?? 0} ativas</Link>
+          <Link className="ob-chip" href="/operador/vendas?filtro=cancelled" aria-current={filters.filtro === "cancelled" ? "page" : undefined}>{cancelledCount ?? 0} canceladas</Link>
+        </div>
+      </section>
+      <section className="ob-card" aria-label="Vendido por mês"><LineChart title="Vendido por mês" caption={storeFilter ? (stores ?? []).find((store) => store.id === storeFilter)?.name : "Todas as lojas · últimos 12 meses"} legend="Vendido" points={months} /></section>
+    </div>
+
   </div>;
 }

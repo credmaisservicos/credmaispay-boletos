@@ -14,6 +14,7 @@ import { getBankConfig } from "@/lib/bank/asaas";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { pushFeeBlockWarning } from "@/lib/push/send";
 import { CHAT_ATTACHMENT_PATH } from "@/lib/application-chat-files.mjs";
+import { notificationHeartbeatError } from "@/lib/health";
 
 type NotificationJob = {
   job_id: string;
@@ -157,8 +158,11 @@ export async function POST(request: Request) {
 
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "database_admin_not_configured" }, { status: 503 });
+  // Every routine RPC that fails is named in the heartbeat and turns the run unhealthy (503); the next run retries it.
+  const failedRoutines: string[] = [];
+  const routine = (name: string, failure: unknown) => { if (failure) failedRoutines.push(name); };
   const { error: expiredDeliveryError } = await admin.rpc("expire_operational_deliveries");
-  if (expiredDeliveryError) logger.error({ code: expiredDeliveryError.code }, "Failed to expire operational delivery claims");
+  routine("expire_deliveries", expiredDeliveryError); if (expiredDeliveryError) logger.error({ code: expiredDeliveryError.code }, "Failed to expire operational delivery claims");
   // Store setup and monthly fees (idempotent), independent of the notification channels.
   const { error: feeError } = await admin.rpc("generate_monthly_fees");
   if (feeError) logger.error({ code: feeError.code }, "Failed to generate store fees");
@@ -168,7 +172,7 @@ export async function POST(request: Request) {
   if (daytime) await sendFeeBlockWarnings(admin);
   // LGPD requests near or past the legal deadline alert operator admins once a day.
   const { error: lgpdError } = await admin.rpc("notify_lgpd_due");
-  if (lgpdError) logger.error({ code: lgpdError.code }, "Failed to notify due LGPD requests");
+  routine("lgpd_due", lgpdError); if (lgpdError) logger.error({ code: lgpdError.code }, "Failed to notify due LGPD requests");
   await Promise.all([removeOrphanUploads(admin), removeOrphanCustomerAttachments(admin), removeOrphanSupportAttachments(admin)]);
   await removeOrphanChatAttachments(admin);
 
@@ -203,41 +207,51 @@ export async function POST(request: Request) {
   }
   // Broken promises (operators are told once per promise).
   const { error: scheduledError } = await admin.rpc("notify_scheduled_announcements");
-  if (scheduledError) logger.warn({ code: scheduledError.code }, "Failed to publish scheduled announcements");
+  routine("scheduled_announcements", scheduledError); if (scheduledError) logger.warn({ code: scheduledError.code }, "Failed to publish scheduled announcements");
   await sendContractReminders(admin);
   await sendMonthlyReports(admin);
+  let duePush = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
+  let customerNotices = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
   // Web Push to customers (due in 3 days and today), independent of the e-mail/WhatsApp reminders.
-  try { await pushDueReminders(admin); } catch (caught) { logger.warn({ code: caught instanceof Error ? caught.message.slice(0, 80) : "push_failed" }, "Failed to send due pushes"); }
+  try { duePush = await pushDueReminders(admin); } catch (caught) { duePush.failed = 1; logger.warn({ code: caught instanceof Error ? caught.message.slice(0, 80) : "push_failed" }, "Failed to send due pushes"); }
   // Customer notices (pre-approval granted, referral qualified or rewarded): push and the pre-approval WhatsApp.
-  try { await deliverCustomerNotices(admin); } catch (caught) { logger.warn({ code: caught instanceof Error ? caught.message.slice(0, 80) : "notice_failed" }, "Failed to send customer notices"); }
+  try { customerNotices = await deliverCustomerNotices(admin); } catch (caught) { customerNotices.failed = 1; logger.warn({ code: caught instanceof Error ? caught.message.slice(0, 80) : "notice_failed" }, "Failed to send customer notices"); }
+  const customerQueueFailures = duePush.failed + duePush.unknown + customerNotices.failed + customerNotices.unknown;
   const { error: approvalError } = await admin.rpc("notify_expiring_approvals");
-  if (approvalError) logger.warn({ code: approvalError.code }, "Failed to notify expiring approvals");
+  routine("expiring_approvals", approvalError); if (approvalError) logger.warn({ code: approvalError.code }, "Failed to notify expiring approvals");
   const { error: taskError } = await admin.rpc("notify_due_tasks");
-  if (taskError) logger.warn({ code: taskError.code }, "Failed to notify due tasks");
+  routine("due_tasks", taskError); if (taskError) logger.warn({ code: taskError.code }, "Failed to notify due tasks");
   const { error: restrictionError } = await admin.rpc("expire_cpf_restrictions");
-  if (restrictionError) logger.warn({ code: restrictionError.code }, "Failed to expire temporary CPF restrictions");
+  routine("cpf_restrictions", restrictionError); if (restrictionError) logger.warn({ code: restrictionError.code }, "Failed to expire temporary CPF restrictions");
   const { error: preapprovalError } = await admin.rpc("notify_expiring_preapprovals");
-  if (preapprovalError) logger.warn({ code: preapprovalError.code }, "Failed to notify expiring preapprovals");
+  routine("expiring_preapprovals", preapprovalError); if (preapprovalError) logger.warn({ code: preapprovalError.code }, "Failed to notify expiring preapprovals");
   // Promises: a promised day that is over becomes broken or kept, then operators are told about the broken ones.
   const { error: closeError } = await admin.rpc("close_due_promises");
-  if (closeError) logger.error({ code: closeError.code }, "Failed to close due promises");
+  routine("close_promises", closeError); if (closeError) logger.error({ code: closeError.code }, "Failed to close due promises");
   const { error: promiseError } = await admin.rpc("notify_broken_promises");
-  if (promiseError) logger.error({ code: promiseError.code }, "Failed to check broken promises");
-  if (daytime) await sendPromiseReminders(admin, pixAvailable);
+  routine("broken_promises", promiseError); if (promiseError) logger.error({ code: promiseError.code }, "Failed to check broken promises");
+  let overdueRemindersFailed = false;
+  let promiseReminderClaimFailed = false;
+  if (daytime) promiseReminderClaimFailed = !(await sendPromiseReminders(admin, pixAvailable));
+  let routineFailureCount = Number(overdueRemindersFailed) + Number(promiseReminderClaimFailed) + failedRoutines.length;
   const channels: Array<"email" | "whatsapp"> = [];
   if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
   if (whatsappOnline) channels.push("whatsapp");
   if (!channels.length) {
-    await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: !feeError, p_error: feeError ? "fees_failed" : null, p_details: { channels: 0 } });
-    return NextResponse.json({ claimed: 0, note: "no_channel_available" });
+    const heartbeatError = notificationHeartbeatError({ channelCount: 0, failed: customerQueueFailures, feeFailed: Boolean(feeError), overdueRemindersFailed, promiseReminderClaimFailed, failedRoutines });
+    await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: false, p_error: heartbeatError, p_details: { channels: 0, available_channels: [], claimed: 0, sent: duePush.sent + customerNotices.sent, failed: customerQueueFailures + routineFailureCount, due_push: duePush, customer_notices: customerNotices, fee_generation_failed: Boolean(feeError), overdue_reminders_failed: overdueRemindersFailed, promise_reminders_claim_failed: promiseReminderClaimFailed, failed_routines: failedRoutines } });
+    return NextResponse.json({ claimed: 0, sent: duePush.sent + customerNotices.sent, failed: customerQueueFailures + routineFailureCount, due_push: duePush, customer_notices: customerNotices, failed_routines: failedRoutines, note: "no_channel_available" }, { status: failedRoutines.length ? 503 : 200 });
   }
   // Late reminders (3 and 7 days after the due date) are scheduled here, then claimed with the rest.
   const { error: scheduleError } = await admin.rpc("schedule_overdue_reminders", { p_pix: pixAvailable });
+  overdueRemindersFailed = Boolean(scheduleError);
+  routineFailureCount = Number(overdueRemindersFailed) + Number(promiseReminderClaimFailed) + failedRoutines.length;
   if (scheduleError) logger.error({ code: scheduleError.code }, "Failed to schedule overdue reminders");
   const { data, error } = await admin.rpc("claim_due_notification_jobs", { p_channels: channels, p_limit: 25, p_pix: pixAvailable });
   if (error) {
     logger.error({ code: error.code }, "Failed to claim notification jobs");
-    await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: false, p_error: "claim_failed" });
+    const heartbeatError = [notificationHeartbeatError({ channelCount: channels.length, failed: 0, feeFailed: Boolean(feeError), overdueRemindersFailed, promiseReminderClaimFailed, failedRoutines }), "claim_failed"].filter(Boolean).join(",");
+    await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: false, p_error: heartbeatError, p_details: { channels: channels.length, available_channels: channels, claimed: 0, sent: 0, failed: 1 + routineFailureCount, fee_generation_failed: Boolean(feeError), overdue_reminders_failed: overdueRemindersFailed, promise_reminders_claim_failed: promiseReminderClaimFailed } });
     return NextResponse.json({ error: "claim_failed" }, { status: 500 });
   }
 
@@ -262,9 +276,16 @@ export async function POST(request: Request) {
   }));
 
   const receipts = await sendPaymentReceipts(admin, channels);
-  const sent = outcomes.filter((outcome) => outcome === "sent").length, failed = outcomes.filter((outcome) => outcome === "failed").length;
-  await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: !feeError, p_error: feeError ? "fees_failed" : null, p_details: { channels: channels.length, claimed: jobs.length, sent, failed, receipts } });
-  return NextResponse.json({ claimed: jobs.length, sent, failed });
+  const sent = outcomes.filter((outcome) => outcome === "sent").length + receipts.sent;
+  const failed = outcomes.filter((outcome) => outcome === "failed").length + receipts.failed + customerQueueFailures + routineFailureCount;
+  const heartbeatError = notificationHeartbeatError({ channelCount: channels.length, failed, feeFailed: Boolean(feeError), overdueRemindersFailed, promiseReminderClaimFailed, failedRoutines });
+  await admin.rpc("record_heartbeat", { p_job: "notificacoes", p_ok: !heartbeatError, p_error: heartbeatError, p_details: {
+    channels: channels.length, available_channels: channels, claimed: jobs.length, sent, failed,
+    due_push: duePush, customer_notices: customerNotices,
+    receipts_claimed: receipts.claimed, receipts_sent: receipts.sent, receipts_failed: receipts.failed, fee_generation_failed: Boolean(feeError),
+    overdue_reminders_failed: overdueRemindersFailed, promise_reminders_claim_failed: promiseReminderClaimFailed, failed_routines: failedRoutines,
+  } });
+  return NextResponse.json({ claimed: jobs.length, sent: sent + duePush.sent + customerNotices.sent, failed, due_push: duePush, customer_notices: customerNotices, receipts_claimed: receipts.claimed, failed_routines: failedRoutines }, { status: failedRoutines.length ? 503 : 200 });
 }
 
 type Receipt = { receipt_id: string; channel: "email" | "whatsapp"; customer_email: string; customer_phone: string; customer_name: string; amount_cents: number; paid_amount_cents: number | null; label: string; protocol: string };
@@ -272,9 +293,10 @@ type Receipt = { receipt_id: string; channel: "email" | "whatsapp"; customer_ema
 /** "Payment received" messages (queued by the database when an installment is paid). */
 async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, channels: Array<"email" | "whatsapp">) {
   const { data, error } = await admin.rpc("claim_payment_receipts", { p_channels: channels, p_limit: 25 });
-  if (error) { logger.error({ code: error.code }, "Failed to claim payment receipts"); return 0; }
-  let sent = 0;
-  for (const receipt of (data ?? []) as Receipt[]) {
+  if (error) { logger.error({ code: error.code }, "Failed to claim payment receipts"); return { claimed: 0, sent: 0, failed: 1 }; }
+  const rows = (data ?? []) as Receipt[];
+  let sent = 0, failed = 0;
+  for (const receipt of rows) {
     const values: MessageValues = {
       nome: receipt.customer_name.split(" ")[0] || "cliente", valor: money(Number(receipt.paid_amount_cents ?? receipt.amount_cents)), vencimento: "", valor_atualizado: "",
       encargos: "", link: "", linha_digitavel: "", protocolo: receipt.protocol, parcela: receipt.label,
@@ -301,17 +323,21 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
     } catch (caught) {
       errorCode = caught instanceof Error ? caught.message.slice(0, 100) : "send_failed";
     }
-    await admin.rpc("finish_payment_receipt", { p_receipt_id: receipt.receipt_id, p_success: !errorCode, p_error_code: errorCode });
+    const { error: finishError } = await admin.rpc("finish_payment_receipt", { p_receipt_id: receipt.receipt_id, p_success: !errorCode, p_error_code: errorCode });
+    if (errorCode || finishError) {
+      failed += 1;
+      logger.warn({ channel: receipt.channel, code: errorCode ?? finishError?.code ?? "receipt_state_update_failed" }, "Payment receipt delivery failed");
+    }
   }
-  return sent;
+  return { claimed: rows.length, sent, failed };
 }
 
 type PromiseReminder = { contact_id: string; sale_id: string; customer_name: string; phone: string | null; email: string | null; protocol: string; open_cents: number; pay_token: string | null };
 
 /** On the promised day: reminds the customer (contacts already without opt-outs) with the Pix payment link. */
-async function sendPromiseReminders(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, pix: boolean) {
+async function sendPromiseReminders(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, pix: boolean): Promise<boolean> {
   const { data, error } = await admin.rpc("claim_promise_deliveries", { p_limit: 50, p_pix: pix });
-  if (error) { logger.warn({ code: error.code }, "Failed to claim promise reminders"); return; }
+  if (error) { logger.warn({ code: error.code }, "Failed to claim promise reminders"); return false; }
   for (const claim of (data ?? []) as DeliveryClaim<PromiseReminder>[]) {
     if (!await beginOperationalDelivery(admin, claim)) continue;
     const row = claim.payload;
@@ -326,6 +352,7 @@ Se já pagou, desconsidere.`;
     const result = await sendCustomerMessageDelivery({ phone: row.phone, email: row.email, whatsappText: text, emailSubject: "Hoje é o dia combinado para o pagamento", emailText: text, emailTitle: "Pagamento combinado para hoje", emailButton: row.pay_token ? "Pagar com Pix" : "Abrir o app", emailTone: "warn", idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
     await finishOperationalDelivery(admin, claim, result);
   }
+  return true;
 }
 
 type FeeWarning = { fee_id: string; store_id: string; store_name: string; amount_cents: number; block_on: string; days_before: number };

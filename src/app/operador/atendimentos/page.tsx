@@ -112,7 +112,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const detail = (row: CustomerRequestRow) => <section key={row.id} id="detalhe" style={{ scrollMarginTop: 110 }} className={`detail-card desk-detail ${row.kind === "nao_reconheco" ? "action-card" : ""}`}>
     <div className="desk-detail-head">
       <div><p className="eyebrow">{KINDS[row.kind] ?? row.kind}</p><h2>{row.customer_name}</h2>
-        <p className="text-muted">CPF {formatCpf(row.cpf)} · aberto {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</p></div>
+        <p className="text-muted">CPF {formatCpf(row.cpf)} · aberto {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</p><p className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}{row.responded_at ? ` · última resposta ${formatDateTime(row.responded_at)}` : ""}</p></div>
       <span className="inline-actions !gap-1">{row.status === "open" && (() => { const sla = slaStatus(row.created_at, now); return <span className={`svc-sla${sla.late ? " is-late" : ""}`}>Prazo: {sla.text}</span>; })()}{row.kind === "nao_reconheco" && <span className="status-pill status-declined">Não reconhece a compra</span>}<span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{statusLabel(row.status)}</span></span>
     </div>
     <div className="desk-shortcuts"><Link className="button-secondary" href={cpfHref(row.cpf)}>Ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) && <Link className="button-secondary" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>Abrir a venda</Link>}{structuredIds.has(row.id) && <Link className="button-primary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta de renegociação</Link>}</div>
@@ -131,14 +131,14 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     {(row.status === "open" || row.status === "answered") && <AttachmentUpload action="/api/operador/atendimentos/anexo" field="request_id" id={row.id} label="Anexar arquivo à resposta (o cliente vê no app)" />}
     {(row.status === "open" || row.status === "answered") && <form action={answerCustomerRequest} className="decision-form desk-reply">
       <input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
-      <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta ao cliente</label><QuickReplies target={`resp-${row.id}`} replies={replies ?? []} vars={{ nome: row.customer_name, loja: row.store_id ? storeName.get(row.store_id) : undefined }} /><textarea id={`resp-${row.id}`} name="response" rows={4} required minLength={2} maxLength={2000} placeholder="Escreva a resposta. Ela chega ao cliente pelo app e por WhatsApp ou e-mail." /></div>
+      <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta para {row.customer_name}</label><QuickReplies target={`resp-${row.id}`} replies={replies ?? []} vars={{ nome: row.customer_name, loja: row.store_id ? storeName.get(row.store_id) : undefined }} /><textarea id={`resp-${row.id}`} name="response" rows={4} required minLength={2} maxLength={2000} placeholder="Escreva a resposta. Ela chega ao cliente pelo app e por WhatsApp ou e-mail." /></div>
       <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Respondendo…">Responder</PendingSubmit><PendingSubmit className="button-secondary" name="close" value="1" pendingLabel="Respondendo…">Responder e encerrar</PendingSubmit></div>
     </form>}
     <InternalNotes entity="customer_request" entityId={row.id} notes={noteRes?.error || !noteRes ? null : (noteRes.data ?? []) as InternalNote[]} authors={authors} hidden={{ voltar: listHref(page).split("?")[1] }} />
     <CustomerRequestHistory events={history[row.id]?.items ?? []} total={history[row.id]?.count ?? 0} open={focusedHistory === row.id}>
       <ListPagination page={focusedHistory === row.id ? historyPage : 1} count={history[row.id]?.count ?? 0} pageSize={20} href={eventPage => `${listHref(page)}&historico=${row.id}&eventos=${eventPage}#detalhe`} label={`Histórico do pedido de ${row.customer_name}`} olderLabel="Mais antigas" newerLabel="Mais recentes" />
     </CustomerRequestHistory>
-    <div className="desk-detail-foot"><span className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}</span><ProtocolTaskLinks kind="atendimento" id={row.id}/>
+    <div className="desk-detail-foot"><ProtocolTaskLinks kind="atendimento" id={row.id}/>
       <ActionMenu title="Ações do atendimento"><ConfirmAction action={manageOperatorCustomerRequest} hidden={{ id: row.id, operation: row.status === "closed" || row.status === "cancelled" ? "reopen" : "close", voltar: listHref(page).split("?")[1] }} label={row.status === "closed" || row.status === "cancelled" ? "Reabrir atendimento" : "Encerrar sem nova resposta"} warning="As mensagens e os anexos serão preservados. O motivo ficará no histórico do atendimento." confirmLabel="Confirmo a alteração da situação"><label>Motivo<textarea name="reason" minLength={3} maxLength={300} required /></label></ConfirmAction></ActionMenu></div>
   </section>;
   return <div className="page-content ob-page desk-page">
@@ -191,10 +191,10 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
       <article className="ob-card at-tpl"><div className="ob-head"><h2>Respostas prontas</h2><Link className="ob-arrow" href="/operador/respostas" aria-label="Gerenciar respostas prontas"><ArrowUpRight size={16} aria-hidden="true" /></Link></div>
         {(replies ?? []).length === 0 ? <div className="ob-ghost">Nenhuma resposta pronta cadastrada. Elas aparecem aqui e no campo de resposta.</div> : (replies ?? []).slice(0, 3).map((reply) => <div key={reply.id} className="ob-tpl"><strong>{reply.title}</strong><span>{reply.body.length > 90 ? `${reply.body.slice(0, 90)}…` : reply.body}</span></div>)}
         <Link className="ob-btn" href="/operador/respostas">Gerenciar respostas</Link></article>
-      <article className="ob-card at-days"><div className="ob-head"><h2>Pedidos por dia</h2><span className="ob-chip">14 dias</span></div>
-        <ol className="ob-hist" aria-label="Pedidos por dia nos últimos 14 dias">{days.map((day, index) => <li key={day.key} className={index === 13 ? "is-current" : day.count ? "is-on" : ""} title={`${day.count} pedido(s)`}><i style={{ height: 4 + Math.round(day.count / dayMax * 64) }} />{day.label}<span className="screen-reader-only"> {day.count} pedido(s)</span></li>)}</ol></article>
-      <article className="ob-card at-kinds"><div className="ob-head"><h2>Tipos mais pedidos</h2><span className="ob-chip">30 dias</span></div>
-        <ul className="ob-bars">{kindBars.map(([kind, count]) => <li key={kind}><div><span>{KINDS[kind] ?? kind}</span><span className="ob-track"><i style={{ width: `${Math.round(count / kindMax * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul></article>
+      <details className="ob-card at-days"><summary className="disclosure-button">Pedidos por dia · 14 dias</summary>
+        <ol className="ob-hist" aria-label="Pedidos por dia nos últimos 14 dias">{days.map((day, index) => <li key={day.key} className={index === 13 ? "is-current" : day.count ? "is-on" : ""} title={`${day.count} pedido(s)`}><i style={{ height: 4 + Math.round(day.count / dayMax * 64) }} />{day.label}<span className="screen-reader-only"> {day.count} pedido(s)</span></li>)}</ol></details>
+      <details className="ob-card at-kinds"><summary className="disclosure-button">Tipos mais pedidos · 30 dias</summary>
+        <ul className="ob-bars">{kindBars.map(([kind, count]) => <li key={kind}><div><span>{KINDS[kind] ?? kind}</span><span className="ob-track"><i style={{ width: `${Math.round(count / kindMax * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul></details>
     </div>
   </div>;
 }

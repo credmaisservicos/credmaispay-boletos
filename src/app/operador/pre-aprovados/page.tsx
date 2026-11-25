@@ -137,34 +137,11 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
       <Link className="ob-btn" href={href({ sugeridos: !withSuggestions })}>{withSuggestions ? "Ocultar sugeridos" : "Sugeridos pelo histórico"}</Link>
       <span className="pa-sep" aria-hidden="true" />
       <input type="hidden" form="pa-bulk" name="return_to" value={self} />
-      <button className="ob-btn" type="submit" form="pa-bulk" formAction={extendPreapprovals}>Prorrogar selecionados</button>
+      <button className="ob-btn" type="submit" form="pa-bulk" formAction={extendPreapprovals}>Prorrogar selecionados por 30 dias</button>
       <button className="ob-btn" type="submit" form="pa-bulk" formAction={revokePreapprovals}>Revogar selecionados</button>
       <CsvButton filename="pre-aprovados.csv" label="Exportar" rows={[["Nome", "CPF", "Valor (R$)", "Parcelas", "Válida até", "Situação"], ...rows.map((row) => [row.full_name ?? "", row.cpf, (Number(row.amount_cents) / 100).toFixed(2).replace(".", ","), row.max_installments ? String(row.max_installments) : "", row.valid_until, row.revoked_at ? "Revogada" : row.valid_until >= today ? "Em vigor" : "Vencida"])]} />
     </div>}
-    <div className="pa-top">
-      <section className="ob-card ob-dark om-rise" aria-labelledby="pa-big"><span className="ob-label" id="pa-big">Valor liberado</span>
-        <span className="pa-bignum"><CountUp value={totalCents} format="brl" /></span>
-        <p className="ob-quiet">em {activeOffers.length} cliente(s){expiringSoon ? ` · ${expiringSoon} vencem em 7 dias` : ""}</p>
-        <dl className="pa-hero-facts"><div><dt>Média por cliente</dt><dd>{activeOffers.length ? formatCents(Math.round(totalCents / activeOffers.length)) : "—"}</dd></div><div><dt>Maior limite</dt><dd>{activeOffers.length ? formatCents(Math.max(...activeOffers.map((row) => Number(row.amount_cents)))) : "—"}</dd></div><div><dt>Vencem em 7 dias</dt><dd>{expiringSoon}</dd></div></dl></section>
-      <section className="ob-card om-rise" aria-labelledby="pa-ring"><h2 id="pa-ring">Viraram compra (90 dias)</h2>
-        <div className="pa-ring-row"><div className="ob-ring" style={{ "--v": rate } as CSSProperties} role="img" aria-label={`${rate}% de conversão`}><span>{rate}%</span></div>
-          <p className="ob-label">{usedCount} de {recentRows.length} pré-aprovados concedidos nos últimos 90 dias tiveram uma venda concluída depois da oferta.</p></div>
-        <nav className="ob-chips" aria-label="Filtros">{(Object.keys(FILTERS) as Filter[]).map((key) => <Link key={key} className="ob-chip" href={href({ filtro: key })} aria-current={key === filter ? "true" : undefined}>{FILTERS[key]}</Link>)}</nav></section>
-      <section className="ob-card om-rise pa-campaign" aria-labelledby="pa-camp"><div className="ob-head"><div><h2 id="pa-camp">Campanha de recompra</h2><p>Lista de ligação por loja com os pré-aprovados ativos e mensagem pronta</p></div></div>
-        {storeStats.length === 0 ? <div className="ob-ghost">Quando houver pré-aprovados ativos, cada loja aparece aqui com a lista para baixar e a conversão.</div>
-          : <ul className="pa-stores">{storeStats.map((store) => <li key={store.id}>
-            <span className="pa-store-name"><b>{store.name}</b><small>{store.active.length} ativo(s) · {store.used}/{store.offered} usados</small></span>
-            <span className="ob-track" role="img" aria-label={`Conversão de ${store.name}: ${store.rate}%`}><i className="om-grow" style={{ width: `${store.rate}%` }} /></span><b>{store.rate}%</b>
-            {canCredit && <span className="pa-store-acts">
-              <CsvButton filename={`pre-aprovados-${store.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`} label="Baixar lista" className="ob-chip" rows={listFor(store)} disabled={!store.active.length} />
-              <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit" disabled={!store.active.length}>Lembrar a loja</button></form>
-            </span>}</li>)}</ul>}
-        <CopyMessage text={WHATSAPP} /></section>
-    </div>
-    {withSuggestions && <section className="ob-card" aria-labelledby="pa-sug"><div className="ob-head"><div><h2 id="pa-sug">Sugeridos pelo histórico</h2><p>Clientes com 3 ou mais parcelas pagas e nenhuma em atraso, sem pré-aprovado em vigor. É só sugestão: a concessão é sua.</p></div><span className="ob-chip">{suggestions.length}</span></div>
-      {suggestions.length ? <ul className="ob-list">{suggestions.map((person) => <li key={person.id}><div><span className="ob-txt"><strong>{person.full_name}</strong><small>CPF {formatCpf(person.cpf)} · {storeName.get(person.store_id) ?? "loja"}</small></span>
-        <ModalAction label="Conceder" title={`Conceder a ${person.full_name}`} triggerClassName="ob-chip">{grantForm(person.cpf)}</ModalAction></div></li>)}</ul>
-        : <div className="ob-ghost">Nenhum cliente com esse histórico sem oferta em vigor agora.</div>}</section>}
+    <nav className="ob-chips" aria-label="Filtros">{(Object.keys(FILTERS) as Filter[]).map((key) => <Link key={key} className="ob-chip" href={href({ filtro: key })} aria-current={key === filter ? "true" : undefined}>{FILTERS[key]}</Link>)}</nav>
     <p className="ob-quiet">{total} pré-aprovação(ões) · página {page} de {totalPages}</p>
     <form id="pa-bulk" />
     {!error && rows.length === 0 ? <div className="ob-card"><div className="ob-ghost">Nenhum pré-aprovado ativo{q ? " para esta busca" : ""}. Quando um cliente com bom histórico receber crédito liberado, o cupom aparece aqui com limite e validade.</div></div>
@@ -198,5 +175,28 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
         </li>;
       })}</ul>}
     <ListPagination page={page} count={total} pageSize={PAGE_SIZE} href={(n) => href({ pagina: n })} label="Paginação" />
+    <div className="pa-top">
+      <section className="ob-card ob-dark om-rise" aria-labelledby="pa-big"><span className="ob-label" id="pa-big">Valor liberado</span>
+        <span className="pa-bignum"><CountUp value={totalCents} format="brl" /></span>
+        <p className="ob-quiet">em {activeOffers.length} cliente(s){expiringSoon ? ` · ${expiringSoon} vencem em 7 dias` : ""}</p>
+        <dl className="pa-hero-facts"><div><dt>Média por cliente</dt><dd>{activeOffers.length ? formatCents(Math.round(totalCents / activeOffers.length)) : "—"}</dd></div><div><dt>Maior limite</dt><dd>{activeOffers.length ? formatCents(Math.max(...activeOffers.map((row) => Number(row.amount_cents)))) : "—"}</dd></div><div><dt>Vencem em 7 dias</dt><dd>{expiringSoon}</dd></div></dl></section>
+      <section className="ob-card om-rise" aria-labelledby="pa-ring"><h2 id="pa-ring">Viraram compra (90 dias)</h2>
+        <div className="pa-ring-row"><div className="ob-ring" style={{ "--v": rate } as CSSProperties} role="img" aria-label={`${rate}% de conversão`}><span>{rate}%</span></div>
+          <p className="ob-label">{usedCount} de {recentRows.length} pré-aprovados concedidos nos últimos 90 dias tiveram uma venda concluída depois da oferta.</p></div></section>
+      <details className="ob-card om-rise pa-campaign"><summary>Campanha de recompra</summary><p className="ob-quiet">Lista de ligação por loja com os pré-aprovados ativos e mensagem pronta.</p>
+        {storeStats.length === 0 ? <div className="ob-ghost">Quando houver pré-aprovados ativos, cada loja aparece aqui com a lista para baixar e a conversão.</div>
+          : <ul className="pa-stores">{storeStats.map((store) => <li key={store.id}>
+            <span className="pa-store-name"><b>{store.name}</b><small>{store.active.length} ativo(s) · {store.used}/{store.offered} usados</small></span>
+            <span className="ob-track" role="img" aria-label={`Conversão de ${store.name}: ${store.rate}%`}><i className="om-grow" style={{ width: `${store.rate}%` }} /></span><b>{store.rate}%</b>
+            {canCredit && <span className="pa-store-acts">
+              <CsvButton filename={`pre-aprovados-${store.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`} label="Baixar lista" className="ob-chip" rows={listFor(store)} disabled={!store.active.length} />
+              <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit" disabled={!store.active.length}>Lembrar a loja</button></form>
+            </span>}</li>)}</ul>}
+        <CopyMessage text={WHATSAPP} /></details>
+    </div>
+    {withSuggestions && <section className="ob-card" aria-labelledby="pa-sug"><div className="ob-head"><div><h2 id="pa-sug">Candidatos sem oferta vigente</h2><p>Clientes com 3 ou mais parcelas pagas e nenhuma em atraso, sem pré-aprovado em vigor. É só sugestão: a concessão é sua.</p></div><span className="ob-chip">{suggestions.length}</span></div>
+      {suggestions.length ? <ul className="ob-list">{suggestions.map((person) => <li key={person.id}><div><span className="ob-txt"><strong>{person.full_name}</strong><small>CPF {formatCpf(person.cpf)} · {storeName.get(person.store_id) ?? "loja"}</small></span>
+        <ModalAction label="Conceder" title={`Conceder a ${person.full_name}`} triggerClassName="ob-chip">{grantForm(person.cpf)}</ModalAction></div></li>)}</ul>
+        : <div className="ob-ghost">Nenhum cliente com esse histórico sem oferta em vigor agora.</div>}</section>}
   </div>;
 }

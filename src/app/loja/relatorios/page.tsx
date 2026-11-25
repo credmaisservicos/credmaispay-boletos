@@ -1,9 +1,10 @@
-import { RankBars, RingChart } from "@/components/charts";
+import { RankBars } from "@/components/charts";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Clock3, ShoppingBag, TrendingDown, TrendingUp, Users } from "lucide-react";
+import { CheckCircle2, Clock3, ShoppingBag, TrendingDown, TrendingUp } from "lucide-react";
 import "./relatorios.css";
 import { ErrorNote } from "@/components/ui";
 import { ActionMenu } from "@/components/action-menu";
+import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import "@/components/store/store-extras.css";
 import { requireStoreCan } from "@/lib/store/context";
@@ -57,63 +58,56 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const reasons = [...(bench?.refusal_reasons ?? [])].sort((a, b) => Number(b.count) - Number(a.count));
 
   return <div className="page-content store-list-page store-reports ob-page rl-page">
-    <header className="ob-hello om-rise"><div><p>Financeiro · de {formatDay(sinceDay)} até hoje ({days} dias){sinceDays !== null && sinceDays !== days ? " · o relatório cobre de 7 dias a 12 meses" : ""}</p><h1>Saúde da carteira</h1><p>Vendas, aprovação, atraso e conversão da loja, com o período anterior ao lado para comparar.</p></div><div className="ob-acts no-print"><ActionMenu label="Exportar" title={`Exportar o relatório de ${days} dias`}><a className="button-secondary" href={`/loja/repasses/exportar?de=${sinceDay}&ate=${today}`}>Antecipações do período (CSV)</a><a className="button-secondary" href={`/loja/caixa/exportar?dia=${today}`}>Caixa de hoje (CSV)</a><PrintCarnetButton label="Imprimir relatório ou salvar PDF" /></ActionMenu><Link className="ob-btn" href="/loja/caixa">Caixa do dia</Link><Link className="ob-btn" href="/loja/cobrancas">Clientes em atraso</Link></div></header>
-    <div className="rl-bar no-print">
-    <form method="get" action="/loja/relatorios" className="rl-period" role="group" aria-label="Período dos resultados">
-      <nav className="ob-chips" aria-label="Períodos prontos">{PERIODS.map(([key, label]) => <Link key={key} className="ob-chip" href={key === "30" ? "/loja/relatorios" : `/loja/relatorios?dias=${key}`} aria-current={sinceDays === null && String(days) === key ? "true" : undefined}>{label}</Link>)}</nav>
-      <label className="rl-since" htmlFor="rl-since">Desde<input id="rl-since" name="desde" type="date" min={new Date(Date.parse(`${today}T12:00:00Z`) - 364 * 86_400_000).toISOString().slice(0, 10)} max={new Date(Date.parse(`${today}T12:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10)} defaultValue={sinceDays !== null ? sinceDay : ""} required /></label>
-      <span className="rl-until">até hoje</span>
-      <button className="ob-chip" type="submit">Aplicar</button>
-    </form>
-    <nav className="ob-chips" aria-label="Seções do relatório">{[["resultados", "Resultados"], ["carteira", "Carteira hoje"], ["conversao", "Conversão"], ["atendimento", "Atendimento"], ["segmento", "Segmento"]].map(([id, label]) => <Link key={id} className="ob-chip" href={`#${id}`}>{label}</Link>)}</nav>
-    </div>
-    <nav className="ob-grid rl-map om-stagger no-print" aria-label="Mapa do relatório">
-      <Link className="ob-card om-lift" href="#resultados"><h2>Vendas</h2><strong key={days} className="rl-num sv-swap">{now ? formatCents(Number(now.sales_cents)) : "—"}</strong><small>{now ? `${now.sales} venda(s) no período` : "indisponível"}</small></Link>
-      <Link className="ob-card om-lift" href="#resultados"><h2>Aprovação</h2><strong className="rl-num">{now && decided(now) ? pct(rate(now)) : "—"}</strong><small>das solicitações decididas</small></Link>
-      <Link className="ob-card om-lift" href="#carteira"><h2>Inadimplência</h2><strong className={`rl-num${delinquency > 0.1 ? " is-bad" : ""}`}>{health && Number(health.open_cents) > 0 ? pct(delinquency) : "—"}</strong><small>{health ? `${health.late_customers} cliente(s) com atraso` : "indisponível"}</small></Link>
-      <Link className="ob-card om-lift" href="#conversao"><h2>Fichas → venda</h2><strong className="rl-num">{insights && Number(insights.submitted) ? pct(Number(insights.sales) / Number(insights.submitted)) : "—"}</strong><small>conversão do período</small></Link>
-    </nav>
-    <div className="rl-lead">
-    {insights && <section className="ob-card rl-main om-rise" aria-label="Horários com mais pedidos"><div className="ob-head"><div><h2>Quando os pedidos chegam</h2><p>Pedidos por hora, horário de Brasília, últimos {days} dias.</p></div></div>
-      {hours.length > 0
-        ? <ul className="ob-hist rl-hist" role="img" aria-label={hours.map(([hour, count]) => `${hour} horas: ${count} pedidos`).join("; ")}>{hours.map(([hour, count], index) => <li key={hour} className={count === maxHour ? "is-on" : undefined} title={`${hour}h · ${count} pedido(s)`}><i className="om-grow-y" style={{ height: 4 + Math.round(count / maxHour * 90), animationDelay: `${index * 25}ms` }} />{hour}</li>)}</ul>
-        : <><ul className="ob-hist rl-hist" aria-hidden>{Array.from({ length: 16 }, (_, index) => <li key={index}><i />{index + 7}</li>)}</ul><p className="ob-quiet">Sem pedidos no período. Cada solicitação enviada conta no horário em que chegou; mande fichas online para ver o pico do seu balcão.</p></>}</section>}
-    {now && before && <section className="ob-card rl-compare om-rise" aria-labelledby="rl-compare-title"><div className="ob-head"><div><h2 id="rl-compare-title">Vendas: agora vs. antes</h2><p>{days} dias atuais e os {days} anteriores.</p></div></div>
-      <ul className="rl-pair">{[["Período anterior", Number(before.sales_cents), Number(before.sales), false], ["Últimos " + days + " dias", Number(now.sales_cents), Number(now.sales), true]].map(([label, cents, count, current]) => <li key={String(label)} className={current ? "is-now" : undefined}>
-        <span className="rl-pair-top"><span>{label}</span><strong>{formatCents(Number(cents))}</strong></span>
-        <span className="rl-pair-track" aria-hidden><i className="om-grow" style={{ width: `${Math.round(Number(cents) / Math.max(1, Number(now.sales_cents), Number(before.sales_cents)) * 100)}%` }} /></span>
-        <small>{String(count)} venda(s)</small>
-      </li>)}</ul>
-      <Delta now={Number(now.sales_cents)} before={Number(before.sales_cents)} format={formatCents} /></section>}
-    </div>
+    <FinanceHeading title="Relatórios da loja" backHref="/loja/financeiro" description="Confira a carteira de hoje e o resultado das vendas no período escolhido.">
+      <div className="inline-actions no-print"><PrintCarnetButton label="Imprimir relatório" /><ActionMenu label="Exportar dados relacionados" title="Arquivos de conferência">
+        <a className="button-secondary" href={`/loja/repasses/exportar?de=${sinceDay}&ate=${today}`}>CSV de antecipações geradas no período</a>
+        <a className="button-secondary" href={`/loja/caixa/exportar?dia=${today}`}>CSV do caixa de hoje</a>
+      </ActionMenu></div>
+    </FinanceHeading>
+    <nav className="ob-chips no-print" aria-label="Seções do relatório"><Link className="ob-chip" href="#carteira">Carteira hoje</Link><Link className="ob-chip" href="#resultados">Resultado do período</Link><Link className="ob-chip" href="#referencias">Referências</Link></nav>
+    <section className="store-report-section" id="carteira">
+      <div className="ob-head"><div><h2>Carteira hoje</h2><p>Parcelas dos clientes em {formatDay(today)}, no horário de Brasília. A CredMaisPay faz a cobrança.</p></div><Link className="button-secondary no-print" href="/loja/cobrancas">Clientes em atraso</Link></div>
+      {!health ? <ErrorNote retry>Não foi possível consultar a carteira atual.</ErrorNote> : <FinanceSummary label="Parcelas do crediário em aberto" metrics={[
+        { label: "Saldo da carteira em aberto", value: formatCents(Number(health.open_cents)), detail: "Parcelas a vencer e vencidas ainda em aberto" },
+        { label: "Saldo vencido", value: formatCents(Number(health.overdue_cents)), detail: Number(health.open_cents) > 0 ? `${pct(delinquency)} do saldo em aberto` : "Nenhuma parcela em aberto" },
+        { label: "Clientes com atraso", value: String(health.late_customers), detail: "Cobrança pela CredMaisPay", href: "/loja/cobrancas" },
+      ]} />}
+    </section>
+    <section className="store-report-section" id="resultados">
+      <div className="ob-head"><div><h2>Resultado do período</h2><p>De {formatDay(sinceDay)} a {formatDay(today)} · {days} dias comparados aos {days} anteriores.{sinceDays !== null && sinceDays !== days && " O início foi ajustado ao limite de 7 a 365 dias."}</p></div></div>
+      <div className="rl-bar no-print">
+        <form method="get" action="/loja/relatorios#resultados" className="rl-period" role="group" aria-label="Período dos resultados">
+          <nav className="ob-chips" aria-label="Períodos prontos">{PERIODS.map(([key, label]) => <Link key={key} className="ob-chip" href={key === "30" ? "/loja/relatorios#resultados" : `/loja/relatorios?dias=${key}#resultados`} aria-current={sinceDays === null && String(days) === key ? "true" : undefined}>{label}</Link>)}</nav>
+          <label className="rl-since" htmlFor="rl-since">Desde<input id="rl-since" name="desde" type="date" min={new Date(Date.parse(`${today}T12:00:00Z`) - 364 * 86_400_000).toISOString().slice(0, 10)} max={new Date(Date.parse(`${today}T12:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10)} defaultValue={sinceDays !== null ? sinceDay : ""} required /></label>
+          <span className="rl-until">até hoje</span>
+          <button className="ob-chip" type="submit">Aplicar</button>
+        </form>
+      </div>
 
-    <section className="store-report-section om-rise" id="resultados"><div><h2>Resultado do período</h2><p>Últimos {days} dias comparados aos {days} dias anteriores.</p></div>
       {!health || !now || !before ? <ErrorNote retry>Não foi possível calcular os resultados do período.</ErrorNote> : <div className="health-grid om-stagger">
         <article className="health-card"><span><ShoppingBag size={16} aria-hidden="true" /> Vendas no período</span><strong key={days} className="sv-swap">{formatCents(Number(now.sales_cents))}</strong><small>{now.sales} venda(s)</small><Delta now={Number(now.sales_cents)} before={Number(before.sales_cents)} format={formatCents} /></article>
-        <article className="health-card"><span><CheckCircle2 size={16} aria-hidden="true" /> Taxa de aprovação</span><strong>{decided(now) ? pct(rate(now)) : "—"}</strong><small>{now.approved} aprovada(s) · {now.rejected} recusada(s) de {now.submitted} enviada(s)</small>{decided(now) && decided(before) ? <Delta now={Math.round(rate(now) * 100)} before={Math.round(rate(before) * 100)} format={value => `${numbers.format(value)} ponto(s)`} /> : <small className="health-delta">Sem decisões suficientes nos dois períodos para comparar.</small>}</article>
+        <article className="health-card"><span><CheckCircle2 size={16} aria-hidden="true" /> Taxa de aprovação</span><strong>{decided(now) ? pct(rate(now)) : "—"}</strong><small>{now.approved} aprovada(s) de {decided(now)} decisões · {now.rejected} recusada(s)</small>{decided(now) && decided(before) ? <Delta now={Math.round(rate(now) * 100)} before={Math.round(rate(before) * 100)} format={value => `${numbers.format(value)} ponto(s)`} /> : <small className="health-delta">Sem decisões suficientes nos dois períodos para comparar.</small>}</article>
         <article className="health-card"><span><Clock3 size={16} aria-hidden="true" /> Tempo médio de análise</span><strong>{duration(now.avg_minutes === null ? null : Number(now.avg_minutes))}</strong><small>Do envio até a primeira resposta.</small>{now.avg_minutes !== null && before.avg_minutes !== null ? <Delta now={Number(now.avg_minutes)} before={Number(before.avg_minutes)} better="down" format={duration} /> : <small className="health-delta">Sem tempo de análise nos dois períodos para comparar.</small>}</article>
       </div>}
     </section>
 
-    <section className="store-report-section om-rise" id="carteira"><div><h2>Carteira hoje</h2><p>Posição de {formatDay(todayInBrazil())}. Estes números não dependem do filtro de período.</p></div>
-      {!health ? <ErrorNote retry>Não foi possível consultar a carteira atual.</ErrorNote> : <div className="health-grid om-stagger">
-        <article className="health-card"><RingChart title="Vencido sobre o aberto" share={Number(health.open_cents) > 0 ? Math.min(1, Number(health.overdue_cents) / Number(health.open_cents)) : 0} center={Number(health.open_cents) > 0 ? pct(delinquency) : "0%"} centerLabel="vencido" rows={[{ label: "Vencido", display: formatCents(Number(health.overdue_cents)), tone: "solid" }, { label: "Em aberto", display: formatCents(Number(health.open_cents)), tone: "hollow" }]} /></article>
-        <article className={`health-card ${delinquency > 0.1 ? "is-bad" : ""}`}><span><AlertTriangle size={16} aria-hidden="true" /> Inadimplência</span><strong>{Number(health.open_cents) > 0 ? pct(delinquency) : "—"}</strong><small>{Number(health.open_cents) > 0 ? `${formatCents(Number(health.overdue_cents))} vencido de ${formatCents(Number(health.open_cents))} em aberto` : "Nenhuma parcela em aberto para calcular a proporção."}</small>{Number(health.overdue_cents) > 0 && <Link className="button-secondary" href="/loja/clientes?filtro=atraso">Ver clientes em atraso</Link>}</article>
-        <article className="health-card"><span><Users size={16} aria-hidden="true" /> Clientes com atraso</span><strong>{health.late_customers}</strong><small>A cobrança dos clientes é feita pela CredMaisPay.</small>{Number(health.late_customers) > 0 && <Link className="button-secondary" href="/loja/clientes?filtro=atraso">Ver quem são</Link>}</article>
-      </div>}
-    </section>
-
-    <section className="store-report-section om-rise" id="conversao"><div><h2>Do contato à venda</h2><p>Movimento dos últimos {days} dias. Produtos ordenados por quantidade de vendas.</p></div>
-      {!insights ? <ErrorNote retry>Não foi possível calcular conversões, produtos e horários.</ErrorNote> : <div className="health-grid om-stagger">
+    <section className="store-report-section om-rise" id="conversao"><div><h2>Solicitações e vendas</h2><p>Movimento dos últimos {days} dias. Produtos ordenados por quantidade de vendas.</p></div>
+      {!insights ? <ErrorNote retry>Não foi possível carregar solicitações e produtos do período.</ErrorNote> : <div className="health-grid om-stagger">
         <article className="health-card"><span>Fichas online que viraram solicitação</span><strong>{Number(insights.forms) ? pct(Number(insights.forms_converted) / Number(insights.forms)) : "—"}</strong><small>{insights.forms_converted} de {insights.forms} ficha(s)</small><Link className="button-secondary" href="/loja/fichas">Ver fichas online</Link></article>
-        <article className="health-card"><span>Solicitação → venda</span><strong>{Number(insights.submitted) ? pct(Number(insights.sales) / Number(insights.submitted)) : "—"}</strong><small>{insights.sales} venda(s) e {insights.submitted} solicitações enviadas no período. São contagens por data do evento.</small></article>
+        <article className="health-card"><span>Vendas por solicitação enviada</span><strong>{Number(insights.submitted) ? pct(Number(insights.sales) / Number(insights.submitted)) : "—"}</strong><small>{insights.sales} venda(s) e {insights.submitted} solicitações enviadas no período. São contagens por data do evento.</small></article>
         <article className="health-card"><span>Ticket médio no crediário</span><strong>{Number(insights.sales) ? formatCents(Number(insights.avg_ticket_cents)) : "—"}</strong><small>{Number(insights.sales) ? `Média de ${numbers.format(Number(insights.avg_installments))} parcelas por venda.` : "Nenhuma venda no período para calcular a média."}</small></article>
         <article className="health-card"><span>Produtos mais vendidos</span>{products.length ? <ol className="top-products">{products.map(item => <li key={item.product}><strong>{item.product}</strong><small>{item.count} venda(s) · {formatCents(Number(item.cents))}</small></li>)}</ol> : <small>Nenhuma venda no período.</small>}</article>
-        <article className="health-card report-hours"><span>Horários com mais pedidos</span><small>Horário de Brasília · últimos {days} dias.</small>{hours.length ? <><div className="report-hour-scroll"><div className="hour-bars" role="img" aria-label={hours.map(([hour, count]) => `${hour} horas: ${count} pedidos`).join("; ")}>{hours.map(([hour, count]) => <div key={hour} title={`${hour}h · ${count} pedido(s)`}><span aria-hidden="true" style={{ height: `${Math.round(count / maxHour * 100)}%` }} /><small>{hour}h</small></div>)}</div></div><details className="report-chart-values"><summary className="disclosure-button">Ver quantidades por horário</summary><ul className="report-values">{hours.map(([hour, count]) => <li key={hour}><span>{hour}h</span><strong>{count} pedido(s)</strong></li>)}</ul></details></> : <small>Sem pedidos no período.</small>}</article>
         <article className="health-card"><RankBars title="Pedidos por dia da semana" empty="Sem pedidos no período." rows={Object.keys(insights.by_weekday).length ? WEEKDAYS.map((day, index) => ({ key: day, label: day, value: Number(insights.by_weekday[index] ?? 0), display: `${Number(insights.by_weekday[index] ?? 0)} pedido(s)` })) : []} /></article>
       </div>}
     </section>
 
+    {insights && <details className="ob-card rl-hours"><summary className="disclosure-button">Quando os pedidos chegam</summary><p className="ob-quiet">Pedidos por hora, horário de Brasília, últimos {days} dias.</p>
+      {hours.length > 0
+        ? <ul className="ob-hist rl-hist" role="img" aria-label={hours.map(([hour, count]) => `${hour} horas: ${count} pedidos`).join("; ")}>{hours.map(([hour, count], index) => <li key={hour} className={count === maxHour ? "is-on" : undefined} title={`${hour}h · ${count} pedido(s)`}><i className="om-grow-y" style={{ height: 4 + Math.round(count / maxHour * 90), animationDelay: `${index * 25}ms` }} />{hour}</li>)}</ul>
+        : <p className="ob-quiet">Sem solicitações enviadas no período.</p>}
+      {hours.length > 0 && <details className="report-chart-values"><summary className="disclosure-button">Ver quantidades por horário</summary><ul className="report-values">{hours.map(([hour, count]) => <li key={hour}><span>{hour}h</span><strong>{count} pedido(s)</strong></li>)}</ul></details>}
+    </details>}
+    <details className="ob-card rl-references" id="referencias"><summary className="disclosure-button">Referências de atendimento e do segmento</summary>
     <section className="store-report-section om-rise" id="atendimento"><div><h2>Preenchimento no balcão</h2><p>Referência fixa dos últimos 90 dias.</p></div>
       {!fill ? <ErrorNote retry>Não foi possível consultar o tempo de preenchimento das fichas.</ErrorNote> : <div className="health-grid"><article className="health-card"><span><Clock3 size={16} aria-hidden="true" /> Tempo médio de preenchimento</span><strong>{Number(fill.form_count) < 3 ? "Poucos dados" : duration(fill.avg_minutes === null ? null : Number(fill.avg_minutes))}</strong><small>Da abertura da ficha ao envio · {fill.form_count} ficha(s) nos últimos 90 dias.</small></article></div>}
     </section>
@@ -125,6 +119,6 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
         <article className="health-card"><span>Motivos de recusa da loja</span><small>Últimos 6 meses · do mais frequente ao menos frequente.</small><RankBars title="" hatch empty="Nenhuma recusa registrada nesse intervalo." rows={reasons.map(row => ({ key: row.reason, label: row.reason, value: Number(row.count), display: `${Number(row.count)}x` }))} /></article>
       </div>}
     </section>
-    <p className="page-footnote">Inadimplência é a proporção entre parcelas vencidas e não pagas e o total em aberto hoje. “—” indica falta de base para calcular taxas e tempos.</p>
+    </details>
   </div>;
 }

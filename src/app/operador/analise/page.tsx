@@ -12,6 +12,7 @@ import { CHECKLIST_ITEMS } from "@/components/operator/analysis-tools";
 import { CountUp } from "@/components/operator/count-up";
 import { CreditDecision } from "@/components/operator/credit-decision";
 import { CreditViewer, type CreditDocument } from "@/components/operator/credit-viewer";
+import { isPreviewMode } from "@/lib/preview/client";
 import { ModalAction } from "@/components/modal-action";
 import { ConfirmAction } from "@/components/confirm-action";
 import { aiRequestDraft } from "@/lib/ai/findings";
@@ -169,9 +170,9 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       <div><p>Analisar em sequência · ficha {position} de {ordered.length}</p><h1>{customer?.full_name ?? "Cliente"}</h1>
         <p className="aw-meta"><ApplicationStatus status={application.status} /><span><Store size={13} className="inline" /> {store?.name}</span>{application.submitted_at && <span><Clock3 size={13} className="inline" /> {waitLabel(application.submitted_at)}</span>}{application.customer_waiting && application.status === "submitted" && <span className="aw-chip is-hot">Cliente aguardando na loja</span>}</p></div>
       <div className="ob-acts">
+        <Link className="ob-btn" href={queueReturn}>Voltar à fila</Link>
         <Link className="ob-btn" href={`/operador/solicitacoes/${application.id}?${queueContext}`}><ExternalLink size={14} /> Ficha completa</Link>
-        {nextHref && <Link className="ob-btn" href={nextHref}>Pular</Link>}
-        {nextHref && <Link className="ob-btn is-dark" href={nextHref}>Próxima <ArrowRight size={14} /></Link>}
+        {nextHref && <Link className="ob-btn" href={nextHref}>Pular para a próxima <ArrowRight size={14} aria-hidden="true" /></Link>}
       </div>
     </div>
     {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada. Esta é a próxima da fila.</div>}
@@ -192,33 +193,37 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       <AnalysisShortcuts nextHref={nextHref} canDecide={canDecide} />
       {canDecide && <span className="aw-sep" aria-hidden="true" />}
       {customer && <Link className="aw-btn" href={`/operador/consultas?ref=${sealDocument(customer.cpf) ?? ""}`}>Consultar bureau</Link>}
-      {customer && canCredit && <ModalAction label="Incluir restrição" title="Incluir CPF na lista de restrição" subtitle="Só avisa o analista; nunca recusa sozinha." triggerClassName="aw-btn"><form action={addCpfRestrictionDetailed} className="decision-form">
+      {customer && canCredit && <details className="aw-cpf-actions">
+        <summary className="aw-btn">Ações do CPF</summary>
+        <div className="aw-cpf-buttons">
+        <ModalAction label="Incluir restrição" title="Incluir CPF na lista de restrição" subtitle="Só avisa o analista; nunca recusa sozinha." triggerClassName="aw-btn"><form action={addCpfRestrictionDetailed} className="decision-form">
         <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="back" value={back} />
         <div className="form-field"><label htmlFor="restriction-category">Categoria</label><select id="restriction-category" name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
         <div className="form-field"><label htmlFor="restriction-reason">Motivo (de 5 a 500 caracteres)</label><textarea id="restriction-reason" name="reason" rows={3} minLength={5} maxLength={500} required /></div>
         <div className="form-field"><label htmlFor="restriction-until">Validade (opcional)</label><input id="restriction-until" name="expires_on" type="date" min={todayInBrazil(1)} /></div>
         <p className="form-microcopy">Depois de salvar, você continua nesta ficha.</p>
-        <div><button className="button-primary" type="submit">Incluir restrição</button></div></form></ModalAction>}
-      {customer && canCredit && <ModalAction label="Definir limite do CPF" title="Limite de crédito do CPF" triggerClassName="aw-btn"><form action={setCreditLimit} className="decision-form">
+        <div><button className="button-primary" type="submit">Incluir restrição</button></div></form></ModalAction>
+        <ModalAction label="Definir limite do CPF" title="Limite de crédito do CPF" triggerClassName="aw-btn"><form action={setCreditLimit} className="decision-form">
         <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} />
         <div className="form-field"><label htmlFor="limit">Limite (R$)</label><input id="limit" name="limit" inputMode="decimal" defaultValue={creditLimit ? (Number(creditLimit.limit_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="Ex.: 2.000,00" /></div>
         <div className="form-field"><label htmlFor="limit-reason">Motivo (opcional)</label><input id="limit-reason" name="reason" maxLength={300} defaultValue={creditLimit?.reason ?? ""} /></div>
         <div className="inline-actions"><button className="button-primary" type="submit">Salvar limite</button></div></form>
-        {creditLimit && <div className="mt-2"><ConfirmAction action={setCreditLimit} hidden={{ cpf: customer.cpf, return_to: back, remove: "1" }} label="Remover limite" warning="O CPF fica sem limite manual: a análise deixa de avisar quando a proposta passa do valor." confirmLabel="Confirmo a remoção do limite" /></div>}</ModalAction>}
-      {customer && canCredit && <ModalAction label="Conceder pré-aprovado" title="Pré-aprovação" subtitle="Uma oferta: cada compra ainda passa pela análise." triggerClassName="aw-btn" wide><form action={grantPreapproval} className="decision-form">
+        {creditLimit && <div className="mt-2"><ConfirmAction action={setCreditLimit} hidden={{ cpf: customer.cpf, return_to: back, remove: "1" }} label="Remover limite" warning="O CPF fica sem limite manual: a análise deixa de avisar quando a proposta passa do valor." confirmLabel="Confirmo a remoção do limite" /></div>}</ModalAction>
+        <ModalAction label="Conceder pré-aprovado" title="Pré-aprovação" subtitle="Uma oferta: cada compra ainda passa pela análise." triggerClassName="aw-btn" wide><form action={grantPreapproval} className="decision-form">
         <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} />
         <div className="form-field"><label htmlFor="pre-amount">Valor pré-aprovado (R$)</label><input id="pre-amount" name="amount" inputMode="decimal" required placeholder="Ex.: 1.500,00" /></div>
         <div className="form-field"><label htmlFor="pre-installments">Máximo de parcelas (opcional)</label><input id="pre-installments" name="max_installments" type="number" min={1} max={24} /></div>
         <div className="form-field"><label htmlFor="pre-until">Válido até</label><input id="pre-until" name="valid_until" type="date" required min={today} max={todayInBrazil(366)} /></div>
         <div className="form-field"><label htmlFor="pre-note">Observação interna (opcional)</label><input id="pre-note" name="note" maxLength={300} /></div>
-        <div><button className="button-primary" type="submit">Conceder pré-aprovação</button></div></form></ModalAction>}
+        <div><button className="button-primary" type="submit">Conceder pré-aprovação</button></div></form></ModalAction>
+        </div>
+      </details>}
       <span className="aw-sep" aria-hidden="true" />
       <ModalAction label={`Compras anteriores (${earlier.length})`} title="Fichas anteriores deste CPF" subtitle="Em todas as lojas." triggerClassName="aw-btn">
         {earlier.length ? <ul className="ob-list">{earlier.map((row) => <li key={row.id}><Link href={`/operador/solicitacoes/${row.id}`}><span className="ob-txt"><strong>{formatCents(row.proposed_sale_amount_cents)} · {APPLICATION_STATUS_LABELS[row.status] ?? row.status}</strong><small>{earlierStoreName.get(row.store_id) ?? "Loja"} · {row.protocol} · {formatDay(row.created_at.slice(0, 10))}</small></span></Link></li>)}</ul> : <p className="ob-label">Nenhuma ficha anterior deste CPF.</p>}
         {customer && <p><Link className="table-link action-control" href={cpfHref(customer.cpf)}>Histórico completo do CPF</Link></p>}
       </ModalAction>
       <a className="aw-btn" href="#analysis-note">Nota interna</a>
-      {nextHref ? <Link className="aw-btn" href={nextHref} data-k="N">Próxima</Link> : null}
     </div>
 
     <div className="aw-ws" key={application.id}>
@@ -251,8 +256,9 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       </div>
 
       <div className="aw-center">
-        <section className="ob-card om-rise aw-viewer" id="analysis-documents" aria-label="Documentos da solicitação" tabIndex={-1}>
-          <CreditViewer key={application.id} documents={viewerDocuments} canCredit={canCredit} />
+        <section className="ob-card om-rise aw-viewer" id="analysis-documents" aria-labelledby="analysis-documents-title" tabIndex={-1}>
+          <h2 id="analysis-documents-title">Documentos da solicitação</h2>
+          <CreditViewer key={application.id} documents={viewerDocuments} canCredit={canCredit} preview={await isPreviewMode()} />
         </section>
         <section className="ob-card" aria-labelledby="timeline-title"><h2 id="timeline-title">Linha do tempo da ficha</h2>
           {(events ?? []).length ? <ol className="aw-timeline">{(events ?? []).map((event) => <li key={event.id}><b>{formatDateTime(event.created_at)}</b> {AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}{event.actor_id === user.id ? " · você" : event.actor_id && operatorName.has(event.actor_id) ? ` · ${operatorName.get(event.actor_id)}` : ""}</li>)}</ol> : <p className="ob-label">Nenhum evento registrado ainda.</p>}</section>
@@ -266,6 +272,11 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       <aside className="ob-card ob-dark om-rise aw-decide" aria-label="Decisão">
         {canDecide && <>
           <p className="aw-who"><strong>{customer?.full_name ?? "Cliente"}</strong><span>{store?.name} · {application.protocol}</span></p>
+          <section className="aw-decision-context" aria-label="Conferência registrada">
+            <strong>{CHECKLIST_ITEMS.filter(item => checked.has(item.key)).length} de {CHECKLIST_ITEMS.length} itens conferidos</strong>
+            {currentStep >= 0 && <small>Falta conferir: {CHECKLIST_ITEMS[currentStep].label}</small>}
+            <small>{nextHref ? "Há outra ficha na sequência." : "Última ficha disponível na sequência."} <Link className="table-link" href={queueReturn}>Voltar à fila com os filtros</Link></small>
+          </section>
           <CreditDecision key={application.id} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} proposedInstallmentCents={application.proposed_installment_cents} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={aiRequest} />
           <form action={saveChecklistInSequence} className="aw-check"><input type="hidden" name="application_id" value={application.id} />
             <fieldset><legend>Checklist (apoio; não decide nada)</legend>{CHECKLIST_ITEMS.map((item) => <label key={item.key}><input type="checkbox" name="items" value={item.key} defaultChecked={checked.has(item.key)} /> {item.label}</label>)}</fieldset>

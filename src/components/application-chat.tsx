@@ -29,6 +29,14 @@ export async function ApplicationChat({ applicationId, messages, side, back, err
   replies?: { id: string; title: string; body: string }[]; replyVars?: ReplyVars;
 }) {
   const files = messages.length ? await chatFiles(applicationId) : new Map<string, ChatFile[]>();
+  const uploadQuery = new URLSearchParams({ application_id: applicationId });
+  if (side === "store") {
+    const returnQuery = new URLSearchParams(back.split("?")[1]);
+    for (const name of ["voltar", "voltarFichas"]) {
+      const value = returnQuery.get(name);
+      if (value) uploadQuery.set(name, value);
+    }
+  }
   const attached = (message: ApplicationMessage) => (files.get(message.id) ?? []).map((file) => {
     const pdf = file.mime_type === "application/pdf";
     return <a key={file.id} className="chat-file" href={`/api/solicitacoes/anexo/${file.id}`} target="_blank" rel="noreferrer">
@@ -63,7 +71,7 @@ export async function ApplicationChat({ applicationId, messages, side, back, err
     </form>
     <Suspense><ApplicationChatNotice messages={UPLOAD_MESSAGES} /></Suspense>
     {/* The id also goes in the URL so an oversized upload (body not read) still returns to the same application. */}
-    <form action={`/api/solicitacoes/anexo?application_id=${encodeURIComponent(applicationId)}`} method="post" encType="multipart/form-data" className="chat-attach">
+    <form action={`/api/solicitacoes/anexo?${uploadQuery}`} method="post" encType="multipart/form-data" className="chat-attach">
       <input type="hidden" name="application_id" value={applicationId} />
       <label htmlFor={`chat-file-${applicationId}`}><Paperclip size={14} aria-hidden /> Anexar arquivo <small>PDF, JPG ou PNG, até 10 MB</small></label>
       <input id={`chat-file-${applicationId}`} name="file" type="file" required accept="application/pdf,image/png,image/jpeg" />

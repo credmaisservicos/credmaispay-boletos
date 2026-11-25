@@ -33,10 +33,17 @@ try {
   ok("unit filter restored from the address", await b.evaluate(`document.getElementById("sum-unit").value`) === "00000000-0000-4000-8000-0000000000b2");
   ok("only the chosen unit is shown", await b.evaluate(`document.querySelectorAll(".units-grid .unit-card").length`) === 1);
   ok("scope line names the period in Brasilia", /1 de out\. de 2026 a 31 de out\. de 2026 \(horário de Brasília\)/.test(await b.text(".unit-scope")));
-  await b.open("/unidades/resumo?de=2026-02-30&ate=2026-03-01"); await pause(2500);
-  ok("invalid date warns instead of silently changing", /Data inválida/.test(await b.text("main")));
+  await b.open("/unidades/resumo?de=2026-02-30&ate=2026-03-01");
+  let invalidNotice = "";
+  for (let attempt = 0; attempt < 20; attempt++) {
+    invalidNotice = await b.text(".info-banner");
+    if (/Data inválida/.test(invalidNotice)) break;
+    await pause(150);
+  }
+  ok("invalid date warns instead of silently changing", /Data inválida/.test(invalidNotice), invalidNotice);
   await b.open("/unidades/resumo?unidade=11111111-1111-4111-8111-111111111111"); await pause(2500);
-  ok("unit outside the administered ones is ignored with a notice", /não está entre as que você administra/.test(await b.text("main")));
+  const unitNotice = (await b.text(".info-banner")).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  ok("unit outside the administered ones is ignored with a notice", unitNotice.includes("essa unidade nao esta entre as que voce administra") && unitNotice.includes("mostrando todas."), unitNotice);
 
   // 3. Layout, contrast and focus on every size and theme.
   for (const mode of ["light", "dark"]) for (const width of SIZES) {

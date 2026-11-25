@@ -7,6 +7,7 @@ import { ErrorNote } from "@/components/ui";
 import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
 import { ListPagination } from "@/components/list-pagination";
+import { StoreCrumb } from "@/components/store/store-crumb";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeListPage } from "@/lib/store/list-filters";
 import { bureauTopupState } from "@/lib/bureau/store-filters";
@@ -14,6 +15,7 @@ import { getBankConfig } from "@/lib/bank/asaas";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isPreviewMode } from "@/lib/preview/client";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import styles from "../consultas.module.css";
 
 const ERRORS: Record<string, string> = {
   valor: "Informe um valor de R$ 50,00 a R$ 10.000,00.", invalid: "Informe um valor de R$ 50,00 a R$ 10.000,00.",
@@ -40,24 +42,55 @@ export default async function StoreBureauTopupPage({ searchParams }: { searchPar
     history = await load(page);
   }
   const canCreate = bankReady && !balanceError && !active.error;
+  const invalidAmount = params.erro === "valor" || params.erro === "invalid";
+  const activeRows = active.data ?? [];
+  const showPixFirst = activeRows.length > 0 || Boolean(active.error);
+
+  const pixPanel = <section className="panel" id="pix-ativos" tabIndex={-1} aria-labelledby="pix-ativos-title">
+    <div className="panel-header"><div><h2 id="pix-ativos-title">Pix disponíveis</h2>{activeRows.length > 0 && <p>{active.count ?? activeRows.length} aguardando pagamento. Depois de pagar, use “Atualizar saldo e Pix” para conferir a confirmação.</p>}</div></div>
+    {active.error ? <ErrorNote retry>Não foi possível conferir os Pix gerados. Atualize antes de criar uma nova recarga.</ErrorNote>
+      : activeRows.length === 0 ? <p className="empty-state">Nenhum Pix válido aguardando pagamento.{canCreate && " Gere um código na seção Nova recarga."}</p>
+      : <div className="bureau-active-pix">
+        {(active.count ?? 0) > activeRows.length && <p className="ob-quiet">Mostrando os {activeRows.length} Pix mais recentes.</p>}
+        {activeRows.map((row, index) => <details key={row.id} className="bureau-pix-card" open={index === 0}>
+          <summary className="disclosure-button">Recarga de {formatCents(Number(row.amount_cents))} · até {formatDateTime(row.charge_expires_at!)}</summary>
+          <div className="lv-pix">
+            <PixQr value={row.pix_copy_paste!} label={`QR code do Pix da recarga de ${formatCents(Number(row.amount_cents))}`} />
+            <div className="pix-box"><label htmlFor={`topup-pix-${row.id}`}>Pix copia e cola</label><textarea id={`topup-pix-${row.id}`} readOnly value={row.pix_copy_paste!} rows={3} /><div className="inline-actions"><CopyButton value={row.pix_copy_paste!} label="Copiar código Pix" /></div></div>
+          </div>
+        </details>)}
+      </div>}
+  </section>;
+  const createForm = <form action={createStoreCreditTopup} className="bureau-topup-form"><fieldset disabled={!canCreate}>
+      <legend className="screen-reader-only">Valor da nova recarga</legend>
+      <label className="store-filter-field" htmlFor="topup-amount">Valor da recarga em reais<input id="topup-amount" name="amount" inputMode="decimal" autoComplete="off" required maxLength={20} placeholder="Ex.: 100,00" defaultValue="100,00" aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? "topup-error" : "topup-limits"} /></label>
+      {invalidAmount ? <p id="topup-error" className="form-error" role="alert">{ERRORS.valor}</p> : <p id="topup-limits" className="form-microcopy">De R$ 50,00 a R$ 10.000,00.</p>}
+      <PendingSubmit className="button-primary" pendingLabel="Gerando Pix…" disabled={!canCreate}><QrCode size={16} aria-hidden="true" /> Gerar Pix</PendingSubmit>
+    </fieldset></form>;
+  const createPanel = activeRows.length > 0
+    ? <details className="ob-card" open={invalidAmount || undefined}><summary id="recarregar" className="disclosure-button">Nova recarga</summary><p className="ob-quiet">Você já tem Pix disponível. Gere outro se precisar de uma recarga adicional.</p>{createForm}</details>
+    : <section className="ob-card" id="recarregar" tabIndex={-1} aria-labelledby="nova-recarga-title"><div className="ob-head"><h2 id="nova-recarga-title">Nova recarga</h2></div>{createForm}</section>;
 
   return <div className="page-content store-list-page store-bureau store-bureau-topups ob-page lv-page">
-    <div className="ob-hello"><div><p>Consultas de crédito · Pix de R$ 50,00 a R$ 10.000,00 · {active.error ? "Pix ativos indisponíveis" : `${active.count ?? 0} Pix aguardando pagamento`}</p><h1>Recarregar saldo</h1></div><div className="ob-acts"><RetryButton label="Atualizar situação" pendingLabel="Atualizando…" /><Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link><Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link></div></div>
-    <section className="ob-card ob-dark" aria-label="Saldo atual"><p className="ob-label">Saldo atual</p><strong className="lv-balance">{balanceError ? "—" : formatCents(Number(balance?.balance_cents ?? 0))}</strong><p className="ob-quiet">Recargas de R$ 50,00 a R$ 10.000,00 por Pix. O saldo muda só depois da confirmação do pagamento.</p></section>
-    <nav className="ob-chips" aria-label="Seções de recargas"><Link className="ob-chip" href="#pix-ativos">Pix disponíveis</Link><Link className="ob-chip" href="#recarregar">Nova recarga</Link><Link className="ob-chip" href="#historico-recargas">Histórico de recargas</Link></nav>
-    {params.pix && <div className="info-banner" role="status">Pix gerado. Confira os códigos disponíveis abaixo. O saldo muda somente após a confirmação do pagamento.</div>}
-    {params.erro && <div className="form-error" role="alert">{ERRORS[params.erro] ?? ERRORS.failed}</div>}
+    <header className="ob-hello"><div><StoreCrumb parent="Histórico e extrato" href="/loja/consultas/historico">Recarga</StoreCrumb><h1>Recarregar saldo</h1><p>Use Pix para adicionar saldo às consultas de crédito.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link></div></header>
+    <section className="ob-card ob-dark" aria-labelledby="saldo-atual">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="saldo-atual" className="text-sm font-bold">Saldo atual</h2><strong className="lv-balance">{balanceError ? "—" : formatCents(Number(balance?.balance_cents ?? 0))}</strong></div><RetryButton label="Atualizar saldo e Pix" pendingLabel="Atualizando…" /></div>
+      <p className="ob-quiet">O saldo fica disponível após a confirmação do pagamento.</p>
+    </section>
+    <nav className="ob-chips" aria-label="Seções de recargas">
+      {showPixFirst && <Link className="ob-chip" href="#pix-ativos">Pix disponíveis</Link>}
+      <Link className="ob-chip" href="#recarregar">Nova recarga</Link>
+      {!showPixFirst && <Link className="ob-chip" href="#pix-ativos">Pix disponíveis</Link>}
+      <Link className="ob-chip" href="#historico-recargas">Histórico de recargas</Link>
+    </nav>
+    {params.pix && !active.error && <p className="info-banner" role="status">Pix gerado. {activeRows.length ? "Abra o código em Pix disponíveis para pagar." : "Confira a situação no histórico de recargas."}</p>}
+    {params.erro && !invalidAmount && <div className="form-error" role="alert">{ERRORS[params.erro] ?? ERRORS.failed}</div>}
     {balanceError && <ErrorNote retry>Não foi possível consultar o saldo. A geração de uma nova recarga fica indisponível até os dados carregarem.</ErrorNote>}
     {!bankReady && <div className="info-banner">{preview ? "Demonstração: recargas e pagamentos estão desativados." : "A geração de Pix está indisponível no momento. Para recarregar, fale com a CredMaisPay."} <Link className="button-secondary" href="/loja/suporte#novo">Falar com a CredMaisPay</Link></div>}
-    <div className="lv-split">
-    <section className="panel" id="pix-ativos"><div className="panel-header"><div><h2>Pix disponíveis</h2><p>{active.error ? "Consulta indisponível" : `${active.count ?? 0} Pix válido(s). Mostrando até os 10 mais recentes, independentemente da página do histórico.`}</p></div></div>
-      {active.error ? <ErrorNote retry>Não foi possível conferir os Pix já gerados. Atualize antes de criar uma nova recarga.</ErrorNote> : (active.data ?? []).length === 0 ? <p className="empty-state">Nenhum Pix válido aguardando pagamento. Você pode gerar uma recarga abaixo quando o serviço estiver disponível.</p> : <div className="bureau-active-pix">{(active.data ?? []).map(row => <article key={row.id} className="bureau-pix-card"><h3>Recarga de {formatCents(Number(row.amount_cents))}</h3><div className="lv-pix"><PixQr value={row.pix_copy_paste!} label={`QR code do Pix da recarga de ${formatCents(Number(row.amount_cents))}`} /><div className="pix-box"><label htmlFor={`topup-pix-${row.id}`}>Pix copia e cola</label><textarea id={`topup-pix-${row.id}`} readOnly value={row.pix_copy_paste!} rows={3} /><div className="inline-actions"><CopyButton value={row.pix_copy_paste!} label="Copiar código Pix" /><small>Válido até {formatDateTime(row.charge_expires_at!)}</small></div></div></div><p className="form-microcopy">Após pagar no app do banco, use “Atualizar situação” para conferir a confirmação. Não gere outro Pix para repetir o mesmo pagamento.</p></article>)}</div>}
-    </section>
-    <section className="ob-card" id="recarregar"><h2>Nova recarga</h2><p>Gerar um código não adiciona saldo. O valor é creditado após a confirmação do pagamento.</p>
-      <form action={createStoreCreditTopup} className="bureau-topup-form"><fieldset disabled={!canCreate}><legend className="screen-reader-only">Valor da nova recarga</legend><label className="store-filter-field" htmlFor="topup-amount">Valor da recarga em reais<input id="topup-amount" name="amount" inputMode="decimal" autoComplete="off" required maxLength={20} placeholder="Ex.: 100,00" defaultValue="100,00" aria-describedby="topup-limits" /></label><p id="topup-limits" className="form-microcopy">Mínimo R$ 50,00 · máximo R$ 10.000,00.</p><PendingSubmit className="button-primary" pendingLabel="Gerando Pix…" disabled={!canCreate}><QrCode size={16} aria-hidden="true" /> Gerar Pix da recarga</PendingSubmit></fieldset></form>
-    </section>
+    <div className={`lv-split ${styles.topupMain}`}>
+      {showPixFirst ? <>{pixPanel}{createPanel}</> : <>{createPanel}{pixPanel}</>}
     </div>
-    <section className="panel" id="historico-recargas"><div className="panel-header"><div><h2>Histórico de recargas</h2><p>{history.error ? "Histórico indisponível" : history.count ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, history.count)} de ${history.count} recarga(s)` : "Nenhuma recarga registrada."}</p></div></div>
+    <section className="panel" id="historico-recargas" tabIndex={-1}><div className="panel-header"><div><h2>Histórico de recargas</h2>{!history.error && <p>{history.count ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, history.count)} de ${history.count} recargas` : "As recargas geradas e a situação de pagamento aparecem aqui."}</p>}</div></div>
       {history.error ? <ErrorNote retry>Não foi possível carregar as recargas.</ErrorNote> : <>{(history.data ?? []).length > 0 && <div className="overflow-x-auto"><table className="data-table store-cards"><thead><tr><th>Pedida em</th><th>Valor</th><th>Situação</th><th>Pagamento</th></tr></thead><tbody>{(history.data ?? []).map(row => { const status = bureauTopupState(row); return <tr key={row.id}><td data-label="Pedida em">{formatDateTime(row.created_at)}</td><td data-label="Valor"><strong>{formatCents(Number(row.amount_cents))}</strong></td><td data-label="Situação"><span className={`status-pill ${status.tone}`}>{status.label}</span></td><td data-label="Pagamento">{row.paid_at ? formatDateTime(row.paid_at) : "Não confirmado"}</td></tr>; })}</tbody></table></div>}<ListPagination page={page} count={history.count ?? 0} pageSize={pageSize} href={next => `/loja/consultas/recarga${next > 1 ? `?pagina=${next}` : ""}#historico-recargas`} label="Páginas das recargas" /></>}
     </section>
   </div>;

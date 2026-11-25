@@ -11,6 +11,7 @@ function load(path, overrides = {}) {
   return module.exports;
 }
 const queryText = (value, limit = 100) => typeof value === "string" ? value.trim().slice(0, limit) : "";
+const listFilters = load("../src/lib/store/list-filters.ts", { "../ui/search-params.mjs": { queryText } });
 const { searchTerm } = load("../src/lib/queries/applications.ts", { "@/lib/queries/batch": {} });
 const payouts = load("../src/lib/queries/payouts.ts", { "@/lib/queries/applications": { searchTerm }, "@/lib/store/list-filters": { storeFilterDay: value => value } });
 const operator = load("../src/lib/operator/payouts.ts", { "@/lib/ui/search-params.mjs": { queryText }, "@/lib/queries/payouts": payouts, "@/lib/store/list-filters": { storeFilterDay: value => value } });
@@ -27,6 +28,16 @@ test("store search uses one RPC and never sends store/browser IDs or matching UU
   assert.equal(client.calls.length, 1); assert.equal(client.calls[0].name, "store_payout_page");
   assert.deepEqual(client.calls[0].args, { p_page: 21, p_query: "Maria", p_statuses: ["completed"], p_source: "entry", p_from: "2026-11-01", p_to: "2026-11-10", p_export: false });
   assert.equal(JSON.stringify(client.calls[0].args).includes("sale_ids"), false);
+});
+
+test("approval and cancelled filters reach page and CSV with the existing RPC states", async () => {
+  for (const [key, status] of [["aprovacao", "awaiting_approval"], ["cancelados", "cancelled"]]) {
+    const client = database();
+    const filters = payouts.readPayoutFilters({ filtro: key });
+    await payouts.loadStorePayoutPage(client, filters, 1);
+    await payouts.loadStorePayouts(client, filters);
+    assert.deepEqual(client.calls.map((call) => call.args.p_statuses), [[status], [status]]);
+  }
 });
 
 test("RPC failure or malformed response is recoverable and never a successful empty/partial export", async () => {
@@ -61,6 +72,7 @@ function storeExport(result, canFinance = true, blockedError = null) {
     "@/lib/store/permissions": { storeCan: () => canFinance },
     "@/lib/queries/payouts": { ...payouts, loadStorePayouts: async (_client, _filters, q) => { calls.push(q); return result; } },
     "@/lib/ui/labels": { payoutSourceLabel: load("../src/lib/ui/labels.ts").payoutSourceLabel, PAYOUT_STATUS: { completed: { label: "Concluído" } } },
+    "@/lib/csv": load("../src/lib/csv.ts"),
   });
   return { calls, run: () => GET(new Request("https://example.test/loja/repasses/exportar?q=Maria&store_id=foreign")) };
 }
@@ -86,9 +98,9 @@ test("store page preserves filters after page ten and does not display false emp
   let fail = false;
   const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
   const page = load("../src/app/loja/repasses/page.tsx", new Proxy({
-    "@/lib/ui/search-params.mjs": { queryText }, "@/lib/store/list-filters": { storeListPage: value => Number(value) || 1 }, "next/link": { __esModule: true, default: "Link" }, "./repasses.css": {}, "@/lib/store/advance-progress.mjs": { INSTALLMENTS_NOTE: "", advanceProgress: () => ({ next: "", why: "" }) },
+    "@/lib/ui/search-params.mjs": { queryText }, "@/lib/store/list-filters": listFilters, "next/link": { __esModule: true, default: "Link" }, "./repasses.css": {}, "@/lib/store/advance-progress.mjs": { INSTALLMENTS_NOTE: "", advanceProgress: () => ({ next: "", why: "" }) },
     "@/lib/ui/labels": { formatCents: String, formatDateTime: String, formatDay: String, STORE_PAYOUT_STATUS: {} },
-    "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "native-store", client: { from: () => ({ select() { return this; }, eq() { return this; }, neq() { return this; }, gte() { return this; }, lt() { return this; }, in() { return this; }, limit: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: { payout_method: "pix" }, error: null }) }), rpc: async () => ({ data: [], error: null }) } }) },
+    "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "native-store", client: { from: () => ({ select() { return this; }, eq() { return this; }, neq() { return this; }, gte() { return this; }, lt() { return this; }, in() { return this; }, limit: async () => ({ data: [], count: 0, error: null }), maybeSingle: async () => ({ data: { payout_method: "pix" }, error: null }) }), rpc: async () => ({ data: [], error: null }) } }) },
     "@/lib/queries/payouts": { ...payouts, loadStorePayoutPage: async (_client, _filters, page) => ({ ...payload({ page, count: 675, amount_cents: 12000 }), error: fail ? { code: "XX000" } : null }) },
   }, { get(target, name) { return name === "lucide-react" || name.startsWith("@/components/") ? components : target[name]; } })).default;
   const tree = await page({ searchParams: Promise.resolve({ q: "Maria", filtro: "concluidos", origem: "entrada", pagina: "12" }) });

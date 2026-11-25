@@ -23,7 +23,7 @@ const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "
 const brl = (cents: number) => currency.format(cents / 100);
 const ACTIONS = [
   { value: "approved", label: "Aprovar", icon: Check },
-  { value: "needs_information", label: "Pedir informação", icon: MessageSquareWarning },
+  { value: "needs_information", label: "Devolver à loja", icon: MessageSquareWarning },
   { value: "rejected", label: "Recusar", icon: X },
 ] as const;
 
@@ -44,15 +44,16 @@ const REASON_TEMPLATES: Record<"rejected" | "needs_information", string[]> = {
 };
 
 /** `aiRequest`: draft of "Pedir informação" built from the AI document findings (the analyst edits and sends). */
-export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays = 7, mode, aiRequest, queueReturn }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string }) {
+export function DecisionForm({ applicationId, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays = 7, mode, aiRequest, queueReturn, requestDocuments = false }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string; requestDocuments?: boolean }) {
   const [requestedDocs, setRequestedDocs] = useState<string[]>([]);
-  const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>("approved");
+  const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>(requestDocuments ? "needs_information" : "approved");
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
   const [entry, setEntry] = useState((proposedEntry / 100).toFixed(2));
   const [count, setCount] = useState(String(proposedInstallmentCount));
   const [rate, setRate] = useState((defaultAddonRateBps / 100).toFixed(2));
-  const [reason, setReason] = useState("");
+  const [reasons, setReasons] = useState({ approved: "", rejected: "", needs_information: "" });
+  const setReason = (value: string) => setReasons((current) => ({ ...current, [actionType]: value }));
   const saleCents = Math.round(Number(saleAmount) * 100);
   const entryCents = Math.round(Number(entry) * 100);
   const rateBps = Math.round(Number(rate) * 100);
@@ -63,8 +64,8 @@ export function DecisionForm({ applicationId, proposedAmount, proposedEntry, pro
   const entryTooHigh = saleCents > 0 && entryCents >= saleCents;
   const changed = saleCents !== proposedAmount || entryCents !== proposedEntry || Number(count) !== proposedInstallmentCount || rateBps !== defaultAddonRateBps;
 
-  return <section className="decision-dark-card detail-card">
-    <div className="form-panel-heading"><div><h2>Registrar decisão</h2><p>A decisão é manual e fica registrada com autor e horário.</p></div></div>
+  return <section className="decision-dark-card detail-card" id="analise" tabIndex={-1} aria-labelledby="decision-title">
+    <div className="form-panel-heading"><div><h2 id="decision-title">Registrar decisão</h2><p>A decisão é manual e fica registrada com autor e horário.</p></div></div>
     <form action={formAction} className="decision-form">
       {mode && <input type="hidden" name="mode" value={mode} />}<input type="hidden" name="application_id" value={applicationId} />
       {queueReturn && <input type="hidden" name="queue_return" value={queueReturn} />}
@@ -97,15 +98,19 @@ export function DecisionForm({ applicationId, proposedAmount, proposedEntry, pro
         <div className="form-field"><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, validDays)} required /><small className="form-microcopy">Depois dessa data a loja não consegue concluir a venda.</small></div>
       </>}
 
-      <div className="form-field"><label htmlFor="decision-reason">{actionType === "approved" ? "Observação para a loja (opcional)" : actionType === "rejected" ? "Motivo da recusa" : "O que a loja precisa enviar"}</label><textarea id="decision-reason" name="reason" value={reason} onChange={(event) => setReason(event.target.value)} minLength={actionType === "approved" ? undefined : 3} maxLength={500} required={actionType !== "approved"} placeholder={actionType === "needs_information" ? "Ex.: extrato do mês mais recente legível." : actionType === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
-      {actionType === "needs_information" && <fieldset className="weekday-picker"><legend>Documentos que a loja deve reenviar</legend>
-        {[["identity", "Identidade"], ["address", "Endereço"], ["bank_statement", "Extratos"], ["income", "Renda"], ["other", "Outro"]].map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={requestedDocs.includes(value)} onChange={(event) => setRequestedDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {label}</label>)}</fieldset>}
-      {actionType === "needs_information" && requestedDocs.length === 0 && <p className="form-microcopy" role="status">Selecione pelo menos um documento.</p>}
-      {aiRequest && <button type="button" className="button-secondary ai-request-button" onClick={() => { setActionType("needs_information"); setReason(aiRequest.text); setRequestedDocs(aiRequest.documents); }}><MessageSquareWarning size={14} aria-hidden /> Pedir o que a IA apontou</button>}
-      {actionType !== "approved" && <div className="reason-templates" aria-label="Modelos de motivo">{REASON_TEMPLATES[actionType].map((text) => <button key={text} type="button" className="filter-chip" onClick={() => setReason(text)}>{text.length > 44 ? `${text.slice(0, 42)}…` : text}</button>)}</div>}
+      {actionType === "needs_information" && <>
+        <p className="form-microcopy">A loja recebe o pedido e a ficha fica em <strong>Aguardando a loja</strong> até ser reenviada.</p>
+        <fieldset className="weekday-picker" aria-describedby="decision-documents-hint"><legend>Documentos que a loja deve enviar</legend>
+          <p id="decision-documents-hint" className="form-microcopy">Selecione pelo menos um documento.</p>
+          {[["identity", "RG ou CNH"], ["address", "Comprovante de endereço"], ["bank_statement", "Extratos bancários"], ["income", "Comprovante de renda"], ["other", "Outro documento"]].map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={requestedDocs.includes(value)} onChange={(event) => setRequestedDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {label}</label>)}
+        </fieldset>
+      </>}
+      <div className="form-field"><label htmlFor="decision-reason">{actionType === "approved" ? "Observação para a loja (opcional)" : actionType === "rejected" ? "Motivo da recusa" : "Instruções para a loja"}</label><textarea id="decision-reason" name="reason" value={reasons[actionType]} onChange={(event) => setReason(event.target.value)} minLength={actionType === "approved" ? undefined : 3} maxLength={500} required={actionType !== "approved"} placeholder={actionType === "needs_information" ? "Ex.: envie o extrato do último mês, completo e legível." : actionType === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
+      {aiRequest && <button type="button" className="button-secondary ai-request-button" onClick={() => { setActionType("needs_information"); setReasons((current) => ({ ...current, needs_information: aiRequest.text })); setRequestedDocs(aiRequest.documents); }}><MessageSquareWarning size={14} aria-hidden /> Pedir o que a IA apontou</button>}
+      {actionType !== "approved" && <details className="decision-templates"><summary className="disclosure-button">Modelos de motivo</summary><div className="reason-templates">{REASON_TEMPLATES[actionType].map((text) => <button key={text} type="button" className="filter-chip" onClick={() => setReason(text)}>{text}</button>)}</div></details>}
       {state.message && <p className="decision-error" role="alert">{state.message}</p>}
       <button className={`button-primary decision-submit is-${actionType}`} type="submit" disabled={pending || (actionType === "approved" && (!quote || entryTooHigh)) || (actionType === "needs_information" && requestedDocs.length === 0)}>
-        {pending ? "Salvando…" : actionType === "approved" ? <><Check size={14} /> Registrar aprovação</> : actionType === "rejected" ? <><X size={14} /> Registrar recusa</> : <><MessageSquareWarning size={14} /> Pedir informação à loja</>}
+        {pending ? "Salvando…" : actionType === "approved" ? <><Check size={14} aria-hidden="true" /> Registrar aprovação</> : actionType === "rejected" ? <><X size={14} aria-hidden="true" /> Registrar recusa</> : <><MessageSquareWarning size={14} aria-hidden="true" /> Enviar pedido à loja</>}
       </button>
       {actionType === "approved" && <p className="decision-footnote">Diferenças de centavos são distribuídas entre as parcelas para a soma fechar no total exato.</p>}
     </form>

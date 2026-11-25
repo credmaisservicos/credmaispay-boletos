@@ -14,13 +14,25 @@ export async function POST(request: Request) {
   const role = context?.membership?.active ? context.membership.role : null;
   if (!context || !role || !["operator", "store_admin", "store_staff"].includes(role)) return new Response("Acesso negado.", { status: 403 });
   const area = role === "operator" ? "operador" : "loja";
-  const back = (id: string, flag: string) => new Response(null, { status: 303, headers: { Location: `/${area}/solicitacoes/${id}?anexo=${flag}#conversa` } });
+  const query = new URL(request.url).searchParams;
+  const back = (id: string, flag: string) => {
+    const target = new URL(`/${area}/solicitacoes/${id}`, "http://localhost");
+    // The detail page validates the list filters again. Never take a redirect path from the request.
+    if (area === "loja" && query.get("application_id") === id) {
+      for (const name of ["voltar", "voltarFichas"]) {
+        const value = query.get(name);
+        if (value && value.length <= (name === "voltar" ? 1800 : 4096)) target.searchParams.set(name, value);
+      }
+    }
+    target.searchParams.set("anexo", flag);
+    return new Response(null, { status: 303, headers: { Location: `${target.pathname}${target.search}#conversa` } });
+  };
   let form: FormData;
   try { form = await readBoundedFormData(request, MAX_UPLOAD_REQUEST_BYTES); }
   catch (error) {
     // The form also sends the application in the query string, so the notice lands on the same application.
     const flag = error instanceof BodyTooLargeError ? "tamanho" : "erro";
-    const applicationId = new URL(request.url).searchParams.get("application_id") ?? "";
+    const applicationId = query.get("application_id") ?? "";
     return UUID.test(applicationId) ? back(applicationId, flag) : new Response(null, { status: 303, headers: { Location: `/${area}/solicitacoes?erro=anexo-${flag}` } });
   }
   const id = String(form.get("application_id") ?? "");

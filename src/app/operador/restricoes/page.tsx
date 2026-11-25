@@ -95,9 +95,11 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
   const cardOf = (row: Restriction) => {
     const open = openByCpf.get(row.cpf) ?? [];
     const gone = Boolean(row.removed_at);
-    const ends = row.expires_on && !gone && Date.parse(`${row.expires_on}T12:00:00-03:00`) - clock() < 14 * 86_400_000;
+    const expired = row.removed_reason === "Restrição temporária vencida" || (!gone && Boolean(row.expires_on && row.expires_on < today));
+    const ends = row.expires_on && !gone && !expired && Date.parse(`${row.expires_on}T12:00:00-03:00`) - clock() < 14 * 86_400_000;
     return <li key={row.id} className={`rs-card${open.length ? " is-hot" : ""}${gone ? " is-gone" : ""}`} style={{ borderLeftColor: SHADE[row.category] ?? SHADE.outro }}>
       <code>{mask(row.cpf)}</code>
+      <span className="ob-chip">{expired ? "Vencida" : gone ? "Retirada" : row.expires_on ? "Temporária" : "Permanente"}</span>
       <span className="ob-chip">{RESTRICTION_CATEGORIES[row.category as keyof typeof RESTRICTION_CATEGORIES] ?? row.category}</span>
       <p className="ob-label">{gone ? `Retirado em ${formatDateTime(row.removed_at!)}${row.removed_by ? ` por ${who.get(row.removed_by) ?? "equipe"}` : ""}` : `por ${row.created_by ? who.get(row.created_by) ?? "equipe" : "sistema"} · ${formatDateTime(row.created_at)}`} · {row.expires_on && !gone ? <span className={ends ? "rs-ends" : undefined}>até {shortDay(row.expires_on)}</span> : gone ? row.removed_reason : "permanente"}</p>
       <p className="rs-reason">{row.reason}</p>
@@ -164,20 +166,20 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
       </form> : <p className="status-explainer">Somente analistas de crédito e administradores alteram a lista.</p>}
     </section></div>
       <div className="rs-side">
-        <section className="ob-card" aria-labelledby="rs-donut"><h2 id="rs-donut">Por categoria</h2>
+        <section className="ob-card" aria-labelledby="rs-donut"><details><summary id="rs-donut">Por categoria</summary>
           <svg className="rs-donut" viewBox="0 0 100 100" role="img" aria-label={active.length ? counts.map((item) => `${item.label} ${item.total}`).join(", ") : "Nenhum CPF em vigor"}>
             <circle cx="50" cy="50" r="38" fill="none" stroke="var(--surface-soft)" strokeWidth="22" />
             {arcs.map((arc) => <circle key={arc.key} className="om-draw" cx="50" cy="50" r="38" fill="none" strokeWidth="22" stroke={SHADE[arc.key]} pathLength="1000" style={{ strokeDasharray: `${Math.max(1, arc.length - 6)} 1000`, "--om-to": -arc.offset } as CSSProperties} />)}
             <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className="rs-donut-n">{active.length}</text>
           </svg>
-          <ul className="rs-legend">{counts.map((item) => <li key={item.key}><i style={{ background: SHADE[item.key] }} />{item.label}<b>{item.total}</b></li>)}</ul></section>
+          <ul className="rs-legend">{counts.map((item) => <li key={item.key}><i style={{ background: SHADE[item.key] }} />{item.label}<b>{item.total}</b></li>)}</ul></details></section>
         <section className="ob-card" aria-labelledby="rs-links"><h2 id="rs-links">CPFs ligados</h2>
           <p className="ob-quiet">Mesmo telefone ou endereço de um CPF da lista. Serve para conferir; nada é bloqueado.</p>
           {links.length ? <ul className="ob-list">{links.map((item) => <li key={`${item.cpf}-${item.linked_to}`}><Link href={cpfHref(item.cpf)}><span className="ob-txt"><strong>{mask(item.cpf)}</strong><small>mesmo {item.via} de {mask(item.linked_to)}{item.last_application_at ? ` · ficha ${formatDateTime(item.last_application_at)}` : ""}</small></span></Link></li>)}</ul>
             : <div className="ob-ghost">{canEdit ? "Nenhum CPF ligado a um CPF da lista." : "Somente a equipe de crédito vê as ligações."}</div>}</section>
-        <section className="ob-card" aria-labelledby="rs-time"><h2 id="rs-time">Linha do tempo</h2>
+        <section className="ob-card" aria-labelledby="rs-time"><details><summary id="rs-time">Linha do tempo</summary>
           {timeline.length ? <ol className="rs-timeline">{timeline.map((item, index) => <li key={`${item.row.id}-${item.kind}-${index}`}><b>{item.kind}</b> {mask(item.row.cpf)} · {item.note}<small>{item.by ? who.get(item.by) ?? "Equipe" : "Sistema"} · {formatDateTime(item.at)}</small></li>)}</ol>
-            : <div className="ob-ghost">Inclusões e retiradas aparecem aqui, com quem fez e quando.</div>}</section>
+            : <div className="ob-ghost">Inclusões e retiradas aparecem aqui, com quem fez e quando.</div>}</details></section>
       </div>
     </div>
     

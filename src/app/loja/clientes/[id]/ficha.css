@@ -1,7 +1,11 @@
 /* Customer file: identity and the contact buttons on top, then cards that read one after another. */
 .cf-page { gap: 14px; }
-.cf-page .ob-hello h1 { display: flex; align-items: center; gap: 6px; }
+.cf-page .ob-hello h1 { overflow-wrap: anywhere; }
 .cf-page .ob-acts > * { min-height: 44px; }
+.cf-page .st-crumb { margin-bottom: 6px; }
+.cf-page .st-crumb a, .cf-page .disclosure-button { min-height: 44px; }
+.cf-registration > .detail-data-grid { margin-top: 8px; }
+.cf-page .target-form { align-items: end; }
 .cf-page .settings-columns { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
 .cf-page .detail-data-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .cf-page .data-item { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
@@ -45,8 +49,6 @@
 .cf-contact > div:first-child { display: grid; flex: 1 1 320px; gap: 4px; min-width: 0; }
 .cf-contact h2 { margin: 0; font-size: 15px; }
 .cf-contact-number { font-size: 26px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.cf-contact-message { display: flex; gap: 6px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.cf-contact-message svg { flex: none; margin-top: 2px; }
 .cf-contact-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .cf-contact-acts .ob-btn { min-height: 44px; }
 @media (max-width: 860px) { .cf-contact-acts { flex: 1 1 100%; } .cf-contact-acts .ob-btn { flex: 1 1 auto; justify-content: center; } }
@@ -55,7 +57,10 @@
 .cf-tabs .ob-chip { min-height: 44px; padding: 0 16px; font-size: 13px; }
 .cf-tab-stack { display: grid; gap: 14px; min-width: 0; }
 .cf-tab-stack > .detail-card { margin: 0; }
-@media (max-width: 520px) { .cf-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
+@media (max-width: 520px) {
+  .cf-tabs { position: static; flex-wrap: wrap; }
+  .cf-money-row dd { white-space: normal; overflow-wrap: anywhere; }
+}
 /* Note actions ("Marcar como feito", "Editar", "Excluir") stay on one line on phones; beats the store's table-link wrap rule. */
 html:root .store-shell .cf-page .timeline .inline-actions :is(.table-link, button, summary) { white-space: nowrap; }
 html:root .store-shell .cf-page .timeline .inline-actions { flex-wrap: wrap; gap: 6px 12px; }

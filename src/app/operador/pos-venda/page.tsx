@@ -1,3 +1,4 @@
+import { PublicMessagePreview } from "@/components/operator/public-message-preview";
 import { ModalAction } from "@/components/modal-action";
 import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
 import { CountUp } from "@/components/operator/count-up";
@@ -38,9 +39,9 @@ export default async function OperatorAftersalesPage({ searchParams }: { searchP
 
   // The same follow-up form behind "Iniciar acompanhamento", "Concluir" and "Registrar nota": only the status changes.
   const followupForm = (item: CaseAftersale, next: "in_review" | "resolved") => <form action={recordCaseFollowup} className="mt-3 grid gap-4"><input type="hidden" name="id" value={item.id} /><input type="hidden" name="request_key" value={randomUUID()} /><input type="hidden" name="pagina" value={page} />
-    <div className="form-field"><label htmlFor={`status-${item.id}-${next}`}>Status público seguro</label><select id={`status-${item.id}-${next}`} name="status" defaultValue={next}><option value="in_review">Em acompanhamento</option><option value="resolved">Acompanhamento concluído</option></select></div>
-    <div className="form-field"><label htmlFor={`notes-${item.id}-${next}`}>Nota interna do operador</label><textarea id={`notes-${item.id}-${next}`} name="notes" required minLength={3} maxLength={1000} rows={3} /><p className="form-microcopy">Não aparece para o cliente nem para a loja.</p></div>
-    <div className="form-field"><label htmlFor={`public-${item.id}-${next}`}>Mensagem pública ao cliente (opcional)</label><textarea id={`public-${item.id}-${next}`} name="public_message" maxLength={500} rows={3} /><p className="form-microcopy">Ao preencher, este texto aparece no app. Não significa estorno ou cancelamento financeiro.</p></div><div><PendingSubmit className="button-primary" pendingLabel="Registrando…">Registrar acompanhamento</PendingSubmit></div>
+    <div className="form-field"><label htmlFor={`status-${item.id}-${next}`}>Etapa que aparece para o cliente</label><select id={`status-${item.id}-${next}`} name="status" defaultValue={next}><option value="in_review">Em acompanhamento</option><option value="resolved">Acompanhamento concluído</option></select></div>
+    <div className="form-field"><label htmlFor={`notes-${item.id}-${next}`}>Nota interna da CredMaisPay</label><textarea id={`notes-${item.id}-${next}`} name="notes" required minLength={3} maxLength={1000} rows={3} /><p className="form-microcopy">Não aparece para o cliente nem para a loja.</p></div>
+    <PublicMessagePreview id={`public-${item.id}-${next}`} /><div><PendingSubmit className="button-primary" pendingLabel="Registrando…">Registrar acompanhamento</PendingSubmit></div>
   </form>;
 
   const card = (item: CaseAftersale) => {

@@ -15,7 +15,7 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 .qb-toggle.is-on i { background: var(--ink); }
 .qb-toggle.is-on i::after { left: 16px; }
 
-.qb-hero { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.qb-hero { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: stretch; }
 .qb-gauge { align-items: center; justify-content: center; text-align: center; }
 .qb-gauge svg { width: 220px; max-width: 100%; height: 130px; }
 .qb-gauge path { stroke: color-mix(in srgb, var(--ink) 12%, var(--surface)); }
@@ -47,6 +47,11 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 .qb-open { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 13px; font-weight: 800; text-decoration: none; }
 .qb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; grid-column: 1 / -1; }
 .qb-acts form { display: contents; }
+.qb-row-more { display: contents; }
+.qb-row-more > summary { gap: 4px; list-style: none; }
+.qb-row-more > summary::-webkit-details-marker { display: none; }
+.qb-row-more[open] > summary svg { transform: rotate(180deg); }
+.qb-row-more-items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; padding-top: 4px; }
 .qb-act { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .qb-act[aria-disabled="true"] { opacity: .5; cursor: default; }
 .qb-menu { position: relative; }
@@ -72,6 +77,8 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 .qb-saved form { display: block; }
 .qb-lane .target-form { display: grid; gap: 6px; }
 .qb-lane .target-form input { min-height: 44px; }
+
+.qb-secondary[open] > summary { margin-bottom: 10px; }
 
 @media (max-width: 1280px) {
   .qb-hero, .qb-lanes { grid-template-columns: minmax(0, 1fr); }

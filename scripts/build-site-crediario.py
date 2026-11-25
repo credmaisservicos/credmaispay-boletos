@@ -38,6 +38,12 @@ html = html.replace(header_cta, '<a href="/cadastro-loja" class="sc-jePOid kIiQt
 html = html.replace('<a href="/entrar">Acessar plataforma</a>', '<a href="/cadastro-loja">Cadastre sua loja</a><a href="/entrar">Acessar plataforma</a>', 1)
 html = html.replace("</head>", "<style>.cmp-header .cmp-header-cta.cmp-signup-cta{background-color:#ff7a00!important;margin-right:8px!important}.cmp-header .cmp-header-cta.cmp-signup-cta:hover{background-color:#e86d00!important}</style></head>", 1)
 
+# Keep a single customer entry on all screen sizes.
+hero_old = "<a class=\"sc-aXZVg fBzvbK d-none d-md-block text-center text-white\" href=\"#section-como-funciona-a-entrada\" style=\"padding-top: 12px;\">Ver como funciona</a><a class=\"sc-aXZVg fBzvbK d-block d-md-none text-center text-white\" href=\"#section-como-funciona-a-entrada\" style=\"padding-top: 12px;\">Ver como funciona</a>"
+hero_new = "<a class=\"sc-aXZVg fBzvbK d-block text-center text-white\" href=\"/lojas\" style=\"padding-top: 12px;\">Encontrar loja parceira</a><a class=\"d-block mt-3 text-center\" href=\"/cliente\">Já sou cliente</a>"
+html = html.replace(hero_old, hero_new, 1)
+html = html.replace(header_cta, header_cta.replace("Acessar plataforma", "Entrar no painel"), 1)
+
 # FAQ: the answers only existed in the removed bundles. Our own answers, plus a small script that opens/closes
 # each question and filters them by the search box.
 FAQ = {

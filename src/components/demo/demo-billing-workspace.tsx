@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, Bell, CheckCircle2, ExternalLink, Search, WalletCards } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ArrowRight, Bell, CheckCircle2, Search, WalletCards } from "lucide-react";
 import { DemoShell } from "@/components/demo/demo-shell";
+import { readDemoRows } from "@/components/demo/demo-storage";
 import { demoSeedRequests, demoStorageKey, demoStoreId, type DemoRequest } from "@/lib/demo/model";
 import { markDemoInstallmentPaid, registerDemoBoleto } from "@/lib/demo/workflow";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "UTC" });
+const exampleBoletoUrl = "https://example.invalid/boleto";
 
 /** Store payout for one installment: its share of the principal (sale − entry), same rule as the real system. */
 function payoutShare(request: DemoRequest, installmentNumber: number) {
@@ -33,15 +35,7 @@ export function DemoBillingWorkspace({ requestId, initialView }: { requestId: st
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      try {
-        const saved = window.localStorage.getItem(demoStorageKey);
-        if (saved) {
-          const parsed: unknown = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.every((row) => row?.application?.id && Array.isArray(row?.application?.installments))) setRows(parsed as DemoRequest[]);
-        }
-      } catch {
-        window.localStorage.removeItem(demoStorageKey);
-      }
+      setRows(readDemoRows(window.localStorage));
       setReady(true);
     }, 0);
     return () => window.clearTimeout(timer);
@@ -54,13 +48,15 @@ export function DemoBillingWorkspace({ requestId, initialView }: { requestId: st
   const sales = rows.filter((row) => row.application.status === "sale_completed" && Array.isArray(row.application.installments));
   const scopedSales = view === "loja" ? sales.filter((row) => row.application.storeId === demoStoreId) : sales;
   const visibleSales = scopedSales.filter((row) => !search || `${row.customerName} ${row.application.id} ${row.storeName}`.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")));
-  const selected = rows.find((row) => row.application.id === selectedId) ?? null;
-  const entries = useMemo(() => visibleSales.flatMap((sale) => (sale.application.installments ?? []).map((installment) => ({ sale, installment }))), [visibleSales]);
-  const openCount = entries.filter(({ installment }) => installment.status !== "paid").length;
-  const paidCount = entries.length - openCount;
-  const paidOutCents = entries.filter(({ installment }) => installment.status === "paid").reduce((sum, { sale, installment }) => sum + payoutShare(sale, installment.installmentNumber), 0)
+  const selected = visibleSales.find((row) => row.application.id === selectedId) ?? visibleSales[0] ?? null;
+  const invalidReference = ready && selectedId !== "" && !scopedSales.some((row) => row.application.id === selectedId);
+  const installments = selected?.application.installments ?? [];
+  const allInstallments = visibleSales.flatMap((sale) => (sale.application.installments ?? []).map((installment) => ({ sale, installment })));
+  const openCount = allInstallments.filter(({ installment }) => installment.status !== "paid").length;
+  const paidCount = allInstallments.length - openCount;
+  const paidOutCents = allInstallments.filter(({ installment }) => installment.status === "paid").reduce((sum, { sale, installment }) => sum + payoutShare(sale, installment.installmentNumber), 0)
     + visibleSales.reduce((sum, sale) => sum + (sale.application.approvedTerms?.entryCents ?? 0), 0);
-  const overdueCount = entries.filter(({ installment }) => installment.status !== "paid" && installment.dueOn < new Date().toISOString().slice(0, 10)).length;
+  const overdueCount = allInstallments.filter(({ installment }) => installment.status !== "paid" && installment.dueOn < new Date().toISOString().slice(0, 10)).length;
 
   function updateApplication(id: string, update: (request: DemoRequest) => DemoRequest, message: string) {
     try {
@@ -75,48 +71,64 @@ export function DemoBillingWorkspace({ requestId, initialView }: { requestId: st
     }
   }
 
-  function saveBoleto(event: FormEvent<HTMLFormElement>, id: string, installmentNumber: number) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const url = String(form.get("boleto_url") ?? "").trim();
-    const line = String(form.get("digitable_line") ?? "").trim();
-    updateApplication(id, (request) => ({ ...request, application: registerDemoBoleto(request.application, installmentNumber, url, line) }), "Boleto registrado na demonstração.");
-    event.currentTarget.reset();
+  function simulateBoleto(id: string, installmentNumber: number) {
+    updateApplication(id, (request) => ({ ...request, application: registerDemoBoleto(request.application, installmentNumber, exampleBoletoUrl, "") }), "Emissão simulada. Agora você pode simular o pagamento da parcela.");
   }
 
   function markPaid(id: string, installmentNumber: number) {
-    updateApplication(id, (request) => ({ ...request, application: markDemoInstallmentPaid(request.application, installmentNumber) }), "Pagamento simulado e parcela atualizada.");
+    updateApplication(id, (request) => ({ ...request, application: markDemoInstallmentPaid(request.application, installmentNumber) }), `Pagamento simulado na parcela ${installmentNumber}.`);
   }
 
   function switchView(next: "operador" | "loja") {
     setView(next);
-    const ownSale = sales.find((row) => row.application.storeId === demoStoreId);
-    setSelectedId(next === "loja" ? ownSale?.application.id ?? "" : sales[0]?.application.id ?? "");
+    setSelectedId("");
   }
 
   return <DemoShell title="Cobranças e parcelas" view={view} active="billing">
     <div className="page-content">
-      <div className="page-heading"><div><p className="eyebrow">Painel de cobrança</p><h1>Parcelas e boletos</h1><p>Agenda simulada por venda, com o repasse à loja. A emissão, o Pix e os envios externos não estão conectados nesta prévia.</p></div><div className="view-switch" role="group" aria-label="Trocar perfil da demonstração"><button type="button" aria-pressed={view === "operador"} onClick={() => switchView("operador")}>Operador</button><button type="button" aria-pressed={view === "loja"} onClick={() => switchView("loja")}>Loja</button></div></div>
-      <section className="metric-grid" aria-label="Resumo de cobranças"><Metric label="Parcelas em aberto" value={openCount} icon={<WalletCards size={16} />} accent /><Metric label="Vencidas" value={overdueCount} icon={<Bell size={16} />} /><Metric label="Pagas" value={paidCount} icon={<CheckCircle2 size={16} />} /><article className="metric-card"><div className="metric-label"><span>Repasse à loja</span><WalletCards size={16} /></div><strong className="metric-value">{money.format(paidOutCents / 100)}</strong><span className="metric-caption">entrada + principal das parcelas pagas</span></article></section>
-      <div className="info-banner">Os boletos e a entrada (Pix) são cobrados em nome da <strong>CredMaisPay</strong>. A loja recebe a entrada e, a cada parcela paga, a parte do principal; a CredMaisPay fica com o acréscimo.</div>
-      <section className="panel">
-        <div className="panel-header"><div><h2>Calendário de parcelas</h2><p>{view === "operador" ? "Visão consolidada de todas as lojas demonstrativas" : "Somente parcelas da Ótica Central"}</p></div><span className="count-pill">{entries.length}</span></div>
-        <div className="toolbar"><label className="search-box"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cliente, protocolo ou loja" /></label></div>
-        {entries.length === 0 ? <div className="empty-state">{sales.length === 0 ? "Conclua uma venda no painel da loja para gerar as parcelas." : "Nenhuma parcela nesta loja."}<div className="mt-4"><Link href="/demo" className="button-secondary">Ir para propostas <ArrowRight size={13} /></Link></div></div> : <div className="overflow-x-auto px-3 pb-3"><table className="installment-table demo-billing-table"><thead><tr><th>Cliente / protocolo</th><th>Loja</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Repasse à loja</th><th>Lembretes</th><th>Carnê</th><th /></tr></thead><tbody>
-          {entries.map(({ sale, installment }) => {
-            const statusLabel = installment.status === "paid" ? "Paga" : installment.status === "issued" ? "Boleto emitido" : installment.dueOn < new Date().toISOString().slice(0, 10) ? "Vencida" : "Programada";
+      <div className="page-heading">
+        <div><h1>Cobranças simuladas</h1><p>Use a compra de exemplo para simular a emissão do boleto e o pagamento das parcelas. As alterações ficam neste navegador.</p></div>
+        <div className="view-switch" role="group" aria-label="Perfil da demonstração"><button type="button" aria-pressed={view === "operador"} onClick={() => switchView("operador")}>Operador</button><button type="button" aria-pressed={view === "loja"} onClick={() => switchView("loja")}>Loja</button></div>
+      </div>
+      <section className="panel mb-4" aria-labelledby="demo-billing-purchase">
+        <div className="panel-header"><div><h2 id="demo-billing-purchase">Compra de exemplo</h2><p>{view === "operador" ? "Compras de todas as lojas demonstrativas" : "Compras da Ótica Central"}</p></div></div>
+        {!ready ? <p role="status" className="empty-state">Carregando compras de exemplo…</p> : <>
+          {invalidReference && <p role="status" className="info-banner mx-3">A referência não está disponível neste cenário. Selecione outra compra ou volte às propostas.</p>}
+          {scopedSales.length > 0 && <div className="toolbar">
+            <label className="search-box"><Search size={15} aria-hidden /><span className="sr-only">Buscar compra</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cliente, protocolo ou loja" /></label>
+          </div>}
+          {selected ? <div className="px-3 pb-3">
+            <div className="form-field">
+              <label htmlFor="demo-billing-purchase-select">Compra selecionada</label>
+              <select id="demo-billing-purchase-select" className="min-h-11 rounded-xl border border-[var(--line)] bg-white px-3" value={selected.application.id} onChange={(event) => setSelectedId(event.target.value)}>
+                {visibleSales.map((sale) => <option key={sale.application.id} value={sale.application.id}>{sale.customerName} · {sale.application.id} · {sale.storeName}</option>)}
+              </select>
+            </div>
+            <Link className="button-secondary" href={`/demo/carne?id=${encodeURIComponent(selected.application.id)}&view=${view === "loja" ? "store" : "operator"}`}>Ver carnê de exemplo</Link>
+          </div> : <div className="empty-state">
+            <p>{scopedSales.length === 0 ? "Conclua uma venda simulada para gerar as parcelas." : "Nenhuma compra corresponde à busca."}</p>
+            <div className="mt-4">{search ? <button type="button" className="button-secondary" onClick={() => setSearch("")}>Limpar busca</button> : <Link href="/demo" className="button-secondary">Ir para propostas <ArrowRight size={13} /></Link>}</div>
+          </div>}
+        </>}
+      </section>
+      {selected && <section className="panel" aria-labelledby="demo-billing-installments">
+        <div className="panel-header"><div><h2 id="demo-billing-installments">Parcelas da compra selecionada</h2></div><span className="count-pill">{installments.length}</span></div>
+        <div className="overflow-x-auto px-3 pb-3"><table className="installment-table demo-billing-table"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Repasse simulado</th><th>Ação</th></tr></thead><tbody>
+          {installments.map((installment) => {
+            const statusLabel = installment.status === "paid" ? "Pagamento simulado" : installment.status === "issued" ? "Boleto de exemplo gerado" : installment.dueOn < new Date().toISOString().slice(0, 10) ? "Vencida" : "Programada";
             const statusKind = installment.status === "paid" ? "status-approved" : installment.status === "issued" ? "status-review" : installment.dueOn < new Date().toISOString().slice(0, 10) ? "status-declined" : "status-pending";
-            return <tr key={`${sale.application.id}-${installment.installmentNumber}`}>
-              <td><strong>{sale.customerName}</strong><small className="block mt-1 text-muted">{sale.application.id}</small></td><td>{sale.storeName}</td><td>{installment.installmentNumber} / {sale.application.approvedTerms?.installmentCount}<small className="block mt-1 text-muted">{PAYMENT_FREQUENCY_LABELS[sale.application.approvedTerms?.paymentFrequency ?? sale.application.proposedPaymentFrequency ?? "monthly"]}</small></td><td>{date.format(new Date(`${installment.dueOn}T00:00:00Z`))}</td><td className="font-bold">{money.format(installment.amountCents / 100)}</td><td><span className={`status-pill ${statusKind}`}>{statusLabel}</span></td>
-              <td className="font-semibold">{money.format(payoutShare(sale, installment.installmentNumber) / 100)}<small className="block mt-1 text-muted">{installment.status === "paid" ? "Repassado" : "Após o pagamento"}</small></td>
-              <td><small className="block">E-mail · agendado</small><small className="block mt-1">WhatsApp · agendado</small></td>
-              <td><Link className="font-semibold text-brand underline action-control" href={`/demo/carne?id=${encodeURIComponent(sale.application.id)}`}>Abrir carnê</Link></td>
-              <td>{installment.status === "paid" ? <span className="text-muted">Baixada</span> : installment.boletoUrl ? <div className="grid gap-1"><a className="font-semibold text-brand underline action-control" href={installment.boletoUrl} target="_blank" rel="noreferrer">Abrir boleto <ExternalLink size={11} className="inline" /></a><button className="button-secondary !min-h-8 !px-2" type="button" onClick={() => markPaid(sale.application.id, installment.installmentNumber)}>Simular pagamento</button></div> : <details className="min-w-[190px]"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Registrar boleto</summary><form className="demo-boleto-form" onSubmit={(event) => saveBoleto(event, sale.application.id, installment.installmentNumber)}><label>Link HTTPS<input type="url" name="boleto_url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável<input name="digitable_line" maxLength={120} /></label><button className="button-primary !min-h-8 !px-2" type="submit">Salvar boleto</button></form></details>}</td>
+            return <tr key={`${selected.application.id}-${installment.installmentNumber}`}>
+              <td>{installment.installmentNumber} / {selected.application.approvedTerms?.installmentCount}<small className="block mt-1 text-muted">{PAYMENT_FREQUENCY_LABELS[selected.application.approvedTerms?.paymentFrequency ?? selected.application.proposedPaymentFrequency ?? "monthly"]}</small></td><td>{date.format(new Date(`${installment.dueOn}T00:00:00Z`))}</td><td className="font-bold">{money.format(installment.amountCents / 100)}</td><td><span className={`status-pill ${statusKind}`}>{statusLabel}</span></td>
+              <td className="font-semibold">{money.format(payoutShare(selected, installment.installmentNumber) / 100)}<small className="block mt-1 text-muted">{installment.status === "paid" ? "Repasse simulado" : "Após simular o pagamento"}</small></td>
+              <td>{installment.status === "paid" ? <span className="text-muted">Concluída no exemplo</span> : installment.boletoUrl
+                ? <button className="button-secondary" type="button" onClick={() => markPaid(selected.application.id, installment.installmentNumber)}>Simular pagamento</button>
+                : <button className="button-secondary" type="button" onClick={() => simulateBoleto(selected.application.id, installment.installmentNumber)}>Simular emissão</button>}
+              </td>
             </tr>;
           })}
-        </tbody></table></div>}
-      </section>
-      {selected?.application.status === "sale_completed" && <div className="info-banner mt-4">A venda {selected.application.id} tem {selected.application.installments?.length ?? 0} parcelas. O PDF do carnê mostra os dados fictícios desta demonstração.</div>}
+        </tbody></table></div>
+      </section>}
+      {visibleSales.length > 0 && <section className="metric-grid mt-4" aria-label="Resumo das compras de exemplo"><Metric label="Parcelas em aberto" value={openCount} icon={<WalletCards size={16} />} accent /><Metric label="Vencidas" value={overdueCount} icon={<Bell size={16} />} /><Metric label="Pagamentos simulados" value={paidCount} icon={<CheckCircle2 size={16} />} /><article className="metric-card"><div className="metric-label"><span>Repasse simulado</span><WalletCards size={16} /></div><strong className="metric-value">{money.format(paidOutCents / 100)}</strong><span className="metric-caption">Entrada + principal das parcelas pagas no exemplo</span></article></section>}
     </div>
     {notice && <div role="status" aria-live="polite" className="toast-preview">{notice}</div>}
   </DemoShell>;

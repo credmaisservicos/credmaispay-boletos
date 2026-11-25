@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { cashDay } from "@/lib/store/daily-cash";
 import { ACTIVE_UNIT_COOKIE, parseUnitId } from "@/lib/store/active-unit.mjs";
 import { REGISTRATION_KEYS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -17,9 +18,19 @@ export async function selectUnit(formData: FormData) {
   if (!id) redirect("/unidades?erro=acesso");
   const client = await createSupabaseServerClient({ unit: id });
   const { data } = client ? await client.rpc("current_unit") : { data: null };
-  if (data?.[0]?.store_id !== id) redirect("/unidades?erro=acesso");
+  const unit = data?.[0];
+  if (unit?.store_id !== id) redirect("/unidades?erro=acesso");
+  const destination = formData.get("destination");
+  const financeDestination = destination === "financeiro" || destination === "caixa" || destination === "recebimentos" || destination === "revisao";
+  if (financeDestination && unit.role !== "store_admin") redirect("/unidades?erro=acesso");
+  const requestedDay = formData.get("day");
+  const day = typeof requestedDay === "string" && cashDay(requestedDay) === requestedDay ? requestedDay : "";
   (await cookies()).set(ACTIVE_UNIT_COOKIE, id, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: false });
   revalidatePath("/loja", "layout");
+  if (destination === "financeiro") redirect(day ? `/loja/financeiro?dia=${day}` : "/loja/financeiro");
+  if (destination === "caixa") redirect(day ? `/loja/caixa?dia=${day}` : "/loja/caixa");
+  if (destination === "recebimentos") redirect(day ? `/loja/repasses?credito=${day}#credito` : "/loja/repasses#resumo");
+  if (destination === "revisao") redirect("/loja/repasses?filtro=revisao#extrato");
   redirect("/loja");
 }
 

@@ -11,12 +11,20 @@ import { taskLinks } from "@/lib/operator/task-links";
 import { isRepeatRule, nextRepeatDue } from "@/lib/operator/task-repeat";
 import { isPreviewMode } from "@/lib/preview/client";
 import { sealDocument } from "@/lib/security/document-ref.mjs";
+import { operatorCan } from "@/lib/operator/permissions";
+import { prepareManualWriteoff, releaseManualWriteoff } from "@/lib/bank/manual-writeoff";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 
 async function operatorContext() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  return context;
+}
+
+async function financeContext() {
+  const context = await operatorContext();
+  if (!operatorCan(context.membership?.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
   return context;
 }
 
@@ -51,7 +59,7 @@ async function resolveInstallments(client: NonNullable<Awaited<ReturnType<typeof
 }
 
 export async function importBoletos(rows: BatchRow[]): Promise<BatchResult[]> {
-  const context = await operatorContext();
+  const context = await financeContext();
   const list = z.array(z.object({ line: z.number() }).passthrough()).max(500).safeParse(rows);
   if (!list.success) return [{ line: 0, ok: false, message: "Arquivo inválido (máximo de 500 linhas)." }];
   const find = await resolveInstallments(context.client, rows);
@@ -81,7 +89,7 @@ const centsOf = (value?: string) => {
 };
 
 export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
-  const context = await operatorContext();
+  const context = await financeContext();
   const list = z.array(z.object({ line: z.number() }).passthrough()).max(500).safeParse(rows);
   if (!list.success) return [{ line: 0, ok: false, message: "Arquivo inválido (máximo de 500 linhas)." }];
   const find = await resolveInstallments(context.client, rows);
@@ -93,7 +101,17 @@ export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
     if (!id) { results.push({ line: row.line, ok: false, message: "Parcela não encontrada." }); continue; }
     if (!paidOn) { results.push({ line: row.line, ok: false, message: "Data de pagamento inválida (use dd/mm/aaaa)." }); continue; }
     if (received !== null && !Number.isSafeInteger(received)) { results.push({ line: row.line, ok: false, message: "Valor recebido inválido." }); continue; }
-    const { error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id, p_paid_on: paidOn, p_note: "Baixa em lote", p_received_cents: received });
+    const reservationId = await prepareManualWriteoff("installment", id, paidOn, received);
+    if (!reservationId) { results.push({ line: row.line, ok: false, message: "Não foi possível reservar a baixa ou cancelar uma cobrança ativa." }); continue; }
+    let error: { code?: string } | null = null;
+    try {
+      ({ error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id, p_paid_on: paidOn, p_note: "Baixa em lote", p_received_cents: received, p_reservation_id: reservationId }));
+    } catch {
+      await releaseManualWriteoff(reservationId);
+      results.push({ line: row.line, ok: false, message: "Falha de conexão. Confira a baixa antes de repetir." });
+      continue;
+    }
+    if (error) await releaseManualWriteoff(reservationId);
     results.push({ line: row.line, ok: !error, message: error ? (error.code === "42501" ? "Sem permissão do financeiro." : "Parcela já paga, cancelada, data no futuro ou valor acima da parcela com multa e juros.") : "Baixa registrada." });
   }
   revalidatePath("/operador/cobrancas");
@@ -105,6 +123,7 @@ export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
 export type AnnouncementFormState = { message?: string; values?: Record<string, string> };
 export async function createAnnouncement(_previous: AnnouncementFormState, formData: FormData): Promise<AnnouncementFormState> {
   const context = await operatorContext();
+  if (!operatorCan(context.membership?.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const values = Object.fromEntries(["title", "body", "audience", "segment", "store_id", "visible_from", "email"].map(key => [key, String(formData.get(key) ?? "")]));
   const audience = field(formData, "audience");
   const title = field(formData, "title"), body = field(formData, "body");

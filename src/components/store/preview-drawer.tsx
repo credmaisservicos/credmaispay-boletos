@@ -19,7 +19,7 @@ export function PreviewDrawer({ id, title, closeHref, children }: { id: string; 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); router.push(closeHref, { scroll: false }); return; }
       if (event.key !== "Tab" || !root) return;
-      const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((item) => item.getClientRects().length > 0);
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
       if (!root.contains(document.activeElement)) { event.preventDefault(); first.focus(); }

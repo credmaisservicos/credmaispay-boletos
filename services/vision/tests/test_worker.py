@@ -6,9 +6,11 @@ import sys
 import threading
 import time
 import unittest
+import weakref
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
@@ -31,6 +33,7 @@ class Base(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
+        cls.server.server_close()
 
     def post(self, path, body, token="teste-token"):
         headers = {"Authorization": f"Bearer {token}"} if token else {}
@@ -104,6 +107,28 @@ class Ocr(Base):
         self.assertTrue(out["timed_out"])
         self.assertEqual(out["pages"], [])
 
+    def test_pdf_raster_da_pagina_anterior_e_liberada_antes_da_proxima(self):
+        previous = None
+
+        class Raster:
+            pass
+
+        def pages(_data, _deadline):
+            nonlocal previous
+            for number in range(1, 3):
+                if previous is not None:
+                    self.assertIsNone(previous())
+                image = Raster()
+                previous = weakref.ref(image)
+                yield number, image, 2
+                del image
+
+        with mock.patch.object(engines, "_pdf_pages", pages), \
+             mock.patch.object(engines, "_engine", return_value=lambda _image: ([], None)), \
+             mock.patch.object(engines, "page_text", return_value=("", 0.0, 0)):
+            result = engines.ocr(b"%PDF-1.4", time.monotonic() + 10)
+        self.assertEqual(len(result["pages"]), 2)
+
 
 class Concurrency(Base):
     def test_segunda_requisicao_simultanea_recebe_429_e_a_primeira_termina(self):
@@ -148,6 +173,24 @@ class Identity(Base):
         self.assertEqual(self.post("/v1/identity/compare", self.body(blob, [blob]))[0], 400)
         self.assertEqual(self.post("/v1/identity/compare", self.body(b"<html>", [blob, blob]))[0], 415)
         self.assertEqual(self.post("/v1/identity/compare", b"nao json")[0], 400)
+
+    def test_prazo_expirado_na_ultima_inferencia_nao_produz_parecer(self):
+        clock = {"now": 0.0}
+
+        class SlowLastFrame:
+            calls = 0
+
+            def analyse(self, _image, *, spoof, deadline):
+                self.calls += 1
+                if self.calls == 3:
+                    clock["now"] = 2.0
+                return None
+
+        with mock.patch.object(engines, "decode", return_value=None), \
+             mock.patch.object(engines.time, "monotonic", side_effect=lambda: clock["now"]):
+            with self.assertRaises(limits.Rejected) as error:
+                engines.compare(SlowLastFrame(), b"doc", [b"one", b"two"], 1.0)
+        self.assertEqual((error.exception.status, error.exception.code), (504, "timeout"))
 
     @unittest.skipUnless(os.environ.get("VISION_FACE_FIXTURES"), "defina VISION_FACE_FIXTURES com doc.jpg, same-1/2.jpg, other-1/2.jpg (pessoas com consentimento; nunca clientes)")
     def test_fixtures_faciais_fornecidos(self):

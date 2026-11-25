@@ -1,5 +1,9 @@
 .git
 .github
+.cache
+.deploy
+.superpowers
+debug.log
 .next
 node_modules
 .env*
@@ -11,6 +15,8 @@ bootstrap-scaffold
 docs
 tests
 supabase
+services/vision
 coverage
+graphify-out
 Dockerfile
 .dockerignore

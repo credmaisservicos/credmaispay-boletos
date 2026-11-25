@@ -28,7 +28,7 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
   const live = rowsAll.find((row) => row.visible_from <= now && (!row.visible_until || row.visible_until > now)) ?? null;
   const scheduledCount = rowsAll.filter((row) => row.visible_from > now).length;
   return <div className="page-content ob-page av-page">
-    <header className="ob-hello">
+    <header className="ob-hello task-workspace">
       <div><p>O aviso mais recente aparece no início do app; todos ficam na tela Avisos. Use para horário de atendimento, feriados, alerta de golpe e novidades.</p><h1>Avisos no app do cliente</h1></div>
       <ul className="av-counts" aria-label="Resumo dos avisos"><li><b><CountUp value={live ? 1 : 0} /></b><span>no ar</span></li><li><b><CountUp value={scheduledCount} /></b><span>agendados</span></li><li><b><CountUp value={rowsAll.length} /></b><span>no total</span></li></ul>
     </header>
@@ -37,27 +37,29 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
     {params.removido && <div className="info-banner" role="status">Aviso removido.</div>}
     {params.editado && <div className="info-banner" role="status">Aviso atualizado.</div>}
     {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só administradores publicam, editam ou removem avisos." : params.erro === "remover" ? "Não foi possível remover o aviso. Só administradores removem avisos; atualize a página e tente de novo." : params.erro === "salvar" ? "Não foi possível publicar o aviso agora. Tente de novo." : "Confira o título, o texto e as datas (a data final precisa ser depois da inicial)."}</ErrorNote>}
-    {!canEdit && <p className="status-explainer mb-3">Só administradores publicam, editam ou removem avisos. Você pode ver os avisos abaixo.</p>}
-    <div className="av-compose">
-    {canEdit ? <form action={createCustomerAnnouncement} id="cust-ann-form" className="ob-card decision-form">
-      <div className="form-grid">
-        <div className="form-field"><label htmlFor="ann-title">Título</label><input id="ann-title" name="title" required minLength={3} maxLength={120} /></div>
-        <div className="form-field"><label htmlFor="ann-tone">Tipo</label><select id="ann-tone" name="tone" defaultValue="info">{Object.entries(TONES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="ann-from">Mostrar a partir de</label><input id="ann-from" name="visible_from" type="date" /></div>
-        <div className="form-field"><label htmlFor="ann-until">Até (opcional)</label><input id="ann-until" name="visible_until" type="date" /></div>
+    {!canEdit && <p className="status-explainer mb-3">A prévia mostra o aviso atual. Administradores podem publicar, editar e remover avisos.</p>}
+    <div className="task-workspace">
+      <div className="task-split av-compose">
+      {canEdit ? <form action={createCustomerAnnouncement} id="cust-ann-form" className="ob-card decision-form">
+        <div className="form-grid">
+          <div className="form-field"><label htmlFor="ann-title">Título</label><input id="ann-title" name="title" required minLength={3} maxLength={120} /></div>
+          <div className="form-field"><label htmlFor="ann-tone">Tipo</label><select id="ann-tone" name="tone" defaultValue="info">{Object.entries(TONES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
+          <div className="form-field"><label htmlFor="ann-from">Mostrar a partir de</label><input id="ann-from" name="visible_from" type="date" /></div>
+          <div className="form-field"><label htmlFor="ann-until">Até (opcional)</label><input id="ann-until" name="visible_until" type="date" /></div>
+        </div>
+        <div className="form-field"><label htmlFor="ann-body">Texto</label><textarea id="ann-body" name="body" rows={3} required minLength={3} maxLength={1500} /></div>
+        <button className="button-primary" type="submit"><Megaphone size={14} /> Publicar aviso</button>
+        <p className="form-microcopy !m-0">Datas do horário de Brasília. Sem início definido, o aviso aparece na hora para todos os clientes. Sem data final, fica disponível até ser removido.</p>
+      </form> : null}
+      <CustomerNoticePreview live={live ? { title: live.title, body: live.body, tone: live.tone } : null} />
       </div>
-      <div className="form-field"><label htmlFor="ann-body">Texto</label><textarea id="ann-body" name="body" rows={3} required minLength={3} maxLength={1500} /></div>
-      <button className="button-primary" type="submit"><Megaphone size={14} /> Publicar aviso</button>
-      <p className="form-microcopy !m-0">Sem data inicial, o aviso aparece na hora para todos os clientes.</p>
-    </form> : <div className="ob-card"><h2>Só leitura</h2><p className="form-microcopy">Só administradores publicam avisos. A prévia ao lado mostra o que está no ar.</p></div>}
-    <CustomerNoticePreview live={live ? { title: live.title, body: live.body, tone: live.tone } : null} />
     </div>
     {error && <ErrorNote retry>Não foi possível carregar os avisos.</ErrorNote>}
     {!error && (data ?? []).length === 0 && <div className="ob-card av-empty"><strong>Nenhum aviso publicado.</strong><span>{canEdit ? "Escreva o primeiro no formulário acima e veja na prévia como o cliente vai ver." : "Quando um administrador publicar, o aviso aparece aqui."}</span></div>}
     {(["no ar", "agendado", "encerrado"] as const).map((group) => { const rows = (data ?? []).filter((row) => (row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar") === group); return rows.length === 0 && group !== "no ar" ? null : <section key={group} className="ob-card notice-group" aria-label={group}><div className="watch-head"><h2>{group === "no ar" ? "No ar agora" : group === "agendado" ? "Agendados" : "Encerrados"}</h2><span>{rows.length}</span></div>{rows.length === 0 ? <p className="board-empty">Nenhum aviso no ar.</p> : <ul className="action-list">{rows.map((row) => {
       const state = row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar";
       return <li key={row.id} className="action-item">
-        <div className="min-w-0"><strong>{row.title}</strong> <span className="tag-pill">{TONES[row.tone] ?? row.tone}</span> <span className="tag-pill">{state === "no ar" ? "Aparecendo agora" : state === "agendado" ? "Agendado" : "Encerrado"}</span><small>De {formatDateTime(row.visible_from)}{row.visible_until ? ` até ${formatDateTime(row.visible_until)}` : ""}</small><span className="block whitespace-pre-line text-sm">{row.body}</span></div>
+        <div className="min-w-0"><strong>{row.title}</strong> <span className="tag-pill">{TONES[row.tone] ?? row.tone}</span> <span className="tag-pill">{state === "no ar" ? "Aparecendo agora" : state === "agendado" ? "Agendado" : "Encerrado"}</span><small>De {formatDateTime(row.visible_from)}{row.visible_until ? ` até ${formatDateTime(row.visible_until)}` : " · sem data final"}</small><span className="block whitespace-pre-line text-sm">{row.body}</span></div>
         {canEdit && <ActionMenu title={row.title}>
           <details className="boleto-details"><summary className="cursor-pointer font-semibold text-brand disclosure-button">Editar</summary>
             <form action={editCustomerAnnouncement} className="boleto-form">

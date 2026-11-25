@@ -38,10 +38,12 @@
 .sl-name small { font-size: 11px; }
 .sl-when { color: var(--muted); white-space: nowrap; }
 
-.sl-backdrop { position: fixed; inset: 0; z-index: 14; background: rgb(0 0 0 / 18%); }
-.sl-drawer { position: fixed; top: 0; right: 0; z-index: 15; display: grid; align-content: start; gap: 10px; width: min(400px, 92vw); height: 100vh; padding: 20px; overflow: auto; background: var(--surface); box-shadow: -20px 0 40px rgb(0 0 0 / 12%); animation: sl-slide .35s cubic-bezier(.2, .8, .2, 1) both; }
+dialog.sl-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(400px, 92vw); max-width: none; height: 100dvh; max-height: none; padding: 0; border: 0; border-radius: 0; overflow: auto; overscroll-behavior: contain; background: var(--surface); box-shadow: -20px 0 40px rgb(0 0 0 / 12%); animation: sl-slide .35s cubic-bezier(.2, .8, .2, 1) both; }
+dialog.sl-drawer::backdrop { background: rgb(0 0 0 / 18%); backdrop-filter: none; }
+.sl-drawer-body { display: grid; align-content: start; gap: 10px; min-height: 100%; padding: 20px; }
 .sl-drawer-head { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
-.sl-drawer-head h2 { margin: 0; font-size: 18px; }
+.sl-drawer-head h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.sl-drawer-head button { min-height: 44px; }
 .sl-events { display: grid; gap: 8px; margin: 4px 0; padding: 0; list-style: none; font-size: 13px; }
 .sl-events li { padding-left: 12px; border-left: 2px solid var(--ink); }
 .sl-drawer-acts { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -50,7 +52,7 @@
 @keyframes sl-slide { from { transform: translateX(100%); } }
 
 @media (max-width: 1100px) { .sl-top { grid-template-columns: minmax(0, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .sl-heat li, .sl-drawer { animation: none; } .sl-table tbody tr { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sl-heat li, dialog.sl-drawer { animation: none; } .sl-table tbody tr { transition: none; } }
 
 .sl-views { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sl-view { display: inline-flex; align-items: center; gap: 2px; }

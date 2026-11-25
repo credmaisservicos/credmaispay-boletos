@@ -32,13 +32,13 @@ export default async function VintagePage({ searchParams }: { searchParams: Prom
       <div><p>Para cada mês de venda: quanto das parcelas atrasou 30, 60 ou 90 dias ou mais (em aberto hoje ou pagas com atraso).</p><h1>Inadimplência por safra</h1></div>
       <div className="ob-acts">
         <form method="get" className="sf-filter"><label className="screen-reader-only" htmlFor="sf-store">Loja</label><select id="sf-store" name="loja" defaultValue={storeId ?? ""}><option value="">Todas as lojas</option>{(stores ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="ob-btn is-dark" type="submit">Ver</button></form>
-        <CsvButton filename="inadimplencia-por-safra.csv" label="Exportar CSV" rows={[["Mês da venda", "Vendas", "Parcelado (R$)", "Pago (R$)", "30+ dias (R$)", "60+ dias (R$)", "90+ dias (R$)"], ...rows.map((row) => [row.month.slice(0, 7), String(row.sales), csvMoney(row.financed_cents), csvMoney(row.paid_cents), csvMoney(row.late30_cents), csvMoney(row.late60_cents), csvMoney(row.late90_cents)])]} />
+        {!error && <CsvButton filename="inadimplencia-por-safra.csv" label="Exportar CSV" rows={[["Mês da venda", "Vendas", "Parcelado (R$)", "Pago (R$)", "30+ dias (R$)", "60+ dias (R$)", "90+ dias (R$)"], ...rows.map((row) => [row.month.slice(0, 7), String(row.sales), csvMoney(row.financed_cents), csvMoney(row.paid_cents), csvMoney(row.late30_cents), csvMoney(row.late60_cents), csvMoney(row.late90_cents)])]} />}
       </div>
     </header>
     {error && <ErrorNote>Não foi possível calcular as safras.</ErrorNote>}
 
     <section className="ob-card sf-map om-rise" aria-labelledby="sf-map-title">
-      <div className="ob-head"><div><h2 id="sf-map-title">Mapa de calor das safras</h2><p>{storeName ? `${storeName} · ` : ""}Cada linha é um mês de venda; quanto mais escuro, maior o atraso sobre o parcelado.</p></div>
+      <div className="ob-head"><div><h2 id="sf-map-title">Mapa de calor das safras</h2><p>{storeName ? `${storeName} · ` : ""}Cada linha é um mês de venda. Em cada faixa, o percentual é o valor das parcelas que atingiram o atraso indicado dividido pelo total parcelado no mês.</p></div>
         <ul className="sf-legend" aria-label="Legenda"><li><i className="" /> até 5%</li><li><i className="is-warn" /> 5 a 10%</li><li><i className="is-bad" /> 10% ou mais</li></ul></div>
       {rows.length === 0 ? <div className="ob-ghost">{error ? "As safras aparecem aqui quando os dados carregarem." : storeName ? "Esta loja não vendeu nos últimos 18 meses. Escolha outra loja ou veja todas." : "Nenhuma venda nos últimos 18 meses. As safras aparecem com a primeira venda parcelada."}</div>
         : <div className="sf-scroll"><table className="sf-table">
@@ -46,17 +46,17 @@ export default async function VintagePage({ searchParams }: { searchParams: Prom
           <tbody className="om-stagger">{rows.map((row) => <tr key={row.month}>
             <th scope="row" className="first-letter:uppercase">{month(row.month)}</th><td>{row.sales}</td><td>{formatCents(row.financed_cents)}</td>
             <td>{pctText(row.paid_cents, row.financed_cents)}%</td>
-            {[row.late30_cents, row.late60_cents, row.late90_cents].map((value, index) => <td key={index} className="sf-heat" style={{ ["--heat" as string]: Math.min(1, pct(value, row.financed_cents) / 15) }}><span className={`sf-cell ${tone(pct(value, row.financed_cents))}`}>{pctText(value, row.financed_cents)}%</span><small>{formatCents(value)}</small></td>)}
+            {[row.late30_cents, row.late60_cents, row.late90_cents].map((value, index) => <td key={index} className="sf-heat" style={{ ["--heat" as string]: Math.min(1, pct(value, row.financed_cents) / 15) }}><span className={`sf-cell ${tone(pct(value, row.financed_cents))}`}>{pctText(value, row.financed_cents)}%</span><small>{formatCents(value)}</small><span className="screen-reader-only"> em parcelas com {[30, 60, 90][index]} dias ou mais de atraso, sobre {formatCents(row.financed_cents)} parcelados nesta safra</span></td>)}
           </tr>)}</tbody>
         </table></div>}
     </section>
 
-    <div className="ob-grid sf-kpis">
+    {!error && <div className="ob-grid sf-kpis">
       <section className="ob-card"><span className="ob-label">Parcelado no período</span><span className="ob-big"><CountUp value={total.financed} format="brl" /></span><small className="ob-quiet">{total.sales} venda(s) em {rows.length} mês(es)</small></section>
       <section className="ob-card"><span className="ob-label">Pago até hoje</span><span className="ob-big">{pctText(total.paid, total.financed)}%</span><small className="ob-quiet">{formatCents(total.paid)}</small></section>
       <section className="ob-card"><span className="ob-label">Atraso de 30+ dias</span><span className="ob-big">{pctText(total.late30, total.financed)}%</span><small className="ob-quiet">{formatCents(total.late30)}</small></section>
       <section className="ob-card"><span className="ob-label">Atraso de 90+ dias</span><span className={`ob-big${total.late90 ? " sf-bad" : ""}`}>{pctText(total.late90, total.financed)}%</span><small className="ob-quiet">{formatCents(total.late90)}</small></section>
-    </div>
+    </div>}
     <p className="page-footnote">Safras recentes ainda não tiveram tempo de atrasar 60 ou 90 dias; compare meses com a mesma idade.</p>
   </div>;
 }

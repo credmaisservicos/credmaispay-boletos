@@ -72,3 +72,12 @@ test('service rules', () => {
   assert.equal(fillReply('Protocolo {protocolo}', { nome: 'Ana' }), null);
   assert.equal(averageStars([5, 4, null, 0].filter((v) => v !== null)), 4.5);
 });
+
+test("stored document check trusts the real bytes, not the declared size or type", async () => {
+  const { storedBytesProblem } = await import("../src/lib/attachment-file.mjs");
+  const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
+  assert.equal(storedBytesProblem(pdf, "application/pdf", 10), null);
+  assert.equal(storedBytesProblem(pdf, "image/jpeg", 10), "tipo");
+  assert.equal(storedBytesProblem(pdf, "application/pdf", 4), "tamanho");
+  assert.equal(storedBytesProblem(new Uint8Array(), "application/pdf", 10), "tamanho");
+});

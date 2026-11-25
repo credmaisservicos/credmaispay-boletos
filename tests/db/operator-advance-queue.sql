@@ -1,5 +1,10 @@
 -- requires: payout-search-paging.sql
 -- 205 advances waiting (200 older ones on a store without payout account): item 201+ must stay reachable by page.
+-- Isolate this queue from any advances created by the dependency's exact synthetic sale IDs.
+delete from public.store_payouts p
+using qa_payout_keys k
+where p.sale_id = k.sale_id and p.source = 'advance';
+
 insert into public.store_payouts(store_id,sale_id,source,amount_cents,gross_cents,commission_cents,status,created_at)
 select s.store_id,s.id,'advance',9500,10000,500,'awaiting_approval','2026-11-01T12:00:00Z'::timestamptz+k.n*interval '1 minute'
 from qa_payout_keys k join public.sales s on s.id=k.sale_id where k.n<=204 or k.n=1206;

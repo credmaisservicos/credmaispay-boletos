@@ -44,7 +44,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     [{ data: announcements }, { data: announcementReads }],
     [{ data: storeInsights }, { data: benchmarkData }],
     [{ data: terms }, { data: lastNps }],
-    { data: pinned },
     { data: newFormRows, count: newForms },
     [recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees],
     { data: summaryData, error: summaryError },
@@ -64,7 +63,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("staff_terms").select("accepted_at").eq("user_id", user.id).limit(1).maybeSingle(),
     isAdmin ? client.from("store_nps").select("created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
    ]),
-   client.from("store_board_posts").select("body").eq("pinned", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
    // New online forms: the count plus the 3 oldest names for the avatars on the waiting card.
    canSell ? client.from("pre_applications").select("id, full_name", { count: "exact" }).eq("store_id", storeId).eq("status", "new").order("created_at").limit(3) : { data: null, count: null },
    // Stores do not bill customers (CredMaisPay does): the overview shows sales and payouts instead.
@@ -134,7 +132,9 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const dueSetup = dueFees.find((fee) => fee.kind === "setup");
   const payoutRows = (payoutSummary.data ?? []) as { status: string; payout_count: number; amount_cents: number }[];
   const payoutTotal = (statuses: string[]) => payoutRows.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  const toReceive = payoutTotal(["awaiting_approval", "pending", "processing", "failed"]);
+  const toReceive = payoutTotal(["awaiting_approval", "pending", "processing"]);
+  const payoutInReview = payoutTotal(["failed"]);
+  const payoutUnavailable = seesMoney && (Boolean(payoutSummary.error) || !Array.isArray(payoutSummary.data));
   const payouts = recentPayouts.data ?? [];
   const followSaleIds = [...(entryPending ?? []).map((row) => row.id), ...(contractPending ?? []).map((row) => row.sale_id)];
   const [validUntil, saleContexts] = await Promise.all([loadApprovalValidity(client, approvedIds), loadSaleContexts(client, [...payouts.map((item) => item.sale_id), ...followSaleIds])]);
@@ -194,7 +194,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     { label: "Aguardando aprovação", cents: payoutTotal(["awaiting_approval"]), tone: " is-soft" },
     { label: "Aguardando envio", cents: payoutTotal(["pending"]), tone: "" },
     { label: "Em processamento", cents: payoutTotal(["processing"]), tone: " is-mid" },
-    { label: "Em revisão", cents: payoutTotal(["failed"]), tone: " is-hatch" },
   ];
   const summaryUnavailable = Boolean(summaryError || !summary);
   const todosUnavailable = Boolean(actionable.error || remindersError || entryPendingError || contractPendingError);
@@ -202,7 +201,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const goalDone = Math.max(0, Number(storeGoal?.done_cents ?? 0));
   const goalProgress = goalTarget > 0 ? Math.min(100, Math.round(goalDone / goalTarget * 100)) : 0;
   // Header shortcuts this profile may open (same rules as the menu); the rest of the list never reaches the browser.
-  const shortcutKeys = [...(canSell ? ["nova"] : []), "simulador", ...(canSell ? ["consulta"] : []), "clientes", "fichas", "produtos", ...(seesMoney ? ["recebimentos"] : [])];
+  const shortcutKeys = [...(canSell ? ["simulador", "consulta"] : []), "clientes", "fichas", "produtos", ...(seesMoney ? ["recebimentos"] : [])];
   const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const formNames = (newFormRows ?? []).slice(0, 3).map((row) => row.full_name.trim().split(/\s+/)[0]).filter(Boolean);
@@ -216,11 +215,20 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     birthdayCount > 0 && <Link key="birthday" href="/loja/clientes?filtro=aniversario_hoje" className="info-banner home-forms-banner"><Cake size={15} className="mr-1 inline" />{birthdayCount} cliente(s) fazem aniversário hoje. <strong>Mandar parabéns</strong></Link>,
     lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner home-forms-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
     salesDrop && canSell && <Link key="drop" href="/loja/recompra" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). <strong>Ver clientes para nova compra</strong></Link>,
-    pinned && <Link key="board" href="/loja/mural" className="info-banner home-forms-banner">📌 Mural: {pinned.body.slice(0, 140)}{pinned.body.length > 140 ? "…" : ""}</Link>,
   ].filter(Boolean);
 
   const extraNotices = notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)));
   const nextTodos = todos.slice(0, 3);
+  const otherTodos = todos.slice(nextTodos.length);
+  const renderTodo = (todo: TodoItem, index: number) => (
+    <li key={todo.key}>
+      <div className={index === 0 ? "is-hot" : undefined}>
+        <span className="ob-ico" aria-hidden>{index + 1}</span>
+        <span className="ob-txt"><strong>{todo.title}</strong><small>{todo.name}</small></span>
+        <Link href={todo.href} className="ob-btn bento-next-action" aria-label={`${todo.cta}: ${todo.name}`}>{todo.cta}</Link>
+      </div>
+    </li>
+  );
   const counterName = counterRequest && !recent.error ? recent.customers.get(counterRequest.customer_id) ?? "Cliente" : null;
 
   // Sparkline (month sales) and month bars, both in ink: the current month is the solid one.
@@ -233,14 +241,14 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   return <div className="page-content store-home store-bento ob-page">
     <header className="ob-hello">
       <div><p>{dayLabel} · {storeName} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></p><h1>{greeting}</h1></div>
-      <HomeShortcuts allowed={shortcutKeys} defaults={shortcutKeys.filter((key) => key !== "nova").slice(0, 4)} />
+      <div className="ob-acts">
+        {canSell ? <>
+          <Link className="ob-btn is-dark" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>
+          <Link className="ob-btn" href="/loja/solicitacoes?filtro=acao">Precisa de ação</Link>
+        </> : <Link className="ob-btn is-dark" href={seesMoney ? "/loja/financeiro" : "/loja/solicitacoes"}>{seesMoney ? "Visão financeira" : "Ver solicitações"} <ArrowRight size={16} aria-hidden /></Link>}
+        <Link className="ob-chip" href="/loja/modulos">Todos os módulos</Link>
+      </div>
     </header>
-
-    {membership.role === "store_admin" && goalTarget > 0 && <section className="ob-card bento-goal" aria-labelledby="store-goal-title">
-      <svg className="bento-gauge" viewBox="0 0 220 124" role="img" aria-label={`${goalProgress}% da meta do mês`}><path d="M20 114 A90 90 0 0 1 200 114" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" /><path className="om-draw" style={{ "--om-to": 1000 - goalProgress * 10 } as CSSProperties} d="M20 114 A90 90 0 0 1 200 114" stroke="var(--ink)" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} /><text x="110" y="106" textAnchor="middle">{goalProgress}%</text></svg>
-      <div><h2 id="store-goal-title">Meta da loja no mês</h2><p className="bento-goal-money">{formatCents(goalDone)} <span>de {formatCents(goalTarget)}</span></p><small>{goalDone < goalTarget ? `Faltam ${formatCents(goalTarget - goalDone)} para a meta.` : "Meta atingida."}</small></div>
-      {membership.role === "store_admin" && <Link className="ob-chip" href="/loja/desempenho">Metas e ranking <ArrowRight size={16} aria-hidden /></Link>}
-    </section>}
 
     {showSetup && <section className="ob-card bento-start" aria-labelledby="store-start-title">
       <div className="ob-head"><div><h2 id="store-start-title">Primeiros passos</h2>{nextSetup && <p>Próximo: {nextSetup.label}. {nextSetup.hint}</p>}</div><span className="count-pill">{setupDone} de {setupSteps.length}</span></div>
@@ -253,7 +261,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     </section>}
 
     <div className="bento-attention">
-      {(summaryUnavailable || inReview.error || (seesMoney && payoutSummary.error) || (!seesMoney && todayApprovals.error)) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
+      {(summaryUnavailable || inReview.error || payoutUnavailable || (!seesMoney && todayApprovals.error)) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
       {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
       <QueuePauseNotice client={client} />
       {notices.filter((notice) => notice && notice.key === "setup")}
@@ -264,6 +272,30 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
 
     <div className={`bento-grid${seesMoney ? " has-money" : ""}`}>
       <h2 className="screen-reader-only">O movimento da loja hoje, {formatDay(today)}</h2>
+      <section className="ob-card ob-dark bento-focus" aria-labelledby="store-counter-title">
+        <div className="ob-head"><h2 id="store-counter-title">Agora no balcão</h2>{counterRequest && !recent.error ? <WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /> : <span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span>}</div>
+        {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus">
+          <div className="bento-counter-title"><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong className="ob-dark-title">{counterName}</strong></div>
+          <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
+          <ol className="bento-steps" aria-label="Etapas do atendimento"><li className="is-done">Enviada</li><li className={counterRequest.status === "in_review" ? "is-current" : ""} aria-current={counterRequest.status === "in_review" ? "step" : undefined}>Em análise</li><li>Resposta</li><li>Venda</li></ol>
+          <Link className="ob-white-btn" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar {formatCents(counterRequest.proposed_sale_amount_cents)} <ArrowRight size={16} aria-hidden /></Link>
+        </div> : <div className="store-counter-focus is-empty">
+          <small>Ninguém esperando agora</small><strong className="ob-dark-title">Balcão livre</strong>
+          <p>Quando um cliente aguardar a análise na loja, ele aparece aqui com o tempo de espera.</p>
+        </div>}
+        <div className="bento-next">
+          <div className="ob-head"><h3>Próximas ações</h3><span className="count-pill">{todos.length}</span></div>
+          {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações.</ErrorNote>}
+          {nextTodos.length === 0 && !todosUnavailable && <p className="ob-quiet"><CheckCircle2 size={16} aria-hidden /> Nada pendente agora. Aprovações, entradas e lembretes aparecem aqui.</p>}
+          {nextTodos.length > 0 && <ol className="ob-list om-stagger">{nextTodos.map(renderTodo)}</ol>}
+          {otherTodos.length > 0 && <details className="bento-fold">
+            <summary>{otherTodos.length === 1 ? "Mais 1 ação" : `Mais ${otherTodos.length} ações`}</summary>
+            <ol className="ob-list" start={nextTodos.length + 1}>{otherTodos.map((todo, index) => renderTodo(todo, nextTodos.length + index))}</ol>
+          </details>}
+          {todos.length > 3 && <Link href="#pendencias" className="table-link">Ver todas as {todos.length} ações <ArrowRight size={14} aria-hidden /></Link>}
+        </div>
+      </section>
+
       <section className="ob-card bento-m1" aria-labelledby="store-month-title">
         <div className="ob-head"><div className="st-hint-row"><h2 id="store-month-title">Vendas no mês</h2><MoneyHint term="Vendas no mês">Soma do valor dos produtos vendidos neste mês (horário de Brasília), sem as vendas canceladas. É o valor da venda, não o que a loja recebe.</MoneyHint></div>{summaryUnavailable ? <ShoppingBag size={17} aria-hidden /> : <svg className="bento-spark" viewBox="0 0 100 40" aria-hidden="true"><polyline className="om-draw" pathLength={1000} points={sparkPoints} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}</div>
         <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : formatCents(monthSoldCents)}</strong>{!summaryUnavailable && monthChange !== null && <small className={`st-change${monthChange < 0 ? " is-down" : ""}`}>{monthChange > 0 ? "+" : monthChange < 0 ? "−" : ""}{Math.abs(monthChange)}% vs. os mesmos dias do mês passado</small>}<small>{summaryUnavailable ? "Valor indisponível" : <>Hoje: <CountUp value={todaySalesCount} /> venda(s), {formatCents(todaySoldCents)}</>}</small></div></div>
@@ -272,31 +304,23 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <div className="ob-head"><h2>Em análise</h2><span className="ob-arrow"><Clock3 size={15} aria-hidden /></span></div>
         <div className="ob-kpi"><div><strong className="ob-big">{inReview.error ? "—" : <CountUp value={inReviewCount} />}</strong><small>Na fila da CredMaisPay</small></div><span className="ob-ticks" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} className={index < inReviewCount ? "is-on" : undefined} />)}</span></div>
       </Link>
-      <Link className="ob-card om-lift bento-m3" href="/loja/solicitacoes?filtro=andamento&loja=1">
+      <Link className="ob-card om-lift bento-m3" href={"/loja/solicitacoes?filtro=andamento&loja=1"}>
         <div className="ob-head"><h2>Esperando na loja</h2>{!summaryUnavailable && waitingNow > 0 ? <span className="om-live" aria-label="Ao vivo" /> : <span className="ob-arrow"><Hourglass size={15} aria-hidden /></span>}</div>
         <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : <CountUp value={waitingNow} />}</strong><small>{waitingNow > 0 ? "Cliente(s) aguardando a análise agora" : "Ninguém aguardando a análise agora"}</small></div></div>
       </Link>
 
-      <section className="ob-card ob-dark bento-focus" aria-labelledby="store-counter-title">
-        <div className="ob-head"><h2 id="store-counter-title">Agora no balcão</h2>{counterRequest && !recent.error ? <WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /> : <span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span>}</div>
-        {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus">
-          <Link className="bento-counter-title" href={`/loja/solicitacoes/${counterRequest.id}`}><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong className="ob-dark-title">{counterName}</strong></Link>
-          <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
-          <ol className="bento-steps" aria-label="Etapas do atendimento"><li className="is-done">Enviada</li><li className={counterRequest.status === "in_review" ? "is-current" : ""} aria-current={counterRequest.status === "in_review" ? "step" : undefined}>Em análise</li><li>Resposta</li><li>Venda</li></ol>
-          <Link className="ob-white-btn" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar {formatCents(counterRequest.proposed_sale_amount_cents)} <ArrowRight size={16} aria-hidden /></Link>
-        </div> : <div className="store-counter-focus is-empty">
-          <small>Ninguém esperando agora</small><strong className="ob-dark-title">Balcão livre</strong>
-          <p>Quando um cliente aguardar a análise na loja, ele aparece aqui com o tempo de espera.</p>
-          {canSell && <Link className="ob-white-btn" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>}
-        </div>}
-        <div className="bento-next">
-          <div className="ob-head"><h3>Próximas ações</h3><span className="count-pill">{todos.length}</span></div>
-          {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações.</ErrorNote>}
-          {nextTodos.length === 0 && !todosUnavailable && <p className="ob-quiet"><CheckCircle2 size={16} aria-hidden /> Nada pendente agora. Aprovações, entradas e lembretes aparecem aqui.</p>}
-          {nextTodos.length > 0 && <ol className="ob-list om-stagger">{nextTodos.map((todo, index) => <li key={todo.key}><div className={index === 0 ? "is-hot" : undefined}><span className="ob-ico">{index + 1}</span><span className="ob-txt"><strong>{todo.title}</strong><small>{todo.name}</small></span><Link href={todo.href} className="ob-btn bento-next-action" aria-label={`${todo.cta}: ${todo.name}`}>{todo.cta}</Link></div></li>)}</ol>}
-          {todos.length > 3 && <Link href="#pendencias" className="table-link">Ver todas as {todos.length} ações <ArrowRight size={14} aria-hidden /></Link>}
-        </div>
-      </section>
+      {seesMoney ? <section className="ob-card bento-money" aria-labelledby="store-payout-overview-title">
+        <div className="ob-head"><div className="st-hint-row"><h2 id="store-payout-overview-title">A receber</h2><MoneyHint term="A receber">Soma das antecipações em aprovação, liberadas ou em envio. Os envios que precisam de conferência aparecem em Em revisão.</MoneyHint></div><Link href="/loja/repasses" className="ob-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></div>
+        {payoutUnavailable ? <ErrorNote retry>Não foi possível consultar os valores das antecipações.</ErrorNote> : <>
+          <strong className="ob-big">{formatCents(toReceive)}</strong>
+          <div className="bento-split om-grow" aria-hidden="true">{toReceive > 0 && payoutParts.filter((part) => part.cents > 0).map((part) => <i key={part.label} className={part.tone} style={{ width: `${part.cents / toReceive * 100}%` }} />)}</div>
+          <dl className="bento-legend">{payoutParts.map((part) => <div key={part.label}><dt><i className={part.tone} aria-hidden />{part.label}</dt><dd>{formatCents(part.cents)}</dd></div>)}</dl>
+          {payoutRows.some((row) => row.status === "failed" && Number(row.payout_count) > 0) && <Link className="row-subtle-link" href="/loja/repasses?filtro=revisao#extrato">Em revisão · {formatCents(payoutInReview)}</Link>}
+        </>}
+      </section> : <Link className="ob-card om-lift bento-money" href="/loja/solicitacoes?filtro=acao">
+        <div className="ob-head"><h2>Aprovadas hoje</h2><span className="ob-arrow"><CheckCircle2 size={15} aria-hidden /></span></div>
+        <div className="ob-kpi"><div><strong className="ob-big">{todayApprovals.error ? "—" : <CountUp value={Number(todayApprovals.count ?? 0)} />}</strong><small>Consulte a validade para concluir a venda</small></div></div>
+      </Link>}
 
       <section id="resultados" className="ob-card bento-chart" aria-labelledby="store-evolution">
         <div className="ob-head"><div><h2 id="store-evolution">Vendas por mês</h2><p>{summaryUnavailable ? "Histórico indisponível" : `${formatCents(monthSoldCents)} neste mês`}</p></div><span className="ob-chip">{chartPeriod}</span></div>
@@ -305,18 +329,6 @@ ${formatCents(row.value)}`}>
           <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
         {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
       </section>
-
-      {seesMoney ? <section className="ob-card bento-money" aria-labelledby="store-payout-overview-title">
-        <div className="ob-head"><div className="st-hint-row"><h2 id="store-payout-overview-title">A receber</h2><MoneyHint term="A receber">Antecipações que a CredMaisPay ainda vai enviar para a conta da loja: em aprovação, aguardando envio, em processamento e em revisão. O valor já vem sem a comissão.</MoneyHint></div><Link href="/loja/repasses" className="ob-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></div>
-        {payoutSummary.error ? <ErrorNote retry>Não foi possível consultar o saldo das antecipações.</ErrorNote> : <>
-          <strong className="ob-big">{formatCents(toReceive)}</strong>
-          <div className="bento-split om-grow" aria-hidden="true">{toReceive > 0 && payoutParts.filter((part) => part.cents > 0).map((part) => <i key={part.label} className={part.tone} style={{ width: `${part.cents / toReceive * 100}%` }} />)}</div>
-          <dl className="bento-legend">{payoutParts.map((part) => <div key={part.label}><dt><i className={part.tone} aria-hidden />{part.label}</dt><dd>{formatCents(part.cents)}</dd></div>)}</dl>
-        </>}
-      </section> : <Link className="ob-card om-lift bento-money" href="/loja/solicitacoes?filtro=acao">
-        <div className="ob-head"><h2>Aprovadas hoje</h2><span className="ob-arrow"><CheckCircle2 size={15} aria-hidden /></span></div>
-        <div className="ob-kpi"><div><strong className="ob-big">{todayApprovals.error ? "—" : <CountUp value={Number(todayApprovals.count ?? 0)} />}</strong><small>Consulte a validade para concluir a venda</small></div></div>
-      </Link>}
 
       <section className="ob-card bento-recent" aria-labelledby="store-recent-applications">
         <div className="ob-head"><div><h2 id="store-recent-applications">Solicitações recentes</h2><p>As 8 últimas, da mais nova para a mais antiga</p></div><Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={16} aria-hidden /></Link></div>
@@ -329,28 +341,27 @@ ${formatCents(row.value)}`}>
             const canComplete = canSell && row.status === "approved" && (validUntil.get(row.id) ?? "") >= today;
             const name = recent.customers.get(row.customer_id) ?? "Cliente";
             return <tr key={row.id}>
-              <td><span className="bento-who"><span aria-hidden>{initials(name)}</span><span><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${name}`}>{name}</IntentLink><small>{row.protocol}</small></span></span></td>
-              <td>{row.sale_description ?? "Produto não informado"}<small>{row.proposed_installment_count} parcelas · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency].toLowerCase()}</small></td>
-              <td><ApplicationStatus status={row.status} store /></td>
-              <td className="is-money">{formatCents(row.proposed_sale_amount_cents)}</td>
-              <td>{canComplete ? <Link className="button-primary" href={`/loja/solicitacoes/${row.id}`}>Concluir venda</Link> : row.status === "needs_information" ? <Link className="button-secondary" href={`/loja/solicitacoes/${row.id}`}>Ver pedido</Link> : null}</td>
+              <td><span className="screen-reader-only">Cliente: </span><span className="bento-who"><span aria-hidden>{initials(name)}</span><span><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${name}`}>{name}</IntentLink><small>{row.protocol}</small></span></span></td>
+              <td><span className="screen-reader-only">Produto: </span>{row.sale_description ?? "Produto não informado"}<small>{row.proposed_installment_count} parcelas · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency].toLowerCase()}</small></td>
+              <td><span className="screen-reader-only">Situação: </span><ApplicationStatus status={row.status} store /></td>
+              <td className="is-money"><span className="screen-reader-only">Valor: </span>{formatCents(row.proposed_sale_amount_cents)}</td>
+              <td><span className="screen-reader-only">Ação: </span>{canComplete ? <Link className="button-primary" href={`/loja/solicitacoes/${row.id}`}>Concluir venda</Link> : row.status === "needs_information" ? <Link className="button-secondary" href={`/loja/solicitacoes/${row.id}`}>Ver pedido</Link> : null}</td>
             </tr>;
           })}</tbody>
         </table>}
       </section>
 
       <aside className="ob-card bento-tools" aria-label="Ferramentas de atendimento">
-        {canSell ? <CpfLookup compact /> : <><div className="ob-head"><h2>Hoje na loja</h2></div><dl className="bento-legend">
+        {canSell ? <CpfLookup compact allowPaidConsultation={storeCan(membership, "consultas")} /> : <><div className="ob-head"><h2>Hoje na loja</h2></div><dl className="bento-legend">
           <div><dt>Solicitações enviadas</dt><dd>{todayApps.error ? "—" : todayApps.count ?? 0}</dd></div>
           <div><dt>Vendas concluídas · total</dt><dd>{completed.error ? "—" : completed.count ?? 0}</dd></div>
         </dl></>}
       </aside>
 
-      <section id="pendencias" className="ob-card bento-todos" aria-labelledby="store-next-actions">
+      {todos.length > 3 && <section id="pendencias" className="ob-card bento-todos" aria-labelledby="store-next-actions">
         <div className="ob-head"><div><h2 id="store-next-actions">Todas as próximas ações</h2><p>Aprovações, documentos, entradas, contratos, lembretes e retiradas ópticas.</p></div><span className="count-pill" aria-label={`${todos.length} ações carregadas`}>{todos.length}</span></div>
-        {todos.length === 0 && !todosUnavailable && <p className="ob-quiet"><CheckCircle2 size={16} aria-hidden /> Nenhuma ação pendente encontrada neste momento.</p>}
-        {todos.length > 0 && <StorePriorityList items={todos} />}
-      </section>
+        <StorePriorityList items={todos} />
+      </section>}
 
       <section className="ob-card bento-extras" aria-labelledby="store-extras-title">
         <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2></div>
@@ -359,7 +370,7 @@ ${formatCents(row.value)}`}>
           <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
           {seesMoney && <div><dt>Solicitações aprovadas hoje</dt><dd>{todayApprovals.error ? "Indisponível" : todayApprovals.count ?? 0}</dd></div>}
           <div><dt>Vendas concluídas · todo o histórico</dt><dd><Link href="/loja/solicitacoes?filtro=vendidas">{completed.error ? "Indisponível" : completed.count ?? 0}</Link></dd></div>
-          {seesMoney && <><div><dt>Antecipações geradas hoje</dt><dd>{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount}`}</dd></div><div><dt>Antecipações concluídas · total</dt><dd><Link href="/loja/repasses">{payoutSummary.error ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
+          {seesMoney && <><div><dt>Antecipações geradas hoje</dt><dd>{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount}`}</dd></div><div><dt>Antecipações concluídas · total</dt><dd><Link href="/loja/repasses">{payoutUnavailable ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
         </dl></details>
         {seesMoney && <details className="bento-fold" open={Boolean(recentPayouts.error)}><summary>Antecipações recentes <span>Últimos 6 registros</span></summary><section aria-labelledby="store-recent-payouts"><h3 id="store-recent-payouts" className="screen-reader-only">Antecipações recentes</h3>
           {recentPayouts.error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
@@ -372,9 +383,18 @@ ${formatCents(row.value)}`}>
           </section><details className="bento-fold-inner"><summary>Evolução das antecipações</summary><LineChart title="Antecipações geradas" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></details>
         </details>}
         {canSell && <details className="bento-fold"><summary>Contatos para acompanhar <span>Orçamentos, retornos e interesses</span></summary><StoreCommercialAlerts /></details>}
-        {extraNotices.length > 0 && <details className="bento-fold"><summary>Novidades e oportunidades <span>Comunicados, aniversários e mural</span></summary><div className="bento-notices">{extraNotices}</div></details>}
+        {extraNotices.length > 0 && <details className="bento-fold"><summary>Novidades e oportunidades <span>Comunicados e oportunidades</span></summary><div className="bento-notices">{extraNotices}</div></details>}
         {askNps && terms && <details className="bento-fold"><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></details>}
       </section>
     </div>
+    <section className="ob-card bento-shortcuts" aria-labelledby="store-favorites-title">
+      <div className="ob-head"><h2 id="store-favorites-title">Atalhos favoritos</h2></div>
+      <HomeShortcuts allowed={shortcutKeys} defaults={shortcutKeys.slice(0, 2)} />
+    </section>
+    {membership.role === "store_admin" && goalTarget > 0 && <section className="ob-card bento-goal" aria-labelledby="store-goal-title">
+      <svg className="bento-gauge" viewBox="0 0 220 124" role="img" aria-label={`${goalProgress}% da meta do mês`}><path d="M20 114 A90 90 0 0 1 200 114" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" /><path className="om-draw" style={{ "--om-to": 1000 - goalProgress * 10 } as CSSProperties} d="M20 114 A90 90 0 0 1 200 114" stroke="var(--ink)" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} /><text x="110" y="106" textAnchor="middle">{goalProgress}%</text></svg>
+      <div><h2 id="store-goal-title">Meta da loja no mês</h2><p className="bento-goal-money">{formatCents(goalDone)} <span>de {formatCents(goalTarget)}</span></p><small>{goalDone < goalTarget ? `Faltam ${formatCents(goalTarget - goalDone)} para a meta.` : "Meta atingida."}</small></div>
+      {membership.role === "store_admin" && <Link className="ob-chip" href="/loja/desempenho">Ver meta da loja <ArrowRight size={16} aria-hidden /></Link>}
+    </section>}
   </div>;
 }

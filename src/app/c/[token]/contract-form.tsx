@@ -3,12 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FileSignature, Loader2 } from "lucide-react";
+import { entryIssueMessage } from "@/lib/billing/entry-payment";
 
 const MESSAGES: Record<string, string> = {
   consent_required: "Marque a caixa para confirmar que leu e concorda com o contrato.",
   name_mismatch: "O nome digitado não confere com o cadastro. Digite seu nome completo, como no documento.",
   text_changed: "O texto do contrato foi atualizado. Recarregue a página e leia a versão nova.",
-  already_accepted: "Este contrato já foi aceito.",
   invalid_link: "Este link não está mais ativo.",
   no_contract: "Não há contrato pendente para esta compra.",
 };
@@ -26,22 +26,23 @@ export function ContractAcceptForm({ token, sha256 }: { token: string; sha256: s
     const name = String(form.get("full_name") ?? "");
     const accepted = form.get("accepted") === "on";
     setBusy(true);
-    let result: string;
+    let data: { result?: string; entry_charge?: string };
     try {
       const response = await fetch("/api/contratos/aceite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, full_name: name, sha256, accepted }),
       });
-      const body = await response.json() as { result?: string };
-      result = body.result ?? "error";
+      data = await response.json();
     } catch {
       setBusy(false);
       setMessage("Sem conexão. Confira a internet e tente novamente. Seu aceite ainda não foi confirmado.");
       return;
     }
-    if (result !== "accepted") { setBusy(false); setMessage(MESSAGES[result] ?? "Não foi possível registrar o aceite."); return; }
-    router.replace(`/c/${token}?aceito=1`);
+    if (data.result !== "accepted") { setBusy(false); setMessage(MESSAGES[data.result ?? ""] ?? "Não foi possível registrar o aceite."); return; }
+    const query = new URLSearchParams({ aceito: "1" });
+    if (data.entry_charge && entryIssueMessage(data.entry_charge)) query.set("entrada", data.entry_charge);
+    router.replace(`/c/${token}?${query}`);
     window.scrollTo({ top: 0 });
   }
 

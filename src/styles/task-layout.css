@@ -1,0 +1,26 @@
+/* Keep related work on a common grid inside wide panel shells. */
+.task-workspace {
+  inline-size: 100%;
+  max-inline-size: 72rem;
+  min-inline-size: 0;
+  justify-self: start;
+  container: task-workspace / inline-size;
+}
+
+.task-workspace.is-compact { max-inline-size: 44rem; }
+
+.task-split, .task-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.task-split > *, .task-fields > * { min-inline-size: 0; }
+
+.task-fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.task-review { display: grid; gap: 12px; min-inline-size: 0; padding-block-start: 16px; border-block-start: 1px solid var(--line); }
+
+@container task-workspace (min-width: 50rem) {
+  .task-split:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); }
+}

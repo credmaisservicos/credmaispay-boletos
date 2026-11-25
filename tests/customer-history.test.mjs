@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
+import { loadTs } from "./_ts-module.mjs";
 
 const require = createRequire(import.meta.url);
 const root = new URL("../src/app/cliente/(app)/", import.meta.url);
@@ -40,8 +41,12 @@ function historyHarness(query = "status=pagos") {
     { key: "recent", day: "2026-11-01", label: "Recent", saleId: "b", product: "Sofa", cents: 200, receipt: "parcela=2" },
     { key: "unknown", day: null, label: "Unknown", saleId: "a", product: "TV", cents: 300, receipt: "entrada=1" },
   ];
-  const render = () => elements(PaymentHistory({ payments, purchases: [{ id: "a", product: "TV" }, { id: "b", product: "Sofa" }], today: "2026-11-06" }));
-  const tabs = () => elements(PaymentTabs({ status: "pagos", counts: { atraso: 2, aberto: 3, pagos: 3 }, monthCounts: { "2026-11": { atraso: 1, aberto: 2, pagos: 1 } } }));
+  const proofs = [
+    { key: "sent-a", saleId: "a", product: "TV", day: "2026-11-04", answeredDay: null, status: "open", href: "/cliente/atendimento#pedido-sent-a" },
+    { key: "sent-b", saleId: "b", product: "Sofa", day: "2026-10-04", answeredDay: "2026-11-01", status: "answered", href: "/cliente/atendimento#pedido-sent-b" },
+  ];
+  const render = () => elements(PaymentHistory({ payments, proofs, purchases: [{ id: "a", product: "TV" }, { id: "b", product: "Sofa" }], today: "2026-11-06" }));
+  const tabs = () => elements(PaymentTabs({ status: "pagos", counts: { atraso: 2, aberto: 3, pagos: 3 }, monthCounts: { "2026-11": { atraso: 1, aberto: 2, pagos: 1 } }, purchaseIds: ["a", "b"] }));
   return { render, tabs, navigations, replacements, get url() { return current; }, restore(url) { current = new URL(url); } };
 }
 
@@ -84,4 +89,45 @@ test("payment tabs follow local month changes so counts and destination URLs sta
   assert.deepEqual(links.map((node) => node.props.children[1].props.children), [1, 2, 1]);
   app.restore("https://example.test/cliente/pagamentos?status=pagos&periodo=2024-02");
   assert.deepEqual(app.tabs().filter((node) => node.type === "link").map((node) => node.props.children[1].props.children), [0, 0, 0]);
+});
+
+test("payment tabs preserve a purchase that belongs to the session", () => {
+  const app = historyHarness("status=pagos&periodo=2026-11&compra=b");
+  assert.ok(app.tabs().filter((node) => node.type === "link").every((node) => node.props.href.endsWith("&periodo=2026-11&compra=b")));
+  app.restore("https://example.test/cliente/pagamentos?status=pagos&compra=missing");
+  assert.ok(app.tabs().filter((node) => node.type === "link").every((node) => !node.props.href.includes("compra")));
+});
+
+test("proofs follow the purchase and submission month without increasing the paid total", () => {
+  const app = historyHarness("status=pagos&periodo=2026-11&compra=a");
+  let nodes = app.render();
+  assert.equal(nodes.find((node) => node.props.role === "status").props.children[0].props.children[0], 0);
+  assert.ok(nodes.some((node) => node.props.href === "/cliente/atendimento#pedido-sent-a"));
+  assert.ok(!nodes.some((node) => node.props.href === "/cliente/atendimento#pedido-sent-b"));
+  assert.ok(nodes.some((node) => node.type === "option" && node.props.value === "2026-10"), "a month with only proof submissions remains selectable");
+  app.restore("https://example.test/cliente/pagamentos?status=pagos&periodo=2026-11&compra=b");
+  nodes = app.render();
+  assert.ok(!nodes.some((node) => node.props.href === "/cliente/atendimento#pedido-sent-b"), "the response date does not move a submitted proof into a later month");
+});
+
+test("the payment view keeps original and agreement receipts distinct and links back to the purchase", () => {
+  const { customerPayments, paymentHref } = loadTs("src/lib/customer/payments.ts");
+  const purchase = {
+    sale_id: "a",
+    product: "TV",
+    entry_status: "paid",
+    entry_cents: 500,
+    installment_count: 2,
+    installments: [{ number: 1, status: "paid", amount_cents: 700, due_on: "2026-11-03", paid_at: "2026-11-02T12:00:00Z" }],
+    agreement: { installments: [{ number: 1, is_entry: true, status: "paid", amount_cents: 400, due_on: "2026-11-15", paid_at: "2026-11-14T12:00:00Z" }] },
+  };
+  const receipts = customerPayments({ purchases: [purchase] }).map(({ kind, receipt, dueOn, at }) => [kind, receipt, dueOn, at]);
+  assert.deepEqual(receipts, [
+    ["agreement", "acordo=1", "2026-11-15", "2026-11-14T12:00:00Z"],
+    ["installment", "parcela=1", "2026-11-03", "2026-11-02T12:00:00Z"],
+    ["entry", "entrada=1", null, null],
+  ]);
+  const href = new URL(paymentHref({ purchase, key: "a-Parcela 1/2", late: false }), "https://example.test");
+  assert.equal(href.searchParams.get("compra"), "a");
+  assert.equal(href.searchParams.get("item"), "a-Parcela 1/2");
 });

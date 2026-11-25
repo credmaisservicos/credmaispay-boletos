@@ -1,13 +1,15 @@
 "use server";
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
+import { fieldReceiptCookie } from "@/lib/security/field-receipt.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { parseMoneyCents } from "@/lib/ui/money";
 
@@ -57,19 +59,20 @@ export async function submitFieldForm(_previous: FieldFormState, formData: FormD
   });
   if (!parsed.success) return { error: String(parsed.error.issues[0]?.path[0] ?? "dados"), values };
   if (field(formData, "consent") !== "yes") return { error: "consent", values };
+  const token = field(formData, "submission_token");
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return { error: "submission_token", values };
   const income = cents(field(formData, "monthly_income")), amount = cents(field(formData, "amount"));
   if (income === null) return { error: "monthly_income", values };
   if (amount === null) return { error: "amount", values };
   const data = parsed.data;
-  const token = randomBytes(32).toString("base64url");
   let result: unknown;
   try {
     const response = await context.client.rpc("submit_field_pre_application", {
       p_slug: data.store,
       p_token_hash: createHash("sha256").update(token).digest("hex"),
       p_data: {
-        consent: true, full_name: data.full_name, cpf: data.cpf, birth_date: data.birth_date, phone: data.phone, email: data.email,
-        postal_code: field(formData, "postal_code").slice(0, 12), address_line: field(formData, "address_line").slice(0, 180),
+        consent: true, full_name: data.full_name.replace(/\s+/g, " ").trim(), cpf: data.cpf.replace(/\D/g, ""), birth_date: data.birth_date, phone: data.phone, email: data.email.toLowerCase(),
+        postal_code: field(formData, "postal_code").slice(0, 12).replace(/\D/g, ""), address_line: field(formData, "address_line").slice(0, 180),
         address_number: field(formData, "address_number").slice(0, 30), address_complement: field(formData, "address_complement").slice(0, 100),
         neighborhood: field(formData, "neighborhood").slice(0, 100), city: field(formData, "city").slice(0, 100),
         state: /^[A-Za-z]{2}$/.test(field(formData, "state")) ? field(formData, "state").toUpperCase() : "",
@@ -90,8 +93,9 @@ export async function submitFieldForm(_previous: FieldFormState, formData: FormD
   const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. CredMaisPay`;
   // Automated tests use names ending in "QA": never message them.
   if (!/QA$/.test(data.full_name)) await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
+  (await cookies()).set(fieldReceiptCookie(context.user.id, outcome.id, token));
   revalidatePath("/rua");
-  redirect(`/rua/nova?ok=${encodeURIComponent(first)}&loja=${encodeURIComponent(outcome.store_name ?? "")}&fotos=${token}`);
+  redirect(`/rua/nova?referencia=${outcome.id}`);
 }
 
 async function requireOperatorWith(permission: "admin" | "finance") {
@@ -117,6 +121,9 @@ export async function saveFieldAgent(formData: FormData) {
   if (!z.uuid().safeParse(userId).success) {
     const email = z.email().safeParse(field(formData, "email").toLowerCase());
     if (!email.success) redirect("/operador/rua?erro=dados");
+    const { data: mfaRequired, error: mfaError } = await context.client.rpc("operator_mfa_required");
+    if (mfaError || typeof mfaRequired !== "boolean") redirect("/operador/rua?erro=configuracao");
+    if (mfaRequired) redirect("/operador/rua?erro=mfa");
     const admin = createSupabaseAdminClient();
     if (!admin) redirect("/operador/rua?erro=configuracao");
     const invited = await findOrInviteUser(admin, email.data, "store");

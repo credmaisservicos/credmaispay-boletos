@@ -1,8 +1,6 @@
 /* WhatsApp channel panel: live status and QR first, phones and history below. */
-/* The phones form is the tallest card: it spans both rows so QR and history do not stretch empty. */
-.ob-grid.wa-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "status status last last phones phones" "qr qr history history phones phones"; }
+.ob-grid.wa-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "status qr phones" "history history history"; }
 .wa-status { grid-area: status; }
-.wa-last { grid-area: last; }
 .wa-qr { grid-area: qr; align-items: center; text-align: center; }
 .wa-qr img { width: min(240px, 100%); height: auto; border: 1px solid var(--line); border-radius: 16px; background: #fff; padding: 8px; }
 .wa-senders { display: grid; gap: 12px; width: 100%; text-align: left; }
@@ -13,7 +11,6 @@
 .wa-add-sender { width: 100%; margin-top: 12px; }
 .wa-phones { grid-area: phones; }
 .wa-history { grid-area: history; }
-.ob-grid.wa-grid:not(:has(.wa-qr)) { grid-template-areas: "status status last last phones phones" "history history history history phones phones"; }
 .wa-state { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 22px; letter-spacing: -.02em; }
 .wa-off { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
 .wa-facts { display: grid; gap: 12px; margin: auto 0 0; }
@@ -22,9 +19,8 @@
 .wa-facts dd { margin: 0; font-size: 13px; }
 .wa-facts dd.ob-big { font-size: 28px; }
 .wa-bad { color: var(--bad); }
-.wa-last .ob-kpi { justify-content: space-around; margin-block: auto; text-align: center; }
 .wa-test { display: grid; gap: 6px; margin-top: 4px; }
 .wa-history .timeline { max-height: 320px; overflow-y: auto; }
 @media (max-width: 1100px) {
-  .ob-grid.wa-grid, .ob-grid.wa-grid:not(:has(.wa-qr)) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "status status" "last last" "qr qr" "phones phones" "history history"; }
+  .ob-grid.wa-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "status" "qr" "phones" "history"; }
 }

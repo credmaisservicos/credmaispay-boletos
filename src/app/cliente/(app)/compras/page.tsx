@@ -1,9 +1,10 @@
 import { IntentLink as Link } from "@/components/intent-link";
 import Form from "next/form";
-import { ChevronRight, Medal, Search, ShoppingBag, Store } from "lucide-react";
+import { ChevronRight, Search, ShoppingBag, Store } from "lucide-react";
 import { Progress } from "../progress";
-import { openItems, requireCustomerOverview, type CustomerPurchase } from "@/lib/customer/session";
+import { openItems, purchaseOutstandingCents, requireCustomerOverview, type CustomerPurchase } from "@/lib/customer/session";
 import { dayLong, dayShort, localDay, money } from "../format";
+import { purchaseListQuery } from "../navigation.mjs";
 
 type Params = { q?: string | string[]; status?: string | string[] };
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
@@ -13,9 +14,10 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
   const params = await searchParams;
   const q = (typeof params.q === "string" ? params.q : "").trim().slice(0, 120);
   const status = params.status === "andamento" || params.status === "quitadas" ? params.status : "todas";
+  const query = purchaseListQuery({ status, q }).toString();
   const items = openItems(overview);
   const openOf = (purchase: CustomerPurchase) => items.filter((item) => item.purchase.sale_id === purchase.sale_id);
-  const isDone = (purchase: CustomerPurchase) => purchase.status !== "cancelled" && (purchase.status === "paid" || purchase.installments.length > 0) && openOf(purchase).length === 0;
+  const isDone = (purchase: CustomerPurchase) => purchase.status !== "cancelled" && (purchase.status === "paid" || purchase.installments.length > 0) && purchaseOutstandingCents(purchase) === 0;
   const matches = overview.purchases.filter((purchase) => normalize(`${purchase.product} ${purchase.store}`).includes(normalize(q)));
   const shown = matches.filter((purchase) => status === "todas" || (status === "quitadas" ? isDone(purchase) : purchase.status !== "cancelled" && !isDone(purchase)))
     .sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || b.created_at.localeCompare(a.created_at));
@@ -25,22 +27,29 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
     const paid = installments.filter((item) => item.status === "paid").length;
     const open = openOf(purchase);
     const lateCount = open.filter((item) => item.late).length;
+    const next = open[0];
     const finished = isDone(purchase);
+    const contractPending = purchase.contract?.status === "pending" && purchase.status !== "cancelled";
     const total = Number(purchase.entry_cents) + Number(purchase.total_installments_cents);
     const paidCents = (purchase.entry_status === "paid" || (purchase.entry_status === "pending" && purchase.entry_charge_method === "store_pix") ? Number(purchase.entry_cents) : 0)
       + purchase.installments.filter((item) => item.status === "paid").reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0)
       + (purchase.agreement?.installments ?? []).filter((item) => item.status === "paid").reduce((sum, item) => sum + Number(item.paid_amount_cents ?? item.amount_cents), 0);
-    return <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}`} className="capp-card capp-purchase">
+    return <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}${query ? `?${query}` : ""}${contractPending ? "#contrato" : ""}`} className="capp-card capp-purchase">
       <div className="capp-purchase-head"><span className="capp-row-icon"><ShoppingBag size={21} aria-hidden /></span><div><strong>{purchase.product}</strong><small><Store size={12} className="inline" aria-hidden /> {purchase.store} · {dayLong(localDay(purchase.created_at))}</small></div><ChevronRight size={18} className="capp-chevron" aria-hidden /></div>
-      <Progress value={paid} max={installments.length} text={`${paid} de ${installments.length} parcelas pagas${agreement ? " no acordo" : ""}`} />
-      <div className="capp-split"><span>{paid} de {installments.length} pagas{agreement ? " no acordo" : ""}</span>{purchase.status === "cancelled" ? <span className="capp-pill">Cancelada</span> : finished ? <span className="capp-pill is-good">Quitada</span> : <span className={`capp-pill ${lateCount ? "is-bad" : "is-info"}`}>{lateCount ? `${lateCount} em atraso` : "Em andamento"}</span>}</div>
-      <p className="capp-purchase-money">Pago <strong className="sensitive-value">{money(paidCents)}</strong> · {finished || purchase.status === "cancelled" ? "total" : "em aberto"} <strong className="sensitive-value">{money(finished || purchase.status === "cancelled" ? total : open.reduce((sum, item) => sum + Number(item.amount_cents), 0))}</strong>{open[0] && purchase.status !== "cancelled" && <><br />Próxima parcela em {dayShort(open[0].due_on)}</>}</p>
-      {purchase.contract?.status === "pending" && purchase.status !== "cancelled" && <span className="capp-pill is-info">Contrato para assinar</span>}
-      {finished && <span className="capp-seal"><Medal size={14} className="inline" aria-hidden /> Compra quitada</span>}
+      <div className="capp-finance-feature-head">
+        {purchase.status === "cancelled" ? <span className="capp-pill">Cancelada</span> : finished ? <span className="capp-pill is-good">Quitada</span> : <span className={`capp-pill ${lateCount ? "is-bad" : "is-info"}`}>{contractPending ? "Contrato pendente" : lateCount ? `${lateCount} em atraso` : agreement ? "Acordo em andamento" : "Em andamento"}</span>}
+        {next && <span className="capp-muted">{next.label === "Entrada" ? "Entrada pendente" : <>{next.late ? "Venceu" : "Próximo vencimento"} em {dayShort(next.due_on)}</>}</span>}
+      </div>
+      <div className="capp-grid">
+        <div><span>Pago</span><strong className="sensitive-value">{money(paidCents)}</strong></div>
+        <div><span>{finished || purchase.status === "cancelled" ? "Total da compra" : "Saldo em aberto"}</span><strong className="sensitive-value">{money(finished || purchase.status === "cancelled" ? total : purchaseOutstandingCents(purchase))}</strong></div>
+      </div>
+      {installments.length > 0 && <><Progress value={paid} max={installments.length} text={`${paid} de ${installments.length} parcelas pagas${agreement ? " no acordo" : ""}`} /><p className="capp-muted">{paid} de {installments.length} {agreement ? "pagamentos do acordo pagos" : "parcelas pagas"}</p></>}
+      <span className="capp-back-link">{contractPending ? "Ler e aceitar contrato" : "Ver compra e parcelas"} <ChevronRight size={16} aria-hidden /></span>
     </Link>;
   };
   return <>
-    <div className="capp-page-heading"><h1 className="capp-title">Suas compras</h1><p>Parcelas, contratos e recibos de cada compra.</p></div>
+    <div className="capp-page-heading"><h1 className="capp-title">Suas compras</h1><p>Confira o saldo, as parcelas e os documentos de cada compra.</p></div>
     <Form action="/cliente/compras" className="capp-search-form">
       <label className="sr-only" htmlFor="purchase-search">Buscar por produto ou loja</label><Search size={20} aria-hidden />
       <input id="purchase-search" name="q" type="search" defaultValue={q} placeholder="Buscar produto ou loja…" maxLength={120} autoComplete="off" />
@@ -49,5 +58,6 @@ export default async function CustomerPurchasesPage({ searchParams }: { searchPa
     <nav className="capp-segments" aria-label="Filtrar compras">{[{ id: "todas", label: "Todas" }, { id: "andamento", label: "Em andamento" }, { id: "quitadas", label: "Quitadas" }].map((tab) => <Link key={tab.id} href={`/cliente/compras?${new URLSearchParams({ status: tab.id, ...(q ? { q } : {}) })}`} aria-current={tab.id === status ? "page" : undefined}>{tab.label}</Link>)}</nav>
     {q && <div className="capp-search-result"><p>{shown.length} resultado{shown.length === 1 ? "" : "s"} para <strong>“{q}”</strong></p><Link className="action-control" href={`/cliente/compras?status=${status}`}>Limpar busca</Link></div>}
     {shown.length > 0 ? <div className="capp-list">{shown.map(card)}</div> : <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>{overview.purchases.length ? "Nenhuma compra encontrada" : "Nenhuma compra ainda"}</strong><small>{overview.purchases.length ? "Tente outro produto, loja ou filtro." : "Suas compras no crediário aparecerão aqui."}</small><Link href={overview.purchases.length ? "/cliente/compras" : "/cliente/lojas"} className="capp-button is-secondary">{overview.purchases.length ? "Ver todas as compras" : "Conhecer lojas parceiras"}</Link></div>}
+    {overview.purchases.length > 0 && <Link className="capp-back-link action-control" href="/cliente/documentos">Buscar contratos e recibos <ChevronRight size={16} aria-hidden /></Link>}
   </>;
 }

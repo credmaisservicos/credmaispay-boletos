@@ -24,7 +24,8 @@
 .capp .customer-dashboard .capp-hero-bottom { flex-wrap: wrap; gap: 12px; padding-top: 16px; margin: 0; border-top: 1px solid rgb(255 255 255 / .23); }
 .capp .customer-dashboard .capp-hero-bottom > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--c-text-sm); }
 .capp .customer-dashboard .capp-home-hero-cta { min-height: 48px; gap: 8px; padding: 12px 18px; line-height: 1.4; text-align: center; }
-.capp .customer-dashboard .capp-home-hero.is-clear h2 { color: #fff; font-size: var(--c-text-xl); font-weight: 700; line-height: 1.25; }
+.capp .customer-dashboard .capp-home-hero.is-clear h3 { color: var(--c-ink); font-size: var(--c-text-xl); font-weight: 700; line-height: 1.25; }
+.capp .customer-dashboard .capp-home-hero h3 { margin: 0; }
 .capp .customer-dashboard .capp-home-hero.is-clear .capp-home-hero-detail { max-width: 100%; font-size: var(--c-text-sm); }
 .capp .customer-dashboard-feedback { display: flex; align-items: center; gap: 12px; }
 .capp .customer-dashboard-feedback > svg, .capp .customer-dashboard .capp-row > svg, .capp .customer-dashboard .capp-alert > svg { flex-shrink: 0; }

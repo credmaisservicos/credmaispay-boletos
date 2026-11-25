@@ -103,23 +103,23 @@
 .store-shell .store-bureau .detail-card > :is(h2, p) { margin: 0; }
 .store-shell .store-bureau .detail-card > .button-secondary { justify-self: start; }
 .store-shell .store-bureau .metric-value { display: block; margin-top: 12px; font-size: clamp(28px, 2.2vw, 36px); overflow-wrap: anywhere; }
-.store-shell .store-bureau :is(.bureau-consult-form, .bureau-topup-form fieldset) { display: grid; gap: 24px; min-width: 0; }
+.store-shell .store-bureau .bureau-topup-form fieldset { display: grid; gap: 24px; min-width: 0; }
 .store-shell .store-bureau fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .store-shell .store-bureau fieldset:disabled { opacity: .65; }
-.store-shell .store-bureau .bureau-item-groups { display: grid; gap: 24px; }
-.store-shell .store-bureau .bureau-item-groups legend { padding: 0 0 16px; font-size: 16px; font-weight: 650; }
-.store-shell .store-bureau .bureau-item-groups > div > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; }
-.store-shell .store-bureau .bureau-item-option { display: flex; align-items: start; min-width: 0; gap: 12px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); line-height: 1.6; }
-.store-shell .store-bureau .bureau-item-option:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
-.store-shell .store-bureau .bureau-item-option:has(input:disabled) { opacity: .65; }
-.store-shell .store-bureau .bureau-item-option > span { min-width: 0; overflow-wrap: anywhere; }
-.store-shell .store-bureau .bureau-consult-form input[type="checkbox"] { flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; margin-top: 3px; }
-.store-shell .store-bureau .bureau-consult-form > .cancel-confirm { display: flex; align-items: start; gap: 12px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; line-height: 1.6; }
-.store-shell .store-bureau .bureau-bundles { display: flex; flex-wrap: wrap; gap: 12px; }
-.store-shell .store-bureau .bureau-bundles > button { min-height: 44px; height: auto; white-space: normal; line-height: 1.5; text-align: left; }
-.store-shell .store-bureau .bureau-total { display: grid; gap: 12px; padding: 20px; margin: 0; border: 1px solid var(--line); border-radius: 14px; }
-.store-shell .store-bureau .bureau-total > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: 14px; }
-.store-shell .store-bureau .bureau-total dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 .store-shell .store-bureau .bureau-history-filters, .store-shell .store-bureau .bureau-price-filters { padding: 0 20px 20px; }
 .store-shell .store-bureau .store-filter-grid > .inline-actions { align-items: end; align-self: end; }
 .store-shell .store-bureau .overflow-x-auto:has(> .store-cards) { padding: 0 20px 20px; }
@@ -134,7 +134,7 @@
 @media (max-width: 760px) {
   .store-shell .store-bureau .detail-card { padding: 20px 16px; }
   .store-shell .store-bureau .panel-header { flex-wrap: wrap; gap: 16px; }
-  .store-shell .store-bureau .bureau-bundles > button { flex: 1 1 100%; }
+
   .store-shell .store-bureau .bureau-pix-card { padding: 16px; }
   .store-shell .store-bureau .data-table.store-cards td:last-child { padding-top: 4px; }
 }
@@ -312,12 +312,12 @@
 }
 
 /* Bureau consultation (store mode): numbered steps over the one form; the current step carries the ink. */
-.store-shell .bureau-steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
-.store-shell .bureau-steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 6px; border-radius: 999px; background: var(--surface-soft); color: var(--muted); font-size: 13px; font-weight: 650; }
-.store-shell .bureau-steps li > span[aria-hidden] { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; }
-.store-shell .bureau-steps li.is-done { color: var(--ink); }
-.store-shell .bureau-steps li.is-done > span[aria-hidden] { background: var(--ink); color: var(--surface); }
-.store-shell .bureau-steps li[aria-current="step"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+
+
+
+
+
+
 
 /* The retry button's icon sat on its own line above the label in the store panel (white-space: normal above). */
 .store-shell .retry-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }

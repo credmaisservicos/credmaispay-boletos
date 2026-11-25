@@ -32,4 +32,12 @@
 .fc-result u.is-negative { background: var(--bad); }
 .fc-goal > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .fc-goal input { min-height: 44px; min-width: 220px; }
+.fc-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; margin: 14px 0; }
+.fc-comparison > div { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.fc-comparison dt { color: var(--muted); font-size: 13px; }
+.fc-comparison dd { margin: 4px 0 0; font-size: 18px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.fc-comparison-controls { margin: 12px 0; flex-wrap: wrap; }
+.fc-discrepancy { font-weight: 700; color: var(--bad); }
+.fc-scroll .finance-actions small { max-width: 28ch; }
+.fc-scroll .finance-actions a { display: block; margin-top: 4px; }
 @media (max-width: 900px) { .fc-hero, .fc-break { grid-template-columns: minmax(0, 1fr); } .fc-month { margin: 0; } }

@@ -79,7 +79,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
           {row.source !== "cliente" && <details><summary className="disclosure-button">Corrigir registro do operador</summary><form action={correctLgpdRequest} className="boleto-form"><input type="hidden" name="id" value={row.id} /><label>CPF<input name="cpf" defaultValue={formatCpf(row.cpf)} inputMode="numeric" required /></label><label>Tipo<select name="kind" defaultValue={row.kind}>{Object.entries(KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label>Canal<input name="channel" defaultValue={row.channel ?? ""} maxLength={60} /></label><label>Detalhes<textarea name="note" defaultValue={row.note ?? ""} rows={3} maxLength={2000} /></label><label>Motivo da correção<input name="reason" required minLength={3} maxLength={300} /></label><SettingsSubmitButton className="button-secondary">Salvar correção</SettingsSubmitButton></form></details>}
           {row.status !== "open" && <details><summary className="disclosure-button">Reabrir pedido</summary><form action={correctLgpdRequest} className="boleto-form"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="reopen" value="yes" /><label>Motivo<input name="reason" minLength={3} maxLength={300} required /></label><p className="form-microcopy">Mantém CPF, texto original do cliente, respostas e prazo inicial.</p><SettingsSubmitButton className="button-secondary">Reabrir pedido</SettingsSubmitButton></form></details>}
           <AdminManagementHistory entries={((history ?? []) as AdminHistoryEntry[]).filter(event => event.entity_id === row.id)} />
-          {row.status === "open" && row.kind === "exclusao" && canAdmin && <ConfirmAction action={anonymizeCustomer} hidden={{ cpf: row.cpf, request_id: row.id }} label="Anonimizar dados" warning="Remove nome, contatos, endereço, referências e sessões do app deste CPF em todas as lojas. O CPF e os registros financeiros obrigatórios ficam. Não pode ser desfeito." confirmLabel="Confirmo a anonimização" />}
+          {row.status === "open" && row.kind === "exclusao" && canAdmin && <ConfirmAction action={anonymizeCustomer} hidden={{ cpf: row.cpf, request_id: row.id }} label="Anonimizar dados" warning="A conferência exige verificar parcelas ou acordos em aberto, solicitações em andamento e o prazo de guarda. A anonimização remove nome, contatos, endereço, referências e sessões do app deste CPF em todas as lojas. Preserva o CPF e os registros financeiros obrigatórios. A operação é irreversível." confirmLabel="Confirmo a anonimização" />}
         </ActionMenu>
       </div>
     </li>;
@@ -133,14 +133,15 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
             <PendingSubmit className="button-primary" pendingLabel="Registrando…">Registrar pedido</PendingSubmit>
           </form>
         </section>
-        <section className="ob-card">
-          <div className="ob-head"><div><h2>Exportar dados de um CPF</h2><p>Cadastro, solicitações, decisões, vendas, parcelas, contrato, contatos de cobrança e pedidos. A exportação fica na auditoria.</p></div></div>
+        <details className="ob-card">
+          <summary>Dados de acesso do titular</summary>
+          <p className="ob-quiet">Exporte dados de cadastro, solicitações, decisões, vendas, parcelas, contrato, contatos de cobrança e pedidos para responder a um pedido de acesso. A exportação fica na auditoria.</p>
           <form method="post" action="/operador/lgpd/exportar" className="decision-form">
             <div className="form-field"><label htmlFor="export-cpf">CPF</label><input id="export-cpf" name="cpf" inputMode="numeric" defaultValue={cpf ? formatCpf(cpf) : ""} required /></div>
             <button className="button-secondary" type="submit"><Download size={14} aria-hidden="true" /> Baixar arquivo com os dados</button>
           </form>
           <p className="ob-quiet">Exclusão: dados de contratos e pagamentos precisam ser guardados pelo prazo legal (ex.: 5 anos do Código Civil e obrigações fiscais). Nesses casos, registre o pedido e responda informando a base legal da retenção.</p>
-        </section>
+        </details>
       </aside>
     </div>
   </div>;

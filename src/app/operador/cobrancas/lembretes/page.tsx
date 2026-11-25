@@ -1,9 +1,10 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
+import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
 import { manageScheduledNotification } from "@/app/actions/financial-management";
-import { AlertTriangle, CheckCircle2, RotateCcw, Search } from "lucide-react";
+import { CheckCircle2, RotateCcw, Search } from "lucide-react";
 import { retryNotification } from "@/app/actions/applications";
 import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
@@ -47,6 +48,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     failed: failedResult.count ?? 0, scheduled: scheduledResult.count ?? 0, sending: sendingResult.count ?? 0, sent: sentResult.count ?? 0,
   };
   const failedCount = counts.failed;
+  const countsUnavailable = [failedResult, scheduledResult, sendingResult, sentResult].some((result) => result.error || result.count === null);
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? (failedCount ? FILTERS[0] : FILTERS[1]);
   const channel = CHANNELS.find((item) => item.key && item.key === params.canal)?.key ?? "";
   let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, agreement_installment_id, channel, scheduled_on, status, attempts, last_error_code, provider_message_id, sent_at, reminder_kind");
@@ -54,7 +56,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   if (channel) listQuery = listQuery.eq("channel", channel);
   // Pending work oldest first; failures, sent and "all" newest first.
   const ascending = filter.key === "programadas" || filter.key === "enviando";
-  const { data: jobs, error } = await listQuery.order("scheduled_on", { ascending }).limit(500);
+  const { data: jobs, error } = await listQuery.order("scheduled_on", { ascending }).order("id").limit(500);
   const all = jobs ?? [];
   const installmentIds = [...new Set(all.flatMap((job) => job.installment_id ? [job.installment_id] : []))];
   const agreementInstallmentIds = [...new Set(all.flatMap((job) => job.agreement_installment_id ? [job.agreement_installment_id] : []))];
@@ -95,11 +97,13 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const pageHref = (target: number) => `${hrefFor(filter.key)}${target > 1 ? `&pagina=${target}` : ""}`;
   // Collection ladder (settings), what is scheduled at each step, and per-channel delivery of the last 7 days.
   const since = new Date(clock() - 7 * 86_400_000).toISOString();
-  const [{ data: policy }, { data: scheduledKinds }, { data: recent }] = await Promise.all([
+  const [{ data: policy, error: policyError }, { data: scheduledKinds, count: kindsCount, error: kindsError }, { data: recent, count: recentCount, error: recentError }] = await Promise.all([
     client.from("platform_settings").select("reminder_days_before, overdue_reminder_days").eq("singleton", true).maybeSingle(),
-    client.from("notification_jobs").select("reminder_kind").eq("status", "scheduled").limit(10000),
-    client.from("notification_jobs").select("channel, status").in("status", ["sent", "failed"]).gte("updated_at", since).limit(10000),
+    client.from("notification_jobs").select("reminder_kind", { count: "exact" }).eq("status", "scheduled").limit(1000),
+    client.from("notification_jobs").select("channel, status", { count: "exact" }).in("status", ["sent", "failed"]).gte("updated_at", since).limit(1000),
   ]);
+  const recentComplete = !recentError && recentCount === (recent?.length ?? 0);
+  const kindsComplete = !kindsError && kindsCount === (scheduledKinds?.length ?? 0);
   const before = Number(policy?.reminder_days_before ?? 0), after = ((policy?.overdue_reminder_days ?? []) as number[]);
   const ladder = [...(before > 0 ? [`before_${before}`] : []), "due", ...after.map((day) => `overdue_${day}`)].map((kind) => ({ kind, label: reminderKindLabel(kind), scheduled: ((scheduledKinds ?? []) as { reminder_kind: string }[]).filter((row) => row.reminder_kind === kind).length }));
   const channelStats = (key: string) => { const list = ((recent ?? []) as { channel: string; status: string }[]).filter((row) => row.channel === key); return { sent: list.filter((row) => row.status === "sent").length, failed: list.filter((row) => row.status === "failed").length }; };
@@ -115,19 +119,17 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   ];
 
   return <div className="page-content ob-page lm-page">
-    <header className="ob-hello">
-      <div><p>Lembretes por e-mail e WhatsApp conforme a régua de cobrança (Configurações). Falhas podem ser reagendadas manualmente.</p><h1>Avisos automáticos</h1></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/operador/cobrancas">Cobranças</Link><Link className="ob-btn is-dark" href="/operador/configuracoes/cobranca">Ajustar régua</Link></div>
-    </header>
+    <FinanceHeading title="Avisos automáticos" description="Acompanhe os lembretes e confira falhas por canal." backHref="/operador/financeiro" />
     {params.reagendado && <div className="info-banner">Notificação recolocada na fila. O cron vai tentar enviá-la na próxima execução.</div>}
     {params.erro && <ErrorNote>Não foi possível reagendar a notificação. Atualize os dados e tente novamente.</ErrorNote>}
+    {countsUnavailable && <ErrorNote retry>Parte das contagens de avisos está indisponível.</ErrorNote>}
 
-    <section className={`ob-card lm-alert${failedCount ? " is-hot" : ""}`} role="status" aria-label="Situação dos envios">
-      <span className="lm-alert-icon">{failedCount ? <AlertTriangle size={20} aria-hidden="true" /> : <CheckCircle2 size={20} aria-hidden="true" />}</span>
-      <div><strong>{failedCount ? `${failedCount} envio(s) com falha` : "Nenhum envio com falha"}</strong><span>{failedCount ? "Revise o motivo em cada cartão e reagende. Resultado incerto não pode ser repetido por aqui." : `${countOf("scheduled")} aviso(s) programado(s) saem na data agendada.`}{whatsappState !== "open" && whatsappConfig ? " O WhatsApp está desconectado: os avisos por ele vão falhar até reconectar." : ""}</span></div>
-      {failedCount > 0 && <Link className="ob-btn is-dark" href={hrefFor("falhas")}>Ver falhas</Link>}
-      {whatsappState !== "open" && whatsappConfig && <Link className="ob-btn" href="/operador/whatsapp">Reconectar WhatsApp</Link>}
-    </section>
+    <FinanceSummary label="Fila de lembretes de todas as lojas" metrics={[
+      { label: "Falhas", value: failedResult.error || failedResult.count === null ? "Indisponível" : failedCount, detail: "Revise o motivo antes de reagendar", href: "/operador/cobrancas/lembretes?filtro=falhas" },
+      { label: "Programadas", value: scheduledResult.error || scheduledResult.count === null ? "Indisponível" : countOf("scheduled"), href: "/operador/cobrancas/lembretes?filtro=programadas" },
+      { label: "Em processamento", value: sendingResult.error || sendingResult.count === null ? "Indisponível" : countOf("sending"), href: "/operador/cobrancas/lembretes?filtro=enviando" },
+      { label: "Aceitas pelo provedor", value: sentResult.error || sentResult.count === null ? "Indisponível" : delivered, href: "/operador/cobrancas/lembretes?filtro=enviadas" },
+    ]} />
 
     <div className="lm-main">
       <section className="ob-card lm-list" aria-labelledby="lm-list-title">
@@ -146,7 +148,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
           const status = STATUS[job.status] ?? { label: job.status, tone: "status-review" };
           const uncertain = job.status === "sending" || (job.status === "failed" && (job.last_error_code === "delivery_result_unknown" || job.provider_message_id || job.sent_at));
           return <li key={job.id} className={`lm-card${job.status === "failed" ? " is-failed" : ""}`}>
-            <div className="lm-card-top"><span className={`status-pill ${status.tone}`}>{status.label}</span><span className="ob-chip">{job.channel === "email" ? "E-mail" : "WhatsApp"}</span></div>
+            <div className="lm-card-top"><span className={`status-pill ${uncertain ? "status-review" : status.tone}`}>{uncertain ? "Conferir no provedor" : status.label}</span><span className="ob-chip">{job.channel === "email" ? "E-mail" : "WhatsApp"}</span></div>
             <div className="lm-who">{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · {storeName.get(job.store_id) ?? "Loja"}</small></div>
             <dl className="lm-facts">
               <div><dt>Aviso</dt><dd>{reminderKindLabel(job.reminder_kind)}</dd></div>
@@ -154,7 +156,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
               <div><dt>Parcela</dt><dd>{installment ? <>{installment.label.startsWith("acordo") ? installment.label : `${installment.label}/${sale?.installmentCount ?? "—"}`} · {formatCents(installment.amount_cents)}</> : "—"}</dd></div>
               <div><dt>Tentativas</dt><dd>{job.attempts}</dd></div>
             </dl>
-            <p className="lm-detail">{job.last_error_code ? <>Motivo: <code>{job.last_error_code}</code></> : job.sent_at ? `Enviado ${formatDateTime(job.sent_at)}` : installment ? (installment.boleto_url ? "Boleto registrado" : "Sem boleto") : "—"}</p>
+            <p className="lm-detail">{job.last_error_code ? <>Motivo: <code>{job.last_error_code}</code></> : job.sent_at ? `Aceito pelo provedor em ${formatDateTime(job.sent_at)}` : installment ? (installment.boleto_url ? "Boleto registrado" : "Sem boleto") : "—"}</p>
             {uncertain && <p className="lm-detail">Confira o resultado no provedor. Envio incerto não pode ser repetido por aqui; solicite conciliação ao responsável.</p>}
             <div className="lm-acts">
               {installment?.sale_id && <Link href={`/crediario/carnes/${installment.sale_id}`} className="ob-chip">Abrir carnê</Link>}
@@ -172,21 +174,26 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
         {all.length >= 500 && <p className="ob-quiet">A fila mostra os 500 envios mais recentes deste filtro e a busca vale só para eles.</p>}
       </section>
 
-      <aside className="lm-side" aria-label="Entrega, canais e régua">
-        <section className="ob-card"><div className="ob-head"><div><h2>Taxa de entrega</h2><p>Enviadas sobre enviadas e falhas</p></div></div>
-          <div className="lm-rate"><strong className="ob-big">{totalDone ? <CountUp value={rate} format="percent" /> : "—"}</strong><span className="ob-track" aria-hidden="true"><i className="om-grow" style={{ width: `${rate}%` }} /></span><small>{delivered} enviada(s) · {failedCount} falha(s)</small></div>
+      <aside aria-label="Diagnóstico dos avisos"><details className="ob-card"><summary className="disclosure-button">Diagnóstico de envios</summary><div className="lm-side">
+        <section className="ob-card"><div className="ob-head"><div><h2>Taxa de aceite pelo provedor</h2><p>Envios aceitos em relação a aceitos e falhas. Não confirma entrega no aparelho.</p></div></div>
+          {countsUnavailable ? <ErrorNote retry>Contagem indisponível.</ErrorNote> : <div className="lm-rate"><strong className="ob-big">{totalDone ? <CountUp value={rate} format="percent" /> : "—"}</strong><span className="ob-track" aria-hidden="true"><i className="om-grow" style={{ width: `${rate}%` }} /></span><small>{delivered} aceita(s) pelo provedor · {failedCount} falha(s)</small></div>}
         </section>
         <section className="ob-card"><div className="ob-head"><div><h2>Canais nos últimos 7 dias</h2><p>Enviados e falhas por canal</p></div></div>
           <ul className="lm-channels">{channelList.map((item) => { const stats = channelStats(item.key); return <li key={item.key} className={item.ok ? undefined : "is-off"}>
             <header><strong>{item.label}</strong><span>{item.state}</span></header>
-            <ul className="ob-bars"><li><div><span>Enviados</span><span className="ob-track"><i className="om-grow" style={{ width: `${stats.sent / channelMax * 100}%` }} /></span><b>{stats.sent}</b></div></li><li><div><span>Falhas</span><span className="ob-track"><i className="om-grow lm-bad" style={{ width: `${stats.failed / channelMax * 100}%` }} /></span><b>{stats.failed}</b></div></li></ul>
+            {recentComplete ? <ul className="ob-bars"><li><div><span>Aceitos</span><span className="ob-track"><i className="om-grow" style={{ width: `${stats.sent / channelMax * 100}%` }} /></span><b>{stats.sent}</b></div></li><li><div><span>Falhas</span><span className="ob-track"><i className="om-grow lm-bad" style={{ width: `${stats.failed / channelMax * 100}%` }} /></span><b>{stats.failed}</b></div></li></ul> : <small>Contagem dos últimos sete dias indisponível ou acima do limite.</small>}
           </li>; })}</ul>
         </section>
         <section className="ob-card" aria-labelledby="ladder-title"><div className="ob-head"><div><h2 id="ladder-title">Régua de cobrança</h2><p>Quando cada aviso sai e quantos estão programados</p></div></div>
-          <ol className="lm-ladder">{ladder.map((step) => <li key={step.kind} className={step.kind === "due" ? "is-due" : undefined}><i aria-hidden="true" /><strong>{step.label}</strong><span>{step.scheduled} programado(s)</span></li>)}</ol>
+          {policyError || !policy ? <ErrorNote retry>Não foi possível carregar a régua.</ErrorNote> : <ol className="lm-ladder">{ladder.map((step) => <li key={step.kind} className={step.kind === "due" ? "is-due" : undefined}><i aria-hidden="true" /><strong>{step.label}</strong><span>{kindsComplete ? `${step.scheduled} programado(s)` : "Contagem indisponível"}</span></li>)}</ol>}
         </section>
-      </aside>
+      </div></details></aside>
     </div>
+    <FinanceTools title="Ferramentas dos avisos" items={[
+      { label: "Régua de cobrança", description: "Consulte ou ajuste, conforme o seu papel, os dias de lembrete.", href: "/operador/configuracoes/cobranca" },
+      ...(operatorCan(membership.operator_role ?? "admin", "admin") ? [{ label: "Conexões do WhatsApp", description: "Confira a conexão dos remetentes e a contingência.", href: "/operador/whatsapp" }] : []),
+      { label: "Cobrança de hoje", description: "Use os canais disponíveis para contato na fila prioritária.", href: "/operador/cobranca-hoje" },
+    ]} />
     <p className="ob-quiet">O envio só acontece com boleto emitido e link HTTPS. O cron do VPS faz as tentativas automáticas; resultados ambíguos não são repetidos para evitar mensagem duplicada.</p>
   </div>;
 }

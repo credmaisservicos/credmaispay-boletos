@@ -30,14 +30,18 @@ export const companyLine = (info: LegalInfo) => [
 export const contactLine = (info: LegalInfo) => [info.phone, info.email].filter(Boolean).join(" · ") || "pelo suporte no sistema";
 
 /** Simple public page for legal texts (terms and privacy). */
-export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
+export function LegalPage({ title, updated, current, children }: { title: string; updated: string; current: "/termos" | "/privacidade" | "/excluir-conta"; children: ReactNode }) {
   return <main className="portal-page">
     <article className="portal-card legal-text">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={150} height={50} className="portal-logo" />
       <h1>{title}</h1>
       <p className="form-microcopy">Última atualização: {updated}</p>
       {children}
-      <p className="form-microcopy mt-4"><Link href="/termos">Termos de uso</Link> · <Link href="/privacidade">Política de privacidade</Link></p>
+      <nav className="inline-actions form-microcopy mt-4" aria-label="Documentos legais relacionados">
+        {current !== "/termos" && <Link href="/termos">Termos de uso</Link>}
+        {current !== "/privacidade" && <Link href="/privacidade">Política de privacidade</Link>}
+        {current !== "/excluir-conta" && <Link href="/excluir-conta">Como excluir a conta</Link>}
+      </nav>
     </article>
   </main>;
 }

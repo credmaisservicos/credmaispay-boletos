@@ -3,16 +3,17 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FileSignature, Loader2 } from "lucide-react";
+import { entryIssueMessage } from "@/lib/billing/entry-payment";
 
 const MESSAGES: Record<string, string> = {
   consent_required: "Marque a caixa para confirmar que leu e concorda com o contrato.",
   name_mismatch: "O nome digitado não confere com o cadastro. Digite seu nome completo, como no documento.",
-  text_changed: "O texto do contrato foi atualizado. Recarregue a página.", already_accepted: "Este contrato já foi aceito.",
+  text_changed: "O texto do contrato foi atualizado. Recarregue a página.",
   invalid_session: "Sua sessão terminou. Entre novamente.", no_contract: "Não há contrato pendente para esta compra.",
 };
 
 /** Contract acceptance in the app (the server records date, IP, browser and the text hash). */
-export function AppContractAccept({ saleId, sha256, defaultName = "" }: { saleId: string; sha256: string; /** Registered name, editable: the server still checks it against the registration. */ defaultName?: string }) {
+export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery = "" }: { saleId: string; listQuery?: string; sha256: string; /** Registered name, editable: the server still checks it against the registration. */ defaultName?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -22,7 +23,7 @@ export function AppContractAccept({ saleId, sha256, defaultName = "" }: { saleId
     const form = new FormData(event.currentTarget);
     const name = String(form.get("full_name") ?? "");
     const accepted = form.get("accepted") === "on";
-    let data: { result?: string };
+    let data: { result?: string; entry_charge?: string };
     try {
       const response = await fetch("/api/cliente/aceite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sale_id: saleId, full_name: name, sha256, accepted }) });
       data = await response.json().catch(() => ({}));
@@ -32,7 +33,10 @@ export function AppContractAccept({ saleId, sha256, defaultName = "" }: { saleId
     // On success the button stays busy until the page changes (no second tap).
     if (data.result !== "accepted") { setBusy(false); setMessage(MESSAGES[data.result ?? ""] ?? "Não foi possível registrar o aceite."); return; }
     // Same page with ?aceito=1: the server shows the success screen with the next step (entry Pix).
-    router.replace(`/cliente/compras/${saleId}?aceito=1`);
+    const query = new URLSearchParams(listQuery);
+    query.set("aceito", "1");
+    if (data.entry_charge && entryIssueMessage(data.entry_charge)) query.set("entrada", data.entry_charge);
+    router.replace(`/cliente/compras/${saleId}?${query}`);
     window.scrollTo({ top: 0 });
   }
   return <form onSubmit={submit} className="acc-form" aria-busy={busy}>

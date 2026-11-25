@@ -1,89 +1,105 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, CheckCircle2, MessageCircle, Printer } from "lucide-react";
+import { MessageCircle, Printer } from "lucide-react";
 import { Suspense } from "react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { CarnetPreview } from "@/components/billing/carnet-preview";
 import { SaleProgress, type SaleProgressStep } from "@/components/store/sale-progress";
+import { StoreCrumb } from "@/components/store/store-crumb";
+import { ErrorNote } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
+import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { requireStore } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 
 /** Printable sale summary for the customer, with the entry receipt when it was paid. */
-export default async function SaleSummaryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SaleSummaryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ origem?: string; voltar?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, storeName } = await requireStore();
+  const { client, storeName, membership } = await requireStore();
+  const query = await searchParams;
+  const returnParam = applicationReturnParam(applicationListQuery(query.voltar));
+  const detailHref = `/loja/solicitacoes/${id}${returnParam ? `?${returnParam}` : ""}`;
+  const fromSale = query.origem === "venda" && storeCan(membership, "vender");
+  const parentHref = fromSale ? `/loja/solicitacoes/${id}/venda${returnParam ? `?${returnParam}` : ""}` : detailHref;
+  const parentLabel = fromSale ? "Venda" : "Ficha da solicitação";
   const { data: application } = await client.from("applications").select("id, protocol, customer_id, sale_description").eq("id", id).maybeSingle();
   if (!application) notFound();
-  const [{ data: customer }, { data: sale }] = await Promise.all([
+  const [{ data: customer }, { data: sale, error: saleError }] = await Promise.all([
     client.from("customers").select("full_name, cpf, phone").eq("id", application.customer_id).maybeSingle(),
     client.from("sales").select("id, created_at, sale_amount_cents, entry_cents, entry_status, entry_paid_at, installment_count, installment_cents, total_installments_cents, payment_frequency, status").eq("application_id", id).maybeSingle(),
   ]);
+  if (saleError) return <div className="page-content ob-page lv-page">
+    <header className="ob-hello"><div><StoreCrumb parent={parentLabel} href={parentHref}>Resumo</StoreCrumb><h1>Resumo da compra</h1></div></header>
+    <ErrorNote retry>Não foi possível consultar a venda para gerar o resumo. Tente novamente.</ErrorNote>
+  </div>;
   // Not sold yet: the summary only exists after the sale, so go back to the request.
-  if (!sale) redirect(`/loja/solicitacoes/${id}`);
+  if (!sale) redirect(detailHref);
   if (!customer) notFound();
-  const { data: installments } = await client.from("installments").select("installment_number, due_on, amount_cents, status").eq("sale_id", sale.id).order("installment_number");
+  const { data: installments, error: installmentsError } = await client.from("installments").select("installment_number, due_on, amount_cents, status").eq("sale_id", sale.id).order("installment_number");
 
   const paid = (installments ?? []).filter((item) => item.status === "paid").length;
   const nextDue = (installments ?? []).find((item) => item.status !== "paid" && item.status !== "cancelled");
-  const entryDone = sale.entry_cents === 0 || sale.entry_status === "paid";
+  const entryLabel = sale.entry_status === "paid" ? "paga" : sale.entry_status === "cancelled" ? "cancelada" : "pendente";
+  const hasReceipt = sale.entry_cents > 0 && sale.entry_status === "paid";
+  const entryDone = sale.entry_cents === 0 || hasReceipt;
   const steps: SaleProgressStep[] = [
     { label: "Venda confirmada", status: sale.status === "cancelled" ? "cancelled" : "done" },
     { label: sale.entry_cents > 0 ? "Entrada recebida" : "Sem entrada", status: entryDone ? "done" : sale.entry_status === "cancelled" ? "cancelled" : "pending" },
-    { label: "Resumo pronto para consultar", status: "done" },
+    { label: "Resumo pronto para consultar", status: installmentsError ? "unavailable" : "done" },
   ];
   const phone = customer.phone.replace(/\D/g, "");
-  const share = phone.length >= 10 ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Resumo da sua compra na ${storeName} (protocolo ${application.protocol}): ${sale.installment_count}x de ${formatCents(sale.installment_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}, total parcelado ${formatCents(sale.total_installments_cents)}. Os boletos ficam no app do cliente. Pague somente pelos boletos da CredMaisPay.`)}` : null;
+  const share = sale.status !== "cancelled" && phone.length >= 10 ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Resumo da sua compra na ${storeName} (protocolo ${application.protocol}): ${sale.installment_count}x de ${formatCents(sale.installment_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}, total parcelado ${formatCents(sale.total_installments_cents)}. Após aceitar o contrato, confira os vencimentos e os meios de pagamento disponíveis no app da CredMaisPay.`)}` : null;
 
   return <div className="page-content ob-page lv-page">
-    <div className="ob-hello om-rise no-print"><div><p>Venda {application.protocol}</p><h1>Resumo e recibo</h1></div>
-      <div className="ob-acts"><Link className="ob-btn" href={`/loja/solicitacoes/${id}`}><ArrowLeft size={16} aria-hidden /> Voltar</Link>{share && <a className="ob-btn" href={share} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}<PrintCarnetButton label="Imprimir ou salvar em PDF" /></div></div>
-    <SaleProgress steps={steps} />
-    <div className="lv-split lv-print-block">
-    <article className="sale-summary">
-      <header><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="sale-summary-logo" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
-      <dl className="sale-summary-grid">
-        <div><dt>Cliente</dt><dd>{customer.full_name}</dd></div>
-        <div><dt>CPF</dt><dd>{formatCpf(customer.cpf)}</dd></div>
-        <div><dt>Produto</dt><dd>{application.sale_description || "—"}</dd></div>
-        <div><dt>Valor da compra</dt><dd>{formatCents(sale.sale_amount_cents)}</dd></div>
-        <div><dt>Entrada</dt><dd>{sale.entry_cents > 0 ? `${formatCents(sale.entry_cents)}${sale.entry_status === "paid" ? " · paga" : " · pendente"}` : "Sem entrada"}</dd></div>
-        <div><dt>Parcelamento</dt><dd>{sale.installment_count}x de {formatCents(sale.installment_cents)} · {frequencyLabel(sale.payment_frequency).toLowerCase()}</dd></div>
-        <div><dt>Total parcelado</dt><dd>{formatCents(sale.total_installments_cents)}</dd></div>
-        <div><dt>Situação</dt><dd>{sale.status === "active" ? "Ativa" : sale.status === "cancelled" ? "Cancelada" : "Encerrada"}</dd></div>
-      </dl>
-      <table className="sale-summary-table"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th></tr></thead>
-        <tbody>{(installments ?? []).map((item) => <tr key={item.installment_number}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td>{formatCents(item.amount_cents)}</td><td>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : "A pagar"}</td></tr>)}</tbody></table>
-      <p className="sale-summary-note">Os boletos são emitidos pela CredMaisPay e ficam no app do cliente (/cliente), onde também é possível pagar adiantado, ver o contrato e falar com o atendimento. Pague somente pelos boletos da CredMaisPay.</p>
-      {sale.entry_cents > 0 && sale.entry_status === "paid" && <section className="sale-receipt">
-        <strong>Recibo da entrada</strong>
-        <p>Recebemos de {customer.full_name}, CPF {formatCpf(customer.cpf)}, o valor de {formatCents(sale.entry_cents)} referente à entrada da compra protocolo {application.protocol}{sale.entry_paid_at ? `, pago em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
-        <div className="sale-signatures"><span>{storeName}</span><span>Cliente</span></div>
-      </section>}
-    </article>
-    <aside className="lv-sticky lv-stack no-print" aria-label="Resumo rápido">
-      <section className="ob-card ob-dark">
-        <h2>Resumo rápido</h2>
-        <dl className="lv-facts lv-facts-col">
+    <header className="ob-hello task-workspace om-rise no-print"><div><StoreCrumb parent={parentLabel} href={parentHref}>Resumo</StoreCrumb><h1>{hasReceipt ? "Resumo e recibo" : "Resumo da compra"}</h1></div>
+      <div className="ob-acts">{!installmentsError && <PrintCarnetButton label="Imprimir ou salvar em PDF" />}{share && <a className="ob-btn" href={share} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></header>
+    <div className="task-workspace">
+      <div className="task-split lv-print-block">
+      <article className="sale-summary w-full min-w-0 break-words max-sm:!p-4 print:!p-0">
+        <header className="flex-wrap"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="sale-summary-logo max-w-full" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
+        <dl className="sale-summary-grid">
+          <div><dt>Cliente</dt><dd>{customer.full_name}</dd></div>
+          <div><dt>CPF</dt><dd>{formatCpf(customer.cpf)}</dd></div>
+          <div><dt>Produto</dt><dd>{application.sale_description || "—"}</dd></div>
+          <div><dt>Valor da compra</dt><dd>{formatCents(sale.sale_amount_cents)}</dd></div>
+          <div><dt>Entrada</dt><dd>{sale.entry_cents > 0 ? `${formatCents(sale.entry_cents)} · ${entryLabel}` : "Sem entrada"}</dd></div>
+          <div><dt>Parcelamento</dt><dd>{sale.installment_count}x de {formatCents(sale.installment_cents)} · {frequencyLabel(sale.payment_frequency).toLowerCase()}</dd></div>
           <div><dt>Total parcelado</dt><dd>{formatCents(sale.total_installments_cents)}</dd></div>
-          <div><dt>Parcelas pagas</dt><dd>{paid} de {sale.installment_count}</dd></div>
-          <div><dt>Próximo vencimento</dt><dd>{nextDue ? `${formatDay(nextDue.due_on)} · ${formatCents(nextDue.amount_cents)}` : "Nenhum em aberto"}</dd></div>
+          <div><dt>Situação</dt><dd>{sale.status === "active" ? "Ativa" : sale.status === "cancelled" ? "Cancelada" : "Encerrada"}</dd></div>
         </dl>
-        <span className="lv-meter" aria-hidden="true"><i style={{ width: `${sale.installment_count ? Math.round(paid / sale.installment_count * 100) : 0}%` }} /></span>
-      </section>
-      <section className="ob-card">
-        <h2>Para entregar ao cliente</h2>
-        <ul className="lv-need">
-          <li><CheckCircle2 size={15} aria-hidden /> Este resumo impresso ou em PDF</li>
-          <li><CheckCircle2 size={15} aria-hidden /> O carnê com os vencimentos</li>
-          <li><CheckCircle2 size={15} aria-hidden /> O aviso: pagar só pelos boletos da CredMaisPay</li>
-        </ul>
-        <div className="lv-side-links"><Link className="ob-chip" href={`/crediario/carnes/${sale.id}`}><Printer size={16} aria-hidden /> Abrir carnê</Link><Link className="ob-chip" href="/loja/tutorial/resumo-e-carne" target="_blank" rel="noreferrer">Guia: resumo e carnê</Link></div>
-      </section>
-      {sale.status === "active" && <Suspense fallback={null}><CarnetPreview client={client} saleId={sale.id} /></Suspense>}
-    </aside>
+        {installmentsError ? <ErrorNote retry>Não foi possível carregar as parcelas. Tente novamente antes de entregar o resumo.</ErrorNote> : installments?.length ? <table className="sale-summary-table max-sm:[&_td]:!px-1 max-sm:[&_th]:!px-1"><thead><tr><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th></tr></thead>
+          <tbody>{(installments ?? []).map((item) => <tr key={item.installment_number}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td>{formatCents(item.amount_cents)}</td><td>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : "A pagar"}</td></tr>)}</tbody></table>
+          : <p className="sale-summary-note">Nenhuma parcela registrada para esta venda.</p>}
+        <p className="sale-summary-note">{sale.status === "cancelled" ? "Venda cancelada. Este resumo fica disponível para consulta." : "Após o aceite do contrato, acompanhe as parcelas no app do cliente. Lá você também vê o contrato, paga adiantado e fala com o atendimento. Pague somente pelos boletos da CredMaisPay."}</p>
+        {hasReceipt && <section className="sale-receipt">
+          <strong>Recibo da entrada</strong>
+          <p>Recebemos de {customer.full_name}, CPF {formatCpf(customer.cpf)}, o valor de {formatCents(sale.entry_cents)} referente à entrada da compra protocolo {application.protocol}{sale.entry_paid_at ? `, pago em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
+          <div className="sale-signatures"><span>{storeName}</span><span>Cliente</span></div>
+        </section>}
+      </article>
+      <aside className="lv-sticky lv-stack no-print" aria-label="Resumo rápido">
+        {!installmentsError && Boolean(installments?.length) && <section className="ob-card">
+          <h2>Situação das parcelas</h2>
+          <dl className="lv-facts lv-facts-col">
+            <div><dt>Parcelas pagas</dt><dd>{paid} de {sale.installment_count}</dd></div>
+            <div><dt>Próximo vencimento</dt><dd>{nextDue ? `${formatDay(nextDue.due_on)} · ${formatCents(nextDue.amount_cents)}` : "Nenhum em aberto"}</dd></div>
+          </dl>
+          <span className="lv-meter" aria-hidden="true"><i style={{ width: `${sale.installment_count ? Math.round(paid / sale.installment_count * 100) : 0}%` }} /></span>
+        </section>}
+        <section className="ob-card">
+          <h2>{sale.status === "cancelled" ? "Carnê da venda" : "Para entregar ao cliente"}</h2>
+          <p className="ob-quiet">{sale.status === "cancelled" ? "Disponível para consulta do histórico da venda." : "Entregue o carnê ao cliente após o aceite do contrato."}</p>
+          <div className="lv-side-links"><Link className="ob-btn" href={`/crediario/carnes/${sale.id}`}><Printer size={16} aria-hidden /> Abrir carnê</Link><Link className="ob-chip" href="/loja/tutorial/resumo-e-carne" target="_blank" rel="noreferrer">Guia: resumo e carnê</Link></div>
+        </section>
+        {sale.status === "active" && <div className="hidden has-[.carnet-preview-card]:block [&_.carnet-preview-card>a]:hidden">
+          <Suspense fallback={null}><CarnetPreview client={client} saleId={sale.id} /></Suspense>
+        </div>}
+        <details className="ob-card"><summary className="disclosure-button">Andamento da venda</summary><SaleProgress steps={steps} /></details>
+      </aside>
+      </div>
     </div>
   </div>;
 }

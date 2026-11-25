@@ -21,12 +21,12 @@
   <div class="card">
     <img src="/brand/app-icon-192.png" alt="">
     <h1>Você está sem internet</h1>
-    <p>Conecte-se para ver suas parcelas e boletos atualizados.</p>
-    <div class="last" id="last" role="region" aria-label="Último código copiado">
-      <strong id="last-label"></strong>
+    <p>Conecte-se para ver suas parcelas. Se acabou de pagar, consulte a situação no app antes de tentar pagar novamente.</p>
+    <details class="last" id="last">
+      <summary>Ver último código copiado neste aparelho</summary>
       <small id="last-date"></small>
-      <textarea id="last-code" rows="3" readonly></textarea>
-    </div>
+      <textarea id="last-code" aria-label="Último código copiado" rows="3" readonly></textarea>
+    </details>
     <button type="button" onclick="location.reload()">Tentar de novo</button>
   </div>
   <script>
@@ -35,7 +35,6 @@
       var saved = JSON.parse(localStorage.getItem("cmp-last-code") || "null");
       if (saved && typeof saved.value === "string" && saved.value) {
         var when = new Date(saved.at);
-        document.getElementById("last-label").textContent = "Último código copiado: " + String(saved.label || "pagamento");
         document.getElementById("last-date").textContent = (isNaN(when.getTime()) ? "" : "Copiado em " + when.toLocaleString("pt-BR") + ". ") + "Pode estar desatualizado: confira o valor e a validade no app quando a conexão voltar.";
         document.getElementById("last-code").value = saved.value;
         document.getElementById("last").style.display = "block";

@@ -15,7 +15,7 @@ const METHODS: { key: EntryMethod; label: string }[] = [
 
 /** The entry always goes to CredMaisPay: shows the open charge for its method and lets the seller switch method.
  * Pix Automático (monthly or weekly sales) uses one QR that pays the entry and authorizes the installment debits. */
-export function EntryPaymentOptions({ sale, applicationId, action, automatic = null, automaticAvailable = false }: { sale: EntryChargeState; applicationId: string; action: (formData: FormData) => Promise<void>; automatic?: AutomaticState; automaticAvailable?: boolean }) {
+export function EntryPaymentOptions({ sale, applicationId, action, returnQuery, automatic = null, automaticAvailable = false }: { sale: EntryChargeState; applicationId: string; action: (formData: FormData) => Promise<void>; returnQuery?: string; automatic?: AutomaticState; automaticAvailable?: boolean }) {
   const autoLive = automatic?.status === "created" && Boolean(automatic.copy_paste) && isFutureInstant(automatic.expires_at);
   const method: EntryMethod = autoLive ? "pix_auto" : (sale.entry_charge_method ?? "customer_pix") as EntryMethod;
   const active = autoLive || (Boolean(sale.entry_charge_id && sale.entry_pix_copy_paste) && isFutureInstant(sale.entry_charge_expires_at));
@@ -24,6 +24,7 @@ export function EntryPaymentOptions({ sale, applicationId, action, automatic = n
   const methods = METHODS.filter(({ key }) => key !== "pix_auto" || automaticAvailable);
   const form = (key: EntryMethod, label: string, primary: boolean) => <form action={action} key={key}>
     <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="application_id" value={applicationId} /><input type="hidden" name="method" value={key} />
+    {returnQuery && <input type="hidden" name="voltar" value={returnQuery} />}
     <button className={primary ? "button-primary w-full" : "button-secondary"} type="submit">{label}</button>
   </form>;
 

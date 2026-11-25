@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { storeSaleStep } from "../src/lib/workflow/store-sale.ts";
+import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery, fichasReturnParam } from "../src/lib/store/application-list-return.ts";
+
+const activeSale = { status: "active", entry_cents: 0, entry_status: "not_required", entry_charge_method: null };
+const detailHref = "/loja/solicitacoes/id?voltar=filtro%3Dacao";
+const saleHref = "/loja/solicitacoes/id/venda?voltar=filtro%3Dacao";
+const input = {
+  detailHref, saleHref, approved: false, sale: activeSale, contractStatus: "accepted",
+  contractUnavailable: false, canSell: true, canComplete: true, delivery: null, deliveryUnavailable: false,
+};
+
+test("a loja entra pela confirmação da venda somente enquanto a aprovação é válida", () => {
+  assert.equal(storeSaleStep({ ...input, sale: null, approved: false }), null);
+  assert.equal(storeSaleStep({ ...input, sale: null, approved: true })?.action?.href, `${saleHref}#confirmar-venda`);
+  assert.equal(storeSaleStep({ ...input, sale: null, approved: true, canComplete: false })?.action, undefined);
+});
+
+test("o contrato pendente aponta para o link e o aceite, mesmo se houver entrada", () => {
+  const sale = { ...activeSale, entry_cents: 10000, entry_status: "pending" };
+  assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending" })?.action?.href, `${saleHref}#contrato`);
+  assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending", canSell: false })?.action, undefined);
+  assert.equal(storeSaleStep({ ...input, sale, contractUnavailable: true })?.title, "Status do contrato indisponível");
+});
+
+test("entrada recebida na loja vai para repasse e venda cancelada não oferece ação", () => {
+  const sale = { ...activeSale, entry_cents: 10000, entry_status: "pending", entry_charge_method: "store_pix" };
+  const step = storeSaleStep({ ...input, sale });
+  assert.equal(step?.title, "Repasse da entrada pendente");
+  assert.equal(step?.action?.href, `${saleHref}#pagamento-entrada`);
+  assert.equal(storeSaleStep({ ...input, sale: { ...sale, status: "cancelled" } }), null);
+});
+
+test("entrega agendada e registrada levam ao destino correspondente", () => {
+  assert.equal(storeSaleStep({ ...input, delivery: { scheduled_on: "2026-11-24", delivered_on: null } })?.action?.href, `${detailHref}#entrega`);
+  assert.equal(storeSaleStep({ ...input, delivery: { scheduled_on: null, delivered_on: "2026-11-23" } })?.action?.href, `${saleHref}#carne`);
+});
+
+test("o retorno preserva busca e filtros permitidos em uma rota fixa", () => {
+  const query = applicationListQuery("filtro=acao&q=Jo%C3%A3o&de=2026-11-01&pagina=2&ver=331&next=//example.com");
+  assert.equal(applicationListHref(query), "/loja/solicitacoes?q=Jo%C3%A3o&filtro=acao&de=2026-11-01&pagina=2");
+  assert.equal(new URLSearchParams(applicationReturnParam(query)).get("voltar"), query);
+  assert.equal(applicationListHref(applicationListQuery("//example.com")), "/loja/solicitacoes");
+});
+
+test("o retorno às fichas mantém os filtros válidos e usa a busca protegida da lista", () => {
+  const ref = "A".repeat(64);
+  const query = fichasListQuery("filtro=atendimento&q=12345678901&de=2026-02-30&pagina=2&next=//example.test", (path, filters) => {
+    assert.equal(path, "/loja/fichas");
+    assert.equal(filters.get("q"), "12345678901");
+    filters.delete("q");
+    filters.set("ref", ref);
+    return filters.toString();
+  });
+  assert.equal(fichasListHref(query, "restaurada"), `/loja/fichas?filtro=atendimento&pagina=2&ref=${ref}&restaurada=1`);
+  assert.equal(new URLSearchParams(fichasReturnParam(query)).get("voltarFichas"), query);
+  assert.equal(fichasListQuery("//example.test?filtro=atendimento", () => null), "");
+});

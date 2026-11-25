@@ -22,6 +22,7 @@ export type VisionFailure = "nao_configurado" | "ocupado" | "indisponivel" | "te
 type Outcome<T> = { ok: true; value: T } | { ok: false; reason: VisionFailure };
 
 export const visionConfigured = () => Boolean(process.env.VISION_URL && process.env.VISION_TOKEN);
+export const VISION_COMPARE_TIMEOUT_MS = 130_000;
 
 async function call<T>(path: string, body: BodyInit, contentType: string, schema: z.ZodType<T>, timeoutMs: number): Promise<Outcome<T>> {
   const base = process.env.VISION_URL?.replace(/\/+$/, ""), token = process.env.VISION_TOKEN;
@@ -39,10 +40,10 @@ async function call<T>(path: string, body: BodyInit, contentType: string, schema
   }
 }
 
-export const visionOcr = (file: Uint8Array) => call("/v1/ocr", new Uint8Array(file), "application/octet-stream", ocrSchema, 110_000);
+export const visionOcr = (file: Uint8Array) => call("/v1/ocr", new Uint8Array(file), "application/octet-stream", ocrSchema, 130_000);
 
 export const visionCompare = (document: Uint8Array, frames: Uint8Array[]) =>
-  call("/v1/identity/compare", JSON.stringify({ document: Buffer.from(document).toString("base64"), frames: frames.map((frame) => Buffer.from(frame).toString("base64")) }), "application/json", compareSchema, 70_000);
+  call("/v1/identity/compare", JSON.stringify({ document: Buffer.from(document).toString("base64"), frames: frames.map((frame) => Buffer.from(frame).toString("base64")) }), "application/json", compareSchema, VISION_COMPARE_TIMEOUT_MS);
 
 /** OCR text is used instead of the paid vision read only when it is complete and confident: any detected box that could not be read (a possibly lost line) sends the page to the vision read. */
 export const OCR_QUALITY = { minConfidence: 0.6, minCharsPerPage: 120 } as const;

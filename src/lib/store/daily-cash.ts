@@ -3,6 +3,7 @@ import { storeFilterDay } from "@/lib/store/list-filters";
 
 type Total = { count: number; amount_cents: number };
 type ByMethod = Total & { method: "bank" | "manual" | "other" };
+type RetailByMethod = Total & { method: "cash" | "pix" | "debit_card" | "credit_card" };
 export type DailyCash = {
   day: string;
   sales: Total & { entry_cents: number };
@@ -13,12 +14,20 @@ export type DailyCash = {
   payouts_created: Total;
   payouts_completed: Total;
   sellers: (Total & { name: string })[];
+  retail_sales?: Total & { methods: RetailByMethod[] };
 };
 
 export const PAID_METHOD_LABELS: Record<ByMethod["method"], string> = {
   bank: "Pix/boleto (Asaas)",
   manual: "Baixa manual",
   other: "Sem forma registrada",
+};
+
+export const RETAIL_METHOD_LABELS: Record<RetailByMethod["method"], string> = {
+  cash: "Dinheiro",
+  pix: "Pix",
+  debit_card: "Cartão de débito",
+  credit_card: "Cartão de crédito",
 };
 
 /** The requested day (YYYY-MM-DD, not in the future), or today in Brazil. */

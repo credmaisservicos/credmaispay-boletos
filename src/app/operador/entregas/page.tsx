@@ -80,9 +80,10 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
           <p className="ent-meta">{formatDateTime(row.created_at)} · {row.attempts} tentativa(s){row.kind === "contract" ? ` · lembrete ${row.cycle} de 3` : ""} · atualizada {formatDateTime(row.updated_at)}{Object.entries(row.channel_outcomes).map(([channel, outcome]) => ` · ${channel === "email" ? "E-mail" : "WhatsApp"}: ${CHANNELS[outcome] ?? "a conferir"}`).join("")}</p>
           {row.error_code && <p className="ent-meta">{FAILURE[row.error_code] ?? "Confira a operação antes de reenviar."}</p>}
           {row.status === "failed" && <p className="ent-meta">{row.attempts < 5 ? `Próxima tentativa automática a partir de ${formatDateTime(row.retry_after)}.` : "Tentativas automáticas esgotadas. Um administrador pode corrigir a causa e liberar outra."}</p>}
-          <p className="ent-meta">Identificador no envio: <code>{row.id}</code></p>
-          {canRecover && bad && <div className="ent-actions"><ModalAction label={row.status === "failed" ? "Conferir e reenviar" : "Conferir e recuperar"} title={row.status === "failed" ? "Conferir e reenviar a entrega" : "Conferir e recuperar a entrega"}>
+          <details className="ent-meta"><summary>Identificador para consultar o provedor</summary><code className="select-all break-all">{row.id}</code></details>
+          {canRecover && bad && <div className="ent-actions"><ModalAction label={row.status === "failed" ? "Conferir e reenviar" : "Conferir e recuperar"} title={row.status === "failed" ? "Conferir e liberar tentativa" : "Conferir e recuperar a entrega"}>
             <form action={recoverOperationalDelivery} className="boleto-form max-w-2xl">
+              <p className="form-microcopy">A liberação permite que a rotina tente o envio quando aplicável. A aceitação pelo provedor é registrada separadamente.</p>
               <input type="hidden" name="id" value={row.id} /><input type="hidden" name="updated_at" value={row.updated_at} />
               <label htmlFor={`outcome-${row.id}`}>Resultado da conferência</label>
               <select id={`outcome-${row.id}`} name="outcome" required defaultValue="">

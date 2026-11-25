@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/access";
+import { storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { documentTerm, sealDocument, sealedParams, sealQuery } from "@/lib/security/document-ref.mjs";
 
 const STORE_ROLES = ["store_admin", "store_staff"] as const;
@@ -17,7 +18,13 @@ export async function submitSearch(formData: FormData) {
   const search = new URLSearchParams();
   for (const [key, value] of formData) {
     // Next adds its own $ACTION_* fields to progressively enhanced forms.
-    if (key === "to" || key.startsWith("$") || typeof value !== "string" || !value.trim()) continue;
+    if (key === "to" || key.startsWith("$") || typeof value !== "string") continue;
+    if (key === "voltar" && to.startsWith("/operador/lojas/")) {
+      const voltar = storeDirectoryQuery(value);
+      if (voltar !== undefined) search.set(key, voltar);
+      continue;
+    }
+    if (!value.trim()) continue;
     search.set(key, value.trim().slice(0, 200));
   }
   const query = sealQuery(to, search) ?? search.toString();

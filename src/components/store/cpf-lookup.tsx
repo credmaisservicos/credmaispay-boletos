@@ -10,17 +10,20 @@ import { PreapprovalBadge } from "@/components/store/preapproval-badge";
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
 /** Quick CPF check before filling the form. Information only: the credit decision stays with the analyst. */
-export function CpfLookup({ compact = false }: { compact?: boolean }) {
+export function CpfLookup({ compact = false, allowPaidConsultation }: { compact?: boolean; allowPaidConsultation: boolean }) {
   const [state, action, pending] = useActionState<CpfLookupState, FormData>(lookupCpf, {});
   const [cpf, setCpf] = useState("");
   const raw = cpf.replace(/\D/g, "");
   const result = !pending && state.result?.cpf === raw ? state.result : undefined;
   const tone = !result ? "" : result.restricted || result.late_installments > 0 ? "is-bad" : result.known ? "is-info" : "is-good";
+  const hasPendingRequests = Boolean(result?.pending_applications);
+  const pendingHref = result?.ref ? `/loja/solicitacoes?filtro=andamento&ref=${encodeURIComponent(result.ref)}` : "/loja/solicitacoes?filtro=andamento";
 
   return <section className={`detail-card cpf-lookup ${compact ? "is-compact" : ""}`}>
     <div className="form-panel-heading"><span className="form-step"><Search size={15} /></span><div><h2>Consulta rápida de CPF</h2><p>Veja o histórico do cliente no crediário antes de preencher a ficha.</p></div></div>
     <form action={action} className="cpf-lookup-form">
       <label className="screen-reader-only" htmlFor={compact ? "lookup-cpf-compact" : "lookup-cpf"}>CPF do cliente</label>
+      <p className="form-microcopy w-full">Consulta gratuita ao histórico da CredMaisPay.</p>
       <input id={compact ? "lookup-cpf-compact" : "lookup-cpf"} name="cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} readOnly={pending} onChange={(event) => setCpf(maskCpf(event.target.value))} maxLength={14} required />
       <button className="button-primary" type="submit" disabled={pending || raw.length !== 11} aria-busy={pending}><Search size={16} aria-hidden /> {pending ? "Consultando…" : "Consultar CPF"}</button>
       {cpf && <button className="button-secondary" type="button" disabled={pending} onClick={() => setCpf("")}>Limpar CPF</button>}
@@ -46,10 +49,11 @@ export function CpfLookup({ compact = false }: { compact?: boolean }) {
         {result.limit_cents !== null && <div><dt>Limite definido</dt><dd>{money(result.limit_cents)}</dd></div>}
       </dl>}
       <div className="inline-actions">
-        <Link className="button-primary" href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?ref=${result.ref ?? ""}`}><FilePlus2 size={16} /> Nova solicitação</Link>
+        {hasPendingRequests && <Link className="button-primary" href={pendingHref}>Acompanhar solicitações em análise</Link>}
+        <Link className={hasPendingRequests ? "button-secondary" : "button-primary"} href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?ref=${result.ref ?? ""}`}><FilePlus2 size={16} /> Nova solicitação</Link>
         {result.customer_id && <Link className="button-secondary" href={`/loja/clientes/${result.customer_id}`}>Ver cliente</Link>}
         {!result.restricted && <Link className="button-secondary" href="/loja/simulador">Simular parcelas</Link>}
-        <Link className="button-secondary" href={`/loja/consultas?ref=${result.ref ?? ""}`}>Consulta de crédito (SPC/Serasa)</Link>
+        {allowPaidConsultation && <Link className="button-secondary" href={`/loja/consultas?ref=${result.ref ?? ""}`}>Consulta paga (SPC/Serasa)</Link>}
       </div>
       <small className="text-muted">Informação de apoio. A decisão de crédito é sempre do analista da CredMaisPay.</small>
     </div>}

@@ -14,22 +14,30 @@ function load(path, overrides) {
   return module.exports;
 }
 
-function setup({ acceptResult = { data: "accepted" }, throwOnAccept = false } = {}) {
+function setup({ acceptResult = { data: "accepted" }, throwOnAccept = false, persistAfterThrow = false, contractStatus = "pending", entryResult = "created" } = {}) {
   const calls = [];
   const uploads = [];
   const removals = [];
-  const contract = { body: "Contrato de teste.", sha256: "a".repeat(64), version: 3, status: "pending", accepted_at: null };
+  const entryIssues = [];
+  let persisted = false;
+  let acceptedPath = null;
+  const contract = { body: "Contrato de teste.", sha256: "a".repeat(64), version: 3, status: contractStatus, accepted_at: contractStatus === "accepted" ? "2026-11-22T12:00:00.000Z" : null };
   const api = load("../src/app/api/cliente/aceite/route.ts", {
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/customer/session": { customerToken: async () => "customer-session" },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({
-      rpc: async (name, args) => { calls.push({ name, args }); if (name === "customer_contract") return { data: contract }; if (throwOnAccept) throw new Error("RPC unavailable"); return acceptResult; },
+      from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: persisted ? { status: "accepted", accepted_pdf_path: acceptedPath } : { status: "pending", accepted_pdf_path: null }, error: null }) }),
+      rpc: async (name, args) => { calls.push({ name, args }); if (name === "customer_contract") return { data: contract }; if (persistAfterThrow) { persisted = true; acceptedPath = args.p_pdf_path; } if (throwOnAccept) throw new Error("RPC unavailable"); return acceptResult; },
       storage: { from: () => ({ upload: async (path, bytes, options) => { uploads.push({ path, bytes, options }); return { error: null }; }, remove: async paths => { removals.push(...paths); return { error: null }; } }) },
     }) },
-    "@/lib/contracts/pdf": { contractPdfResponse: value => new Response(JSON.stringify(value.body + value.accepted_at + value.accepted_name)), discardContractPdf: remove => remove() },
+    "@/lib/contracts/pdf": {
+      contractPdfResponse: value => new Response(JSON.stringify(value.body + value.accepted_at + value.accepted_name)), discardContractPdf: remove => remove(),
+      reconcileContractPdfAcceptance: async (_admin, _saleId, path, remove) => { if (persisted && acceptedPath === path) return true; await remove(); return false; },
+    },
     "@/lib/http/bounded-body": { BodyTooLargeError: class extends Error {}, readBoundedJson: request => request.json() },
+    "@/lib/bank/entry-charge": { issueEntryCharge: async (_admin, saleId) => { entryIssues.push(saleId); return entryResult; } },
   });
-  return { calls, uploads, removals, post: (accepted, sha256 = "a".repeat(64)) => api.POST(new Request("https://example.test/api/cliente/aceite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sale_id: "123e4567-e89b-12d3-a456-426614174000", full_name: "Cliente QA", sha256, ...(accepted === undefined ? {} : { accepted }) }) })) };
+  return { calls, uploads, removals, entryIssues, post: (accepted, sha256 = "a".repeat(64)) => api.POST(new Request("https://example.test/api/cliente/aceite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sale_id: "123e4567-e89b-12d3-a456-426614174000", full_name: "Cliente QA", sha256, ...(accepted === undefined ? {} : { accepted }) }) })) };
 }
 
 for (const [label, accepted] of [["missing", undefined], ["false", false]]) test(`customer contract API rejects ${label} consent before recording acceptance`, async () => {
@@ -44,16 +52,35 @@ test("customer contract API records acceptance after explicit consent", async ()
   const s = setup(true);
   const response = await s.post(true);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { result: "accepted" });
+  assert.deepEqual(await response.json(), { result: "accepted", entry_charge: "created" });
   assert.equal(s.calls.length, 2);
   assert.equal(s.calls[0].name, "customer_contract");
   assert.equal(s.calls[1].name, "customer_accept_contract_with_evidence");
+  assert.deepEqual(s.entryIssues, ["123e4567-e89b-12d3-a456-426614174000"]);
   assert.match(s.calls[1].args.p_pdf_sha256, /^[0-9a-f]{64}$/);
   assert.match(s.calls[1].args.p_pdf_path, /^123e4567-e89b-12d3-a456-426614174000\/[0-9a-f-]{36}\.pdf$/);
   assert.equal(s.uploads[0].path, s.calls[1].args.p_pdf_path);
   assert.equal(createHash("sha256").update(s.uploads[0].bytes).digest("hex"), s.calls[1].args.p_pdf_sha256);
   assert.equal(s.uploads[0].options.metadata.sha256, s.calls[1].args.p_pdf_sha256);
   assert.equal(s.calls[1].args.p_accepted_at, new Date(s.calls[1].args.p_accepted_at).toISOString());
+});
+
+test("customer contract API treats a retry after committed acceptance as success", async () => {
+  const s = setup({ contractStatus: "accepted" });
+  const response = await s.post(true);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { result: "accepted", entry_charge: "created" });
+  assert.deepEqual(s.calls.map(call => call.name), ["customer_contract"]);
+  assert.deepEqual(s.uploads, []);
+  assert.deepEqual(s.entryIssues, ["123e4567-e89b-12d3-a456-426614174000"]);
+});
+
+for (const entryResult of ["failed", "uncertain", "not_configured"]) test(`customer contract keeps acceptance and reports an entry marked ${entryResult}`, async () => {
+  const s = setup({ entryResult });
+  const response = await s.post(true);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { result: "accepted", entry_charge: entryResult });
+  assert.deepEqual(s.removals, []);
 });
 
 test("customer contract API removes the uploaded PDF when acceptance RPC fails", async () => {
@@ -63,11 +90,14 @@ test("customer contract API removes the uploaded PDF when acceptance RPC fails",
   assert.deepEqual(s.removals, [s.uploads[0].path]);
 });
 
-test("customer contract API removes the uploaded PDF when the acceptance RPC throws", async () => {
-  const s = setup({ throwOnAccept: true });
+test("customer contract API preserves the original PDF when acceptance committed but its response was lost", async () => {
+  const s = setup({ throwOnAccept: true, persistAfterThrow: true });
   const response = await s.post(true);
-  assert.equal(response.status, 503);
-  assert.deepEqual(s.removals, [s.uploads[0].path]);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { result: "accepted", entry_charge: "created" });
+  assert.deepEqual(s.removals, []);
+  assert.deepEqual(s.entryIssues, ["123e4567-e89b-12d3-a456-426614174000"]);
+  assert.equal(s.uploads[0].path, s.calls[1].args.p_pdf_path);
 });
 
 test("customer acceptance refuses a changed contract before computing evidence", async () => {
@@ -79,16 +109,19 @@ test("customer acceptance refuses a changed contract before computing evidence",
 
 test("public portal acceptance hashes the final named PDF and sends its evidence to the server RPC", async () => {
   const calls = [];
+  const entryIssues = [];
   const contract = { sale_id: "123e4567-e89b-12d3-a456-426614174000", body: "Contrato do portal.", sha256: "c".repeat(64), version: 4, status: "pending", accepted_at: null };
   const api = load("../src/app/api/contratos/aceite/route.ts", {
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (name, args) => { calls.push({ name, args }); return name === "portal_contract" ? { data: contract } : { data: "accepted" }; }, storage: { from: () => ({ upload: async (path, bytes, options) => { calls.push({ name: "upload", path, bytes, options }); return { error: null }; }, remove: async () => ({ error: null }) }) } }) },
-    "@/lib/contracts/pdf": { contractPdfResponse: value => new Response(`${value.body}|${value.accepted_at}|${value.accepted_name}`), discardContractPdf: remove => remove() },
+    "@/lib/contracts/pdf": { contractPdfResponse: value => new Response(`${value.body}|${value.accepted_at}|${value.accepted_name}`), discardContractPdf: remove => remove(), reconcileContractPdfAcceptance: async (_admin, _saleId, _path, remove) => { await remove(); return false; } },
     "@/lib/http/bounded-body": { BodyTooLargeError: class extends Error {}, readBoundedJson: request => request.json() },
+    "@/lib/bank/entry-charge": { issueEntryCharge: async (_admin, saleId) => { entryIssues.push(saleId); return "created"; } },
   });
   const response = await api.POST(new Request("https://example.test/api/contratos/aceite", { method: "POST", headers: { "content-type": "application/json", "user-agent": "QA" }, body: JSON.stringify({ token: "A".repeat(43), full_name: "Cliente QA", sha256: contract.sha256, accepted: true }) }));
   const result = await response.json();
   assert.equal(result.result, "accepted");
+  assert.deepEqual(entryIssues, [contract.sale_id]);
   assert.deepEqual(calls.map(call => call.name), ["portal_contract", "upload", "portal_accept_contract_with_evidence"]);
   const evidence = calls[2].args;
   assert.equal(evidence.p_pdf_sha256, createHash("sha256").update(`Contrato do portal.|${evidence.p_accepted_at}|Cliente QA`).digest("hex"));
@@ -98,6 +131,25 @@ test("public portal acceptance hashes the final named PDF and sends its evidence
   assert.equal(calls[1].options.metadata.sha256, evidence.p_pdf_sha256);
 });
 
+test("public portal treats a retry after committed acceptance as success", async () => {
+  const calls = [];
+  const saleId = "123e4567-e89b-12d3-a456-426614174000";
+  const entryIssues = [];
+  const contract = { sale_id: saleId, body: "Contrato do portal.", sha256: "c".repeat(64), version: 4, status: "accepted", accepted_at: "2026-11-22T12:00:00.000Z" };
+  const api = load("../src/app/api/contratos/aceite/route.ts", {
+    "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async name => { calls.push(name); return { data: contract }; }, storage: { from: () => ({ upload: async () => { throw new Error("already accepted must not upload a second PDF"); } }) } }) },
+    "@/lib/contracts/pdf": { contractPdfResponse: () => { throw new Error("already accepted must not regenerate the PDF"); }, reconcileContractPdfAcceptance: async () => false },
+    "@/lib/http/bounded-body": { BodyTooLargeError: class extends Error {}, readBoundedJson: request => request.json() },
+    "@/lib/bank/entry-charge": { issueEntryCharge: async (_admin, id) => { entryIssues.push(id); return "created"; } },
+  });
+  const response = await api.POST(new Request("https://example.test/api/contratos/aceite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: "A".repeat(43), full_name: "Cliente QA", sha256: contract.sha256, accepted: true }) }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { result: "accepted", entry_charge: "created" });
+  assert.deepEqual(calls, ["portal_contract"]);
+  assert.deepEqual(entryIssues, [saleId]);
+});
+
 test("public portal removes the uploaded PDF when its acceptance RPC fails", async () => {
   const calls = [];
   const removals = [];
@@ -105,8 +157,9 @@ test("public portal removes the uploaded PDF when its acceptance RPC fails", asy
   const api = load("../src/app/api/contratos/aceite/route.ts", {
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (name, args) => { calls.push({ name, args }); return name === "portal_contract" ? { data: contract } : { data: null, error: { message: "database unavailable" } }; }, storage: { from: () => ({ upload: async (path, bytes) => { calls.push({ name: "upload", path, bytes }); return { error: null }; }, remove: async paths => { removals.push(...paths); return { error: null }; } }) } }) },
-    "@/lib/contracts/pdf": { contractPdfResponse: value => new Response(value.body), discardContractPdf: remove => remove() },
+    "@/lib/contracts/pdf": { contractPdfResponse: value => new Response(value.body), discardContractPdf: remove => remove(), reconcileContractPdfAcceptance: async (_admin, _saleId, _path, remove) => { await remove(); return false; } },
     "@/lib/http/bounded-body": { BodyTooLargeError: class extends Error {}, readBoundedJson: request => request.json() },
+    "@/lib/bank/entry-charge": { issueEntryCharge: async () => "created" },
   });
   const response = await api.POST(new Request("https://example.test/api/contratos/aceite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: "A".repeat(43), full_name: "Cliente QA", sha256: contract.sha256, accepted: true }) }));
   assert.equal(response.status, 503);
@@ -123,6 +176,24 @@ test("contract PDF cleanup contains storage errors and logs without exposing fil
   });
   await discardContractPdf(async () => { throw new Error("storage connection failed"); });
   assert.deepEqual(warnings, [[{}, "Could not remove unused contract PDF"]]);
+});
+
+test("ambiguous contract acceptance keeps evidence unless read-back confirms it is unused", async () => {
+  const { reconcileContractPdfAcceptance } = load("../src/lib/contracts/pdf.ts", {
+    "server-only": {}, "@/lib/supabase/admin": { createSupabaseAdminClient: () => null },
+    "@/lib/pdf": { textPdf: () => new Uint8Array() }, "@/lib/logger": { logger: { warn: () => {} } },
+  });
+  let row = { status: "accepted", accepted_pdf_path: "sale/pdf.pdf" }, error = null, removed = 0;
+  const admin = { from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: row, error }) }) };
+  const remove = async () => { removed++; return { error: null }; };
+  assert.equal(await reconcileContractPdfAcceptance(admin, "sale", "sale/pdf.pdf", remove), true);
+  assert.equal(removed, 0);
+  row = { status: "pending", accepted_pdf_path: null };
+  assert.equal(await reconcileContractPdfAcceptance(admin, "sale", "sale/pdf.pdf", remove), false);
+  assert.equal(removed, 1);
+  error = { code: "XX000" };
+  assert.equal(await reconcileContractPdfAcceptance(admin, "sale", "sale/pdf.pdf", remove), null);
+  assert.equal(removed, 1);
 });
 
 test("store counter removes the uploaded PDF when its acceptance RPC fails", async () => {
@@ -145,8 +216,10 @@ test("store counter removes the uploaded PDF when its acceptance RPC fails", asy
     "@/lib/store/form-state": { storeFormValues: () => ({}) },
     "@/lib/security/document-ref.mjs": { sealDocument: () => "" },
     "@/lib/bureau/store-filters": { bureauHistoryHref: () => "", readBureauHistoryFilters: () => ({}) },
-    "@/lib/contracts/pdf": { contractPdfResponse: () => new Response("pdf", { headers: { "X-Contract-PDF-SHA256": "b".repeat(64) } }), discardContractPdf: remove => remove() },
+    "@/lib/contracts/pdf": { contractPdfResponse: () => new Response("pdf", { headers: { "X-Contract-PDF-SHA256": "b".repeat(64) } }), reconcileContractPdfAcceptance: async (_admin, _saleId, _path, remove) => { await remove(); return false; } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
+    "@/lib/bank/sale-cancellation": { cancelSaleCharges: async () => true },
+    "@/lib/bank/entry-charge": { issueEntryCharge: async () => "created" },
   });
   const form = new FormData();
   form.set("sale_id", "123e4567-e89b-12d3-a456-426614174000");

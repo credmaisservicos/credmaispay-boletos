@@ -60,6 +60,6 @@ export function StoreProfileForm({ store, canEdit }: { store: StoreProfile; canE
         <Field {...field("state")} id="store-state" label="UF" autoComplete="address-level1" maxLength={2} autoCapitalize="characters" placeholder="SP" />
       </div>
     </section>
-    {canEdit && <div className="form-submit-row st-sticky-submit"><button className="button-primary" type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar dados da loja"}</button></div>}
+    {canEdit && <div className="form-submit-row"><button className="button-primary" type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar dados da loja"}</button></div>}
   </form>;
 }

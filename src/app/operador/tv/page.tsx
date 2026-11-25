@@ -18,7 +18,13 @@ export default async function OperatorTvPage() {
     client.from("support_tickets").select("id", { count: "exact", head: true }).neq("status", "closed"),
     client.rpc("billing_summary", { p_store_id: null }),
   ]);
-  const failed = [queue, waiting, salesToday, requests, tickets, overdue].some((result) => result.error);
+  const queueUnavailable = queue.count === null || Boolean(queue.error);
+  const waitingUnavailable = waiting.count === null || Boolean(waiting.error);
+  const salesUnavailable = !salesToday.data || Boolean(salesToday.error);
+  const overdueUnavailable = Boolean(overdue.error);
+  const requestsUnavailable = requests.count === null || Boolean(requests.error);
+  const ticketsUnavailable = tickets.count === null || Boolean(tickets.error);
+  const failed = queueUnavailable || waitingUnavailable || salesUnavailable || overdueUnavailable || requestsUnavailable || ticketsUnavailable;
   const salesCents = Number(salesToday.data?.amount_cents ?? 0);
   const overdueRow = ((overdue.data ?? []) as { bucket: string; installment_count: number; amount_cents: number }[]).find((row) => row.bucket === "overdue");
   const overdueCents = Number(overdueRow?.amount_cents ?? 0);
@@ -26,16 +32,16 @@ export default async function OperatorTvPage() {
   const now = new Date();
   const scenes = [
     { key: "fila", title: "Análise", body: <>
-      <article className={`tvw-card is-hero${waitingCount ? " is-bad" : ""}`}><span>{waitingCount ? <span className="om-live" aria-hidden="true" /> : null}Cliente esperando na loja</span><strong><CountUp value={waitingCount} /></strong><small>{waitingCount ? "Analise primeiro estes casos." : "Ninguém esperando agora."}</small></article>
-      <article className="tvw-card"><span>Na fila de análise</span><strong><CountUp value={queue.count ?? 0} /></strong></article>
+      <article className={`tvw-card is-hero${waitingCount ? " is-bad" : ""}`}><span>{waitingCount ? <span className="om-live" aria-hidden="true" /> : null}Cliente esperando na loja</span><strong>{waitingUnavailable ? "—" : <CountUp value={waitingCount} />}</strong><small>{waitingUnavailable ? "Leitura indisponível" : waitingCount ? "Analise primeiro estes casos." : "Ninguém esperando agora."}</small></article>
+      <article className="tvw-card"><span>Na fila de análise</span><strong>{queueUnavailable ? "—" : <CountUp value={queue.count ?? 0} />}</strong>{queueUnavailable && <small>Leitura indisponível</small>}</article>
     </> },
     { key: "dinheiro", title: "Dinheiro", body: <>
-      <article className="tvw-card is-hero"><span>Vendido hoje</span><strong><CountUp value={salesCents} format="brl" /></strong><small>{Number(salesToday.data?.sale_count ?? 0)} venda(s) até agora</small></article>
-      <article className={`tvw-card${overdueCents ? " is-bad" : ""}`}><span>Em atraso</span><strong><CountUp value={overdueCents} format="brl" /></strong><small>{Number(overdueRow?.installment_count ?? 0)} parcela(s)</small></article>
+      <article className="tvw-card is-hero"><span>Vendido hoje</span><strong>{salesUnavailable ? "—" : <CountUp value={salesCents} format="brl" />}</strong><small>{salesUnavailable ? "Leitura indisponível" : `${Number(salesToday.data?.sale_count ?? 0)} venda(s) até agora`}</small></article>
+      <article className={`tvw-card${overdueCents ? " is-bad" : ""}`}><span>Em atraso</span><strong>{overdueUnavailable ? "—" : <CountUp value={overdueCents} format="brl" />}</strong><small>{overdueUnavailable ? "Leitura indisponível" : `${Number(overdueRow?.installment_count ?? 0)} parcela(s)`}</small></article>
     </> },
     { key: "atendimento", title: "Atendimento", body: <>
-      <article className="tvw-card is-half"><span>Pedidos de clientes abertos</span><strong><CountUp value={requests.count ?? 0} /></strong></article>
-      <article className="tvw-card is-half"><span>Chamados das lojas abertos</span><strong><CountUp value={tickets.count ?? 0} /></strong></article>
+      <article className="tvw-card is-half"><span>Pedidos de clientes abertos</span><strong>{requestsUnavailable ? "—" : <CountUp value={requests.count ?? 0} />}</strong>{requestsUnavailable && <small>Leitura indisponível</small>}</article>
+      <article className="tvw-card is-half"><span>Chamados das lojas abertos</span><strong>{ticketsUnavailable ? "—" : <CountUp value={tickets.count ?? 0} />}</strong>{ticketsUnavailable && <small>Leitura indisponível</small>}</article>
     </> },
   ];
   return <div className="tvw">

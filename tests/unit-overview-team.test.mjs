@@ -96,7 +96,8 @@ test("linha do tempo da venda: só mostra entrada quando existe e não promete s
 test("repasse de entrada da loja não vira cobrança ou lembrete para o cliente", () => {
   const detail = read("src/app/loja/solicitacoes/[id]/page.tsx");
   assert.match(detail, /sale\.entry_charge_method !== "store_pix"/);
-  assert.match(detail, /Repassar a entrada à CredMaisPay/);
+  assert.match(detail, /storeSaleStep\(/);
+  assert.match(read("src/lib/workflow/store-sale.ts"), /Repasse da entrada pendente/);
   assert.match(detail, /Este código é da loja para a CredMaisPay; não o envie ao cliente/);
   const tutorial = read("src/lib/store/tutorial.ts");
   assert.match(tutorial, /acompanhe o repasse sem cobrar de novo/);
@@ -119,8 +120,32 @@ test("migration: funções novas com search_path vazio, anônimo sem execução,
   assert.match(sql, /America\/Sao_Paulo/);
 });
 
+test("somente o administrador direto pode alterar a equipe de uma unidade vinculada", () => {
+  const migration = read("supabase/migrations/202611210226_primary_store_team_admin.sql");
+  assert.match(migration, /create function private\.assert_primary_unit_admin\(\)/i);
+  const mutators = ["assign_store_staff", "set_store_staff_active", "set_store_staff_profile", "set_store_staff_permissions", "set_member_display_name", "grant_unit_staff_access", "set_unit_staff_profile", "revoke_unit_staff_access"];
+  for (const name of mutators) {
+    const fn = migration.match(new RegExp(`create or replace function public\\.${name}\\([\\s\\S]*?\\$\\$;`, "i"))?.[0] ?? "";
+    assert.match(fn, /assert_primary_unit_admin\(/i, `${name} deve exigir vínculo primário direto`);
+  }
+  const endSessions = migration.match(/create or replace function public\.end_user_sessions\([\s\S]*?\$\$;/i)?.[0] ?? "";
+  assert.match(endSessions, /assert_primary_unit_admin\(/i);
+  assert.match(migration, /exists\s*\([\s\S]*?from public\.user_memberships m[\s\S]*?m\.store_id\s*=\s*\(select private\.current_store_id\(\)\)[\s\S]*?m\.role\s*=\s*'store_admin'/i);
+  const visibility = migration.match(/create or replace function public\.set_staff_visibility\([\s\S]*?\$\$;/i)?.[0] ?? "";
+  assert.match(visibility, /assert_primary_unit_admin\(/i);
+});
+
+test("atribuição concorrente a outra loja não registra uma associação que não foi criada", () => {
+  const migration = read("supabase/migrations/202611210226_primary_store_team_admin.sql");
+  const assign = migration.match(/create or replace function public\.assign_store_staff\([\s\S]*?\$\$;/i)?.[0] ?? "";
+  assert.match(assign, /on conflict\s*\(user_id\)\s*do update set active\s*=\s*true\s*where user_memberships\.store_id\s*=\s*excluded\.store_id\s*and user_memberships\.role\s*=\s*'store_staff'/i);
+  assert.match(assign, /if not found then raise exception 'user belongs to another store or role'/i);
+  assert.ok(assign.indexOf("if not found then raise exception") < assign.indexOf("'store.member_assigned'"), "não auditar uma atribuição rejeitada");
+});
+
 test("ações da equipe usam a unidade do vínculo do servidor, nunca uma enviada pelo navegador", () => {
   const actions = read("src/app/actions/team.ts");
+  assert.match(actions, /async function requireStoreAdmin\(\)[\s\S]*?from\("user_memberships"\)[\s\S]*?eq\("store_id", context\.membership\.store_id\)/);
   const block = actions.slice(actions.indexOf("export async function grantUnitStaff"), actions.indexOf("/** Store admin signs a member"));
   assert.ok(!/formData\.get\("store/.test(block) && !/field\(formData, "store/.test(block));
   assert.equal((block.match(/p_store_id: context\.membership!\.store_id!/g) ?? []).length, 3);
@@ -151,7 +176,7 @@ test("resumo: o banco decide as unidades, o navegador só manda período e filtr
 
 test("nova unidade: só nome e CPF do responsável são sugeridos; rascunho e digitado vencem; falha avisa", () => {
   const page = read("src/app/unidades/nova/page.tsx");
-  assert.match(page, /select\("responsible_name, responsible_cpf"\)/);
+  assert.match(page, /select\("name, responsible_name, responsible_cpf"\)/);
   assert.ok(!/address|cnpj|phone|payout|terms/.test(page.slice(page.indexOf("const prefill"), page.indexOf("return <main"))), "nada além do responsável");
   const form = read("src/components/store-registration-form.tsx");
   assert.match(form, /const values = \{ \.\.\.prefill, \.\.\.initial, \.\.\.\(state\.values \?\? \{\}\) \}/);
@@ -164,7 +189,7 @@ test("nova unidade: só nome e CPF do responsável são sugeridos; rascunho e di
 test("financeiro: antecipação separada da cobrança do cliente, com valor previsto e sem saldo inventado", () => {
   const payouts = read("src/app/loja/repasses/page.tsx");
   assert.match(payouts, /PayoutNext/);
-  assert.match(payouts, /não são saldo disponível/);
+  assert.match(payouts, /Considere disponível o valor confirmado na conta/);
   assert.ok(!/todas as parcelas pagas/i.test(payouts));
   const card = read("src/components/store/advance-card.tsx");
   assert.match(card, /Valor previsto/);

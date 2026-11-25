@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, Download, RotateCw, Sparkles, ZoomIn, ZoomOut } from "lucide-react";
 import { setDocumentProblem } from "@/app/actions/credit-queue";
+import { documentSrc } from "@/lib/preview/document-src.mjs";
 
 export type CreditDocument = {
   id: string;
@@ -25,7 +26,7 @@ export const DECISION_HOLD_EVENT = "credit:decision-hold";
  * Arrow keys switch documents, + and - zoom. Each opening goes through the audited document route;
  * the thumbnails are labels (not images) so browsing does not create an access record per file.
  */
-export function CreditViewer({ documents, canCredit }: { documents: CreditDocument[]; canCredit: boolean }) {
+export function CreditViewer({ documents, canCredit, preview = false }: { documents: CreditDocument[]; canCredit: boolean; preview?: boolean }) {
   const viewerId = useId();
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -90,14 +91,14 @@ export function CreditViewer({ documents, canCredit }: { documents: CreditDocume
     <div className="cv-frame" key={current.id} id={`${viewerId}-panel`} role="tabpanel" aria-labelledby={`${viewerId}-${current.id}`} tabIndex={0}>
       {isImage
         // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL behind an audited redirect.
-        ? <img src={`/api/documentos/${current.id}`} alt={current.label} style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, transformOrigin: "center top", transition: "transform .15s" }} />
-        : <object data={`/api/documentos/${current.id}`} type="application/pdf" aria-label={current.label}><a className="table-link action-control" href={`/api/documentos/${current.id}`} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
+        ? <img src={documentSrc(current.id, current.mime, preview)} alt={current.label} style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, transformOrigin: "center top", transition: "transform .15s" }} />
+        : <object data={documentSrc(current.id, current.mime, preview)} type="application/pdf" aria-label={current.label}><a className="table-link action-control" href={documentSrc(current.id, current.mime, preview)} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
     </div>
     {comparing && other && <div className="cv-frame" key={other.id} role="group" aria-label={`Comparação: ${other.label}`} tabIndex={0}>
       {other.mime.startsWith("image/")
         // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL behind an audited redirect.
-        ? <img src={`/api/documentos/${other.id}`} alt={other.label} />
-        : <object data={`/api/documentos/${other.id}`} type="application/pdf" aria-label={other.label}><a className="table-link action-control" href={`/api/documentos/${other.id}`} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
+        ? <img src={documentSrc(other.id, other.mime, preview)} alt={other.label} />
+        : <object data={documentSrc(other.id, other.mime, preview)} type="application/pdf" aria-label={other.label}><a className="table-link action-control" href={documentSrc(other.id, other.mime, preview)} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>}
     </div>}
     </div>
     <div className="cv-thumbs" role="tablist" aria-label="Documentos" onKeyDown={navigateTabs}>
@@ -111,7 +112,7 @@ export function CreditViewer({ documents, canCredit }: { documents: CreditDocume
       {others.length > 0 && <button type="button" aria-pressed={comparing} onClick={() => setComparing((value) => !value)}>{comparing ? "Fechar comparação" : "Comparar lado a lado"}</button>}
       {canCredit && <button type="button" aria-expanded={flagging} onClick={() => setFlagging((value) => !value)}>Marcar problema…</button>}
       {canCredit && <button type="button" disabled={holding} title={holding ? "Aguarde ou desfaça o registro em andamento." : undefined} onClick={() => window.dispatchEvent(new CustomEvent(REQUEST_DOCUMENT_EVENT, { detail: { group: current.group, label: current.label } }))}>Pedir novo envio</button>}
-      <a href={`/api/documentos/${current.id}`} target="_blank" rel="noreferrer"><Download size={14} aria-hidden="true" /> Baixar</a>
+      <a href={documentSrc(current.id, current.mime, preview)} target="_blank" rel="noreferrer"><Download size={14} aria-hidden="true" /> Baixar</a>
     </div>
     {flagging && canCredit && <form className="cv-flag" action={async (formData) => { await setDocumentProblem(formData); setFlagging(false); }}>
       <input type="hidden" name="document_id" value={current.id} />

@@ -83,7 +83,10 @@ try {
     const extras = (await call("POST", "/rest/v1/rpc/customer_purchase_extras", { body: { p_token: token, p_sale_id: overview.purchases[0].sale_id } })).data;
     check("dados extras da compra", extras && "store_address" in extras);
     check("extras de compra de outra pessoa vazios", (await call("POST", "/rest/v1/rpc/customer_purchase_extras", { body: { p_token: token, p_sale_id: randomUUID() } })).data === null);
-    const request = (await service("POST", "/rest/v1/customer_requests", { cpf: CPF, customer_name: "Teste QA", kind: "comprovante", message: "Teste automático QA" }, { Prefer: "return=representation" })).data?.[0];
+    const requestCreated = await call("POST", "/rest/v1/rpc/customer_create_request", { body: { p_token: token, p_kind: "outro", p_sale_id: overview.purchases[0].sale_id, p_message: "Comprovante do pagamento para teste QA" } });
+    const request = (await get(A, `customer_requests?cpf=eq.${CPF}&sale_id=eq.${overview.purchases[0].sale_id}&order=created_at.desc&limit=1&select=id,kind`)).data?.[0];
+    check("cliente abre pedido de atendimento pela RPC autenticada", requestCreated.ok && requestCreated.data === request?.id && request?.kind === "outro", `${requestCreated.status} ${JSON.stringify(requestCreated.data)}`);
+    if (!request?.id) throw new Error("A RPC de atendimento não criou o pedido necessário para testar o anexo.");
     const body = new FormData(); body.set("request_id", request.id); body.set("file", new Blob([png], { type: "image/png" }), "comprovante.png");
     const upload = await fetch(`${STORE_HOST}/api/cliente/anexo`, { method: "POST", body, headers: { cookie: `cmp_cliente=${token}` }, redirect: "manual" });
     check("cliente anexa comprovante", upload.status === 303 && (upload.headers.get("location") ?? "").includes("anexo=1"), `${upload.status} ${upload.headers.get("location")}`);

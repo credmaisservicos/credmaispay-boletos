@@ -313,7 +313,7 @@ html:root body .store-shell .application-form .consent-check { border-color: var
 .lv-doc > :is(.status-pill, small) { flex: none; }
 
 /* New request, review step as a receipt: dashed paper, dotted rows and the estimated installment at the bottom. */
-html:root body .store-shell .application-stage > .form-panel.lv-receipt { max-width: 680px; margin: 0 auto 18px; padding: 22px 22px 18px; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, var(--surface)); border-radius: 16px; }
+html:root body .store-shell .application-stage > .form-panel.lv-receipt { max-width: none; margin: 0 0 18px; padding: 22px 22px 18px; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, var(--surface)); border-radius: 16px; }
 .lv-receipt-head { display: grid; justify-items: center; gap: 4px; padding-bottom: 14px; border-bottom: 1.5px dashed var(--line); text-align: center; }
 .lv-receipt-head h2 { margin: 0; }
 .lv-receipt-head p { margin: 0; color: var(--muted); font-size: 13px; }
@@ -392,3 +392,5 @@ html:root body .store-shell .application-stage > .form-panel.lv-receipt { max-wi
   .lv-options li > span { flex: 1 1 110px; font-size: 17px; }
   .lv-options li > :is(button, a) { flex: 0 0 auto; padding: 0 14px; }
 }
+
+@media screen { .task-split > .sale-summary { max-width: none; margin-inline: 0; } }

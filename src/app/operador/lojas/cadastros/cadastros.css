@@ -22,7 +22,6 @@
 .cd-go { color: var(--ink); font-size: 12px; font-weight: 700; text-decoration: underline; }
 .cd-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .cd-decided .ob-txt small { white-space: normal; }
-.cd-wizard { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
 .cd-wizard > * { min-width: 0; }
 .cd-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .cd-steps h2 { display: flex; align-items: center; gap: 10px; }
@@ -33,7 +32,7 @@
 .cd-dl dd { margin: 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 600; }
 .cd-open-card { justify-self: start; }
 .cd-steps [id], .cd-side[id] { scroll-margin-top: 16px; }
-.cd-side { position: sticky; top: 12px; display: grid; gap: 12px; }
+.cd-side { display: grid; gap: 12px; }
 .cd-approve { display: grid; gap: 10px; }
 .cd-review-list { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .cd-review-list legend { padding: 0; font-size: 13px; font-weight: 700; }
@@ -41,5 +40,5 @@
 .cd-other { display: flex; flex-wrap: wrap; gap: 8px; }
 .cd-history { padding: 0 18px; }
 .cd-history summary { display: flex; align-items: center; min-height: 52px; cursor: pointer; }
-@media (max-width: 1100px) { .cd-wizard, .cd-links { grid-template-columns: minmax(0, 1fr); } .cd-side { position: static; } }
+@media (max-width: 1100px) { .cd-links { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) { .cd-lead { grid-template-columns: minmax(0, 1fr); } }

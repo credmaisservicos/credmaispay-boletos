@@ -69,7 +69,7 @@ export function TwoFactorSettings({ initialFactor }: { initialFactor: { id: stri
     router.refresh();
   }
 
-  return <section className="detail-card">
+  return <section className="detail-card" id="app-autenticador">
     <div className="form-panel-heading"><span className="form-step"><ShieldCheck size={15} /></span><div><h2>Verificação em duas etapas</h2><p>Além da senha, pede um código de 6 dígitos de um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy).</p></div></div>
     {message && <p className={message.tone === "error" ? "form-error" : "info-banner"} role={message.tone === "error" ? "alert" : "status"}>{message.text}</p>}
     {verified ? <div className="decision-form">

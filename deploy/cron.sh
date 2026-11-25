@@ -1,18 +1,27 @@
 #!/bin/sh
 # Calls the app cron endpoints from inside its container (every minute). Logs only failures.
 set -u
+# Skip this minute when a slow batch is still running; util-linux flock releases the lock on process exit.
+exec 9>/tmp/crediario-boletos-cron.lock
+flock -n 9 || exit 0
 ENVF=/opt/crediario-boletos/app.env
-S=$(grep -E "^CRON_SECRET=" "$ENVF" | cut -d= -f2-)
 
 call() {
   # $1 = path, $2 = body (optional)
-  out=$(docker exec -e S="$S" -e B="${2:-}" crediario-boletos-app sh -c "wget -qO- --header=\"Authorization: Bearer \$S\" --post-data=\"\$B\" http://127.0.0.1:3000$1" 2>&1) \
-    || echo "$(date -Is) $1 falhou: $(echo "$out" | tail -c 300)" >> /var/log/crediario-cron.log
+  out=$(timeout --kill-after=5s 210s docker exec -e B="${2:-}" crediario-boletos-app sh -c "wget -qO- --header=\"Authorization: Bearer \$CRON_SECRET\" --post-data=\"\$B\" http://127.0.0.1:3000$1" 2>&1)
+  status=$?
+  [ "$status" -eq 0 ] && return 0
+  case "$status" in 124|137) out="timeout after 210s: $out" ;; esac
+  echo "$(date -Is) $1 failed (status $status): $(echo "$out" | tail -c 300)" >> /var/log/crediario-cron.log
 }
 
 call /api/cron/notificacoes
-# AI opinion on new applications (and automatic approval of easy cases) only once the Anthropic key is configured.
-grep -qE "^ANTHROPIC_API_KEY=.+" "$ENVF" && call /api/cron/analise-ia
+# AI opinion on new applications (and automatic approval of easy cases) with the selected provider only.
+MODEL=$(grep -E "^AI_REVIEW_MODEL=" "$ENVF" | cut -d= -f2-)
+case "$MODEL" in
+  gpt-*) grep -qE "^OPENAI_API_KEY=.+" "$ENVF" && call /api/cron/analise-ia ;;
+  claude-*) grep -qE "^ANTHROPIC_API_KEY=.+" "$ENVF" && call /api/cron/analise-ia ;;
+esac
 # Pending credit-bureau consultations and the daily catalog prices only once the ecredpro key is configured.
 grep -qE "^ECREDPRO_API_KEY=.+" "$ENVF" && call /api/cron/bureau
 # Payouts use only Asaas and remain disabled until explicitly activated.

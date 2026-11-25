@@ -1,6 +1,6 @@
 /* Security: access alerts first, sensitive events as a timeline below. */
 .ob-grid.sec-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
-.ob-grid.sec-grid-2 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.ob-grid.sec-grid-2 { grid-template-columns: minmax(0, 1fr); }
 .sec-alert, .sec-person { align-items: flex-start !important; }
 .sec-alert .ob-txt strong, .sec-person .ob-txt strong, .sec-person .ob-txt small { white-space: normal !important; overflow-wrap: anywhere; }
 .sec-alert .ob-ico { background: var(--ink); color: var(--surface); }

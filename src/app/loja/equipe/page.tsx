@@ -3,7 +3,7 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import { ActionMenu } from "@/components/action-menu";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { BarChart3, EyeOff, Send, UserPlus } from "lucide-react";
+import { EyeOff, Send, UserPlus } from "lucide-react";
 import { setStaffVisibility } from "@/app/actions/store-tools";
 import { endMemberSessions, grantUnitStaff, inviteStaffMember, resendStaffInvite, resetStaffPermissions, revokeUnitStaff, setMemberName, setStaffActive, setStaffPermissions, setStaffProfile, setUnitStaffProfile } from "@/app/actions/team";
 import { STAFF_PROFILES, STORE_CAPABILITIES, profileDefault, storeCan, type StaffPermissions } from "@/lib/store/permissions";
@@ -54,6 +54,9 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     client.rpc("unit_team_candidates", { p_store_id: storeId }),
     client.rpc("unit_staff_scope", { p_store_id: storeId }),
   ]);
+  const { data: directAdmin, error: directAdminError } = await client.from("user_memberships").select("user_id")
+    .eq("user_id", user.id).eq("store_id", storeId).eq("role", "store_admin").eq("active", true).maybeSingle();
+  const canManageTeam = !directAdminError && Boolean(directAdmin);
   const candidates = (candidatesError ? [] : candidateRows ?? []) as { user_id: string; email: string; display_name: string | null; units: string }[];
   const otherUnits = new Map<string, number>((scopeError ? [] : scopeRows ?? []).map((row: { user_id: string; other_units: number }) => [row.user_id, row.other_units]));
   const linked: { user_id: string; email: string; role: string; staff_profile: string | null; staff_permissions: StaffPermissions | null; display_name: string | null; active: boolean; linked_at: string; last_sign_in_at: string | null }[] = linkedError ? [] : (linkedRows ?? []);
@@ -80,9 +83,10 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
 
   return <div className="page-content store-list-page store-team ob-page lm-page">
     <header className="ob-hello om-rise"><div><p>Loja · Pessoas e acessos</p><h1>Equipe</h1><p>Quem trabalha na loja, o perfil de cada pessoa e o que ela pode fazer. Responsáveis são definidos pela CredMaisPay.</p></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/loja/desempenho"><BarChart3 size={15} aria-hidden="true" /> Metas e ranking</Link>{!error && matrixRows.length > 0 && <Link className="ob-btn" href="#matriz">Quadro de permissões</Link>}<Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></div></header>
+      <div className="ob-acts">{canManageTeam && !error && matrixRows.length > 0 && <Link className="ob-btn" href="#matriz">Quadro de permissões</Link>}{canManageTeam && <><Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></>}</div></header>
     <StoreToast message={params.visibilidade ? "Permissão de visualização atualizada." : params.convite ? "Convite enviado. A pessoa recebe um e-mail para definir a senha; se não aparecer em alguns minutos, peça para olhar o spam." : params.acesso ? ({ concedido: "Acesso concedido nesta unidade. A pessoa entra com o perfil escolhido e continua com as outras unidades.", ja: "Esta pessoa já tem acesso a esta unidade. Nada foi alterado.", removido: "Acesso removido só desta unidade. As outras unidades da pessoa continuam como estavam.", "ja-removido": "Esta pessoa já não tinha acesso a esta unidade." } as Record<string, string>)[params.acesso] ?? null : params.atualizado ? "Acesso atualizado." : params.sessoes ? "Sessões encerradas. A pessoa precisa entrar de novo." : null} />
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
+    {!canManageTeam && <p className="status-explainer" role={directAdminError ? "alert" : "status"}>{directAdminError ? "Não foi possível confirmar a permissão de edição. A equipe está em modo de leitura; tente atualizar." : "Acesso de leitura. Alterações de equipe são feitas pelo administrador principal da unidade ou pela CredMaisPay."}</p>}
 
     {!error && <ul className="tm-numbers om-stagger" aria-label="Resumo da equipe">
       <li className="ob-card ob-dark"><span className="ob-label">Pessoas com acesso</span><strong className="ob-big"><CountUp value={(members ?? []).length} /></strong><small>{visibilityUnavailable ? "Visibilidade indisponível" : ownOnly ? "Funcionários veem só os próprios cadastros" : "Funcionários veem todos os cadastros"}</small></li>
@@ -118,18 +122,18 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             return <li key={member.user_id} className={`action-item tm-person ${member.active ? "is-approved" : "is-expired"}`}>
               <span className={`tm-avatar${member.role === "store_admin" ? " is-admin" : ""}`} aria-hidden>{label.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}{pending && member.active && <i className="om-breathe" />}</span>
               <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{!accessError && access && member.role === "store_staff" && <span className={`tm-invite${!member.active ? " is-off" : pending ? " is-wait" : " is-ok"}`}>{!member.active ? (pending ? "Convite cancelado" : "Acesso desativado") : pending ? `Convite enviado em ${formatDateTime(member.created_at)} · aguardando o primeiro acesso` : "Convite aceito"}</span>}{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : `Funcionário · ${STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}${adjusted ? ` · ${adjusted} ajuste(s)` : ""}`} · {member.active ? "Ativo" : "Inativo"}</small>{isLinked && <small>{member.role === "store_staff" ? "Acesso por vínculo de unidade: o perfil vale só nesta unidade e as outras unidades da pessoa não mudam." : "Responsável por vínculo de unidade. Alterações são feitas pela CredMaisPay."}</small>}<small>{!access || accessError ? "Último acesso indisponível" : pending || !access.last_sign_in_at ? "Ainda não entrou" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
-                {!isLinked && <ModalAction label={<>Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</>} title="Editar pessoa da equipe">
+                {canManageTeam && !isLinked && <ModalAction label={<>Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</>} title="Editar pessoa da equipe">
                 {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
                   <label className="store-filter-field" htmlFor={`profile-${member.user_id}`}>Perfil de acesso<select id={`profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
                   <PendingSubmit className="button-secondary">Salvar perfil</PendingSubmit></form>}
                 <form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><label className="store-filter-field" htmlFor={`name-${member.user_id}`}>Nome da pessoa<input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" required /></label><PendingSubmit className="button-secondary">Salvar nome</PendingSubmit></form></ModalAction>}
-                {isLinked && member.role === "store_staff" && !self && <ModalAction label="Perfil nesta unidade" title="Perfil de acesso nesta unidade">
+                {canManageTeam && isLinked && member.role === "store_staff" && !self && <ModalAction label="Perfil nesta unidade" title="Perfil de acesso nesta unidade">
                   <form action={setUnitStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
                     <label className="store-filter-field" htmlFor={`unit-profile-${member.user_id}`}>Perfil de acesso nesta unidade<select id={`unit-profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
                     <PendingSubmit className="button-secondary" pendingLabel="Salvando…">Salvar perfil</PendingSubmit></form>
                   <p className="status-explainer">Muda só o perfil desta unidade. Nas outras unidades a pessoa mantém o perfil que já tem.</p>
                 </ModalAction>}
-                {!isLinked && member.role === "store_staff" && !self && <ModalAction label="Permissões" title={`Permissões de ${member.display_name ?? access?.email ?? "funcionário"}`}>
+                {canManageTeam && !isLinked && member.role === "store_staff" && !self && <ModalAction label="Permissões" title={`Permissões de ${member.display_name ?? access?.email ?? "funcionário"}`}>
                   <form action={setStaffPermissions} className="decision-form">
                     <input type="hidden" name="user_id" value={member.user_id} />
                     <fieldset className="grid gap-2">
@@ -144,11 +148,11 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
                   </form>
                   {adjusted > 0 && <form action={resetStaffPermissions} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Voltando…">Voltar ao padrão do perfil</PendingSubmit></form>}
                 </ModalAction>}
-                {pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1 tm-resend"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…"><Send size={14} aria-hidden="true" /> Reenviar convite</PendingSubmit><small>Não chegou? Peça para olhar o spam e a aba Promoções do e-mail.</small></form>}</div>
-              {!self && isLinked && member.role === "store_staff" && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}>
+                {canManageTeam && pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1 tm-resend"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…"><Send size={14} aria-hidden="true" /> Reenviar convite</PendingSubmit><small>Não chegou? Peça para olhar o spam e a aba Promoções do e-mail.</small></form>}</div>
+              {canManageTeam && !self && isLinked && member.role === "store_staff" && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}>
                 <ConfirmAction action={revokeUnitStaff} hidden={{ user_id: member.user_id }} label="Remover desta unidade" warning="A pessoa perde o acesso só a esta unidade, na hora. As outras unidades dela continuam como estão e a conta não é desativada. Você pode dar o acesso de novo depois." confirmLabel="Confirmo remover o acesso desta unidade" />
               </ActionMenu>}
-              {!self && !isLinked && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}>
+              {canManageTeam && !self && !isLinked && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}>
               {member.role === "store_staff" && (otherUnits.get(member.user_id) ?? 0) > 0 && <ConfirmAction action={revokeUnitStaff} hidden={{ user_id: member.user_id }} label="Remover desta unidade" warning="A pessoa perde o acesso só a esta unidade, na hora. A primeira unidade dela passa a ser outra, com o perfil que ela já tem lá, e a conta não é desativada." confirmLabel="Confirmo remover o acesso desta unidade" />}<ConfirmAction action={endMemberSessions} hidden={{ user_id: member.user_id }} label="Encerrar sessões" warning="A pessoa sai de todos os aparelhos e precisa entrar de novo. Uma tela já aberta pode continuar por alguns minutos." confirmLabel="Confirmo encerrar as sessões" />
               {member.role === "store_staff" && (member.active
                 ? <ConfirmAction action={setStaffActive} hidden={{ user_id: member.user_id, active: "false" }} label={pending ? "Cancelar convite" : "Desativar"} warning={pending ? "Desativa o acesso deste convite. O link de e-mail não concede acesso à loja." : (otherUnits.get(member.user_id) ?? 0) > 0 ? "Bloqueia a conta inteira na hora: a pessoa perde o acesso também às outras unidades. Para tirar só desta unidade, use Remover desta unidade." : "O acesso desta pessoa é bloqueado na hora."} confirmLabel={pending ? "Confirmo cancelar o convite" : "Confirmo a desativação"} />
@@ -160,6 +164,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
       </section>
 
       <aside className="tm-side">
+      {canManageTeam ? <>
       <section className="detail-card om-rise" id="convidar">
         <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar funcionário</h2><p>Use um e-mail que ainda não tem acesso. Quem já trabalha em outra unidade sua aparece em “Dar acesso a quem já é de outra unidade”.</p></div></div>
         <form action={inviteStaffMember} className="decision-form">
@@ -190,10 +195,11 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         <p className="status-explainer">Você, como responsável, sempre vê tudo. A regra vale no banco de dados, não só na tela.</p>
         <Link className="ob-chip" href="/loja/tutorial/perfis-de-acesso">Guia: perfis de acesso</Link>
       </section>
+      </> : <section className="detail-card"><h2>Equipe em modo de leitura</h2><p>Esta conta tem acesso vinculado à unidade. A administração da equipe fica com o responsável principal ou com a CredMaisPay.</p></section>}
       </aside>
     </div>
 
-    {!error && matrixRows.length > 0 && <section className="ob-card tm-matrix om-rise" id="matriz" aria-labelledby="tm-matrix-title">
+    {canManageTeam && !error && matrixRows.length > 0 && <section className="ob-card tm-matrix om-rise" id="matriz" aria-labelledby="tm-matrix-title">
       <div className="ob-head"><div><h2 id="tm-matrix-title">Quadro de permissões</h2><p>Cada linha é um funcionário ativo. Marque o que a pessoa pode fazer e salve a linha. Responsáveis podem tudo e não aparecem aqui.</p></div></div>
       <div className="overflow-x-auto"><table className="tm-matrix-table">
         <caption className="screen-reader-only">Permissões por pessoa. Cada linha tem o próprio botão Salvar.</caption>

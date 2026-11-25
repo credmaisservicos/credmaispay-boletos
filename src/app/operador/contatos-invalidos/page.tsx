@@ -38,10 +38,9 @@ export default async function InvalidContactsPage() {
         <div className="ob-head"><div><h2>O que impede o contato</h2><p>Um cliente pode ter mais de um problema</p></div></div>
         <ul className="ob-bars">{byProblem.map((item) => <li key={item.key}><div><span>{item.label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${item.value / problemMax * 100}%` }} /></span><b>{item.value}</b></div></li>)}</ul>
       </section>
-      <section className="ob-card" aria-label="Lojas com mais cadastros a atualizar">
-        <div className="ob-head"><div><h2>Lojas com mais pendências</h2><p>Quem mais precisa atualizar</p></div></div>
+      <details className="ob-card"><summary className="disclosure-button">Lojas com mais pendências</summary>
         {byStore.length === 0 ? <p className="ob-ghost">Nenhuma loja com pendência</p> : <ul className="ob-bars">{byStore.map(([name, value]) => <li key={name}><div><span>{name}</span><span className="ob-track"><i className="om-grow" style={{ width: `${value / storeMax * 100}%` }} /></span><b>{value}</b></div></li>)}</ul>}
-      </section>
+      </details>
     </div>
 
     {!error && rows.length === 0 ? <section className="ob-card ci-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum contato inválido.</strong><span>Quando um cliente for cadastrado com telefone curto, celular sem o 9 ou e-mail de enchimento, ele aparece aqui para você corrigir ou pedir à loja.</span><Link className="ob-btn is-dark" href="/operador/clientes">Ver clientes</Link></section> : <ul className="ci-cards om-stagger" aria-label="Clientes com contato inválido">{rows.map((row) => {
@@ -51,7 +50,7 @@ export default async function InvalidContactsPage() {
         <div className="ob-chips">{row.problems.map((problem) => <span key={problem} className="tag-pill">{PROBLEMS[problem] ?? problem}</span>)}</div>
         <dl className="ci-data"><div><dt>Telefone</dt><dd>{row.phone ? maskPhone(row.phone) : "—"}</dd></div><div><dt>E-mail</dt><dd>{noEmail ? "—" : row.email}</dd></div></dl>
         <div className="ci-acts">
-          <Link className="ob-btn is-dark" href={`/operador/clientes/${row.customer_id}/editar`}>Corrigir cadastro</Link>
+          <Link className="ob-btn is-dark" href={`/operador/clientes/${row.customer_id}/editar`}>Corrigir cadastro desta loja</Link>
           <Link className="ob-btn" href="/operador/suporte#novo">Avisar a loja</Link>
           {telHref(row.phone) && !row.problems.includes("telefone") && <a className="ob-btn" href={telHref(row.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
           {whatsappHref(row.phone) && !row.problems.includes("telefone") && !row.problems.includes("celular") && <a className="ob-btn" href={whatsappHref(row.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}

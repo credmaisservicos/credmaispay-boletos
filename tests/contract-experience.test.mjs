@@ -87,6 +87,7 @@ test("QR generation reuses the active cookie token and creates a new one only af
   };
   const { shareSaleLinks } = load("../src/app/actions/ux-wave.ts", {
     zod: require("zod"),
+    "@/lib/store/application-list-return": load("../src/lib/store/application-list-return.ts"),
     "next/cache": { revalidatePath() {} },
     "next/headers": { cookies: async () => ({ get: () => ({ value: cookieToken }), set() {} }) },
     "next/navigation": { redirect() { throw Error("Unexpected redirect"); } },
@@ -123,7 +124,7 @@ test("public acceptance reports a network failure rather than claiming success",
   const oldFetch = globalThis.fetch, oldFormData = globalThis.FormData;
   globalThis.fetch = async () => { throw Error("offline"); };
   globalThis.FormData = class { get() { return "Cliente QA"; } };
-  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
+  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
   const tree = ContractAcceptForm({ token: "a".repeat(43), sha256: "b".repeat(64) });
   try { await tree.props.onSubmit({ preventDefault() {}, currentTarget: null }); }
   finally { globalThis.fetch = oldFetch; globalThis.FormData = oldFormData; }
@@ -134,7 +135,7 @@ test("public acceptance recovers from a rejected server response without recordi
   const oldFetch = globalThis.fetch, oldFormData = globalThis.FormData;
   globalThis.fetch = async () => Response.json({ result: "unavailable" }, { status: 503 });
   globalThis.FormData = class { get() { return "Cliente QA"; } };
-  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
+  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
   try { await ContractAcceptForm({ token: "a".repeat(43), sha256: "b".repeat(64) }).props.onSubmit({ preventDefault() {}, currentTarget: null }); }
   finally { globalThis.fetch = oldFetch; globalThis.FormData = oldFormData; }
   assert.ok(states.includes(false));

@@ -10,13 +10,13 @@ import { createElement } from 'react';
 const require = createRequire(import.meta.url);
 const token = 'a'.repeat(43);
 const item = (number, status, amount_cents) => ({ number, status, amount_cents, updated_cents: null, due_on: '2026-12-01', paid_at: status === 'paid' ? '2026-11-01' : null, boleto_url: null, digitable_line: null });
-async function portal(data, configured = false) {
+async function portal(data, configured = false, status = "ok", contractStatus = "ok") {
   const imports = {
     'next/image': { default: () => null },
     'next/server': { connection: async () => {} },
     '@/lib/bank/asaas': { getBankConfig: () => configured ? {} : null },
     '@/app/cliente/(app)/installment-pix': { InstallmentPix: props => createElement('button', null, `PIX-${props.agreement ? 'agreement' : 'common'}-${props.number}`) },
-    '@/lib/supabase/env': { getPublicSupabaseConfig: () => ({ url: 'https://example.test', publishableKey: 'public' }), serverFetch: async url => ({ ok: true, json: async () => url.endsWith('/portal_view') ? data : null }) },
+    '@/lib/supabase/public-rpc-view': { readPublicRpc: async name => name === "portal_view" ? { status, data } : { status: contractStatus, data: null } },
     '@/lib/ui/labels': { formatCents: cents => `BRL ${cents}`, formatDay: day => day },
     '@/lib/billing/payment-terms': { isPaymentFrequency: () => false },
   };
@@ -26,8 +26,16 @@ async function portal(data, configured = false) {
   vm.runInNewContext(output, { module, exports: module.exports, require: name => imports[name] ?? ((name.startsWith('@/') || name.startsWith('./')) ? new Proxy({}, { get: () => () => null }) : require(name)) });
   return renderToStaticMarkup(await module.exports.default({ params: Promise.resolve({ token }) }));
 }
-const base = { customer_first_name: 'Ana', protocol: '123', store_name: 'Loja', sale_status: 'active', entry_cents: 20000, entry_status: 'pending', installment_count: 2, late_fee_bps: 200, late_interest_monthly_bps: 100, today: '2026-11-10', installments: [item(1, 'paid', 10000), item(2, 'open', 10000)], agreement: null };
+const base = { customer_first_name: 'Ana', protocol: '123', store_name: 'Loja', sale_status: 'active', contract_payment_allowed: true, entry_cents: 20000, entry_status: 'pending', installment_count: 2, late_fee_bps: 200, late_interest_monthly_bps: 100, today: '2026-11-10', installments: [item(1, 'paid', 10000), item(2, 'open', 10000)], agreement: null };
 
+test('portal oferece recuperação quando a leitura está indisponível e reserva a expiração para link inválido', async () => {
+  assert.match(await portal(null, false, "unavailable"), /Não foi possível carregar o carnê/);
+  assert.doesNotMatch(await portal(null, false, "unavailable"), /link expirou/);
+  assert.match(await portal(null), /Este link expirou/);
+  const pending = await portal({ ...base, contract_payment_allowed: false }, true, "ok", "unavailable");
+  assert.match(pending, /Termo de aceite da compra/);
+  assert.doesNotMatch(pending, /PIX-/);
+});
 test('saldo do portal inclui entrada pendente e deixa de somá-la quando paga', async () => {
   assert.match(await portal(base), /Em aberto<\/small><strong>BRL 30000/);
   for (const entry_status of ['paid', 'cancelled', 'not_required']) {
@@ -50,4 +58,12 @@ test('portal oferece Pix para acordo e oculta parcela com boleto mesmo sem URL',
   assert.doesNotMatch(html, /PIX-common-1/);
   assert.match(html, /PIX-common-2/);
   assert.match(html, /PIX-agreement-1/);
+});
+test('portal pendente de aceite esconde Pix, boletos e linhas digitáveis', async () => {
+  const html = await portal({ ...base, contract_payment_allowed: false,
+    installments: [{ ...item(1, 'open', 10000), boleto_url: 'https://example.test/boleto', digitable_line: '1234567890' }],
+    agreement: { total_cents: 9000, installment_count: 1, installments: [{ ...item(1, 'open', 9000), boleto_url: 'https://example.test/acordo', digitable_line: '9876543210' }] },
+  }, true);
+  assert.doesNotMatch(html, /PIX-|Abrir boleto|Copiar linha digitável|Código de barras/);
+  assert.match(html, /Aguarde a confirmação do contrato para liberar o pagamento/);
 });

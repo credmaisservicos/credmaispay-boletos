@@ -60,7 +60,7 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
     </nav>
 
     <section className="ob-card" aria-labelledby="ir-list-title">
-      <div className="ob-head"><div><h2 id="ir-list-title">{filter === "todas" ? "Todas as indicações" : STATUS[filter].label}</h2><p>{Number(result.total)} indicação(ões) neste filtro</p></div>
+      <div className="ob-head"><div><h2 id="ir-list-title">{filter === "todas" ? "Todas as indicações" : STATUS[filter].label}</h2><p>{error ? "Contagem indisponível" : `${Number(result.total)} indicação(ões) neste filtro`}</p></div>
         <nav className="ob-chips" aria-label="Filtros">{FILTERS.map((key) => <Link key={key} className="ob-chip" href={hrefFor({ filtro: key })} aria-current={filter === key ? "true" : undefined}>{key === "todas" ? "Todas" : STATUS[key].label}</Link>)}</nav></div>
       {!error && result.rows.length === 0 && <div className="ob-ghost"><Gift size={20} aria-hidden="true" />{filter === "qualificada" ? "Nenhuma indicação esperando benefício. Quando um indicado comprar, ela aparece aqui para você marcar o benefício." : "Nenhuma indicação neste filtro. Os clientes indicam amigos pelo app."}{canConfigure && <Link className="ob-chip" href="/operador/configuracoes/indicacoes">Configurar benefício</Link>}</div>}
       {result.rows.length > 0 && <ul className="ir-list om-stagger">{result.rows.map((row) => {
@@ -69,10 +69,11 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
           <div className="ir-who"><strong>{row.referrer_name}</strong><small>CPF {formatCpf(row.referrer_cpf)} · código {row.code}</small></div>
           <div className="ir-ref"><small>Indicou</small>{row.application_id ? <Link className="row-title" href={`/operador/solicitacoes/${row.application_id}`}>{row.referred_name}</Link> : <strong>{row.referred_name}</strong>}<Link className="table-link" href={`/operador/lojas/${row.store_id}`}>{row.store}</Link></div>
           <div className="ir-state"><span className={`status-pill ${status.tone}`}>{status.label}</span>{row.note && <small>{row.note}</small>}
-            <small>Ficha {formatDateTime(row.created_at)}</small>{row.qualified_at && <small>Compra {formatDateTime(row.qualified_at)}</small>}{row.rewarded_at && <small>Benefício {formatDateTime(row.rewarded_at)}{row.rewarded_by ? ` por ${row.rewarded_by}` : ""}</small>}{row.cancelled_at && <small>Cancelada {formatDateTime(row.cancelled_at)}</small>}</div>
+            <small>Ficha {formatDateTime(row.created_at)}</small>{row.qualified_at && <small>Compra que qualificou · {formatDateTime(row.qualified_at)}{row.application_id && <> · <Link className="table-link" href={`/operador/solicitacoes/${row.application_id}`}>Conferir ficha</Link></>}</small>}{row.rewarded_at && <small>Benefício {formatDateTime(row.rewarded_at)}{row.rewarded_by ? ` por ${row.rewarded_by}` : ""}</small>}{row.cancelled_at && <small>Cancelada {formatDateTime(row.cancelled_at)}</small>}</div>
           <div className="ir-act">{canGrant && (row.status === "qualificada" || row.status === "pendente") && <details><summary className="ob-chip is-on">{row.status === "qualificada" ? "Marcar benefício concedido" : "Cancelar"}</summary>
             <form action={setReferralStatus} className="ir-form">
               <input type="hidden" name="id" value={row.id} /><input type="hidden" name="filtro" value={filter} />
+              {row.status === "qualificada" && <p className="form-microcopy">Registre depois de conceder o benefício fora do painel.</p>}
               <label className="screen-reader-only" htmlFor={`ir-note-${row.id}`}>Observação</label><input id={`ir-note-${row.id}`} name="note" maxLength={300} placeholder="Observação (opcional)" />
               {row.status === "qualificada" && <button className="ob-btn is-dark" type="submit" name="status" value="recompensada">Confirmar: benefício dado a {row.referrer_name.split(" ")[0]}</button>}
               <button className="ob-btn" type="submit" name="status" value="cancelada">Cancelar indicação</button>

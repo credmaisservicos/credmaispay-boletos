@@ -5,7 +5,7 @@ import { CopyButton } from "@/components/copy-button";
 import { PixQr } from "@/components/billing/pix-qr";
 import { PixPoll } from "./pix-poll";
 import { dayLong, money } from "./format";
-import { entryCardLink } from "@/lib/billing/entry-payment";
+import { entryCardLink, entryIssueMessage } from "@/lib/billing/entry-payment";
 
 export type ContractFacts = {
   saleCents: number; entryCents: number; count: number; totalInstallmentsCents: number; installmentCents?: number;
@@ -14,13 +14,13 @@ export type ContractFacts = {
 const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
 /** Plain-language summary of what the customer is accepting: amount, installments, due dates, late charges. */
-export function ContractBrief({ facts }: { facts: ContractFacts }) {
+export function ContractBrief({ facts, accepted = false }: { facts: ContractFacts; accepted?: boolean }) {
   // Same rounding as calculatePaymentTerms when the real installments are not given.
   const each = facts.installmentCents || Math.ceil(facts.totalInstallmentsCents / Math.max(1, facts.count));
   const varies = each * facts.count !== facts.totalInstallmentsCents;
   const extra = Math.max(0, facts.totalInstallmentsCents - (facts.saleCents - facts.entryCents));
   return <section className="acc-brief" aria-labelledby="acc-brief-title">
-    <h3 id="acc-brief-title">O que você está aceitando</h3>
+    <h3 id="acc-brief-title">{accepted ? "Resumo do contrato" : "O que você está aceitando"}</h3>
     <p className="acc-headline">
       <strong className="sensitive-value">{facts.count}x de {varies ? "até " : ""}{money(each)}</strong>
       <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span>.</> : "Sem entrada."}</span>
@@ -42,7 +42,7 @@ export function ContractBrief({ facts }: { facts: ContractFacts }) {
 
 export type AcceptNext = {
   /** Entry still to be paid; pix is null while the store has not generated it. */
-  entry: { cents: number; pix: string | null; expiresAt?: string | null } | null;
+  entry: { cents: number; pix: string | null; expiresAt?: string | null; issue?: string } | null;
   firstDue: { dueOn: string; cents: number } | null;
   carneHref: string; calendarHref?: string; reminders: ReactNode;
   /** Re-read the page until the Pix arrives (off on the public link, where each read counts as a visit). */
@@ -56,19 +56,19 @@ export function AcceptSuccess({ entry, firstDue, carneHref, calendarHref, remind
     <span className="acc-badge"><CheckCircle2 size={30} aria-hidden /></span>
     <div><h2 id="acc-done-title">Contrato aceito</h2><p>Sua compra está formalizada. {entry ? "Falta só a entrada." : "Veja abaixo o que vem agora."}</p></div>
     {entry && <div className="acc-step is-now">
-      <h3><span className="acc-num">1</span>Pague a entrada de <span className="sensitive-value">{money(entry.cents)}</span>{cardLink ? " com cartão" : ""}</h3>
+      <h3><span className="acc-num">1</span><span>Pague a entrada de <span className="sensitive-value">{money(entry.cents)}</span>{cardLink ? " com cartão" : ""}</span></h3>
       {cardLink ? <><a className="acc-btn is-primary" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p>Informe os dados do cartão somente na página oficial do Asaas.</p></> : entry.pix ? <div className="acc-pix">
         <PixQr value={entry.pix} />
         <CopyButton value={entry.pix} label="Copiar Pix copia e cola" className="capp-button" remember={`Entrada · ${money(entry.cents)}`} />
         <p>No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. No caixa, leia o QR code.{entry.expiresAt ? ` Válido até ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(entry.expiresAt))}.` : ""}</p>
         <PixPoll automatic={poll} />
-      </div> : <p><Clock3 size={14} className="inline" aria-hidden /> A forma de pagamento da entrada é disponibilizada pela loja. Se precisar, fale com a CredMaisPay no Atendimento.</p>}
+      </div> : <><p><Clock3 size={14} className="inline" aria-hidden /> {entryIssueMessage(entry.issue) ?? "A cobrança da entrada ainda está indisponível. Confira novamente em alguns minutos. Se continuar indisponível, fale com a loja ou com a CredMaisPay."}</p><PixPoll automatic={poll} issuing /></>}
     </div>}
     <div className={`acc-step${entry ? "" : " is-now"}`}>
       <h3><span className="acc-num">{entry ? 2 : 1}</span>Primeiro vencimento</h3>
       <p>{firstDue ? <><strong className="sensitive-value">{money(firstDue.cents)}</strong> em <strong>{dayLong(firstDue.dueOn)}</strong>. Avisamos antes de vencer.</> : "As datas de cada parcela estão no seu carnê."}</p>
       <div className="acc-actions">
-        <a className={`acc-btn${entry ? "" : " is-primary"}`} href={carneHref}><ReceiptText size={18} aria-hidden /> Ver meu carnê</a>
+        <a className={`acc-btn${entry ? "" : " is-primary"}`} href={carneHref}><ReceiptText size={18} aria-hidden /> Ver parcelas</a>
         {calendarHref && <a className="acc-btn" href={calendarHref}><CalendarPlus size={18} aria-hidden /> Adicionar ao calendário</a>}
       </div>
     </div>

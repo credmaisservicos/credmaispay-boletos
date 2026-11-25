@@ -40,7 +40,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const saleById = new Map(sales.map((row) => [row.id, row]));
   // Database rule: no cancellation after delivery or after the advance was sent.
-  const blockers = new Map(await Promise.all(open.map(async (row) => [row.id, (await client.rpc("sale_cancel_blocker", { p_sale_id: row.sale_id })).data as string | null] as const)));
+  const blockers = new Map(await Promise.all(open.map(async (row) => [row.id, (await client.rpc("sale_cancel_blocker", { p_sale_id: row.sale_id }))] as const)));
   const now = clock();
   const urgent = open[0];
   const lanes = LANES.map((lane) => ({ ...lane, items: open.slice(1).filter((row) => waitLane(row.created_at, now) === lane.key) }));
@@ -52,20 +52,20 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
     const sale = saleById.get(row.sale_id);
     const effect = cancelEffect(installments.filter((item) => item.sale_id === row.sale_id));
     const blocker = blockers.get(row.id);
+    const reason = !blocker || blocker.error ? "Não foi possível conferir se o cancelamento está disponível. Atualize a página." : blocker.data ? CANCEL_BLOCKED[String(blocker.data)] ?? "Esta venda não pode mais ser cancelada." : null;
     return <>
       <div className="cn-top"><strong><Undo2 size={14} className="mr-1 inline" aria-hidden="true" />{KIND[row.kind] ?? row.kind} · {storeName.get(row.store_id) ?? "Loja"}</strong><time dateTime={row.created_at}>{waitText(row.created_at, now)}</time></div>
       <small>{formatDateTime(row.created_at)}{sale ? ` · venda de ${formatCents(Number(sale.sale_amount_cents))}` : ""}{sale ? <> · <Link className="table-link action-control" href={`/operador/solicitacoes/${sale.application_id}`}>abrir venda</Link></> : null}</small>
       <blockquote className="cancel-reason">{row.reason}</blockquote>
       <ul className="cancel-checks" aria-label="Conferência da regra de cancelamento">
-        <li className={blocker === "delivered" ? "is-no" : "is-yes"}>{blocker === "delivered" ? "Produto já entregue" : "Produto não entregue"}</li>
-        <li className={blocker === "advance_sent" ? "is-no" : "is-yes"}>{blocker === "advance_sent" ? "Antecipação já enviada" : "Antecipação não enviada"}</li>
+        <li className={reason ? "is-no" : "is-yes"}>{reason ?? "Nenhum impedimento foi encontrado na conferência."}</li>
       </ul>
       <dl className="cn-effect" aria-label="Efeito financeiro se aprovar">
         <div><dt>Será cancelado</dt><dd>{formatCents(effect.openCents)}<small>{effect.openCount} parcela(s) em aberto</small></dd></div>
         <div><dt>Já pago</dt><dd>{formatCents(effect.paidCents)}<small>{effect.paidCount} parcela(s); o sistema não estorna</small></dd></div>
       </dl>
       {canFinance ? <div className="cn-acts">
-        {blocker ? <p className="status-explainer">{CANCEL_BLOCKED[String(blocker)] ?? "Esta venda não pode mais ser cancelada."} Só é possível recusar o pedido.</p> : <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar a venda" warning="Cancela a venda e as parcelas em aberto. Não dá para desfazer." confirmLabel="Confirmo o cancelamento desta venda">
+        {!reason && <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar a venda" warning="Cancela a venda e as parcelas em aberto. Não dá para desfazer." confirmLabel="Confirmo o cancelamento desta venda">
           <div className="form-field"><label htmlFor={`note-${row.id}`}>Nota para a loja (opcional)</label><input id={`note-${row.id}`} name="note" maxLength={500} /></div>
         </ConfirmAction>}
         <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "false" }} label="Recusar" warning="A venda continua ativa e a loja é avisada da recusa." confirmLabel="Confirmo a recusa do pedido">
@@ -80,7 +80,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
       <div><p>Pedidos das lojas. Ao aprovar, a venda é cancelada, as parcelas deixam de ser cobradas e a loja é avisada.</p><h1>Cancelamentos e devoluções</h1></div>
     </header>
     {params.decidido && <div className="info-banner" role="status">Decisão registrada e loja avisada.</div>}
-    {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada (produto entregue ou antecipação já enviada). Recuse o pedido." : "Não foi possível registrar a decisão."}</ErrorNote>}
+    {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada (produto entregue ou antecipação já enviada). Recuse o pedido." : params.erro === "cobranca" ? "A venda continua ativa. Uma cobrança do Asaas não foi cancelada e confirmada; confira o financeiro antes de tentar novamente." : "Não foi possível registrar a decisão."}</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
 
     <div className="cn-top-grid">
@@ -105,10 +105,10 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
         <header><span>{lane.title}</span><span>{lane.items.length}</span></header>
         {lane.items.length === 0 ? <p className="ob-ghost">{lane.hint}: nada aqui</p> : <ul className="cn-items">{lane.items.map((row) => <li key={row.id} className="cn-item">{card(row)}</li>)}</ul>}
       </section>)}</div>}
-      {decided.length > 0 && <div className="cn-history"><h3>Já decididos</h3><ul className="ob-list">{decided.map((row) => {
+      {decided.length > 0 && <details className="cn-history"><summary className="disclosure-button">Já decididos · {decided.length}</summary><ul className="ob-list">{decided.map((row) => {
         const sale = saleById.get(row.sale_id);
         return <li key={row.id}><div><span className="ob-txt"><strong>{KIND[row.kind] ?? row.kind} · {storeName.get(row.store_id) ?? "Loja"}</strong><small>{row.decided_at ? formatDateTime(row.decided_at) : formatDateTime(row.created_at)}{sale ? ` · ${formatCents(Number(sale.sale_amount_cents))}` : ""}{row.decision_note ? ` · Nota: ${row.decision_note}` : ""}</small></span>{sale && <Link className="table-link action-control" href={`/operador/solicitacoes/${sale.application_id}`}>Abrir</Link>}<span className={`status-pill ${STATUS[row.status]?.tone ?? "status-review"}`}>{STATUS[row.status]?.label ?? row.status}</span></div></li>;
-      })}</ul></div>}
+      })}</ul></details>}
       {rows.length === 200 && <p className="ob-quiet">Mostrando os 200 pedidos mais recentes.</p>}
     </section>
   </div>;

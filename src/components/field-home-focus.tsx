@@ -23,6 +23,24 @@ async function FieldHomeData() {
   ];
   const next = panel.opportunities.filter((item) => item.return_on).sort((a, b) => a.return_on!.localeCompare(b.return_on!)).slice(0, 4);
   return <>
+    <section className="ob-card" aria-labelledby="rua-next-title">
+      <div className="ob-head"><h2 id="rua-next-title">Próximas visitas</h2><Link className="rua-link" href="/rua/agenda">Ver agenda</Link></div>
+      {next.length === 0 ? <div className="rua-empty"><strong>Nenhuma visita com data marcada</strong>Cadastre um contato com a data de retorno e ele aparece aqui.<Link href="/rua/oportunidades" className="ob-btn is-dark">Cadastrar contato</Link></div>
+        : <div className="rua-list">{next.map((item) => {
+          const late = item.return_on! < panel.today;
+          return <div className="rua-visit" key={item.id}>
+            <CalendarClock size={20} aria-hidden />
+            <div><strong>{item.full_name}</strong><small className={late ? "is-late" : undefined}>{late ? "Retorno vencido: " : item.return_on === panel.today ? "Hoje · " : ""}{day(item.return_on!)} · {item.interest}</small></div>
+            <a className="rua-icon-btn" href={`tel:${item.phone}`} aria-label={`Ligar para ${item.full_name}`}><Phone size={18} aria-hidden /></a>
+          </div>;
+        })}</div>}
+      <div className="ob-chips">
+        <Link className="ob-chip" href="/rua/agenda?retorno=overdue">{panel.alerts.overdue} vencido{panel.alerts.overdue === 1 ? "" : "s"}</Link>
+        <Link className="ob-chip" href="/rua/agenda?retorno=today">{panel.alerts.today} para hoje</Link>
+        <Link className="ob-chip" href="/rua/oportunidades?retorno=uncontacted">{panel.alerts.uncontacted} sem contato</Link>
+      </div>
+    </section>
+
     <section className="ob-card ob-dark rua-goal om-rise" aria-labelledby="rua-goal-title">
       <h2 id="rua-goal-title">Meta de visitas de {month}{coordinator ? " · equipe" : ""}</h2>
       <div className="rua-goal-main">
@@ -40,24 +58,6 @@ async function FieldHomeData() {
         </div>;
       })}</div>
       {visits.percent === null && <Link href="/rua/metas" className="ob-btn">Ver metas do mês</Link>}
-    </section>
-
-    <section className="ob-card" aria-labelledby="rua-next-title">
-      <div className="ob-head"><h2 id="rua-next-title">Próximas visitas</h2><Link className="rua-link" href="/rua/agenda">Ver agenda</Link></div>
-      {next.length === 0 ? <div className="rua-empty"><strong>Nenhuma visita com data marcada</strong>Cadastre um contato com a data de retorno e ele aparece aqui.<Link href="/rua/oportunidades" className="ob-btn is-dark">Cadastrar contato</Link></div>
-        : <div className="rua-list">{next.map((item) => {
-          const late = item.return_on! < panel.today;
-          return <div className="rua-visit" key={item.id}>
-            <CalendarClock size={20} aria-hidden />
-            <div><strong>{item.full_name}</strong><small className={late ? "is-late" : undefined}>{late ? "Retorno vencido: " : item.return_on === panel.today ? "Hoje · " : ""}{day(item.return_on!)} · {item.interest}</small></div>
-            <a className="rua-icon-btn" href={`tel:${item.phone}`} aria-label={`Ligar para ${item.full_name}`}><Phone size={18} aria-hidden /></a>
-          </div>;
-        })}</div>}
-      <div className="ob-chips">
-        <Link className="ob-chip" href="/rua/agenda?retorno=overdue">{panel.alerts.overdue} vencido{panel.alerts.overdue === 1 ? "" : "s"}</Link>
-        <Link className="ob-chip" href="/rua/agenda?retorno=today">{panel.alerts.today} para hoje</Link>
-        <Link className="ob-chip" href="/rua/oportunidades?retorno=uncontacted">{panel.alerts.uncontacted} sem contato</Link>
-      </div>
     </section>
   </>;
 }

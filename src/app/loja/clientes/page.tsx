@@ -1,14 +1,13 @@
-import { searchTerm } from "@/lib/security/document-ref.mjs";
+import { sealQuery, searchTerm } from "@/lib/security/document-ref.mjs";
 import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import Link from "next/link";
-import { Cake, Download, FilePlus2, FileUp, Gift, MessageCircle, Phone, Search, UserPlus } from "lucide-react";
+import { Cake, ChevronRight, Download, FilePlus2, FileUp, MessageCircle, Phone, UserPlus } from "lucide-react";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import "./clientes.css";
 import { LiveSearchInput } from "./live-search";
-import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
 import { StoreApplicationStatus } from "@/components/store/store-status";
 import { CUSTOMER_TEMPLATE } from "./importar/csv-model";
@@ -69,6 +68,10 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const page = Math.min(pages, actualPage);
   const link = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (rawQuery) search.set("q", rawQuery); if (params.filtro) search.set("filtro", params.filtro); if (bairro) search.set("bairro", params.bairro!); if (minSpentCents !== null) search.set("valor", params.valor!); if (tag) search.set("etiqueta", tag); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const value = search.toString(); return value ? `/loja/clientes?${value}` : "/loja/clientes"; };
 
+  const listQuery = link({ pagina: page > 1 ? String(page) : "" }).split("?")[1] ?? "";
+  const returnQuery = sealQuery("/loja/clientes", listQuery) ?? listQuery;
+  const detailSuffix = returnQuery ? `?voltar=${encodeURIComponent(returnQuery)}` : "";
+
   const segments = [
     { key: "", label: "Todos os clientes" }, { key: "recorrentes", label: "Recorrentes" },
     { key: "atraso", label: "Com parcela em atraso" }, { key: "aniversario_hoje", label: "Aniversário hoje" },
@@ -89,23 +92,30 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <div className="page-content store-list-page ob-page cl-page">
     <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : null} />
-    <header className="ob-hello om-rise"><div><p>Vendas · Carteira</p><h1>Clientes</h1><p className="cl-sub">Quem compra na {storeName}: contato, compras, atraso e o próximo pedido a um toque.</p></div>
-      <div className="ob-acts">{canManage && <Link className="ob-btn" href="/loja/clientes/importar">Importar planilha</Link>}{(canExport || canManage) && <ActionMenu label="Exportar" title="Exportar clientes">{canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`}><Download size={16} aria-hidden /> Planilha CSV (com a busca e os filtros aplicados)</a>}{canManage && <a className="button-secondary" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={16} aria-hidden /> Modelo vazio para importar</a>}</ActionMenu>}{canSell && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}</div></header>
+    <header className="ob-hello om-rise">
+      <div><h1>Clientes</h1><p>Encontre um cadastro para consultar compras, falar com o cliente ou abrir uma solicitação.</p></div>
+      <div className="ob-acts">
+        {canManage && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}
+        <ActionMenu label="Mais opções" title="Clientes">
+          {canManage && <Link className="button-secondary" href="/loja/clientes/importar"><FileUp size={16} aria-hidden /> Importar planilha</Link>}
+          {canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`}><Download size={16} aria-hidden /> Exportar CSV com os filtros aplicados</a>}
+          {canManage && <a className="button-secondary" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={16} aria-hidden /> Baixar modelo de importação</a>}
+          {canSell && <Link className="button-secondary" href="/loja/recompra">Ver oportunidades de recompra</Link>}
+          <Link className="button-secondary" href="/loja/avaliacoes">Ver avaliações da loja</Link>
+        </ActionMenu>
+      </div>
+    </header>
     <PullRefresh />
-    <div className="cl-layout">
-    <aside className="cl-rail om-stagger" aria-label="Resumo e grupos">
-      <section className="ob-card ob-dark"><div className="ob-head"><h2>{filter ? segments.find((item) => item.key === filter)!.label : "Clientes da loja"}</h2></div><div className="ob-kpi"><div><strong className="ob-big">{error ? "—" : <CountUp value={total} />}</strong><small>{rawQuery || bairro || minSpentCents !== null || tag ? "no resultado da busca" : "cadastrados nesta loja"}</small></div></div></section>
-      <Link className="ob-card om-lift" href={link({ filtro: "atraso", pagina: "" })}><div className="ob-head"><h2>Com parcela em atraso</h2></div><div className="ob-kpi"><div><strong className={`ob-big${lateCount > 0 ? " cl-bad" : ""}`}><CountUp value={lateCount} /></strong><small>{lateCount > 0 ? "vale um contato hoje" : "ninguém em atraso"}</small></div></div></Link>
-      <Link className="ob-card om-lift" href={link({ filtro: "aniversario_hoje", pagina: "" })}><div className="ob-head"><h2>Aniversário hoje</h2><span className="ob-arrow" aria-hidden><Cake size={15} /></span></div><p className="ob-quiet">Abra a lista e mande um parabéns pelo WhatsApp, com mensagem pronta.</p></Link>
-      <nav className="ob-card cl-groups" aria-label="Grupos de clientes"><h2>Grupos</h2><div className="ob-chips">{segments.map((item) => <Link key={item.key} href={link({ filtro: item.key, pagina: "" })} className="ob-chip" aria-current={filter === item.key ? "true" : undefined}>{item.label}{item.key === "atraso" && lateCount > 0 ? <b className="cl-bad">{lateCount}</b> : null}</Link>)}</div></nav>
-      <nav className="ob-card cl-groups" aria-label="Etiquetas de clientes"><h2>Etiquetas</h2>{storeTags.length ? <div className="ob-chips">{storeTags.map((name) => <Link key={name} href={link({ etiqueta: tag === name ? "" : name, pagina: "" })} className="ob-chip" aria-current={tag === name ? "true" : undefined}>{name}</Link>)}</div> : <p className="ob-quiet">Abra a ficha de um cliente e adicione etiquetas (ex.: vip, indicação) para montar seus grupos.</p>}</nav>
-    </aside>
     <section className="ob-card cl-panel om-rise" aria-label="Lista de clientes">
       <SearchForm to="/loja/clientes" className="cl-search" role="search">
         {filter && <input type="hidden" name="filtro" value={filter} />}
         {tag && <input type="hidden" name="etiqueta" value={tag} />}
-        <label className="ob-search" htmlFor="customer-search"><Search size={16} aria-hidden /><span className="screen-reader-only">Buscar cliente</span><LiveSearchInput id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" aria-describedby="customer-search-hint" /><span id="customer-search-hint" className="screen-reader-only">A lista atualiza enquanto você digita.</span><button className="ob-chip is-on" type="submit">Buscar</button></label>
-        <details className="cl-more" open={Boolean(bairro || minSpentCents !== null)}><summary className="ob-chip">Bairro e valor das compras</summary><div className="store-filter-grid">
+        <label className="text-sm font-semibold" htmlFor="customer-search">Buscar cliente</label>
+        <LiveSearchInput id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" />
+        <nav className="cl-groups" aria-label="Grupos de clientes"><h2>Grupos</h2><div className="ob-chips">{segments.map((item) => <Link key={item.key} href={link({ filtro: item.key, pagina: "" })} className="ob-chip" aria-current={filter === item.key ? "true" : undefined}>{item.label}{item.key === "atraso" && lateCount > 0 ? <b className="cl-bad">{lateCount}</b> : null}</Link>)}</div></nav>
+        <details className="cl-more" open={Boolean(tag || bairro || minSpentCents !== null)}><summary className="ob-chip">Bairro, compras e etiquetas</summary>
+          {storeTags.length > 0 && <nav className="cl-groups" aria-label="Etiquetas de clientes"><h2>Etiquetas</h2><div className="ob-chips">{storeTags.map((name) => <Link key={name} href={link({ etiqueta: tag === name ? "" : name, pagina: "" })} className="ob-chip" aria-current={tag === name ? "true" : undefined}>{name}</Link>)}</div></nav>}
+          <div className="store-filter-grid">
           <label className="store-filter-field" htmlFor="customer-neighborhood">Bairro<select id="customer-neighborhood" name="bairro" defaultValue={neighborhoods.find((name) => neighborhoodKey(name) === bairro) ?? ""}><option value="">Todos os bairros</option>{neighborhoods.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
           <label className="store-filter-field" htmlFor="customer-spent">Comprou a partir de (R$)<input id="customer-spent" name="valor" inputMode="decimal" autoComplete="off" defaultValue={params.valor ?? ""} placeholder="Ex.: 500,00" /></label>
           <button className="button-secondary" type="submit">Aplicar filtros</button>
@@ -115,32 +125,25 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
       {params.visao === "erro" && <p className="form-error" role="alert">Não foi possível salvar ou remover o filtro. Use um nome curto e diferente dos outros (até 12 filtros).</p>}
       <StoreSavedFilters scope="clientes" current={link({ pagina: "", ref: "" }).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
       {filter === "lembretes" && <p className="status-explainer">Clientes com lembrete aberto nas notas (“Lembrar em”). Abra o cliente e marque como feito depois do contato.</p>}
-      {(birthday || params.filtro === "inativos") && <p className="status-explainer">{birthday ? "Mande um parabéns com uma condição especial: o botão WhatsApp abre a mensagem pronta." : "Clientes que não pedem crédito há mais de 6 meses: chame para uma nova compra."}</p>}
+      {!error && rows.length > 0 && (birthday || filter === "inativos") && <p className="status-explainer">{birthday ? "Abra o WhatsApp para conferir a mensagem de aniversário antes de enviar." : "Estes clientes estão há mais de 6 meses sem pedir crédito na loja."}</p>}
       {actionStatesError && <ErrorNote retry>Não foi possível consultar as ações disponíveis para alguns cadastros.</ErrorNote>}
       {error && <ErrorNote retry>Não foi possível carregar os clientes. Tente novamente.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={rows.length} total={total} />}
       {!error && rows.length === 0 && (filtered
-        ? <EmptyGuide title="Nenhum cliente neste filtro" text="A busca e os filtros não encontraram ninguém. Confira a grafia, use só o CPF ou volte para a lista completa." guide="lista-de-clientes"><Link href="/loja/clientes" className="ob-btn is-dark">Limpar filtros</Link></EmptyGuide>
-        : <EmptyGuide title="Importe sua base de clientes" text="Traga a planilha que você já usa: cada cliente aparece nesta lista com compras, saldo, atraso e atalhos de WhatsApp e ligação." guide="cadastrar-cliente" steps={[
-          { label: "Cadastre o primeiro cliente", hint: "Nome, CPF e celular bastam para começar", href: canSell ? "/loja/clientes/novo" : undefined },
-          { label: "Traga a planilha que você já usa", hint: "Importe vários clientes de uma vez", href: canManage ? "/loja/clientes/importar" : undefined },
-          { label: "Faça a primeira solicitação de crédito", hint: "A proposta e o carnê ficam ligados à ficha", href: canSell ? "/loja/solicitacoes/nova" : undefined },
-        ]}>{canManage && <><Link className="ob-btn is-dark" href="/loja/clientes/importar"><span className="ob-btn-icon"><FileUp size={14} aria-hidden /></span> Importar planilha</Link><a className="ob-btn" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={15} aria-hidden /> Baixar modelo</a></>}</EmptyGuide>)}
-      {birthday && rows.length > 0 && <section className="cl-party" aria-label="Aniversariantes">
-        <span className="cl-party-icon" aria-hidden="true"><Gift size={20} /></span>
-        <div><h2>{filter === "aniversario_hoje" ? "Aniversário hoje" : "Aniversariantes do mês"}: {total} cliente(s)</h2><p className="ob-quiet">Um parabéns com uma condição especial traz o cliente de volta. Cada linha tem a mensagem pronta no botão “Mandar mensagem”.</p></div>
-      </section>}
+        ? <EmptyGuide title="Nenhum cliente encontrado" text="Confira o nome ou CPF. Para voltar à lista completa, limpe os filtros acima." guide="lista-de-clientes" />
+        : <EmptyGuide title="A loja ainda não tem clientes" text={canManage ? "Cadastre um cliente ou use Mais opções para importar vários de uma planilha." : "Os cadastros feitos pela equipe da loja aparecem aqui."} guide="cadastrar-cliente">
+          {canSell && <Link className="ob-btn" href="/loja/solicitacoes/nova">Abrir nova solicitação</Link>}
+        </EmptyGuide>)}
       {rows.length > 0 && <ul className="cl-list om-stagger">{rows.map((customer) => {
         const phone = storeContactPhone(customer.phone);
         const info = customer.last_status ? { status: customer.last_status, created_at: customer.last_at!, count: customer.application_count } : null;
         const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Venha conhecer as novidades da loja.` : `Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Podemos ajudar?`)}` : null;
         const canRequest = canSell && !actionStatesError && archivedById.get(customer.id) === false;
-        const customerActions = canRequest && <Link className="button-secondary" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={15} aria-hidden /> Nova solicitação</Link>;
         const state = situation(customer);
         return <li key={customer.id} className={`cl-row${birthday ? " is-birthday" : ""}`}>
           <span className={`cl-avatar is-${state.key}`} title={`Situação: ${state.label}`} aria-hidden>{initials(customer.full_name)}</span>
           <div className="cl-main">
-            <Link href={`/loja/clientes/${customer.id}`} className="row-title">{customer.full_name}</Link>
+            <Link href={`/loja/clientes/${customer.id}${detailSuffix}`} className="row-title cl-open">{customer.full_name}<ChevronRight size={16} aria-hidden /></Link>
             <small>CPF {hideCpf(customer.cpf)} · {hidePhone(customer.phone)}{[customer.neighborhood, customer.city].filter(Boolean).length ? ` · ${[customer.neighborhood, customer.city].filter(Boolean).join(" · ")}` : ""}</small>
             <span className="cl-tags">
               {customer.purchase_count >= 2 && <span className="priority-tag !bg-[var(--good-soft)] !text-[var(--good)]">Recorrente · {customer.purchase_count} compras</span>}
@@ -150,14 +153,13 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
           </div>
           <strong className="cl-spent">{Number(customer.spent_cents) ? formatCents(Number(customer.spent_cents)) : "—"}<small>comprou</small></strong>
           <div className="cl-actions">
-            {wa && <>{birthday ? <a href={wa} target="_blank" rel="noreferrer" className="ob-chip cl-party-btn" aria-label={`Mandar mensagem de aniversário para ${customer.full_name} no WhatsApp`}><Cake size={14} aria-hidden /> Mandar mensagem</a> : <a href={wa} target="_blank" rel="noreferrer" className="icon-action" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}<a className="icon-action" href={`tel:+${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a></>}
-            {canRequest && <Link className="ob-chip is-on" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={14} aria-hidden /> Nova solicitação</Link>}
-            {canManage && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!}>{customerActions}</CustomerManagementMenu>}
+            {wa && <>{birthday ? <a href={wa} target="_blank" rel="noreferrer" className="ob-chip" aria-label={`Mandar mensagem de aniversário para ${customer.full_name} no WhatsApp`}><Cake size={14} aria-hidden /> Mandar mensagem</a> : <a href={wa} target="_blank" rel="noreferrer" className="icon-action" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}<a className="icon-action" href={`tel:+${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a></>}
+            {canRequest && <Link className="ob-chip" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={14} aria-hidden /> Nova solicitação</Link>}
+            {canManage && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!} />}
           </div>
         </li>;
       })}</ul>}
       <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} />
     </section>
-    </div>
   </div>;
 }

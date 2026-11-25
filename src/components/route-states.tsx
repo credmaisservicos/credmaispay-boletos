@@ -19,7 +19,7 @@ export function RouteError({ error, retry, homeHref, homeLabel, variant = "panel
   }, [error]);
 
   if (variant === "customer") return <section className="capp-card capp-route-error" role="alert">
-    <h1>Não foi possível carregar, tentar de novo?</h1>
+    <h1>Não foi possível carregar esta tela</h1>
     <p className="capp-muted">Confira a internet e tente de novo. Sua sessão continua ativa. Se o problema continuar, fale com a CredMaisPay.</p>
     <button type="button" className="capp-button" onClick={() => retry()}><RotateCcw size={16} aria-hidden /> Tentar de novo</button>
     <Link href={homeHref} className="capp-button is-secondary">{homeLabel}</Link>

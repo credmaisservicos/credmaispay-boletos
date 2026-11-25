@@ -1,14 +1,14 @@
 /* Custos: month and category menu on the left, form with its effect on the result, and the month's expenses as rows. */
-.cu-layout { display: grid; gap: 12px; grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
+.cu-layout { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .cu-layout > *, .cu-main > * { min-width: 0; }
-.cu-menu { position: sticky; top: 12px; }
+.cu-menu { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .cu-months { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .cu-months form { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 .cu-months input { min-height: 44px; max-width: 150px; }
 .cu-months .ob-arrow { width: 44px; height: 44px; }
 .cu-cats > li > a, .cu-cats > li > a { grid-template-columns: minmax(80px, 120px) minmax(0, 1fr) 28px; min-height: 36px; }
 .cu-main { display: grid; gap: 12px; }
-.cu-form-row { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+.cu-form-row { display: grid; grid-template-columns: minmax(0, 1fr); }
 .cu-form-row > * { min-width: 0; }
 .cu-form-row .decision-form { display: grid; gap: 10px; }
 .cu-negative { color: var(--bad); }

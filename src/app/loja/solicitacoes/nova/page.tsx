@@ -8,20 +8,24 @@ import { ApplicationForm } from "@/components/application-form";
 import { QueuePauseNotice } from "@/components/store/queue-pause-notice";
 import { AnalysisTimeNote } from "@/components/store/analysis-time";
 import { PreapprovalBadge, type Preapproval } from "@/components/store/preapproval-badge";
+import { StoreCrumb } from "@/components/store/store-crumb";
 import type { PhoneFile } from "@/components/phone-upload-panel";
 import type { PaymentFrequency } from "@/lib/billing/payment-terms";
 import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
 import { variantLabel } from "@/lib/store/niches";
 import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
-import { openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
+import { openDocument, sealDocument, sealQuery } from "@/lib/security/document-ref.mjs";
 import { withWantedProduct } from "@/lib/store/wanted-product";
+import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery, fichasReturnParam } from "@/lib/store/application-list-return";
 
 const PRODUCT_COLUMNS = "id, name, price_cents, entry_cents, installment_count, payment_frequency";
 
-export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string }> }) {
+export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string; voltar?: string; voltarFichas?: string; origem?: string }> }) {
   const { client, storeId, user } = await requireStoreCan("vender");
   const query = await searchParams;
+  const listQuery = applicationListQuery(query.voltar);
+  const returnParam = applicationReturnParam(listQuery);
   const { retomar, cliente, valor, entrada, parcelas, frequencia, ficha, produto, variacao } = query;
   // Old links carried the CPF in the URL: move them to the opaque reference, keeping the other values.
   if (typeof query.cpf === "string" && /^\d{11}$/.test(query.cpf)) {
@@ -217,24 +221,41 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   const commission = Number(storeFees?.commission_rate_bps ?? settings?.commission_rate_bps);
   const configReady = !settingsError && !feesError && !limitError && defaultPaymentRatesBps && Object.values(defaultPaymentRatesBps).every(rate => Number.isSafeInteger(rate) && rate >= 0 && rate <= 10000)
     && Number.isSafeInteger(commission) && commission >= 0 && commission <= 10000 && Number.isSafeInteger(maxInstallments) && maxInstallments >= 1 && maxInstallments <= 48;
-  if (prefillUnavailable || !configReady) return <div className="page-content store-list-page"><h1>Solicitação indisponível</h1><ErrorNote retry>{prefillUnavailable ? "Não foi possível carregar os dados, documentos ou a situação deste cadastro. Para evitar uma proposta em branco ou duplicada, tente novamente ou volte à lista." : "Não foi possível conferir as taxas, a comissão ou o limite de parcelas. Tente novamente antes de preencher a proposta; nenhum valor padrão foi presumido."}</ErrorNote><div className="inline-actions"><Link className="button-secondary" href="/loja/solicitacoes">Voltar às solicitações</Link>{prefillUnavailable && <Link className="button-secondary" href="/loja/solicitacoes/nova">Começar outra solicitação</Link>}</div></div>;
+  const complementing = resumeStatus === "needs_information";
+  const fromFichasList = ficha && !retomar && !cliente;
+  const fichasQuery = fromFichasList ? fichasListQuery(query.voltarFichas, sealQuery) : "";
+  const submissionReturnParam = [returnParam, fichasReturnParam(fichasQuery)].filter(Boolean).join("&");
+  const simulatorQuery = new URLSearchParams();
+  if (query.origem === "simulador") {
+    for (const [key, value] of Object.entries({ valor, entrada, parcelas, frequencia, cliente, produto })) {
+      if (typeof value === "string") simulatorQuery.set(key, value);
+    }
+  }
+  const back = initialRequestKey && retomar
+    ? { label: "Ficha da solicitação", href: `/loja/solicitacoes/${retomar}${returnParam ? `?${returnParam}` : ""}${complementing ? "#pendencia" : ""}` }
+    : fromFichasList ? { label: "Fichas online", href: fichasListHref(fichasQuery) }
+      : query.origem === "simulador" && !retomar ? { label: "Simulador", href: `/loja/simulador${simulatorQuery.size ? `?${simulatorQuery}` : ""}` }
+        : { label: "Solicitações", href: applicationListHref(listQuery) };
+  if (prefillUnavailable || !configReady) return <div className="page-content store-list-page ob-page lv-page">
+    <header className="ob-hello"><div><StoreCrumb parent={back.label} href={back.href}>Solicitação</StoreCrumb><h1>Solicitação indisponível</h1></div>
+      {prefillUnavailable && <div className="ob-acts"><Link className="ob-btn" href={returnParam ? `/loja/solicitacoes/nova?${returnParam}` : "/loja/solicitacoes/nova"}>Começar outra solicitação</Link></div>}
+    </header>
+    <ErrorNote retry>{prefillUnavailable ? "Não foi possível carregar os dados, documentos ou a situação deste cadastro. Tente novamente ou volte à origem para evitar uma solicitação em branco ou duplicada." : "Não foi possível carregar as taxas, a comissão ou o limite de parcelas. Tente novamente antes de preencher a proposta."}</ErrorNote>
+  </div>;
 
   const draftStorageKey = `credmaispay-ficha-rascunho:v2:${storeId}:${user.id}:${draftOrigin}`;
-  const complementing = resumeStatus === "needs_information";
   const heading = complementing ? "Complementar solicitação" : resumeStatus === "draft" ? "Continuar rascunho" : initialValues?.full_name ? `Nova solicitação para ${initialValues.full_name}` : "Nova solicitação";
   return <div className="page-content ob-page lv-page">
-      <div className="ob-hello om-rise">
-        <div><p>{complementing ? "Pedido de informação" : resumeStatus === "draft" ? "Rascunho" : "Nova análise"}</p><h1>{heading}</h1></div>
-        <div className="ob-acts"><Link href={initialRequestKey && retomar ? `/loja/solicitacoes/${retomar}` : "/loja/solicitacoes"} className="ob-btn">Cancelar</Link></div>
-      </div>
-      <p className="ob-quiet">{complementing ? "Corrija o que o operador pediu e envie de novo. A solicitação volta para a fila de análise." : "Preencha os dados do cliente e anexe os documentos. O operador recebe a solicitação assim que o envio termina."}</p>
-      {complementing && <div className="info-banner" role="status"><strong>O operador pediu:</strong> {requestReason ?? "informações adicionais (veja o histórico da solicitação)."}</div>}
+      <header className="ob-hello om-rise">
+        <div><StoreCrumb parent={back.label} href={back.href}>Solicitação</StoreCrumb><h1 className="break-words">{heading}</h1>
+          <p>{complementing ? "Confira o pedido e reenvie a solicitação para análise." : fromFicha ? "Confira os dados e as fotos da ficha online, complete o que faltar e envie para análise." : "Preencha os dados, anexe os documentos e confira a proposta antes de enviar para análise."}</p></div>
+      </header>
       <Suspense fallback={null}><QueuePauseNotice client={client} /><AnalysisTimeNote client={client} /></Suspense>
+      {complementing && !requestedDocuments?.length && <div className="info-banner" role="status"><strong>Pedido da análise</strong><p>{requestReason ?? "Confira o histórico da solicitação para saber o que corrigir."}</p></div>}
       {!retomar && cliente && /^[0-9a-f-]{36}$/i.test(cliente) && <OtherLateNotice client={client} customerId={cliente} />}
       {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredMaisPay para este CPF. A proposta passa pela análise normal.</div>}
-      {fromFicha && <div className="info-banner" role="status">Dados e fotos enviados por {fromFicha} pela ficha online. Confira tudo, complete o que faltar e envie.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
       {(productsError || variantsError) && <ErrorNote retry>O catálogo de produtos não pôde ser carregado. Preencha a descrição e os valores manualmente ou tente novamente.</ErrorNote>}
-      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
+      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} returnParam={submissionReturnParam} cancelHref={back.href} requestReason={complementing && requestedDocuments?.length ? requestReason ?? undefined : undefined} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} />
     </div>;
 }

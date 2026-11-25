@@ -2,6 +2,8 @@
 
 Regras para refazer as telas do operador, da loja, do cliente e da rua. Vale para quem implementa (pessoa ou agente). Antes de mexer numa tela, leia também `docs/design/regras-apple-hig.md`.
 
+Abra o [catálogo visual](catalogo.html) no navegador para comparar exemplos com as folhas de estilo do app e alternar entre claro, escuro e alto contraste. Os exemplos usam dados fictícios. Para aprovar uma mudança de tela, confira também a rota real em pré-visualização.
+
 ## Direção
 
 O CredMaisPay é crediário para lojas de bairro. O analista decide crédito o dia todo, a loja atende no balcão com o cliente na frente e o cliente quer saber quanto deve e como pagar. A interface precisa ser rápida de ler e transmitir confiança. Ela parece uma mesa de trabalho organizada, sem cara de site promocional.
@@ -28,9 +30,23 @@ Os tokens estão em `src/styles/skin.css`. Use sempre a variável, nunca a cor f
 - `src/styles/operator-motion.css` traz as animações. `src/components/operator/count-up.tsx` faz o número que sobe.
 - Os kits podem ser importados por qualquer painel. Para a loja e o cliente, importe-os no layout do painel, se ainda não estiverem lá.
 
+## Como escolher o que aparece na tela
+
+| Elemento | Quando usar | O que colocar |
+| --- | --- | --- |
+| **Card de ação** | Existe uma tarefa que vale destacar. | Motivo, consequência e um botão com verbo específico. Exemplo: conta de recebimento ausente e botão “Configurar recebimento”. |
+| **Card de indicador** | Um total ajuda a decidir onde agir. | Nome da medida, valor e período. Se abre uma fila ou filtro, a navegação faz parte do card. |
+| **Resumo de ficha** | A pessoa quer entender a situação de uma loja sem sair da listagem. | Identidade, um estado por dimensão relevante e a informação que explica a próxima ação. Contexto detalhado fica na ficha. |
+| **Tabela ou lista** | A tarefa é comparar e localizar registros. | Campos que ajudam a escolher um item, busca e filtros próximos da lista. Valores comparáveis ficam alinhados. |
+| **Estado da seção** | A consulta está carregando, vazia, indisponível ou em erro. | Feedback junto da área afetada e ação de recuperação quando houver. Zero e indisponível são estados diferentes. |
+
+Em Lojas, mantenha independentes a situação do cadastro, o acesso, o recebimento e a cobrança. Por exemplo, “Ativa” e “Sem conta de recebimento” podem coexistir. Na visão geral, destaque a informação que explica a próxima ação. Use a ficha e o histórico para contexto e auditoria.
+
+Na revisão visual, confira a tela inteira e o estado que motivou a mudança. Use conteúdo longo, valores reais de formatação e cenários típicos de produção com dados fictícios. Revise o foco, a ação principal e a leitura em larguras de celular e desktop nos temas do app. Registre o padrão escolhido neste guia quando ele puder ser reutilizado em outra tela.
+
 ## Tipos de tela
 
-Cada tela escolhe o tipo que serve ao trabalho dela, e telas vizinhas não repetem o mesmo molde. Os tipos abaixo foram aprovados nas prévias.
+A tarefa principal orienta a composição da tela. Use o mesmo padrão em telas com tarefas equivalentes. Os tipos abaixo foram aprovados nas prévias.
 
 1. **Fila de trabalho.** Medidor ou contador do prazo + lista viva (o "painel de embarque", com espera e SLA) + raias laterais. Exemplo: Fila de análise.
 2. **Mesa de análise.** Barra de etapas + três painéis: fatos à esquerda, documento grande no centro, decisão fixa à direita. Exemplo: Em sequência.
@@ -46,6 +62,29 @@ Cada tela escolhe o tipo que serve ao trabalho dela, e telas vizinhas não repet
 12. **Ficha (perfil).** Cabeçalho com identidade e situação + abas + linha do tempo + ações principais fixas.
 13. **Relatório.** Filtros de período fixos + um gráfico principal grande + quebras menores + exportar.
 14. **Assistente em etapas.** Etapas numeradas (aqui a numeração é real) + resumo ao lado + revisão antes de enviar.
+
+## Largura e alinhamento das tarefas
+
+Use [`task-layout.css`](../../src/styles/task-layout.css) em qualquer painel. O cabeçalho, o formulário, a revisão e os erros começam no mesmo eixo. Em páginas mistas, a tarefa pode ter largura limitada e a tabela começa no mesmo eixo, com filtros e exportação junto dos resultados.
+
+| Composição | Como aplicar |
+| --- | --- |
+| Formulário com revisão | Use `.task-workspace` para limitar a área a 72 rem, `.task-fields` para a grade de campos e `.task-review` para mostrar validações, total e ação logo após as escolhas. Use `.is-compact` com `.task-workspace` para cadastros simples, limitados a 44 rem. |
+| Tarefa com prévia ou apoio | Coloque `.task-split` dentro de `.task-workspace`. A lateral tem largura de 17 a 21 rem e se alinha ao topo. As duas colunas aparecem quando o contêiner oferece pelo menos 50 rem e há conteúdo nas duas. Em contêineres menores, o apoio vem depois do conteúdo principal. |
+| Tabela, fila ou comparação | Use a largura disponível para as colunas que ajudam a comparar. Deixe a rolagem horizontal no contêiner da tabela. Em fluxos de lista e detalhe, a seleção da linha deve explicar o painel ao lado. |
+| Confirmação de uma etapa | Use a mesma largura da etapa anterior. Ao trocar de estado depois de uma ação, encaminhe o foco ao título do resultado ou à próxima ação aplicável. |
+
+**Revisão de cada módulo.** Confira lado a lado 320 px, 390 px e desktop largo. Teste também com a barra lateral aberta, o que reduz o espaço real. Percorra a tarefa com Tab, selecione uma opção longa, provoque um erro de validação e confira o resultado e a ação principal. Quando a interface depende de permissões, valide a versão com e sem as ações. Em documentos, confira a impressão.
+
+**Aplicação inicial.** Consultas no Operador e na Loja, Cobranças em lote, Avisos a clientes, Comunicados, Mensagens automáticas, cadastros de loja, cadastro e edição de clientes, revisão e resumo da solicitação, confirmação de contrato público.
+
+**Validação da primeira aplicação.** A prévia de Consultas usou o componente React e as folhas de estilo do projeto com dados fictícios. No Chrome, conferiu-se a largura em 320, 390 e 1674 px, tema escuro, ordem dos campos, foco do atalho de revisão, exigência de CEP, total e bloqueio por saldo. Falta a homologação das rotas autenticadas e das telas que receberam o padrão de duas colunas.
+
+**Próximas revisões**
+
+1. **Operador.** Verificar a navegação Fechamento ↔ Ficha da loja e Repasses ↔ Relatórios. Os pares compartilham classes CSS globais. Se o estilo de uma tela afetar a outra, escopar os seletores à rota.
+2. **Loja e Unidades.** Usar um só contêiner de página na Conta. Aproximar o total do botão de confirmação em Vendas pagas. Conferir o cadastro de unidade nas larguras estreitas e preservar a área de comparação entre filiais.
+3. **Cliente, Rua e páginas públicas.** Em atendimento, Pix e aceite do contrato, verificar se o foco chega ao resultado após a ação. Conferir a largura do painel de confirmação e o alinhamento dos cabeçalhos de diálogos no celular.
 
 ## Movimento
 

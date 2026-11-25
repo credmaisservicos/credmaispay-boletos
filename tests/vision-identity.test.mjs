@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as jsxRuntime from "react/jsx-runtime";
+import ts from "typescript";
 import { loadTs } from "./_ts-module.mjs";
 
 const capture = loadTs("src/lib/identity/capture.ts");
@@ -12,31 +16,133 @@ const verdict = (overall, extra = {}) => ({
   value: { overall, match: { state: overall === "verified" ? "compatible" : "inconclusive", cosine: 0.5 }, quality: { state: "ok", usable_frames: 3, document: { state: "ok", reasons: [] }, frames: [] }, antispoof: { state: "no_signal", scores: [0.9], note: "x" }, engine: "yunet/sface/minifasnet", ms: 5, ...extra },
 });
 
-function setup({ claim, compare = verdict("verified"), auditError = null, finishError = null, download = new Uint8Array([1, 2, 3]) } = {}) {
+function setup({ claim, claimError = null, info = { state: "open" }, originLimit = "ok", compare = verdict("verified"), auditError = null, finishError = null, finishThrows = false, releaseError = null, leaseError = null, leaseGranted = true, download = new Uint8Array([1, 2, 3]) } = {}) {
   const calls = [];
+  const warnings = [];
   const admin = {
-    rpc: async (name, args) => { calls.push({ rpc: name, args }); return name === "claim_identity_capture" ? { data: claim ?? { id: "chk", application_id: "app", store_id: "st", document_id: "doc", document_path: "st/app/rg.jpg" }, error: null } : { data: null, error: name === "finish_identity_capture" ? finishError : null }; },
+    rpc: async (name, args) => {
+      calls.push({ rpc: name, args });
+      if (name === "identity_capture_info") return { data: typeof info === "function" ? info() : info, error: null };
+      if (name === "claim_identity_capture") return { data: claim ?? { id: "chk", attempts: 1, application_id: "app", store_id: "st", document_id: "doc", document_path: "st/app/rg.jpg" }, error: claimError };
+      if (name === "renew_identity_capture_lease") return { data: leaseGranted, error: leaseError };
+      if (name === "finish_identity_capture") {
+        if (finishThrows) throw Object.assign(new Error("database unavailable"), { code: "08006" });
+        return { data: null, error: finishError };
+      }
+      if (name === "release_identity_capture") return { data: null, error: releaseError };
+      return { data: null, error: null };
+    },
     from: (table) => ({ insert: async (row) => { calls.push({ insert: table, row }); return { error: auditError }; } }),
     storage: { from: () => ({ download: async (path) => { calls.push({ download: path }); return { data: download && { arrayBuffer: async () => download.buffer }, error: null }; } }) },
   };
   const route = loadTs("src/app/api/identidade/[token]/route.ts", {
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
-    "@/lib/http/bounded-body": { readBoundedFormData: (request) => request.formData(), BodyTooLargeError: class extends Error {} },
-    "@/lib/logger": { logger: { warn() {} } },
+    "@/lib/http/bounded-body": { readBoundedFormData: async request => { calls.push({ bodyRead: true }); return request.formData(); }, BodyTooLargeError: class extends Error {} },
+    "@/lib/logger": { logger: { warn: (...args) => warnings.push(args) } },
     "@/lib/identity/capture": capture,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
-    "@/lib/vision/client": { visionCompare: async (doc, frames) => { calls.push({ compare: frames.length, docBytes: doc.length }); return typeof compare === "function" ? compare() : compare; } },
+    "@/lib/customer/request-origin": { checkCustomerRequestOrigin: async (_admin, _request, scope) => { calls.push({ origin: scope }); return originLimit; } },
+    "@/lib/vision/client": { VISION_COMPARE_TIMEOUT_MS: 130_000, visionCompare: async (doc, frames) => { calls.push({ compare: frames.length, docBytes: doc.length }); return typeof compare === "function" ? compare() : compare; } },
   });
   const post = (fields, urlToken = token) => {
     const form = new FormData();
     for (const [key, value] of fields) form.append(key, value);
     return route.POST(new Request("https://app.test/api/identidade/x", { method: "POST", body: form }), { params: Promise.resolve({ token: urlToken }) });
   };
-  return { calls, post };
+  return { calls, warnings, post };
 }
 const frame = (bytes = JPEG) => ["frame", new File([bytes], "f.jpg", { type: "image/jpeg" })];
 const good = [["consent", "yes"], frame(), frame(), frame()];
-const names = (calls) => calls.map((c) => c.rpc ?? (c.insert && `insert:${c.insert}`) ?? (c.download && "download") ?? (c.compare && "compare"));
+const names = (calls) => calls.map((c) => c.rpc ?? (c.insert && `insert:${c.insert}`) ?? (c.download && "download") ?? (c.compare && "compare") ?? (c.origin && `origin:${c.origin}`) ?? (c.bodyRead && "body"));
+
+async function renderCapturePage(info) {
+  const source = readFileSync(new URL("../src/app/identidade/[token]/page.tsx", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+  const module = { exports: {} };
+  const overrides = {
+    "react/jsx-runtime": jsxRuntime,
+    "next/server": { connection: async () => {} },
+    "@/lib/identity/capture": capture,
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async () => ({ data: info }) }) },
+    "@/components/auto-refresh": { AutoRefresh: ({ forSeconds }) => jsxRuntime.jsx("span", { "data-refresh-seconds": forSeconds }) },
+    "@/components/retry-button": { RetryButton: ({ label }) => jsxRuntime.jsx("button", { type: "button", children: label }) },
+    "@/components/ui": { ErrorNote: ({ children }) => jsxRuntime.jsx("p", { role: "alert", children }) },
+    "./capture-form": { CaptureForm: () => jsxRuntime.jsx("input", { type: "checkbox", "aria-label": "Autorizar captura" }) },
+  };
+  new Function("require", "module", "exports", outputText)(name => overrides[name], module, module.exports);
+  return renderToStaticMarkup(await module.exports.default({ params: Promise.resolve({ token }) }));
+}
+
+test("página ocupada oferece atualizar o mesmo link e só mostra a captura quando ele reabre", async () => {
+  const info = { state: "processing", store_name: "Loja sintética" };
+  const pending = await renderCapturePage(info);
+  assert.match(pending, /data-refresh-seconds="30"/);
+  assert.match(pending, />Atualizar situação<\/button>/);
+  assert.doesNotMatch(pending, /Autorizar captura|Peça outro|Loja sintética/);
+
+  info.state = "open";
+  assert.match(await renderCapturePage(info), /Autorizar captura/);
+
+  info.state = "closed";
+  const closed = await renderCapturePage(info);
+  assert.match(closed, /Peça outro/);
+  assert.doesNotMatch(closed, /Autorizar captura|Atualizar situação/);
+});
+
+test("identity capture checks its origin budget before reading a multipart body", async () => {
+  const s = setup({ originLimit: "too_many" });
+  const response = await s.post(good);
+  assert.equal(response.status, 429);
+  assert.deepEqual(names(s.calls), ["origin:identity_capture"]);
+});
+
+test("closed or forged capture token is rejected before reading the multipart body", async () => {
+  const s = setup({ info: null });
+  const response = await s.post(good);
+  assert.equal(response.status, 410);
+  assert.deepEqual(names(s.calls), ["origin:identity_capture", "identity_capture_info"]);
+});
+
+test("envio em andamento bloqueia o corpo e permite tentar de novo após a reabertura", async () => {
+  const info = { state: "processing" };
+  const s = setup({ info });
+  const pending = await s.post(good);
+  assert.equal(pending.status, 409);
+  assert.deepEqual(await pending.json(), { error: "busy" });
+  assert.equal(pending.headers.get("cache-control"), "no-store");
+  assert.deepEqual(names(s.calls), ["origin:identity_capture", "identity_capture_info"]);
+
+  info.state = "open";
+  const retried = await s.post(good);
+  assert.equal(retried.status, 200);
+  assert.deepEqual(await retried.json(), { ok: true });
+});
+
+test("o POST fica ocupado se outra tentativa assumir o link entre a consulta e a reserva", async () => {
+  for (const state of ["processing", "open"]) {
+    const states = [{ state: "open" }, { state }];
+    const s = setup({ info: () => states.shift(), claim: { error: "closed" } });
+    const response = await s.post(good);
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "busy" });
+    assert.deepEqual(names(s.calls), ["origin:identity_capture", "identity_capture_info", "body", "claim_identity_capture", "identity_capture_info"]);
+  }
+});
+
+test("open capture token is checked before bounded multipart parsing and atomic claim", async () => {
+  const s = setup();
+  await s.post(good);
+  const flow = names(s.calls);
+  assert.ok(flow.indexOf("identity_capture_info") >= 0 && flow.indexOf("identity_capture_info") < flow.indexOf("body"));
+  assert.ok(flow.indexOf("body") < flow.indexOf("claim_identity_capture"));
+});
+
+test("identity-link issuing RPC applies the application visibility helper", () => {
+  const migration = readFileSync(new URL("../supabase/migrations/202611210218_identity_capture_security_hardening.sql", import.meta.url), "utf8");
+  assert.match(migration, /private\.can_see_application\(p_application_id\)/i);
+  assert.match(migration, /identity_capture/);
+  assert.match(migration, /v_limit[\s\S]*identity_capture[\s\S]*10/);
+});
 
 test("failed finalization releases the capture for retry", async () => {
   const s = setup({ finishError: { code: "XX000" } });
@@ -45,23 +151,64 @@ test("failed finalization releases the capture for retry", async () => {
   assert.deepEqual(names(s.calls).slice(-2), ["finish_identity_capture", "release_identity_capture"]);
 });
 
+test("claim RPC failure is reported as unavailable, not as an expired link", async () => {
+  const s = setup({ claimError: { code: "PGRST202" } });
+  const response = await s.post(good);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "unavailable");
+  assert.ok(!names(s.calls).includes("compare"));
+});
+
+test("lease renewal failure releases the current claim for retry", async () => {
+  const s = setup({ leaseError: { code: "08006" } });
+  assert.equal((await s.post(good)).status, 503);
+  assert.deepEqual(names(s.calls).slice(-2), ["renew_identity_capture_lease", "release_identity_capture"]);
+  assert.ok(!names(s.calls).includes("compare"));
+});
+
+test("network failure during finalization releases the current capture", async () => {
+  const s = setup({ finishThrows: true });
+  assert.equal((await s.post(good)).status, 503);
+  assert.deepEqual(names(s.calls).slice(-2), ["finish_identity_capture", "release_identity_capture"]);
+});
+
+test("failed release is logged without capture or request data", async () => {
+  const s = setup({ finishError: { code: "XX000" }, releaseError: { code: "08006", message: "secret detail" } });
+  assert.equal((await s.post(good)).status, 503);
+  assert.deepEqual(s.warnings.at(-1), [{ code: "08006" }, "identity capture release failed"]);
+  assert.ok(!JSON.stringify(s.warnings).includes("chk"));
+  assert.ok(!JSON.stringify(s.warnings).includes("secret"));
+});
+
+test("recovery lease follows Vision's real timeout plus margin", async () => {
+  const s = setup();
+  await s.post(good);
+  assert.equal(s.calls.find((call) => call.rpc === "claim_identity_capture").args.p_lease_ms, 160_000);
+  assert.equal(s.calls.find((call) => call.rpc === "renew_identity_capture_lease").args.p_attempt, 1);
+  const flow = names(s.calls);
+  assert.equal(flow.indexOf("renew_identity_capture_lease") + 1, flow.indexOf("compare"));
+});
+
 test("token malformado não toca no banco", async () => {
   const s = setup();
   assert.equal((await s.post(good, "curto")).status, 404);
   assert.deepEqual(s.calls, []);
 });
 
-test("token forjado, usado ou vencido: 410, sem baixar documento nem chamar o worker", async () => {
-  const s = setup({ claim: { error: "closed" } });
-  assert.equal((await s.post(good)).status, 410);
-  assert.deepEqual(names(s.calls), ["claim_identity_capture"]);
+test("link fechado entre a consulta e a reserva continua retornando 410 sem acessar o documento", async () => {
+  const states = [{ state: "open" }, { state: "closed" }];
+  const s = setup({ info: () => states.shift(), claim: { error: "closed" } });
+  const response = await s.post(good);
+  assert.equal(response.status, 410);
+  assert.deepEqual(await response.json(), { error: "closed" });
+  assert.deepEqual(names(s.calls), ["origin:identity_capture", "identity_capture_info", "body", "claim_identity_capture", "identity_capture_info"]);
 });
 
 test("sem consentimento a captura não passa (a decisão é do banco) e o worker não é chamado", async () => {
   const s = setup({ claim: { error: "consent_required" } });
   const r = await s.post([["consent", "no"], frame(), frame()]);
   assert.equal(r.status, 400);
-  assert.equal(s.calls[0].args.p_consent, false);
+  assert.equal(s.calls.find(call => call.rpc === "claim_identity_capture").args.p_consent, false);
   assert.ok(!names(s.calls).includes("compare"));
 });
 
@@ -70,7 +217,7 @@ test("caminho feliz: veredito vem do worker, gravado pelo servidor; o cliente n�
   const r = await s.post(good);
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { ok: true });
-  assert.deepEqual(names(s.calls), ["claim_identity_capture", "insert:audit_events", "download", "compare", "finish_identity_capture"]);
+  assert.deepEqual(names(s.calls), ["origin:identity_capture", "identity_capture_info", "body", "claim_identity_capture", "insert:audit_events", "download", "renew_identity_capture_lease", "compare", "finish_identity_capture"]);
   const finish = s.calls.at(-1).args;
   assert.equal(finish.p_status, "verified");
   assert.deepEqual(Object.keys(finish.p_result).sort(), ["antispoof", "engine", "frames", "match", "ms", "quality"]);

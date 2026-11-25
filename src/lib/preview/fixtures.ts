@@ -142,7 +142,7 @@ const notificationJobs: Row[] = [];
     installment_count: count, installment_cents: decision.approved_installment_cents, payment_frequency: frequency,
     addon_rate_bps: decision.approved_addon_rate_bps, total_installments_cents: decision.approved_total_installments_cents,
     commission_rate_bps: 500, commission_cents: Math.round((decision.approved_sale_amount_cents as number) * 500 / 10000),
-    created_at: soldAt,
+    created_at: soldAt, payout_model: "advance",
     entry_status: (decision.approved_entry_cents as number) > 0 ? "paid" : "not_required", entry_charge_id: null,
     entry_pix_copy_paste: null, entry_charge_expires_at: null,
     entry_paid_at: (decision.approved_entry_cents as number) > 0 ? plusMinutes(soldAt, 20) : null,
@@ -450,7 +450,7 @@ const stockMovements: Row[] = [
   delta, reason, note, sale_id: null, created_by: PREVIEW_USER_ID, created_at: at(days as number),
 }));
 
-const ticket = (index: number, values: Row, messages: [boolean, number, string][]) => ({ ticket: <Row>{ id: uid(30, index), store_id: STORE_ID, application_id: null, opened_by_operator: false, created_by: PREVIEW_USER_ID, closed_at: null, ...values }, messages });
+const ticket = (index: number, values: Row, messages: [boolean, number, string][]) => ({ ticket: <Row>{ id: uid(30, index), store_id: STORE_ID, application_id: null, opened_by_operator: false, created_by: PREVIEW_USER_ID, closed_at: null, category: ["documentos", "antecipacao", "antecipacao", "acesso"][index - 1] ?? "outro", priority: "normal", assignee_id: null, ...values }, messages });
 const ticketSeed = [
   ticket(1, { application_id: applications[2].id, subject: "Dúvida sobre o extrato pedido", status: "answered", created_at: at(-1, -4), last_message_at: at(-1, -3) },
     [[false, 0, "A cliente só tem o extrato do app do banco. Serve o PDF exportado?"], [true, 50, "Serve, sim. O PDF do app do banco vale, desde que mostre nome, período e saldo."]]),
@@ -487,7 +487,17 @@ export const PREVIEW_TABLES: Record<string, Row[]> = {
     id: SUSPENDED_STORE_ID, name: "Móveis Bairro Sul", legal_name: null, cnpj: null, phone: null, email: null, postal_code: null,
     address_line: null, address_number: null, address_complement: null, neighborhood: null, city: "Santo André", state: "SP", logo_path: null, active: false,
     slug: "moveis-bairro-sul", created_at: at(-200), payout_method: null, payout_destination: null, payout_pix_key_type: null,
-  }],
+  }, ...[
+    ["matriz", "Rua Exemplo", "10"],
+    ["centro", "Rua das Acácias", "24"],
+    ["norte", "Avenida do Horizonte", "680"],
+    ["shopping", "Avenida das Palmeiras", "35"],
+  ].map(([site, address_line, address_number], index) => ({
+    id: uid(71, index + 1), name: "Ótica Modelo", slug: `otica-modelo-${site}`, segment: "otica",
+    active: true, created_at: at(-15), city: "São Paulo", state: "SP", address_line, address_number,
+    parent_store_id: index === 0 ? null : uid(71, 1),
+    payout_method: "pix", payout_destination: "repasse@example.invalid", payout_pix_key_type: "EMAIL",
+  }))],
   user_memberships: [
     { user_id: PREVIEW_USER_ID, store_id: STORE_ID, role: "store_admin", active: true, created_at: at(-119) },
     { user_id: STAFF_ID, store_id: STORE_ID, role: "store_staff", active: true, created_at: at(-90), staff_profile: "vendedor" },

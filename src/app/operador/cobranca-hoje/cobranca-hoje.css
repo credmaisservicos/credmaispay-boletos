@@ -27,9 +27,9 @@
 .ch-refuse { display: flex; flex-wrap: wrap; gap: 6px; }
 .ch-refuse input { min-height: 44px; min-width: 180px; }
 .ch-list-card .ob-head { align-items: flex-start; flex-wrap: wrap; }
-.ch-bulk { display: grid; gap: 8px; justify-items: end; }
+.ch-bulk { display: grid; gap: 10px; justify-items: start; }
 .ch-bulk fieldset { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; border: 0; font-size: 12px; }
-.ch-bulk label { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.ch-bulk label { display: flex; align-items: center; gap: 6px; min-height: 44px; }
 .ch-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .ch-filters .ob-search { flex: 1 1 260px; background: var(--surface-soft); }
 .ch-store { display: grid; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }

@@ -1,5 +1,6 @@
 // Full regression in production with QA data only (stores loja-teste-qa-*, users qa-*@example.com).
 import { randomUUID, randomBytes } from "node:crypto";
+import { manualWriteoff } from "./_manual-writeoff.mjs";
 import { freshCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
@@ -59,8 +60,7 @@ try {
   await rpc(A, "review_application", { p_application_id: app.id, p_action: "approved", p_reason: null, p_approved_sale_amount_cents: 90000, p_approved_entry_cents: 0, p_approved_installment_count: 3, p_approved_addon_rate_bps: 300, p_valid_until: day(7) });
   const saleId = (await rpc(S, "complete_sale", { p_application_id: app.id, p_first_due_on: day(20) })).data;
   const inst = (await service("GET", `/rest/v1/installments?sale_id=eq.${saleId}&select=id&order=installment_number`)).data;
-  await rpc(A, "register_installment_boleto", { p_installment_id: inst[0].id, p_boleto_url: "https://example.com/qa.pdf", p_digitable_line: null });
-  await rpc(A, "mark_installment_paid", { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
+  await manualWriteoff(service, rpc, A, "installment", inst[0].id, { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
   await service("PATCH", `/rest/v1/installments?id=eq.${inst[1].id}`, { due_on: day(-40) }, { Prefer: "return=minimal" });
   const storeFile = await page(STORE_HOST, `/loja/clientes/${customer.id}`, S);
   // The store file has tabs (?aba=): summary, purchases and history.

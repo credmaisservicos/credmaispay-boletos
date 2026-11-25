@@ -1,17 +1,35 @@
 -- Consolidated units summary and team access per unit (migration 189). Standalone fixtures; the runner rolls back.
 -- Units: A (first unit of the owner), B (extra unit of the owner), C (someone else's). 1206 sales in A feed the aggregates.
+create function pg_temp.qa_fresh_uo_cpf() returns text language plpgsql volatile as $$
+declare base text; digits text; total integer; check_digit integer;
+begin
+  loop
+    base := lpad(floor(random() * 1000000000)::bigint::text, 9, '0');
+    total := 0;
+    for i in 1..9 loop total := total + substr(base, i, 1)::integer * (11 - i); end loop;
+    check_digit := case when total % 11 < 2 then 0 else 11 - total % 11 end;
+    digits := base || check_digit::text;
+    total := 0;
+    for i in 1..10 loop total := total + substr(digits, i, 1)::integer * (12 - i); end loop;
+    check_digit := case when total % 11 < 2 then 0 else 11 - total % 11 end;
+    digits := digits || check_digit::text;
+    if digits !~ '^(.)\1{10}$' and not exists(select 1 from public.customers where cpf = digits) then return digits; end if;
+  end loop;
+end$$;
+
 do $$declare k text; begin
-  for k in select unnest(array['owner','mixed','staffa','staffb','onlyb','other','sa','sb','sc','ca','cb','cc']) loop
+  for k in select unnest(array['owner','ownerb','mixed','staffa','staffb','onlyb','other','sa','sb','sc','ca','cb','cc']) loop
     perform set_config('qa.uo.' || k, gen_random_uuid()::text, true);
   end loop;
 end$$;
-insert into auth.users(id,email) select current_setting('qa.uo.'||k)::uuid, current_setting('qa.uo.'||k)||'@example.invalid' from unnest(array['owner','mixed','staffa','staffb','onlyb','other']) k;
+insert into auth.users(id,email) select current_setting('qa.uo.'||k)::uuid, current_setting('qa.uo.'||k)||'@example.invalid' from unnest(array['owner','ownerb','mixed','staffa','staffb','onlyb','other']) k;
 insert into public.stores(id,name,slug,billing_start_on) values
  (current_setting('qa.uo.sa')::uuid,'Unidade A UO','uo-a-'||current_setting('qa.uo.sa'),current_date+30),
  (current_setting('qa.uo.sb')::uuid,'Unidade B UO','uo-b-'||current_setting('qa.uo.sb'),current_date+30),
  (current_setting('qa.uo.sc')::uuid,'Unidade C UO','uo-c-'||current_setting('qa.uo.sc'),current_date+30);
 insert into public.user_memberships(user_id,store_id,role,staff_profile) values
  (current_setting('qa.uo.owner')::uuid,current_setting('qa.uo.sa')::uuid,'store_admin',null),
+ (current_setting('qa.uo.ownerb')::uuid,current_setting('qa.uo.sb')::uuid,'store_admin',null),
  (current_setting('qa.uo.mixed')::uuid,current_setting('qa.uo.sa')::uuid,'store_staff','vendedor'),
  (current_setting('qa.uo.staffa')::uuid,current_setting('qa.uo.sa')::uuid,'store_staff','vendedor'),
  (current_setting('qa.uo.staffb')::uuid,current_setting('qa.uo.sb')::uuid,'store_staff','gerente'),
@@ -20,12 +38,13 @@ insert into public.user_memberships(user_id,store_id,role,staff_profile) values
 -- Owner: admin of A (first) and B (link). Mixed: staff in A, administrator in B. Staffb: first unit B (gerente) plus a link to A as caixa.
 insert into public.store_branch_access(user_id,store_id,role,staff_profile) values
  (current_setting('qa.uo.owner')::uuid,current_setting('qa.uo.sb')::uuid,'store_admin',null),
+ (current_setting('qa.uo.ownerb')::uuid,current_setting('qa.uo.sa')::uuid,'store_admin',null),
  (current_setting('qa.uo.mixed')::uuid,current_setting('qa.uo.sb')::uuid,'store_admin',null),
  (current_setting('qa.uo.staffb')::uuid,current_setting('qa.uo.sa')::uuid,'store_staff','caixa');
 insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by) values
  (current_setting('qa.uo.ca')::uuid,current_setting('qa.uo.sa')::uuid,'Cliente A UO','19100000146','','',current_setting('qa.uo.owner')::uuid),
  (current_setting('qa.uo.cb')::uuid,current_setting('qa.uo.sb')::uuid,'Cliente B UO','52998224725','','',current_setting('qa.uo.owner')::uuid),
- (current_setting('qa.uo.cc')::uuid,current_setting('qa.uo.sc')::uuid,'Cliente C UO','11144477735','','',current_setting('qa.uo.other')::uuid);
+ (current_setting('qa.uo.cc')::uuid,current_setting('qa.uo.sc')::uuid,'Cliente C UO',pg_temp.qa_fresh_uo_cpf(),'','',current_setting('qa.uo.other')::uuid);
 
 -- 1206 sales in A (R$ 100,00 each; 6 cancelled; 4 outside the period); 2 in B; 1 in C. Several payouts in each state.
 create temp table qa_uo_keys(n integer primary key, app_id uuid default gen_random_uuid(), sale_id uuid default gen_random_uuid());
@@ -144,10 +163,27 @@ reset role;
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.owner'),'role','authenticated','aal','aal2')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
 set local role authenticated;
+do $$begin
+  begin perform public.set_store_staff_active(current_setting('qa.uo.onlyb')::uuid,false); raise exception 'linked administrator deactivated a unit member'; exception when insufficient_privilege then null; end;
+  begin perform public.set_store_staff_profile(current_setting('qa.uo.onlyb')::uuid,'caixa'); raise exception 'linked administrator changed a unit profile'; exception when insufficient_privilege then null; end;
+  begin perform public.set_store_staff_permissions(current_setting('qa.uo.onlyb')::uuid,'{}'::jsonb); raise exception 'linked administrator changed unit permissions'; exception when insufficient_privilege then null; end;
+  begin perform public.set_staff_visibility(true); raise exception 'linked administrator changed team visibility'; exception when insufficient_privilege then null; end;
+  begin perform public.end_user_sessions(current_setting('qa.uo.onlyb')::uuid); raise exception 'linked administrator ended unit sessions'; exception when insufficient_privilege then null; end;
+  begin perform public.grant_unit_staff_access(current_setting('qa.uo.staffa')::uuid,current_setting('qa.uo.sb')::uuid,'caixa'); raise exception 'linked administrator granted unit access'; exception when insufficient_privilege then null; end;
+end$$;
+reset role;
+do $$begin
+  if not (select active from public.user_memberships where user_id=current_setting('qa.uo.onlyb')::uuid) then raise exception 'linked admin changed the account-wide active state'; end if;
+  if (select staff_profile from public.user_memberships where user_id=current_setting('qa.uo.onlyb')::uuid) <> 'vendedor' then raise exception 'linked admin changed the direct unit profile'; end if;
+end$$;
+
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.ownerb'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
+set local role authenticated;
 do $$declare ids uuid[]; r text; begin
   select array_agg(user_id) into ids from public.unit_team_candidates(current_setting('qa.uo.sb')::uuid);
   if not (current_setting('qa.uo.staffa')::uuid = any(ids)) then raise exception 'staff of A not offered for B: %', ids; end if;
-  if current_setting('qa.uo.other')::uuid = any(ids) or current_setting('qa.uo.mixed')::uuid = any(ids) or current_setting('qa.uo.owner')::uuid = any(ids) then raise exception 'candidates include a stranger, an administrator or oneself: %', ids; end if;
+  if current_setting('qa.uo.other')::uuid = any(ids) or current_setting('qa.uo.mixed')::uuid = any(ids) or current_setting('qa.uo.owner')::uuid = any(ids) or current_setting('qa.uo.ownerb')::uuid = any(ids) then raise exception 'candidates include a stranger, an administrator or oneself: %', ids; end if;
   if current_setting('qa.uo.staffb')::uuid = any(ids) then raise exception 'person who already has B listed as candidate'; end if;
   r := public.grant_unit_staff_access(current_setting('qa.uo.staffa')::uuid, current_setting('qa.uo.sb')::uuid, 'vendedor');
   if r <> 'ok' then raise exception 'grant returned %', r; end if;
@@ -157,7 +193,7 @@ do $$declare ids uuid[]; r text; begin
   if public.grant_unit_staff_access(current_setting('qa.uo.mixed')::uuid, current_setting('qa.uo.sb')::uuid, 'vendedor') <> 'not_eligible' then raise exception 'granted over an administrator'; end if;
   if public.grant_unit_staff_access(current_setting('qa.uo.other')::uuid, current_setting('qa.uo.sb')::uuid, 'vendedor') <> 'not_eligible' then raise exception 'granted to a stranger'; end if;
   if public.grant_unit_staff_access(gen_random_uuid(), current_setting('qa.uo.sb')::uuid, 'vendedor') <> 'not_eligible' then raise exception 'granted to an unknown id'; end if;
-  begin perform public.grant_unit_staff_access(current_setting('qa.uo.owner')::uuid, current_setting('qa.uo.sb')::uuid, 'vendedor'); raise exception 'self grant accepted'; exception when invalid_parameter_value then null; end;
+  begin perform public.grant_unit_staff_access(current_setting('qa.uo.ownerb')::uuid, current_setting('qa.uo.sb')::uuid, 'vendedor'); raise exception 'self grant accepted'; exception when invalid_parameter_value then null; end;
   begin perform public.grant_unit_staff_access(current_setting('qa.uo.staffa')::uuid, current_setting('qa.uo.sb')::uuid, 'admin'); raise exception 'bad profile accepted'; exception when invalid_parameter_value then null; end;
   begin perform public.grant_unit_staff_access(current_setting('qa.uo.staffa')::uuid, current_setting('qa.uo.sb')::uuid, 'store_admin'); raise exception 'admin profile accepted'; exception when invalid_parameter_value then null; end;
   -- The request is on B: A and C cannot be managed from it.
@@ -201,7 +237,7 @@ end$$;
 reset role;
 
 -- 4. Profile per unit, then revoke B: A stays, the account stays active.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.owner'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.ownerb'),'role','authenticated','aal','aal2')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
 set local role authenticated;
 do $$declare r text; begin
@@ -219,7 +255,7 @@ do $$declare r text; begin
   if r <> 'ok' then raise exception 'revoke returned %', r; end if;
   if public.revoke_unit_staff_access(current_setting('qa.uo.staffa')::uuid, current_setting('qa.uo.sb')::uuid) <> 'already' then raise exception 'repeated revoke not idempotent'; end if;
   if public.revoke_unit_staff_access(current_setting('qa.uo.mixed')::uuid, current_setting('qa.uo.sb')::uuid) <> 'not_staff' then raise exception 'revoked an administrator'; end if;
-  begin perform public.revoke_unit_staff_access(current_setting('qa.uo.owner')::uuid, current_setting('qa.uo.sb')::uuid); raise exception 'revoked own access'; exception when invalid_parameter_value then null; end;
+  begin perform public.revoke_unit_staff_access(current_setting('qa.uo.ownerb')::uuid, current_setting('qa.uo.sb')::uuid); raise exception 'revoked own access'; exception when invalid_parameter_value then null; end;
   if public.revoke_unit_staff_access(current_setting('qa.uo.onlyb')::uuid, current_setting('qa.uo.sb')::uuid) <> 'only_unit' then raise exception 'removed the only unit of a person'; end if;
 end$$;
 reset role;
@@ -244,7 +280,7 @@ end$$;
 reset role;
 
 -- 5. First unit of the person is B (staffb: B gerente + link to A as caixa): revoking B moves the account to A atomically.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.owner'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.ownerb'),'role','authenticated','aal','aal2')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
 set local role authenticated;
 do $$begin
@@ -268,10 +304,10 @@ reset role;
 
 -- 6. Every change was audited with the actor.
 do $$begin
-  if (select count(*) from public.audit_events where event_type = 'store.unit_staff_granted' and actor_id = current_setting('qa.uo.owner')::uuid) <> 1
-    or (select count(*) from public.audit_events where event_type = 'store.unit_staff_revoked' and actor_id = current_setting('qa.uo.owner')::uuid) <> 2
-    or (select count(*) from public.audit_events where event_type = 'store.unit_staff_profile' and actor_id = current_setting('qa.uo.owner')::uuid) <> 1 then
+  if (select count(*) from public.audit_events where event_type = 'store.unit_staff_granted' and actor_id = current_setting('qa.uo.ownerb')::uuid) <> 1
+    or (select count(*) from public.audit_events where event_type = 'store.unit_staff_revoked' and actor_id = current_setting('qa.uo.ownerb')::uuid) <> 2
+    or (select count(*) from public.audit_events where event_type = 'store.unit_staff_profile' and actor_id = current_setting('qa.uo.ownerb')::uuid) <> 1 then
     raise exception 'unit staff changes not audited exactly once each';
   end if;
-  if not exists (select 1 from public.audit_events where event_type = 'store.unit_access_insert' and actor_id = current_setting('qa.uo.owner')::uuid) then raise exception 'trigger audit missing'; end if;
+  if not exists (select 1 from public.audit_events where event_type = 'store.unit_access_insert' and actor_id = current_setting('qa.uo.ownerb')::uuid) then raise exception 'trigger audit missing'; end if;
 end$$;

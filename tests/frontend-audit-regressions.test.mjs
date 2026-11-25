@@ -298,6 +298,7 @@ test("customer request route returns the target as JSON for the background post"
   const route = (rpc) => loadModule(src("app/api/cliente/pedido/route.ts"), {
     "@/lib/customer/session": { customerToken: async () => "token", customerRpc: rpc },
     "@/lib/customer/attachment": { attachCustomerFile: async () => "1" },
+    "@/lib/bank/payment-proof": { prepareCustomerPaymentProof: async () => "00000000-0000-4000-8000-000000000009" },
     "@/lib/http/bounded-body": { BodyTooLargeError, readBoundedFormData: async (request) => request.formData() },
   });
   const post = (handler, headers = {}) => { const body = new FormData(); body.set("kind", "duvida"); body.set("message", "Preciso de ajuda"); return handler.POST(new Request("https://example.invalid/api/cliente/pedido", { method: "POST", body, headers })); };
@@ -408,12 +409,14 @@ function fieldActions() {
   const client = { rpc: async (name, args) => { calls.push([name, args]); return { data: { id: uuid(5), store_name: "Loja" }, error: null }; } };
   const actions = loadModule(src("app/actions/field.ts"), {
     "next/cache": { revalidatePath() {} }, "next/navigation": { redirect: (path) => { throw new Error(path); } },
-    "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "field_agent" } }) },
+    "next/headers": { cookies: async () => ({ set() {} }) },
+    "@/lib/security/field-receipt.mjs": { fieldReceiptCookie: () => ({ name: "qa", value: "receipt" }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ client, user: { id: "agent-qa" }, membership: { active: true, role: "field_agent" } }) },
     "@/lib/auth/invite": {}, "@/lib/messages/welcome": { sendCustomerMessage: async () => ({}) }, "@/lib/operator/permissions": {}, "@/lib/supabase/admin": {},
   });
   return { actions, calls };
 }
-const fieldForm = (extra) => { const data = new FormData(); for (const [key, value] of Object.entries({ store: "loja-teste", full_name: "Joana Silva QA", cpf: "529.982.247-25", phone: "(11) 91234-5678", consent: "yes", ...extra })) data.set(key, value); return data; };
+const fieldForm = (extra) => { const data = new FormData(); for (const [key, value] of Object.entries({ store: "loja-teste", full_name: "Joana Silva QA", cpf: "529.982.247-25", phone: "(11) 91234-5678", consent: "yes", submission_token: "A".repeat(43), ...extra })) data.set(key, value); return data; };
 test("street form: invalid money comes back as an error with the typed values", async () => {
   for (const [field, value] of [["monthly_income", "abc"], ["monthly_income", "-5"], ["amount", "1.200,000"]]) {
     const { actions, calls } = fieldActions();
@@ -425,7 +428,7 @@ test("street form: invalid money comes back as an error with the typed values", 
 });
 test("street form: valid and empty money still go through", async () => {
   const { actions, calls } = fieldActions();
-  assert.match(await target(actions.submitFieldForm({}, fieldForm({ monthly_income: "", amount: "1.200,00" }))), /\/rua\/nova\?ok=Joana/);
+  assert.match(await target(actions.submitFieldForm({}, fieldForm({ monthly_income: "", amount: "1.200,00" }))), /\/rua\/nova\?referencia=/);
   assert.equal(calls[0][1].p_data.amount_cents, "120000");
   assert.equal(calls[0][1].p_data.monthly_income_cents, "");
 });

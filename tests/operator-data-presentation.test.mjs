@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import * as storeDirectory from "../src/lib/operator/store-directory.mjs";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -14,6 +15,7 @@ function load(path, overrides = {}) {
     if (name === "react/jsx-runtime") return require(name);
     if (name.endsWith(".css")) return {};
     if (name === "@/lib/store/health") return load("../src/lib/store/health.ts");
+    if (name === "@/lib/operator/store-directory.mjs") return storeDirectory;
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "@/lib/operator/page-slice") return load("../src/lib/operator/page-slice.ts");
     if (name === "@/lib/operator/finance-view") return load("../src/lib/operator/finance-view.ts");
@@ -82,7 +84,11 @@ test("payout summary and monthly failures never render zero metrics or an empty 
     "@/lib/bank/asaas-api": { getBankConfig: () => null },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => null },
   });
-  assert.ok(nodes(tree, node => node.type === "Metric").every(node => node.props.value === "—"));
+  const summary = nodes(tree, node => node.type === "FinanceSummary")[0];
+  assert.equal(summary.props.metrics.length, 4);
+  assert.equal(summary.props.metrics.find(metric => metric.label === "A aprovar").value, "0", "the successful approval query still shows zero");
+  const failingStages = summary.props.metrics.filter(metric => metric.label !== "A aprovar");
+  assert.ok(failingStages.every(metric => metric.value === "Indisponível" && metric.detail === undefined));
   assert.equal(nodes(tree, node => node.type === "MonthBars").length, 0);
   assert.match(text(tree), /receber|carregar.*mês/i);
   const filters = nodes(tree, node => node.type === "FilterChips")[0].props.items;
@@ -92,7 +98,9 @@ test("reconciliation failure distinguishes unknown totals from no pending money"
   const tree = await page("../src/app/operador/conciliacao/page.tsx", client({ rpc: { operator_reconciliation_summary: failure, operator_reconciliation_page: failure } }), {
     "@/lib/operator/reconciliation": { RECONCILIATION_KINDS: { unknown_charge: { label: "Unknown" } }, RECONCILIATION_KIND_KEYS: ["unknown_charge"], isReconciliationKind: () => false },
   });
-  assert.ok(nodes(tree, node => node.type === "Metric").every(node => node.props.value === "—"));
+  const summary = nodes(tree, node => node.type === "FinanceSummary")[0];
+  assert.deepEqual(summary.props.metrics.map(metric => metric.label), ["Ocorrências para conferir", "Valor identificado", "Neste recorte"]);
+  assert.ok(summary.props.metrics.every(metric => metric.value === "Indisponível"));
   assert.doesNotMatch(text(tree), /Nada a conferir|nada em aberto/);
   assert.ok(nodes(tree, node => node.type === "FilterChips")[0].props.items.every(item => item.count === undefined));
 });
@@ -126,7 +134,7 @@ test("financial report passes negative revenue to its chart unchanged", async ()
   const tree = await page("../src/app/operador/relatorios/page.tsx", client({ rpc: { financial_report: { data: [{ month: "2026-11-01", credmais_revenue_cents: -150 }], error: null } } }), {
     "@/lib/queries/reports": { REPORT_PERIODS: [{ key: "12", label: "12 meses" }], reportPeriod: () => ({ period: { key: "12", label: "12 meses", months: 12 }, from: "2025-12-01", to: "2026-11-10" }), numericRows: rows => rows ?? [] },
   });
-  const chart = nodes(tree, node => node.type === "LineChart" && node.props.title === "Resultado de caixa")[0];
+  const chart = nodes(tree, node => node.type === "LineChart" && node.props.title === "Resultado bruto")[0];
   assert.equal(chart.props.points[0].value, -150);
 });
 test("financial report compares with the previous window of the same length and survives its failure", async () => {
@@ -136,8 +144,8 @@ test("financial report compares with the previous window of the same length and 
     "@/lib/operator/context": { requireOperator: async () => ({ client: db({ data: [{ month: "2024-12-01", credmais_revenue_cents: 40 }], error: null }) }) }, "@/lib/ui/labels": labels };
   const tree = await load("../src/app/operador/relatorios/page.tsx", overrides).default({ searchParams: Promise.resolve({ comparar: "1" }) });
   assert.ok(calls.some(([, args]) => args?.p_from === "2024-12-01" && args?.p_to === "2025-11-30"), "previous window ends the day before the current one");
-  assert.equal(nodes(tree, node => node.type === "LineChart" && node.props.title === "Resultado de caixa")[0].props.points[0].compare, 40);
+  assert.equal(nodes(tree, node => node.type === "LineChart" && node.props.title === "Resultado bruto")[0].props.points[0].compare, 40);
   overrides["@/lib/operator/context"] = { requireOperator: async () => ({ client: db({ data: null, error: { message: "x" } }) }) };
   const failed = await load("../src/app/operador/relatorios/page.tsx", overrides).default({ searchParams: Promise.resolve({ comparar: "1" }) });
-  assert.equal(nodes(failed, node => node.type === "LineChart" && node.props.title === "Resultado de caixa")[0].props.points[0].compare, undefined);
+  assert.equal(nodes(failed, node => node.type === "LineChart" && node.props.title === "Resultado bruto")[0].props.points[0].compare, undefined);
 });

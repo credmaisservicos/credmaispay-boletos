@@ -19,6 +19,7 @@ import { ReloadButton } from "./reload-button";
 import { CustomerServiceWorker } from "../service-worker";
 import "@/styles/operator-motion.css";
 import "@/styles/cliente-home.css";
+import "./customer-finance.css";
 
 export const metadata: Metadata = {
   title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },

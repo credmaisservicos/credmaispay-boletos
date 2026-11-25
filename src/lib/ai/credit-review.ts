@@ -4,7 +4,7 @@ import OpenAI from "openai";
 import { z } from "zod";
 
 // Model and provider are selected by deployment configuration and never by request data.
-export const AI_REVIEW_MODEL = process.env.AI_REVIEW_MODEL?.trim() || "claude-opus-5-5";
+export const AI_REVIEW_MODEL = process.env.AI_REVIEW_MODEL?.trim() ?? "";
 const isReviewModel = (model: string) => /^(claude|gpt)-[a-z0-9.-]{2,40}$/.test(model);
 const isOpenAi = (model: string) => model.startsWith("gpt-");
 const hasKey = (model: string) => Boolean(isOpenAi(model) ? process.env.OPENAI_API_KEY : process.env.ANTHROPIC_API_KEY);

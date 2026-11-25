@@ -1,11 +1,5 @@
-/* Daily cash: one big figure, then the statement slip. */
-.ob-card.cx-total { gap: 6px; border-top: 4px solid var(--ink); }
-.cx-total h2 { color: var(--muted); font-weight: 600; }
-.cx-big { font-size: clamp(34px, 6vw, 48px); font-weight: 700; letter-spacing: -.04em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.cx-total p { margin: 0; color: var(--muted); font-size: 14px; }
+.cx-page :is(#conferencia, #recebimentos, #vendas-loja, #repasses, #vendedores) { scroll-margin-top: 100px; }
 .cx-page .cash-day-bar .icon-action { min-width: 44px; min-height: 44px; }
-.cx-live { margin-right: 10px; vertical-align: 4px; }
-/* Desk: total and receipt slip on the left, breakdowns as bars on the right. */
 .cx-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; align-items: start; }
 .cx-main, .cx-side { display: grid; gap: 12px; min-width: 0; }
 .cx-slip { margin: 0; }
@@ -20,13 +14,9 @@
 .cx-page .store-result-summary { margin: 0; }
 @media (max-width: 1000px) { .cx-desk { grid-template-columns: minmax(0, 1fr); } }
 @media print { .cx-desk { display: block; } .cx-track { display: none; } }
-/* "Fechar o dia": the slip prints alone, with lines to sign. */
-.cx-close { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; }
-.cx-close button { min-height: 44px; }
-.cx-close small { flex: 1 1 200px; color: var(--muted); font-size: 12px; }
 .cx-sign { display: none; }
 @media print {
-  .cx-page :is(.cx-total, .cx-side, .page-footnote, .cx-picker, .info-banner) { display: none !important; }
+  .cx-page :is(.cx-side, .page-footnote, .cx-picker, .info-banner) { display: none !important; }
   .cx-slip { max-width: none; border-color: #000; }
   .cx-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 40px; }
   .cx-sign span { padding-top: 6px; border-top: 1px solid #000; font-size: 12px; }

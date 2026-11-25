@@ -18,6 +18,8 @@ MAX_FRAMES = 4
 GATE = threading.BoundedSemaphore(int(os.environ.get("VISION_CONCURRENCY", 1)))
 GATE_WAIT = float(os.environ.get("VISION_GATE_WAIT", 2))
 _faces = None
+_READY = False
+_READY_LOCK = threading.Lock()
 
 
 def faces():
@@ -28,12 +30,29 @@ def faces():
     return _faces
 
 
+def initialize_engines():
+    """Load both inference engines so readiness reflects usable OCR and identity models."""
+    import engines
+    engines._engine()
+    faces()
+
+
+def ensure_ready():
+    global _READY
+    if _READY:
+        return
+    with _READY_LOCK:
+        if not _READY:
+            initialize_engines()
+            _READY = True
+
+
 def b64(value, label: str) -> bytes:
     try:
         data = base64.b64decode(value, validate=True)
     except Exception as error:  # noqa: BLE001
         raise limits.Rejected(400, f"{label}_invalido") from error
-    if not 1 <= len(data) <= limits.MAX_BYTES:
+    if not 1 <= len(data) <= limits.MAX_IDENTITY_BYTES:
         raise limits.Rejected(413, f"{label}_tamanho")
     return data
 
@@ -77,9 +96,20 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path != "/healthz":
+        if self.path == "/healthz":
+            return self.send(200, {"ok": True})
+        if self.path != "/readyz":
             return self.send(404, {"error": "nao_encontrado"})
-        self.send(200, {"ok": True})
+        token = os.environ.get("VISION_TOKEN", "")
+        sent = (self.headers.get("Authorization") or "").removeprefix("Bearer ")
+        if not token or not hmac.compare_digest(sent.encode(), token.encode()):
+            return self.send(401, {"ready": False})
+        try:
+            ensure_ready()
+        except Exception:  # noqa: BLE001 - readiness response/log must not expose model paths or input data
+            log.error("model initialization failed")
+            return self.send(503, {"ready": False})
+        return self.send(200, {"ready": True})
 
     def do_POST(self):
         handler = ROUTES.get(self.path)
@@ -93,14 +123,22 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", ""))
         except ValueError:
             return self.send(411, {"error": "tamanho_obrigatorio"})
-        if length < 1 or length > limits.MAX_BYTES * 3:
+        max_request_bytes = limits.MAX_BYTES if self.path == "/v1/ocr" else limits.MAX_IDENTITY_BYTES * 3
+        if length < 1 or length > max_request_bytes:
             return self.send(413, {"error": "tamanho"})
-        body = self.rfile.read(length)
         if not GATE.acquire(timeout=GATE_WAIT):
             return self.send(429, {"error": "ocupado"})
-        started = time.monotonic()
         try:
-            result = handler(body, started + limits.DEADLINE_SECONDS)
+            try:
+                ensure_ready()
+            except Exception:  # noqa: BLE001 - inference stays unavailable until model startup succeeds
+                log.error("model initialization failed")
+                return self.send(503, {"error": "indisponivel"})
+            body = self.rfile.read(length)
+            started = time.monotonic()
+            deadline = started + limits.DEADLINE_SECONDS
+            result = handler(body, deadline)
+            limits.check_deadline(deadline)
             self.send(200, {**result, "ms": int((time.monotonic() - started) * 1000)})
         except limits.Rejected as rejected:
             self.send(rejected.status, {"error": rejected.code})

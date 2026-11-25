@@ -20,7 +20,7 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
   if (!results) return <section className="capp-card"><p role="alert">Não foi possível carregar as metas. Tente novamente.</p></section>;
   const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   return <div className="ob-page">
-    <div className="ob-hello om-rise"><div><p>{month.split("-").reverse().join("/")}</p><h1>Metas e resultados</h1></div><div className="ob-acts"><a className="ob-btn" href={`/rua/exportar-modulos?modulo=metas&mes=${month}`}>Exportar CSV deste mês</a></div></div>
+    <div className="ob-hello om-rise"><div><p>{month.split("-").reverse().join("/")}</p><h1>Metas e resultados</h1></div><div className="ob-acts"><a className="ob-btn" href={`/rua/exportar-modulos?modulo=metas&mes=${month}`}>Exportar {month.split("-").reverse().join("/")} (CSV)</a></div></div>
     <FieldModuleFeedback error={params.erro} saved={params.salvo} />
     <form className="capp-form capp-period-filter" method="get"><label htmlFor="goals-month">Mês de referência</label><div className="capp-pay-actions"><input type="month" id="goals-month" name="mes" required min="2020-01" max="2099-12" defaultValue={month} /><button className="capp-button is-secondary">Ver mês</button></div></form>
     <details className="capp-details"><summary className="row-subtle-link">Como os números são contados</summary>
@@ -28,13 +28,12 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
     <p className="capp-muted">Propostas contam solicitações reais vinculadas às fichas, sem rascunhos, pela data de criação da proposta. Vendas efetivadas contam vendas vinculadas não canceladas, pela data da venda. São atividades mensais independentes: uma venda pode vir de proposta de outro mês, e uma ficha pode gerar mais de uma venda. O valor vendido é o valor da venda, sem somar juros, dívida ou recebimentos. Propostas não têm meta própria. Retornos vencidos mostram a posição de hoje.</p></details>
     <FieldMonthComparison current={results} previous={previousResults} month={month} previousMonth={previousMonth}/>
     {results.items.length === 0 ? <section className="ob-card"><div className="rua-empty"><strong>Nenhum vendedor ativo disponível</strong>As metas aparecem aqui quando a equipe tiver vendedores ativos.<Link href="/rua" className="ob-btn">Voltar ao início</Link></div></section> : <div className="rua-goals">{results.items.map(goal => <section className="ob-card rua-goal-card" key={goal.seller_id} aria-labelledby={`meta-${goal.seller_id}`}>
-      <header><h2 id={`meta-${goal.seller_id}`}>{goal.name}</h2>{goal.overdue > 0 ? <span className="rua-pill is-bad">{goal.overdue} retorno(s) vencido(s)</span> : <span className="rua-pill">{goal.overdue} retorno(s) vencido(s)</span>}</header>
+      <header><h2 id={`meta-${goal.seller_id}`}>{goal.name}</h2>{goal.overdue > 0 ? <Link href={`/rua/agenda?retorno=overdue&responsavel=${goal.seller_id}#agenda-overdue`} className="rua-pill is-bad">{goal.overdue} retorno(s) vencido(s)</Link> : <span className="rua-pill">{goal.overdue} retorno(s) vencido(s)</span>}</header>
       <Progress label="Visitas" actual={goal.actual_visits} target={goal.visits} />
       <Progress label="Oportunidades" actual={goal.actual_opportunities} target={goal.opportunities} />
       <Progress label="Oportunidades com venda real" actual={goal.actual_conversions} target={goal.conversions} />
       <h3>Atividade real vinculada às fichas</h3>
       <dl className="rua-facts"><div><dt>Propostas criadas</dt><dd>{goal.proposals}</dd></div><div><dt>Vendas efetivadas</dt><dd>{goal.sales}</dd></div><div><dt>Valor vendido</dt><dd>{money.format(goal.sales_cents / 100)}</dd></div></dl>
-      <p className="rua-empty">Propostas não têm meta própria.</p>
       {results.me.kind === "coordinator" && goal.seller_id !== results.me.id && results.members.some(member => member.id === goal.seller_id) && <ModalAction label="Definir metas deste mês" title="Definir metas deste mês" triggerClassName="ob-btn">
         <FieldGoalForm goal={goal} month={month} /></ModalAction>}
     </section>)}</div>}

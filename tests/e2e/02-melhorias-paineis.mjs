@@ -139,7 +139,7 @@ try {
   group("Telas novas");
   for (const [host, path, session, mustHave] of [
     [ADMIN_HOST, "/operador/vendas", A, "Vendas"], [ADMIN_HOST, "/operador/busca?q=Joana", A, app.protocol], [ADMIN_HOST, "/operador/ajuda", AN, "Atalhos e navegação"],
-    [ADMIN_HOST, "/operador/fila?minhas=1", AN, "Só as minhas"], [ADMIN_HOST, "/operador/painel", A, "Análise por operador"], [ADMIN_HOST, "/operador/relatorios", A, "Resultado de caixa por mês"],
+    [ADMIN_HOST, "/operador/fila?minhas=1", AN, "Só as minhas"], [ADMIN_HOST, "/operador/painel", A, "Análise por operador"], [ADMIN_HOST, "/operador/relatorios", A, "Resultado bruto por mês"],
     [ADMIN_HOST, `/operador/lojas/${storeId}`, FI, "Nota QA da loja"], [ADMIN_HOST, "/operador/equipe", A, "Acessos recentes"], [ADMIN_HOST, "/operador/configuracoes", A, "Acessos e sistema"],
     [ADMIN_HOST, "/operador/saude", A, "Histórico de falhas"], [ADMIN_HOST, "/operador/notificacoes?filtro=nao-lidas", A, "Não lidas"], [ADMIN_HOST, "/operador/vencidas", FI, "Exportar CSV"],
     [STORE_HOST, "/loja/simulador", S, "Parcelas possíveis"], [STORE_HOST, "/loja/busca?q=Joana", S, app.protocol], [STORE_HOST, "/loja/historico", S, "Registro de atividades"],

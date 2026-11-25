@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { cancelSaleCharges, releaseSaleCancellation } from "@/lib/bank/sale-cancellation";
+import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
 
 const field = (formData: FormData, key: string) => {
@@ -29,7 +31,8 @@ export async function cancelApplication(formData: FormData) {
   const reason = reasonSchema.safeParse(reasonOf(formData));
   if (!reason.success || field(formData, "confirm") !== "yes") redirect(`${back}?erro=cancelamento`);
   if (role !== "operator") {
-    const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: null });
+    const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: null });
+    if (blockedError || typeof blocked !== "boolean") redirect("/loja/mensalidade?erro=verificacao");
     if (blocked === true) redirect("/loja/mensalidade?bloqueado=1");
   }
   const { error } = await context.client.rpc("cancel_application", { p_application_id: id.data, p_reason: reason.data });
@@ -41,15 +44,25 @@ export async function cancelApplication(formData: FormData) {
 /** Operator cancels a completed sale: open installments, reminders and a pending entry. */
 export async function cancelSale(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!saleId.success || !applicationId.success) redirect("/operador/solicitacoes");
   const back = `/operador/solicitacoes/${applicationId.data}`;
   const reason = reasonSchema.safeParse(reasonOf(formData));
   if (!reason.success || field(formData, "confirm") !== "yes") redirect(`${back}?erro=cancelamento`);
-  const { error } = await context.client.rpc("cancel_sale", { p_sale_id: saleId.data, p_reason: reason.data });
-  if (error) redirect(`${back}?erro=cancelamento`);
+  const { data: blocker, error: blockerError } = await context.client.rpc("sale_cancel_blocker", { p_sale_id: saleId.data });
+  if (blockerError || blocker) redirect(`${back}?erro=nao-cancelavel`);
+  try { await cancelSaleCharges(saleId.data); }
+  catch { redirect(`${back}?erro=cobranca`); }
+  let cancellationError: { code?: string } | null = null;
+  try { ({ error: cancellationError } = await context.client.rpc("cancel_sale", { p_sale_id: saleId.data, p_reason: reason.data })); }
+  catch { cancellationError = { code: "request_failed" }; }
+  if (cancellationError) {
+    try { await releaseSaleCancellation(saleId.data); } catch { /* reservation expires automatically */ }
+    redirect(`${back}?erro=cancelamento`);
+  }
   revalidatePath(back);
   revalidatePath("/operador/vencidas");
   redirect(`${back}?cancelado=1`);

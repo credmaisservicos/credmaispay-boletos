@@ -78,40 +78,53 @@ def _pdf_pages(data: bytes, deadline: float):
     import pypdfium2 as pdfium
     try:
         pdf = pdfium.PdfDocument(data)
-        total = len(pdf)
     except Exception as error:  # noqa: BLE001
         raise limits.Rejected(422, "pdf_invalido") from error
+    try:
+        total = len(pdf)
+    except Exception as error:  # noqa: BLE001
+        pdf.close()
+        raise limits.Rejected(422, "pdf_invalido") from error
     if total < 1:
+        pdf.close()
         raise limits.Rejected(422, "pdf_vazio")
-    for index in range(min(total, limits.MAX_PAGES)):
-        if time.monotonic() > deadline:
-            return
-        page = pdf[index]
-        width, height = page.get_size()
-        scale = min(2.0, limits.MAX_EDGE / max(width, height))
-        image = cv2.cvtColor(np.array(page.render(scale=scale).to_pil().convert("RGB")), cv2.COLOR_RGB2BGR)
-        page.close()
-        yield index + 1, image, total
-    pdf.close()
+    try:
+        for index in range(min(total, limits.MAX_PAGES)):
+            if time.monotonic() > deadline:
+                return
+            page = pdf[index]
+            try:
+                width, height = page.get_size()
+                scale = min(2.0, limits.MAX_EDGE / max(width, height))
+                image = cv2.cvtColor(np.array(page.render(scale=scale).to_pil().convert("RGB")), cv2.COLOR_RGB2BGR)
+            finally:
+                page.close()
+            yield index + 1, image, total
+            del image
+    finally:
+        pdf.close()
 
 
 def ocr(data: bytes, deadline: float) -> dict:
     kind = limits.sniff(data)
     if kind is None:
         raise limits.Rejected(415, "tipo_nao_aceito")
-    out, total = [], 1
+    total = 1
     if kind == "application/pdf":
-        for number, image, total in _pdf_pages(data, deadline):
-            out.append((number, image))
+        source = _pdf_pages(data, deadline)
     else:
-        out = [(1, decode(data, limits.MAX_EDGE))]
+        source = [(1, decode(data, limits.MAX_EDGE), 1)]
     pages = []
-    for number, image in out:
+    for number, image, page_total in source:
+        total = page_total
         if time.monotonic() > deadline:
             break
         result, _ = _engine()(image)
+        limits.check_deadline(deadline)
         text, confidence, unreadable = page_text(result or [])
+        limits.check_deadline(deadline)
         pages.append({"page": number, "text": text, "chars": len(text), "confidence": round(confidence, 4), "unreadable": unreadable, "source": "ocr"})
+        del result, image
     expected = min(total, limits.MAX_PAGES)
     return {"kind": kind, "pages": pages, "total_pages": total, "truncated": total > limits.MAX_PAGES,
             "timed_out": len(pages) < expected, "engine": "rapidocr-onnxruntime-1.4.4/pp-ocrv4"}
@@ -129,10 +142,12 @@ class Faces:
         self.spoof = [(ort.InferenceSession(str(models / name), options, providers=["CPUExecutionProvider"]), scale)
                       for name, scale in (("minifasnet_v2.onnx", 2.7), ("minifasnet_v1se.onnx", 4.0))]
 
-    def analyse(self, image: np.ndarray, *, spoof: bool) -> dict | None:
+    def analyse(self, image: np.ndarray, *, spoof: bool, deadline: float) -> dict | None:
         height, width = image.shape[:2]
         self.detector.setInputSize((width, height))
+        limits.check_deadline(deadline)
         _, found = self.detector.detect(image)
+        limits.check_deadline(deadline)
         if found is None or not len(found):
             return None
         row = max(found, key=lambda r: r[2] * r[3])  # maior rosto
@@ -142,14 +157,17 @@ class Faces:
         crop = cv2.cvtColor(image[y:y + h, x:x + w], cv2.COLOR_BGR2GRAY)
         if crop.size == 0:
             return None
+        limits.check_deadline(deadline)
+        embedding = self.recognizer.feature(self.recognizer.alignCrop(image, row))
+        limits.check_deadline(deadline)
         out = {"count": int(len(found)), "detection": float(row[14]), "width": w, "height": h,
                "sharpness": float(cv2.Laplacian(crop, cv2.CV_64F).var()), "brightness": float(crop.mean()),
-               "embedding": self.recognizer.feature(self.recognizer.alignCrop(image, row))}
+               "embedding": embedding}
         if spoof:
-            out["spoof"] = self._real_probability(image, (x, y, w, h))
+            out["spoof"] = self._real_probability(image, (x, y, w, h), deadline)
         return out
 
-    def _real_probability(self, image: np.ndarray, box: tuple[int, int, int, int]) -> float:
+    def _real_probability(self, image: np.ndarray, box: tuple[int, int, int, int], deadline: float) -> float:
         src_h, src_w = image.shape[:2]
         x, y, w, h = box
         scores = []
@@ -161,7 +179,9 @@ class Faces:
             x2, y2 = min(src_w - 1, int(cx + nw / 2)), min(src_h - 1, int(cy + nh / 2))
             size = session.get_inputs()[0].shape[2:]
             face = cv2.resize(image[y1:y2 + 1, x1:x2 + 1], (int(size[1]), int(size[0]))).astype(np.float32)
+            limits.check_deadline(deadline)
             logits = session.run(None, {session.get_inputs()[0].name: face.transpose(2, 0, 1)[None]})[0]
+            limits.check_deadline(deadline)
             e = np.exp(logits - logits.max(axis=1, keepdims=True))
             scores.append(float((e / e.sum(axis=1, keepdims=True))[0, 1]))  # índice 1 = "real" neste export
         return sum(scores) / len(scores)
@@ -171,16 +191,24 @@ class Faces:
 
 
 def compare(faces: Faces, document: bytes, frames: list[bytes], deadline: float) -> dict:
-    doc_face = faces.analyse(decode(document, DOC_EDGE), spoof=False)
+    limits.check_deadline(deadline)
+    document_image = decode(document, DOC_EDGE)
+    limits.check_deadline(deadline)
+    doc_face = faces.analyse(document_image, spoof=False, deadline=deadline)
+    limits.check_deadline(deadline)
     if doc_face is not None:
         doc_face["count"] = 1  # documento costuma ter foto secundária/holograma; vale o maior rosto
     results = []
     for blob in frames:
-        if time.monotonic() > deadline:
-            raise limits.Rejected(504, "timeout")
-        face = faces.analyse(decode(blob, FACE_EDGE), spoof=True)
+        limits.check_deadline(deadline)
+        frame_image = decode(blob, FACE_EDGE)
+        limits.check_deadline(deadline)
+        face = faces.analyse(frame_image, spoof=True, deadline=deadline)
+        limits.check_deadline(deadline)
         cosine = faces.cosine(doc_face["embedding"], face["embedding"]) if face is not None and doc_face is not None else None
+        limits.check_deadline(deadline)
         results.append({"face": face, "cosine": cosine, "spoof": face["spoof"] if face is not None else None})
     out = decision.decide({"face": doc_face} if doc_face else None, results)
+    limits.check_deadline(deadline)
     out["engine"] = "yunet-2023mar/sface-2021dec/minifasnet-v2+v1se"
     return out

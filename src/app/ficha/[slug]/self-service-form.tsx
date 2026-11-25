@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Camera, CheckCircle2, LoaderCircle } from "lucide-react";
 import { fillAddressFromCep } from "@/lib/ui/cep";
 import { maskCpf } from "@/lib/ui/masks";
@@ -8,6 +8,8 @@ import { maskCpf } from "@/lib/ui/masks";
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.",
   too_many: "Recebemos fichas demais deste CPF hoje. Fale com a loja.",
+  submission_expired: "O link de envio expirou. Envie a ficha novamente para gerar um novo link.",
+  submission_conflict: "Este envio já está ligado a uma ficha com outros dados. Fale com a loja antes de enviar outra.",
   store_not_found: "Esta loja não está disponível.",
   invalid: "Confira estes campos:",
 };
@@ -23,32 +25,50 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "" }:
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [uploadUrl, setUploadUrl] = useState<string | null>(null);
+  const submissionToken = useRef<string | null>(null);
+  const confirmation = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (uploadUrl) confirmation.current?.focus(); }, [uploadUrl]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const data = Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)]));
+    const storageKey = `credmaispay:ficha:${slug}`;
+    let token = submissionToken.current;
+    if (!token) {
+      try { token = sessionStorage.getItem(storageKey); } catch { /* Private browsing may disable session storage. */ }
+      if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+        const bytes = crypto.getRandomValues(new Uint8Array(32));
+        token = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+      submissionToken.current = token;
+      try { sessionStorage.setItem(storageKey, token); } catch { /* The in-memory token still protects retries in this page. */ }
+    }
     setBusy(true); setMessage("");
     let result: { ok?: boolean; upload_url?: string; error?: string; fields?: string[] };
     try {
-      const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, referral, consent: data.consent === "yes" }) });
+      const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, referral, submission_token: token, consent: data.consent === "yes" }) });
       result = await response.json().catch(() => ({}));
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
     }
     setBusy(false);
     if (!result.ok || !result.upload_url) {
+      if (result.error === "submission_expired") {
+        submissionToken.current = null;
+        try { sessionStorage.removeItem(storageKey); } catch { /* Continue without browser storage. */ }
+      }
       const fields = (result.fields ?? []).map((key) => LABELS[key] ?? key).join(", ");
       setMessage(`${ERRORS[result.error ?? ""] ?? "Não foi possível enviar agora. Confira a internet e tente de novo, ou fale com a loja no WhatsApp abaixo."}${fields ? ` (${fields})` : ""}`);
       return;
     }
+    try { sessionStorage.removeItem(storageKey); } catch { /* The successful upload link is already visible. */ }
     setUploadUrl(result.upload_url);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   if (uploadUrl) return <section className="capp-card capp-done">
     <CheckCircle2 size={40} />
-    <h2>Ficha enviada para a {storeName}!</h2>
+    <h2 ref={confirmation} tabIndex={-1}>Ficha enviada para a {storeName}!</h2>
     <p className="capp-muted">Agora as fotos dos documentos: RG ou CNH, comprovante de endereço e comprovante de renda (holerite ou extratos dos últimos 3 meses). Assim a análise fica mais rápida.</p>
     <a className="capp-button" href={uploadUrl}><Camera size={18} /> Enviar fotos dos documentos</a>
     <p className="capp-muted">O link das fotos vale por 3 dias. A loja entra em contato com você.</p>
@@ -56,6 +76,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "" }:
 
   return <form onSubmit={submit} className="capp-card capp-form">
     <h2 className="capp-form-title">Seus dados</h2>
+    <p className="capp-muted">Tenha em mãos seu CPF e número de celular. Prepare também os documentos de identidade, endereço e renda para enviar após a ficha.</p>
     <label htmlFor="f-name">Nome completo</label>
     <input id="f-name" name="full_name" autoComplete="name" required minLength={5} maxLength={180} />
     <label htmlFor="f-cpf">CPF</label>

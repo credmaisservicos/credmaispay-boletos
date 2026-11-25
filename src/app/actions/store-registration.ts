@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorStoreHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { REGISTRATION_KEYS, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 
 const DB_MESSAGES: Record<string, string> = {
@@ -53,5 +54,5 @@ export async function updateStoreRegistration(_previous: RegistrationState, form
     return { message: known?.[1] ?? "Não foi possível salvar o cadastro.", values };
   }
   revalidatePath(`/operador/lojas/${storeId.data}`);
-  redirect(`/operador/lojas/${storeId.data}?cadastro=1`);
+  redirect(operatorStoreHref(storeId.data, { cadastro: "1", voltar: storeDirectoryQuery(formData.get("voltar")) }));
 }

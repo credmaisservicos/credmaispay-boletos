@@ -31,7 +31,7 @@ export async function proxy(request: NextRequest) {
     return new NextResponse("A demonstração é somente leitura.", { status: isSafeMethod(request.method) ? 404 : 403 });
   }
 
-  const panelRedirect = panelHostRedirect(request);
+  const panelRedirect = panelHostRedirect(request, Boolean(config));
   if (panelRedirect) return clearDemoCookies(panelRedirect, clearDemoSessionCookies);
   if (localSandbox) {
     const response = previewAreaRole(request);
@@ -120,12 +120,13 @@ function clearDemoCookies(response: NextResponse, shouldClear: boolean) {
  * stores). Each host has its own session cookie, and an area opened on the wrong host is redirected
  * to its own host. Without both variables (local development) nothing changes.
  */
-function panelHostRedirect(request: NextRequest) {
+function panelHostRedirect(request: NextRequest, configured: boolean) {
   const adminHost = process.env.ADMIN_HOST?.toLowerCase();
   const storeHost = process.env.STORE_HOST?.toLowerCase();
   if (!adminHost || !storeHost) return null;
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().split(":")[0].toLowerCase();
   const { pathname, search } = request.nextUrl;
+  if (pathname === "/" && !configured) return null;
   const to = (targetHost: string, path: string) => NextResponse.redirect(new URL(`https://${targetHost}${path}`), 308);
 
   if (host === storeHost) {
@@ -133,7 +134,7 @@ function panelHostRedirect(request: NextRequest) {
     if (pathname === "/") return to(storeHost, "/loja");
   } else if (host === adminHost) {
     if (pathname === "/loja" || pathname.startsWith("/loja/") || pathname === "/rua" || pathname.startsWith("/rua/")) return to(storeHost, `${pathname}${search}`);
-    if (pathname === "/") return to(adminHost, "/operador/fila");
+    if (pathname === "/") return to(adminHost, `/operador${search}`);
   }
   return null;
 }

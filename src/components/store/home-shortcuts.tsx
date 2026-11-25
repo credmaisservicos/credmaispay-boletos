@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import { Calculator, CalendarClock, FilePlus2, Inbox, Package, Search, Settings2, UserRound, type LucideIcon } from "lucide-react";
+import { Calculator, CalendarClock, Inbox, Package, Search, Settings2, UserRound, type LucideIcon } from "lucide-react";
 
 /** Fixed list of home shortcuts; the server passes only the keys this profile may open. */
 const SHORTCUTS: Record<string, { href: string; label: string; icon: LucideIcon }> = {
-  nova: { href: "/loja/solicitacoes/nova", label: "Nova solicitação", icon: FilePlus2 },
   simulador: { href: "/loja/simulador", label: "Simular parcelas", icon: Calculator },
-  consulta: { href: "/loja/consulta", label: "Consultar CPF", icon: Search },
+  consulta: { href: "/loja/consulta", label: "Ver cadastro pelo CPF", icon: Search },
   clientes: { href: "/loja/clientes", label: "Clientes", icon: UserRound },
   fichas: { href: "/loja/fichas", label: "Fichas online", icon: Inbox },
   produtos: { href: "/loja/produtos", label: "Produtos", icon: Package },
@@ -44,7 +43,7 @@ export function HomeShortcuts({ allowed, defaults }: { allowed: string[]; defaul
     <details className="home-shortcuts-edit">
       <summary className="ob-btn" aria-label="Escolher atalhos" title="Escolher atalhos"><Settings2 size={16} aria-hidden /></summary>
       <fieldset>
-        <legend>Atalhos do topo (até {MAX})</legend>
+        <legend>Atalhos favoritos (até {MAX})</legend>
         {allowed.map((key) => { const item = SHORTCUTS[key]; if (!item) return null; const on = chosen.includes(key); return <label key={key}>
           <input type="checkbox" checked={on} disabled={!on && chosen.length >= MAX} onChange={(event) => toggle(key, event.target.checked)} /> {item.label}
         </label>; })}

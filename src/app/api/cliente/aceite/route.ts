@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { customerToken } from "@/lib/customer/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
-import { contractPdfResponse, discardContractPdf } from "@/lib/contracts/pdf";
+import { contractPdfResponse, reconcileContractPdfAcceptance } from "@/lib/contracts/pdf";
+import { issueEntryCharge } from "@/lib/bank/entry-charge";
 
 /**
  * Contract acceptance inside the customer app. The database checks the session, the text hash and
@@ -23,7 +24,8 @@ export async function POST(request: Request) {
   if (contractError) return NextResponse.json({ result: "unavailable" }, { status: 503 });
   if (!contract) return NextResponse.json({ result: "no_contract" }, { status: 404 });
   const current = contract as { body: string; sha256: string; version: number; status: string; accepted_at: string | null; accepted_name: string | null; accepted_pdf_sha256: string | null };
-  if (current.status === "accepted") return NextResponse.json({ result: "already_accepted" }, { status: 409 });
+  const accepted = async () => NextResponse.json({ result: "accepted", entry_charge: await issueEntryCharge(admin, body.sale_id!, "customer_pix", true) });
+  if (current.status === "accepted") return accepted();
   if (current.status !== "pending" || body.sha256 !== current.sha256) return NextResponse.json({ result: "text_changed" }, { status: 409 });
   const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? request.headers.get("x-real-ip") ?? "";
   const acceptedAt = new Date().toISOString();
@@ -38,17 +40,19 @@ export async function POST(request: Request) {
     p_token: token, p_sale_id: body.sale_id, p_full_name: acceptedName, p_sha256: current.sha256, p_ip: ip.slice(0, 100),
     p_user_agent: (request.headers.get("user-agent") ?? "").slice(0, 400), p_accepted: true, p_accepted_at: acceptedAt, p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath,
   });
+  const reconcile = () => reconcileContractPdfAcceptance(admin, body.sale_id!, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]));
   let result: Awaited<ReturnType<typeof accept>>;
   try { result = await accept(); }
   catch {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
-    return NextResponse.json({ result: "unavailable" }, { status: 503 });
+    const committed = await reconcile();
+    return committed ? accepted() : NextResponse.json({ result: "unavailable" }, { status: 503 });
   }
   const { data, error } = result;
   if (error) {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
-    return NextResponse.json({ result: "unavailable" }, { status: 503 });
+    const committed = await reconcile();
+    return committed ? accepted() : NextResponse.json({ result: "unavailable" }, { status: 503 });
   }
-  if (data !== "accepted") await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
+  if (data === "accepted") return accepted();
+  if (await reconcile() || data === "already_accepted") return accepted();
   return NextResponse.json({ result: data ?? "error" });
 }

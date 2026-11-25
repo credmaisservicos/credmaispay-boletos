@@ -1,5 +1,6 @@
 import { ModalAction } from "@/components/modal-action";
 import { FieldHomeFocus } from "@/components/field-home-focus";
+import { ErrorNote } from "@/components/ui";
 import Link from "next/link";
 import { FilePlus2, Phone, UserPlus, Users } from "lucide-react";
 import { coordinatorSaveSeller } from "@/app/actions/field";
@@ -16,7 +17,7 @@ type Panel = {
   commission: { pending_cents: number; month_cents: number; paid_cents: number };
 };
 
-const PRE_LABELS: Record<string, string> = { new: "Enviada à loja", opened: "Loja abriu a ficha", converted: "Loja preenchendo", discarded: "Descartada pela loja" };
+const PRE_LABELS: Record<string, string> = { new: "Enviada à loja", opened: "Recebida pela loja", converted: "Loja preparando proposta", discarded: "Descartada pela loja" };
 const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR")}%`;
 
 function stage(form: Form): { label: string; tone: string } {
@@ -41,7 +42,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
   const asked = Number(queryText(query.fichas, 4));
   const formsLimit = Number.isInteger(asked) && asked >= FORMS_STEP ? Math.min(FORMS_MAX, Math.ceil(asked / FORMS_STEP) * FORMS_STEP) : FORMS_STEP;
   const [{ data, error }, { data: pagedForms, error: formsError }] = await Promise.all([client.rpc("field_panel"), client.rpc("field_forms_page", { p_limit: formsLimit })]);
-  if (error || !data) return <section className="capp-card"><p role="alert">Não foi possível carregar seu painel. Tente de novo em instantes.</p></section>;
+  if (error || !data) return <section className="capp-card"><ErrorNote retry>Não foi possível carregar seu painel.</ErrorNote></section>;
   const panel = data as Panel;
   const coordinator = panel.me.kind === "coordinator";
   // Before the migration (or in preview) the panel sample is the fallback, without "carregar mais".
@@ -51,10 +52,25 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
   return <div className="ob-page">
     <div className="ob-hello om-rise">
       <div><p>{coordinator ? "Coordenador" : "Vendedor"}</p><h1>Olá, {panel.me.name.split(" ")[0]}</h1></div>
-      <div className="ob-acts"><Link className="ob-btn is-dark" href="/rua/nova"><FilePlus2 size={18} aria-hidden /> Nova ficha de cliente</Link></div>
+      <div className="ob-acts"><Link className="ob-btn is-dark" href="/rua/nova"><FilePlus2 size={18} aria-hidden /> Nova ficha de cliente</Link><Link className="ob-btn" href="/rua/agenda?retorno=today">Retornos de hoje</Link></div>
     </div>
 
     <FieldHomeFocus />
+
+    <section className="ob-card" aria-labelledby="rua-forms-title">
+      <div className="ob-head"><h2 id="rua-forms-title">Fichas enviadas</h2><span className="ob-chip is-on">{forms.length}{moreForms ? "+" : ""}</span></div>
+      {formsError && <ErrorNote retry>A lista completa está indisponível. Abaixo estão apenas as fichas que o resumo conseguiu carregar.</ErrorNote>}
+      {forms.length === 0 ? <div className="rua-empty"><strong>Nenhuma ficha ainda</strong>Toque em “Nova ficha de cliente” para enviar a primeira à loja.<Link href="/rua/nova" className="ob-btn is-dark">Nova ficha de cliente</Link></div>
+        : <div className="rua-list">{forms.map((form) => {
+          const current = stage(form);
+          return <div key={form.id} className="rua-row" id={`ficha-${form.id}`}>
+            <span className="rua-main"><strong>{form.name}</strong>
+              <small>{form.store} · {formatDateTime(form.created_at)}{coordinator ? ` · ${form.agent}` : ""} · Ref. {form.id.slice(0, 8).toUpperCase()}</small></span>
+            <span className={`rua-pill ${current.tone}`}>{current.label}</span>
+          </div>;
+        })}</div>}
+      {moreForms && <Link className="ob-btn" href={`/rua?fichas=${formsLimit + FORMS_STEP}#rua-forms-title`} scroll={false}>Carregar mais fichas</Link>}
+    </section>
 
     <section className="ob-card" aria-labelledby="rua-commission-title">
       <div className="ob-head"><h2 id="rua-commission-title">Comissão a receber</h2><Link className="rua-link" href="/rua/comissoes">Ver extrato</Link></div>
@@ -100,20 +116,6 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
           {late.phone && <a className="rua-icon-btn" href={`tel:${late.phone}`} aria-label={`Ligar para ${late.customer}`}><Phone size={18} aria-hidden /></a>}
         </div>)}</div>}
       <p className="rua-empty">A cobrança oficial é feita pela CredMaisPay. Se falar com o cliente, lembre do boleto no app dele.</p>
-    </section>
-
-    <section className="ob-card" aria-labelledby="rua-forms-title">
-      <div className="ob-head"><h2 id="rua-forms-title">Fichas enviadas</h2><span className="ob-chip is-on">{forms.length}{moreForms ? "+" : ""}</span></div>
-      {forms.length === 0 ? <div className="rua-empty"><strong>Nenhuma ficha ainda</strong>Toque em “Nova ficha de cliente” para enviar a primeira à loja.<Link href="/rua/nova" className="ob-btn is-dark">Nova ficha de cliente</Link></div>
-        : <div className="rua-list">{forms.map((form) => {
-          const current = stage(form);
-          return <div key={form.id} className="rua-row">
-            <span className="rua-main"><strong>{form.name}</strong>
-              <small>{form.store} · {formatDateTime(form.created_at)}{coordinator ? ` · ${form.agent}` : ""}</small></span>
-            <span className={`rua-pill ${current.tone}`}>{current.label}</span>
-          </div>;
-        })}</div>}
-      {moreForms && <Link className="ob-btn" href={`/rua?fichas=${formsLimit + FORMS_STEP}#rua-forms-title`} scroll={false}>Carregar mais fichas</Link>}
     </section>
   </div>;
 }

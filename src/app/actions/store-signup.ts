@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
+import { storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
 import { REGISTRATION_KEYS, STORE_SEGMENTS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
@@ -143,7 +144,7 @@ export async function createStoreSignupInvite(_previous: InviteState, formData: 
     email: targetEmail, idempotencyKey: `credmaispay-store-signup-invite-${inviteId}`, whatsappText: "",
     emailSubject: kind.data === "branch" ? "Cadastro da sua filial · CredMaisPay" : "Cadastro da sua loja · CredMaisPay",
     emailTitle: "Convite para cadastrar sua loja", emailButton: "Abrir cadastro", emailTone: "good",
-    emailText: `Olá! A equipe da CredMaisPay convidou ${label ? `a loja ${label}` : "sua loja"} para preencher o cadastro e os dados do responsável.\n\nAcesse: ${link}\n\nA CredMaisPay confere as informações antes de liberar o painel. Este link vale para um cadastro e expira em ${days.data} ${days.data === 1 ? "dia" : "dias"}. Se você não esperava este convite, ignore esta mensagem.`,
+    emailText: `Olá! A equipe da CredMaisPay convidou ${label ? `a loja ${label}` : "sua loja"} para preencher o cadastro e os dados do responsável.\n\nAcesse: ${link}\n\nNo cadastro, informe ${targetEmail} como e-mail do responsável: ele será o login desta loja.\n\nA CredMaisPay confere as informações antes de liberar o painel. Este link vale para um cadastro e expira em ${days.data} ${days.data === 1 ? "dia" : "dias"}. Se você não esperava este convite, ignore esta mensagem.`,
   }) : null;
   revalidatePath("/operador/lojas/cadastros");
   return { link, label, targetEmail, emailAccepted: delivery?.email === true };
@@ -151,12 +152,23 @@ export async function createStoreSignupInvite(_previous: InviteState, formData: 
 
 export async function revokeStoreSignupInvite(formData: FormData) {
   const context = await requireAdmin();
+  const matrix = z.uuid().safeParse(formData.get("matriz"));
+  const resultHref = (key: "erro" | "link", value: string) => {
+    const params = new URLSearchParams({ [key]: value });
+    if (matrix.success) {
+      params.set("ver", "links");
+      params.set("matriz", matrix.data);
+      const voltar = storeDirectoryQuery(formData.get("voltar"));
+      if (voltar !== undefined) params.set("voltar", voltar);
+    }
+    return `/operador/lojas/cadastros?${params}`;
+  };
   const id = z.uuid().safeParse(formData.get("invite_id"));
-  if (!id.success) redirect("/operador/lojas/cadastros?erro=link");
+  if (!id.success) redirect(resultHref("erro", "link"));
   const { error } = await context.client.rpc("revoke_store_signup_invite", { p_invite_id: id.data });
-  if (error) redirect("/operador/lojas/cadastros?erro=link");
+  if (error) redirect(resultHref("erro", "link"));
   revalidatePath("/operador/lojas/cadastros");
-  redirect("/operador/lojas/cadastros?link=cancelado");
+  redirect(resultHref("link", "cancelado"));
 }
 
 /** Public: the store sends its registration through the link (the database checks the link and marks it used). */
@@ -189,7 +201,7 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
       if (error?.message !== "cnpj card required") {
         return { message: error?.message.includes("invite not available")
           ? "Este link já foi usado ou expirou. Peça um novo link à CredMaisPay."
-        : error?.message.includes("invite email mismatch") ? "Use o e-mail destinatário deste convite para concluir o cadastro."
+        : error?.message.includes("invite email mismatch") ? "No campo “E-mail do responsável”, use o mesmo endereço que recebeu este convite. Ele será o login da loja."
           : "Não foi possível validar o link e os dados. Confira e tente novamente.", values };
       }
     } catch {

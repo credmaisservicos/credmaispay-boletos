@@ -56,32 +56,30 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <Link className="ob-btn" href="/operador/pendencias">Tarefas da equipe</Link></div></div>
     {params.tarefa && <div className="info-banner" role="status">Lembrete criado.</div>}
     {params.editada && <div className="info-banner" role="status">Lembrete atualizado.</div>}
-    {params.feita && <div className="info-banner reminders-feedback" role="status"><span>Lembrete concluído.{params.repetido && " O próximo já foi criado."}{params.repetir && " Não foi possível criar o próximo da repetição."}</span><Link className="button-secondary" href="/operador/tarefas?filtro=feitas">Ver concluídos</Link></div>}
+    {params.feita && <div className="info-banner reminders-feedback" role="status"><span>Lembrete concluído.{params.repetido && <> O próximo já foi criado. <Link className="table-link" href="/operador/tarefas#rem-next-title">Consultar a agenda</Link></>}{params.repetir && " Não foi possível criar o próximo da repetição."}</span><Link className="button-secondary" href="/operador/tarefas?filtro=feitas">Ver concluídos</Link></div>}
     {params.reaberta && <div className="info-banner" role="status">Lembrete reaberto. Ele voltou para a agenda e receberá um novo aviso no horário agendado.</div>}
     {params.excluida && <div className="info-banner" role="status">Lembrete excluído.</div>}
     {params.erro && <ErrorNote>{params.erro === "editar" ? "Não foi possível salvar o lembrete. Informe o que fazer (2 a 200 caracteres) e quando." : params.erro === "cpf" ? "Não encontramos um cliente com este CPF. Confira o número ou deixe o campo em branco." : params.erro === "salvar" || params.erro === "excluir" ? "Não foi possível alterar este lembrete. Atualize a página e tente de novo; só quem criou o lembrete pode mudá-lo." : "Não foi possível criar o lembrete. Informe o que fazer e quando."}</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os lembretes.</ErrorNote>}
     <div className={`ob-grid reminders-grid${done ? " is-done" : ""}`}>
-      <section className="ob-card rem-week" aria-labelledby="rem-week-title"><div className="ob-head"><div><h2 id="rem-week-title">Sua semana</h2><p>Lembretes abertos por dia. Toque num dia com lembretes para ir até ele.</p></div></div>
-        <ol className="ob-week" aria-label="Próximos 7 dias">{week.map((day, index) => { const count = byDay(day.key).length; const inner = <><span>{day.weekday}</span><b>{count}</b><span>{day.date}</span></>; return <li key={day.key} className={index === 0 ? "is-today" : undefined} aria-current={index === 0 ? "date" : undefined}>{count && !done ? <a href={`#dia-${day.key}`}>{inner}</a> : <div>{inner}</div>}</li>; })}</ol></section>
-      <article className="ob-card rem-today"><span className="ob-label">Para hoje</span><div className="ob-kpi"><div><span className="ob-big">{today.length}</span><small>{late.length ? `${late.length} vencido(s)` : "nenhum vencido"}</small></div></div></article>
-      <section className="ob-card ob-dark rem-new" aria-labelledby="rem-new-title"><h2 className="ob-dark-title" id="rem-new-title">Lembrar de…</h2><p className="ob-quiet">Anote o retorno ou a ligação e o horário. O aviso chega na sua caixa de entrada.</p><TaskQuickAdd key={params.erro === "tarefa" ? "error" : "create"} back="/operador/tarefas" initialOpen stores={stores} /></section>
       {done ? <section className="ob-card rem-list" aria-labelledby="rem-done-title"><div className="ob-head"><h2 id="rem-done-title">Concluídos</h2><span className="ob-chip">{doneTasks.length}</span></div>
         {doneTasks.length ? list(doneTasks) : <p className="ob-ghost">Os lembretes que você concluir aparecem aqui, com a data da conclusão, e podem ser reabertos.</p>}
         {doneTasks.length === 300 && <p className="form-microcopy">Mostrando os 300 concluídos mais recentes.</p>}</section>
       : <>
-        <section className="ob-card rem-now" aria-labelledby="rem-now-title"><div className="ob-head"><h2 id="rem-now-title">Hoje</h2><span className="ob-chip">{today.length}</span></div>
-          <div id={`dia-${week[0].key}`}>{today.length ? list(today) : <p className="ob-ghost">Nada para hoje. Crie um lembrete ao lado ou a partir de uma solicitação.</p>}</div>
-          <div className="ob-head" id="dia-atrasados"><h3>Vencidos</h3><span className="ob-chip">{late.length}</span></div>
-          {late.length ? list(late) : <p className="ob-ghost">Nenhum lembrete vencido.</p>}</section>
+        <section className="ob-card rem-now" aria-labelledby="rem-now-title"><div className="ob-head"><h2 id="rem-now-title">Vencidos e para hoje</h2></div>
+          {late.length > 0 && <div id="dia-atrasados"><h3>Vencidos ({late.length})</h3>{list(late)}</div>}
+          <div id={`dia-${week[0].key}`}><h3>Hoje ({today.length})</h3>{today.length ? list(today) : <p className="ob-ghost">Nenhum lembrete para hoje.</p>}</div></section>
         <section className="ob-card rem-next" aria-labelledby="rem-next-title"><div className="ob-head"><h2 id="rem-next-title">Próximos dias</h2></div>
           {next.length ? next.map((group) => <div key={group.key} id={`dia-${group.key}`} className="rem-group"><div className="ob-head"><h3>{group.label}</h3><span className="ob-chip">{group.tasks.length}</span></div>{list(group.tasks)}</div>) : <p className="ob-ghost">Nenhum lembrete agendado depois de hoje.</p>}
           {tasks.length === 300 && <p className="form-microcopy">Mostrando os 300 lembretes mais próximos.</p>}</section>
       </>}
+      <section className="ob-card ob-dark rem-new" aria-labelledby="rem-new-title"><h2 className="ob-dark-title" id="rem-new-title">Lembrar de…</h2><p className="ob-quiet">Anote o retorno ou a ligação e o horário. O aviso chega na sua caixa de entrada.</p><TaskQuickAdd key={params.erro === "tarefa" ? "error" : "create"} back="/operador/tarefas" initialOpen stores={stores} /></section>
+      <section className="ob-card rem-week" aria-labelledby="rem-week-title"><div className="ob-head"><div><h2 id="rem-week-title">Sua semana</h2><p>Lembretes abertos por dia. Toque num dia com lembretes para ir até ele.</p></div></div>
+        <ol className="ob-week" aria-label="Próximos 7 dias">{week.map((day, index) => { const count = byDay(day.key).length; const inner = <><span>{day.weekday}</span><b>{count}</b><span>{day.date}</span></>; return <li key={day.key} className={index === 0 ? "is-today" : undefined} aria-current={index === 0 ? "date" : undefined}>{count && !done ? <a href={`#dia-${day.key}`}>{inner}</a> : <div>{inner}</div>}</li>; })}</ol></section>
+      <article className="ob-card rem-today"><span className="ob-label">Para hoje</span><div className="ob-kpi"><div><span className="ob-big">{today.length}</span><small>{late.length ? `${late.length} vencido(s)` : "nenhum vencido"}</small></div></div></article>
       <article className="ob-card rem-late"><span className="ob-label">Vencidos{late.length > 0 && <> <span className="ob-dot" role="img" aria-label="há vencidos" /></>}</span><div className="ob-kpi"><div><span className="ob-big">{late.length}</span><small>{late.length ? "resolva primeiro" : "nenhum pendente"}</small></div></div></article>
       <article className="ob-card rem-open"><span className="ob-label">Na agenda</span><div className="ob-kpi"><div><span className="ob-big">{tasks.length}</span><small>lembretes abertos</small></div></div></article>
-      <section className="ob-card rem-ring" aria-labelledby="rem-ring-title"><h2 id="rem-ring-title">Concluídos</h2><div className="ob-ring" style={{ "--v": doneShare } as React.CSSProperties}><span>{doneWeek ?? 0}<small>em 7 dias</small></span></div></section>
-      <section className="ob-card rem-hist" aria-labelledby="rem-hist-title"><h2 id="rem-hist-title">Histórico</h2><p className="ob-quiet">Os concluídos ficam salvos para consulta e podem ser reabertos.</p><Link className="ob-chip" href="/operador/tarefas?filtro=feitas">Ver concluídos</Link></section>
+      {done && <section className="ob-card rem-ring" aria-labelledby="rem-ring-title"><h2 id="rem-ring-title">Concluídos</h2><div className="ob-ring" style={{ "--v": doneShare } as React.CSSProperties}><span>{doneWeek ?? 0}<small>em 7 dias</small></span></div></section>}
     </div>
   </div>;
 }

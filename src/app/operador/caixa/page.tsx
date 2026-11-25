@@ -8,14 +8,15 @@ import { InboxLive } from "@/components/operator/inbox-live";
 import { remindInboxItem, snoozeInboxItem, takeInboxItem, toggleRoutine, wakeInboxItem } from "@/app/actions/inbox";
 import { QUICK_TIMES } from "@/lib/operator/quick-times";
 import { heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import { selectByIds } from "@/lib/queries/batch";
-import { formatDateTime, waitLabel } from "@/lib/ui/labels";
+import { formatDateTime, formatDay, waitLabel } from "@/lib/ui/labels";
 import "./inbox.css";
 
-type Item = { key: string; group: string; kind: string; icon: ReactNode; title: string; detail: string; at: string; href: string; action: string; storeId?: string; applicationId?: string };
+type Item = { key: string; group: string; kind: string; icon: ReactNode; title: string; detail: string; at: string; href: string; action: string; storeId?: string; applicationId?: string; owner?: string; deadline?: string };
 type Params = { tipo?: string; q?: string; ordem?: string; pagina?: string; loja?: string; naloja?: string; adiados?: string; erro?: string; adiado?: string; voltou?: string; rotina?: string; lembrete?: string; pego?: string };
 const ROUTINE = [
   { item: "fila", href: "/operador/fila", label: "Fila de análise", hint: "solicitações aguardando decisão" },
@@ -46,14 +47,14 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const results = await Promise.all([
-    client.from("support_tickets").select("id, store_id, subject, last_message_at, created_at").eq("status", "open").order("last_message_at", { ascending: true }).limit(100),
-    client.from("customer_requests").select("id, customer_name, kind, message, created_at").eq("status", "open").order("created_at").limit(100),
+    client.from("support_tickets").select("id, store_id, subject, last_message_at, created_at, assignee_id").eq("status", "open").order("last_message_at", { ascending: true }).limit(100),
+    client.from("customer_requests").select("id, customer_name, kind, message, created_at, assignee_id").eq("status", "open").order("created_at").limit(100),
     client.rpc("operator_inbox_messages").limit(100),
     client.from("sale_cancellation_requests").select("id, store_id, kind, reason, created_at").eq("status", "pending").order("created_at").limit(100),
     client.from("operator_tasks").select("id, title, due_at, application_id").or(`assignee_id.eq.${user.id},and(assignee_id.is.null,created_by.eq.${user.id})`).is("done_at", null).lte("due_at", nowIso()).order("due_at").limit(100),
     client.from("applications").select("id, protocol, store_id, submitted_at, customer_waiting").eq("status", "submitted").order("submitted_at").limit(100),
     client.from("store_payouts").select("id, store_id, amount_cents, created_at").eq("status", "failed").order("created_at").limit(100),
-    client.from("lgpd_requests").select("id, kind, created_at").eq("status", "open").order("created_at").limit(100),
+    client.from("lgpd_requests").select("id, kind, created_at, due_on").eq("status", "open").order("created_at").limit(100),
     client.rpc("operator_reconciliation", { p_kind: null, p_limit: 100 }),
     canCommercial ? client.from("operator_prospects").select("id, name, stage, next_contact_on", {count:"exact"}).not("stage", "in", "(closed,lost)").lte("next_contact_on", today).order("next_contact_on").order("id").limit(100) : Promise.resolve({data:[],error:null,count:0}),
     client.from("store_payouts").select("id, store_id, amount_cents, created_at").eq("source", "advance").eq("status", "awaiting_approval").order("created_at").limit(100),
@@ -80,23 +81,27 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const routineDone = new Set(((routineRows ?? []) as { item: string }[]).map((row) => row.item));
   const { data: stores, error: storesError } = await selectByIds<{ id: string; name: string; payout_method: string | null }>(client, "stores", "id, name, payout_method", [...(tickets ?? []).map(row => row.store_id), ...(cancellations ?? []).map(row => row.store_id), ...(waiting ?? []).map(row => row.store_id), ...(failedPayouts ?? []).map(row => row.store_id), ...(advances ?? []).map(row => row.store_id)]);
   if (storesError) failedSources.push("nomes das lojas");
+  const ownerIds = [...(tickets ?? []), ...(requests ?? [])].flatMap(row => row.assignee_id ? [row.assignee_id] : []);
+  const { data: owners } = await selectByIds<{ user_id: string; display_name: string | null }>(client, "user_memberships", "user_id, display_name", ownerIds, "user_id");
+  const ownerById = new Map(owners.map(row => [row.user_id, row.display_name]));
+  const ownerName = (id: string | null) => id === user.id ? "Você" : id ? ownerById.get(id) ?? "Operador da equipe" : "Sem responsável";
   const storeName = new Map(stores.map(row => [row.id, row.name]));
   const storeWithoutAccount = new Set(stores.filter(row => !row.payout_method).map(row => row.id));
   const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
   const all: Item[] = [
-    ...(prospects ?? []).map(row => ({key:`prospect-${row.id}`,group:"comercial",kind:row.next_contact_on===today?"Retorno comercial hoje":"Retorno comercial vencido",icon:<AlarmClock size={20} aria-hidden="true"/>,title:row.name,detail:"Acompanhe o contato comercial na prospecção.",at:`${row.next_contact_on}T12:00:00-03:00`,href:`/operador/prospeccao?editar=${row.id}`,action:"Abrir contato"})),
+    ...(prospects ?? []).map(row => ({key:`prospect-${row.id}`,group:"comercial",kind:row.next_contact_on===today?"Retorno comercial hoje":"Retorno comercial vencido",icon:<AlarmClock size={20} aria-hidden="true"/>,title:row.name,detail:"Acompanhe o contato comercial na prospecção.",at:`${row.next_contact_on}T12:00:00-03:00`,href:`/operador/prospeccao?editar=${row.id}`,action:"Abrir contato",deadline:row.next_contact_on ? formatDay(row.next_contact_on) : undefined})),
     ...(waiting ?? []).map(row => ({ key: `a-${row.id}`, group: "analise", kind: row.customer_waiting ? "Cliente aguardando na loja" : "Análise de crédito", icon: <FileText size={20} aria-hidden="true" />, title: `${storeName.get(row.store_id) ?? "Loja"} · ${row.protocol}`, detail: "Aguardando a primeira análise", at: row.submitted_at, storeId: row.store_id, applicationId: row.id, href: `/operador/solicitacoes/${row.id}`, action: canCredit ? "Analisar solicitação" : "Ver solicitação" })),
     ...(failedPayouts ?? []).map(row => ({ key: `p-${row.id}`, group: "dinheiro", kind: "Antecipação com falha", icon: <Banknote size={20} aria-hidden="true" />, storeId: row.store_id, title: storeName.get(row.store_id) ?? "Loja", detail: `${money(Number(row.amount_cents))} não foi enviado. Confira a conta de recebimento e a situação da antecipação.`, at: row.created_at, href: "/operador/repasses", action: canFinance ? "Conferir antecipações" : "Ver antecipações" })),
     ...(advances ?? []).map(row => ({ key: `ad-${row.id}`, group: "dinheiro", kind: "Antecipação a aprovar", icon: <Banknote size={20} aria-hidden="true" />, storeId: row.store_id, title: storeName.get(row.store_id) ?? "Loja", ...(storeWithoutAccount.has(row.store_id)
       ? { detail: `${money(Number(row.amount_cents))} travado: a loja não tem conta de recebimento.`, href: `/operador/lojas/${row.store_id}?aba=config#conta`, action: "Cadastrar conta" }
       : { detail: `${money(Number(row.amount_cents))} esperando aprovação. A loja recebe em até 24 horas.`, href: "/operador/repasses", action: canFinance ? "Aprovar antecipação" : "Ver antecipações" }), at: row.created_at })),
     ...((reconciliation ?? []) as ReconciliationRow[]).filter(row => row.kind !== "payout_stuck").map(row => ({ key: `x-${row.kind}-${row.ref}`, group: "dinheiro", kind: "Conciliação", icon: <Scale size={20} aria-hidden="true" />, title: `${RECONCILIATION_KINDS[row.kind]?.label ?? row.kind}${row.amount_cents ? ` · ${money(Number(row.amount_cents))}` : ""}`, detail: row.store_name ?? "Loja não identificada", at: row.happened_at ?? nowIso(), href: `/operador/conciliacao?tipo=${row.kind}`, action: canFinance ? "Conferir valores" : "Ver conciliação" })),
-    ...(lgpd ?? []).map(row => ({ key: `l-${row.id}`, group: "clientes", kind: "Pedido LGPD", icon: <ShieldAlert size={20} aria-hidden="true" />, title: `Pedido de ${row.kind}`, detail: "Consulte o pedido do titular e acompanhe o atendimento.", at: row.created_at, href: "/operador/lgpd", action: "Ver pedidos LGPD" })),
-    ...(tickets ?? []).map(row => ({ key: `t-${row.id}`, group: "lojas", kind: "Suporte da loja", icon: <LifeBuoy size={20} aria-hidden="true" />, storeId: row.store_id, title: row.subject, detail: storeName.get(row.store_id) ?? "Loja", at: row.last_message_at ?? row.created_at, href: `/operador/suporte/${row.id}`, action: "Abrir chamado" })),
-    ...(requests ?? []).map(row => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={20} aria-hidden="true" />, title: row.customer_name || "Pedido do cliente", detail: row.message ?? "", at: row.created_at, href: `/operador/atendimentos?pedido=${row.id}`, action: "Ver atendimentos" })),
+    ...(lgpd ?? []).map(row => ({ key: `l-${row.id}`, group: "clientes", kind: "Pedido LGPD", icon: <ShieldAlert size={20} aria-hidden="true" />, title: `Pedido de ${row.kind}`, detail: "Consulte o pedido do titular e acompanhe o atendimento.", at: row.created_at, href: "/operador/lgpd", action: "Ver pedidos LGPD", deadline: row.due_on ? formatDay(row.due_on) : undefined })),
+    ...(tickets ?? []).map(row => ({ key: `t-${row.id}`, group: "lojas", kind: "Suporte da loja", icon: <LifeBuoy size={20} aria-hidden="true" />, storeId: row.store_id, title: row.subject, detail: storeName.get(row.store_id) ?? "Loja", at: row.last_message_at ?? row.created_at, href: `/operador/suporte/${row.id}`, action: "Abrir chamado", owner: ownerName(row.assignee_id) })),
+    ...(requests ?? []).map(row => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={20} aria-hidden="true" />, title: row.customer_name || "Pedido do cliente", detail: row.message ?? "", at: row.created_at, href: `/operador/atendimentos?pedido=${row.id}`, action: "Ver atendimentos", owner: ownerName(row.assignee_id) })),
     ...((messages ?? []) as { application_id: string; protocol: string; store_name: string; body: string; created_at: string }[]).map(row => ({ key: `m-${row.application_id}`, group: "lojas", kind: "Mensagem na solicitação", icon: <MessagesSquare size={20} aria-hidden="true" />, applicationId: row.application_id, title: `${row.store_name} · ${row.protocol}`, detail: row.body ?? "", at: row.created_at, href: `/operador/solicitacoes/${row.application_id}#conversa`, action: "Abrir conversa" })),
     ...(cancellations ?? []).map(row => ({ key: `c-${row.id}`, group: "lojas", kind: row.kind === "devolucao" ? "Devolução" : "Cancelamento", icon: <Undo2 size={20} aria-hidden="true" />, storeId: row.store_id, title: storeName.get(row.store_id) ?? "Loja", detail: row.reason, at: row.created_at, href: "/operador/cancelamentos", action: canFinance ? "Analisar pedidos" : "Ver pedidos" })),
-    ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, applicationId: row.application_id ?? undefined, detail: row.application_id ? "Tarefa ligada a uma solicitação" : "Tarefa sob sua responsabilidade", at: row.due_at, href: `/operador/pendencias?filtro=overdue&q=${encodeURIComponent(row.title)}`, action: "Gerenciar tarefa" })),
+    ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, applicationId: row.application_id ?? undefined, detail: row.application_id ? "Tarefa ligada a uma solicitação" : "Tarefa sob sua responsabilidade", at: row.due_at, href: `/operador/pendencias?filtro=overdue&q=${encodeURIComponent(row.title)}`, action: "Gerenciar tarefa", owner: "Você", deadline: formatDateTime(row.due_at) })),
   ];
   const loaded = all;
   const active = loaded.filter((item) => !snoozed.has(item.key));
@@ -149,12 +154,11 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const waitTone = (item: Item) => waited(item) >= 172_800_000 ? "is-old" : waited(item) >= 86_400_000 ? "is-mid" : "is-new";
   const next = [...active].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
   const groupCounts = Object.entries(GROUPS).map(([key, label]) => ({ key, label, count: active.filter((item) => item.group === key).length }));
-  const maxGroup = Math.max(1, ...groupCounts.map((row) => row.count));
   const maxAge = Math.max(1, ...ages.map((age) => age.value));
   const done = doneToday ?? 0;
   const doneTotal = done + (openTasks ?? 0);
   const doneShare = doneTotal ? Math.round(done / doneTotal * 100) : 0;
-  const jobProblems = heartbeatProblems((beats ?? []) as Heartbeat[], now);
+  const jobProblems = heartbeatProblems((beats ?? []) as Heartbeat[], now, aiReviewConfigured() ? new Set(["analise_ia"]) : undefined);
   const routineCounts: Record<string, number | null> = { fila: (waiting ?? []).length, antecipacoes: (advances ?? []).length + (failedPayouts ?? []).length, conciliacao: ((reconciliation ?? []) as ReconciliationRow[]).length, cobranca: null };
   const routineLeft = ROUTINE.filter((row) => !routineDone.has(row.item)).length;
   const storeOptions = [...new Map(loaded.filter((item) => item.storeId).map((item) => [item.storeId!, storeName.get(item.storeId!) ?? "Loja"])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
@@ -175,39 +179,22 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span>{cutSources.map(index => <Link key={index} className="ob-chip" href={sourceHrefs[index]}>Abrir {sourceLabels[index]}</Link>)}</div>}
 
     <div className="ob-grid inbox-grid">
-      <Link href={href("")} className="ob-card inbox-k1"><div className="ob-head"><span className="ob-label">Itens abertos</span><span className="ob-arrow"><ArrowRight size={14} aria-hidden="true" /></span></div>
-        <div className="ob-kpi"><div><span className="ob-big">{active.length}</span><small>{groupCounts.filter((row) => row.count).length} de {groupCounts.length} áreas com itens</small></div><Ticks value={active.length} /></div></Link>
-      <article className="ob-card inbox-k2"><div className="ob-head"><span className="ob-label">Esperando há mais de 2 dias</span>{old > 0 && <span className="ob-dot" aria-hidden="true" />}</div>
-        <div className="ob-kpi"><div><span className="ob-big">{old}</span><small>{old ? "comece por eles" : "meta: nenhum item antigo"}</small></div><Ticks value={old} /></div></article>
-      <Link href="/operador/repasses" className="ob-card inbox-k3"><div className="ob-head"><span className="ob-label">Dinheiro parado</span><span className="ob-arrow"><ArrowRight size={14} aria-hidden="true" /></span></div>
-        <div className="ob-kpi"><div><span className="ob-big">{money(moneyWaiting)}</span><small>{(advances ?? []).length} antecipação(ões) a aprovar · {(failedPayouts ?? []).length} com falha</small></div></div></Link>
-
       <section className="ob-card ob-dark inbox-focus" aria-labelledby="inbox-next">
         <div className="ob-head"><h2 id="inbox-next" className="ob-label">Próximo item</h2>{inStore > 0 && <span className="ob-chip is-on">{inStore} cliente(s) na loja</span>}</div>
         {next ? <>
-          <div><small>{next.kind} · {GROUPS[next.group]} · espera {waitLabel(next.at)}</small><p className="ob-dark-title">{next.title}</p>{next.detail && <p>{next.detail.length > 140 ? `${next.detail.slice(0, 140)}…` : next.detail}</p>}</div>
+          <div><small>{next.kind} · {GROUPS[next.group]} · {waitLabel(next.at)}{next.owner ? ` · Responsável: ${next.owner}` : ""}{next.deadline ? ` · Prazo: ${next.deadline}` : ""}</small><p className="ob-dark-title">{next.title}</p>{next.detail && <p>{next.detail.length > 140 ? `${next.detail.slice(0, 140)}…` : next.detail}</p>}</div>
           <Link className="ob-white-btn" href={next.href} prefetch={false}>{next.action} <ArrowRight size={16} aria-hidden="true" /></Link>
           <form action={snoozeInboxItem}><input type="hidden" name="item_key" value={next.key} /><input type="hidden" name="until" value="1h" /><input type="hidden" name="back" value={backHref} /><button type="submit" className="ob-chip inbox-skip">Pular por 1 hora e ver o próximo</button></form>
         </> : <>
           <div><small>Nada esperando agora</small><p className="ob-dark-title">Caixa zerada</p><p>Quando chegar uma análise, antecipação, pedido de cliente ou chamado de loja, o mais antigo aparece aqui com o botão para resolver.</p></div>
           <Link className="ob-white-btn" href="/operador/fila">Abrir fila de análise <ArrowRight size={16} aria-hidden="true" /></Link>
         </>}
-        <div className="ob-head"><h3>Rotina do dia</h3><small>{routineLeft ? `${routineLeft} de ${ROUTINE.length} por fazer` : "Rotina concluída"}</small></div>
+        <details className="inbox-routine-details"><summary>Rotina do dia · {routineLeft ? `${routineLeft} de ${ROUTINE.length} por fazer` : "Concluída"}</summary>
         <ul className="ob-list inbox-routine">{ROUTINE.map((row) => { const doneItem = routineDone.has(row.item); return <li key={row.item} className={doneItem ? "is-done" : undefined}><div>
           <form action={toggleRoutine}><input type="hidden" name="item" value={row.item} /><input type="hidden" name="back" value={backHref} /><button type="submit" className="inbox-check" aria-pressed={doneItem} aria-label={`${doneItem ? "Desmarcar" : "Marcar como feito"}: ${row.label}`}>{doneItem && <CheckCircle2 size={16} aria-hidden="true" />}</button></form>
           <Link href={row.href} prefetch={false} className="ob-txt"><strong>{row.label}{routineCounts[row.item] ? ` · ${routineCounts[row.item]}` : ""}</strong><small>{row.hint}</small></Link>
         </div></li>; })}</ul>
-      </section>
-
-      <section className="ob-card inbox-areas-card" aria-labelledby="inbox-areas-title">
-        <div className="ob-head"><div><h2 id="inbox-areas-title">Por área</h2><p>Escolha uma área para filtrar a lista</p></div><Link className={`ob-chip${!group ? " is-on" : ""}`} href={href("")} aria-current={!group ? "page" : undefined}>Tudo {active.length}</Link></div>
-        <ul className="ob-bars">{groupCounts.map((row) => <li key={row.key}><Link href={href(row.key)} aria-current={group === row.key ? "page" : undefined}><span>{row.label}</span><span className="ob-track"><i style={{ width: `${row.count / maxGroup * 100}%` }} /></span><b>{row.count}</b></Link></li>)}</ul>
-      </section>
-
-      <section className="ob-card inbox-age" aria-labelledby="inbox-age-title">
-        <div className="ob-head"><h2 id="inbox-age-title">Idade dos itens</h2></div>
-        <ul className="ob-hist" aria-label="Itens por tempo de espera">{ages.map((age) => <li key={age.key} className={age.key === "old" && age.value ? "is-on" : undefined} aria-label={`${age.label}: ${age.value}`}><b>{age.value}</b><i style={{ height: `${Math.max(6, age.value / maxAge * 70)}px` }} />{age.label}</li>)}</ul>
-        <p className="ob-quiet">Itens com mais de 2 dias geram aviso por e-mail.</p>
+        </details>
       </section>
 
       <section className="ob-card inbox-work" aria-labelledby="inbox-work-title">
@@ -225,12 +212,13 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
           </form>
           <div className="ob-chips"><Link className={`ob-chip${atStore ? " is-on" : ""}`} href={withParam("naloja", atStore ? "" : "1")}>Cliente na loja {inStore}</Link><Link className={`ob-chip${showSnoozed ? " is-on" : ""}`} href={showSnoozed ? "/operador/caixa" : "/operador/caixa?adiados=1"}>Adiados {snoozed.size}</Link><Link className={`ob-chip${!newest ? " is-on" : ""}`} href={newestHref(false)}>Mais antigos</Link><Link className={`ob-chip${newest ? " is-on" : ""}`} href={newestHref(true)}>Mais recentes</Link>{activeFilters && <Link className="ob-chip" href="/operador/caixa">Limpar filtros</Link>}</div>
         </div>
+        <nav className="ob-chips inbox-areas" aria-label="Filtrar por área"><Link className={`ob-chip${!group ? " is-on" : ""}`} href={href("")} aria-current={!group ? "page" : undefined}>Todas</Link>{groupCounts.map(row => <Link key={row.key} className={`ob-chip${group === row.key ? " is-on" : ""}`} href={href(row.key)} aria-current={group === row.key ? "page" : undefined}>{row.label} · {row.count}</Link>)}</nav>
         <div className="ob-cols">{sections.map((section) => <section key={section.key} className={`ob-col inbox-col is-${section.key}`} aria-labelledby={`inbox-${section.key}`}>
           <header><h3 id={`inbox-${section.key}`}>{section.title}</h3><span>{section.items.length}</span></header>
           {section.items.length === 0 ? <p className="ob-ghost">{activeFilters ? "Nada com estes filtros." : EMPTY_COLUMN[section.key]}</p>
             : <ul className="ob-list inbox-items">{section.items.map(item => <li key={item.key} className="inbox-item"><Link href={item.href} prefetch={false} aria-label={`${item.action}: ${item.title}`} className={`inbox-row ${waitTone(item)}`}>
               <span className="ob-ico">{item.icon}</span>
-              <span className="ob-txt"><small>{item.kind} · {GROUPS[item.group]}</small><strong>{item.title}</strong>{item.detail && <small>{item.detail}</small>}<small className="inbox-wait" title={formatDateTime(item.at)}><Clock3 size={12} aria-hidden="true" /> <time dateTime={item.at}>{waitLabel(item.at)}</time> · {item.action}</small></span>
+              <span className="ob-txt"><small>{item.kind} · {GROUPS[item.group]}</small><strong>{item.title}</strong>{item.owner && <small>Responsável: {item.owner}</small>}{item.deadline && <small>Prazo: {item.deadline}</small>}{item.detail && <small>{item.detail}</small>}<small className="inbox-wait" title={formatDateTime(item.at)}><Clock3 size={12} aria-hidden="true" /> <time dateTime={item.at}>{waitLabel(item.at)}</time> · {item.action}</small></span>
             </Link>
               <div className="inbox-item-actions">
                 {/^(a|r|t)-/.test(item.key) && !showSnoozed && <form action={takeInboxItem}><input type="hidden" name="item_key" value={item.key} /><input type="hidden" name="back" value={backHref} /><button type="submit" className="ob-chip">Pegar para mim</button></form>}
@@ -244,11 +232,32 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
         <ListPagination page={page} count={filtered.length} pageSize={PAGE_SIZE} href={(n) => href(group, n)} label="Páginas da caixa de entrada" />
       </section>
 
+      <Link href={href("")} className="ob-card inbox-k1"><div className="ob-head"><span className="ob-label">Itens abertos</span><span className="ob-arrow"><ArrowRight size={14} aria-hidden="true" /></span></div>
+        <div className="ob-kpi"><div><span className="ob-big">{active.length}</span><small>{groupCounts.filter((row) => row.count).length} de {groupCounts.length} áreas com itens</small></div><Ticks value={active.length} /></div></Link>
+      <article className="ob-card inbox-k2"><div className="ob-head"><span className="ob-label">Esperando há mais de 2 dias</span>{old > 0 && <span className="ob-dot" aria-hidden="true" />}</div>
+        <div className="ob-kpi"><div><span className="ob-big">{old}</span><small>{old ? "comece por eles" : "meta: nenhum item antigo"}</small></div><Ticks value={old} /></div></article>
+      <Link href="/operador/repasses" className="ob-card inbox-k3"><div className="ob-head"><span className="ob-label">Dinheiro parado</span><span className="ob-arrow"><ArrowRight size={14} aria-hidden="true" /></span></div>
+        <div className="ob-kpi"><div><span className="ob-big">{money(moneyWaiting)}</span><small>{(advances ?? []).length} antecipação(ões) a aprovar · {(failedPayouts ?? []).length} com falha</small></div></div></Link>
+
       <section className="ob-card inbox-done" aria-labelledby="inbox-done-title">
         <div className="ob-head"><h2 id="inbox-done-title">Concluídos hoje</h2><Link className="ob-arrow" href="/operador/pendencias" aria-label="Abrir fila de pendências"><ArrowRight size={14} aria-hidden="true" /></Link></div>
         <div className="ob-ring" style={{ ["--v" as string]: doneShare }} role="img" aria-label={`${done} tarefa(s) concluída(s) hoje de ${doneTotal}`}><span>{done}<small>de {doneTotal}</small></span></div>
         <p className="ob-quiet">Suas tarefas e lembretes concluídos hoje, contra os que ainda estão abertos.</p>
         <p className="ob-quiet inbox-keys">Teclado: <kbd>J</kbd>/<kbd>K</kbd> navegar · <kbd>Enter</kbd> abrir · <kbd>/</kbd> buscar</p>
+      </section>
+
+      <details className="ob-card inbox-age">
+        <summary>Idade dos itens</summary>
+        <ul className="ob-hist" aria-label="Itens por tempo de espera">{ages.map((age) => <li key={age.key} className={age.key === "old" && age.value ? "is-on" : undefined} aria-label={`${age.label}: ${age.value}`}><b>{age.value}</b><i style={{ height: `${Math.max(6, age.value / maxAge * 70)}px` }} />{age.label}</li>)}</ul>
+        <p className="ob-quiet">Itens com mais de 2 dias geram aviso por e-mail.</p>
+      </details>
+
+      <section className="ob-card inbox-system" aria-labelledby="inbox-system-title">
+        <div className="ob-head"><h2 id="inbox-system-title">Agora no sistema</h2><Link className="ob-arrow" href="/operador/saude" aria-label="Abrir saúde do sistema"><ArrowRight size={14} aria-hidden="true" /></Link></div>
+        <ul className="ob-list">
+          <li><Link href="/operador/saude" prefetch={false}><span className="ob-ico">{jobProblems.length ? "!" : <CheckCircle2 size={16} aria-hidden="true" />}</span><span className="ob-txt"><strong>{jobProblems.length ? `${jobProblems.length} rotina(s) com problema` : "Rotinas automáticas em dia"}</strong><small>{jobProblems.length ? jobProblems.slice(0, 2).map((row) => `${row.label}: ${row.problem}`).join(" · ") : "lembretes, backup e verificações"}</small></span></Link></li>
+          <li><Link href="/operador/lojas?filtro=incompleto" prefetch={false}><span className="ob-ico">{storesWithoutAccount ? "!" : <CheckCircle2 size={16} aria-hidden="true" />}</span><span className="ob-txt"><strong>{storesWithoutAccount ? `${storesWithoutAccount} loja(s) sem conta de recebimento` : "Todas as lojas com conta de recebimento"}</strong><small>{storesWithoutAccount ? "antecipações travadas até o cadastro" : "antecipações podem ser enviadas"}</small></span></Link></li>
+        </ul>
       </section>
 
       <section className="ob-card inbox-shortcuts" aria-labelledby="inbox-shortcuts-title">
@@ -263,13 +272,6 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
         </div>
       </section>
 
-      <section className="ob-card inbox-system" aria-labelledby="inbox-system-title">
-        <div className="ob-head"><h2 id="inbox-system-title">Agora no sistema</h2><Link className="ob-arrow" href="/operador/saude" aria-label="Abrir saúde do sistema"><ArrowRight size={14} aria-hidden="true" /></Link></div>
-        <ul className="ob-list">
-          <li><Link href="/operador/saude" prefetch={false}><span className="ob-ico">{jobProblems.length ? "!" : <CheckCircle2 size={16} aria-hidden="true" />}</span><span className="ob-txt"><strong>{jobProblems.length ? `${jobProblems.length} rotina(s) com problema` : "Rotinas automáticas em dia"}</strong><small>{jobProblems.length ? jobProblems.slice(0, 2).map((row) => `${row.label}: ${row.problem}`).join(" · ") : "lembretes, backup e verificações"}</small></span></Link></li>
-          <li><Link href="/operador/lojas?filtro=incompleto" prefetch={false}><span className="ob-ico">{storesWithoutAccount ? "!" : <CheckCircle2 size={16} aria-hidden="true" />}</span><span className="ob-txt"><strong>{storesWithoutAccount ? `${storesWithoutAccount} loja(s) sem conta de recebimento` : "Todas as lojas com conta de recebimento"}</strong><small>{storesWithoutAccount ? "antecipações travadas até o cadastro" : "antecipações podem ser enviadas"}</small></span></Link></li>
-        </ul>
-      </section>
     </div>
   </div>;
 }

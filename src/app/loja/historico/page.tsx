@@ -6,7 +6,7 @@ import { PullRefresh } from "@/components/store/pull-refresh";
 import { requireStore } from "@/lib/store/context";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { selectByIds } from "@/lib/queries/batch";
-import { AUDIT_EVENT_LABELS, formatDateTime } from "@/lib/ui/labels";
+import { AUDIT_EVENT_LABELS } from "@/lib/ui/labels";
 import "./historico.css";
 
 const PAGE = 50;
@@ -43,6 +43,7 @@ export default async function StoreHistoryPage({ searchParams }: { searchParams:
   const protocol = new Map(apps.map(row => [row.id, row.protocol]));
   const href = (next: number) => `/loja/historico?${new URLSearchParams({ assunto: subject, de: from, ate: to, ...(person ? { pessoa: person } : {}), pagina: String(next) })}`;
   const subjectHref = (key: string) => `/loja/historico?${new URLSearchParams({ ...(key ? { assunto: key } : {}), ...(from ? { de: from } : {}), ...(to ? { ate: to } : {}), ...(person ? { pessoa: person } : {}) })}`;
+  const time = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
   const dayOf = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "long" }).format(new Date(iso));
   type Ev = { id: string; application_id: string | null; actor_id: string | null; event_type: string; created_at: string };
   const days = ((list.data ?? []) as Ev[]).reduce<{ day: string; items: Ev[] }[]>((groups, event) => {
@@ -66,7 +67,7 @@ export default async function StoreHistoryPage({ searchParams }: { searchParams:
         : <EmptyGuide title="O histórico começa com a primeira ação" text="Solicitações, vendas, pagamentos e mudanças na equipe aparecem aqui, agrupados por dia, conforme acontecem." guide="registro-de-atividades" />}</section>}
       <div className="hs-days om-stagger">
       {days.map(group => <section key={group.day} className="ob-card hs-day"><div className="ob-head hs-day-head"><h2>{group.day}</h2><span className="ob-quiet">{group.items.length} evento(s)</span></div>
-        <ol className="timeline complete-timeline hs-events">{group.items.map(event => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><time dateTime={event.created_at}>{formatDateTime(event.created_at)}</time>{event.actor_id && emailOf.get(event.actor_id) && <small>Por {emailOf.get(event.actor_id)}</small>}{event.application_id && <Link className="row-subtle-link" href={`/loja/solicitacoes/${event.application_id}`}>Abrir {protocol.get(event.application_id) ?? "solicitação"}</Link>}</li>)}</ol></section>)}
+        <ol className="timeline complete-timeline hs-events">{group.items.map(event => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><time dateTime={event.created_at}>{time.format(new Date(event.created_at))}</time>{event.actor_id && emailOf.get(event.actor_id) && <small>Por {emailOf.get(event.actor_id)}</small>}{event.application_id && (protocol.has(event.application_id) ? <Link className="row-subtle-link" href={`/loja/solicitacoes/${event.application_id}`}>Abrir {protocol.get(event.application_id)}</Link> : <small>Protocolo indisponível</small>)}</li>)}</ol></section>)}
       </div>
       <ListPagination page={page} count={list.count ?? 0} pageSize={PAGE} href={href} label="Páginas de atividade" />
     </>}

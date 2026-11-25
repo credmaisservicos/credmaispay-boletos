@@ -1,6 +1,7 @@
 import { ModalAction } from "@/components/modal-action";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
+import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
 import { Search, X } from "lucide-react";
@@ -60,7 +61,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     if (where.week) query = query.gte("due_on", today).lte("due_on", week);
     if (where.status) query = query.eq("status", where.status);
     if (where.noBoleto) query = query.is("boleto_url", null);
-    return query.order("due_on", { ascending: where.ascending }).limit(500);
+    return query.order("due_on", { ascending: where.ascending }).order("id").limit(500);
   };
   const [{ data: summaryRows, error: summaryError }, { data, error: listError }, { data: stores }] = await Promise.all([
     // Totals are aggregated in the database (responses are capped at max_rows).
@@ -68,12 +69,12 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     listQuery(),
     client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
   ]);
-  const error = summaryError ?? listError;
+  const error = listError;
   const summary = new Map(((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[])
     .map((row) => [row.bucket, { count: Number(row.installment_count), cents: Number(row.amount_cents) }]));
   const listed = (data ?? []) as Installment[];
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
-  const [sales, { data: jobs }] = await Promise.all([
+  const [sales, { data: jobs, error: jobsError }] = await Promise.all([
     loadSaleContexts(client, listed.map((item) => item.sale_id)),
     selectByIds<{ installment_id: string; channel: string; status: string; reminder_kind: string }>(client, "notification_jobs", "installment_id, channel, status, reminder_kind", listed.map((item) => item.id), "installment_id"),
   ]);
@@ -102,13 +103,12 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const pageHref = (target: number) => { const base = hrefFor(filter.key); return target > 1 ? `${base}${base.includes("?") ? "&" : "?"}pagina=${target}` : base; };
   const plural = (count: number) => `${count} parcela${count === 1 ? "" : "s"}`;
   const open = sum("abertas"), overdue = sum("vencidas"), noBoleto = sum("sem-boleto"), paid = sum("pagas");
-  const toCome = Math.max(0, open.count - overdue.count);
-  const cycleMax = Math.max(1, toCome, overdue.count, paid.count);
   // Due agenda: installments still open with due date in the next 35 days (all stores or the chosen one).
   const until = addDays(today, 34);
-  let upcomingQuery = client.from("installments").select("due_on, amount_cents").gte("due_on", today).lte("due_on", until).not("status", "in", "(paid,cancelled)").limit(10000);
+  let upcomingQuery = client.from("installments").select("due_on, amount_cents", { count: "exact" }).gte("due_on", today).lte("due_on", until).not("status", "in", "(paid,cancelled)").order("due_on").order("id").limit(1000);
   if (storeFilter) upcomingQuery = upcomingQuery.eq("store_id", storeFilter);
-  const { data: upcoming } = await upcomingQuery;
+  const { data: upcoming, count: upcomingCount, error: upcomingError } = await upcomingQuery;
+  const agendaComplete = !upcomingError && upcomingCount === (upcoming?.length ?? 0);
   const days = dueDays((upcoming ?? []) as { due_on: string; amount_cents: number }[], today, 35);
   const sumDays = (list: typeof days) => ({ count: list.reduce((total, day) => total + day.count, 0), cents: list.reduce((total, day) => total + day.cents, 0) });
   // dd/mm from the ISO day (the long date cut at 5 characters left only "21 de").
@@ -119,10 +119,9 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const dayMax = Math.max(1, ...days.slice(0, 7).map((day) => day.cents));
 
   return <div className="page-content ob-page cb-page">
-    <header className="ob-hello">
-      <div><p>A CredMaisPay cobra as parcelas de todas as lojas. O carnê é emitido automaticamente depois do aceite do contrato; registre boleto à mão só se a emissão falhar.</p><h1>Cobranças</h1></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/operador/vencidas">Parcelas vencidas</Link><Link className="ob-btn" href="/operador/cobrancas/lembretes">Avisos automáticos</Link></div>
-    </header>
+    <FinanceHeading title="Cobranças" description="Consulte parcelas, confira boletos e registre pagamentos recebidos." backHref="/operador/financeiro">
+      <Link className="ob-btn" href="/operador/vencidas">Parcelas vencidas</Link>
+    </FinanceHeading>
     {params.boleto && <div className="info-banner">Boleto registrado. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     <ReversalNotice baixa={params.baixa} erro={params.erro} />
     {params.erro === "permissao" && <ErrorNote>Só o financeiro ou um administrador faz esta ação.</ErrorNote>}
@@ -130,46 +129,26 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     {params.erro === "boleto" && <ErrorNote>Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</ErrorNote>}
     {params.erro === "baixa" && <ErrorNote>Não foi possível dar baixa. Confira a data (até hoje), se a parcela ainda está em aberto e o valor: ele não pode passar da parcela com multa e juros da data.</ErrorNote>}
 
-    <div className="cb-agenda">
-      <section className="ob-card ob-dark" aria-labelledby="cb-week-title">
-        <div className="ob-head"><div><h2 id="cb-week-title">Agenda de vencimentos</h2><p>{storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas"} · próximos 7 dias · toque num dia para ver as parcelas</p></div></div>
-        <div className="cb-week-total"><strong className="ob-big"><CountUp value={weekTotal.cents} format="brl" /></strong><small>a receber em {plural(weekTotal.count)} nos próximos 7 dias</small></div>
-        <ol className="cb-week">{days.slice(0, 7).map((day, index) => <li key={day.key}><Link href={hrefFor(filter.key, { dia: dayFilter === day.key ? "" : day.key, pagina: "" })} className={`${index === 0 ? "is-today" : ""}${dayFilter === day.key ? " is-picked" : ""}`} aria-current={dayFilter === day.key ? "true" : undefined} aria-label={`${formatDay(day.key)}: ${formatCents(day.cents)} em ${plural(day.count)}`}>
-          <small>{index === 0 ? "hoje" : WEEKDAYS[new Date(`${day.key}T12:00:00Z`).getUTCDay()]}</small><b>{day.key.slice(8, 10)}</b>
-          <i aria-hidden="true"><u className="om-grow-y" style={{ height: `${day.cents ? Math.max(8, day.cents / dayMax * 100) : 0}%` }} /></i>
-          <span>{day.count ? formatCents(day.cents) : "—"}</span>
-        </Link></li>)}</ol>
-        <ul className="ob-bars cb-weeks" aria-label="Semanas seguintes">{weeks.map((item) => <li key={item.label}><div><span>{item.label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${item.cents / weekMax * 100}%` }} /></span><b>{item.count}</b></div></li>)}</ul>
-      </section>
-      <div className="cb-side">
-        <section className="ob-card"><div className="ob-head"><div><h2>Ciclo das parcelas</h2><p>{storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas"}</p></div></div>
-          <ul className="ob-bars">
-            <li><Link href={hrefFor("abertas", { dia: "" })}><span>A vencer</span><span className="ob-track"><i className="om-grow" style={{ width: `${toCome / cycleMax * 100}%` }} /></span><b>{summaryError ? "—" : toCome}</b></Link></li>
-            <li><Link href={hrefFor("vencidas", { dia: "" })}><span className="cb-bad">Vencidas</span><span className="ob-track"><i className="om-grow cb-bad-fill" style={{ width: `${overdue.count / cycleMax * 100}%` }} /></span><b>{summaryError ? "—" : overdue.count}</b></Link></li>
-            <li><Link href={hrefFor("pagas", { dia: "" })}><span>Pagas</span><span className="ob-track"><i className="om-grow" style={{ width: `${paid.count / cycleMax * 100}%` }} /></span><b>{summaryError ? "—" : paid.count}</b></Link></li>
-          </ul>
-          <p className="ob-quiet">{summaryError ? "Resumo indisponível agora." : `Em atraso: ${formatCents(overdue.cents)} em ${plural(overdue.count)}.`}</p>
-        </section>
-        <section className="ob-card cb-carnet"><div className="ob-head"><div><h2>Carnê automático</h2><p>Boleto de cada parcela, depois do aceite</p></div></div>
-          <strong className={`ob-big${noBoleto.count ? " cb-bad" : ""}`}>{summaryError ? "—" : noBoleto.count}</strong>
-          <p className="ob-label">{noBoleto.count ? "parcela(s) sem boleto: emissão pendente ou com falha" : "Todas as parcelas em aberto têm boleto."}</p>
-          {noBoleto.count > 0 && <Link className="ob-btn" href={hrefFor("sem-boleto", { dia: "" })}>Ver parcelas sem boleto</Link>}
-        </section>
-      </div>
-    </div>
+    <FinanceSummary label={storeFilter ? storeName.get(storeFilter) ?? "Unidade selecionada" : "Parcelas de todas as lojas"} metrics={[
+      { label: "Em aberto", value: summaryError ? "Indisponível" : open.count, href: hrefFor("abertas", { dia: "", q: "" }) },
+      { label: "Em atraso", value: summaryError ? "Indisponível" : formatCents(overdue.cents), detail: summaryError ? undefined : plural(overdue.count), href: hrefFor("vencidas", { dia: "", q: "" }) },
+      { label: "Agendadas sem boleto", value: summaryError ? "Indisponível" : noBoleto.count, detail: "Verifique a emissão após o aceite", href: hrefFor("sem-boleto", { dia: "", q: "" }) },
+      { label: "Pagas", value: summaryError ? "Indisponível" : paid.count, href: hrefFor("pagas", { dia: "", q: "" }) },
+    ]} />
 
     <section className="ob-card" aria-labelledby="cb-list-title">
-      <div className="ob-head"><div><h2 id="cb-list-title">Parcelas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : " · todas as lojas"}{dayFilter ? ` · vencem em ${formatDay(dayFilter)}` : ""} · até 500{q ? " · busca nesta lista" : ""}</p></div><span className="ob-chip is-on">{items.length}</span></div>
+      <div className="ob-head"><div><h2 id="cb-list-title">Consultar parcelas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : " · todas as lojas"}{dayFilter ? ` · vencem em ${formatDay(dayFilter)}` : ""} · até 500{q ? " · busca nesta lista" : ""}</p></div><span className="ob-chip is-on">{listError ? "—" : items.length}</span></div>
       <form method="get" className="cb-filters" role="search">
         {filter.key !== "abertas" && <input type="hidden" name="filtro" value={filter.key} />}
         {dayFilter && <input type="hidden" name="dia" value={dayFilter} />}
         <div className="ob-search"><Search size={16} aria-hidden="true" /><label className="screen-reader-only" htmlFor="cb-q">Buscar cliente, protocolo ou loja</label><input id="cb-q" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /><button className="ob-chip" type="submit">Buscar</button></div>
         <label className="cb-store">Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
       </form>
-      <nav className="ob-chips" aria-label="Situação das parcelas">
+      <nav className="ob-chips" aria-label="Situação das parcelas e total da unidade">
         {FILTERS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor(item.key, { pagina: "" })} aria-current={item.key === filter.key ? "page" : undefined}>{item.label} · {summaryError ? "—" : sum(item.key).count}</Link>)}
         {dayFilter && <Link className="ob-chip is-on" href={hrefFor(filter.key, { dia: "" })}>Dia {formatDay(dayFilter)} <X size={13} aria-hidden="true" /><span className="screen-reader-only">Remover filtro de dia</span></Link>}
       </nav>
+      {(q || dayFilter) && !summaryError && <p className="ob-quiet">As contagens por situação abrangem toda a unidade. Busca e dia recortam a lista.</p>}
       {error && <ErrorNote retry>Não foi possível carregar as cobranças.</ErrorNote>}
       {!error && items.length === 0 && <div className="cb-empty"><strong>Nenhuma parcela neste filtro</strong><span>{listed.length === 0 && !dayFilter && !storeFilter ? "Quando uma venda for concluída, as parcelas aparecem aqui com vencimento, boleto e lembretes." : "Mude a situação, o dia ou a loja para ver as outras parcelas."}</span><Link className="ob-btn is-dark" href="/operador/cobrancas">Ver todas em aberto</Link></div>}
       {items.length > 0 && <div className="cb-scroll"><table className="cb-table" aria-label={`Parcelas · ${filter.label}`}><thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Lembretes</th><th scope="col">Boleto</th><th scope="col">Pagamento</th></tr></thead><tbody>
@@ -185,15 +164,32 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td className={display.overdue ? "cb-bad" : ""}>{formatDay(item.due_on)}</td>
             <td className="cb-amount">{formatCents(item.amount_cents)}</td>
             <td><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
-            <td><small>E-mail: {email ? NOTIFICATION_LABELS[email] ?? email : "—"}</small><small>WhatsApp: {whatsapp ? NOTIFICATION_LABELS[whatsapp] ?? whatsapp : "—"}</small></td>
-            <td className="cb-acts">{href ? <a href={href} target="_blank" rel="noreferrer" className="ob-chip">2ª via do boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={hrefFor(filter.key)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></ModalAction> : "—"}{canFinance && href && !["paid", "cancelled"].includes(item.status) && <ActionMenu><BoletoCorrection kind="installment" id={item.id} url={href} line={item.digitable_line} /></ActionMenu>}</td>
+            <td>{jobsError ? <small>Leitura indisponível</small> : <><small>E-mail: {email ? NOTIFICATION_LABELS[email] ?? email : "—"}</small><small>WhatsApp: {whatsapp ? NOTIFICATION_LABELS[whatsapp] ?? whatsapp : "—"}</small></>}</td>
+            <td className="cb-acts">{href ? <a href={href} target="_blank" rel="noreferrer" className="ob-chip">2ª via do boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <ModalAction label="Registrar boleto" title="Registrar boleto emitido fora do painel" subtitle={`${sale?.customerName ?? "Cliente"} · parcela ${item.installment_number} · ${formatCents(item.amount_cents)}`}><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={hrefFor(filter.key)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></ModalAction> : "—"}{canFinance && href && !["paid", "cancelled"].includes(item.status) && <ActionMenu><BoletoCorrection kind="installment" id={item.id} url={href} line={item.digitable_line} /></ActionMenu>}</td>
             <td className="cb-acts">{item.status === "paid" ? <div className="grid gap-1"><span className="text-muted">Pago{item.paid_method === "manual" ? " (baixa manual)" : ""}</span>{canFinance && item.paid_method === "manual" && <ReversePaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} />}</div> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : canFinance ? <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} today={today} title={`Parcela ${item.installment_number}${sale ? `/${sale.installmentCount} · ${sale.customerName}` : ""}`} /> : <span className="text-muted">Em aberto</span>}</td>
           </tr>;
         })}
       </tbody></table></div>}
       <ListPagination page={page} count={items.length} pageSize={pageSize} href={pageHref} label="Páginas das parcelas" />
-      {listed.length >= 500 && <p className="ob-quiet">A lista mostra as 500 parcelas mais recentes deste filtro e a busca vale só para elas.</p>}
+      {listed.length >= 500 && <p className="ob-quiet">A lista mostra as primeiras 500 parcelas na ordem do filtro e a busca vale só para elas.</p>}
     </section>
+    <details className="ob-card cb-calendar" open={Boolean(dayFilter)}><summary>Agenda de vencimentos</summary>
+        <div className="ob-head"><div><h2>Próximos 7 dias</h2><p>{storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas"} · próximos 7 dias · toque num dia para ver as parcelas</p></div></div>
+        {!agendaComplete ? <ErrorNote retry>Agenda indisponível ou acima de mil parcelas. Use o filtro de situação para consultar vencimentos.</ErrorNote> : <>
+        <div className="cb-week-total"><strong className="ob-big"><CountUp value={weekTotal.cents} format="brl" /></strong><small>a receber em {plural(weekTotal.count)} nos próximos 7 dias</small></div>
+        <ol className="cb-week">{days.slice(0, 7).map((day, index) => <li key={day.key}><Link href={hrefFor(filter.key, { dia: dayFilter === day.key ? "" : day.key, pagina: "" })} className={`${index === 0 ? "is-today" : ""}${dayFilter === day.key ? " is-picked" : ""}`} aria-current={dayFilter === day.key ? "true" : undefined} aria-label={`${formatDay(day.key)}: ${formatCents(day.cents)} em ${plural(day.count)}`}>
+          <small>{index === 0 ? "hoje" : WEEKDAYS[new Date(`${day.key}T12:00:00Z`).getUTCDay()]}</small><b>{day.key.slice(8, 10)}</b>
+          <i aria-hidden="true"><u className="om-grow-y" style={{ height: `${day.cents ? Math.max(8, day.cents / dayMax * 100) : 0}%` }} /></i>
+          <span>{day.count ? formatCents(day.cents) : "—"}</span>
+        </Link></li>)}</ol>
+        <ul className="ob-bars cb-weeks" aria-label="Semanas seguintes">{weeks.map((item) => <li key={item.label}><div><span>{item.label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${item.cents / weekMax * 100}%` }} /></span><b>{item.count}</b></div></li>)}</ul>
+        </>}
+      </details>
+    <FinanceTools title="Ferramentas de cobrança" items={[
+      { label: "Cobrança de hoje", description: "Trabalhe a fila de contatos e pedidos de acordo.", href: "/operador/cobranca-hoje" },
+      { label: "Baixas e boletos em lote", description: "Baixe o modelo e confira o efeito da planilha antes de aplicar.", href: "/operador/cobrancas/lote" },
+      { label: "Avisos automáticos", description: "Consulte a fila, canais e falhas dos lembretes.", href: "/operador/cobrancas/lembretes" },
+    ]} />
     <p className="ob-quiet">Os boletos são emitidos em nome da CredMaisPay. A loja não cobra: ela acompanha as vendas e recebe a antecipação da venda.</p>
   </div>;
 }

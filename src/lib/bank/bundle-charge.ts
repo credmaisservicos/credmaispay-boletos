@@ -8,7 +8,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 type BundleQuote = {
   sale_id: string; protocol: string; payer_name: string; payer_cpf: string; payer_email: string | null; numbers: number[];
   items: { installment_number: number; pay_cents: number }[]; amount_cents: number;
-  last_charge_id: string | null; pix_copy_paste: string | null; pix_expires_at: string | null;
 };
 export type BundlePix = { copyPaste: string; expiresAt: string; amountCents: number; count: number };
 export type BundlePixResult = { ok: true; pix: BundlePix } | { ok: false; reason: "not_found" | "not_configured" | "failed" };
@@ -26,9 +25,6 @@ export async function issueBundlePix(source: { token: string; saleId: string } |
   if (!quote) return { ok: false, reason: "not_found" };
   let amountCents = Number(quote.amount_cents);
   const count = quote.items.length;
-  if (quote.pix_copy_paste && quote.pix_expires_at && new Date(quote.pix_expires_at).getTime() > Date.now() + 5 * 60_000) {
-    return { ok: true, pix: { copyPaste: quote.pix_copy_paste, expiresAt: quote.pix_expires_at, amountCents, count } };
-  }
   const config = getBankConfig();
   const admin = createSupabaseAdminClient();
   if (!config || !admin) return { ok: false, reason: "not_configured" };

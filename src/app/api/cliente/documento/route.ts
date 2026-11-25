@@ -1,4 +1,4 @@
-import { loadCustomerOverview, openItems } from "@/lib/customer/session";
+import { loadCustomerOverview, purchaseOutstandingCents } from "@/lib/customer/session";
 import { textPdf } from "@/lib/pdf";
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
@@ -52,9 +52,7 @@ export async function GET(request: Request) {
   if (kind === "quitacao") {
     const purchase = overview.purchases.find((item) => item.sale_id === url.searchParams.get("compra"));
     if (!purchase) return new Response("Compra não encontrada.", { status: 404 });
-    const open = purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated);
-    const agreementOpen = (purchase.agreement?.installments ?? []).some((item) => item.status === "open");
-    if (open.length || agreementOpen || purchase.status === "cancelled") return new Response("A declaração de quitação fica disponível quando todas as parcelas estiverem pagas.", { status: 409 });
+    if (purchase.status === "cancelled" || purchaseOutstandingCents(purchase) !== 0) return new Response("A declaração de quitação fica disponível quando o saldo desta compra for zero.", { status: 409 });
     // Only what was actually paid: installments marked paid (renegotiated or cancelled ones are not), the agreement and the entry.
     const paidInstallments = purchase.installments.filter((item) => item.status === "paid");
     const paidAgreement = (purchase.agreement?.installments ?? []).filter((item) => item.status === "paid");
@@ -69,7 +67,7 @@ export async function GET(request: Request) {
 
   if (kind === "nada-consta") {
     const purchases = overview.purchases.filter((purchase) => purchase.status !== "cancelled");
-    if (!purchases.length || openItems(overview).length) return new Response("A declaração de nada consta fica disponível quando todas as compras estiverem quitadas.", { status: 409 });
+    if (!purchases.length || purchases.some((purchase) => purchaseOutstandingCents(purchase) !== 0)) return new Response("A declaração de nada consta fica disponível quando todas as compras estiverem quitadas.", { status: 409 });
     return respond(textPdf({
       title: "Declaração de nada consta",
       body: `Declaramos, para os devidos fins, que até a data de emissão deste documento não constam valores em aberto em nome de ${overview.name}, CPF ${cpfText(overview.cpf)}, no crediário administrado pela ${support}.\n\nCompras quitadas:\n${purchases.map((purchase) => `${purchase.protocol}  ${purchase.product}  ${purchase.store}  ${day(purchase.created_at)}`).join("\n")}\n\nNada mais é devido em relação a estas compras.`,

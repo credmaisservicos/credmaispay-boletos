@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiDocumentPrecheck, AI_REVIEW_MODEL, aiReviewConfigured } from "@/lib/ai/credit-review";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { storedBytesProblem } from "@/lib/attachment-file.mjs";
 
 export type PrecheckOutcome = "ok" | "attention" | "unavailable" | "done" | "busy" | "rate_limited" | "not_allowed" | "not_configured";
 
@@ -42,7 +43,7 @@ export async function runDocumentPrecheck(client: SupabaseClient, documentId: st
     details: { document_id: document.id, document_type: document.document_type, model: AI_REVIEW_MODEL, purpose: "precheck" },
   });
   if (auditError) {
-    await finish({ status: "unavailable", summary: "NÃ£o foi possÃ­vel registrar a leitura do documento." });
+    await finish({ status: "unavailable", summary: "Não foi possível registrar a leitura do documento." });
     return "unavailable";
   }
   const [{ data: blob }, { data: identity }] = await Promise.all([
@@ -54,8 +55,14 @@ export async function runDocumentPrecheck(client: SupabaseClient, documentId: st
     return "unavailable";
   }
   try {
+    const data = Buffer.from(await blob.arrayBuffer());
+    const realProblem = storedBytesProblem(data, document.mime_type, document.mime_type === "application/pdf" ? MAX_PDF_BYTES : MAX_IMAGE_BYTES);
+    if (realProblem) {
+      await finish({ status: "unavailable", summary: realProblem === "tipo" ? "O formato do arquivo não confere com o envio. A análise confere normalmente." : "Arquivo grande demais para a pré-checagem. A análise confere normalmente." });
+      return "unavailable";
+    }
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-    const result = await aiDocumentPrecheck({ type: document.document_type, mime: document.mime_type, data: Buffer.from(await blob.arrayBuffer()), statementMonth: document.statement_month }, identity, today);
+    const result = await aiDocumentPrecheck({ type: document.document_type, mime: document.mime_type, data, statementMonth: document.statement_month }, identity, today);
     if (!result.value) {
       await finish({ status: "unavailable", model: result.model, summary: "A IA não conseguiu conferir este documento." });
       return "unavailable";

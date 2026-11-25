@@ -18,7 +18,7 @@ export function ReconciliationActions({ row }: { row: ReconciliationRow }) {
   const hidden = { kind: row.kind, ref: row.ref, outcome: row.outcome ?? "" };
   const evidence = <label>Evidência ou referência do comprovante<textarea name="evidence" required minLength={3} maxLength={500} rows={2} placeholder="Referência no extrato, protocolo do banco ou comprovante arquivado. Não inclua senhas nem dados bancários completos." /></label>;
   return <ActionMenu>
-    {row.kind !== "payout_event" && row.kind !== "duplicate_payment" && <FinancialForm action={resolveReconciliation} hidden={{ ...hidden, mode: "reprocess" }}
+    {row.kind !== "payout_event" && row.kind !== "duplicate_payment" && !row.outcome?.startsWith("asaas:PAYMENT_") && <FinancialForm action={resolveReconciliation} hidden={{ ...hidden, mode: "reprocess" }}
       label="Reprocessar vínculo existente" warning="Usa o evento bancário original e o vínculo já registrado. Só dá baixa quando valor e situação da dívida permitem. Não aceita baixa genérica."
       confirmLabel="Conferi a origem e autorizo reprocessar este pagamento">{evidence}</FinancialForm>}
     {row.kind === "unknown_charge" && row.charge_id && <ReconciliationLinkForm eventId={row.ref} />}

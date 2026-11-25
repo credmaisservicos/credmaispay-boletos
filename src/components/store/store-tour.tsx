@@ -11,11 +11,11 @@ type Step = { title: string; text: string; targets: string[]; sell?: boolean };
 
 const STEPS: Step[] = [
   { title: "Boas-vindas ao painel da loja", text: "Em um minuto mostramos onde ficam as tarefas do dia a dia. Você pode pular agora e refazer o tour depois em Ajuda.", targets: [] },
-  { title: "O menu em blocos", text: "As telas ficam em blocos como Vender, Clientes e Loja. Clique no nome do bloco para abrir as telas dele. No celular, use a barra de baixo e o botão Mais.", targets: [".sidebar-nav .store-nav-group > summary", ".mobile-tabbar"] },
-  { title: "Nova solicitação", text: "Comece aqui uma venda no crediário: dados do cliente, documentos e envio para a análise da CredMaisPay.", targets: [".store-topbar-cta", ".sidebar-cta", '.mobile-tabbar a[href="/loja/solicitacoes/nova"]'], sell: true },
-  { title: "Simular parcelas", text: "Mostre as parcelas ao cliente antes de preencher a ficha, sem CPF nem documentos. No celular, fica no menu Mais, em Vender.", targets: ['.sidebar-nav a[href="/loja/simulador"]'] },
+  { title: "Encontre as tarefas da loja", text: "Início, Solicitações e Clientes são os atalhos principais. No celular, toque em Mais para abrir as outras áreas.", targets: ['.sidebar-nav a[href="/loja/solicitacoes"]', ".mobile-tabbar"] },
+  { title: "Nova solicitação", text: "Comece em Início ou Solicitações. Preencha os dados do cliente, anexe os documentos e envie para análise.", targets: ['.store-home .ob-acts a[href="/loja/solicitacoes/nova"]', ".store-topbar-cta", ".sidebar-cta"], sell: true },
+  { title: "Simular parcelas", text: "Mostre as parcelas ao cliente antes de preencher a ficha. No celular, abra Mais e procure Simular parcelas em Atendimento.", targets: ['.sidebar-nav a[href="/loja/simulador"]'] },
   { title: "Ajuda desta tela", text: "Em qualquer tela, o botão Ajuda abre o guia daquela tela no tutorial.", targets: [".store-help-fab"] },
-  { title: "Tutorial", text: "Em Loja, Ajuda e suporte, o Tutorial tem guias passo a passo de cada tela, com busca. Para ver este tour de novo, use Fazer o tour de novo na Ajuda.", targets: ['.sidebar-nav a[href="/loja/tutorial"]', ".sidebar-nav .store-nav-group:last-of-type > summary"] },
+  { title: "Guia de uso", text: "Em Minha loja, abra Ajuda e suporte para encontrar o Guia de uso. Você também pode reiniciar este tour na Ajuda.", targets: ['.sidebar-nav a[href="/loja/tutorial"]', ".sidebar-nav .store-nav-group:last-of-type > summary"] },
 ];
 
 /** Asks the shell's tour to start (used by "Fazer o tour de novo" on /loja/ajuda). */

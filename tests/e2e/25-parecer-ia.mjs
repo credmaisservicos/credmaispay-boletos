@@ -42,12 +42,26 @@ try {
   // Customer with a paid-on-time previous purchase (3 installments).
   const customer = (await service("POST", "/rest/v1/customers", { store_id: storeId, created_by: st.id, full_name: "Cliente QA IA", cpf: cpf(), birth_date: "1988-03-10", phone: PHONE, email: `c-ia-${tag}@teste.invalid`, occupation: "Vendedora", monthly_income_cents: 300000, city: "São Paulo", state: "SP" })).data[0];
   const application = (status, amount) => service("POST", "/rest/v1/applications", { store_id: storeId, created_by: st.id, customer_id: customer.id, request_key: randomUUID(), status, proposed_sale_amount_cents: amount, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: Math.ceil(amount * 1.1 / 3), proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString(), submitted_at: new Date().toISOString() }).then((r) => r.data?.[0]);
+  const addCompleteEvidence = async (applicationId) => {
+    const statementMonths = [-1, -2, -3].map((offset) => {
+      const month = new Date(); month.setUTCDate(1); month.setUTCMonth(month.getUTCMonth() + offset);
+      return month.toISOString().slice(0, 10);
+    });
+    const documents = [
+      { document_type: "identity", file_name: "identity.pdf", statement_month: null },
+      { document_type: "address", file_name: "address.pdf", statement_month: null },
+      ...statementMonths.map((statement_month, index) => ({ document_type: "bank_statement", file_name: `statement-${index}.pdf`, statement_month })),
+      { document_type: "payslip", file_name: "payslip.pdf", statement_month: null },
+    ].map((document) => ({ ...document, store_id: storeId, application_id: applicationId, mime_type: "application/pdf", file_size_bytes: 100, object_path: `${storeId}/${applicationId}/${document.file_name}`, uploaded_by: st.id }));
+    return service("POST", "/rest/v1/application_documents", documents, { Prefer: "return=minimal" });
+  };
   const previous = await application("approved", 60000);
   const sale = (await service("POST", "/rest/v1/sales", { store_id: storeId, application_id: previous.id, created_by: st.id, sale_amount_cents: 60000, entry_cents: 0, installment_count: 3, installment_cents: 20000, total_installments_cents: 60000, pricing_version: 0, status: "paid" })).data?.[0];
   const installments = (await service("POST", "/rest/v1/installments", [1, 2, 3].map((n) => ({ store_id: storeId, sale_id: sale?.id, installment_number: n, due_on: day(-100 + n * 30), amount_cents: 20000, status: "paid", paid_at: new Date(Date.now() + (-102 + n * 30) * 86400000).toISOString(), paid_amount_cents: 20000 })))).data;
   check("histórico de compra criado", Boolean(sale?.id) && Array.isArray(installments) && installments.length === 3, JSON.stringify(sale ?? installments).slice(0, 200));
 
   const app = await application("submitted", 90000);
+  check("documentos completos criados para a proposta de teste", (await addCompleteEvidence(app.id)).ok);
   const input = (await srpc("ai_review_input", { p_application_id: app.id })).data;
   check("entrada da IA traz o histórico do CPF", input?.history?.paid_installments === 3 && input?.history?.paid_late_installments === 0, JSON.stringify(input?.history));
   check("entrada da IA sem nome, CPF ou contato", input && !JSON.stringify(input).includes("Cliente QA IA") && !JSON.stringify(input).includes(customer.cpf) && !JSON.stringify(input).includes(PHONE) && !JSON.stringify(input).includes("teste.invalid"));
@@ -55,7 +69,7 @@ try {
   check("ninguém além do servidor chama a aprovação automática", !(await rpc(A, "auto_approve_application", { p_application_id: app.id })).ok && !(await rpc(S, "auto_approve_application", { p_application_id: app.id })).ok);
 
   // Opinion row as the worker writes it.
-  await service("POST", "/rest/v1/application_ai_reviews", { application_id: app.id, store_id: storeId, recommendation: "approve", documents_ok: true, summary: "Cliente com 3 parcelas pagas em dia e parcela de 11% da renda.", points: ["3 parcelas pagas em dia", "Comprometimento de 11%"], model: "claude-opus-5-5" }, { Prefer: "return=minimal" });
+  await service("POST", "/rest/v1/application_ai_reviews", { application_id: app.id, store_id: storeId, recommendation: "approve", documents_ok: true, documents_read_complete: true, summary: "Cliente com 3 parcelas pagas em dia e parcela de 11% da renda.", points: ["3 parcelas pagas em dia", "Comprometimento de 11%"], model: "claude-opus-5-5" }, { Prefer: "return=minimal" });
   check("loja não vê o parecer da IA", Array.isArray((await call("GET", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}&select=summary`, { token: S.access_token })).data) && (await call("GET", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}&select=summary`, { token: S.access_token })).data.length === 0);
   check("loja não grava parecer", !(await call("POST", "/rest/v1/application_ai_reviews", { token: S.access_token, body: { application_id: app.id, store_id: storeId, recommendation: "approve", documents_ok: true, summary: "x", model: "x" } })).ok);
   check("analista vê o parecer", (await call("GET", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}&select=summary`, { token: AN.access_token })).data?.length === 1);
@@ -74,6 +88,9 @@ try {
   await service("PATCH", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}`, { recommendation: "request_info" }, { Prefer: "return=minimal" });
   check("IA não sugere aprovar: não aprova", (await srpc("auto_approve_application", { p_application_id: app.id })).data === "parecer");
   await service("PATCH", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}`, { recommendation: "approve" }, { Prefer: "return=minimal" });
+  await service("PATCH", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}`, { documents_read_complete: false }, { Prefer: "return=minimal" });
+  check("evidência não lida impede autoaprovação", (await srpc("auto_approve_application", { p_application_id: app.id })).data === "documentos");
+  await service("PATCH", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}`, { documents_read_complete: true }, { Prefer: "return=minimal" });
   const detailBefore = await page(`/operador/solicitacoes/${app.id}`, AN);
   check("ficha mostra o parecer da IA", detailBefore.includes("Parecer da IA") && detailBefore.includes("Sugere aprovar") && detailBefore.includes("3 parcelas pagas em dia"), detailBefore.includes("Não foi possível carregar") ? "tela com erro" : "");
 
@@ -88,7 +105,8 @@ try {
 
   // Attention signal blocks it (same CPF asked in another store this week is one; a restriction is simplest).
   const app2 = await application("submitted", 30000);
-  await service("POST", "/rest/v1/application_ai_reviews", { application_id: app2.id, store_id: storeId, recommendation: "approve", documents_ok: true, summary: "QA", model: "x" }, { Prefer: "return=minimal" });
+  check("documentos completos criados para segunda proposta", (await addCompleteEvidence(app2.id)).ok);
+  await service("POST", "/rest/v1/application_ai_reviews", { application_id: app2.id, store_id: storeId, recommendation: "approve", documents_ok: true, documents_read_complete: true, summary: "QA", model: "x" }, { Prefer: "return=minimal" });
   await service("POST", "/rest/v1/cpf_restrictions", { cpf: customer.cpf, reason: "QA restrição" }, { Prefer: "return=minimal" });
   check("CPF com restrição: não aprova", (await srpc("auto_approve_application", { p_application_id: app2.id })).data === "sinais");
   check("analista ainda decide normalmente", (await rpc(AN, "start_application_review", { p_application_id: app2.id })).ok

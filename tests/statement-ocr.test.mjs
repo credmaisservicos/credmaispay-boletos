@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTs } from "./_ts-module.mjs";
+import * as attachmentFile from "../src/lib/attachment-file.mjs";
+
+const MAGIC = { "image/jpeg": [0xff, 0xd8, 0xff, 0xe0], "image/png": [0x89, 0x50, 0x4e, 0x47], "application/pdf": [0x25, 0x50, 0x44, 0x46] };
 
 const LINES = { legible: true, truncated: false, lines: [{ page: 1, date: "2026-08-05", amount_cents: 123456, direction: "out", counterparty: "JOAO", description: "PIX" }] };
 const ai = (value = LINES) => ({ value, model: "m", inputTokens: 10, outputTokens: 5 });
 
-function setup({ mime = "application/pdf", native = null, configured = true, ocr = null, runs = [], aiText = ai(), aiVision = ai() } = {}) {
+function setup({ mime = "application/pdf", native = null, configured = true, ocr = null, runs = [], aiText = ai(), aiVision = ai(), stored = null } = {}) {
   const log = { writes: [], calls: [] };
   const docs = [{ id: "doc1", store_id: "st", application_id: "app", mime_type: mime, file_size_bytes: 1000, object_path: "st/app/x", statement_month: "2026-08-01" }];
   const tables = { applications: [{ id: "app" }], application_documents: docs, application_statement_runs: runs };
@@ -29,7 +32,7 @@ function setup({ mime = "application/pdf", native = null, configured = true, ocr
       }
       return { data: true, error: null };
     },
-    storage: { from: () => ({ download: async () => ({ data: { arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer } }) }) },
+    storage: { from: () => ({ download: async () => ({ data: { arrayBuffer: async () => new Uint8Array(stored ?? MAGIC[mime]).buffer } }) }) },
   };
   const module = loadTs("src/lib/ai/statement-extraction.ts", {
     "server-only": {},
@@ -42,6 +45,7 @@ function setup({ mime = "application/pdf", native = null, configured = true, ocr
     "@/lib/vision/client": { visionConfigured: () => configured, visionOcr: async () => { log.calls.push("ocr"); return ocr; }, ocrUsable: (r) => r.pages.length > 0 && !r.timed_out && r.pages[0].confidence >= 0.6 },
     "@/lib/capacity/load": { refreshCapacitySnapshot: async () => {} },
     "@/lib/logger": { logger: { warn() {} } },
+    "@/lib/attachment-file.mjs": attachmentFile,
   });
   const final = () => log.writes.filter((w) => w.table === "application_statement_runs" && w.op === "update").at(-1).values;
   return { run: () => module.extractPendingStatements(admin), log, final, pages: () => log.writes.filter((w) => w.table === "application_document_pages" && w.op === "insert").flatMap((w) => w.row) };
@@ -108,4 +112,12 @@ test("OCR truncado (mais páginas que o limite) marca o extrato como truncado", 
   const s = setup({ ocr: { ok: true, value: { ...okOcr.value, truncated: true } } });
   await s.run();
   assert.equal(s.final().truncated, true);
+});
+
+test("extrato cujo conteúdo real não confere com o tipo declarado não vai para OCR nem IA", async () => {
+  const s = setup({ mime: "application/pdf", stored: [0x4d, 0x5a, 0x90, 0x00], ocr: okOcr });
+  await s.run();
+  assert.ok(!s.log.calls.includes("ocr") && !s.log.calls.includes("vision-ai"));
+  assert.equal(s.final().status, "unavailable");
+  assert.match(s.final().summary, /formato/);
 });

@@ -1,17 +1,21 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
+import { getAccessContext } from "@/lib/auth/access";
 
-export default function AccessDeniedPage() {
+export default async function AccessDeniedPage() {
+  const context = await getAccessContext();
+  const canReturnToPanel = context?.membership?.active === true;
   return <main className="status-page">
     <section className="status-page-card">
-      <ShieldAlert className="mx-auto text-brand" size={34} />
+      <ShieldAlert className="mx-auto text-brand" size={34} aria-hidden />
       <h1>Acesso indisponível</h1>
-      <p>Sua conta não está liberada no momento. Isso acontece quando ela ainda não foi vinculada a uma loja ou ao perfil de operador, quando o acesso foi desativado ou quando a loja está suspensa.</p>
-      <p>Peça ao responsável da sua loja ou à equipe CredMaisPay para revisar o acesso.</p>
+      <p>{canReturnToPanel ? "Você pode voltar ao seu painel. Se precisar desta página, fale com o responsável pela conta ou unidade." : "Para pedir acesso, fale com o responsável pela conta ou unidade."}</p>
       <div className="status-page-actions">
-        <form action={signOut}><button className="button-primary w-full" type="submit">Entrar com outra conta</button></form>
-        <Link href="/entrar" className="button-secondary">Voltar ao acesso</Link>
+        {canReturnToPanel && <Link href="/inicio" className="button-primary">Voltar ao meu painel</Link>}
+        {context
+          ? <form action={signOut}><button className={`${canReturnToPanel ? "button-secondary" : "button-primary"} w-full`} type="submit">Entrar com outra conta</button></form>
+          : <Link href="/entrar" className="button-primary">Ir para entrar</Link>}
       </div>
     </section>
   </main>;

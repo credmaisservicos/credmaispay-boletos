@@ -96,11 +96,6 @@
 .loja-wave .cancel-preview { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); font-size: 12px; }
 .loja-wave .cancel-preview ul { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
 
-.loja-wave .bureau-bundles { display: flex; flex-wrap: wrap; gap: 6px; }
-.loja-wave .bureau-bundles .filter-chip.is-active { border-color: var(--ink); background: var(--ink); color: var(--surface); }
-.loja-wave .bureau-total { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
-.loja-wave .bureau-total dt { color: var(--muted); font-size: 12px; }
-.loja-wave .bureau-total dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
 .loja-wave .low-balance-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 10px; background: var(--warn-soft); color: var(--ink); font-size: 14px; font-weight: 600; }
 /* Setup fee close to the block date: banner on every store page. */
 .fee-block-banner { display: grid; gap: 8px; margin-bottom: 12px; }

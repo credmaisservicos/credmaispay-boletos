@@ -36,8 +36,9 @@ export function DemoShell({
         <header className="topbar">
           <Link href="/demo" className="mobile-brand" aria-label="CredMaisPay, início"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} /></Link>
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong>{title}</strong></div>
-          <div className="topbar-actions">{onReset && <button className="button-secondary" type="button" onClick={onReset}>Restaurar demonstração</button>}<span className="preview-badge"><Activity size={13} /> Prévia local</span></div>
+          <div className="topbar-actions"><span className="preview-badge"><Activity size={13} aria-hidden /> Demonstração</span></div>
         </header>
+        {onReset && <div className="no-print px-4 pt-3 text-right"><button className="button-secondary" type="button" onClick={onReset}>Reiniciar cenário</button></div>}
         {children}
       </div>
       <nav className="mobile-tabbar demo-mobile-tabbar" aria-label="Atalhos da demonstração">

@@ -1,41 +1,50 @@
 import Link from "next/link";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { Camera, CheckCircle2, MessageCircle } from "lucide-react";
 import { z } from "zod";
 import { ErrorNote } from "@/components/ui";
 import { requireRole } from "@/lib/auth/access";
+import { fieldReceiptName, readFieldReceipt } from "@/lib/security/field-receipt.mjs";
 import { queryText } from "@/lib/ui/search-params.mjs";
-import { FieldForm } from "./field-form";
+import { ClearFieldSubmissionToken, FieldForm } from "./field-form";
 
 const storeListSchema = z.array(z.object({
   slug: z.string().min(2), name: z.string().min(2), city: z.string().nullable(), state: z.string().nullable(),
 }));
 
 /** Field agent fills the credit form with the customer and sends it to a partner store. */
-export default async function NewFieldForm({ searchParams }: { searchParams: Promise<{ ok?: string | string[]; loja?: string | string[]; fotos?: string | string[] }> }) {
-  const { client } = await requireRole(["field_agent"]);
+export default async function NewFieldForm({ searchParams }: { searchParams: Promise<{ referencia?: string | string[]; confirmacao?: string; ok?: string; loja?: string; fotos?: string }> }) {
+  const { client, user } = await requireRole(["field_agent"]);
   const params = await searchParams;
-  const name = queryText(params.ok, 180);
-  const storeName = queryText(params.loja, 120);
-  const token = queryText(params.fotos, 60);
-  if (name && /^[A-Za-z0-9_-]{43}$/.test(token)) {
+  const reference = z.uuid().safeParse(queryText(params.referencia, 80)).data;
+  if (params.ok !== undefined || params.loja !== undefined || params.fotos !== undefined) {
+    redirect(reference ? `/rua/nova?referencia=${reference}` : "/rua/nova?confirmacao=indisponivel");
+  }
+  const token = reference
+    ? readFieldReceipt((await cookies()).get(fieldReceiptName(reference))?.value, user.id, reference)
+    : null;
+  if (reference && token) {
     const requestHeaders = process.env.STORE_HOST ? null : await headers();
     const host = process.env.STORE_HOST || requestHeaders?.get("x-forwarded-host") || requestHeaders?.get("host") || "";
     const photos = `https://${host.split(",")[0].trim()}/enviar/${token}`;
     return <section className="capp-card capp-done">
-      <CheckCircle2 size={40} />
-      <h2>Ficha de {name} enviada{storeName ? ` para a ${storeName}` : ""}!</h2>
+      <ClearFieldSubmissionToken agentId={user.id} token={token} />
+      <CheckCircle2 size={40} aria-hidden />
+      <h1>Ficha enviada</h1>
+      <p className="capp-muted">Protocolo {reference.slice(0, 8).toUpperCase()}</p>
       <p className="capp-muted">Agora as fotos dos documentos: RG ou CNH, comprovante de endereço e comprovante de renda (holerite ou extratos dos últimos 3 meses).</p>
-      <p className="capp-toast is-bad" role="note">Faça agora: este link de fotos não aparece de novo no painel. Ele vale por 3 dias.</p>
+      <p className="capp-muted">O link de fotos vale por 3 dias. Você pode reabrir esta confirmação neste navegador por 30 minutos.</p>
       <a className="capp-button" href={photos}><Camera size={18} /> Tirar fotos agora</a>
-      <a className="capp-button is-secondary" href={`https://wa.me/?text=${encodeURIComponent(`Olá, ${name}! Envie as fotos dos seus documentos por este link: ${photos}`)}`} target="_blank" rel="noreferrer"><MessageCircle size={18} /> Mandar o link das fotos ao cliente</a>
+      <a className="capp-button is-secondary" href={`https://wa.me/?text=${encodeURIComponent(`Olá! Envie as fotos dos seus documentos por este link: ${photos}`)}`} target="_blank" rel="noreferrer"><MessageCircle size={18} /> Mandar o link das fotos ao cliente</a>
       <Link className="capp-button is-secondary" href="/rua/nova">Nova ficha</Link>
-      <Link className="capp-button is-secondary" href="/rua">Voltar ao painel</Link>
+      <Link className="capp-button is-secondary" href={`/rua#ficha-${reference}`}>Acompanhar fichas enviadas</Link>
     </section>;
   }
-  if (params.ok !== undefined || params.fotos !== undefined) return <section className="capp-card">
-    <ErrorNote>Não foi possível recuperar a confirmação e o link das fotos. Confira as fichas enviadas no painel antes de iniciar outra.</ErrorNote>
-    <Link className="capp-button is-secondary" href="/rua">Ver fichas enviadas</Link>
+  if (params.referencia !== undefined || params.confirmacao !== undefined) return <section className="capp-card">
+    <h1>Confirmação indisponível</h1>
+    <ErrorNote>Confira as fichas enviadas no painel antes de iniciar outra ficha.</ErrorNote>
+    <Link className="capp-button is-secondary" href="/rua#rua-forms-title">Ver fichas enviadas</Link>
     <Link className="capp-button is-secondary" href="/rua/nova">Iniciar outra ficha</Link>
   </section>;
 
@@ -51,7 +60,7 @@ export default async function NewFieldForm({ searchParams }: { searchParams: Pro
     <Link className="capp-button is-secondary" href="/rua">Voltar ao painel</Link>
   </section>;
   return <div className="ob-page">
-    <div className="ob-hello om-rise"><div><p>Assistente rápido</p><h1>Nova ficha de cliente</h1></div></div>
-    <FieldForm stores={stores} />
+    <div className="ob-hello om-rise"><h1>Nova ficha de cliente</h1></div>
+    <FieldForm key={user.id} agentId={user.id} stores={stores} />
   </div>;
 }

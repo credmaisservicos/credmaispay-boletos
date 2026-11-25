@@ -10,6 +10,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { ListPagination } from "@/components/list-pagination";
 import { SupportReplyForm, SupportTicketForm } from "@/components/support-forms";
+import { StoreToast } from "@/components/store/store-toast";
 import { supportListQuery } from "@/lib/support-form-state";
 import { ConfirmAction } from "@/components/confirm-action";
 import { storeListPage } from "@/lib/store/list-filters";
@@ -22,8 +23,8 @@ type Area = "operator" | "store";
 type Ticket = { id: string; store_id: string; application_id: string | null; subject: string; status: string; opened_by_operator: boolean; created_at: string; last_message_at: string; closed_at: string | null; first_reply_at?: string | null };
 
 const STATUS: Record<string, { label: (area: Area) => string; tone: string }> = {
-  open: { label: (area) => area === "operator" ? "Aguardando a CredMaisPay" : "Aguardando resposta", tone: "status-pending" },
-  answered: { label: (area) => area === "operator" ? "Aguardando a loja" : "Respondido", tone: "status-review" },
+  open: { label: () => "Aguardando a CredMaisPay", tone: "status-pending" },
+  answered: { label: () => "Aguardando a loja", tone: "status-review" },
   closed: { label: () => "Encerrado", tone: "status-declined" },
 };
 const ERRORS: Record<string, string> = {
@@ -45,10 +46,10 @@ export function TicketStatus({ status, area }: { status: string; area: Area }) {
 }
 
 /** Ticket list and the "new ticket" form. RLS limits a store to its own tickets. */
-export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId, category, userId, ownerStoreId, kpis, insights }: {
+export async function SupportInbox({ client, area, filter, error, applicationId, stores, search, page: pageParam, storeId, category, userId, ownerStoreId, kpis, insights, compact = false }: {
   client: SupabaseClient; area: Area; filter?: string; error?: string; applicationId?: string;
   search?: string; page?: string; storeId?: string; category?: string;
-  userId: string; ownerStoreId?: string;
+  userId: string; ownerStoreId?: string; compact?: boolean;
   /** Operator only: bento cards placed before and after the ticket board (the page owns their data). */
   kpis?: ReactNode; insights?: ReactNode;
   /** Operator only: stores to open a ticket for. */
@@ -145,22 +146,22 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
   }
 
   return <div className={`page-content ${area === "store" ? "store-list-page store-support" : ""}`}>
-    <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Hoje" : "Loja"}</p><h1>{area === "operator" ? "Suporte às lojas" : "Falar com a CredMaisPay"}</h1>
-      <p>{area === "operator" ? "Chamados das lojas. Responda por aqui: a loja é avisada no sininho." : "Fale com a CredMaisPay sobre solicitações, repasses, mensalidade ou o sistema. Você é avisado quando houver resposta."}</p></div><Link className="button-primary mobile-only" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</Link></div>
+    {!compact && <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Hoje" : "Loja"}</p><h1>{area === "operator" ? "Suporte às lojas" : "Falar com a CredMaisPay"}</h1>
+      <p>{area === "operator" ? "Chamados das lojas. Responda por aqui: a loja é avisada no sininho." : "Fale com a CredMaisPay sobre solicitações, repasses, mensalidade ou o sistema. Você é avisado quando houver resposta."}</p></div><Link className="button-primary mobile-only" href="#novo"><LifeBuoy size={16} aria-hidden="true" /> Novo chamado</Link></div>}
     {error && <div className="form-error mb-4" role="alert">{ERRORS[error] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {loadError && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
     <div className="detail-main">
       <section className="panel" id="chamados">
-        <div className="panel-header"><div><h2>Chamados</h2><p>{loadError ? "Consulta indisponível" : `${result?.count ?? 0} chamado(s) neste filtro`}</p></div>{!loadError && <span className="count-pill">{result?.count ?? 0}</span>}</div>
-        <form method="get" className="search-form" role="search">
+        <div className="panel-header"><h2>{compact ? "Seus chamados" : "Chamados"}</h2>{compact && <Link className="row-subtle-link" href={`${listHref(page)}#chamados`}>Abrir a lista completa</Link>}</div>
+        {!compact && <form method="get" className="search-form" role="search">
           <input type="hidden" name="filtro" value={active} />
           {applicationId && <input type="hidden" name="solicitacao" value={applicationId} />}
           <label className={area === "store" ? "store-filter-field" : "screen-reader-only"} htmlFor="support-search">{area === "operator" ? "Assunto, loja ou protocolo" : "Assunto ou protocolo"}{area === "store" && <input id="support-search" name="q" defaultValue={term} type="search" maxLength={100} placeholder="Buscar chamado…" />}</label>{area === "operator" && <input id="support-search" name="q" defaultValue={term} type="search" maxLength={100} placeholder="Assunto, loja ou protocolo" />}
           {area === "operator" && <><label className="screen-reader-only" htmlFor="support-store">Filtrar por loja</label><select id="support-store" name="loja" defaultValue={selectedStore}><option value="">Todas as lojas</option>{(stores ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></>}
           <button className="button-secondary" type="submit">Buscar</button>
           {term && <Link className="button-secondary" href={(() => { const url = new URL(listHref(1), "https://local.invalid"); url.searchParams.delete("q"); return `${url.pathname}${url.search}`; })()}>Limpar busca</Link>}
-        </form>
-        <FilterChips active={active} items={[{ key: "abertos", label: "Em aberto", href: listHref(1, "abertos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />
+        </form>}
+        {!compact && <FilterChips active={active} items={[{ key: "abertos", label: "Em aberto", href: listHref(1, "abertos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />}
         {!loadError && tickets.length > 0 && <p className="store-result-summary">{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, result?.count ?? 0)} de {result?.count ?? 0} chamado(s) neste filtro</p>}
         {!loadError && tickets.length === 0 && <p className="empty-state">Nenhum chamado neste filtro.{page > 1 && <> <Link className="button-secondary" href={listHref(1)}>Primeira página</Link></>}</p>}
         <ul className="action-list">{tickets.map((ticket) => <li key={ticket.id} className={`action-item ${ticket.status === "closed" ? "is-expired" : ticket.status === (area === "operator" ? "open" : "answered") ? "is-info" : ""}`}>
@@ -168,15 +169,15 @@ export async function SupportInbox({ client, area, filter, error, applicationId,
             <small>{area === "operator" ? `${storeName.get(ticket.store_id) ?? "Loja"} · ` : ""}{ticket.application_id ? `Solicitação ${protocol.get(ticket.application_id) ?? ""} · ` : ""}última mensagem {formatDateTime(ticket.last_message_at)}</small>
             <small><TicketStatus status={ticket.status} area={area} />{replyTime(ticket)}</small>
             {ticket.application_id && <Link className="row-subtle-link" href={`${prefix(area)}/solicitacoes/${ticket.application_id}`}>Ver solicitação {protocol.get(ticket.application_id) ?? "vinculada"}</Link>}</div>
-          <Link href={`${base}/${ticket.id}?retorno=${encodeURIComponent(returnQuery)}`} className="button-secondary shrink-0">Abrir</Link>
+          <Link href={`${base}/${ticket.id}?retorno=${encodeURIComponent(returnQuery)}`} className="button-secondary shrink-0" aria-label={`Abrir chamado: ${ticket.subject}`}>Abrir</Link>
         </li>)}</ul>
         {!loadError && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas dos chamados" />}
       </section>
-      <section className="detail-card" id="novo">
-        <div className="form-panel-heading"><span className="form-step"><LifeBuoy size={15} /></span><div><h2>Novo chamado</h2><p>{applicationId ? "Vinculado à solicitação escolhida." : "Descreva o que precisa. Não envie senhas nem dados de cartão."}</p></div></div>
+      {!compact && <section className="detail-card" id="novo">
+        <div className="form-panel-heading"><span className="form-step"><LifeBuoy size={15} /></span><div><h2>Novo chamado</h2><p>{applicationId ? "O chamado será vinculado à solicitação escolhida." : "Descreva o que precisa. Não envie senhas nem dados de cartão."}</p></div></div>
         <SupportTicketForm draftKey={`${userId}:${ownerStoreId ?? "operator"}:${applicationId ?? "new"}:${selectedStore}:${returnQuery}`} operator={area === "operator"} applicationId={applicationId} stores={stores} returnQuery={returnQuery} />
         <Link className="button-secondary mobile-only" href="#chamados">Voltar aos chamados</Link>
-      </section>
+      </section>}
     </div>
   </div>;
 }
@@ -187,7 +188,7 @@ export async function SupportThread({ client, area, id, query, userId }: {
   query: { aberto?: string; enviado?: string; fechado?: string; erro?: string; mensagens?: string; retorno?: string; anexo?: string; reaberto?: string; equipe?: string; nota?: string };
 }) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const returnQuery = supportListQuery(query.retorno ?? "", area === "operator");
+  const returnQuery = supportListQuery(typeof query.retorno === "string" ? query.retorno : "", area === "operator");
   const { data: replies } = area === "operator" ? await client.from("reply_templates").select("id, title, body").order("title").limit(200) : { data: [] };
   let messagePage = storeListPage(query.mensagens);
   const messagePageSize = 100;
@@ -229,10 +230,11 @@ export async function SupportThread({ client, area, id, query, userId }: {
   return <div className={`page-content ${area === "store" ? "store-list-page store-support" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">Suporte · {store?.name ?? "Loja"}</p><h1>{ticket.subject}</h1>
       <p className="flex flex-wrap items-center gap-2"><TicketStatus status={ticket.status} area={area} /><span>Aberto em {formatDateTime(ticket.created_at)}{ticket.opened_by_operator ? " pela CredMaisPay" : " pela loja"}</span>
-        {ticket.application_id && <Link className="table-link" href={`${prefix(area)}/solicitacoes/${ticket.application_id}`}>Solicitação {application?.protocol ?? ""}</Link>}</p></div>
-      <div className="inline-actions">{ticket.status === "closed" && <form action={reopenSupportTicket}><input type="hidden" name="ticket_id" value={ticket.id} /><button className="button-secondary" type="submit">Reabrir conversa</button></form>}<Link href="#responder" className="button-primary">{ticket.status === "closed" ? "Responder e reabrir" : "Responder"}</Link><Link href={`${base}?${returnQuery}`} className="button-secondary"><ArrowLeft size={14} aria-hidden="true" /> Voltar aos chamados</Link></div></div>
+        {ticket.application_id && <Link className="table-link" href={`${prefix(area)}/solicitacoes/${ticket.application_id}`}>Solicitação {application?.protocol ?? "vinculada"}</Link>}</p>
+      <p className="form-microcopy break-all">Protocolo {ticket.id} · última atividade {formatDateTime(ticket.last_message_at)}</p></div>
+      <div className="inline-actions">{ticket.status === "closed" && <ConfirmAction action={reopenSupportTicket} hidden={{ ticket_id: ticket.id }} label="Reabrir conversa" warning="O chamado volta à fila para acompanhamento das partes." confirmLabel="Reabrir este chamado" />}<Link href="#responder" className="button-primary">{ticket.status === "closed" ? "Responder e reabrir" : "Responder"}</Link><Link href={`${base}?${returnQuery}`} className="button-secondary"><ArrowLeft size={14} aria-hidden="true" /> Voltar aos chamados</Link></div></div>
     {query.aberto && <div className="info-banner" role="status">Chamado aberto. {area === "operator" ? "A loja foi avisada." : "A CredMaisPay foi avisada e responde por aqui."}</div>}
-    {query.enviado && <div className="info-banner" role="status">Mensagem enviada.</div>}
+    {query.enviado && (area === "store" ? <StoreToast key={ticket.last_message_at} message="Mensagem enviada." focusTargetId="support-thread-title" /> : <div className="info-banner" role="status">Mensagem enviada.</div>)}
     {query.fechado && <div className="info-banner" role="status">Chamado encerrado. Uma nova mensagem o reabre.</div>}
     {query.reaberto && <div className="info-banner" role="status">Conversa reaberta.</div>}
     {query.equipe && <div className="info-banner" role="status">Responsável, assunto e prioridade salvos.</div>}
@@ -242,7 +244,7 @@ export async function SupportThread({ client, area, id, query, userId }: {
     {query.erro && <div className="form-error mb-4" role="alert">{ERRORS[query.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar as mensagens.</ErrorNote>}
     <section className="panel" id="conversa" style={{ scrollMarginTop: 110 }}>
-      <div className="panel-header"><div><h2>Conversa</h2><p>{error ? "Consulta indisponível" : `${messageCount ?? 0} mensagem(ns) · mais recentes na primeira página`}</p></div></div>
+      <div className="panel-header"><div><h2 id="support-thread-title" tabIndex={-1}>Conversa</h2><p>{error ? "Consulta indisponível" : `${messageCount ?? 0} mensagem(ns) · mais recentes na primeira página`}</p></div></div>
       {messagePage > 1 && <p className="store-result-summary"><Link className="button-secondary" href={conversationHref(1)}>Ver mensagens mais recentes</Link></p>}
       {!error && messages.length === 0 && <p className="empty-state">Nenhuma mensagem neste chamado. Use o campo abaixo para responder.</p>}
       <div className="support-thread">{(messages ?? []).map((message) => <div key={message.id} className={`support-message ${mine(message.from_operator) ? "is-mine" : ""}`}>

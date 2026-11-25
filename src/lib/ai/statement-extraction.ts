@@ -6,6 +6,7 @@ import { nativePdfPages } from "@/lib/ai/pdf-text";
 import { ocrUsable, visionConfigured, visionOcr } from "@/lib/vision/client";
 import { refreshCapacitySnapshot } from "@/lib/capacity/load";
 import { logger } from "@/lib/logger";
+import { storedBytesProblem } from "@/lib/attachment-file.mjs";
 
 const BUCKET = "application-documents";
 const MAX_IMAGE_BYTES = 3_700_000;
@@ -42,6 +43,11 @@ export async function extractPendingStatements(admin: SupabaseClient, maxDocumen
       const { data: blob } = await admin.storage.from(BUCKET).download(doc.object_path);
       if (!blob) { await finish({ status: "failed", summary: "Arquivo indisponível." }); failed++; continue; }
       const bytes = Buffer.from(await blob.arrayBuffer());
+      const realProblem = storedBytesProblem(bytes, doc.mime_type, doc.mime_type === "application/pdf" ? MAX_PDF_BYTES : MAX_IMAGE_BYTES);
+      if (realProblem) {
+        await finish({ status: "unavailable", summary: realProblem === "tipo" ? "O formato do arquivo não confere com o envio." : "Arquivo grande demais para a leitura automática." });
+        continue;
+      }
       // Order of reading: native PDF text, then the local OCR worker (free), and only then the paid vision read of the pages.
       let texts = doc.mime_type === "application/pdf" ? await nativePdfPages(bytes) : null;
       let source: "pdf_text" | "ocr" | "vision" = texts ? "pdf_text" : "vision";

@@ -29,7 +29,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
     ] },
     { title: "Dinheiro e condições da loja", items: [
       { q: "Quem cobra o cliente?", a: "A CredMaisPay cobra as parcelas. A loja não recebe parcelas no caixa nem emite boletos por conta própria." },
-      { q: "Quanto a loja recebe?", a: commission ? `A parte do principal e a entrada, descontada a comissão de ${commission}, conforme as condições do contrato e os pagamentos confirmados. Multa e juros ficam com a CredMaisPay.` : "Não foi possível conferir sua comissão. Consulte o suporte antes de considerar um valor de repasse.", href: "/loja/repasses", link: "Consultar repasses" },
+      { q: "Quanto a loja recebe?", a: commission ? `Após o aceite do contrato e a confirmação da entrada, quando houver, o valor da venda menos a comissão de ${commission} entra como antecipação para aprovação do financeiro da CredMaisPay.` : "Não foi possível conferir sua comissão. Consulte o suporte antes de considerar um valor de repasse.", href: "/loja/repasses", link: "Consultar repasses" },
       { q: "Adesão e mensalidade", a: ready && monthly !== null ? `Período inicial: ${settings!.trial_days} dias. Adesão: ${formatCents(Number(settings!.setup_fee_cents))}. ${monthly > 0 ? `Mensalidade: ${formatCents(monthly)}.` : "Sem mensalidade."} Confira vencimentos e cobranças na tela de mensalidade.` : "As condições financeiras não puderam ser carregadas. Abra Mensalidade ou confirme com o suporte; nenhum valor padrão foi presumido.", href: "/loja/mensalidade", link: "Ver mensalidade" },
       { q: "Integração bancária", a: "Disponibilidade de Pix e confirmação automática depende da configuração do Asaas. O sistema deve informar indisponibilidade; não considere pagamento confirmado somente por um comprovante enviado." },
     ] },
@@ -53,13 +53,13 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
   const needle = term.toLocaleLowerCase("pt-BR");
   const found = needle ? visible.map(section => ({ ...section, items: section.items.filter(item => `${item.q} ${item.a}`.toLocaleLowerCase("pt-BR").includes(needle)) })).filter(section => section.items.length > 0) : visible;
   const desk = [
-    { href: "/loja/consulta", label: "Consultar CPF", Icon: ScanSearch, need: "vender" as const },
+    { href: "/loja/consulta", label: "Ver cadastro pelo CPF", Icon: ScanSearch, need: "vender" as const },
     { href: "/loja/solicitacoes/nova", label: "Nova solicitação", Icon: FileText, need: "vender" as const },
     { href: "/loja/simulador", label: "Simular parcelas", Icon: Calculator, need: "vender" as const },
     { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, need: null },
   ].filter(item => !item.need || storeCan(membership, item.need));
   return <div className="page-content ob-page ls-help">
-    <header className="ob-hello om-rise"><div><p>Ajuda · Loja</p><h1>Central de ajuda</h1><p>Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja. Busque uma dúvida ou comece pelos guias.</p></div><div className="ob-acts"><RestartTourButton /><Link className="ob-btn" href="/loja/tutorial">Tutorial passo a passo</Link><Link className="ob-btn is-dark" href="/loja/suporte#novo">Abrir chamado</Link></div></header>
+    <header className="ob-hello om-rise"><div><p>Ajuda · Loja</p><h1>Central de ajuda</h1><p>Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja. Busque uma dúvida ou comece pelos guias.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/tutorial">Tutorial passo a passo</Link><Link className="ob-btn is-dark" href="/loja/suporte#novo">Abrir chamado</Link></div></header>
     <div className="ls-help-top">
       <section className="ob-card ob-dark ls-help-hero om-rise" aria-label="Buscar na ajuda">
         <h2>Qual é a sua dúvida?</h2>
@@ -72,14 +72,14 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
         <h3>Atalhos do balcão</h3>
         <div className="ls-help-shortcuts om-stagger">{desk.map(({ href, label, Icon }) => <Link key={href} href={href} className="ls-help-shortcut om-lift"><Icon size={18} aria-hidden="true" />{label}</Link>)}</div>
       </section>
-      <section className="ob-card ls-help-start om-rise" aria-labelledby="help-start"><div className="ob-head"><div><h2 id="help-start">Comece por aqui</h2><p>Os guias que toda loja nova lê primeiro.</p></div></div>
+      {!term && <section className="ob-card ls-help-start om-rise" aria-labelledby="help-start"><div className="ob-head"><div><h2 id="help-start">Comece por aqui</h2><p>Os guias que toda loja nova lê primeiro.</p></div></div>
         <ol className="ob-list om-stagger">{START_HERE.slice(0, 6).map((slug, index) => { const guide = findGuide(slug); return guide ? <li key={slug}><Link href={`/loja/tutorial/${slug}`}><span className="ob-ico" aria-hidden>{index + 1}</span><span className="ob-txt"><strong>{guide.title}</strong><small>{guide.summary}</small></span></Link></li> : null; })}</ol>
-        <Link className="ob-chip" href="/loja/tutorial">Ver todos os guias</Link>
-      </section>
+        <div className="inline-actions"><Link className="ob-chip" href="/loja/tutorial">Ver todos os guias</Link><RestartTourButton /></div>
+      </section>}
     </div>
+    {term && found.length === 0 && <section className="ob-card" id="ajuda-resultados"><EmptyGuide title={`Nada encontrado para “${term}”`} text="Tente outra palavra, procure no tutorial completo ou fale com a CredMaisPay."><Link className="ob-btn is-dark" href="/loja/suporte#novo">Abrir chamado</Link><Link className="ob-btn" href={`/loja/tutorial/central-de-ajuda?ajuda=${encodeURIComponent(term)}`}>Ver guia da ajuda</Link><Link className="ob-btn" href="/loja/ajuda">Limpar busca</Link></EmptyGuide></section>}
+    {(!term || found.length > 0) && <HelpPage linkClassName="button-secondary" className="store-list-page store-complete store-help" eyebrow="" title={term ? "Resultados da busca" : "Perguntas e respostas"} intro="" embedded shortcuts={["No celular, use o menu inferior para as tarefas principais e Mais para as demais áreas.", "Tab percorre os controles; Enter abre um link ou aciona um botão; Espaço marca uma opção.", "Escape fecha o menu lateral. Use o zoom e as opções de acessibilidade do seu navegador para ajustar a leitura."]} sections={found} />}
     {/* Shows only when the browser offers installation (or on iPhone, with the steps); hidden once installed. */}
     <InstallApp title="Instale o painel da loja" text="Abra o CredMaisPay Loja direto da tela inicial do celular ou do computador, como um aplicativo." />
-    {term && found.length === 0 && <section className="ob-card"><EmptyGuide title={`Nada encontrado para “${term}”`} text="Tente outra palavra, procure no tutorial completo ou fale com a CredMaisPay." guide="central-de-ajuda"><Link className="ob-btn is-dark" href="/loja/suporte#novo">Abrir chamado</Link><Link className="ob-btn" href="/loja/ajuda">Limpar busca</Link></EmptyGuide></section>}
-    <HelpPage linkClassName="button-secondary" className="store-list-page store-complete store-help" eyebrow="Loja" title="Como funciona" intro="Consulte as condições atuais e os passos de cada tarefa." shortcuts={["No celular, use o menu inferior para as tarefas principais e Menu para as demais áreas.", "Tab percorre os controles; Enter abre um link ou aciona um botão; Espaço marca uma opção.", "Escape fecha o menu lateral. Use o zoom e as opções de acessibilidade do seu navegador para ajustar a leitura."]} sections={found} />
   </div>;
 }

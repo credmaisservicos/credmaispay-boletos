@@ -13,7 +13,7 @@ export function AccountPanel({ email, role, storeName, since, factor = null, pho
   const pushKey = vapidPublicKey();
   return <div className="page-content pt-0">
     <div className="detail-main">
-      <section className="detail-card">
+      <section className="detail-card" id="dados-de-acesso">
         <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dados de acesso</h2><p>Solicite a troca do seu e-mail abaixo. Para alterar o perfil, fale com o responsável da loja ou com a CredMaisPay.</p></div></div>
         <div className="detail-data-grid">
           <div className="data-item"><small>E-mail</small><strong>{email}</strong></div>
@@ -23,9 +23,9 @@ export function AccountPanel({ email, role, storeName, since, factor = null, pho
         </div>
         <AccessEmailForm />
       </section>
-      <section className="detail-card">
+      <section className="detail-card" id="trocar-senha">
         <div className="form-panel-heading"><span className="form-step"><KeyRound size={15} /></span><div><h2>Trocar senha</h2><p>Use pelo menos 12 caracteres.</p></div></div>
-        <SetPasswordForm />
+        <SetPasswordForm email={email} />
       </section>
       <TwoFactorSettings initialFactor={factor} />
       <MessageFactorSettings initialFactor={phoneFactor} guided={guidedMessageFactor} />

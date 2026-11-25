@@ -89,15 +89,15 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
       <OpticalMaterialBatchUpload />
     </section>
 
-    {oldMaterialIds.length > 0 && <section className="ob-card" aria-labelledby="mt-cleanup-title">
-      <div className="ob-head"><div><h2 id="mt-cleanup-title">Remover materiais antigos</h2><p>{oldMaterialIds.length} materiais ainda estão publicados para todas as lojas. A exclusão também remove os arquivos e preserva o histórico de auditoria.</p></div></div>
+    {oldMaterialIds.length > 0 && <details className="ob-card"><summary>Gerenciar materiais antigos</summary>
+      <div className="ob-head"><div><h2>Remover materiais antigos</h2><p>{oldMaterialIds.length} materiais ainda estão publicados para todas as lojas. A exclusão também remove os arquivos e preserva o histórico de auditoria.</p></div></div>
       <form action={deleteMaterialsBatch} className="decision-form">
         {oldMaterialIds.map((id) => <input key={id} type="hidden" name="id" value={id} />)}
         <div className="form-field"><label htmlFor="mt-delete-reason">Motivo da exclusão</label><input id="mt-delete-reason" name="reason" required minLength={3} maxLength={300} defaultValue="Substituição do acervo geral por artes para óticas." /></div>
         <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Confirmo a remoção dos {oldMaterialIds.length} materiais antigos para todas as lojas.</label>
         <PendingSubmit className="button-secondary button-danger !min-h-9" pendingLabel="Removendo materiais…">Remover materiais antigos</PendingSubmit>
       </form>
-    </section>}
+    </details>}
 
     <section className="ob-card" id="mt-novo" aria-labelledby="mt-new-title">
       <div className="ob-head"><div><h2 id="mt-new-title">Publicar novo material</h2><p>Os arquivos ficam públicos (são propaganda): não envie nada com dados de clientes.</p></div></div>

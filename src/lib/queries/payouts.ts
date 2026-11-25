@@ -6,9 +6,11 @@ import { storeFilterDay } from "@/lib/store/list-filters";
 export const PAYOUT_FILTERS = {
   status: [
     { key: "todos", label: "Todos", statuses: null },
+    { key: "aprovacao", label: "Em aprovação", statuses: ["awaiting_approval"] },
     { key: "receber", label: "A receber", statuses: ["pending", "processing"] },
     { key: "revisao", label: "Em revisão", statuses: ["failed"] },
     { key: "concluidos", label: "Concluídos", statuses: ["completed"] },
+    { key: "cancelados", label: "Cancelados", statuses: ["cancelled"] },
   ],
   source: [
     { key: "todas", label: "Todas as origens", source: null },

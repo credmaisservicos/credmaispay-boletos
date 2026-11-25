@@ -29,6 +29,8 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
   ]);
   const list = (units ?? []) as Unit[];
   const pending = (requests ?? []) as UnitRequest[];
+  const hasAdminUnit = !unitsError && list.some((item) => item.role === "store_admin");
+  const activeUnitId = unit.needsChoice ? null : membership.store_id;
   // The request page asks for the administrator of the unit this request works on (the database checks the same rule).
   const canAddHere = !unit.needsChoice && membership.role === "store_admin";
   const ownsOther = !canAddHere && list.some((item) => item.role === "store_admin");
@@ -41,17 +43,19 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
       {query.solicitada === "1" && <p className="info-banner" role="status">Pedido enviado. A CredMaisPay confere os dados e avisa quando a unidade for aprovada. Nada é cobrado antes disso.</p>}
 
       <section aria-labelledby="units-title"><h2 id="units-title">Unidades</h2>
-        {!unitsError && list.some((item) => item.role === "store_admin") && <p className="unit-link-row"><Link className="button-secondary" href="/unidades/resumo">Ver resumo de todas as unidades</Link></p>}
         {unitsError && <p className="panel-error" role="alert">Não foi possível carregar suas unidades. Isso não significa que você não tenha acesso. <RetryButton /></p>}
+        {!unitsError && list.length === 0 && <p className="info-banner" role="status">Nenhuma unidade está disponível para esta conta. Fale com o responsável pelo seu acesso.</p>}
         <ul className="units-grid">{list.map((item) => {
           const status = unitStatus(item);
+          const current = item.active && item.store_id === activeUnitId;
           return <li key={item.store_id} className="unit-card">
             <div><h3>{item.name}</h3><p>{unitPlace(item)} · {item.role === "store_admin" ? "Responsável" : "Funcionário"}</p>
-              <div className="unit-chips"><span className={`unit-chip is-${status.tone}`}>{status.label}</span>{item.is_first && <span className="unit-chip">Primeira unidade</span>}</div>
+              <div className="unit-chips"><span className={`unit-chip is-${status.tone}`}>{status.label}</span>{current && <span className="unit-chip">Ativa nesta aba</span>}{item.is_first && <span className="unit-chip">Primeira unidade</span>}</div>
               {item.role === "store_admin" && (item.overdue_fees ?? 0) + (item.open_fees ?? 0) > 0 && <p>{item.open_fees} cobrança(s) em aberto{item.overdue_fees ? `, ${item.overdue_fees} em atraso` : ""}.</p>}</div>
-            <UnitSelectButton unitId={item.store_id} className="button-primary" disabled={!item.active}>Entrar nesta unidade</UnitSelectButton>
+            <UnitSelectButton unitId={item.store_id} className="button-primary" disabled={!item.active}>{current ? "Abrir unidade ativa" : "Entrar nesta unidade"}</UnitSelectButton>
           </li>;
         })}</ul>
+        {hasAdminUnit && <p className="unit-link-row"><Link className="button-secondary" href="/unidades/resumo">Ver resumo de todas as unidades</Link></p>}
       </section>
 
       {requestsError && <p className="panel-error" role="alert">Não foi possível carregar os pedidos de nova unidade. <RetryButton /></p>}

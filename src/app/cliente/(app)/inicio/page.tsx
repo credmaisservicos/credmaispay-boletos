@@ -2,13 +2,16 @@ import { IntentLink as Link } from "@/components/intent-link";
 import NextLink from "next/link";
 import { Suspense } from "react";
 import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronRight, FileSignature, Headset, ReceiptText, RefreshCcw, ShoppingBag, Wallet } from "lucide-react";
-import { customerToken, requireCustomerOverview, openItems, recentPayments } from "@/lib/customer/session";
-import { customerMonthSummary, paymentHref } from "@/lib/customer/payments";
+import { customerToken, requireCustomerOverview, openItems, paymentUpdatePendingSales, proofPendingSales, recentPayments } from "@/lib/customer/session";
+import { customerMonthSummary, customerPaymentProofs, customerPayments, paymentHref } from "@/lib/customer/payments";
+import { getBankConfig } from "@/lib/bank/asaas";
 import { Carne, Progress } from "../progress";
 import { Proposals } from "../proposals";
 import { AgreementOffers } from "../agreement-offers";
-import { money } from "../format";
+import { dayLong, localDay, money } from "../format";
 import { HomeExtras } from "./home-extras";
+import { paymentListHref, requestThreadHref, supportHref } from "../navigation.mjs";
+import { paymentAction } from "../payment-state";
 import "./customer-dashboard.css";
 
 export default async function CustomerHomePage({ searchParams }: { searchParams: Promise<{ acordo?: string; oferta?: string }> }) {
@@ -19,21 +22,35 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const consultedLabel = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(consultedAt);
   const items = openItems(overview);
   const late = items.filter((item) => item.late);
-  const featured = late[0] ?? items[0];
+  const proofPending = proofPendingSales(overview);
+  const updating = paymentUpdatePendingSales(overview);
+  const pixEnabled = Boolean(getBankConfig());
+  const actionFor = (item: (typeof items)[number]) => paymentAction(item, proofPending, updating, pixEnabled);
+  const available = items.filter((item) => actionFor(item) === "ready");
+  const featured = available.find((item) => item.late) ?? available[0];
+  const paused = items.find((item) => actionFor(item) === "review" || actionFor(item) === "updating");
+  const unavailable = !featured && !paused ? items[0] : undefined;
   const month = customerMonthSummary(overview, items);
   const pendingContracts = overview.purchases.filter((purchase) => purchase.status !== "cancelled" && purchase.contract?.status === "pending");
+  const pendingContract = pendingContracts[0];
   const requests = overview.requests.filter((request) => request.status === "open" || request.status === "answered")
     .sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at));
-  const needsAttention = late.length > 0 || requests.length > 0;
+  const needsAttention = late.length > 0 || requests.length > 0 || Boolean(featured && (pendingContract || paused));
   const received = recentPayments(overview);
+  const [lastPayment] = customerPayments(overview);
+  const lastPaymentDay = lastPayment?.at ? localDay(lastPayment.at) : null;
+  const openProof = customerPaymentProofs(overview).find((proof) => proof.status === "open");
+  const payablePurchases = new Map(available.map((item) => [item.purchase.sale_id, item.purchase]));
+  const proofPurchase = payablePurchases.size === 1 ? payablePurchases.values().next().value : undefined;
   const purchases = [...overview.purchases].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
 
   // Dates are calendar days in Brazil; noon UTC keeps the weekday and the day count stable.
   const noon = (day: string) => new Date(`${day}T12:00:00Z`);
   const longDay = (day: string) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", timeZone: "UTC" }).format(noon(day));
   const daysLeft = featured ? Math.round((noon(featured.due_on).getTime() - noon(overview.today).getTime()) / 86_400_000) : 0;
-  const dueLine = !featured ? "Tudo em dia." : featured.late ? "Pagamento em atraso." : daysLeft === 0 ? "Vence hoje." : daysLeft === 1 ? "Vence amanhã."
-    : daysLeft < 7 ? `Vence ${new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(noon(featured.due_on)).replace("-feira", "")}.` : `Vence em ${longDay(featured.due_on)}.`;
+  const dueLine = featured ? featured.label === "Entrada" ? "Sua entrada está disponível." : featured.late ? "Pagamento em atraso." : daysLeft === 0 ? "Vence hoje." : daysLeft === 1 ? "Vence amanhã."
+    : daysLeft < 7 ? `Vence ${new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(noon(featured.due_on)).replace("-feira", "")}.` : `Vence em ${longDay(featured.due_on)}.`
+    : pendingContract ? "Você tem um contrato para revisar." : paused ? "Há uma cobrança em conferência." : unavailable ? "Há um pagamento pendente." : "Tudo em dia.";
   const featuredAgreement = featured && ["active", "completed"].includes(featured.purchase.agreement?.status ?? "");
   const featuredPlan = !featured ? [] : featuredAgreement ? featured.purchase.agreement!.installments : featured.purchase.installments;
   const featuredPaid = featuredPlan.filter((item) => item.status === "paid").length;
@@ -52,36 +69,72 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {answered === "erro" && <p className="capp-toast is-bad" role="alert">Não foi possível registrar o seu pedido de acordo. Tente novamente.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}
 
-    {pendingContracts.map((purchase) => <Link key={purchase.sale_id} href={`/cliente/compras/${purchase.sale_id}#contrato`} className="capp-alert is-info"><FileSignature size={21} aria-hidden /><span><strong>Aceite o contrato: leva menos de 1 minuto</strong><small>{purchase.product} · {purchase.store}. Depois, pague a entrada por Pix.</small></span><ChevronRight size={18} aria-hidden /></Link>)}
-
+    <section className="capp-finance-section" aria-labelledby="customer-payments-title">
+      <div className="capp-section-head">
+        <h2 id="customer-payments-title">Meus pagamentos</h2>
+        <Link href="/cliente/pagamentos" className="action-control">Ver todos <ChevronRight size={16} aria-hidden /></Link>
+      </div>
     <div className={`customer-dashboard-priority${needsAttention ? " has-attention" : ""}`}>
       <section className={`capp-home-hero${featured ? "" : " is-clear"}`} aria-labelledby="customer-priority-title">
         {featured ? <>
-          <h2 id="customer-priority-title" className="customer-dashboard-ticket-label">{featured.late ? "Em atraso · " : ""}{featured.label}, {featured.purchase.store}</h2>
+          <div className="capp-finance-feature-head"><h3 id="customer-priority-title" className="customer-dashboard-ticket-label">{featured.label} · {featured.purchase.store}</h3><span className={`capp-pill ${featured.late ? "is-bad" : "is-info"}`}>{featured.late ? "Em atraso" : featured.label === "Entrada" ? "Entrada pendente" : "A vencer"}</span></div>
           <strong className="sensitive-value capp-home-hero-amount">{money(Number(featured.amount_cents))}</strong>
-          <span className="customer-dashboard-ticket-label">{featured.due_on === overview.today ? "vence hoje" : <>{featured.late ? "venceu" : "vence"} em <time dateTime={featured.due_on}>{longDay(featured.due_on)}</time></>}</span>
+          <p className="capp-home-hero-detail">{featured.purchase.product}{featured.label !== "Entrada" && <> · {featured.late ? "Venceu" : "Vence"} em <time dateTime={featured.due_on}>{longDay(featured.due_on)}</time></>}</p>
           <div className="capp-hero-bottom">
-            <NextLink href={paymentHref(featured)} className="capp-home-hero-cta">Ver e pagar <ArrowUpRight size={18} aria-hidden /></NextLink>
+            <NextLink href={paymentHref(featured)} className="capp-home-hero-cta">{featured.label === "Entrada" ? "Pagar entrada" : "Pagar esta parcela"} <ArrowUpRight size={18} aria-hidden /></NextLink>
           </div>
+        </> : pendingContract ? <>
+          <FileSignature size={30} aria-hidden />
+          <h3 id="customer-priority-title">Revise e aceite o contrato</h3>
+          <p className="capp-home-hero-detail">{pendingContract.product} · {pendingContract.store}. O aceite libera a etapa de pagamento.</p>
+          <NextLink href={`/cliente/compras/${pendingContract.sale_id}#contrato`} className="capp-home-hero-cta">Ler e aceitar contrato <ChevronRight size={17} aria-hidden /></NextLink>
+          {pendingContracts.length > 1 && <Link href="/cliente/compras" className="action-control">Ver outras compras</Link>}
+        </> : paused ? <>
+          <ReceiptText size={30} aria-hidden />
+          <h3 id="customer-priority-title">{proofPending.has(paused.purchase.sale_id) ? "Comprovante em análise" : "Cobrança em atualização"}</h3>
+          <p className="capp-home-hero-detail">{paused.label} · {paused.purchase.store}. Aguarde a conferência antes de pagar novamente.</p>
+          <NextLink href={paymentHref(paused)} className="capp-home-hero-cta">Ver situação <ChevronRight size={17} aria-hidden /></NextLink>
+        </> : unavailable ? <>
+          <Wallet size={28} aria-hidden />
+          <h3 id="customer-priority-title">Pagamento ainda indisponível</h3>
+          <p className="capp-home-hero-detail">{unavailable.label} · {unavailable.purchase.product} · {unavailable.purchase.store}</p>
+          <NextLink href={paymentHref(unavailable)} className="capp-home-hero-cta">Acompanhar cobrança <ChevronRight size={17} aria-hidden /></NextLink>
         </> : <>
-          <CheckCircle2 size={30} aria-hidden /><h2 id="customer-priority-title">Nenhum pagamento em aberto</h2>
+          <CheckCircle2 size={30} aria-hidden /><h3 id="customer-priority-title">Nenhum pagamento em aberto</h3>
           <p className="capp-home-hero-detail">{overview.purchases.length ? "Consulte seus recibos e acompanhe os detalhes das suas compras." : "Quando fizer uma compra, os próximos pagamentos aparecem aqui."}</p>
           <NextLink href={overview.purchases.length ? "/cliente/pagamentos?status=pagos" : "/cliente/lojas"} className="capp-home-hero-cta">{overview.purchases.length ? "Ver meus recibos" : "Conhecer lojas parceiras"}<ChevronRight size={17} aria-hidden /></NextLink>
         </>}
       </section>
 
-      {featured && featuredPlan.length > 0 && <Link href={`/cliente/compras/${featured.purchase.sale_id}`} className="customer-dashboard-carne" aria-label={`${featuredProgress}. ${featured.purchase.product}. Ver a compra`}>
+      {featured && featuredPlan.length > 0 && <Link href={`/cliente/compras/${featured.purchase.sale_id}`} className="capp-card customer-dashboard-carne" aria-label={`${featuredProgress}. ${featured.purchase.product}. Ver a compra`}>
         <span className="customer-dashboard-ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" /><circle cx="32" cy="32" r="26" pathLength={1} style={{ strokeDasharray: `${featuredPaid / featuredPlan.length} 1` }} /></svg></span>
         <span><strong>{featuredProgress}</strong><small>{featured.purchase.product}. Faltam <span className="sensitive-value">{money(featuredLeft)}</span>.</small></span>
         {featuredPlan.length <= 24 && <Carne statuses={featuredPlan.map((item) => item.status)} text={featuredProgress} />}
       </Link>}
 
       {needsAttention && <section className="capp-section customer-dashboard-attention" aria-labelledby="customer-attention-title">
-        <div className="capp-section-head"><h2 id="customer-attention-title">Precisa da sua atenção</h2></div>
+        <div className="capp-section-head"><h3 id="customer-attention-title" className="capp-form-title">Precisa da sua atenção</h3></div>
+        {featured && pendingContract && <Link href={`/cliente/compras/${pendingContract.sale_id}#contrato`} className="capp-row"><span className="capp-row-icon"><FileSignature size={20} aria-hidden /></span><span className="capp-row-main"><strong>Contrato para revisar</strong><small>{pendingContract.product} · {pendingContract.store}</small></span><ChevronRight size={18} aria-hidden /></Link>}
+        {featured && paused && <Link href={paymentHref(paused)} className="capp-row"><span className="capp-row-icon"><ReceiptText size={20} aria-hidden /></span><span className="capp-row-main"><strong>{proofPending.has(paused.purchase.sale_id) ? "Comprovante em análise" : "Cobrança em atualização"}</strong><small>{paused.label} · {paused.purchase.store}</small></span><ChevronRight size={18} aria-hidden /></Link>}
         {late.length > 0 && <Link href="/cliente/pagamentos?status=atraso" className="capp-alert"><AlertTriangle size={21} aria-hidden /><span><strong>{late.length} pagamento{late.length === 1 ? "" : "s"} em atraso</strong><small>Confira os valores ou peça uma renegociação.</small></span><ChevronRight size={18} aria-hidden /></Link>}
         {requests.length > 0 && <Link href="/cliente/atendimento#pedidos" className="capp-row"><span className="capp-row-icon"><Headset size={21} aria-hidden /></span><span className="capp-row-main"><strong>{requests.some((request) => request.status === "answered") ? "Seu atendimento tem resposta" : "Estamos acompanhando seu pedido"}</strong><small>{requests.length} pedido{requests.length === 1 ? "" : "s"} em acompanhamento</small></span><ChevronRight size={18} aria-hidden /></Link>}
       </section>}
     </div>
+      <div className="capp-finance-links" aria-label="Recibos e comprovantes">
+        {lastPayment ? <div className="capp-card">
+          <div className="capp-finance-feature-head">
+            <h3 className="capp-form-title">{lastPaymentDay ? "Último recibo" : "Recibo disponível"}</h3>
+            <strong className="sensitive-value">{money(lastPayment.cents)}</strong>
+          </div>
+          <p className="capp-muted">{lastPayment.label} · {lastPayment.product}{lastPaymentDay && <> · Pago em <time dateTime={lastPaymentDay}>{dayLong(lastPaymentDay)}</time></>}</p>
+          <div className="capp-finance-toolbar">
+            <a href={`/api/cliente/documento?tipo=recibo&compra=${lastPayment.saleId}&${lastPayment.receipt}`} className="capp-button is-secondary"><ReceiptText size={17} aria-hidden /> Baixar recibo</a>
+            <Link href={paymentListHref({ status: "pagos", purchase: lastPayment.saleId, period: lastPaymentDay?.slice(0, 7) })} className="capp-back-link action-control">Ver histórico da compra <ChevronRight size={16} aria-hidden /></Link>
+          </div>
+        </div> : <Link href="/cliente/pagamentos?status=pagos" className="capp-row"><span className="capp-row-icon"><ReceiptText size={20} aria-hidden /></span><span className="capp-row-main"><strong>Histórico e recibos</strong><small>Os recibos aparecem após a confirmação do pagamento.</small></span><ChevronRight size={18} aria-hidden /></Link>}
+        {openProof && <Link href={requestThreadHref(openProof.key)} className="capp-row"><span className="capp-row-icon"><Headset size={20} aria-hidden /></span><span className="capp-row-main"><strong>Pedido de conferência em análise</strong><small>{openProof.product ? `${openProof.product} · ` : ""}Aberto em <time dateTime={openProof.day}>{dayLong(openProof.day)}</time></small><small>Acompanhar no Atendimento</small></span><ChevronRight size={18} aria-hidden /></Link>}
+      </div>
+    </section>
 
     <Suspense fallback={null}><Proposals token={token} /></Suspense>
     <Suspense fallback={null}><AgreementOffers token={token} result={offerResult} /></Suspense>
@@ -90,7 +143,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
       <div className="capp-section-head"><h2 id="customer-shortcuts-title">O que você precisa fazer?</h2></div>
       <nav className="capp-quick" aria-label="Acesso rápido">
         <Link href="/cliente/pagamentos"><span><Wallet size={23} aria-hidden /></span>Ver parcelas</Link>
-        <Link href="/cliente/pagamentos?status=pagos"><span><ReceiptText size={23} aria-hidden /></span>Meus recibos</Link>
+        <Link href="/cliente/documentos"><span><FileSignature size={23} aria-hidden /></span>Contratos e recibos</Link>
         <Link href="/cliente/negociar"><span><RefreshCcw size={23} aria-hidden /></span>Renegociar</Link>
         <Link href="/cliente/atendimento"><span><Headset size={23} aria-hidden /></span>Atendimento</Link>
       </nav>
@@ -128,11 +181,9 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
       </section>
 
       <section className="capp-section customer-dashboard-help" aria-labelledby="customer-help-title">
-        <div className="capp-section-head"><h2 id="customer-help-title">Recibos e ajuda</h2></div>
+        <div className="capp-section-head"><h2 id="customer-help-title">Ajuda com pagamento</h2></div>
         <div className="capp-list">
-          <Link href="/cliente/pagamentos?status=pagos" className="capp-row"><span className="capp-row-icon"><ReceiptText size={22} aria-hidden /></span><span className="capp-row-main"><strong>Histórico e recibos</strong><small>Consulte os pagamentos já registrados.</small></span><ChevronRight size={18} aria-hidden /></Link>
-          <Link href="/cliente/atendimento?assunto=comprovante" className="capp-row"><span className="capp-row-icon"><CheckCircle2 size={22} aria-hidden /></span><span className="capp-row-main"><strong>Já pagou?</strong><small>Envie um comprovante para conferência.</small></span><ChevronRight size={18} aria-hidden /></Link>
-          <Link href="/cliente/atendimento" className="capp-row"><span className="capp-row-icon"><Headset size={22} aria-hidden /></span><span className="capp-row-main"><strong>Fale com a CredMaisPay</strong><small>Tire dúvidas e acompanhe seus pedidos.</small></span><ChevronRight size={18} aria-hidden /></Link>
+          <Link href={supportHref("comprovante", proofPurchase?.sale_id)} className="capp-row"><span className="capp-row-icon"><CheckCircle2 size={22} aria-hidden /></span><span className="capp-row-main"><strong>Já pagou?</strong><small>Envie um comprovante para conferência.{proofPurchase && <> · <span className="sensitive-value">{proofPurchase.product} · {proofPurchase.store}</span></>}</small></span><ChevronRight size={18} aria-hidden /></Link>
         </div>
       </section>
     </div>

@@ -75,13 +75,30 @@ test('store_pix entry is not a customer balance item', () => {
   const purchase = { sale_id: ID, status: 'active', created_at: '2026-11-10T12:00:00Z', entry_cents: 5000, entry_status: 'pending', entry_charge_method: 'store_pix', entry_pix: 'STORE PIX', installments: [] };
   assert.deepEqual(openItems({ today: '2026-11-10', purchases: [purchase] }), []);
 });
-test('customer_pix and card entries remain customer-payable', () => {
+test('entry is payable in the customer app only after contract acceptance', () => {
   const { openItems } = load('lib/customer/session.ts', { 'server-only': {}, react: { cache: fn => fn } });
   for (const [method, pix] of [['customer_pix', 'CUSTOMER PIX'], ['card', 'https://asaas.example/pay']]) {
-    const [entry] = openItems({ today: '2026-11-10', purchases: [{ sale_id: ID, status: 'active', created_at: '2026-11-10T12:00:00Z', entry_cents: 5000, entry_status: 'pending', entry_charge_method: method, entry_pix: pix, installments: [] }] });
+    const base = { sale_id: ID, status: 'active', created_at: '2026-11-10T12:00:00Z', entry_cents: 5000, entry_status: 'pending', entry_charge_method: method, entry_pix: pix, installments: [] };
+    assert.deepEqual(openItems({ today: '2026-11-10', purchases: [{ ...base, contract: { status: 'pending' } }] }), []);
+    const [entry] = openItems({ today: '2026-11-10', purchases: [{ ...base, contract: { status: 'accepted' } }] });
     assert.equal(entry.label, 'Entrada');
     assert.equal(entry.pix, pix);
   }
+});
+test('sale completion waits for consent and both customer payment targets redact pending-contract entry codes', () => {
+  const migration = readFileSync(new URL('../supabase/migrations/202611220240_entry_contract_consent.sql', import.meta.url), 'utf8');
+  const applications = readFileSync(new URL('../src/app/actions/applications.ts', import.meta.url), 'utf8');
+  const completion = applications.match(/export async function completeSale[\s\S]*?(?=export async function retryNotification)/)?.[0];
+  assert.ok(completion);
+  assert.doesNotMatch(completion, /issueEntryCharge/);
+  assert.match(migration, /reserve_entry_payment[\s\S]*?sale_contracts c[\s\S]*?status='accepted'/);
+  assert.match(migration, /customer_overview_before_entry_contract_consent/);
+  assert.match(migration, /portal_view_before_entry_contract_consent/);
+  assert.match(migration, /jsonb_set\([^\n]*'\{entry_pix\}'/);
+  const portal = readFileSync(new URL('../src/app/c/[token]/page.tsx', import.meta.url), 'utf8');
+  assert.match(portal, /contractAllowsPayments = data\.contract_payment_allowed === true/);
+  assert.match(portal, /!canPay/);
+  assert.match(portal, /Aceite o contrato acima para liberar o pagamento da entrada/);
 });
 test('customer RPC payloads hide the store-owned entry charge', () => {
   const migration = readFileSync(new URL('../supabase/migrations/202611160200_customer_entry_method.sql', import.meta.url), 'utf8');
@@ -103,7 +120,7 @@ test('PayCard esconde Pix por flag do banco mesmo sem URL e conserva boleto disp
 });
 test('mapeamento do app mantém a flag independente da URL e da linha do boleto', () => {
   const { openItems } = load('lib/customer/session.ts', { 'server-only': {}, react: { cache: fn => fn } });
-  const overview = { today: '2026-11-10', purchases: [{ sale_id: ID, status: 'active', entry_cents: 0, installment_count: 1, installments: [{ number: 1, due_on: '2026-12-01', amount_cents: 10000, status: 'issued', has_boleto_charge: true, boleto_url: null, digitable_line: null }] }] };
+  const overview = { today: '2026-11-10', purchases: [{ sale_id: ID, status: 'active', contract_payment_allowed: true, entry_cents: 0, installment_count: 1, installments: [{ number: 1, due_on: '2026-12-01', amount_cents: 10000, status: 'issued', has_boleto_charge: true, boleto_url: null, digitable_line: null }] }] };
   const [item] = openItems(overview);
   assert.equal(item.has_boleto_charge, true);
   assert.equal(item.boleto_url, null);
@@ -121,4 +138,39 @@ test('portais mantêm dados e autorização existentes ao acrescentar flag de bo
   assert.match(migration, /create function public\.portal_agreement_pix_target\(p_token text, p_number integer\)/);
   assert.match(migration, /revoke all on function public\.portal_agreement_pix_target\(text, integer\) from public, anon, authenticated/);
   assert.match(migration, /grant execute on function public\.portal_agreement_pix_target\(text, integer\) to anon, authenticated/);
+});
+
+test('customer portal hides every payment method while a payment proof is under review', () => {
+  const page = readFileSync(new URL('../src/app/c/[token]/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /payment_review_pending/);
+  assert.match(page, /payment_update_pending/);
+  assert.match(page, /Comprovante em ver/);
+  assert.match(page, /paymentUpdatePending/);
+  assert.match(page, /entryPending && !paymentsPaused/);
+  assert.equal((page.match(/!paymentsPaused && pix && !item\.has_boleto_charge/g) ?? []).length, 1);
+  assert.equal((page.match(/!paymentsPaused && pix && !boleto && !item\.digitable_line/g) ?? []).length, 1);
+  assert.equal((page.match(/paymentsPaused \? <p className="status-explainer !m-0">/g) ?? []).length, 2);
+});
+
+test('database gate redacts portal charges and serializes proof review with payment creation', () => {
+  const migration = readFileSync(new URL('../supabase/migrations/202611210221_customer_payment_proof_gate.sql', import.meta.url), 'utf8');
+  assert.match(migration, /'payment_review_pending', v_pending/);
+  assert.match(migration, /jsonb_set\(v_result, '\{entry_pix\}', 'null'/);
+  assert.match(migration, /jsonb_agg\(value - 'boleto_url' - 'digitable_line'/);
+  assert.match(migration, /payment_creation_proof_guard/);
+  assert.match(migration, /guard_new_customer_charge_during_proof/);
+  assert.match(migration, /new\.kind <> 'manual_writeoff'/);
+});
+
+test('customer account overview redacts payment methods during a retained cancellation claim', () => {
+  const migration = readFileSync(new URL('../supabase/migrations/202611220238_customer_payment_proof_partial_reconciliation.sql', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../src/app/cliente/(app)/pay-card.tsx', import.meta.url), 'utf8');
+  const session = readFileSync(new URL('../src/lib/customer/session.ts', import.meta.url), 'utf8');
+  assert.match(migration, /customer_overview_before_payment_proof_reconciliation/);
+  assert.match(migration, /payment_update_pending/);
+  assert.match(migration, /entry_pix/);
+  assert.match(migration, /boleto_url/);
+  assert.match(page, /paymentUpdatePending/);
+  assert.match(page, /const paymentsPaused = Boolean\(proofPending \|\| paymentUpdatePending\)/);
+  assert.match(session, /paymentUpdatePendingSales/);
 });

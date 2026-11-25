@@ -47,13 +47,15 @@ test("Adicionar unidade follows the same rule as its destination", () => {
 });
 
 test("team of an extra unit lists linked people read only and the SQL is guarded", () => {
-  const page = read("src/app/loja/equipe/page.tsx"), sql = read("supabase/migrations/202611130188_unit_linked_access.sql");
+  const page = read("src/app/loja/equipe/page.tsx"), sql = read("supabase/migrations/202611130188_unit_linked_access.sql"), team = read("supabase/migrations/202611210226_primary_store_team_admin.sql");
   assert.match(page, /rpc\("unit_linked_access"/);
-  assert.match(page, /\{!isLinked && <ModalAction label=\{<>Editar nome/);
-  assert.match(page, /\{!self && !isLinked && <ActionMenu/);
+  assert.match(page, /\{canManageTeam && !isLinked && <ModalAction label=\{<>Editar nome/);
+  assert.match(page, /\{canManageTeam && !self && !isLinked && <ActionMenu/);
+  assert.match(page, /eq\("store_id", storeId\).*eq\("role", "store_admin"\)/);
   assert.doesNotMatch(page, /Cada e-mail pode pertencer a uma única loja/);
   assert.match(sql, /private\.is_store_admin\(\)\) and p_store_id = \(select private\.current_store_id\(\)\)/);
   assert.match(sql, /revoke all on function public\.unit_linked_access\(uuid\) from public, anon/);
+  assert.match(team, /private\.assert_primary_unit_admin\(\)/);
 });
 
 test("switching unit asks before leaving a filled request and only then writes the tab unit", () => {
@@ -103,6 +105,14 @@ test("signup moves focus to the step label and keeps the first-error focus", () 
   assert.match(form, /focusLater\(firstError\(errors\)\)/);
 });
 
+test("street wizard moves focus to the activated step without breaking scroll or keyboard order", () => {
+  const form = read("src/app/rua/nova/field-form.tsx");
+  assert.match(form, /const previousStep = useRef\(step\)/);
+  assert.match(form, /if \(previousStep\.current === step\) return;[\s\S]*?previousStep\.current = step;[\s\S]*?stepHeading\.current\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.equal(form.match(/<legend ref=\{step === \d \? stepHeading : undefined\} tabIndex=\{-1\}>/g)?.length, 4);
+  assert.match(form, /const reduceMotion = window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)\.matches;[\s\S]*?form\.scrollIntoView\(\{ block: "start", behavior: reduceMotion \? "auto" : "smooth" \}\)/);
+});
+
 test("registration fields in one row share the label height without a fixed height", () => {
   const css = read("src/app/globals.css");
   assert.match(css, /\.store-profile-form :is\(\.form-grid, \.form-grid-address\) > \.form-field \{ grid-template-rows: 1fr auto; \}/);
@@ -121,6 +131,15 @@ test("operator application details expose one honest next action", () => {
   assert.match(workflow, /Aguardar a loja concluir a venda/);
   assert.match(workflow, /Aguardar pagamento da entrada/);
   assert.match(workflow, /Acompanhar cobranças/);
+});
+
+test("remembered CPF removal focuses the new field and financial errors are announced", () => {
+  const login = read("src/app/cliente/login-flow.tsx");
+  const detail = read("src/app/operador/solicitacoes/[id]/page.tsx");
+  assert.match(login, /previousSaved\.current && !saved\) cpfInputRef\.current\?\.focus/);
+  for (const code of ["cancelamento", "baixa", "boleto", "analise"]) {
+    assert.match(detail, new RegExp(`erro === "${code}" && <div className="form-error[^>]*role="alert"`));
+  }
 });
 
 test("bureau and identity flows explain their current step while waiting", () => {
@@ -145,4 +164,16 @@ test("mobile demo exposes selected details and gives the store a direct new-prop
   assert.match(css, /\.demo-new-request \{[^}]*scroll-margin-top/);
   assert.match(css, /\.demo-mobile-action \{ display: inline-flex;/);
   assert.match(skin, /html:root \.page-content \.panel\.detail-panel \{[^}]*background: #141414; color: #f6f7f8;/);
+});
+
+test("operator queue keeps the list in the wide column: the board comes first, indicators sit in the 300px side column", () => {
+  const page = read("src/app/operador/fila/page.tsx"), board = read("src/app/operador/fila/queue-board.css");
+  const hero = page.slice(page.indexOf('className="qb-hero"'));
+  assert.ok(hero.indexOf("qb-board") < hero.indexOf('aria-label="Indicadores e controles da fila"'), "board must render before the side column");
+  assert.match(board, /\.qb-hero \{[^}]*grid-template-columns: minmax\(0, 1fr\) 300px;/);
+});
+
+test("side navigation groups cannot grow past the rail: their grid track is minmax(0, 1fr), so long labels ellipsize", () => {
+  assert.match(read("src/app/globals.css"), /\.sidebar-nav > \.grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(read("src/app/globals.css"), /\.rail-button > span \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/);
 });

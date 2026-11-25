@@ -7,18 +7,19 @@ export const metadata: Metadata = { title: "Termos de uso · CredMaisPay" };
 export default async function TermsPage() {
   await connection();
   const info = await loadLegalInfo();
-  return <LegalPage title="Termos de uso" updated="01/11/2026">
+  return <LegalPage title="Termos de uso" updated="01/11/2026" current="/termos">
     <p>A plataforma CredMaisPay Boletos é operada por {companyLine(info)}.</p>
+    <nav className="inline-actions" aria-label="Nesta página"><a href="#uso">Uso</a><a href="#seguranca">Segurança</a><a href="#registros">Registros</a><a href="#contato">Contato</a></nav>
     <ol>
-      <li><strong>Uso.</strong> Lojas parceiras e a equipe CredMaisPay usam com conta pessoal; clientes acompanham a compra pelo link pessoal.</li>
-      <li><strong>Segurança.</strong> Não compartilhe senha, código de verificação ou o link do cliente. Avise a CredMaisPay se suspeitar de acesso indevido.</li>
+      <li id="uso"><strong>Uso.</strong> Lojas parceiras e a equipe CredMaisPay usam com conta pessoal; clientes acompanham a compra pelo link pessoal.</li>
+      <li id="seguranca"><strong>Segurança.</strong> Não compartilhe senha, código de verificação ou o link do cliente. Avise a CredMaisPay se suspeitar de acesso indevido.</li>
       <li><strong>Proibido.</strong> Documentos falsos, vendas que não existem, tentar ver dados de outra loja ou cliente, copiar dados em massa e cobrança abusiva.</li>
-      <li><strong>Registros.</strong> O sistema registra as ações importantes (propostas, decisões, documentos abertos, pagamentos e aceites) para segurança e prova.</li>
+      <li id="registros"><strong>Registros.</strong> O sistema registra as ações importantes (propostas, decisões, documentos abertos, pagamentos e aceites) para segurança e prova.</li>
       <li><strong>Avisos.</strong> O sistema envia mensagens por e-mail, WhatsApp e notificações.</li>
       <li><strong>Disponibilidade.</strong> Pode haver pausas para manutenção, avisadas no topo dos painéis sempre que possível.</li>
       <li><strong>Suspensão.</strong> Contas podem ser suspensas por fraude, uso indevido ou ordem judicial.</li>
       <li><strong>Privacidade.</strong> Segue a Política de Privacidade.</li>
-      <li><strong>Contato.</strong> {contactLine(info)}.</li>
+      <li id="contato"><strong>Contato.</strong> {contactLine(info)}.</li>
     </ol>
   </LegalPage>;
 }

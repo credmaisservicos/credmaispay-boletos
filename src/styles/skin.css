@@ -67,3 +67,212 @@ html:root .filter-chip:is([aria-current="true"], [aria-current="page"], [aria-pr
 html:root :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { border-color: var(--line); border-radius: var(--radius-control); }
 html:root .info-banner { border: 0; border-radius: 14px; background: var(--surface-soft); color: var(--ink); }
 html[data-theme="dark"]:root .info-banner { background: var(--brand-soft); color: var(--ink); }
+
+/* ==========================================================================
+   Bento Polish: subtle elevation, fluid micro-interactions, discrete semantic
+   status pills, and unified Bento alignment for Auth (/entrar) & Portal (/c).
+   ========================================================================== */
+html:root {
+  --bento-border: color-mix(in srgb, var(--ink) 6.5%, transparent);
+  --bento-shadow: 0 1px 2px rgb(14 17 22 / 3%), 0 6px 20px -10px rgb(14 17 22 / 7%);
+  --bento-shadow-hover: 0 2px 6px rgb(14 17 22 / 5%), 0 14px 28px -12px rgb(14 17 22 / 12%);
+  --bento-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-theme="dark"]:root {
+  --bento-border: color-mix(in srgb, var(--ink) 11%, transparent);
+  --bento-shadow: 0 2px 10px rgb(0 0 0 / 24%);
+  --bento-shadow-hover: 0 10px 28px rgb(0 0 0 / 38%);
+}
+
+/* Crisp hairline + calibrated ambient depth on floating Bento cards & sidebar */
+html:root .page-content :is(.panel, .detail-card, .form-panel, .metric-card),
+html:root :is(.ob-card, .portal-card) {
+  border: 1px solid var(--bento-border);
+  box-shadow: var(--bento-shadow);
+}
+@media (min-width: 851px) {
+  html:root :is(.dashboard-frame, .store-shell .dashboard-frame) > .app-sidebar {
+    border: 1px solid var(--bento-border);
+    box-shadow: var(--bento-shadow);
+  }
+}
+html:root .topbar {
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+}
+html:root .module-tabs {
+  border: 1px solid var(--bento-border);
+  box-shadow: var(--bento-shadow);
+}
+
+/* Fluid tactile micro-interactions */
+html:root :is(.button-primary, .button-secondary, .ob-btn, .qb-btn, .filter-chip, .ob-chip) {
+  transition: transform 160ms var(--bento-ease), background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 180ms ease;
+}
+html:root :is(.button-primary, .ob-btn.is-dark, .qb-btn.is-dark):hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -6px rgb(14 17 22 / 28%);
+}
+html:root :is(.button-primary, .button-secondary, .ob-btn, .qb-btn):active:not(:disabled) {
+  transform: scale(0.985);
+}
+html:root :is(a.ob-card, a.metric-card) {
+  transition: transform 200ms var(--bento-ease), box-shadow 200ms var(--bento-ease), border-color 150ms ease;
+}
+html:root :is(a.ob-card, a.metric-card):hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--ink) 18%, transparent);
+  box-shadow: var(--bento-shadow-hover);
+}
+
+/* Discrete semantic status pills: quiet tinted capsules with clear scanability */
+html:root .status-pill {
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  font-size: 12px;
+  font-weight: 650;
+}
+html:root .status-pill.status-approved {
+  background: var(--good-soft) !important;
+  color: var(--good) !important;
+}
+html:root .status-pill.status-pending {
+  background: var(--warn-soft) !important;
+  color: var(--warn) !important;
+}
+html:root .status-pill.status-info {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface)) !important;
+  color: var(--accent) !important;
+}
+html:root .status-pill.status-review {
+  background: var(--surface-soft) !important;
+  color: var(--ink) !important;
+}
+html:root .status-pill:is(.status-declined, .status-cancelled) {
+  background: var(--bad-soft) !important;
+  color: var(--bad) !important;
+}
+html:root .status-pill::before {
+  width: 7px;
+  height: 7px;
+  border: 0 !important;
+  background: currentColor !important;
+}
+
+/* Auth (/entrar) aligned to the refined Bento language */
+html:root .auth-page {
+  background: var(--canvas);
+}
+html:root .auth-brand-panel {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(520px 380px at 14% 12%, rgb(29 91 240 / 20%), transparent 65%),
+    #0e1116;
+  color: #ffffff;
+}
+html:root .auth-brand-panel img {
+  width: min(196px, 60%);
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: #ffffff;
+}
+html:root .auth-brand-panel h1 span {
+  color: #7aa2ff;
+}
+html:root .auth-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 28px;
+}
+html:root .auth-highlight {
+  padding: 12px 14px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 5%);
+}
+html:root .auth-highlight strong {
+  display: block;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+html:root .auth-highlight small {
+  display: block;
+  margin-top: 2px;
+  color: rgb(255 255 255 / 66%);
+  font-size: 12px;
+  line-height: 1.4;
+}
+html:root .auth-card {
+  width: min(100%, 436px);
+  padding: clamp(24px, 3.5vw, 34px);
+  border: 1px solid var(--bento-border);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--bento-shadow);
+}
+html:root .auth-mobile-logo {
+  display: none;
+  margin-bottom: 18px;
+}
+@media (max-width: 900px) {
+  html:root .auth-page { grid-template-columns: 1fr; }
+  html:root .auth-brand-panel { display: none; }
+  html:root .auth-card::before { display: none; }
+  html:root .auth-mobile-logo { display: block; }
+}
+
+/* Customer Portal (/c/[token]) aligned to the Bento cards of /cliente */
+html:root .portal-page {
+  display: grid;
+  gap: 14px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 16px 56px;
+}
+html:root .portal-card {
+  padding: 20px 22px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+html:root .portal-card.portal-hero {
+  border-top: 4px solid var(--ink);
+}
+html:root .portal-logo {
+  width: 140px;
+  height: auto;
+  margin-bottom: 12px;
+}
+html:root .portal-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+html:root .portal-summary > div {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+html:root .portal-progress {
+  height: 7px;
+  margin-top: 14px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+html:root .portal-progress > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root :is(.button-primary, .button-secondary, .ob-btn, .qb-btn, .filter-chip, .ob-chip, a.ob-card, a.metric-card) {
+    transition: none;
+    transform: none;
+  }
+}

@@ -18,7 +18,7 @@ const loadStore = cache(async () => {
   // A single-unit account never sees this screen.
   if (context.unit.needsChoice) redirect("/unidades");
   const storeId = context.membership.store_id!;
-  const [{ data: store }, { data: blocked }] = await Promise.all([
+  const [{ data: store }, { data: blocked, error: billingError }] = await Promise.all([
     context.client.from("stores").select("id, name").eq("id", storeId).maybeSingle(),
     context.client.rpc("store_billing_block", { p_store_id: storeId }),
   ]);
@@ -26,11 +26,12 @@ const loadStore = cache(async () => {
   // The database also refuses new customers, proposals and sales for a blocked store.
   // Pages call requireStore() and are blocked; only the layout, the fee page and the account page
   // pass allowWhenBlocked.
-  return { ...context, storeId, storeName: store?.name ?? "Loja", blocked: blocked === true };
+  return { ...context, storeId, storeName: store?.name ?? "Loja", blocked: blocked === true, billingCheckError: Boolean(billingError) || typeof blocked !== "boolean" };
 });
 
 export async function requireStore(allowWhenBlocked = false) {
   const context = await loadStore();
+  if (context.billingCheckError && !allowWhenBlocked) redirect("/loja/mensalidade?erro=verificacao");
   if (context.blocked && !allowWhenBlocked) redirect("/loja/mensalidade?bloqueado=1");
   return context;
 }

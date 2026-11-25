@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { FinanceSummary } from "@/components/finance-workspace";
 import { SettingsForm } from "@/components/operator/settings-form";
 import { Percent, Save } from "lucide-react";
 import { saveDefaultAddonRate } from "@/app/actions/applications";
@@ -26,10 +28,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
     <SettingsPageHeading section="taxas" />
     {params.salvo && <div className="info-banner" role="status">Taxas padrão atualizadas. Os novos valores serão sugeridos nas análises daqui em diante.</div>}
     {params.erro && <div className="form-error" role="alert">Não foi possível salvar as taxas. Informe percentuais entre 0% e 100%, com até duas casas decimais.</div>}
+    <FinanceSummary label="Taxas padrão salvas" metrics={PAYMENT_FREQUENCIES.map((frequency) => ({ label: PAYMENT_FREQUENCY_LABELS[frequency], value: `${percent(rates[frequency])}%` }))} />
     <div className="settings-section-body">
 
       <section className="detail-card" id="taxas">
-        <div className="form-panel-heading"><span className="form-step"><Percent size={15} /></span><div><h2>Taxas padrão por frequência</h2><p>Acréscimo por parcela sobre o valor integral aprovado.</p></div></div>
+        <div className="form-panel-heading"><span className="form-step"><Percent size={15} aria-hidden="true" /></span><div><h2>Taxas padrão por frequência</h2><p>Percentual de acréscimo sobre o valor integral aprovado, aplicado conforme a frequência da proposta.</p></div></div>
         <SettingsForm formKey="saveDefaultAddonRate" action={saveDefaultAddonRate} className="decision-form">
           <div className="rates-grid">
             {PAYMENT_FREQUENCIES.map((frequency) => <div className="form-field" key={frequency}>
@@ -37,7 +40,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
               <div className="percent-input"><input id={fields[frequency]} name={fields[frequency]} inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={percent(rates[frequency])} required /><span>%</span></div>
             </div>)}
           </div>
-          <p className="form-microcopy">O operador pode ajustar a taxa em cada análise. A decisão guarda uma cópia da taxa e do total aprovados.</p>
+          <p className="form-microcopy">A alteração passa a ser sugerida nas próximas análises. As decisões já registradas e os contratos preservam a taxa e o total aprovados.</p>
           <div className="settings-form-actions"><ImpactSubmit className="button-primary" impact="A taxa muda o valor das parcelas sugeridas nas próximas análises. Vendas já decididas guardam a taxa que tinham." fields={{ monthly_percent: "Taxa mensal (%)", weekly_percent: "Taxa semanal (%)", fortnightly_percent: "Taxa quinzenal (%)" }}><Save size={14} /> Salvar taxas</ImpactSubmit><RestoreDefaults values={{ monthly_percent: percent(DEFAULT_PAYMENT_RATES_BPS.monthly), weekly_percent: percent(DEFAULT_PAYMENT_RATES_BPS.weekly), fortnightly_percent: percent(DEFAULT_PAYMENT_RATES_BPS.fortnightly) }} /></div>
         </SettingsForm>
         <p className="status-explainer">Última atualização: {settings?.updated_at ? formatDateTime(settings.updated_at) : "ainda não atualizada"}.</p>
@@ -45,5 +48,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
 
       <RatesPreview initial={{ monthly: percent(rates.monthly), weekly: percent(rates.weekly), fortnightly: percent(rates.fortnightly) }} />
     </div>
+    <nav className="ob-acts" aria-label="Navegação financeira"><Link className="ob-chip" href="/operador/financeiro">Voltar ao Financeiro</Link></nav>
   </>;
 }

@@ -41,7 +41,7 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
   const type = params.tipo && TYPES[params.tipo] ? params.tipo : "";
   const wantsSecurity = !type || Boolean(SECURITY_TYPES[type]);
   const wantsAudit = !type || Boolean(AUDIT_TYPES[type]);
-  const [security, audit, { data: team }, { data: platform }] = await Promise.all([
+  const [security, audit, { data: team, error: teamError }, { data: platform, error: platformError }] = await Promise.all([
     wantsSecurity ? client.from("security_events").select("id, created_at, actor_id, event_type, store_id, target_user_id, details").in("event_type", type ? [type] : Object.keys(SECURITY_TYPES)).order("created_at", { ascending: false }).limit(LIMIT) : Promise.resolve({ data: [], error: null }),
     wantsAudit ? client.from("audit_events").select("id, created_at, actor_id, event_type, store_id, application_id, details").in("event_type", type ? [type] : Object.keys(AUDIT_TYPES)).order("created_at", { ascending: false }).limit(LIMIT) : Promise.resolve({ data: [], error: null }),
     client.rpc("operator_team"),
@@ -57,13 +57,14 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
   const admin = operatorCan(membership.operator_role ?? "admin", "admin");
   const members = (team ?? []) as TeamMember[];
   const active = members.filter((member) => member.active);
+  active.sort((a, b) => Number(a.mfa_enabled) - Number(b.mfa_enabled) || (b.last_sign_in_at ?? "").localeCompare(a.last_sign_in_at ?? ""));
   const withoutMfa = active.filter((member) => !member.mfa_enabled);
   const neverSignedIn = active.filter((member) => !member.last_sign_in_at);
   const mfaRequired = Boolean(platform?.require_operator_mfa);
   // Recent sessions are admin-only in the database; other roles see the list without them.
   const sessions = new Map(admin ? await Promise.all(active.map(async (member) => {
-    const { data: list } = await client.rpc("user_recent_sessions", { p_user_id: member.user_id });
-    return [member.user_id, ((list ?? []) as unknown[]).length] as const;
+    const { data: list, error } = await client.rpc("user_recent_sessions", { p_user_id: member.user_id });
+    return [member.user_id, error ? null : ((list ?? []) as unknown[]).length] as const;
   })) : []);
   // eslint-disable-next-line react-hooks/purity -- one read per request: the page is dynamic
   const dayAgo = Date.now() - 86_400_000;
@@ -82,30 +83,27 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
     {params.erro && <div className="form-error" role="alert">Não foi possível encerrar as sessões. Atualize a página e tente de novo.</div>}
     <div className="ob-grid sec-grid">
       <section className="ob-card ob-dark sec-cover"><div className="ob-head"><h2>Equipe com 2FA</h2></div>
-        <div className="ob-kpi"><div><strong className="ob-big"><CountUp value={active.length - withoutMfa.length} /> <span className="ob-label">de {active.length}</span></strong><small>{mfaRequired ? "2FA obrigatória para operadores" : "2FA opcional para operadores"}</small></div></div></section>
+        <div className="ob-kpi"><div><strong className="ob-big">{teamError ? "—" : <><CountUp value={active.length - withoutMfa.length} /> <span className="ob-label">de {active.length}</span></>}</strong><small>{platformError || !platform ? "Exigência de 2FA indisponível" : mfaRequired ? "2FA obrigatória para operadores" : "2FA opcional para operadores"}</small></div></div></section>
       <section className="ob-card"><div className="ob-head"><h2>Ações sensíveis em 24 h</h2></div>
         <div className="ob-kpi"><div><strong className="ob-big"><CountUp value={last24h} /></strong><small>{last24h ? "Veja a linha do tempo abaixo." : "Nenhuma nas últimas 24 horas."}</small></div></div></section>
       <section className="ob-card sec-alerts" aria-labelledby="sec-alerts"><div className="ob-head"><h2 id="sec-alerts">Alertas de acesso</h2></div>
-        {alerts.length === 0 ? <p className="ob-ghost">Tudo certo: toda a equipe ativa usa 2FA e nenhum convite está parado.</p>
+        {teamError ? <ErrorNote retry>Os dados de acesso da equipe estão indisponíveis.</ErrorNote> : alerts.length === 0 ? <p className="ob-ghost">Tudo certo: toda a equipe ativa usa 2FA e nenhum convite está parado.</p>
           : <ul className="ob-list">{alerts.map((alert) => <li key={alert.key}><div className="sec-alert"><span className="ob-ico" aria-hidden="true">!</span><span className="ob-txt"><strong>{alert.text}</strong><small>{alert.hint}</small></span></div></li>)}</ul>}</section>
     </div>
     <div className="ob-grid sec-grid-2">
       <section className="ob-card" aria-labelledby="sec-team"><div className="ob-head"><h2 id="sec-team">Acessos da equipe</h2><span className="ob-label">{active.length} ativa(s)</span></div>
-        {active.length === 0 ? <p className="ob-ghost">Nenhum operador ativo para mostrar.</p> : <ul className="ob-list">{active.map((member) => {
-          const open = sessions.get(member.user_id) ?? 0;
+        {teamError ? <ErrorNote retry>Os acessos da equipe estão indisponíveis.</ErrorNote> : active.length === 0 ? <p className="ob-ghost">Nenhum operador ativo para mostrar.</p> : <ul className="ob-list">{active.map((member) => {
+          const open = sessions.get(member.user_id) ?? null;
           return <li key={member.user_id}><div className="sec-person"><span className="ob-txt"><strong>{member.email}{member.user_id === user.id ? " (você)" : ""}</strong>
-            <small>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.mfa_enabled ? "2FA ativa" : "sem 2FA"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}{admin ? ` · ${open} sessão(ões) recente(s)` : ""}</small></span>
-            {admin && member.user_id !== user.id && open > 0 && <ConfirmAction action={endUserSessions} hidden={{ user_id: member.user_id, return_to: "/operador/seguranca" }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" />}</div></li>;
+            <small>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.mfa_enabled ? "2FA ativa" : "sem 2FA"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}{admin && (open === null ? " · histórico de sessões indisponível" : ` · ${open} sessão(ões) recente(s)`)}</small></span>
+            {admin && member.user_id !== user.id && open !== null && open > 0 && <ConfirmAction action={endUserSessions} hidden={{ user_id: member.user_id, return_to: "/operador/seguranca" }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" />}</div></li>;
         })}</ul>}
-        <dl className="sec-facts">
+        {!teamError && <dl className="sec-facts">
           <div><dt>Sem 2FA</dt><dd>{withoutMfa.length}</dd></div>
           <div><dt>Convites não usados</dt><dd>{neverSignedIn.length}</dd></div>
           <div><dt>Contas desativadas</dt><dd>{members.length - active.length}</dd></div>
-          {admin && <div><dt>Sessões recentes</dt><dd>{[...sessions.values()].reduce((total, value) => total + value, 0)}</dd></div>}
-        </dl></section>
-      <section className="ob-card" aria-labelledby="sec-types"><div className="ob-head"><h2 id="sec-types">Eventos por tipo</h2>{type && <Link className="ob-chip" href={hrefFor("")}>Ver todos</Link>}</div>
-        <ul className="ob-bars">{Object.entries(TYPES).map(([key, label]) => { const total = rows.filter((row) => row.event_type === key).length; return <li key={key}><Link href={hrefFor(key)} aria-current={type === key ? "page" : undefined}><span>{label}</span><span className="ob-track"><i style={{ width: `${rows.length ? Math.max(total ? 4 : 0, Math.round((total / rows.length) * 100)) : 0}%` }} /></span><b>{total}</b></Link></li>; })}</ul>
-        {type && <p className="ob-quiet">As contagens consideram o filtro atual.</p>}</section>
+          {admin && <div><dt>Sessões recentes</dt><dd>{[...sessions.values()].some((value) => value === null) ? "Dados parciais" : [...sessions.values()].reduce<number>((total, value) => total + (value ?? 0), 0)}</dd></div>}
+        </dl>}</section>
     </div>
     <section className="ob-card" aria-labelledby="sec-events">
       <div className="ob-head"><div><h2 id="sec-events">Eventos sensíveis</h2><p>Últimos {LIMIT} · mais recentes primeiro</p></div><span className="ob-label">{rows.length}</span></div>
@@ -120,6 +118,9 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
         {row.application_id && <Link href={`/operador/solicitacoes/${row.application_id}`} className="ob-chip">Solicitação</Link>}
       </li>)}</ol>
     </section>
+      <details className="ob-card"><summary>Eventos por tipo</summary>{type && <Link className="ob-chip" href={hrefFor("")}>Ver todos</Link>}
+        <ul className="ob-bars">{Object.entries(TYPES).map(([key, label]) => { const total = rows.filter((row) => row.event_type === key).length; return <li key={key}><Link href={hrefFor(key)} aria-current={type === key ? "page" : undefined}><span>{label}</span><span className="ob-track"><i style={{ width: `${rows.length ? Math.max(total ? 4 : 0, Math.round((total / rows.length) * 100)) : 0}%` }} /></span><b>{total}</b></Link></li>; })}</ul>
+        {type && <p className="ob-quiet">As contagens consideram o filtro atual.</p>}</details>
     <p className="ob-quiet">Quem: e-mail para operadores; usuários de loja aparecem pelo final do identificador (veja o e-mail em Auditoria, filtrando a loja).</p>
   </div>;
 }

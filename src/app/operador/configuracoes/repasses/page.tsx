@@ -1,3 +1,5 @@
+import { FinanceSummary, FinanceTools } from "@/components/finance-workspace";
+import { formatCents } from "@/lib/ui/labels";
 import { SettingsForm } from "@/components/operator/settings-form";
 import { Save, Banknote } from "lucide-react";
 import { savePayoutBatching } from "@/app/actions/ux-payments";
@@ -13,16 +15,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
     <SettingsPageHeading section="repasses" />
     {params.repasse && <div className="info-banner" role="status">Envio agrupado salvo. Vale a partir da próxima rodada de envios.</div>}
     {params.erro === "repasse" && <div className="form-error" role="alert">Informe um valor mínimo de R$ 0,00 a R$ 100.000,00.</div>}
+    <FinanceSummary label="Configuração salva de antecipações" metrics={[
+      { label: "Modo de envio", value: settings.payout_daily_batch ? "Diário agrupado" : "Por antecipação" },
+      { label: "Mínimo por loja", value: settings.payout_daily_batch ? formatCents(Number(settings.payout_batch_min_cents)) : "Inativo", detail: "Aplicado quando o agrupamento está ligado" },
+    ]} />
     <div className="settings-section-body">
-<section className="detail-card" id="repasse">
-      <div className="form-panel-heading"><span className="form-step"><Banknote size={15} /></span><div><h2>Envio diário agrupado das antecipações</h2><p>Ligado, cada loja recebe uma transferência por dia com a soma das antecipações aprovadas, em vez de uma por venda. O agrupamento só atrasa o envio: a aprovação do financeiro continua necessária e o prazo é de até 24 horas. Desligado, o Pix sai logo depois da aprovação.</p></div></div>
+    <section className="detail-card" id="repasse">
+      <div className="form-panel-heading"><span className="form-step"><Banknote size={15} aria-hidden="true" /></span><div><h2>Envio diário agrupado das antecipações</h2><p>A aprovação do financeiro libera cada antecipação. Com o agrupamento ligado, o Asaas recebe uma transferência por loja com as antecipações aprovadas que alcançarem o mínimo diário.</p></div></div>
       <SettingsForm formKey="savePayoutBatching" action={savePayoutBatching} className="decision-form">
         <label className="cancel-confirm"><input type="checkbox" name="enabled" defaultChecked={settings?.payout_daily_batch ?? false} /> Agrupar as antecipações de cada loja em uma transferência por dia</label>
-        <div className="form-field"><label htmlFor="batch-min">Valor mínimo da transferência (R$)</label><input id="batch-min" name="min_reais" inputMode="decimal" defaultValue={(Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",")} aria-describedby="batch-min-help" /><small className="form-microcopy" id="batch-min-help">Abaixo do mínimo as antecipações esperam e somam no dia seguinte. R$ 0,00 = sem mínimo.</small></div>
+        <div className="form-field"><label htmlFor="batch-min">Valor mínimo da transferência (R$)</label><input id="batch-min" name="min_reais" inputMode="decimal" defaultValue={(Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",")} aria-describedby="batch-min-help" /><small className="form-microcopy" id="batch-min-help">Quando o total da loja fica abaixo do mínimo, o valor aprovado permanece para somar no próximo dia de envio. R$ 0,00 deixa o envio agrupado sem mínimo.</small></div>
         <div className="settings-form-actions"><ImpactSubmit className="button-primary" impact="Isto muda quando o dinheiro das antecipações chega às lojas. Vale a partir da próxima rodada de envios." fields={{ enabled: "Agrupar em uma transferência por dia", min_reais: "Valor mínimo (R$)" }}><Save size={14} /> Salvar envio agrupado</ImpactSubmit><RestoreDefaults values={{ enabled: false, min_reais: "0,00" }} /></div>
       </SettingsForm>
     </section>
-    <PayoutPreview initial={{ enabled: settings?.payout_daily_batch ?? false, min: (Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",") }} />
+    <details className="detail-card"><summary className="disclosure-button">Simular agrupamento</summary><PayoutPreview initial={{ enabled: settings?.payout_daily_batch ?? false, min: (Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",") }} /></details>
     </div>
+    <FinanceTools title="Acompanhamento" items={[
+      { label: "Antecipações", description: "Confira aprovações, fila de envio e Pix confirmados.", href: "/operador/repasses" },
+      { label: "Financeiro", description: "Volte às ferramentas de conferência, cobrança e fechamento.", href: "/operador/financeiro" },
+    ]} />
   </>;
 }

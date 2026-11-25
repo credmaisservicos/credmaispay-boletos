@@ -34,7 +34,7 @@ export default async function MessageTemplatesPage({ searchParams }: { searchPar
           <div className="ob-chips">{(["email", "whatsapp"] as const).map((channel) => { const key = `${channel}_${suffix}` as MessageKey; return <Link key={channel} href={`/operador/mensagens?texto=${key}`} scroll={false} className={`ob-chip${saved.has(key) ? " is-custom" : ""}`} aria-current={selectedKey === key ? "true" : undefined} aria-label={`${channel === "email" ? "E-mail" : "WhatsApp"}: ${moment}${saved.has(key) ? ", texto próprio" : ", texto padrão"}`}>{channel === "email" ? <Mail size={13} aria-hidden="true" /> : <MessageCircle size={13} aria-hidden="true" />}{channel === "email" ? "E-mail" : "WhatsApp"}</Link>; })}</div></li>)}</ul>
         <p className="ob-quiet">O ponto no botão marca texto próprio.</p>
       </nav>
-      <section className="ob-card ob-dark" aria-labelledby="msg-title">
+      <section className="ob-card ob-dark task-workspace" aria-labelledby="msg-title">
         <div className="ob-head msg-head"><div><h2 id="msg-title">{selected.label}</h2><p>{custom ? `Texto próprio · salvo em ${formatDateTime(custom.updated_at)}` : "Texto padrão do sistema. Ao salvar, ele vira texto próprio."}</p></div></div>
         <MessageEditor key={selectedKey} messageKey={selectedKey} channel={selected.channel} hint={selected.hint} subject={template.subject} body={template.body} custom={Boolean(custom)} />
       </section>

@@ -1,6 +1,5 @@
 /* Cobrança em lote: numbered steps (the numbering is real) with the summary and rules beside them. */
-.lt-layout { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
-.lt-layout > *, .lt-side > * { min-width: 0; }
+.lt-side > * { min-width: 0; }
 .lt-side { display: grid; gap: 12px; }
 .lt-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
 .lt-step-head { display: flex; align-items: center; gap: 12px; }
@@ -16,5 +15,4 @@
 .lt-choice small { color: var(--muted); font-size: 12px; }
 .lt-step-body .ob-btn { justify-self: start; background: var(--surface-soft); }
 .lt-rules { display: grid; gap: 8px; margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
-@media (max-width: 1000px) { .lt-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .lt-step-body { padding-left: 0; } .lt-choice { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const root = new URL("../", import.meta.url);
+const read = path => readFileSync(new URL(path, root), "utf8");
+
+test("signature table and Storage policies follow sale visibility and seller access", () => {
+  const tableSql = read("supabase/migrations/202611210216_signature_attachment_rls.sql")
+    .replace(/--.*$/gm, "").replace(/\s+/g, " ").toLowerCase();
+  const storageSql = read("supabase/migrations/202611210223_signature_storage_branch_rls.sql")
+    .replace(/--.*$/gm, "").replace(/\s+/g, " ").toLowerCase();
+  const tableInsert = tableSql.match(/create policy sale_signatures_insert[\s\S]*?;/)?.[0] ?? "";
+  const helper = storageSql.match(/create or replace function private\.unit_sale_signature_visible[\s\S]*?\$\$;/)?.[0] ?? "";
+  const capability = storageSql.match(/create or replace function private\.unit_can[\s\S]*?\$\$;/)?.[0] ?? "";
+  const storageInsert = storageSql.match(/create policy counter_signatures_insert[\s\S]*?;/)?.[0] ?? "";
+  const storageRead = storageSql.match(/create policy counter_signatures_read[\s\S]*?;/)?.[0] ?? "";
+
+  assert.match(tableSql, /drop policy if exists sale_signatures_read on public\.sale_signatures/);
+  assert.match(tableSql, /create policy sale_signatures_read on public\.sale_signatures for select to authenticated using \(\(select private\.can_see_sale\(sale_id\)\)\)/);
+  assert.match(tableInsert, /store_id = \(select private\.current_store_id\(\)\)/);
+  assert.match(tableInsert, /created_by = \(select auth\.uid\(\)\)/);
+  assert.match(tableInsert, /private\.store_can\('vender'\)/);
+  assert.match(tableInsert, /private\.can_see_sale\(s\.id\)/);
+  assert.match(tableInsert, /s\.status <> 'cancelled'/);
+  assert.match(tableInsert, /object_path = store_id::text \|\| '\/' \|\| sale_id::text \|\| '\.png'/);
+
+  assert.match(helper, /private\.unit_role\(p_store\)/);
+  assert.match(helper, /from public\.sales s join public\.applications a on a\.id = s\.application_id and a\.store_id = s\.store_id/);
+  assert.match(helper, /join public\.stores st on st\.id = s\.store_id/);
+  assert.match(helper, /not st\.staff_sees_own_only or a\.created_by = \(select auth\.uid\(\)\)/);
+  assert.match(helper, /s\.status <> 'cancelled'/);
+  assert.doesNotMatch(helper, /private\.(?:current_store_id|store_can|can_see_sale)/);
+  assert.match(storageInsert, /name ~ '\^\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\/\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\\.png\$'/);
+  assert.match(storageInsert, /private\.unit_sale_signature_visible\(split_part\(name, '\/', 1\), split_part\(name, '\/', 2\)\)/);
+  assert.match(capability, /staff_permissions ->> p_capability/);
+  assert.match(capability, /when 'caixa' then p_capability <> 'vender'/);
+  assert.match(storageInsert, /private\.unit_can\(split_part\(name, '\/', 1\), 'vender'\)/);
+  assert.doesNotMatch(storageInsert, /private\.(?:current_store_id|store_can|can_see_sale|is_operator)/);
+  assert.match(storageRead, /private\.unit_sale_signature_visible\(split_part\(name, '\/', 1\), split_part\(name, '\/', 2\)\)/);
+  assert.match(storageRead, /private\.is_operator\(\)/);
+  assert.doesNotMatch(storageRead, /private\.(?:current_store_id|store_can|can_see_sale)/);
+});
+
+test("signature evidence reads require the vender capability in table and Storage policies", () => {
+  const tableSql = read("supabase/migrations/202611220234_signature_read_capability.sql");
+  const storageSql = tableSql;
+  const tableRead = tableSql.match(/create policy sale_signatures_read[\s\S]*?;/)?.[0] ?? "";
+  const storageRead = storageSql.match(/create policy counter_signatures_read[\s\S]*?;/)?.[0] ?? "";
+  assert.match(tableRead, /private\.store_can\('vender'\)/);
+  assert.match(storageRead, /private\.unit_can\(split_part\(name, '\/', 1\), 'vender'\)/);
+  assert.match(read("tests/db/signature-attachment-rls.sql"), /cashier without vender read another seller signature/);
+  assert.match(read("tests/db/signature-attachment-rls.sql"), /branch cashier without vender read another unit seller counter signature/);
+});
+
+test("operator attachment route performs RLS read and audit before signing with admin Storage", () => {
+  const route = read("src/app/api/operador/anexo/[id]/route.ts");
+  const roleCheck = route.indexOf('context.membership.role !== "operator"');
+  const rowRead = route.indexOf('context.client.from("customer_request_attachments")');
+  const audit = route.indexOf('admin.from("audit_events").insert');
+  const signedUrl = route.indexOf('admin.storage.from("customer-attachments").createSignedUrl');
+
+  assert.ok(roleCheck >= 0 && roleCheck < rowRead);
+  assert.match(route, /!context\?\.membership\?\.active/);
+  assert.ok(rowRead >= 0 && rowRead < audit);
+  assert.ok(audit >= 0 && audit < signedUrl);
+  assert.match(route.slice(audit, signedUrl), /if \(auditError\) return/);
+  assert.doesNotMatch(route, /context\.client\.storage\.from\("customer-attachments"\)/);
+  assert.match(read("supabase/migrations/202611210216_signature_attachment_rls.sql"), /drop policy if exists customer_attachments_operator_read on storage\.objects/i);
+});
+
+test("SQL regression fixture covers staff visibility, operator access and private attachments", () => {
+  const sql = read("tests/db/signature-attachment-rls.sql");
+  for (const behavior of [
+    "seller cannot read another seller's signature",
+    "seller cannot insert another seller's signature",
+    "seller cannot upload another seller's signature",
+    "seller cannot sign a cancelled sale",
+    "seller cannot add a signature row for a cancelled sale",
+    "cashier cannot upload a counter signature",
+    "branch seller uploads own signature without active-unit header",
+    "branch seller cannot read own signature without active-unit header",
+    "branch seller read another seller signature with no active-unit header",
+    "branch seller cannot upload another seller's signature with no active-unit header",
+    "branch seller cannot register signature without matching active unit",
+    "branch seller registers signature after selecting matching active unit",
+    "branch cashier without vender uploaded a counter signature",
+    "authorized operator can read counter signatures across stores",
+    "operator cannot upload counter signatures",
+    "operator cannot directly read customer attachment",
+    "customer attachments bucket must remain private",
+  ]) assert.ok(sql.includes(behavior), `missing SQL regression: ${behavior}`);
+});

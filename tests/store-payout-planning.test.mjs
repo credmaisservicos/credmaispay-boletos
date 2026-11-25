@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import ts from "typescript";
+
+const ui = new Proxy({}, { get: (_target, key) => key === "__esModule" ? true : String(key) });
+const jsx = (type, props) => ({ type, props });
+function nodes(tree, condition) {
+  if (Array.isArray(tree)) return tree.flatMap((child) => nodes(child, condition));
+  if (!tree || typeof tree !== "object") return [];
+  return [...(condition(tree) ? [tree] : []), ...nodes(tree.props?.children, condition)];
+}
+
+const payouts = {
+  awaiting_approval: [{ id: "waiting", amount_cents: 100, created_at: "2026-11-03T12:00:00Z" }],
+  open: [
+    { id: "approved", amount_cents: 200, created_at: "2026-10-30T15:00:00Z", approved_at: "2026-10-31T23:00:00Z", sales: { application_id: "application-1" } },
+    { id: "undated", amount_cents: 400, created_at: "2026-11-04T15:00:00Z", approved_at: null },
+    { id: "outside", amount_cents: 900, created_at: "2026-11-30T18:00:00Z", approved_at: "2026-11-30T18:00:00Z" },
+  ],
+  completed: [{ id: "received", amount_cents: 300, created_at: "2026-10-30T12:00:00Z", completed_at: "2026-11-08T01:00:00Z" }],
+};
+
+function page({ incomplete = false } = {}) {
+  const calls = [];
+  const client = {
+    from(table) {
+      const eq = {};
+      return {
+        select() { return this; },
+        eq(name, value) { eq[name] = value; return this; },
+        in() { return this; }, gte() { return this; }, lt() { return this; },
+        async limit() {
+          calls.push({ table, ...eq });
+          const data = payouts[eq.status ?? "open"];
+          return { data, count: data.length + Number(incomplete && eq.status === "awaiting_approval"), error: null };
+        },
+        async maybeSingle() { return { data: { payout_method: "pix" }, error: null }; },
+      };
+    },
+    async rpc() { return { data: [], error: null }; },
+  };
+  const imports = {
+    "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" }, "next/link": { default: "Link" }, "lucide-react": ui,
+    "@/lib/ui/search-params.mjs": { queryText: () => "" },
+    "@/lib/store/list-filters": { storeListPage: () => 1, storeFilterDay: (value) => value ?? "" },
+    "@/lib/store/context": { requireStoreCan: async (permission) => { assert.equal(permission, "financeiro"); return { client, storeId: "unit-qa" }; } },
+    "@/lib/store/advance-progress.mjs": {},
+    "@/lib/ui/labels": { formatCents: String, formatDay: String, formatDateTime: String, STORE_PAYOUT_STATUS: {} },
+    "@/lib/queries/payouts": {
+      PAYOUT_FILTERS: { status: [], source: [] },
+      readPayoutFilters: () => ({ status: { key: "todos" }, source: { key: "todas" } }),
+      loadStorePayoutPage: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, by_customer: [] }),
+    },
+  };
+  const source = readFileSync(new URL("../src/app/loja/repasses/page.tsx", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } });
+  const module = { exports: {} };
+  class Clock extends Date { constructor(...args) { super(...(args.length ? args : ["2026-11-30T18:00:00Z"])); } }
+  new Function("require", "module", "exports", "Date", outputText)(
+    (name) => imports[name] ?? (name.startsWith("@/components/") ? ui : {}), module, module.exports, Clock,
+  );
+  return { calls, render: (params) => module.exports.default({ searchParams: Promise.resolve({ mes: "2026-11", ...params }) }) };
+}
+
+test("cash planning uses the generation, reference deadline and confirmed credit days separately", async () => {
+  const { calls, render } = page();
+  const tree = await render({ visao: "semana" });
+  const metrics = nodes(tree, (node) => node.type === "FinanceSummary" && node.props.label === "Planejamento do mês")[0].props.metrics;
+  assert.deepEqual(metrics.map(({ value }) => value), ["100", "200", "300"]);
+  assert.equal(nodes(tree, (node) => node.props.className === "rp-plan-week").length, 1);
+  assert.ok(nodes(tree, (node) => node.props.href === "/loja/solicitacoes/application-1").length);
+  assert.ok(nodes(tree, (node) => typeof node.props.href === "string" && node.props.href.includes("credito=2026-11-07")).length, "the credit is on the Brasília calendar day");
+  assert.ok(nodes(tree, (node) => typeof node.props.href === "string" && node.props.href.includes("mes=2026-12")).length, "the estimate can reach the next month at the end of the current month");
+  assert.ok(calls.every((call) => call.store_id === "unit-qa"));
+  const daily = await render({ visao: "dia" });
+  assert.equal(nodes(daily, (node) => node.props.className === "rp-cal-grid").length, 1);
+  assert.equal(nodes(daily, (node) => node.props.className === "rp-plan-day").length, 3, "undated releases stay outside the calendar");
+});
+
+test("a capped planning query shows an unavailable state instead of partial estimates", async () => {
+  const tree = await page({ incomplete: true }).render({ visao: "semana" });
+  assert.equal(nodes(tree, (node) => node.props.className === "rp-plan-week").length, 0);
+  assert.ok(nodes(tree, (node) => node.type === "ErrorNote" && node.props.children.includes("planejamento")).length);
+});

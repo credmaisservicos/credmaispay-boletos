@@ -93,3 +93,67 @@ export function searchTerm(raw: string | undefined) {
   if (!text) return null;
   return { text, digits: text.replace(/\D/g, "") };
 }
+
+export const APPLICATION_PAGE_SIZE = 50;
+
+export type ApplicationRequestListArgs = {
+  p_page?: number;
+  p_operator?: boolean;
+  p_store_id?: string | null;
+  p_query?: string;
+  p_statuses?: string[] | null;
+  p_management?: "active" | "archived" | "discarded";
+  p_from?: string | null;
+  p_to?: string | null;
+  p_min?: number | null;
+  p_max?: number | null;
+  p_author?: string | null;
+  p_waiting?: boolean;
+  p_order?: "recentes" | "antigas" | "cliente" | "valor";
+  p_pending_contract?: boolean;
+  p_export?: boolean;
+  p_ids?: string[] | null;
+};
+
+type ApplicationRequestListItem = ApplicationListRow & {
+  customer_name: string | null;
+  cpf: string | null;
+  store_name: string | null;
+  valid_until: string | null;
+  display_status: string;
+  entry_cents: number | null;
+  entry_status: string | null;
+  entry_charge_method: string | null;
+  contract_status: string | null;
+  assigned_to: string | null;
+  analyst_name: string | null;
+};
+
+type Funnel = [number, number, number, number];
+type ApplicationRequestList = {
+  items: ApplicationRequestListItem[];
+  count: number;
+  page: number;
+  status_counts: Record<string, number>;
+  waiting_count: number;
+  first_open_id: string | null;
+  store_name: string | null;
+  current_funnel: Funnel;
+  previous_funnel: Funnel;
+  daily: Record<string, number>;
+  store_rates: { id: string; name: string; sent: number; approved: number }[];
+};
+
+const emptyRequestList: ApplicationRequestList = {
+  items: [], count: 0, page: 1, status_counts: {}, waiting_count: 0, first_open_id: null, store_name: null,
+  current_funnel: [0, 0, 0, 0], previous_funnel: [0, 0, 0, 0], daily: {}, store_rates: [],
+};
+
+export async function loadApplicationRequestList(client: SupabaseClient, args: ApplicationRequestListArgs) {
+  const { data, error } = await client.rpc("application_request_list", args);
+  return { ...((data as ApplicationRequestList | null) ?? emptyRequestList), error };
+}
+
+export function requestGroupCount(counts: Record<string, number>, statuses: string[] | null) {
+  return (statuses ? statuses.map(status => counts[status] ?? 0) : Object.values(counts)).reduce((total, count) => total + count, 0);
+}

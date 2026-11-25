@@ -132,7 +132,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
         <section className="ob-card fc-anchor" id="credito">
           <h2>Limite de crédito manual</h2><p>Referência para a análise: o sistema avisa quando a proposta mais o saldo em aberto passam do limite. Não bloqueia.</p>
           {limit && <p className="status-explainer">Atual: {formatCents(Number(limit.limit_cents))}{limit.reason ? ` · ${limit.reason}` : ""} · definido em {formatDateTime(limit.set_at)}</p>}
-          {canCredit ? <ModalAction label={limit ? "Alterar limite" : "Definir limite"} title="Limite de crédito do CPF"><form action={setCreditLimit} className="decision-form">
+          {canCredit ? <ModalAction label={limit ? "Alterar limite" : "Definir limite"} title="Limite de crédito do CPF" subtitle={`${name} · ${formatCpf(cpf)} · referência desta pessoa nas lojas`}><form action={setCreditLimit} className="decision-form">
             <input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="return_to" value={back} />
             <div className="form-field"><label htmlFor="limit">Limite (R$)</label><input id="limit" name="limit" inputMode="decimal" defaultValue={limit ? (Number(limit.limit_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="Ex.: 2.000,00" /></div>
             <div className="form-field"><label htmlFor="limit-reason">Motivo (opcional)</label><input id="limit-reason" name="reason" maxLength={300} defaultValue={limit?.reason ?? ""} /></div>
@@ -144,7 +144,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     <section className="ob-card mb-3" id="pre-aprovado">
       <h2>Crédito pré-aprovado</h2><p>Oferta para o cliente comprar de novo: a loja e o app do cliente mostram o valor. Não aprova nada sozinho; cada compra passa pela análise normal.</p>
       {preapproval && <p className="status-explainer">{preapproval.valid_until < today ? "Vencida: " : "Atual: "}até {formatCents(Number(preapproval.amount_cents))}{preapproval.max_installments ? ` em até ${preapproval.max_installments}x` : ""} · válida até {formatDay(preapproval.valid_until)}{preapproval.note ? ` · ${preapproval.note}` : ""} · concedida em {formatDateTime(preapproval.created_at)}</p>}
-      {canCredit ? <ModalAction label={preapproval ? "Substituir pré-aprovação" : "Conceder pré-aprovação"} title="Pré-aprovação" wide><form action={grantPreapproval} className="decision-form">
+      {canCredit ? <ModalAction label={preapproval ? "Substituir pré-aprovação" : "Conceder pré-aprovação"} title="Pré-aprovação" subtitle={`${name} · ${formatCpf(cpf)} · oferta deste CPF`} wide><form action={grantPreapproval} className="decision-form">
         <input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="return_to" value={back} />
         <div className="form-field"><label htmlFor="pre-amount">Valor pré-aprovado (R$)</label><input id="pre-amount" name="amount" inputMode="decimal" required placeholder="Ex.: 1.500,00" /></div>
         <div className="form-field"><label htmlFor="pre-installments">Máximo de parcelas (opcional)</label><input id="pre-installments" name="max_installments" type="number" min={1} max={24} /></div>
@@ -163,8 +163,9 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           <small>Em aberto {formatCents(link.open)} · vencido {formatCents(link.overdue)} · {link.reason} · {formatDateTime(link.created_at)}</small></div>
         {canAdmin && <ConfirmAction action={unlinkCpf} hidden={{ id: link.id, cpf }} label="Desvincular" warning="Os dois CPFs deixam de ser tratados como a mesma pessoa." confirmLabel="Confirmo a remoção do vínculo" />}
       </li>)}</ul>}
-      {canCredit && <ModalAction label="Vincular outro CPF" title="Vincular outro CPF"><form action={linkCpf} className="decision-form mt-2">
+      {canCredit && <ModalAction label="Vincular outro CPF" title="Vincular outro CPF" subtitle={`${name} · ${formatCpf(cpf)}`}><form action={linkCpf} className="decision-form mt-2">
         <input type="hidden" name="cpf" value={cpf} />
+        <p className="form-microcopy">Confirme a identidade antes de vincular. As próximas análises passarão a mostrar a dívida de ambos os registros.</p>
         <div className="form-field"><label htmlFor="link-cpf">Outro CPF da mesma pessoa</label><input id="link-cpf" name="other_cpf" inputMode="numeric" required placeholder="000.000.000-00" /></div>
         <div className="form-field"><label htmlFor="link-reason">Motivo</label><input id="link-reason" name="reason" required minLength={3} maxLength={300} placeholder="Ex.: mesmo telefone e endereço, documento conferido" /></div>
         <div><button className="button-secondary" type="submit">Vincular CPF</button></div>

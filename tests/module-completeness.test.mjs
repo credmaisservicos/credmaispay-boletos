@@ -47,6 +47,73 @@ test("reconciliation uses a database page and its filtered total, including the 
   assert.equal(new URL(pager.props.href(2), "https://test").searchParams.get("tipo"), "unknown_charge");
   assert.doesNotMatch(text(tree), /Nada a conferir/, "an empty page must not claim an empty queue when count is positive");
 });
+test("reconciliation review history keeps the exact reference and filters through pagination", async () => {
+  const reference = "12345678-1234-4234-8234-123456789abc";
+  const calls = [];
+  const reviewQuery = new Proxy({}, {
+    get: (_, key) => key === "then"
+      ? resolve => resolve({ data: [], count: 201, error: null })
+      : (...args) => { calls.push([key, ...args]); return reviewQuery; },
+  });
+  const page = load("../src/app/operador/conciliacao/page.tsx", {
+    "@/lib/operator/context": { requireOperator: async () => ({
+      membership: { operator_role: "admin" },
+      client: {
+        from: name => { assert.equal(name, "reconciliation_reviews"); return reviewQuery; },
+        rpc: async name => { assert.equal(name, "operator_team"); return { data: [], error: null }; },
+      },
+    }) },
+    "@/lib/operator/permissions": { operatorCan: () => true },
+    "@/lib/ui/labels": labels,
+    "@/components/billing/reconciliation-actions": { RESOLUTION_LABELS: { reprocessed: "Pagamento reprocessado" } },
+    "@/lib/operator/reconciliation": { RECONCILIATION_KINDS: {}, RECONCILIATION_KIND_KEYS: [], isReconciliationKind: value => value === "payment_problem" },
+  }).default;
+  const tree = await page({ searchParams: Promise.resolve({ historico: "1", tipo: "payment_problem", ref: reference, situacao: "reabertas", resolucao: "reprocessed", de: "2026-11-01", pagina: "2" }) });
+  assert.ok(calls.some(call => call.join("|") === `eq|ref|${reference}`));
+  assert.ok(calls.some(call => call.join("|") === "eq|kind|payment"));
+  assert.ok(calls.some(call => call.join("|") === "eq|resolution_type|reprocessed"));
+  assert.ok(calls.some(call => call.join("|") === "not|reopened_at|is|"));
+  assert.ok(calls.some(call => call.join("|") === "range|100|199"));
+  const pager = nodes(tree, node => node.type === "ListPagination")[0];
+  const params = new URL(pager.props.href(3), "https://test").searchParams;
+  assert.equal(params.get("referencia"), reference);
+  assert.equal(params.get("natureza"), "payment");
+  assert.equal(params.get("situacao"), "reabertas");
+  assert.equal(params.get("de"), "2026-11-01");
+  assert.equal(pager.props.count, 201);
+});
+
+test("financial audit CSV applies the exact reference and rejects unsupported focus", async () => {
+  const eventLabels = { "boleto.corrected": "Boleto corrigido", "payout.retry_requested": "Reenvio", "reconciliation.reopened": "Reaberta" };
+  const groups = { auditGroupTypes: () => ["payout.retry_requested", "reconciliation.reopened"], AUDIT_GROUPS: [{ key: "dinheiro" }], isAuditGroup: key => key === "dinheiro" };
+  const scopes = load("../src/app/operador/auditoria/financial-scope.ts", {
+    "@/lib/operator/audit-groups": groups,
+    "@/lib/ui/labels": { AUDIT_EVENT_LABELS: eventLabels },
+  });
+  const calls = [];
+  const query = new Proxy({}, {
+    get: (_, key) => key === "then"
+      ? resolve => resolve({ data: [], error: null })
+      : (...args) => { calls.push([key, ...args]); return query; },
+  });
+  const { GET } = load("../src/app/operador/auditoria/exportar/route.ts", {
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "operator" }, client: { from: () => query } }) },
+    "@/lib/csv": { csvResponse: name => new Response(name), csvDateTime: String },
+    "@/lib/queries/batch": { selectAllPages: getPage => getPage(0, 999), selectByIds: async () => ({ data: [] }) },
+    "@/lib/ui/labels": { AUDIT_EVENT_LABELS: eventLabels },
+    "@/lib/operator/audit-groups": groups,
+    "../financial-scope": scopes,
+  });
+  const response = await GET(new Request("https://test/operador/auditoria/exportar?grupo=dinheiro&foco=conciliacao&referencia=evento_123"));
+  assert.equal(await response.text(), "historico-financeiro.csv");
+  assert.ok(calls.some(([filter, field, types]) => filter === "in" && field === "event_type" && types.length === 1 && types[0] === "reconciliation.reopened"));
+  assert.ok(calls.some(([filter, expression]) => filter === "or" && expression.includes("details->>event_id.eq.evento_123")));
+  calls.length = 0;
+  assert.equal((await GET(new Request("https://test/operador/auditoria/exportar?foco=desconhecido"))).status, 400);
+  assert.equal((await GET(new Request("https://test/operador/auditoria/exportar?foco=conciliacao&referencia=evento%2C123"))).status, 400);
+  assert.equal(calls.length, 0);
+});
+
 test("agenda contact links accept valid local or +55 phones without duplicating the country", () => {
   const { AgendaContact } = load("../src/components/store/agenda-contact.tsx", { "@/lib/store/list-filters": { storeContactPhone } });
   for (const phone of ["(11) 90000-0001", "+55 11 90000-0001"]) {

@@ -15,11 +15,12 @@ const schema = z.object({
   cpf: z.string().regex(/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/),
   birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   phone: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length >= 10 && value.length <= 11),
-  email: z.email().max(254).optional().or(z.literal("")),
+  email: z.email().max(254).trim().toLowerCase().optional().or(z.literal("")),
   postal_code: optional(12), address_line: optional(180), address_number: optional(30), address_complement: optional(100),
   neighborhood: optional(100), city: optional(100), state: z.string().regex(/^[A-Za-z]{2}$/).optional().or(z.literal("")),
   occupation: optional(120), monthly_income: optional(20), product: optional(200), amount: optional(20), preferred_visit: optional(60), source: optional(40),
   referral: optional(20),
+  submission_token: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
   consent: z.literal(true),
 });
 const toCents = (value?: string, allowZero = false) => {
@@ -30,8 +31,8 @@ const toCents = (value?: string, allowZero = false) => {
 
 /**
  * Self-service form from the store's public page (no login). The database checks the store, the CPF
- * and the rate limits; the server creates the upload session token (only its hash is stored) so the
- * customer can send the document photos next. Admin key: AGENTS.md exception for this route.
+ * and the rate limits; the browser token makes retries recover the same upload link, and only its hash
+ * is stored. Admin key: AGENTS.md exception for this route.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -52,21 +53,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const data = parsed.data;
-  const token = randomBytes(32).toString("base64url");
+  const token = data.submission_token ?? randomBytes(32).toString("base64url");
   const { data: result, error } = await admin.rpc("submit_pre_application", {
     p_slug: slug,
     p_token_hash: createHash("sha256").update(token).digest("hex"),
     p_data: {
-      full_name: data.full_name, cpf: data.cpf, birth_date: data.birth_date ?? "", phone: data.phone, email: data.email ?? "",
-      postal_code: data.postal_code ?? "", address_line: data.address_line ?? "", address_number: data.address_number ?? "",
+      full_name: data.full_name.replace(/\s+/g, " ").trim(), cpf: data.cpf.replace(/\D/g, ""), birth_date: data.birth_date ?? "", phone: data.phone, email: data.email ?? "",
+      postal_code: (data.postal_code ?? "").replace(/\D/g, ""), address_line: data.address_line ?? "", address_number: data.address_number ?? "",
       address_complement: data.address_complement ?? "", neighborhood: data.neighborhood ?? "", city: data.city ?? "",
       state: (data.state ?? "").toUpperCase(), occupation: data.occupation ?? "", monthly_income_cents: toCents(data.monthly_income, true),
-      product: data.product ?? "", amount_cents: toCents(data.amount),
+      product: data.product ?? "", amount_cents: toCents(data.amount), source: (data.source ?? "").toLowerCase(),
+      preferred_visit: data.preferred_visit ?? "", referral: (data.referral ?? "").toUpperCase(),
     },
   });
   if (error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const outcome = result as { id?: string; error?: string; store_name?: string };
-  if (outcome.error) return NextResponse.json({ error: outcome.error }, { status: outcome.error === "too_many" ? 429 : 400 });
+  if (outcome.error) return NextResponse.json({ error: outcome.error }, { status: outcome.error === "too_many" ? 429 : outcome.error === "submission_conflict" ? 409 : 400 });
   if (outcome.id) await admin.rpc("set_pre_application_extras", { p_id: outcome.id, p_source: data.source ?? "", p_visit: data.preferred_visit ?? "" });
   // Optional "Indique e ganhe" code: the database ignores unknown codes, self-referral and existing customers.
   if (outcome.id && /^[A-Za-z2-9]{8}$/.test(data.referral ?? "")) await admin.rpc("record_referral", { p_pre_application_id: outcome.id, p_code: data.referral! });
@@ -74,6 +76,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const first = data.full_name.split(" ")[0];
   const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. Se ainda não mandou, envie as fotos dos documentos pelo link que apareceu na tela. CredMaisPay`;
   // Automated tests use names ending in "QA": never message them.
-  if (!/QA$/.test(data.full_name)) await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
+  if (!/\bQA$/.test(data.full_name)) await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
   return NextResponse.json({ ok: true, upload_url: `${publicOrigin(request)}/enviar/${token}` }, { headers: { "Cache-Control": "no-store" } });
 }

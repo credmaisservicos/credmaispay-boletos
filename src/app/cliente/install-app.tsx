@@ -19,9 +19,9 @@ function runsAsInstalledApp() {
 /**
  * "Instalar app" button. Use the native browser prompt when available, with manual instructions as fallback.
  */
-export function InstallApp({ variant = "card", title = "Instale o app CredMaisPay", text = "Acesse suas parcelas e boletos direto da tela inicial do celular." }: { variant?: "card" | "compact"; title?: string; text?: string }) {
+export function InstallApp({ variant = "card", title = "Instale o app CredMaisPay", text = "Acesse suas parcelas e boletos direto da tela inicial do celular.", setupPage = false }: { variant?: "card" | "compact"; title?: string; text?: string; setupPage?: boolean }) {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
-  const [mode, setMode] = useState<"hidden" | "prompt" | "ios" | "desktop">("hidden");
+  const [mode, setMode] = useState<"hidden" | "prompt" | "ios" | "desktop" | "installed">("hidden");
   const [help, setHelp] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
 
@@ -46,11 +46,15 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
     if ("serviceWorker" in navigator && location.pathname.startsWith("/cliente")) navigator.serviceWorker.register("/cliente-sw.js", { scope: "/cliente" }).catch(() => undefined);
     // Store panel: the push-only worker (no fetch handler, nothing cached), so authenticated pages never go offline.
     else if ("serviceWorker" in navigator && location.pathname.startsWith("/loja")) navigator.serviceWorker.register("/painel-sw.js", { scope: "/" }).catch(() => undefined);
-    if (runsAsInstalledApp()) return;
+    if (runsAsInstalledApp()) {
+      if (!setupPage) return;
+      const timer = window.setTimeout(() => setMode("installed"), 0);
+      return () => window.clearTimeout(timer);
+    }
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const desktop = !ios && !/android/i.test(navigator.userAgent);
-    const timer = ios || desktop ? window.setTimeout(() => { if (!runsAsInstalledApp()) setMode(ios ? "ios" : "desktop"); }, ios ? 0 : 900) : undefined;
-    const onInstalled = () => { window.clearTimeout(timer); setMode("hidden"); setPrompt(null); setHelp(false); };
+    const timer = ios || (desktop && !setupPage) ? window.setTimeout(() => { if (!runsAsInstalledApp()) setMode(ios ? "ios" : "desktop"); }, ios ? 0 : 900) : undefined;
+    const onInstalled = () => { window.clearTimeout(timer); setMode(setupPage ? "installed" : "hidden"); setPrompt(null); setHelp(false); };
     const onPrompt = (event: Event) => { event.preventDefault(); window.clearTimeout(timer); if (runsAsInstalledApp()) { onInstalled(); return; } setPrompt(event as InstallPrompt); setMode("prompt"); };
     const displayModes = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].map((mode) => window.matchMedia(`(display-mode: ${mode})`));
     const onDisplayMode = () => { if (runsAsInstalledApp()) onInstalled(); };
@@ -58,16 +62,17 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => { window.clearTimeout(timer); window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); displayModes.forEach((mode) => mode.removeEventListener("change", onDisplayMode)); };
-  }, []);
+  }, [setupPage]);
 
   if (mode === "hidden") return null;
+  if (mode === "installed") return <p className="auth-notice" role="status">Já instalado neste dispositivo.</p>;
   const install = async () => {
-    if (runsAsInstalledApp()) { setMode("hidden"); setHelp(false); return; }
+    if (runsAsInstalledApp()) { setMode(setupPage ? "installed" : "hidden"); setHelp(false); return; }
     if (mode === "ios" || mode === "desktop" || !prompt) { setHelp(true); return; }
     setPrompt(null); setMode("hidden");
     await prompt.prompt().catch(() => undefined);
     const choice = await prompt.userChoice.catch(() => ({ outcome: "dismissed" as const }));
-    if (choice.outcome !== "accepted" && !runsAsInstalledApp()) setMode(/android/i.test(navigator.userAgent) ? "hidden" : "desktop");
+    if (choice.outcome !== "accepted" && !runsAsInstalledApp()) setMode(setupPage || /android/i.test(navigator.userAgent) ? "hidden" : "desktop");
   };
 
   return <>

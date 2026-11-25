@@ -44,6 +44,7 @@
 .acc-step { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--acc-line); border-radius: 16px; background: var(--acc-soft); }
 .acc-step.is-now { border-color: var(--acc-ink); background: var(--acc-card); }
 .acc-step h3 { display: flex; align-items: center; gap: 10px; }
+.acc-step h3 > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .acc-num { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--acc-ink); color: var(--acc-card); font-size: 14px; }
 .acc-step:not(.is-now) .acc-num { background: transparent; border: 1.5px solid var(--acc-ink); color: var(--acc-ink); }
 .acc-actions { display: grid; gap: 10px; }

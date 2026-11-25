@@ -9,25 +9,28 @@ import { TutorialIndex } from "../tutorial-index";
 import { GuideReadButton } from "../guide-progress";
 
 /** One tutorial guide: numbered steps, attention notes, buttons to the real screens, previous/next and related guides. */
-export default async function StoreTutorialGuidePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function StoreTutorialGuidePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ busca?: string; ajuda?: string }> }) {
   const { membership } = await requireStore();
-  const { slug } = await params;
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const term = typeof query?.busca === "string" ? query.busca.trim().slice(0, 80) : "";
+  const helpTerm = typeof query?.ajuda === "string" ? query.ajuda.trim().slice(0, 80) : "";
+  const indexHref = term ? `/loja/tutorial?q=${encodeURIComponent(term)}` : "/loja/tutorial";
   const guide = findGuide(slug);
   if (!guide) notFound();
   const section = sectionOf(guide.slug);
   const index = TUTORIAL_GUIDES.findIndex(item => item.slug === guide.slug);
   const previous = TUTORIAL_GUIDES[index - 1];
   const next = TUTORIAL_GUIDES[index + 1];
-  const related = (guide.related ?? []).map(findGuide).filter(item => item !== undefined);
   // Same rule as the menu: the store admin sees everything; staff by profile. Pages re-check on open.
   const can = (access: TutorialAccess) => access === "todos" || (access === "responsavel" ? membership.role === "store_admin" : storeCan(membership, access));
+  const related = (guide.related ?? []).map(findGuide).filter(item => item !== undefined).filter(item => can(item.access));
   const links = guide.links.filter(link => can(link.access ?? guide.access));
   return <div className="page-content store-list-page ob-page tu-page">
     <div className="tu-layout">
       <TutorialIndex currentSlug={guide.slug} />
       <article className="tu-main" aria-labelledby="tu-guia-titulo">
         <header className="ob-card">
-          <ol className="tu-crumbs" aria-label="Você está em"><li><Link href="/loja/tutorial">Tutorial</Link></li>{section && <li><Link href={`/loja/tutorial#${section.id}`}>{section.title}</Link></li>}</ol>
+          <ol className="tu-crumbs" aria-label="Você está em"><li><Link href={helpTerm ? `/loja/ajuda?q=${encodeURIComponent(helpTerm)}#ajuda-resultados` : indexHref}>{helpTerm ? "Voltar à busca da ajuda" : term ? "Voltar à busca no tutorial" : "Tutorial"}</Link></li>{section && <li><Link href={`${indexHref}#${section.id}`}>{section.title}</Link></li>}</ol>
           <h1 id="tu-guia-titulo" className="ob-dark-title">{guide.title}</h1>
           <p className="tu-lead">{guide.summary}</p>
           <div className="ob-chips"><span className="ob-chip">Quem pode: {TUTORIAL_ACCESS[guide.access]}</span>{!can(guide.access) && <span className="ob-chip">Seu acesso não inclui esta tarefa</span>}<GuideReadButton slug={guide.slug} /></div>

@@ -30,7 +30,7 @@ export function ExpenseForm({ month, expense, returnParams = {} }: { month: stri
   </form>;
 }
 
-/** One tap: a planned expense becomes paid. Sends the same fields as the edit form, so the same action and validations apply. */
+/** A planned expense becomes paid after the operator confirms an external payment. */
 export function MarkPaidForm({ expense, returnParams = {} }: { expense: OperatorExpense; returnParams?: Record<string, string | undefined> }) {
   const [state, action] = useActionState<OperatorModuleFormState, FormData>(async (previous, data) => {
     try { return await saveOperatorExpense(previous, data); }
@@ -39,7 +39,7 @@ export function MarkPaidForm({ expense, returnParams = {} }: { expense: Operator
       return { message: "Não foi possível confirmar o envio. Confira a lista antes de tentar novamente." };
     }
   }, {});
-  return <form action={action}>
+  return <form action={action} className="decision-form">
     {state.message && <p className="form-error" role="alert">{state.message}</p>}
     {commercialHiddenParams(returnParams, []).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     <input type="hidden" name="id" value={expense.id} />
@@ -48,6 +48,7 @@ export function MarkPaidForm({ expense, returnParams = {} }: { expense: Operator
     <input type="hidden" name="description" value={expense.description} />
     <input type="hidden" name="amount" value={(Number(expense.amount_cents) / 100).toFixed(2).replace(".", ",")} />
     <input type="hidden" name="status" value="paid" />
-    <PendingSubmit className="ob-btn">Marcar como paga</PendingSubmit>
+    <label className="cancel-confirm"><input type="checkbox" required /> Confirmei o pagamento fora do painel.</label>
+    <PendingSubmit className="ob-btn" pendingLabel="Registrando…">Registrar como paga</PendingSubmit>
   </form>;
 }

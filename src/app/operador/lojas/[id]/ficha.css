@@ -1,19 +1,27 @@
 /* Ficha da loja: identity header, sticky tabs + actions, health alerts and a timeline (kits: operator-bento/motion). */
-.fc-head { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(220px, auto); align-items: center; gap: 18px; }
-.fc-avatar { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.fc-back { justify-self: start; }
+.fc-page :is(#conta, #mensalidade, #rede) { scroll-margin-top: 160px; }
+.fc-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.fc-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 15px; font-weight: 800; }
 .fc-id { display: grid; gap: 6px; min-width: 0; }
 .fc-id h1 { margin: 0; overflow-wrap: anywhere; font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.03em; }
 .fc-id p { margin: 0; }
-.fc-id a, .fc-contact a:not(.ob-btn) { color: var(--ink); text-decoration: underline; }
-.fc-chip-bad { border-color: var(--bad); background: transparent; color: var(--bad); }
-.fc-contact { display: grid; justify-items: start; gap: 8px; }
-.fc-contact p { margin: 0; }
+.fc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.fc-contact { position: relative; }
+.fc-contact > summary { background: var(--surface-soft); }
+.fc-contact-body { position: absolute; z-index: 6; inset-inline-end: 0; top: calc(100% + 6px); display: grid; justify-items: start; min-width: 210px; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); box-shadow: 0 8px 20px rgb(0 0 0 / 10%); }
+.fc-contact-body p { margin: 0; }
+.fc-contact-body a:not(.ob-btn) { text-decoration: underline; }
 .fc-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; background: var(--canvas); }
 .fc-bar .ob-chip { min-height: 44px; }
 .fc-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
 .fc-grid.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.fc-col { display: grid; gap: 12px; min-width: 0; align-content: start; }
-.fc-col > * { min-width: 0; }
+.fc-overview { display: grid; gap: 12px; max-width: 900px; }
+.fc-overview > * { min-width: 0; }
+.fc-more > summary { display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.fc-more { padding-block: 6px; }
+.fc-more[open] { padding-block-end: 16px; }
+.fc-more-content { display: grid; gap: 16px; min-width: 0; }
 .fc-health.is-critical { border-top: 4px solid var(--bad); }
 .fc-alerts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .fc-alerts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); }
@@ -31,8 +39,9 @@
 .fc-config [id] { scroll-margin-top: 120px; }
 @media (max-width: 1100px) { .fc-grid, .fc-grid.is-even { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
-  .fc-head { grid-template-columns: auto minmax(0, 1fr); }
-  .fc-contact { grid-column: 1 / -1; }
+  .fc-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .fc-avatar { display: none; }
+  .fc-bar > nav { gap: 4px; }
+  .fc-bar .ob-chip { padding-inline: 9px; }
   .fc-bar, .fc-jump { position: static; }
-  .fc-bar .ob-acts { width: 100%; }
 }

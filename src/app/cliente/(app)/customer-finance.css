@@ -1,0 +1,21 @@
+.capp .capp-finance-section { display: grid; gap: 14px; min-width: 0; }
+.capp .capp-finance-feature { display: grid; gap: 10px; padding: clamp(18px, 4vw, 28px); border: 1px solid var(--c-line); border-radius: 22px; background: var(--c-card); min-width: 0; }
+.capp-finance-feature-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
+.capp .capp-finance-feature h2 { font-size: var(--c-text-xl); font-weight: 700; letter-spacing: -.025em; }
+.capp-finance-amount { display: block; max-width: 100%; color: var(--c-ink); font-size: clamp(var(--c-text-2xl), 6vw, calc(36px * var(--c-font-scale))); font-weight: 700; line-height: 1.15; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.capp .capp-finance-feature .capp-button { justify-self: start; }
+.capp .capp-finance-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.capp-finance-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
+.capp .capp-finance-links .capp-row { min-width: 0; padding: 12px 14px; }
+.capp .capp-finance-links .capp-row-main > :is(strong, small) { white-space: normal; overflow-wrap: anywhere; }
+.capp .capp-finance-breakdown { display: grid; gap: 7px; margin: 0; padding: 12px; border-radius: 12px; background: var(--c-soft); }
+.capp-finance-breakdown > div { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; color: var(--c-muted); font-size: var(--c-text-sm); }
+.capp-finance-breakdown dd { margin: 0; color: var(--c-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.capp-finance-breakdown > div:last-child { border-top: 1px solid var(--c-line); padding-top: 7px; }
+.capp-finance-split { display: grid; align-items: start; gap: 14px; }
+.capp .capp-finance-section [id], .capp .capp-finance-anchor { scroll-margin-top: 90px; }
+.capp .capp-finance-section :is(a, button, input, select, summary):focus-visible { outline: 2px solid var(--c-ink); outline-offset: 3px; }
+@media (min-width: 740px) {
+  .capp-finance-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.capp[data-font="large"] :is(.capp-finance-split, .capp-finance-links) { grid-template-columns: 1fr; }

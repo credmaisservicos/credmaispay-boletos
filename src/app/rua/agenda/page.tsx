@@ -17,7 +17,6 @@ export default async function Agenda({searchParams}:{searchParams:Promise<Record
  const {panel,filters}=await loadFieldModules(undefined,params,true);
  if(!panel)return <section className="capp-card"><p role="alert">Não foi possível carregar a agenda. Tente novamente.</p></section>;
  const pending=panel.focused&&!panel.opportunities.some(o=>o.id===panel.focused!.id)?[panel.focused,...panel.opportunities]:panel.opportunities;
- const returnTo=fieldHref("/rua/agenda",filters);
  const groups:{id:string;title:string;hint:string;items:FieldOpportunity[]}[]=[
   {id:"overdue",title:"Vencidos",hint:"Retornos que já passaram da data.",items:pending.filter(o=>o.return_on&&o.return_on<panel.today)},
   {id:"today",title:"Hoje",hint:"Contatos marcados para hoje.",items:pending.filter(o=>o.return_on===panel.today)},
@@ -29,7 +28,7 @@ export default async function Agenda({searchParams}:{searchParams:Promise<Record
   <div><h3>{item.full_name}</h3><p>{item.interest} · {item.owner_name}</p></div>
   <p><span className={`rua-pill${item.return_on&&item.return_on<panel.today?" is-bad":""}`}>{item.return_on?`${item.return_on<panel.today?"Retorno vencido: ":"Retorno: "}${brDay(item.return_on)}`:"Sem data de retorno"}</span> {FIELD_STAGES[item.stage]}</p>
   <div className="rua-actions"><a href={`tel:${item.phone}`} className="ob-btn is-dark"><Phone size={16} aria-hidden /> Ligar para o contato</a>
-   <ModalAction label="Registrar resultado ou reagendar" title="Registrar resultado ou reagendar" triggerClassName="ob-btn"><FieldContactForm item={{id:item.id,return_on:item.return_on}} returnTo={returnTo} /></ModalAction>
+   <ModalAction label="Registrar resultado ou reagendar" title="Registrar resultado ou reagendar" triggerClassName="ob-btn"><FieldContactForm item={{id:item.id,return_on:item.return_on}} returnTo={fieldHref("/rua/agenda",{...filters,focus:item.id})} /></ModalAction>
    <Link className="rua-link" href={`${fieldHref("/rua/agenda",{...filters,focus:item.id,historyPage:1})}#historico`}>Ver histórico completo</Link></div>
  </article>;
  return <div className="ob-page">
@@ -37,9 +36,9 @@ export default async function Agenda({searchParams}:{searchParams:Promise<Record
  <FieldModuleFeedback error={params.erro} saved={params.salvo}/>
  <section className="ob-card" aria-label="Próximos sete dias"><h2>Esta semana</h2><div className="rua-week">{week.map((day,index)=><div key={day.key} className={index===0?"is-today":undefined}><small>{day.weekday}</small><b>{day.number}</b><i className={day.count?"":"is-empty"} aria-hidden /><span className="sr-only">{day.count} retorno{day.count===1?"":"s"} nesta lista</span></div>)}</div>
   <p className="rua-empty">Retornos e contatos da carteira acessível. Registre o resultado e escolha o próximo retorno; deixar a data vazia conclui o agendamento atual.</p></section>
- <FieldAlertSummary alerts={panel.alerts}/><FieldListFilters filters={filters} panel={panel}/><FieldContactHistory filters={filters} panel={panel} path="/rua/agenda"/>
+ <FieldListFilters filters={filters} panel={panel}/><FieldAlertSummary alerts={panel.alerts}/>
  <p className="rua-empty">{panel.count} registro(s) encontrados; 25 por página.</p>
  {pending.length===0?<section className="ob-card"><div className="rua-empty"><strong>Nenhum contato pendente</strong>Quando você cadastrar um contato com data de retorno, ele aparece aqui no dia certo.<Link href="/rua/oportunidades" className="ob-btn is-dark">Cadastrar contato</Link></div></section>
   :groups.filter(group=>group.items.length>0).map(group=><section className="ob-card" key={group.id} aria-labelledby={`agenda-${group.id}`}><div className="rua-group-title"><div><h2 id={`agenda-${group.id}`}>{group.title}</h2><p className="rua-empty">{group.hint}</p></div><span className="ob-chip is-on">{group.items.length}</span></div>{group.items.map(card)}</section>)}
- <FieldListPagination filters={filters} panel={panel} path="/rua/agenda"/></div>;
+ <FieldListPagination filters={filters} panel={panel} path="/rua/agenda"/><FieldContactHistory filters={filters} panel={panel} path="/rua/agenda"/></div>;
 }

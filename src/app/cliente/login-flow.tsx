@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Fingerprint, Link2, LoaderCircle, MessageCircle } from "lucide-react";
+import { Fingerprint, Link2, LoaderCircle } from "lucide-react";
 import { maskCpf } from "@/lib/ui/masks";
 import { LAST_CODE_KEY } from "@/components/copy-button";
 
 const ERRORS: Record<string, string> = {
-  invalid_cpf: "CPF inválido. Confira os números.", too_many: "Muitos códigos pedidos. Aguarde uma hora e tente de novo.",
-  wrong_code: "Código incorreto. Confira a mensagem recebida.", expired: "O código expirou. Peça outro.", locked: "Tentativas esgotadas. Peça outro código.",
+  invalid_cpf: "CPF inválido. Confira os números.", too_many: "Limite de solicitações atingido. Aguarde uma hora antes de tentar novamente.",
+  wrong_code: "Código incorreto. Confira os seis números na mensagem mais recente.", expired: "O código venceu. Peça um novo abaixo.", locked: "Limite de tentativas atingido. Peça um novo código abaixo.",
   unavailable: "Não foi possível validar o código agora. O serviço está temporariamente indisponível; tente novamente em instantes.",
   delivery_unavailable: "O envio está indisponível agora. Tente mais tarde, use a biometria já ativada ou procure a loja onde comprou.",
 };
@@ -49,9 +49,12 @@ export function LoginFlow() {
   const [step, setStep] = useState<"cpf" | "code" | "link">("cpf");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [codeNeedsResend, setCodeNeedsResend] = useState(false);
+  const [resent, setResent] = useState(false);
   // Seconds until a new code can be asked for on the code screen (no going back to the CPF).
   const [wait, setWait] = useState(0);
   const previousStep = useRef(step);
+  const previousSaved = useRef(saved);
   useEffect(() => {
     if (previousStep.current === step) return;
     previousStep.current = step;
@@ -59,11 +62,16 @@ export function LoginFlow() {
     else if (step === "link") linkStatusRef.current?.focus({ preventScroll: true });
     else (cpfInputRef.current ?? savedCpfRef.current)?.focus({ preventScroll: true });
   }, [step]);
+  useEffect(() => {
+    if (previousSaved.current && !saved) cpfInputRef.current?.focus({ preventScroll: true });
+    previousSaved.current = saved;
+  }, [saved]);
   useEffect(() => { if (message) messageRef.current?.focus({ preventScroll: true }); }, [message]);
   useEffect(() => { if (wait <= 0) return; const timer = window.setTimeout(() => setWait((value) => value - 1), 1000); return () => window.clearTimeout(timer); }, [wait]);
 
   async function requestCode(event?: FormEvent, via: "code" | "link" = "code") {
     event?.preventDefault();
+    if (busy || (step === via && wait > 0)) return;
     if (via === "link" && !/^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(cpf)) { setMessage(ERRORS.invalid_cpf); return; }
     setBusy(true); setMessage("");
     let data: { ok?: boolean; error?: string };
@@ -77,6 +85,8 @@ export function LoginFlow() {
     if (!data.ok) { setMessage(ERRORS[data.error ?? ""] ?? (via === "link" ? "Não foi possível enviar o link agora." : "Não foi possível enviar o código agora.")); return; }
     try { if (remember) window.localStorage.setItem(CPF_KEY, cpf.replace(/\D/g, "")); else window.localStorage.removeItem(CPF_KEY); } catch { /* storage blocked */ }
     setCode("");
+    setCodeNeedsResend(false);
+    setResent(step === via);
     setStep(via);
     setWait(60);
   }
@@ -103,7 +113,7 @@ export function LoginFlow() {
 
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !/^\d{6}$/.test(code)) return;
+    if (busy || codeNeedsResend || !/^\d{6}$/.test(code)) return;
     setBusy(true); setMessage("");
     let data: { ok?: boolean; error?: string };
     try {
@@ -112,37 +122,60 @@ export function LoginFlow() {
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
     }
-    if (!data.ok) { setBusy(false); setMessage(ERRORS[data.error ?? ""] ?? "Não foi possível entrar."); return; }
+    if (!data.ok) {
+      setBusy(false);
+      setCodeNeedsResend(data.error === "expired" || data.error === "locked");
+      setMessage(data.error === "too_many" ? "Muitas tentativas. Aguarde alguns minutos antes de validar o código novamente."
+        : ERRORS[data.error ?? ""] ?? "Não foi possível entrar. Tente novamente.");
+      return;
+    }
     router.replace("/cliente/inicio");
     router.refresh();
   }
 
+  const error = message && <p className="form-error" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>;
+  const recovery = <p className="capp-hint">Se você perdeu o contato cadastrado, <a className="table-link action-control" href="/lojas">localize a loja onde comprou</a> e peça ajuda para recuperar o acesso. A loja vai confirmar sua identidade.</p>;
+  const back = <button type="button" className="table-link" onClick={() => { setStep("cpf"); setCode(""); setMessage(""); }} disabled={busy}>Voltar ao CPF</button>;
+  const resendLabel = step === "link" ? "Reenviar link" : "Reenviar código";
+  const resend = <button type="button" className={codeNeedsResend ? "capp-button" : "capp-button is-secondary"}
+    onClick={() => requestCode(undefined, step === "link" ? "link" : "code")} disabled={busy || wait > 0}>
+    {wait > 0 ? `${resendLabel} em ${wait} s` : resendLabel}
+  </button>;
+
   if (step === "link") return <div className="capp-form">
-    <p className="capp-toast" role="status" ref={linkStatusRef} tabIndex={-1}>Solicitação recebida. Se este CPF tiver uma compra e um WhatsApp cadastrado, tentaremos enviar o link. Ao receber, toque nele: vale por 10 minutos e funciona uma vez só.</p>
-    <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode(undefined, "link")} disabled={busy}>Reenviar link</button>} · <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Receber código</button> · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
-    {message && <p className="form-error" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>}
+    <h2 className="capp-login-step">Abra o link no WhatsApp</h2>
+    <p className="capp-toast" role="status" ref={linkStatusRef} tabIndex={-1}>{resent ? "Reenvio solicitado." : "Envio solicitado."} Se houver WhatsApp cadastrado para esse CPF, tentaremos enviar o link por lá. Ele vale por 10 minutos e só pode ser usado uma vez.</p>
+    {error}
+    {resend}
+    <button type="button" className="capp-button is-secondary" onClick={() => requestCode()} disabled={busy}>Receber código de acesso</button>
+    {back}
+    {recovery}
   </div>;
 
   return step === "cpf"
     ? <form onSubmit={requestCode} className="capp-form">
+      <p className="capp-hint">Use o WhatsApp ou e-mail que você informou na compra.</p>
       {saved
         ? <p className="capp-toast" role="status">Entrar com o CPF {hiddenCpf(saved)} · <button ref={savedCpfRef} type="button" className="table-link" onClick={forget}>Usar outro CPF</button></p>
         : <>
           <label htmlFor="cliente-cpf">Seu CPF</label>
           <input ref={cpfInputRef} id="cliente-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} required minLength={14} maxLength={14} />
-          <label className="capp-hint capp-check-line"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Lembrar meu CPF neste aparelho</label>
         </>}
-      <label className="capp-hint capp-check-line"><input type="checkbox" checked={stay} onChange={(event) => setStay(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
-      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código</button>
-      <button className="capp-button is-secondary" type="button" onClick={() => requestCode(undefined, "link")} disabled={busy}><Link2 size={16} /> Receber link no WhatsApp</button>
+      <fieldset className="capp-personal-device">
+        <legend>Somente se este aparelho for seu</legend>
+        {!saved && <label className="capp-hint capp-check-line"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Lembrar meu CPF neste aparelho</label>}
+        <label className="capp-hint capp-check-line"><input type="checkbox" checked={stay} onChange={(event) => setStay(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
+      </fieldset>
+      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código de acesso</button>
+      <button className="capp-button is-secondary" type="button" onClick={() => requestCode(undefined, "link")} disabled={busy}><Link2 size={16} aria-hidden /> Receber link no WhatsApp</button>
       <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
-      <p className="capp-hint"><MessageCircle size={14} /> O acesso usa o WhatsApp ou o e-mail cadastrados na compra.</p>
-      <p className="capp-hint">Ainda não é cliente? <a className="table-link action-control" href="/lojas">Veja as lojas parceiras</a></p>
-      {message && <p className="form-error" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>}
+      {error}
+      {recovery}
     </form>
     : <form ref={codeForm} onSubmit={verify} className="capp-form">
-      <p className="capp-toast" role="status">Solicitação recebida. Se este CPF tiver uma compra e um contato cadastrado, tentaremos enviar o código. Confira o WhatsApp, o e-mail e o spam.</p>
-      <label htmlFor="cliente-codigo">Código recebido (6 números)</label>
+      <h2 className="capp-login-step">{codeNeedsResend ? "Peça um novo código" : "Digite o código de acesso"}</h2>
+      {!codeNeedsResend && <p className="capp-toast" role="status">{resent ? "Reenvio solicitado." : "Envio solicitado."} Se houver contato cadastrado para esse CPF, tentaremos enviar o código. Confira o WhatsApp, o e-mail e a pasta de spam.</p>}
+      {!codeNeedsResend && <><label htmlFor="cliente-codigo">Código de 6 números</label>
       <input ref={codeInputRef} id="cliente-codigo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" placeholder="000000" className="capp-code" required
         value={code} onChange={(event) => {
           // Accepts typing and pasting ("123 456", "123-456"); six digits submit on their own.
@@ -150,9 +183,10 @@ export function LoginFlow() {
           setCode(digits);
           if (digits.length === 6 && !busy) window.setTimeout(() => codeForm.current?.requestSubmit(), 0);
         }} />
-      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Entrar</button>
-      <p className="capp-hint">Não chegou? {wait > 0 ? <span>Você pode pedir outro em {wait}s.</span> : <button type="button" className="table-link" onClick={() => requestCode()} disabled={busy}>Reenviar código</button>} · <button type="button" className="table-link" onClick={() => { setStep("cpf"); setMessage(""); }}>Trocar CPF</button></p>
-      <p className="capp-hint">Não recebeu ou perdeu o contato cadastrado? <a className="table-link action-control" href="/lojas">Localize a loja onde comprou</a> e peça a recuperação do acesso após a verificação da sua identidade.</p>
-      {message && <p className="form-error" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>}
+      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} {busy ? "Aguarde…" : "Entrar no crediário"}</button></>}
+      {error}
+      {resend}
+      {back}
+      {recovery}
     </form>;
 }

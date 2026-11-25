@@ -30,7 +30,8 @@ export function ReferralShare({ stores, defaultSlug, code, base }: { stores: Sto
       <button type="button" className="capp-button is-secondary" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(text + absolute())}`, "_blank", "noopener")}><MessageCircle size={16} /> WhatsApp</button>
       <button type="button" className="capp-link-copy" onClick={async () => {
         try { await navigator.clipboard.writeText(absolute()); setCopied(true); } catch { setCopied(false); }
-      }}><Copy size={15} className="inline" /> {copied ? "Link copiado" : "Copiar link"}</button>
+      }}><Copy size={15} className="inline" /> Copiar link</button>
+      {copied && <span className="capp-muted" role="status">Link copiado.</span>}
     </div>
   </div>;
 }

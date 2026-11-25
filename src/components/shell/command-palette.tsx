@@ -6,7 +6,7 @@ import { ArrowRight, Command, Search } from "lucide-react";
 import { sealSearchTerm } from "@/app/actions/search";
 import { termForUrl } from "@/lib/ui/search-seal";
 
-export type PaletteEntry = { href: string; label: string; group: string };
+export type PaletteEntry = { href: string; label: string; group: string; moduleLabel?: string; description?: string };
 
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -34,7 +34,8 @@ export function CommandPalette({ entries }: { entries: PaletteEntry[] }) {
   }, [open]);
 
   const term = query.trim();
-  const matches = entries.filter((entry) => normalize(`${entry.label} ${entry.group}`).includes(normalize(term)));
+  const needle = normalize(term);
+  const matches = entries.filter((entry) => normalize(`${entry.label} ${entry.group} ${entry.moduleLabel ?? ""} ${entry.description ?? ""}`).includes(needle));
   // The search entry is always last; it needs two characters, the same minimum as the search page.
   const options = [...matches.map((entry) => ({ ...entry, key: entry.href })), ...(term.length >= 2 ? [{ key: "busca", href: `/loja/busca?q=${encodeURIComponent(term)}`, label: `Buscar cliente ou protocolo: "${term}"`, group: "Busca" }] : [])];
   const current = Math.min(active, Math.max(0, options.length - 1));

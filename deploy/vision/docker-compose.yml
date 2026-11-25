@@ -11,6 +11,8 @@ services:
     env_file: vision.env          # VISION_TOKEN=... (0600; o mesmo valor vai em VISION_TOKEN do app.env)
     environment:
       VISION_CONCURRENCY: "1"
+      VISION_MAX_BYTES: "22000000"
+      VISION_MAX_IDENTITY_BYTES: "15728640"
       VISION_MAX_PAGES: "12"
       VISION_DEADLINE_SECONDS: "90"
       MALLOC_ARENA_MAX: "2"          # menos memória retida pelo alocador entre requisições

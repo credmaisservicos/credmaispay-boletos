@@ -27,7 +27,7 @@ export default async function CustomerReferralPage({ searchParams }: { searchPar
     customerRpc<Partner[]>("public_partner_stores", {}),
     searchParams,
   ]);
-  if (!program?.enabled || !program.code) redirect("/cliente/mais");
+  if (!program?.enabled || !program.code) redirect(token ? "/cliente/mais?indicacao=indisponivel" : "/cliente/mais");
   const partners = stores ?? [];
   const slug = [loja, program.default_slug, partners[0]?.slug].find((item) => item && partners.some((store) => store.slug === item));
   const referrals = program.referrals ?? [];

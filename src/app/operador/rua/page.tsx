@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   meta: "Não foi possível salvar a meta. Confira os números (0 a 100.000) e se o vendedor é da equipe.",
   dados: "Confira nome, e-mail, comissão (até 30%) e coordenador.",
   configuracao: "Convites não estão disponíveis no momento.",
+  mfa: "Ative a verificação em duas etapas em Minha conta antes de convidar outra pessoa.",
   envio: "Não foi possível enviar o convite por e-mail. Tente novamente.",
   convite: "Não foi possível adicionar esta pessoa.",
   "outro-painel": "Este e-mail já é de um operador ou de uma loja. Use outro e-mail.",
@@ -79,8 +80,8 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
       </ModalAction>}
       {canPay && Number(agent.pending_cents) > 0 && <form action={payFieldCommissions} className="rt-pay">
         <input type="hidden" name="agent_id" value={agent.id} />
-        <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Paguei {formatCents(Number(agent.pending_cents))}</label>
-        <button className="ob-btn is-dark" type="submit">Marcar como pago</button>
+        <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Já paguei {formatCents(Number(agent.pending_cents))} a {agent.name}</label>
+        <button className="ob-btn is-dark" type="submit">Registrar pagamento externo</button>
       </form>}
       {canAdmin && <ActionMenu>
         {agent.kind === "seller" && agent.coordinator_id && <FinancialForm action={reassignFieldSeller} hidden={{ id: agent.id, previous_coordinator: agent.coordinator_id }} label="Transferir vendedor" warning="Muda o coordenador para as próximas vendas. As comissões já geradas mantêm seu responsável e taxa. A comissão atual do vendedor é preservada." confirmLabel="Confirmo a transferência deste vendedor">
@@ -120,21 +121,6 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a equipe de rua.</ErrorNote>}
 
-    <div className="rt-top">
-      <section className="ob-card rt-hero om-rise" aria-label="Resumo do mês">
-        <div className="ob-head"><h2>Este mês</h2><span className="ob-chip"><span className="om-live" aria-hidden="true" /> {agents.filter((agent) => agent.active).length} ativo(s)</span></div>
-        <span className="ob-big"><CountUp value={totals.cents} format="brl" /></span><span className="ob-label">vendido pela equipe</span>
-        <dl className="rt-facts"><div><dt>Fichas</dt><dd>{totals.forms}</dd></div><div><dt>Vendas</dt><dd>{totals.sales}</dd></div><div className={totals.pending ? "is-hot" : undefined}><dt>Comissão a pagar</dt><dd>{formatCents(totals.pending)}</dd></div></dl>
-      </section>
-      <section className="ob-card" aria-labelledby="podium-title"><h2 id="podium-title">Pódio do mês</h2>
-        {hasPodium ? <ol className="podium-steps">{[podium[1], podium[0], podium[2]].map((agent, index) => agent ? <li key={agent.id} className={`is-${index === 1 ? "first" : index === 0 ? "second" : "third"}`}>
-          <span className="store-initials">{initials(agent.name)}</span>
-          <strong>{agent.name}</strong><small>{formatCents(Number(agent.sales_month_cents))} · {agent.sales_month} venda(s)</small>
-          <i aria-hidden="true">{index === 1 ? "1º" : index === 0 ? "2º" : "3º"}</i></li> : <li key={`empty-${index}`} className="is-empty" aria-hidden="true" />)}</ol>
-          : <div className="ob-ghost">Ninguém vendeu ainda neste mês. O pódio aparece com a primeira venda.</div>}
-      </section>
-    </div>
-
     <section className="ob-card" aria-labelledby="rt-teams">
       <div className="ob-head"><div><h2 id="rt-teams">Equipes</h2><p>A comissão é calculada sobre o valor de cada venda feita. Venda cancelada cancela a comissão ainda não paga. A barra compara cada pessoa com quem mais vendeu no mês.</p></div><span className="ob-chip">{agents.length}</span></div>
       <form method="get" className="ob-search" role="search"><Search size={16} aria-hidden="true" /><label className="screen-reader-only" htmlFor="rt-q">Buscar pessoa</label><input id="rt-q" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Buscar pessoa da equipe" /><button className="ob-chip is-on" type="submit">Buscar</button>{search && <Link className="ob-chip" href="/operador/rua">Limpar</Link>}</form>
@@ -164,7 +150,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     </section> : <p className="status-explainer">Só administradores cadastram ou alteram a equipe de rua{canPay ? "" : "; só o financeiro marca comissões como pagas"}.</p>}
 
     {canPay && <section className="ob-card" aria-labelledby="rt-paid">
-      <div className="ob-head"><div><h2 id="rt-paid">Comissões marcadas como pagas</h2><p>Até 100 por página. Estorne somente uma marcação incorreta: pagamento externo realizado exige acerto financeiro antes de qualquer correção.</p></div></div>
+      <div className="ob-head"><div><h2 id="rt-paid">Comissões marcadas como pagas</h2><p>O registro manual guarda um pagamento feito fora do painel. Até 100 por página. Estorne somente uma marcação incorreta: pagamento externo realizado exige acerto financeiro antes de qualquer correção.</p></div></div>
       {commissionsError && <ErrorNote retry>Não foi possível carregar as comissões pagas.</ErrorNote>}
       {!commissionsError && !paidCommissions?.length && <div className="ob-ghost">Nenhuma comissão paga nesta página. Quando você marcar uma comissão como paga, ela aparece aqui.</div>}
       {!!paidCommissions?.length && <div className="overflow-x-auto"><table className="data-table min-w-[760px]"><thead><tr><th>Pessoa</th><th>Venda</th><th>Valor</th><th>Marcada em</th><th>Ações</th></tr></thead><tbody>{paidCommissions.slice(0, 100).map((commission) => <tr key={commission.id}>
@@ -174,5 +160,21 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
       </tr>)}</tbody></table></div>}
       <nav className="ob-chips" aria-label="Páginas de comissões">{page > 1 && <Link className="ob-chip" href={`/operador/rua?pagina=${page - 1}`}>Anterior</Link>}{(paidCommissions?.length ?? 0) > 100 && <Link className="ob-chip" href={`/operador/rua?pagina=${page + 1}`}>Próxima</Link>}</nav>
     </section>}
+    <details className="ob-card"><summary>Resumo e pódio do mês</summary>
+    <div className="rt-top">
+      <section className="ob-card rt-hero om-rise" aria-label="Resumo do mês">
+        <div className="ob-head"><h2>Este mês</h2><span className="ob-chip"><span className="om-live" aria-hidden="true" /> {agents.filter((agent) => agent.active).length} ativo(s)</span></div>
+        <span className="ob-big"><CountUp value={totals.cents} format="brl" /></span><span className="ob-label">vendido pela equipe</span>
+        <dl className="rt-facts"><div><dt>Fichas</dt><dd>{totals.forms}</dd></div><div><dt>Vendas</dt><dd>{totals.sales}</dd></div><div className={totals.pending ? "is-hot" : undefined}><dt>Comissão a pagar</dt><dd>{formatCents(totals.pending)}</dd></div></dl>
+      </section>
+      <section className="ob-card" aria-labelledby="podium-title"><h2 id="podium-title">Pódio do mês</h2>
+        {hasPodium ? <ol className="podium-steps">{[podium[1], podium[0], podium[2]].map((agent, index) => agent ? <li key={agent.id} className={`is-${index === 1 ? "first" : index === 0 ? "second" : "third"}`}>
+          <span className="store-initials">{initials(agent.name)}</span>
+          <strong>{agent.name}</strong><small>{formatCents(Number(agent.sales_month_cents))} · {agent.sales_month} venda(s)</small>
+          <i aria-hidden="true">{index === 1 ? "1º" : index === 0 ? "2º" : "3º"}</i></li> : <li key={`empty-${index}`} className="is-empty" aria-hidden="true" />)}</ol>
+          : <div className="ob-ghost">Ninguém vendeu ainda neste mês. O pódio aparece com a primeira venda.</div>}
+      </section>
+    </div>
+    </details>
   </div>;
 }

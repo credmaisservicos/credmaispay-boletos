@@ -72,7 +72,7 @@ export default async function SimilarCustomersPage({ searchParams }: { searchPar
           <div className="cp-acts">
             <Link className="ob-btn" href={cpfHref(row.cpf)}>Abrir ficha</Link>
             <Link className="ob-btn" href={`/operador/consultas?ref=${sealDocument(row.cpf) ?? ""}#consultar`}>Consultar</Link>
-            {canCredit && index > 0 && first.cpf !== row.cpf && <form action={linkSimilarCustomers}><input type="hidden" name="cpf" value={first.cpf} /><input type="hidden" name="other_cpf" value={row.cpf} /><input type="hidden" name="reason" value={group.reason} /><button className="ob-btn is-dark" type="submit">Mesma pessoa que {first.full_name.split(" ")[0]}</button></form>}
+            {canCredit && index > 0 && first.cpf !== row.cpf && <ConfirmAction action={linkSimilarCustomers} hidden={{ cpf: first.cpf, other_cpf: row.cpf, reason: group.reason }} label={`Mesma pessoa que ${first.full_name.split(" ")[0]}`} warning={`Vincula as fichas de ${first.full_name} e ${row.full_name} para conferência. Confirme a identidade pelos documentos antes de vincular.`} confirmLabel="Conferi os documentos e confirmo o vínculo" />}
           </div>
         </article>)}</div>
         {canCredit && <ConfirmAction action={dismissSimilarCustomers} hidden={{ reason: group.reason, match_key: group.match_key }} label="São pessoas diferentes" warning="O grupo sai desta lista e não volta sozinho. Você pode devolvê-lo na seção abaixo." confirmLabel="Confirmo que são pessoas diferentes" />}
@@ -80,12 +80,11 @@ export default async function SimilarCustomersPage({ searchParams }: { searchPar
       </section>;
     })}</div>
 
-    {separated.length > 0 && <section className="ob-card" aria-label="Grupos marcados como pessoas diferentes">
-      <div className="ob-head"><div><h2>Marcados como pessoas diferentes</h2><p>{separated.length} grupo(s). Devolva se precisar conferir de novo.</p></div></div>
+    {separated.length > 0 && <details className="ob-card"><summary className="disclosure-button">Pessoas diferentes · {separated.length} grupo(s)</summary><p className="ob-quiet">Use Devolver à conferência se aparecer uma nova evidência.</p>
       <ul className="ob-list">{separated.map((item) => <li key={`${item.reason}-${item.match_key}`}><div>
         <span className="ob-txt"><strong>{item.reason === "telefone" ? "Mesmo telefone" : "Mesmo nome e nascimento"}</strong><small>{item.match_key} · {formatDateTime(item.created_at)}</small></span>
         {canCredit && <form action={dismissSimilarCustomers}><input type="hidden" name="reason" value={item.reason} /><input type="hidden" name="match_key" value={item.match_key} /><input type="hidden" name="undo" value="1" /><button className="ob-btn" type="submit">Devolver à conferência</button></form>}
       </div></li>)}</ul>
-    </section>}
+    </details>}
   </div>;
 }

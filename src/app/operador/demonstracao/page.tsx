@@ -50,9 +50,10 @@ export default async function DemoLinkPage({ searchParams }: { searchParams: Pro
       </section>
     </div>
 
-    <section className="ob-card" aria-labelledby="dm-3">
-      <div className="ob-head"><div><h2 id="dm-3"><span className="dm-num">3</span> O que a loja vai ver</h2><p>O painel completo da loja, com dados fictícios e a faixa “Demonstração” no topo. Para sair, a loja toca em “Sair da demonstração”.</p></div></div>
+    <details className="ob-card">
+      <summary>O que a loja vai ver</summary>
+      <p className="ob-quiet">O painel usa dados fictícios e exibe a faixa “Demonstração”. A loja pode sair pela opção “Sair da demonstração”.</p>
       <ul className="dm-tiles">{TILES.map(([title, text]) => <li key={title}><span aria-hidden="true"><i /><i /><i /></span><b>{title}</b><small>{text}</small></li>)}</ul>
-    </section>
+    </details>
   </div>;
 }
