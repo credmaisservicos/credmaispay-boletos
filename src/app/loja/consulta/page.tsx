@@ -11,7 +11,7 @@ export default async function StoreCpfLookupPage() {
   return <div className={`page-content store-list-page store-complete store-cpf ob-page lv-page ${styles.page}`}>
     <header className="ob-hello">
       <div><StoreCrumb parent="Clientes" href="/loja/clientes">Consulta CPF</StoreCrumb><h1>Consulta CPF</h1><p>Consulte gratuitamente o histórico de um CPF no crediário da CredMaisPay.</p></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link><Link className="ob-btn" href="/loja/suporte#novo">Pedir ajuda</Link></div>
+      <div className="ob-acts"><Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link><Link className="ob-btn" href="/loja/suporte?novo=1#novo">Pedir ajuda</Link></div>
     </header>
     <div className="lv-split">
       <div className={`${styles.lookup} ${canConsult ? "" : styles.withoutPaidLink}`}><CpfLookup /></div>

@@ -61,7 +61,7 @@ export default async function InvalidContactsPage({ searchParams }: { searchPara
         <div className="ci-acts">
           <Link className="ob-btn is-dark" href={`/operador/clientes/${row.customer_id}/editar`}>Corrigir cadastro</Link>
           <ActionMenu label="Mais opções" title={row.full_name}>
-            <Link className="button-secondary" href="/operador/suporte#novo">Avisar a loja</Link>
+            <Link className="button-secondary" href="/operador/suporte?novo=1#novo">Avisar a loja</Link>
           {telHref(row.phone) && !row.problems.includes("telefone") && <a className="button-secondary" href={telHref(row.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
           {whatsappHref(row.phone) && !row.problems.includes("telefone") && !row.problems.includes("celular") && <a className="button-secondary" href={whatsappHref(row.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
           </ActionMenu>

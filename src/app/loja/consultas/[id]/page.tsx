@@ -69,7 +69,7 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
       {row.reused_from && row.cached_at && <p className="mt-2 text-xs font-semibold">Resultado guardado de {formatDateTime(row.cached_at)}: este documento já tinha sido consultado, por isso não foi feita uma nova busca nos birôs. Para o dado de hoje, faça uma consulta nova marcando “Fazer consulta nova”.</p>}
       {uncertain ? <p className="form-error" role="alert">O birô pode ter recebido a solicitação. Aguarde a conferência da CredMaisPay antes de repetir a consulta para evitar cobrança duplicada.</p>
         : processing && <p className="ob-quiet" role="status">{preview ? "Demonstração de uma consulta em processamento." : "Alguns itens levam até dois minutos. Esta página atualiza automaticamente."}</p>}
-      {row.status === "erro" && <div className="ob-acts"><Link className="ob-btn" href="/loja/suporte#novo">Pedir ajuda com a consulta</Link></div>}
+      {row.status === "erro" && <div className="ob-acts"><Link className="ob-btn" href="/loja/suporte?novo=1#novo">Pedir ajuda com a consulta</Link></div>}
     </section>
     {processing && !uncertain && <section className="ob-card lv-loading" aria-label="Resultado em preparo"><div className="ob-head"><h2>Resultado</h2><span className="ob-quiet"><span className="om-live" aria-hidden="true" /> consultando</span></div>{row.items.map((code: string) => <div key={code} className="lv-loading-row"><span>{nameOf[code] ?? code}</span><i className="om-shimmer" aria-hidden="true" /></div>)}</section>}
     {/* Same data as before, laid out as one card per subject (score, lists, plain fields) by the page CSS. */}

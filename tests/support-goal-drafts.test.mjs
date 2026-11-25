@@ -145,3 +145,25 @@ test('resposta bem sucedida conserva página da conversa e retorno sanitizado', 
     return true;
   });
 });
+test('retorno ao chamado preserva triagem e impede filtros do operador na loja', async () => {
+  const query = 'filtro=responder&categoria=mensalidade&responsavel=comigo&prioridade=alta&q=repasse&pagina=2';
+  const h = harness({ role: 'operator' });
+  await assert.rejects(h.replySupportTicket({}, form({ticket_id: ID, body: 'Pode enviar o comprovante?', solicitar_resposta: '1', return_query: query})), error => {
+    const url = new URL(error.message.slice(9), 'https://local.test');
+    const back = new URLSearchParams(url.searchParams.get('retorno'));
+    assert.equal(back.get('filtro'), 'responder');
+    assert.equal(back.get('categoria'), 'mensalidade');
+    assert.equal(back.get('responsavel'), 'comigo');
+    assert.equal(back.get('prioridade'), 'alta');
+    return true;
+  });
+  assert.equal(h.calls[0][1].p_request_reply, true);
+  const store = harness();
+  await assert.rejects(store.replySupportTicket({}, form({ticket_id: ID, body: 'Segue o comprovante', solicitar_resposta: '1', return_query: query})), error => {
+    const back = new URLSearchParams(new URL(error.message.slice(9), 'https://local.test').searchParams.get('retorno'));
+    assert.equal(back.has('responsavel'), false);
+    assert.equal(back.has('prioridade'), false);
+    return true;
+  });
+  assert.equal(store.calls[0][1].p_request_reply, false);
+});

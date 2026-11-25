@@ -72,7 +72,10 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
       return <section key={fee.id} className={`detail-card mn-invoice om-rise ${overdue ? "fee-overdue" : "action-card"}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2>{feeTitle(fee.kind, fee.reference_month)}</h2><p className="mt-1.5 text-xs text-muted">{formatCents(Number(fee.amount_cents))} · vence em {formatDay(fee.due_on)}{overdue ? " · em atraso" : ""}</p>{fee.kind === "setup" && !blocked && <p className="mt-1 text-xs font-semibold text-[var(--bad)]">Sem pagamento, a loja é bloqueada em {formatDay(blockOn(fee))}.</p>}</div>
-          <span className={`status-pill ${overdue ? "status-declined" : "status-pending"}`}>{overdue ? "Em atraso" : "Em aberto"}</span>
+          <div className="inline-actions">
+            <span className={`status-pill ${overdue ? "status-declined" : "status-pending"}`}>{overdue ? "Em atraso" : "Em aberto"}</span>
+            <Link className="row-subtle-link" href={"/loja/suporte?novo=1&mensalidade=" + fee.id + "#novo"}>Pedir ajuda</Link>
+          </div>
         </div>
         <div className="fee-pay">
           {pixActive ? <div className="pix-box mn-pix">
@@ -101,12 +104,12 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
         <tbody className="om-stagger">{fees!.map((fee) => {
           const status = FEE_STATUS[fee.status] ?? { label: fee.status, tone: "status-review" };
           const overdue = fee.status === "open" && fee.due_on < today;
-          return <tr key={fee.id}>
+          return <tr key={fee.id} id={"mensalidade-" + fee.id}>
             <td><strong>{feeTitle(fee.kind, fee.reference_month)}</strong></td>
             <td data-label="Valor" className="font-bold">{formatCents(Number(fee.amount_cents))}</td>
             <td data-label="Vencimento">{formatDay(fee.due_on)}</td>
             <td data-label="Situação"><span className={`status-pill ${overdue ? "status-declined" : status.tone}`}>{overdue ? "Em atraso" : status.label}</span></td>
-            <td data-label="Pago em" className="text-muted">{fee.paid_at ? formatDateTime(fee.paid_at) : "—"}</td>
+            <td data-label="Pago em" className="text-muted">{fee.paid_at ? formatDateTime(fee.paid_at) : "—"}<Link className="row-subtle-link" href={"/loja/suporte?novo=1&mensalidade=" + fee.id + "#novo"}>Pedir ajuda</Link></td>
           </tr>;
         })}</tbody>
       </table></div>}

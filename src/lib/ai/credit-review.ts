@@ -8,6 +8,9 @@ export const AI_REVIEW_MODEL = process.env.AI_REVIEW_MODEL?.trim() ?? "";
 const isReviewModel = (model: string) => /^(claude|gpt)-[a-z0-9.-]{2,40}$/.test(model);
 const isOpenAi = (model: string) => model.startsWith("gpt-");
 const hasKey = (model: string) => Boolean(isOpenAi(model) ? process.env.OPENAI_API_KEY : process.env.ANTHROPIC_API_KEY);
+const SUPPORT_AI_MODEL = process.env.SUPPORT_AI_MODEL?.trim() || AI_REVIEW_MODEL;
+
+export const supportAiConfigured = () => isReviewModel(SUPPORT_AI_MODEL) && hasKey(SUPPORT_AI_MODEL);
 export const aiReviewConfigured = () => isReviewModel(AI_REVIEW_MODEL) && hasKey(AI_REVIEW_MODEL);
 
 const Opinion = z.object({
@@ -72,7 +75,7 @@ function readOpinion(text: string): AiOpinion | null {
   }
 }
 
-type JsonCall = { system: string; schema: Record<string, unknown>; name: string; maxTokens: number; effort: "low" | "medium" };
+type JsonCall = { system: string; schema: Record<string, unknown>; name: string; maxTokens: number; effort: "low" | "medium"; interactive?: boolean };
 type JsonAnswer = { text: string | null; model: string; inputTokens: number; outputTokens: number };
 
 /** One configured provider only: provider errors are retried by the worker, never rerouted to another model. */
@@ -209,8 +212,23 @@ export async function aiStatementFromText(pages: string[], statementMonth: strin
   return askModel({ system: STATEMENT_SYSTEM, schema: STATEMENT_SCHEMA, name: "statement_lines", maxTokens: 16000, effort: "low" }, facts, [], readStatement);
 }
 
+/** Receives only the app's fixed vocabulary and approved guide descriptions. */
+export async function routeSupportQuestion(clues: string[], guides: { id: string; title: string }[]) {
+  const ids = guides.map(guide => guide.id);
+  const call: JsonCall = {
+    name: "support_guide", maxTokens: 700, effort: "low", interactive: true,
+    system: "Selecione o único guia que responde à dúvida expressa nos termos. Use sem_guia quando os termos forem ambíguos ou puderem se referir a uma operação real que exige conferência. Não faça suposições. Devolva somente o identificador.",
+    schema: { type: "object", additionalProperties: false, required: ["guide"], properties: { guide: { type: "string", enum: [...ids, "sem_guia"] } } },
+  };
+  const facts = JSON.stringify({ termos: clues, guias: guides });
+  const response = isOpenAi(SUPPORT_AI_MODEL) ? await openAiJson(SUPPORT_AI_MODEL, call, facts, []) : await anthropicJson(SUPPORT_AI_MODEL, call, facts, []);
+  if (!response.text) return null;
+  const parsed = z.object({ guide: z.string() }).safeParse(JSON.parse(response.text));
+  return parsed.success && ids.includes(parsed.data.guide) ? parsed.data.guide : null;
+}
+
 async function anthropicJson(model: string, call: JsonCall, facts: string, documents: ReviewDocument[]): Promise<JsonAnswer> {
-  const client = new Anthropic({ timeout: 180_000 });
+  const client = new Anthropic(call.interactive ? { timeout: 12_000, maxRetries: 0 } : { timeout: 180_000 });
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   for (const document of documents) {
     content.push({ type: "text", text: `Documento enviado pela loja, tipo declarado: ${document.type}` });
@@ -233,7 +251,7 @@ async function anthropicJson(model: string, call: JsonCall, facts: string, docum
 }
 
 async function openAiJson(model: string, call: JsonCall, facts: string, documents: ReviewDocument[]): Promise<JsonAnswer> {
-  const client = new OpenAI({ timeout: 180_000 });
+  const client = new OpenAI(call.interactive ? { timeout: 12_000, maxRetries: 0 } : { timeout: 180_000 });
   const content: OpenAI.Responses.ResponseInputMessageContentList = [];
   for (const document of documents) {
     content.push({ type: "input_text", text: `Documento enviado pela loja, tipo declarado: ${document.type}` });
@@ -245,6 +263,7 @@ async function openAiJson(model: string, call: JsonCall, facts: string, document
   content.push({ type: "input_text", text: facts });
   const response = await client.responses.create({
     model,
+    ...(call.interactive && { store: false }),
     instructions: call.system,
     input: [{ role: "user", content }],
     max_output_tokens: call.maxTokens,

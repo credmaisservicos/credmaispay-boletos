@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { requireStore } from "@/lib/store/context";
 
 export default async function StoreResourcesPage() {
@@ -15,7 +15,7 @@ export default async function StoreResourcesPage() {
         <Link className="ob-btn" href="/loja/tutorial/visao-geral">Visão geral</Link>
         <Link className="ob-btn" href="/loja/tutorial">Guias por tarefa</Link>
         <Link className="ob-btn" href="/loja/ajuda">Central de ajuda</Link>
-        <Link className="ob-btn" href="/loja/suporte#novo">Enviar sugestão</Link>
+        <Link className="ob-btn" href="/loja/suporte?novo=1#novo">Enviar sugestão</Link>
       </div>
     </section>
   </div>;

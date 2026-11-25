@@ -450,11 +450,11 @@ const stockMovements: Row[] = [
   delta, reason, note, sale_id: null, created_by: PREVIEW_USER_ID, created_at: at(days as number),
 }));
 
-const ticket = (index: number, values: Row, messages: [boolean, number, string][]) => ({ ticket: <Row>{ id: uid(30, index), store_id: STORE_ID, application_id: null, opened_by_operator: false, created_by: PREVIEW_USER_ID, closed_at: null, ...values }, messages });
+const ticket = (index: number, values: Row, messages: [boolean, number, string][]) => ({ ticket: <Row>{ id: uid(30, index), store_id: STORE_ID, application_id: null, opened_by_operator: false, created_by: PREVIEW_USER_ID, closed_at: null, assignee_id: null, priority: "normal", category: "outro", requested_reply_at: null, ...values }, messages });
 const ticketSeed = [
   ticket(1, { application_id: applications[2].id, subject: "Dúvida sobre o extrato pedido", status: "answered", created_at: at(-1, -4), last_message_at: at(-1, -3) },
     [[false, 0, "A cliente só tem o extrato do app do banco. Serve o PDF exportado?"], [true, 50, "Serve, sim. O PDF do app do banco vale, desde que mostre nome, período e saldo."]]),
-  ticket(2, { subject: "Repasse da primeira parcela em revisão", status: "open", created_at: at(-2, -2), last_message_at: at(-2, -2) },
+  ticket(2, { subject: "Repasse da primeira parcela em revisão", status: "open", category: "repasse", priority: "alta", created_at: at(-2, -2), last_message_at: at(-2, -2) },
     [[false, 0, "O repasse da parcela 1 da venda da Patrícia aparece em revisão. Precisa de algo da loja?"]]),
   ticket(3, { subject: "Confirme a chave Pix de repasse", status: "answered", opened_by_operator: true, created_by: PREVIEW_OPERATOR_ID, created_at: at(-4), last_message_at: at(-4) },
     [[true, 0, "Atualizamos o cadastro de repasse. Confira se a chave @lojaexemplo está correta no perfil da loja."]]),

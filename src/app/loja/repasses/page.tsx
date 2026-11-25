@@ -156,7 +156,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
       {payouts.length > 0 && <ul className="store-financial-cards om-stagger" aria-label="Antecipações no filtro">{payouts.map((payout) => {
         const sale = sales.get(payout.sale_id);
         const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
-        return <li key={payout.id}>
+        return <li key={payout.id} id={"repasse-mobile-" + payout.id}>
           <div className="store-financial-card-heading"><div>{sale ? <Link href={`/loja/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{payoutSourceLabel(payout.source, payout.installment_number)}</small></div><strong className="store-financial-amount">{formatCents(payout.amount_cents)}</strong></div>
           <span className={`status-pill ${payout.status === "failed" ? "status-review" : status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span>
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
@@ -170,7 +170,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
             <div><dt>Valor líquido da loja</dt><dd>{formatCents(payout.amount_cents)}</dd></div>
             <div><dt>Concluído em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não concluído"}</dd></div>
           </dl></details>
-          <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}{payout.status === "failed" && <Link className="button-secondary" href="/loja/suporte">Falar com a CredMaisPay</Link>}</div>
+          <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}<Link className="button-secondary" href={"/loja/suporte?novo=1&repasse=" + payout.id + "#novo"}>Pedir ajuda com o repasse</Link></div>
         </li>;
       })}</ul>}
       {payouts.length > 0 && <div className="store-financial-table overflow-x-auto"><table className="data-table min-w-[720px]">
@@ -178,7 +178,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
         <tbody className="om-stagger">{payouts.map((payout) => {
           const sale = sales.get(payout.sale_id);
           const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
-          return <tr key={payout.id}>
+          return <tr key={payout.id} id={"repasse-" + payout.id}>
             <td>{sale ? <Link href={`/loja/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong className="block">Cliente</strong>}<small>{sale?.protocol}</small><small className="md:!hidden"><strong>{formatCents(payout.amount_cents)}</strong> · {payout.status === "failed" ? "Em revisão" : status.label}</small></td>
             <td>{payoutSourceLabel(payout.source, payout.installment_number)}</td>
             <td>{formatCents(Number(payout.gross_cents))}</td>
@@ -186,7 +186,7 @@ ${formatCents(row.cents)}`}><i className="om-grow-y" style={{ height: Math.max(3
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
             <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}<PayoutSteps status={payout.status} createdAt={payout.created_at} approvedAt={approvedAt.get(payout.id) ?? null} completedAt={payout.completed_at} />{payout.source === "advance" && <PayoutNext status={payout.status} completedAt={payout.completed_at} hasPayoutAccount={Boolean(storeError) || Boolean(store?.payout_method)} />}</td>
             <td className="text-muted">{formatDateTime(payout.created_at)}</td>
-            <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}</td>
+            <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}<Link className="row-subtle-link" href={"/loja/suporte?novo=1&repasse=" + payout.id + "#novo"}>Pedir ajuda</Link></td>
           </tr>;
         })}</tbody>
       </table></div>}
