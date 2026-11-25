@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
+import { storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
 import { REGISTRATION_KEYS, STORE_SEGMENTS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
@@ -151,12 +152,23 @@ export async function createStoreSignupInvite(_previous: InviteState, formData: 
 
 export async function revokeStoreSignupInvite(formData: FormData) {
   const context = await requireAdmin();
+  const matrix = z.uuid().safeParse(formData.get("matriz"));
+  const resultHref = (key: "erro" | "link", value: string) => {
+    const params = new URLSearchParams({ [key]: value });
+    if (matrix.success) {
+      params.set("ver", "links");
+      params.set("matriz", matrix.data);
+      const voltar = storeDirectoryQuery(formData.get("voltar"));
+      if (voltar !== undefined) params.set("voltar", voltar);
+    }
+    return `/operador/lojas/cadastros?${params}`;
+  };
   const id = z.uuid().safeParse(formData.get("invite_id"));
-  if (!id.success) redirect("/operador/lojas/cadastros?erro=link");
+  if (!id.success) redirect(resultHref("erro", "link"));
   const { error } = await context.client.rpc("revoke_store_signup_invite", { p_invite_id: id.data });
-  if (error) redirect("/operador/lojas/cadastros?erro=link");
+  if (error) redirect(resultHref("erro", "link"));
   revalidatePath("/operador/lojas/cadastros");
-  redirect("/operador/lojas/cadastros?link=cancelado");
+  redirect(resultHref("link", "cancelado"));
 }
 
 /** Public: the store sends its registration through the link (the database checks the link and marks it used). */

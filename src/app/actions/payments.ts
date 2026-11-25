@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
+import { operatorStoreHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { storeCan } from "@/lib/store/permissions";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { ENTRY_METHODS, issueEntryCharge } from "@/lib/bank/entry-charge";
@@ -54,17 +55,19 @@ export async function setStorePayoutDestination(formData: FormData) {
     || !operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
   const storeId = z.uuid().safeParse(field(formData, "store_id"));
   if (!storeId.success) redirect("/operador/lojas");
+  const voltar = storeDirectoryQuery(formData.get("voltar"));
+  const accountError = operatorStoreHref(storeId.data, { erro: "repasse", voltar }, "#conta");
   const parsed = destinationSchema.safeParse({ method: field(formData, "payout_method"), destination: field(formData, "payout_destination"), keyType: field(formData, "payout_pix_key_type") });
-  if (!parsed.success) redirect(`/operador/lojas/${storeId.data}?erro=repasse`);
+  if (!parsed.success) redirect(accountError);
   const { error } = await context.client.rpc("set_store_payout_destination", {
     p_store_id: storeId.data,
     p_method: parsed.data.method,
     p_destination: parsed.data.destination,
     p_pix_key_type: parsed.data.method === "pix" ? parsed.data.keyType : null,
   });
-  if (error) redirect(`/operador/lojas/${storeId.data}?erro=repasse`);
+  if (error) redirect(accountError);
   revalidatePath(`/operador/lojas/${storeId.data}`);
-  redirect(`/operador/lojas/${storeId.data}?repasse=1`);
+  redirect(operatorStoreHref(storeId.data, { repasse: "1", voltar }, "#conta"));
 }
 
 /** Finance approves a store advance; the payout worker then transfers it through Asaas. */

@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { StoreRegistrationForm } from "@/components/store-registration-form";
 import { requireOperatorPermission } from "@/lib/operator/context";
+import { operatorStoreHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { registrationMissing, registrationValues, STORE_REGISTRATION_COLUMNS, type StoreRegistrationRow } from "@/lib/store/registration";
 import "../../nova/nova.css";
 
-export default async function EditStoreRegistrationPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function EditStoreRegistrationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ voltar?: string }> }) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const voltar = storeDirectoryQuery(query.voltar);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client } = await requireOperatorPermission("admin");
   const { data: store } = await client.from("stores").select(STORE_REGISTRATION_COLUMNS).eq("id", id).maybeSingle();
@@ -17,10 +19,10 @@ export default async function EditStoreRegistrationPage({ params }: { params: Pr
   return <div className="page-content ob-page nv-page">
     <header className="ob-hello">
       <div><p>Lojas · {store.slug}</p><h1>Cadastro de {store.name}</h1></div>
-      <div className="ob-acts"><Link href={`/operador/lojas/${id}`} className="ob-btn"><ArrowLeft size={14} aria-hidden="true" /> Voltar à loja</Link></div>
+      <div className="ob-acts"><Link href={operatorStoreHref(id, { voltar })} className="ob-btn"><ArrowLeft size={14} aria-hidden="true" /> Voltar à loja</Link></div>
     </header>
     <div className="nv-grid">
-      <div className="nv-main"><StoreRegistrationForm mode="edit" storeId={id} initial={registrationValues(row)} /></div>
+      <div className="nv-main"><StoreRegistrationForm mode="edit" storeId={id} voltar={voltar} initial={registrationValues(row)} /></div>
       <aside className="nv-side" aria-label="Situação do cadastro">
         <section className="ob-card ob-dark">
           <h2>{missing.length ? "O que falta" : "Cadastro completo"}</h2>

@@ -29,7 +29,7 @@ const draftTime = () => Date.now();
 /** Complete store registration (create or edit). Errors keep what was typed and point to each field. */
 /** "signup" is the public form opened from an invite link (no internal identifier; the store accepts the terms). "unit" is the owner adding another unit: no new login, no e-mail field, no card upload. */
 /** "prefill" (unit mode) is a starting suggestion only: typed values, a restored draft and a server answer all win over it, and the person is told to check it. */
-export function StoreRegistrationForm({ mode, storeId, token, initial = {}, ownerEmail, prefill = {}, prefillFailed = false, signupSegment = "otica", signupSegmentOther = "", sharedPayout = false }: { mode: "create" | "edit" | "signup" | "public" | "unit"; storeId?: string; token?: string; initial?: RegistrationValues; ownerEmail?: string; prefill?: RegistrationValues; prefillFailed?: boolean; signupSegment?: string; signupSegmentOther?: string; sharedPayout?: boolean }) {
+export function StoreRegistrationForm({ mode, storeId, token, initial = {}, ownerEmail, prefill = {}, prefillFailed = false, signupSegment = "otica", signupSegmentOther = "", sharedPayout = false, voltar }: { mode: "create" | "edit" | "signup" | "public" | "unit"; storeId?: string; token?: string; initial?: RegistrationValues; ownerEmail?: string; prefill?: RegistrationValues; prefillFailed?: boolean; signupSegment?: string; signupSegmentOther?: string; sharedPayout?: boolean; voltar?: string }) {
   const [state, action, pending] = useActionState<RegistrationState, FormData>(mode === "create" ? registerStore : mode === "signup" ? submitStoreSignup : mode === "public" ? submitStoreSignupPublic : mode === "unit" ? submitUnitSignup : updateStoreRegistration, {});
   // Store fills its own registration (invite link, the public site or the owner's new unit): terms, no internal identifier.
   const selfService = mode === "signup" || mode === "public" || mode === "unit";
@@ -208,6 +208,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
 
   return <form ref={formRef} action={action} onSubmit={validateBeforeSubmit} onInput={saveDraft} onKeyDown={onKeyDown} noValidate={selfService} className={`store-profile-form${selfService ? " signup-wizard" : ""}`} key={JSON.stringify(state.values ?? {})}>
     {storeId && <input type="hidden" name="store_id" value={storeId} />}
+    {mode === "edit" && voltar !== undefined && <input type="hidden" name="voltar" value={voltar} />}
     {token && <input type="hidden" name="token" value={token} />}
     {mode === "public" && <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}><label>Não preencha<input name="company_site" tabIndex={-1} autoComplete="off" /></label></div>}
     {selfService && <nav className="signup-steps" aria-label="Etapas do cadastro">

@@ -487,7 +487,17 @@ export const PREVIEW_TABLES: Record<string, Row[]> = {
     id: SUSPENDED_STORE_ID, name: "Móveis Bairro Sul", legal_name: null, cnpj: null, phone: null, email: null, postal_code: null,
     address_line: null, address_number: null, address_complement: null, neighborhood: null, city: "Santo André", state: "SP", logo_path: null, active: false,
     slug: "moveis-bairro-sul", created_at: at(-200), payout_method: null, payout_destination: null, payout_pix_key_type: null,
-  }],
+  }, ...[
+    ["matriz", "Rua Exemplo", "10"],
+    ["centro", "Rua das Acácias", "24"],
+    ["norte", "Avenida do Horizonte", "680"],
+    ["shopping", "Avenida das Palmeiras", "35"],
+  ].map(([site, address_line, address_number], index) => ({
+    id: uid(71, index + 1), name: "Ótica Modelo", slug: `otica-modelo-${site}`, segment: "otica",
+    active: true, created_at: at(-15), city: "São Paulo", state: "SP", address_line, address_number,
+    parent_store_id: index === 0 ? null : uid(71, 1),
+    payout_method: "pix", payout_destination: "repasse@example.invalid", payout_pix_key_type: "EMAIL",
+  }))],
   user_memberships: [
     { user_id: PREVIEW_USER_ID, store_id: STORE_ID, role: "store_admin", active: true, created_at: at(-119) },
     { user_id: STAFF_ID, store_id: STORE_ID, role: "store_staff", active: true, created_at: at(-90), staff_profile: "vendedor" },

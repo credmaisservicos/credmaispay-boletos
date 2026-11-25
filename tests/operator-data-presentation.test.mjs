@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import * as storeDirectory from "../src/lib/operator/store-directory.mjs";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -14,6 +15,7 @@ function load(path, overrides = {}) {
     if (name === "react/jsx-runtime") return require(name);
     if (name.endsWith(".css")) return {};
     if (name === "@/lib/store/health") return load("../src/lib/store/health.ts");
+    if (name === "@/lib/operator/store-directory.mjs") return storeDirectory;
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "@/lib/operator/page-slice") return load("../src/lib/operator/page-slice.ts");
     if (name === "@/lib/operator/finance-view") return load("../src/lib/operator/finance-view.ts");
