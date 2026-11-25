@@ -136,6 +136,26 @@ export async function markSupportRead(ticketId: string, through: string) {
     .lte("created_at", through);
 }
 
+export async function manageSupportCase(formData: FormData) {
+  const { context, area } = await requireTicketUser();
+  const id = supportId(field(formData, "ticket_id"));
+  if (!id) redirect("/" + area + "/suporte");
+  const operation = field(formData, "operation");
+  const query = new URLSearchParams({ retorno: supportListQuery(field(formData, "return_query"), area === "operador") });
+  const location = "/" + area + "/suporte/" + id;
+  const allowed = area === "operador" ? ["pausar_1h", "pausar_24h", "retomar", "escalonar"] : ["avaliar"];
+  if (!allowed.includes(operation)) redirect(location + "?erro=permissao&" + query);
+  const rating = operation === "avaliar" ? Number(field(formData, "rating")) : null;
+  const comment = operation === "avaliar" ? field(formData, "comment") : null;
+  if ((rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) || (comment && comment.length > 500)) {
+    redirect(location + "?erro=gestao&" + query);
+  }
+  const { error } = await context.client.rpc("manage_support_case", { p_id: id, p_operation: operation, p_rating: rating, p_comment: comment });
+  query.set(error ? "erro" : "gestao", error ? "gestao" : operation);
+  revalidatePath("/" + area + "/suporte");
+  redirect(location + "?" + query);
+}
+
 export async function closeSupportTicket(formData: FormData) {
   const { context, area } = await requireTicketUser();
   const id = z.uuid().safeParse(field(formData, "ticket_id"));

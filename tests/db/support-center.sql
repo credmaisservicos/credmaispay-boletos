@@ -62,6 +62,13 @@ begin
   if listing->>'count' <> '1' or listing->'items'->0->>'id' <> v_id::text then
     raise exception 'triage filters must run before slicing: %', listing;
   end if;
+  perform public.manage_support_case(v_id, 'pausar_1h', null, null);
+  listing := public.support_center_page('pausados', 'QA filtro suporte', store_id, null, null, false, null, 1, 5);
+  if listing->>'count' is distinct from '1' or listing->'items'->0->>'id' is distinct from v_id::text then raise exception 'paused ticket missing'; end if;
+  if public.support_center_page('responder', 'QA filtro suporte cobrança', store_id, null, null, false, null, 1, 5)->>'count' is distinct from '0' then
+    raise exception 'paused ticket is still in the response queue';
+  end if;
+  perform public.manage_support_case(v_id, 'retomar', null, null);
   perform public.reply_support_case(v_id, 'Envie o comprovante, por favor.', true);
   if not exists (select 1 from public.support_tickets where support_tickets.id = v_id and status = 'answered' and requested_reply_at = last_message_at) then
     raise exception 'explicit request for a store response disappeared';
@@ -90,10 +97,20 @@ declare v_id uuid := current_setting('qa.support.ticket')::uuid; listing jsonb;
 begin
   listing := public.support_center_page('aguardando', 'QA filtro suporte cobrança', null, null, null, false, null, 1, 5);
   if listing->'items'->0->>'unread' is distinct from 'true' then raise exception 'store did not see an unread reply: %', listing; end if;
+  if exists (select 1 from public.support_ticket_events where ticket_id = v_id and operator_only) then raise exception 'store saw operator-only ticket events'; end if;
   perform public.reply_support_case(v_id, 'Segue a informação.', true);
   if not exists (select 1 from public.support_tickets where support_tickets.id = v_id and status = 'open' and requested_reply_at is null) then
     raise exception 'store reply must reset the request and send the case back to the operator';
   end if;
+  begin
+    perform public.manage_support_case(v_id, 'avaliar', 5, null);
+    raise exception 'open case accepted a rating';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.close_support_ticket(v_id);
+  perform public.manage_support_case(v_id, 'avaliar', 5, 'Resolvido');
+  if not exists (select 1 from public.support_tickets where support_tickets.id = v_id and rating = 5) then raise exception 'closed ticket rating missing'; end if;
+  if not exists (select 1 from public.support_ticket_events where ticket_id = v_id and event_type = 'rated') then raise exception 'rating missing from history'; end if;
 end$$;
 reset role;
 

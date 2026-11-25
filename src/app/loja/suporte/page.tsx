@@ -2,14 +2,16 @@ import "@/components/support-center.css";
 import { SupportAssistant } from "@/components/support-assistant";
 import { supportAiConfigured } from "@/lib/ai/credit-review";
 import { SupportInbox } from "@/components/support-inbox";
+import { isPreviewMode } from "@/lib/preview/client";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 
 export default async function StoreSupportPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  const [{ client, user, storeId, storeName, membership }, query] = await Promise.all([requireStore(true), searchParams]);
+  const [{ client, user, storeId, storeName, membership }, query, preview] = await Promise.all([requireStore(true), searchParams, isPreviewMode()]);
+  const finance = storeCan(membership, "financeiro");
   return <div className="page-content ob-page support-center">
     <SupportInbox client={client} area="store" userId={user.id} storeId={storeId} storeName={storeName}
-      financial={storeCan(membership, "financeiro")} query={new URLSearchParams(query)}
-      assistant={<SupportAssistant key={user.id + ":" + storeId} unit={storeId} storeName={storeName} configured={supportAiConfigured()} />} />
+      financial={finance} query={new URLSearchParams(query)}
+      assistant={<SupportAssistant key={user.id + ":" + storeId} unit={storeId} storeName={storeName} configured={!preview && supportAiConfigured()} previewAccess={preview ? { finance, sales: storeCan(membership, "vender") } : undefined} />} />
   </div>;
 }

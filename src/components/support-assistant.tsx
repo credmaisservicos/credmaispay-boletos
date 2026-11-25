@@ -5,12 +5,13 @@ import { ArrowUpRight, LifeBuoy } from "lucide-react";
 import Link from "next/link";
 import { askSupportAssistant } from "@/app/actions/support-assistant";
 import { SupportTicketForm } from "@/components/support-forms";
+import { makeHelpReply, prepareHelp } from "@/lib/support-knowledge.mjs";
 import { supportCategory } from "@/lib/support-form-state";
 
 type Answer = NonNullable<Awaited<ReturnType<typeof askSupportAssistant>>>;
 type Turn = { question: string; reply: Answer | null };
 
-export function SupportAssistant({ unit, storeName, configured }: { unit: string; storeName: string; configured: boolean }) {
+export function SupportAssistant({ unit, storeName, configured, previewAccess }: { unit: string; storeName: string; configured: boolean; previewAccess?: { finance: boolean; sales: boolean } }) {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [handoff, setHandoff] = useState<Turn | null>(null);
@@ -21,7 +22,8 @@ export function SupportAssistant({ unit, storeName, configured }: { unit: string
     const submitted = question.trim();
     if (pending || submitted.length < 4) return;
     startTransition(async () => {
-      const reply = await askSupportAssistant(submitted).catch(() => null);
+      const prepared = previewAccess ? prepareHelp(submitted, previewAccess) : null;
+      const reply = prepared ? makeHelpReply(prepared.best || null, prepared, "guias") : await askSupportAssistant(submitted).catch(() => null);
       setTurns(previous => [...previous.slice(-5), { question: submitted, reply }]);
       setQuestion("");
     });

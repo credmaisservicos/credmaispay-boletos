@@ -9,7 +9,7 @@ export const SUPPORT_CATEGORIES = {
 
 export type SupportCategory = keyof typeof SUPPORT_CATEGORIES;
 export type SupportFormState = { message?: string; values?: Record<string, string> };
-export const SUPPORT_FILTERS = ["responder", "aguardando", "encerrados", "abertos", "todos"] as const;
+export const SUPPORT_FILTERS = ["responder", "aguardando", "encerrados", "abertos", "todos", "pausados"] as const;
 
 export function supportCategory(value: string | null | undefined) {
   return value && Object.hasOwn(SUPPORT_CATEGORIES, value) ? value as SupportCategory : undefined;
@@ -30,7 +30,7 @@ export function supportFormValues(data: FormData) {
 /** A list context, never a path or another panel's destination. */
 export function supportListQuery(raw: string, operator: boolean) {
   const input = new URLSearchParams(raw.slice(0, 4000)), output = new URLSearchParams();
-  const filter = SUPPORT_FILTERS.find(key => key === input.get("filtro"));
+  const filter = SUPPORT_FILTERS.find(key => key === input.get("filtro") && (operator || key !== "pausados"));
   output.set("filtro", filter ?? (operator ? "responder" : "abertos"));
   const term = queryText(input.get("q"));
   if (term) output.set("q", term);

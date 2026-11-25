@@ -167,3 +167,16 @@ test('retorno ao chamado preserva triagem e impede filtros do operador na loja',
   });
   assert.equal(store.calls[0][1].p_request_reply, false);
 });
+
+test("ticket control actions preserve the queue and reject operator controls from the store", async () => {
+  const store = harness();
+  await assert.rejects(store.manageSupportCase(form({ticket_id: ID, operation: "pausar_24h"})), /REDIRECT .*erro=permissao/);
+  assert.equal(store.calls.length, 0);
+  const operator = harness({ role: "operator" });
+  await assert.rejects(operator.manageSupportCase(form({ticket_id: ID, operation: "pausar_1h", return_query: "filtro=pausados"})), error => {
+    const redirect = new URL(error.message.slice(9), "https://local.test");
+    assert.equal(new URLSearchParams(redirect.searchParams.get("retorno")).get("filtro"), "pausados");
+    return true;
+  });
+  assert.equal(operator.calls[0][0], "manage_support_case");
+});

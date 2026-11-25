@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowLeft } from "lucide-react";
-import { closeSupportTicket, reopenSupportTicket, updateSupportTicket } from "@/app/actions/operations";
+import { closeSupportTicket, manageSupportCase, reopenSupportTicket, updateSupportTicket } from "@/app/actions/operations";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ListPagination } from "@/components/list-pagination";
 import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type InternalNote, type TeamOperator } from "@/components/operator/service-panels";
@@ -12,20 +12,28 @@ import { SupportStatus, supportPath, type SupportArea } from "@/components/suppo
 import { ErrorNote } from "@/components/ui";
 import { contactLinks } from "@/lib/operator/service-rules.mjs";
 import { storeListPage } from "@/lib/store/list-filters";
-import { SUPPORT_CATEGORIES, supportId, supportListQuery, supportProtocol } from "@/lib/support-form-state";
+import { SUPPORT_CATEGORIES, supportCategory, supportId, supportListQuery, supportProtocol } from "@/lib/support-form-state";
 import { formatDay, formatDateTime } from "@/lib/ui/labels";
 
 type Area = SupportArea;
+const clock = () => Date.now();
+const EVENT_LABELS: Record<string, string> = {
+  assigned: "Responsável atualizado", priority: "Prioridade atualizada", category: "Categoria atualizada",
+  paused: "Chamado pausado", resumed: "Chamado retomado", closed: "Chamado encerrado",
+  reopened: "Chamado reaberto", rated: "Avaliação recebida",
+};
 const ERRORS: Record<string, string> = {
   fechar: "Não foi possível encerrar o chamado.",
   reabrir: "Não foi possível reabrir o chamado.",
+  permissao: "Esta ação não está disponível para seu acesso.",
+  gestao: "Não foi possível atualizar o chamado. Verifique a situação e tente novamente.",
   classificar: "Não foi possível salvar responsável, categoria e prioridade.",
 };
 
 /** One ticket with its messages and the reply form. */
 export async function SupportThread({ client, area, id, query, userId, financial }: {
   client: SupabaseClient; area: Area; id: string; userId: string; financial?: boolean;
-  query: { aberto?: string; enviado?: string; fechado?: string; erro?: string; mensagens?: string; retorno?: string; anexo?: string; reaberto?: string; equipe?: string; nota?: string };
+  query: { aberto?: string; enviado?: string; fechado?: string; erro?: string; mensagens?: string; retorno?: string; anexo?: string; reaberto?: string; equipe?: string; nota?: string; gestao?: string };
 }) {
   if (!supportId(id)) notFound();
   const returnQuery = supportListQuery(query.retorno ?? "", area === "operator");
@@ -33,7 +41,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
   const messagePageSize = 100;
   const loadMessages = (page: number) => client.from("support_messages").select("id, author_id, from_operator, body, created_at", { count: "exact" }).eq("ticket_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).range((page - 1) * messagePageSize, page * messagePageSize - 1);
   const [{ data: ticket, error: ticketError }, initialMessages, { data: replies }] = await Promise.all([
-    client.from("support_tickets").select("id, store_id, application_id, subject, status, opened_by_operator, created_at, last_message_at, requested_reply_at, payout_id, fee_id").eq("id", id).maybeSingle(),
+    client.from("support_tickets").select("id, store_id, application_id, subject, status, opened_by_operator, created_at, last_message_at, requested_reply_at, paused_until, rating, rating_comment, payout_id, fee_id").eq("id", id).maybeSingle(),
     loadMessages(messagePage),
     area === "operator" ? client.from("reply_templates").select("id, title, body").order("title").limit(200) : { data: [] },
   ]);
@@ -52,13 +60,14 @@ export async function SupportThread({ client, area, id, query, userId, financial
   ]);
   // Files of the conversation (both sides) and the operator-only team data. Each read fails alone: the thread still opens.
   const operatorSide = area === "operator";
-  const [{ data: files, error: filesError }, workflow, operatorRows, noteRows, payout, fee] = await Promise.all([
+  const [{ data: files, error: filesError }, workflow, operatorRows, noteRows, payout, fee, events] = await Promise.all([
     client.from("support_attachments").select("id, file_name, from_operator, created_at").eq("ticket_id", id).order("created_at"),
-    operatorSide ? client.from("support_tickets").select("assignee_id, category, priority").eq("id", id).maybeSingle() : null,
+    client.from("support_tickets").select("assignee_id, category, priority").eq("id", id).maybeSingle(),
     operatorSide ? client.from("user_memberships").select("user_id, display_name").eq("role", "operator").eq("active", true).limit(100) : null,
     operatorSide ? client.from("operator_internal_notes").select("id, body, created_at, author_id").eq("entity", "support_ticket").eq("entity_id", id).order("created_at") : null,
     (operatorSide || financial) && ticket.payout_id ? client.from("store_payouts").select("created_at").eq("id", ticket.payout_id).maybeSingle() : null,
     (operatorSide || financial) && ticket.fee_id ? client.from("store_fees").select("due_on").eq("id", ticket.fee_id).maybeSingle() : null,
+    client.from("support_ticket_events").select("id, event_type, created_at").eq("ticket_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
   ]);
   const operators = (operatorRows?.data ?? []) as TeamOperator[];
   const authors = new Map(operators.map((item) => [item.user_id, item.display_name || "Operador"]));
@@ -69,6 +78,15 @@ export async function SupportThread({ client, area, id, query, userId, financial
   const conversationHref = (page: number) => `${base}/${id}?${new URLSearchParams({ retorno: returnQuery, ...(page > 1 ? { mensagens: String(page) } : {}) })}#conversa`;
   const mine = (fromOperator: boolean) => area === "operator" ? fromOperator : !fromOperator;
 
+  const paused = operatorSide && ticket.status !== "closed" && Boolean(ticket.paused_until && Date.parse(ticket.paused_until) > clock());
+  const category = supportCategory(workflow?.data?.category);
+  const eventsFound = events.data ?? [];
+  const latestActivity = [
+    { key: "opened", label: "Chamado aberto", at: ticket.created_at },
+    ...messages.map(message => ({ key: message.id, label: message.from_operator ? "Mensagem da CredMaisPay" : "Mensagem da loja", at: message.created_at })),
+    ...(files ?? []).map(file => ({ key: file.id, label: "Arquivo anexado", at: file.created_at })),
+    ...eventsFound.map(event => ({ key: "event-" + event.id, label: EVENT_LABELS[event.event_type] ?? "Chamado atualizado", at: event.created_at })),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
   const lastIncoming = messages.findLast(message => !mine(message.from_operator));
   const latestVisible = messagePage === 1 && !error && lastIncoming ? lastIncoming.created_at : null;
   const contextHref = ticket.payout_id && payout?.data
@@ -83,7 +101,10 @@ export async function SupportThread({ client, area, id, query, userId, financial
       <h1>{ticket.subject}</h1>
       <div className="support-thread-meta">
         <SupportStatus status={ticket.status} area={area} requested={ticket.requested_reply_at === ticket.last_message_at} />
-        <span>Aberto em {formatDateTime(ticket.created_at)}</span>
+        {category && <span>{SUPPORT_CATEGORIES[category]}</span>}
+        <span>Atualizado em {formatDateTime(ticket.last_message_at)}</span>
+        {paused && <span>Em pausa até {formatDateTime(ticket.paused_until)}</span>}
+        {workflow?.data?.priority === "alta" && <span className="support-priority">Prioridade alta</span>}
         {operatorSide && workflow?.data?.assignee_id && <span>Respons?vel {authors.get(workflow.data.assignee_id) ?? "Operador"}</span>}
       </div>
       {application?.protocol && <Link className="table-link" href={(operatorSide ? "/operador" : "/loja") + "/solicitacoes/" + ticket.application_id}>Solicita??o {application.protocol}</Link>}
@@ -93,6 +114,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
     {query.enviado && <div className="info-banner" role="status">Mensagem enviada.</div>}
     {query.fechado && <div className="info-banner" role="status">Chamado encerrado. Uma nova mensagem o reabre.</div>}
     {query.reaberto && <div className="info-banner" role="status">Conversa reaberta.</div>}
+    {query.gestao && <div className="info-banner" role="status">{query.gestao === "avaliar" ? "Avaliação registrada." : query.gestao === "escalonar" ? "Chamado agora tem prioridade alta." : query.gestao === "retomar" ? "Chamado retomado." : "Chamado pausado."}</div>}
     {query.equipe && <div className="info-banner" role="status">Responsável, assunto e prioridade salvos.</div>}
     {query.nota === "1" && <div className="info-banner" role="status">Nota interna salva. Só a equipe vê.</div>}
     {query.nota === "erro" && <div className="form-error mb-4" role="alert">Não foi possível salvar a nota.</div>}
@@ -124,7 +146,22 @@ export async function SupportThread({ client, area, id, query, userId, financial
         <AttachmentUpload action="/api/suporte/anexo" field="ticket_id" id={ticket.id} label="Arquivo da conversa" returnQuery={returnQuery} />
       </details>}
     </section>
-    <details className="support-sheet support-tools" open={Boolean(query.equipe || query.nota)}>
+    <aside className="support-thread-tools" aria-label="Ferramentas do chamado">
+    {operatorSide && ticket.status !== "closed" && <section className="support-sheet support-side-card" aria-label="Ações do atendimento">
+      <h2>Ações do atendimento</h2>
+      <form action={manageSupportCase} className="support-control-actions">
+        <input type="hidden" name="ticket_id" value={ticket.id} />
+        <input type="hidden" name="return_query" value={returnQuery} />
+        {(!paused && workflow?.data?.priority !== "alta") && <PendingSubmit className="button-secondary" name="operation" value="escalonar" pendingLabel="Atualizando…">Escalonar prioridade</PendingSubmit>}
+        {paused ? <PendingSubmit className="button-secondary" name="operation" value="retomar" pendingLabel="Retomando…">Retomar chamado</PendingSubmit>
+          : <details><summary>Pausar chamado</summary>
+            <div className="support-actions"><PendingSubmit className="button-secondary" name="operation" value="pausar_1h" pendingLabel="Pausando…">1 hora</PendingSubmit>
+              <PendingSubmit className="button-secondary" name="operation" value="pausar_24h" pendingLabel="Pausando…">24 horas</PendingSubmit></div>
+            <p className="form-microcopy">O chamado volta para a fila ao fim da pausa ou se a loja responder.</p>
+          </details>}
+      </form>
+    </section>}
+    <details className="support-sheet support-tools support-management" open={Boolean(query.equipe || query.nota)}>
       <summary>{operatorSide ? "Organizar chamado" : "Gerenciar chamado"}</summary>
       {operatorSide && <div className="svc-stack">
       <section className="svc-panel" aria-label="Atalhos da loja"><h3>Atalhos da loja</h3>
@@ -132,7 +169,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
           {responsible && <><a className="button-secondary" href={responsible.wa} target="_blank" rel="noreferrer">WhatsApp do responsável</a><a className="button-secondary" href={responsible.tel}>Ligar para o responsável</a></>}
           {storeLine && <a className="button-secondary" href={storeLine.wa} target="_blank" rel="noreferrer">WhatsApp da loja</a>}</div>
         {!responsible && !storeLine && <p className="form-microcopy">Nenhum telefone cadastrado para esta loja.</p>}</section>
-      <TeamAssign action={updateSupportTicket} legend="Equipe" hidden={{ ticket_id: ticket.id, return_query: returnQuery }} operators={operators} current={workflow?.error || !workflow?.data ? undefined : workflow.data.assignee_id ?? null}>
+      <TeamAssign action={updateSupportTicket} legend="Responsável e transferência" hidden={{ ticket_id: ticket.id, return_query: returnQuery }} operators={operators} current={workflow?.error || !workflow?.data ? undefined : workflow.data.assignee_id ?? null}>
         <label htmlFor="ticket-category">Assunto<select id="ticket-category" name="category" defaultValue={workflow?.data?.category ?? "outro"}>{Object.entries(SUPPORT_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label htmlFor="ticket-priority">Prioridade<select id="ticket-priority" name="priority" defaultValue={workflow?.data?.priority ?? "normal"}><option value="normal">Normal</option><option value="alta">Alta</option></select></label>
       </TeamAssign>
@@ -147,5 +184,26 @@ export async function SupportThread({ client, area, id, query, userId, financial
         : <ConfirmAction action={closeSupportTicket} hidden={{ ticket_id: ticket.id, return_query: returnQuery }} label="Encerrar chamado"
           warning="Encerre quando o assunto estiver resolvido. O histórico continua disponível." confirmLabel="Confirmo que o assunto foi resolvido" />}
     </details>
+    <details className="support-sheet support-tools">
+      <summary>Histórico do chamado</summary>
+      {events.error && <ErrorNote>Parte do histórico está indisponível.</ErrorNote>}
+      <ol className="support-activity">{latestActivity.map(item => <li key={item.key}>
+        <span>{item.label}</span><time dateTime={item.at}>{formatDateTime(item.at)}</time>
+      </li>)}</ol>
+    </details>
+    {(ticket.rating || (!operatorSide && ticket.status === "closed")) && <section className="support-sheet support-side-card">
+      <h2>Avaliação do atendimento</h2>
+      {ticket.rating ? <div><strong>{ticket.rating} de 5</strong>{ticket.rating_comment && <p>{ticket.rating_comment}</p>}</div>
+        : <form action={manageSupportCase} className="support-ticket-form">
+          <input type="hidden" name="ticket_id" value={ticket.id} />
+          <input type="hidden" name="return_query" value={returnQuery} />
+          <input type="hidden" name="operation" value="avaliar" />
+          <label>Nota<select name="rating" required defaultValue=""><option value="" disabled>Escolha de 1 a 5</option>
+            {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value} de 5</option>)}</select></label>
+          <label>Comentário (opcional)<textarea name="comment" rows={2} maxLength={500} /></label>
+          <PendingSubmit className="button-secondary" pendingLabel="Enviando…">Enviar avaliação</PendingSubmit>
+        </form>}
+    </section>}
+    </aside>
   </article>;
 }

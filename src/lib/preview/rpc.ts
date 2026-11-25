@@ -152,10 +152,10 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         (args.p_unassigned && row.assignee_id) || (args.p_priority && args.p_priority !== row.priority))) return [];
       if (term && ![row.subject, store?.name, store?.city, application?.protocol, row.id, "CH-" + String(row.id).slice(0, 8)].join(" ").toLowerCase().includes(term)) return [];
       return [{ ...row, store_name: store?.name, store_city: store?.city, parent_name: parent?.name, protocol: application?.protocol,
-        category: row.category ?? "outro", unread: false,
+        category: row.category ?? "outro", unread: false, paused: false, paused_until: null,
       } as Row];
     });
-    const counts = { responder: 0, aguardando: 0, encerrados: 0, abertos: 0, todos: candidates.length };
+    const counts = { responder: 0, aguardando: 0, pausados: 0, encerrados: 0, abertos: 0, todos: candidates.length };
     for (const row of candidates) {
       if (row.status === "open") counts.responder++;
       if (row.status === "answered") counts.aguardando++;

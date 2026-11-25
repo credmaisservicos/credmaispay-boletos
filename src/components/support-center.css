@@ -68,3 +68,15 @@
 .support-help-answer small { color: var(--muted); }
 .support-ask { align-items: end; }
 .support-help-handoff { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+.support-thread-tools { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.support-side-card { padding: 12px; display: grid; gap: 9px; }
+.support-side-card h2 { font-size: 15px; }
+.support-control-actions { display: grid; justify-items: start; gap: 5px; }
+.support-activity { display: grid; gap: 7px; padding: 0 0 0 16px; margin: 0; }
+.support-activity li > * { display: block; }
+.support-activity time { color: var(--muted); font-size: 12px; }
+@media (min-width: 1280px) {
+  .support-conversation { grid-template-columns: minmax(0, 1fr) minmax(225px, 30%); align-items: start; }
+  .support-conversation > :not(.support-messages, .support-thread-tools) { grid-column: 1 / -1; }
+}

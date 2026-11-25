@@ -15,7 +15,7 @@ type Ticket = {
   id: string; subject: string; status: string; category: keyof typeof SUPPORT_CATEGORIES;
   store_name: string | null; parent_name: string | null; store_city: string | null;
   protocol: string | null; last_message_at: string; requested_reply_at: string | null;
-  assignee_id: string | null; priority: string; unread: boolean;
+  assignee_id: string | null; priority: string; unread: boolean; paused: boolean; paused_until: string | null;
 };
 type Inbox = { items: Ticket[]; count: number; counts: Record<string, number> };
 type Store = { id: string; name: string; city: string | null; parent_store_id: string | null };
@@ -84,6 +84,7 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
     ...(!operator || active === "abertos" ? [{ key: "abertos", label: "Em andamento" }] : []),
     { key: "responder", label: operator ? "Responder" : "Aguardando resposta" },
     { key: "aguardando", label: operator ? "Respondidos" : "Respostas recebidas" },
+    ...(operator ? [{ key: "pausados", label: "Pausados" }] : []),
     { key: "encerrados", label: "Encerrados" },
     { key: "todos", label: "Todos" },
   ];
@@ -139,7 +140,7 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
       {result.error && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
       {!result.error && !data?.items.length && <p className="empty-state support-empty">{term || filtersApplied ? "Nenhum chamado encontrado com esses filtros." : "Nenhum chamado nesta situação."}</p>}
       {data && data.items.length > 0 && <ul className="support-tickets">{data.items.map(ticket => {
-        const wait = operator && ticket.status === "open" ? slaStatus(ticket.last_message_at, now) : null;
+        const wait = operator && ticket.status === "open" && !ticket.paused ? slaStatus(ticket.last_message_at, now) : null;
         return <li key={ticket.id}>
         <Link className="support-ticket" aria-current={ticket.id === selectedId ? "page" : undefined} href={threadHref(ticket.id)} prefetch={false}>
           <span className="support-ticket-description">
@@ -150,7 +151,8 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
           <span className="support-ticket-state">
             {ticket.unread && <span className="support-unread">Nova mensagem</span>}
             {operator && ticket.priority === "alta" && <span className="support-priority">Prioridade alta</span>}
-            <SupportStatus area={area} status={ticket.status} requested={ticket.requested_reply_at === ticket.last_message_at} />
+            {operator && ticket.paused && ticket.paused_until ? <span className="status-pill">Pausado até {formatDateTime(ticket.paused_until)}</span>
+              : <SupportStatus area={area} status={ticket.status} requested={ticket.requested_reply_at === ticket.last_message_at} />}
             <time dateTime={ticket.last_message_at} title={formatDateTime(ticket.last_message_at)}>{waitLabel(ticket.last_message_at, now)}</time>
             {wait?.late && <span className="support-priority">Prazo interno {wait.text}</span>}
           </span>
