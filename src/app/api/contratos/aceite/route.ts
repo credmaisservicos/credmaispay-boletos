@@ -2,14 +2,17 @@ import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
 import { contractPdfResponse, discardContractPdf } from "@/lib/contracts/pdf";
+import { contractRejected } from "@/lib/contracts/acceptance";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(request: Request) {
   let body: { token?: string; full_name?: string; sha256?: string; accepted?: boolean };
   try { body = await readBoundedJson(request, 8_192) as typeof body; }
   catch (error) { return NextResponse.json({ result: error instanceof BodyTooLargeError ? "too_large" : "invalid" }, { status: error instanceof BodyTooLargeError ? 413 : 400 }); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ result: "invalid" }, { status: 400 });
   if (body.accepted !== true) return NextResponse.json({ result: "consent_required" }, { status: 400 });
-  if (!/^[A-Za-z0-9_-]{43}$/.test(body.token ?? "") || !/^[0-9a-f]{64}$/.test(body.sha256 ?? "") || String(body.full_name ?? "").trim().length < 5) {
+  if (typeof body.token !== "string" || typeof body.sha256 !== "string" || typeof body.full_name !== "string"
+    || !/^[A-Za-z0-9_-]{43}$/.test(body.token) || !/^[0-9a-f]{64}$/.test(body.sha256) || body.full_name.trim().length < 5) {
     return NextResponse.json({ result: "invalid" }, { status: 400 });
   }
   const admin = createSupabaseAdminClient();
@@ -33,17 +36,12 @@ export async function POST(request: Request) {
     p_token: body.token, p_full_name: acceptedName, p_sha256: current.sha256, p_accepted: true, p_accepted_at: acceptedAt,
     p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (request.headers.get("user-agent") ?? "").slice(0, 400),
   });
+  // An error or exception may arrive after the commit, so the PDF stays unless the RPC explicitly rejected.
   let result: Awaited<ReturnType<typeof accept>>;
   try { result = await accept(); }
-  catch {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
-    return NextResponse.json({ result: "unavailable" }, { status: 503 });
-  }
+  catch { return NextResponse.json({ result: "unavailable" }, { status: 503 }); }
   const { data, error } = result;
-  if (error) {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
-    return NextResponse.json({ result: "unavailable" }, { status: 503 });
-  }
-  if (data !== "accepted") await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
+  if (error) return NextResponse.json({ result: "unavailable" }, { status: 503 });
+  if (contractRejected(data)) await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
   return NextResponse.json({ result: data ?? "error" });
 }

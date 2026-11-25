@@ -15,6 +15,7 @@ import { storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 import { sealDocument } from "@/lib/security/document-ref.mjs";
 import { bureauHistoryHref, readBureauHistoryFilters } from "@/lib/bureau/store-filters";
 import { contractPdfResponse, discardContractPdf } from "@/lib/contracts/pdf";
+import { contractRejected } from "@/lib/contracts/acceptance";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
@@ -162,7 +163,7 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
   if (contract.status !== "pending" || field(formData, "sha256") !== contract.body_sha256) return { message: COUNTER_ERRORS.text_changed };
   const acceptedAt = new Date().toISOString();
   const acceptedName = field(formData, "full_name").slice(0, 180);
-  const pdf = contractPdfResponse({ ...contract, accepted_at: acceptedAt, accepted_name: acceptedName }, "contrato.pdf");
+  const pdf = contractPdfResponse({ ...contract, status: "accepted", accepted_at: acceptedAt, accepted_name: acceptedName }, "contrato.pdf");
   const pdfSha256 = pdf.headers.get("X-Contract-PDF-SHA256");
   if (!pdfSha256) return { message: "Não foi possível conferir a integridade do PDF." };
   const admin = createSupabaseAdminClient();
@@ -177,19 +178,14 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
     p_sale_id: saleId.data, p_full_name: acceptedName, p_sha256: contract.body_sha256, p_accepted: true,
     p_accepted_at: acceptedAt, p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (requestHeaders.get("user-agent") ?? "").slice(0, 400),
   });
+  // An error or exception may arrive after the commit, so the PDF stays unless the RPC explicitly rejected.
   let result: Awaited<ReturnType<typeof accept>>;
   try { result = await accept(); }
-  catch {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
-    return { message: "Não foi possível registrar o aceite agora." };
-  }
+  catch { return { message: "Não foi possível registrar o aceite agora." }; }
   const { data, error } = result;
-  if (error) {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
-    return { message: "Não foi possível registrar o aceite agora." };
-  }
+  if (error) return { message: "Não foi possível registrar o aceite agora." };
   if (data !== "accepted") {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
+    if (contractRejected(data)) await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
     return { message: COUNTER_ERRORS[String(data)] ?? "Não foi possível registrar o aceite." };
   }
   revalidatePath("/loja/solicitacoes/[id]", "page");
