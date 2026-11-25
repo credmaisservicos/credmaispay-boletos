@@ -16,6 +16,8 @@ export const STORE_SEGMENTS: Record<string, string> = {
   materiais_construcao: "Materiais de construção",
   motos_bicicletas: "Motos e bicicletas",
   auto_pecas: "Autopeças e oficina",
+  oficina: "Oficina mecânica",
+  pneus: "Loja de pneus",
   esportes: "Esporte e fitness",
   instrumentos: "Instrumentos musicais",
   pet: "Pet shop",
@@ -25,6 +27,9 @@ export const STORE_SEGMENTS: Record<string, string> = {
   servicos: "Serviços",
   outro: "Outro",
 };
+
+export const AUTOMOTIVE_STORE_SEGMENTS = ["oficina", "pneus"] as const;
+export const OPERATOR_CREATE_STORE_SEGMENTS = ["otica", ...AUTOMOTIVE_STORE_SEGMENTS] as const;
 
 export const REGISTRATION_KEYS = [
   "name", "slug", "person_type", "cnpj", "owner_cpf", "legal_name", "segment", "segment_other", "state_registration",
@@ -50,7 +55,8 @@ export function validateRegistration(values: RegistrationValues, creating: boole
   if (type === "pj" && !isValidCnpj(v("cnpj"))) errors.cnpj = "CNPJ inválido.";
   if (type === "pf" && !validCpf(v("owner_cpf"))) errors.owner_cpf = "CPF inválido.";
   if (v("legal_name").length < 3) errors.legal_name = type === "pj" ? "Informe a razão social." : "Informe o nome completo do titular.";
-  if (opticsOnly ? v("segment") !== "otica" : !STORE_SEGMENTS[v("segment")]) errors.segment = "No momento, o cadastro é exclusivo para óticas.";
+  if (opticsOnly && v("segment") !== "otica") errors.segment = "No momento, o cadastro é exclusivo para óticas.";
+  else if (!Object.hasOwn(STORE_SEGMENTS, v("segment")) || (creating && !OPERATOR_CREATE_STORE_SEGMENTS.some(segment => segment === v("segment")))) errors.segment = "Selecione um tipo de loja disponível.";
   if (v("segment") === "outro" && v("segment_other").length < 3) errors.segment_other = "Descreva o tipo de loja.";
   if (v("opening_date") && !/^\d{4}-\d{2}-\d{2}$/.test(v("opening_date"))) errors.opening_date = "Data inválida.";
   if (v("monthly_revenue") && !/^\d{1,9}([.,]\d{1,2})?$/.test(v("monthly_revenue").replace(/\./g, ""))) errors.monthly_revenue = "Valor inválido.";

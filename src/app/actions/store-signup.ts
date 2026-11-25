@@ -11,7 +11,7 @@ import { findOrInviteUser } from "@/lib/auth/invite";
 import { storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
-import { REGISTRATION_KEYS, STORE_SEGMENTS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
+import { AUTOMOTIVE_STORE_SEGMENTS, REGISTRATION_KEYS, STORE_SEGMENTS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getServerSupabaseConfig } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -114,7 +114,7 @@ export type InviteState = { link?: string; label?: string; targetEmail?: string;
 /** Admin creates a single-use signup link; the token is shown once and only its hash is stored. */
 export async function createStoreSignupInvite(_previous: InviteState, formData: FormData): Promise<InviteState> {
   const context = await requireAdmin();
-  const kind = z.enum(["standard", "branch", "commerce"]).safeParse(formData.get("kind"));
+  const kind = z.enum(["standard", "branch", "commerce", ...AUTOMOTIVE_STORE_SEGMENTS]).safeParse(formData.get("kind"));
   const label = String(formData.get("label") ?? "").trim().slice(0, 120);
   const rawEmail = String(formData.get("target_email") ?? "").trim().toLowerCase();
   const email = rawEmail ? z.email().safeParse(rawEmail) : null;
@@ -126,7 +126,7 @@ export async function createStoreSignupInvite(_previous: InviteState, formData: 
   if (kind.data !== "branch" && parentStoreId.success) return { error: "O vínculo com a ótica principal só pode ser usado em convite de filial." };
   const token = randomBytes(24).toString("base64url");
   const hash = createHash("sha256").update(token, "utf8").digest("hex");
-  const segment = kind.data === "branch" ? "otica" : kind.data === "commerce" ? "outro" : null;
+  const segment = kind.data === "standard" ? null : kind.data === "branch" ? "otica" : kind.data === "commerce" ? "outro" : kind.data;
   const { data: inviteId, error } = await context.client.rpc("create_targeted_store_signup_invite", {
     p_token_hash: hash, p_label: label, p_days: days.data, p_target_email: email?.success ? email.data : null,
     p_segment: segment, p_segment_other: kind.data === "commerce" ? "Comércio variado" : null,

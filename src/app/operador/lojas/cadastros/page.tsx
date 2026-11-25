@@ -7,6 +7,7 @@ import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { canInviteStoreBranch, operatorStoreHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
+import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { formatDateTime } from "@/lib/ui/labels";
 import { SIGNUP_CHECKS as CHECKS, SIGNUP_COLUMNS, SIGNUP_STATUS, originLabel, type SignupRequest } from "./signup-data";
 import "./cadastros.css";
@@ -112,7 +113,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
         <div className="ob-head"><h2>{matrix ? "Convites abertos da matriz" : "Links abertos"}</h2>{!inviteError && <span className="ob-chip is-on">{(invites ?? []).length}</span>}</div>
         {inviteError ? <ErrorNote retry>Não foi possível consultar os convites abertos.</ErrorNote> : (invites ?? []).length === 0 ? <div className="ob-ghost"><span>Nenhum link aguardando cadastro.</span></div>
           : <ul className="ob-list">{(invites as Invite[]).map((invite) => <li key={invite.id}><div>
-            <span className="ob-txt"><strong>{invite.label ?? "Sem identificação"}</strong><small>{invite.target_email ? `E-mail: ${invite.target_email} · ` : ""}{invite.parent_store_id ? "Filial · Pix da matriz · " : invite.segment === "outro" ? "Comércio variado · " : "Ótica · "}{invite.commission_rate_bps === 0 && invite.monthly_fee_cents === 0 && invite.setup_fee_cents === 0 ? "sem comissão, mensalidade e setup · " : ""}Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></span>
+            <span className="ob-txt"><strong>{invite.label ?? "Sem identificação"}</strong><small>{invite.target_email ? `E-mail: ${invite.target_email} · ` : ""}{invite.parent_store_id ? "Filial · Pix da matriz" : invite.segment === "outro" ? "Comércio variado" : STORE_SEGMENTS[invite.segment ?? "otica"] ?? invite.segment} · {invite.commission_rate_bps === 0 && invite.monthly_fee_cents === 0 && invite.setup_fee_cents === 0 ? "sem comissão, mensalidade e setup · " : ""}Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></span>
             <form action={revokeStoreSignupInvite}>
               <input type="hidden" name="invite_id" value={invite.id} />
               {matrix && <input type="hidden" name="matriz" value={matrix.id} />}

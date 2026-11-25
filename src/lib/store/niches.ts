@@ -6,7 +6,7 @@
 
 export const NICHE_KEYS = [
   "otica", "moveis", "colchoes", "eletro", "celulares", "informatica", "roupas", "calcados", "joias", "cosmeticos",
-  "materiais_construcao", "motos_bicicletas", "auto_pecas", "esportes", "instrumentos", "pet", "saude", "beleza", "educacao", "servicos",
+  "materiais_construcao", "motos_bicicletas", "auto_pecas", "oficina", "pneus", "esportes", "instrumentos", "pet", "saude", "beleza", "educacao", "servicos",
 ] as const;
 export type NicheKey = (typeof NICHE_KEYS)[number];
 export type ProductKind = "product" | "service";
@@ -261,6 +261,22 @@ export const NICHES: Record<NicheKey, Niche> = {
     ],
     variantAxes: [],
     brands: ["Bosch", "Moura", "Heliar", "Pirelli", "Goodyear", "Michelin", "Cofap", "Mobil", "Castrol", "Fras-le"],
+  },
+  oficina: {
+    label: "Oficina mecânica", kind: "service", unit: "un",
+    categories: ["Revisão e manutenção", "Troca de óleo", "Freios", "Suspensão", "Diagnóstico", "Mão de obra", "Peças"],
+    fields: [{ key: "modelo_veiculo", label: "Modelo do veículo", type: "text" }, warranty],
+    variantAxes: [],
+  },
+  pneus: {
+    label: "Loja de pneus", kind: "product", unit: "un",
+    categories: ["Pneus", "Rodas", "Montagem", "Alinhamento", "Balanceamento", "Acessórios"],
+    fields: [
+      { key: "medida_pneu", label: "Medida do pneu (ex.: 205/55 R16)", type: "text" },
+      { key: "aro", label: "Aro", type: "text" },
+      warranty,
+    ],
+    variantAxes: [],
   },
   esportes: {
     label: "Esporte e fitness", kind: "product", unit: "un",

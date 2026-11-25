@@ -4,9 +4,9 @@
 
 Lojas precisam vender a prazo (crediário) sem assumir o risco de crédito nem a cobrança. A CredMaisPay analisa o cliente enquanto ele está na loja, financia a venda, cobra as parcelas por boleto e Pix e antecipa à loja o valor da venda menos a comissão. O risco de inadimplência é da CredMaisPay.
 
-## Escopo inicial: óticas
+## Segmentos prioritários
 
-O fluxo padrão atende óticas, com uma conta da loja administrada pela pessoa dona. Cadastros padrão de novas lojas e unidades ficam limitados a esse segmento; um convite específico do operador pode liberar comércio variado. A ótica registra a composição comercial (por exemplo, armação e lentes), o valor e as condições da venda; grau, receita, medidas e imagens clínicas não fazem parte da proposta de crédito. Acompanhar laboratório, disponibilidade para retirada e retirada é informativo e não altera contrato, cobrança, estoque ou repasse. Recursos de equipe, ranking por vendedor e mural ficam fora da experiência inicial da loja; os painéis e tarefas do operador continuam separados.
+O operador pode cadastrar ou convidar óticas, oficinas mecânicas e lojas de pneus. O cadastro público e a abertura de unidades pelo titular atendem óticas. Um convite específico do operador pode liberar comércio variado. Oficina mecânica e loja de pneus usam as condições padrão da plataforma e têm categorias próprias no catálogo de produtos e serviços. A ótica registra a composição comercial (por exemplo, armação e lentes), o valor e as condições da venda; grau, receita, medidas e imagens clínicas não fazem parte da proposta de crédito. Acompanhar laboratório, disponibilidade para retirada e retirada é informativo e não altera contrato, cobrança, estoque ou repasse. Recursos de equipe, ranking por vendedor e mural ficam fora da experiência inicial da loja; os painéis e tarefas do operador continuam separados.
 
 ## Papéis
 

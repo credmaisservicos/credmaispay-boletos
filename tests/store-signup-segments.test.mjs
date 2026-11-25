@@ -5,12 +5,13 @@ import vm from "node:vm";
 import ts from "typescript";
 import { validCpf } from "../src/lib/validation/cpf.ts";
 import { isValidCnpj, normalizeCnpj } from "../src/lib/validation/cnpj.ts";
+import { isNicheKey, NICHES } from "../src/lib/store/niches.ts";
 
 const source = readFileSync(new URL("../src/lib/store/registration.ts", import.meta.url), "utf8");
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const registration = { exports: {} };
 vm.runInNewContext(output, { module: registration, exports: registration.exports, require: name => ({ "@/lib/validation/cpf": { validCpf }, "@/lib/validation/cnpj": { isValidCnpj, normalizeCnpj } })[name] });
-const { validateRegistration } = registration.exports;
+const { validateRegistration, STORE_SEGMENTS } = registration.exports;
 
 const commerce = {
   name: "Comércio Eduardo", person_type: "pj", cnpj: "11444777000161", legal_name: "Comércio Eduardo Ltda",
@@ -24,4 +25,21 @@ test("commerce invitation supports the general retail segment while optics-only 
   assert.equal(validateRegistration(commerce, false, false).ok, true);
   assert.equal(validateRegistration(commerce, false, true).errors.segment, "No momento, o cadastro é exclusivo para óticas.");
   assert.notEqual(validateRegistration({ ...commerce, segment_other: "" }, false, false).errors.segment_other, undefined);
+});
+
+test("automotive stores can be registered by the operator and have matching catalog categories", () => {
+  for (const [segment, label, kind, category] of [
+    ["oficina", "Oficina mecânica", "service", "Revisão e manutenção"],
+    ["pneus", "Loja de pneus", "product", "Pneus"],
+  ]) {
+    const values = { ...commerce, segment, segment_other: "" };
+    assert.equal(STORE_SEGMENTS[segment], label);
+    assert.equal(validateRegistration(values, true).data.segment, segment);
+    assert.equal(validateRegistration(values, true).ok, true);
+    assert.equal(validateRegistration(values, false, true).ok, false);
+    assert.equal(isNicheKey(segment), true);
+    assert.equal(NICHES[segment].kind, kind);
+    assert.ok(NICHES[segment].categories.includes(category));
+  }
+  assert.ok(validateRegistration(commerce, true).errors.segment);
 });

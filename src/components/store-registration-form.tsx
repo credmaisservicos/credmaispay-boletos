@@ -5,7 +5,7 @@ import { Building2, Landmark, MapPin, Phone, UserRound } from "lucide-react";
 import { registerStore, updateStoreRegistration } from "@/app/actions/store-registration";
 import { submitStoreSignup, submitStoreSignupPublic } from "@/app/actions/store-signup";
 import { submitUnitSignup } from "@/app/actions/units";
-import { PIX_KEY_TYPES, STORE_SEGMENTS, REGISTRATION_KEYS, validatePayoutPix, validateRegistration, type RegistrationField, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
+import { OPERATOR_CREATE_STORE_SEGMENTS, PIX_KEY_TYPES, STORE_SEGMENTS, REGISTRATION_KEYS, validatePayoutPix, validateRegistration, type RegistrationField, type RegistrationKey, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { fillAddressFromCep, lookupCnpj, type CnpjInfo } from "@/lib/ui/cep";
 import { maskCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
@@ -37,7 +37,8 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
   const values = { ...prefill, ...initial, ...(state.values ?? {}) };
   const prefilled = Object.values(prefill).some(Boolean);
   const [personType, setPersonType] = useState(values.person_type === "pf" ? "pf" : "pj");
-  const [segment, setSegment] = useState(mode === "edit" ? values.segment ?? "" : signupSegment);
+  const segmentOptions = mode === "create" ? OPERATOR_CREATE_STORE_SEGMENTS : mode === "edit" ? Object.keys(STORE_SEGMENTS) : null;
+  const [segment, setSegment] = useState(segmentOptions ? values.segment ?? (mode === "create" ? signupSegment : "") : signupSegment);
   const [company, setCompany] = useState<CnpjInfo | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [clientErrors, setClientErrors] = useState<RegistrationState["fieldErrors"]>({});
@@ -72,7 +73,8 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     })) as RegistrationValues;
   }
   function formErrors(form: HTMLFormElement, formValues: RegistrationValues) {
-    const errors: Partial<Record<RegistrationField, string>> = { ...validateRegistration(formValues, mode === "create", mode === "signup" ? signupSegment === "otica" : mode !== "edit").errors, ...(selfService && !sharedPayout ? validatePayoutPix(formValues).errors : {}) };
+    const opticsOnly = mode === "public" || mode === "unit" || (mode === "signup" && signupSegment === "otica");
+    const errors: Partial<Record<RegistrationField, string>> = { ...validateRegistration(formValues, mode === "create", opticsOnly).errors, ...(selfService && !sharedPayout ? validatePayoutPix(formValues).errors : {}) };
     if (selfService && !unit && !(formValues.responsible_email ?? "").trim()) {
       errors.responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
     }
@@ -231,7 +233,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
         {field("name", "Nome fantasia (como aparece para o cliente)", { required: true, maxLength: 120 })}
         {field("legal_name", personType === "pj" ? "Razão social" : "Nome completo do titular", { required: true, maxLength: 180 })}
         <div className="form-field"><label htmlFor="reg-segment">Tipo de loja</label>
-          {mode === "edit" ? <select id="reg-segment" name="segment" value={segment} onChange={(event) => setSegment(event.target.value)} required aria-invalid={error("segment") ? true : undefined} aria-describedby={error("segment") ? "reg-segment-error" : undefined}>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select> : <><input id="reg-segment" value={signupSegment === "outro" ? signupSegmentOther || "Comércio variado" : STORE_SEGMENTS[signupSegment] ?? "Ótica"} readOnly /><input type="hidden" name="segment" value={signupSegment} />{signupSegment === "outro" && <input type="hidden" name="segment_other" value={signupSegmentOther} />}</>}
+          {segmentOptions ? <select id="reg-segment" name="segment" value={segment} onChange={(event) => setSegment(event.target.value)} required aria-invalid={error("segment") ? true : undefined} aria-describedby={error("segment") ? "reg-segment-error" : undefined}>{segmentOptions.map(key => <option key={key} value={key}>{STORE_SEGMENTS[key]}</option>)}</select> : <><input id="reg-segment" value={signupSegment === "outro" ? signupSegmentOther || "Comércio variado" : STORE_SEGMENTS[signupSegment] ?? "Ótica"} readOnly /><input type="hidden" name="segment" value={signupSegment} />{signupSegment === "outro" && <input type="hidden" name="segment_other" value={signupSegmentOther} />}</>}
           {error("segment") && <small id="reg-segment-error" className="field-error">{error("segment")}</small>}</div>
         {segment === "outro" && mode !== "signup" && field("segment_other", "Qual tipo?", { required: true, maxLength: 80 })}
         {personType === "pj" && field("state_registration", "Inscrição estadual (opcional)", { maxLength: 30 })}
