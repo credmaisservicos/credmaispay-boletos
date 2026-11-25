@@ -14,6 +14,19 @@
 html:root .page-content .ob-search input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]) { flex: 1; width: auto; min-width: 0; max-width: none; height: auto; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 14px; appearance: none; }
 html:root .page-content .ob-search input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):is(:focus, :focus-visible) { border: 0; background: transparent; box-shadow: none; outline: 0; }
 .ob-search:focus-within { border-color: var(--ink); }
+
+/* Search and list filters share a baseline and wrap when the available width shrinks. */
+html:root .page-content form.ob-list-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 0; }
+.ob-list-field { display: grid; flex: 1 1 135px; min-width: 0; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.ob-list-field.ob-list-search { flex-basis: 255px; }
+html:root .page-content .ob-list-tools .ob-list-field :is(input[type="search"], select) { width: 100%; min-width: 0; max-width: none; min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surface); color: var(--ink); }
+.ob-list-tools :is(input, select, button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ob-list-tools > button { min-height: 44px; }
+.ob-list-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: 13px; }
+.ob-list-meta a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 650px) {
+  .ob-list-field.ob-list-search { flex-basis: 100%; }
+}
 .ob-search > :is(button, .ob-btn, .ob-chip) { flex: none; min-height: 36px; margin-left: auto; white-space: nowrap; }
 .ob-search > svg { flex: none; color: var(--muted); }
 

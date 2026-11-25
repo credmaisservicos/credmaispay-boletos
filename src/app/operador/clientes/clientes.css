@@ -1,8 +1,6 @@
 /* Clientes: dense list with a side preview of the chosen customer. */
-.cl-top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: stretch; }
-.cl-top > * { min-width: 0; }
-.cl-top .ob-big { margin-top: auto; }
-.cl-split { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); align-items: start; }
+.cl-page .cl-split { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1101px) { .cl-page .cl-split.has-preview { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); } }
 .cl-split > * { min-width: 0; }
 .cl-scroll { max-height: 640px; overflow: auto; border-radius: 14px; }
 .cl-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px; }
@@ -24,7 +22,7 @@
 .cl-facts div { padding: 10px 12px; border-radius: 12px; background: var(--surface); }
 .cl-facts dt { color: var(--muted); font-size: 12px; }
 .cl-facts dd { margin: 2px 0 0; font-size: 16px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.cl-pick, .cl-empty { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 220px; padding: 24px 16px; text-align: center; color: var(--muted); font-size: 13px; }
-.cl-pick strong, .cl-empty strong { color: var(--ink); font-size: 15px; }
+.cl-empty { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 220px; padding: 24px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.cl-empty strong { color: var(--ink); font-size: 15px; }
 .cl-empty { min-height: 260px; border: 1.5px dashed var(--line); border-radius: 16px; }
-@media (max-width: 1100px) { .cl-top, .cl-split { grid-template-columns: minmax(0, 1fr); } .cl-preview { position: static; } }
+@media (max-width: 1100px) { .cl-preview { position: static; } }

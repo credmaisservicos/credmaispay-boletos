@@ -23,6 +23,10 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
   const upcoming = inMonth.filter((item) => !item.late);
   const selected = items.find((item) => item.key === params.item);
   const status = ["atraso", "aberto", "pagos"].includes(params.status ?? "") ? params.status! : selected ? (selected.late ? "atraso" : "aberto") : late.length ? "atraso" : "aberto";
+  const overduePurchases = new Set(late.map((item) => item.purchase.sale_id));
+  const negotiationHref = status === "atraso" && overduePurchases.size === 1
+    ? "/cliente/negociar?compra=" + late[0].purchase.sale_id
+    : "/cliente/negociar";
   const visible = status === "atraso" ? late : upcoming;
   const detail = status !== "pagos" && selected && visible.some((item) => item.key === selected.key) ? selected : null;
   const paidDetail = !detail && params.item ? payments.find((payment) => `${payment.saleId}-${payment.label}` === params.item) : null;
@@ -81,7 +85,7 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
     <div className="capp-page-heading"><h1 className="capp-title">Pagamentos</h1><p>{status === "pagos" ? "Consulte seus pagamentos e baixe recibos." : "Escolha um pagamento para ver as opções disponíveis, como Pix ou segunda via de boleto."}</p>
       <div className="capp-pay-actions">
         <Link href="/cliente/atendimento?assunto=comprovante" className="capp-button is-secondary">Enviar comprovante</Link>
-        <Link href="/cliente/negociar" className="capp-button is-secondary">Renegociar</Link>
+        <Link href={negotiationHref} className="capp-button is-secondary">Renegociar</Link>
       </div>
     </div>
     <PaymentTabs status={status} counts={counts} monthCounts={monthCounts} />
@@ -113,7 +117,6 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
             <span className="capp-row-main"><strong>{item.label} · {item.purchase.product}</strong><small>{item.purchase.store}</small><small className={item.late ? "capp-text-bad" : undefined}>{item.late ? "Venceu" : "Vence"} em {dayLong(item.due_on)}{proofPending.has(item.purchase.sale_id) ? " · Comprovante em análise" : paymentUpdatePending.has(item.purchase.sale_id) ? " · Cobrança em atualização" : ""}</small></span>
             <span className="capp-payment-row-end"><strong className="sensitive-value">{money(Number(item.amount_cents))}</strong><span>Ver detalhes <ChevronRight size={14} aria-hidden /></span></span>
           </Link>)}</div>}
-        {status === "atraso" && late.length > 0 && <Link href={`/cliente/negociar?compra=${late[0].purchase.sale_id}`} className="capp-button is-secondary">Preciso renegociar</Link>}
       </section>
       {items.length > 1 && <Link href={new Set(items.map((item) => item.purchase.sale_id)).size === 1 ? `/cliente/compras/${items[0].purchase.sale_id}#quitacao` : "/cliente/compras"} className="capp-row"><span className="capp-row-icon"><CheckCircle2 size={20} aria-hidden /></span><span className="capp-row-main"><strong>Quer antecipar ou quitar?</strong><small>Escolha uma compra e consulte o valor para hoje.</small></span><ChevronRight size={18} aria-hidden /></Link>}
     </>}

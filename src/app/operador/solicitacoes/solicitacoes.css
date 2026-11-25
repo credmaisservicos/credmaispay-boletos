@@ -13,8 +13,6 @@
 .sl-heat li.is-today { box-shadow: 0 0 0 2px var(--accent); }
 
 .sl-list { gap: 10px; }
-.sl-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.sl-filters .ob-search { flex: 1 1 280px; background: var(--surface-soft); }
 .sl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sl-bar .ob-btn { background: var(--surface-soft); }
 .sl-bar .ob-btn.is-dark { background: var(--ink); }
@@ -60,3 +58,9 @@
 .sl-view-new summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; }
 .sl-view-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .sl-view-form input { min-height: 44px; flex: 1 1 200px; }
+
+.sl-saved > summary { width: fit-content; cursor: pointer; }
+.sl-saved .sl-views { margin-top: 8px; }
+.sl-insights { scroll-margin-top: 128px; }
+.sl-insights > summary { align-content: center; min-height: 44px; font-weight: 700; cursor: pointer; }
+.sl-insights-body { display: grid; gap: 12px; }

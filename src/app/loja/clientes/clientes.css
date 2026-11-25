@@ -1,7 +1,5 @@
 /* Customers: dense rows with the contact actions always one tap away (counter and phone use). */
 .cl-page { gap: 14px; }
-.cl-groups { display: grid; gap: 6px; margin-block: 12px; }
-.cl-groups h2 { font-size: 14px; font-weight: 700; }
 .cl-bad { color: var(--bad); }
 .cl-page .ob-chip b { font-variant-numeric: tabular-nums; }
 .cl-page .ob-chip { min-height: 44px; white-space: normal; }
