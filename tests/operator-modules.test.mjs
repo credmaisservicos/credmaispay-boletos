@@ -64,3 +64,11 @@ test('prospect return is postponed only by the allowed days from a valid date', 
   assert.equal(prospectSnoozeDate('2026-11-12', 2), null);
   assert.equal(prospectSnoozeDate('2026-02-30', 1), null);
 });
+
+test('restoring default store fees fills the R$ 129,00 monthly fee and keeps the setup fee', () => {
+  const page = readFileSync(new URL('../src/app/operador/configuracoes/tarifas/page.tsx', import.meta.url), 'utf8');
+  const restore = /<RestoreDefaults values=\{(\{[^}]*\})\}/.exec(page)?.[1];
+  assert.match(restore ?? '', /monthly_fee: "129,00"/);
+  assert.match(restore ?? '', /setup_fee: "99,90"/);
+  assert.doesNotMatch(page, /monthly_fee_cents \?\? 9990/);
+});
