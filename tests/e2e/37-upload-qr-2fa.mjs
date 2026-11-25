@@ -106,11 +106,11 @@ try {
   await qa.cookies([[cookieName, cookieValue]]);
   await qa.open("/entrar/verificar");
   const channels = await qa.evaluate(`[...document.querySelectorAll(".chip-row button")].map((b) => b.textContent.trim())`);
-  t.ok("2FA: page offers available channels and masks the e-mail", channels.length === 3 && channels[0] === "App autenticador" && channels[1].startsWith("WhatsApp") && channels[2].startsWith("E-mail") && channels[2].includes("••••@example.invalid") && !channels[2].includes("qa@example.invalid"), JSON.stringify(channels));
+  t.ok("2FA: page offers available channels", JSON.stringify(channels) === JSON.stringify(["Aplicativo autenticador", "WhatsApp", "E-mail"]), JSON.stringify(channels));
   await qa.clickText("WhatsApp", ".chip-row button");
   t.ok("2FA: WhatsApp chosen", await qa.evaluate(`document.querySelector('.chip-row button[aria-pressed=true]').textContent === "WhatsApp"`));
   mock.calls.length = 0;
-  await qa.clickText("Enviar código pelo WhatsApp");
+  await qa.clickText("Enviar código", "form button.button-primary");
   await pause(300);
   t.ok("2FA: while the code is requested every channel button is disabled", await qa.evaluate(`[...document.querySelectorAll(".chip-row button")].every((b) => b.disabled)`));
   await qa.evaluate(`document.querySelectorAll(".chip-row button")[2].click()`); await pause(200);
@@ -122,11 +122,18 @@ try {
   await qa.clickText("Verificar e entrar");
   t.ok("2FA: wrong code shows the retry message and keeps the form", await waitFor(`(document.querySelector(".auth-message")?.innerText ?? "").includes("Código inválido")`) && (await qa.evaluate(`!!document.querySelector("#code")`)), await qa.text(".auth-card"));
   await qa.evaluate(`document.querySelectorAll(".chip-row button")[2].click()`);
-  t.ok("2FA: after the failure the channel can change again and asks for a new code", await qa.evaluate(`!document.querySelector("#code") && document.querySelector('.chip-row button[aria-pressed=true]').textContent.startsWith("E-mail") && document.querySelector("form button.button-primary")?.textContent.includes("Enviar código pelo E-mail")`));
+  t.ok("2FA: after the failure the e-mail channel shows the masked address and asks for a new code", await qa.evaluate(`!document.querySelector("#code") && document.querySelector('.chip-row button[aria-pressed=true]').textContent === "E-mail" && document.querySelector("form button.button-primary")?.textContent.includes("Enviar código") && document.querySelector("#verification-destination").textContent.includes("••••@example.invalid") && !document.querySelector("#verification-destination").textContent.includes("qa@example.invalid")`));
   for (const width of [320, 390, 768, 1440]) {
     await qa.viewport(width);
     await qa.open("/entrar/verificar");
     await noScroll(`2FA @${width}`);
+    t.ok(`2FA @${width}: centered in a white layout`, await qa.evaluate(`(() => {
+      const page = document.querySelector(".auth-page");
+      const card = page.querySelector(".auth-card").getBoundingClientRect();
+      return getComputedStyle(page).backgroundColor === "rgb(255, 255, 255)" &&
+        Math.abs(card.left + card.width / 2 - innerWidth / 2) < 1 &&
+        Math.abs(card.top + card.height / 2 - innerHeight / 2) < 1;
+    })()`));
     const audit = await qa.evaluate(AUDIT);
     t.ok(`2FA @${width}: controls and contrast`, audit.small.length === 0 && audit.outside.length === 0 && audit.contrast.length === 0, JSON.stringify([audit.small.slice(0, 3), audit.outside.slice(0, 3), audit.contrast.slice(0, 3)]));
   }

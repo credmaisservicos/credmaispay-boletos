@@ -191,16 +191,67 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .view-switch button { padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
 .view-switch button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .toast-preview { position: fixed; right: 22px; bottom: 22px; z-index: 20; max-width: calc(100vw - 44px); padding: 13px 16px; border-radius: 14px; background: #1b1b1b; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.2); font-size: 12px; }
-.auth-page { display: grid; min-height: 100vh; grid-template-columns: minmax(0, 1.05fr) minmax(360px, .95fr); background: var(--surface); }
-.auth-brand-panel { display: flex; flex-direction: column; justify-content: space-between; padding: clamp(28px, 6vw, 72px); background: #191919; color: #fff; }
-.auth-brand-panel img { width: min(250px, 70%); height: auto; object-fit: contain; object-position: left center; }
-.auth-brand-panel h1 { max-width: 570px; margin: 0; font-size: clamp(32px, 5vw, 62px); letter-spacing: -.06em; line-height: 1.02; }
-.auth-brand-panel h1 span { color: var(--cyan); }
-.auth-brand-panel p { max-width: 450px; color: #c5c5c5; font-size: 15px; line-height: 1.7; }
-.auth-main { display: grid; place-items: center; padding: 28px; }
-.auth-card { box-sizing: border-box; min-width: 0; width: min(100%, 410px); }
-.auth-card :is(h1, h2) { margin: 0; font-size: 27px; letter-spacing: -.045em; }
-.auth-card > p { margin: 9px 0 27px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.auth-page {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: #fff;
+  color: var(--ink);
+  color-scheme: light;
+}
+html[data-theme="dark"] .auth-page {
+  --surface: #fff;
+  --surface-soft: #f4f6f9;
+  --ink: #0e1116;
+  --muted: #5d6471;
+  --line: #e5e8ed;
+  --brand: #0e1116;
+  --brand-deep: #0e1116;
+  --brand-soft: #eceef2;
+  --on-brand: #fff;
+  --bad: #b53636;
+  --bad-soft: #fef2f2;
+}
+.auth-background {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 80% 10%, #f0ebff, transparent 58%),
+    radial-gradient(ellipse at 80% 100%, #dfebff, transparent 68%),
+    radial-gradient(ellipse at 5% 95%, #e6f7f6, transparent 54%);
+}
+.auth-gradient {
+  display: block;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  mask-image: radial-gradient(ellipse at 75% 85%, #000 15%, transparent 83%);
+}
+.auth-gradient[data-rendered="true"] { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .auth-gradient { display: none; } }
+html[data-theme="contrast"] .auth-background { display: none; }
+.auth-card {
+  width: min(100%, 436px);
+  min-width: 0;
+  padding: clamp(22px, 4vw, 34px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 16px 48px -24px rgb(14 17 22 / 28%);
+}
+.auth-logo { display: block; margin: 0 auto 24px; height: auto; width: 168px; }
+.auth-card h1 { margin: 0; font-size: clamp(23px, 4vw, 27px); font-weight: 800; letter-spacing: -.04em; line-height: 1.15; }
+.auth-card .auth-intro { margin: 9px 0 22px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.auth-card .form-field input { font-size: 16px; }
+.auth-card.capp-login-card { display: grid; gap: 14px; }
+.capp-login-card .auth-logo { margin-bottom: 10px; }
 .form-field { display: grid; gap: 7px; margin: 16px 0; }
 .form-field label { color: #363636; font-size: 12px; font-weight: 700; }
 .detail-panel .form-field label { color: #e5e5e5; }
@@ -345,10 +396,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .request-row > :nth-child(2), .request-row > :nth-child(3) { display: none; }
   .request-row > :nth-child(4) { justify-self: end; }
   .request-row > :nth-child(5) { display: none; }
-  .auth-page { grid-template-columns: minmax(0, 1fr); }
-  .auth-brand-panel { display: none; }
-  .auth-main { min-height: 100vh; padding: 22px; }
-  .auth-card::before { display: block; width: 188px; height: 64px; margin: 0 auto 32px; background: url('/brand/credmaispay.png') left center / contain no-repeat; content: ''; }
   .form-panel { padding: 15px; border-radius: 17px; }
   .form-grid, .form-grid-address, .documents-form-grid { grid-template-columns: 1fr; }
   .form-submit-row { align-items: stretch; flex-direction: column-reverse; }
@@ -543,13 +590,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .form-step { background: #f2f2f2; color: #4a4a4a; }
 .rate-example { border-color: #e7e7e7; background: #f8f8f8; }
 .rate-example p { color: #626262; }
-.auth-page { background: var(--canvas); }
-.auth-brand-panel { background: #f5f5f5; color: var(--ink); }
-.auth-brand-panel h1 span { color: var(--brand); }
-.auth-brand-panel p { color: var(--muted); }
-.auth-brand-panel h1 { margin-bottom: 20px; }
-.auth-main { background: #fff; }
-.auth-card { padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 5px 20px rgb(0 0 0 / 4%); }
 .form-panel { border-color: #e9e9e9; border-radius: 14px; box-shadow: 0 2px 8px rgb(0 0 0 / 3%); }
 .application-form { max-width: 1120px; }
 .detail-main { margin: 0; }
@@ -1119,14 +1159,10 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 }
 
 /* ---------- Customer app (/cliente) — mobile first ---------- */
-.capp, .capp-login { --c-bg: #ffffff; --c-card: #ffffff; --c-line: #e4e4e2; --c-ink: #0a0a0a; --c-muted: #5e5e5b; --c-brand: #0a0a0a; --c-brand-2: #262626; --c-soft: #f1f1ef; min-height: 100dvh; background: var(--c-bg); color: var(--c-ink); -webkit-font-smoothing: antialiased; }
+.capp { --c-bg: #ffffff; --c-card: #ffffff; --c-line: #e4e4e2; --c-ink: #0a0a0a; --c-muted: #5e5e5b; --c-brand: #0a0a0a; --c-brand-2: #262626; --c-soft: #f1f1ef; min-height: 100dvh; background: var(--c-bg); color: var(--c-ink); -webkit-font-smoothing: antialiased; }
 .capp :is(h1, h2, p), .capp-login :is(h1, h2, p) { margin: 0; }
 
 /* Login */
-.capp-login { display: grid; place-items: center; padding: 24px 16px; background: radial-gradient(120% 60% at 50% 0%, #e7e7e7 0%, var(--c-bg) 60%); }
-.capp-login-card { width: 100%; max-width: 400px; display: grid; gap: 14px; background: var(--c-card); border: 1px solid var(--c-line); border-radius: 24px; padding: 30px 22px 22px; box-shadow: 0 20px 50px rgb(8 40 100 / 0.10); }
-.capp-login-card h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; margin-top: 6px; }
-.capp-login-card > p { color: var(--c-muted); font-size: 15px; line-height: 1.5; }
 .capp-logo { width: 150px; height: auto; }
 .capp-footnote { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--c-muted); }
 .capp-footnote a { color: var(--c-muted); }
@@ -1702,10 +1738,10 @@ html[data-theme="dark"] {
   color-scheme: dark;
 }
 html[data-theme="dark"] body, html[data-theme="dark"] .dashboard-shell { background: var(--canvas); color: var(--ink); }
-html[data-theme="dark"] :is(.app-sidebar, .topbar, .detail-card, .panel, .metric-card, .form-panel, .sidebar-workspace, .health-card, .material-card, .collect-list li, .inbox-list a, .inbox-counts a, .task-list li, .capp-card, .capp-row, .capp-pay, .capp-summary, .capp-faq, .capp-empty, .capp-quick a, .capp-top, .capp-nav, .capp-login-card, .mobile-tabbar, .promo-poster, .sale-summary, .price-tag, .doc-viewer, .chat-list li, .cpf-result-grid div) {
+html[data-theme="dark"] :is(.app-sidebar, .topbar, .detail-card, .panel, .metric-card, .form-panel, .sidebar-workspace, .health-card, .material-card, .collect-list li, .inbox-list a, .inbox-counts a, .task-list li, .capp-card, .capp-row, .capp-pay, .capp-summary, .capp-faq, .capp-empty, .capp-quick a, .capp-top, .capp-nav, .mobile-tabbar, .promo-poster, .sale-summary, .price-tag, .doc-viewer, .chat-list li, .cpf-result-grid div) {
   background: var(--surface); color: var(--ink); border-color: var(--line);
 }
-html[data-theme="dark"] :is(input, select, textarea) { background: #141414; color: var(--ink); border-color: var(--line); }
+html[data-theme="dark"] :is(input, select, textarea):where(:not(.auth-page *)) { background: #141414; color: var(--ink); border-color: var(--line); }
 html[data-theme="dark"] :is(.data-table th, .data-table td, .installment-table th, .installment-table td) { border-color: var(--line); color: var(--ink); }
 html[data-theme="dark"] :is(.button-secondary, .filter-chip, .font-steps button) { background: var(--surface-soft); color: var(--ink); border-color: var(--line); }
 html[data-theme="dark"] :is(.sidebar-close, .mobile-menu-button) { background: var(--surface-soft); color: var(--ink); border: 1px solid var(--line); }
@@ -1714,7 +1750,7 @@ html[data-theme="dark"] .rail-button[aria-current="page"] { background: #393939;
 html[data-theme="dark"] :is(.analysis-facts div, .capp-grid > div, .capp-doc-list a, .sale-summary-grid div, .grid-soft, .capp-pay-note, .capp-contract, .counter-contract, .capp-contract-summary) { background: var(--surface-soft); color: var(--ink); }
 html[data-theme="dark"] :is(.info-banner) { background: #212121; color: #dfdfdf; border-color: #3f3f3f; }
 html[data-theme="dark"] .capp-hero { box-shadow: none; }
-html[data-theme="dark"] img[src*="credmaispay.png"] { filter: brightness(1.8) saturate(.9); }
+html[data-theme="dark"] img[src*="credmaispay.png"]:where(:not(.auth-page *)) { filter: brightness(1.8) saturate(.9); }
 html[data-theme="dark"] :is(.capp-logo-small, .mobile-brand img, .sidebar-brand img) { padding: 5px; border-radius: 8px; background: #fff; filter: none; }
 
 html[data-theme="contrast"] {

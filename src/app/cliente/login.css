@@ -8,11 +8,7 @@
   --c-brand: var(--brand);
   --c-brand-2: var(--brand-deep);
   --c-soft: var(--surface-soft);
-  background: var(--canvas);
 }
-.capp-login-card { box-shadow: none; border-radius: 20px; }
-.capp-login-card h1 { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
-.capp-login-card > p { font-size: 16px; }
 .capp-login :is(input:not([type="checkbox"]), select) { min-height: 52px; font-size: 16px; }
 .capp-login .capp-code { font-size: 28px; font-weight: 700; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
 .capp-login .capp-button { min-height: 52px; border-radius: var(--radius-control); }
@@ -28,5 +24,3 @@
 .capp-login .table-link { min-height: 44px; display: inline-flex; align-items: center; }
 .capp-login .form-error { padding: 12px 14px; border-radius: var(--radius-control); background: var(--surface-soft); color: var(--bad); font-size: 14px; font-weight: 600; }
 .capp-login :is(a, button, input):focus-visible { outline: 3px solid var(--c-ink); outline-offset: 3px; }
-.capp-login-card { animation: om-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
-@media (prefers-reduced-motion: reduce) { .capp-login-card { animation: none; } }
