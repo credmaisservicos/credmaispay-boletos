@@ -22,13 +22,13 @@ try {
   ok("summary lists both administered units", text.includes("Loja Exemplo · Shopping") && /Por unidade/.test(text));
   ok("summary explains advance dates and separates proposals waiting for signature", /Antecipações creditadas pela data do crédito/.test(text) && /Aprovadas aguardando aceite/.test(text));
   ok("summary shows the totals of the 2 units", /Total das 2 unidades/.test(text));
-  ok("filter shows the selected period as pressed", await b.evaluate(`document.querySelector('.unit-period[aria-current="true"]')?.textContent`) === "Este mês");
+  ok("filter shows the selected period as pressed", await b.evaluate(`document.querySelector('.unit-periods .unit-period[aria-current="true"]')?.textContent`) === "Este mês");
 
   // 2. Filters live in the URL and keep the state.
   await b.clickText("Mês passado", "a"); await pause(3000);
   const url = await b.evaluate("location.search");
   ok("period filter is in the address", /de=\d{4}-\d{2}-01&ate=\d{4}-\d{2}-\d{2}/.test(url), url);
-  ok("period chip pressed after navigation", await b.evaluate(`document.querySelector('.unit-period[aria-current="true"]')?.textContent`) === "Mês passado");
+  ok("period chip pressed after navigation", await b.evaluate(`document.querySelector('.unit-periods .unit-period[aria-current="true"]')?.textContent`) === "Mês passado");
   await b.open("/unidades/resumo?unidade=00000000-0000-4000-8000-0000000000b2&de=2026-10-01&ate=2026-10-31"); await pause(1500);
   ok("unit filter restored from the address", await b.evaluate(`document.getElementById("sum-unit").value`) === "00000000-0000-4000-8000-0000000000b2");
   ok("only the chosen unit is shown", await b.text("#network-total-title") === "Loja Exemplo · Shopping");
@@ -99,8 +99,9 @@ try {
 
   // 5. Financeiro: advance next step and installments note.
   await b.viewport(1440); await b.open("/loja/repasses"); await theme("light"); await pause(1500);
+  await b.clickText("Como o valor chega", "summary");
   const payouts = await b.text("main");
-  ok("payouts say the values are expected, not balance", /não são saldo disponível/.test(payouts));
+  ok("payouts identify confirmed credit as available", /Considere disponível o valor confirmado na conta/.test(payouts));
   ok("payouts separate customer installments from the advance", /não atrasam a antecipação/.test(payouts));
   for (const mode of ["light", "dark"]) for (const width of SIZES) {
     await front(); await b.viewport(width); await b.open("/loja/repasses"); await theme(mode); await pause(700);
