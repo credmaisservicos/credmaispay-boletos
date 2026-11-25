@@ -9,7 +9,7 @@ const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 /** CSV of the daily cash close (store session; the database computes the store's own values). */
 export async function GET(request: NextRequest) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "financeiro")) {
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "caixa_ler") || !storeCan(context.membership, "financeiro_exportar")) {
     return new Response("Acesso negado.", { status: 403 });
   }
   const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: context.membership.store_id });
@@ -20,7 +20,8 @@ export async function GET(request: NextRequest) {
   const cash = data as DailyCash | null;
   if (error || !cash) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const retailSales = cash.retail_sales;
-  if (!cash.sales || !cash.cancellations || !cash.payouts_created || !cash.payouts_completed || !cash.agreement_installments || !retailSales || !Array.isArray(retailSales.methods) || !Array.isArray(cash.entries) || !Array.isArray(cash.installments) || !Array.isArray(cash.sellers)) {
+  const canReadPayouts = storeCan(context.membership, "repasses_ler");
+  if (!cash.sales || !cash.cancellations || (canReadPayouts && (!cash.payouts_created || !cash.payouts_completed)) || !cash.agreement_installments || !retailSales || !Array.isArray(retailSales.methods) || !Array.isArray(cash.entries) || !Array.isArray(cash.installments) || !Array.isArray(cash.sellers)) {
     return new Response("Não foi possível confirmar todos os valores do caixa. Nenhum arquivo parcial foi gerado.", { status: 503 });
   }
   const line = (group: string, item: string, count: number, cents: number) => [group, item, String(count), money(Number(cents))];
@@ -33,8 +34,8 @@ export async function GET(request: NextRequest) {
     line("Vendas pagas pela loja", "Total", retailSales.count, retailSales.amount_cents),
     ...retailSales.methods.map((row) => line("Vendas pagas pela loja", RETAIL_METHOD_LABELS[row.method], row.count, row.amount_cents)),
     line("Cancelamentos", "Vendas canceladas no dia", cash.cancellations.count, cash.cancellations.amount_cents),
-    line("Repasses", "Gerados no dia", cash.payouts_created.count, cash.payouts_created.amount_cents),
-    line("Repasses", "Concluídos no dia", cash.payouts_completed.count, cash.payouts_completed.amount_cents),
+    ...(canReadPayouts ? [line("Repasses", "Gerados no dia", cash.payouts_created.count, cash.payouts_created.amount_cents),
+      line("Repasses", "Concluídos no dia", cash.payouts_completed.count, cash.payouts_completed.amount_cents)] : []),
     ...cash.sellers.map((row) => line("Vendas por vendedor", sellerName(row.name), row.count, row.amount_cents))];
   return csvResponse(`caixa-${day}.csv`, lines[0], lines.slice(1));
 }

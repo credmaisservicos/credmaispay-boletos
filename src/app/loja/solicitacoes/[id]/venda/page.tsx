@@ -40,8 +40,8 @@ const ENTRY_ERRORS: Record<string, string> = {
 export default async function SaleScreenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; venda?: string; voltar?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, storeName, membership } = await requireStoreCan("vender");
-  const canSensitive = storeCan(membership, "vendas_sensiveis");
+  const { client, storeName, membership } = await requireStoreCan("vendas_concluir");
+  const canSensitive = storeCan(membership, "vendas_concluir");
   const query = await searchParams;
   const listQuery = applicationListQuery(query.voltar);
   const contextParam = applicationReturnParam(listQuery);

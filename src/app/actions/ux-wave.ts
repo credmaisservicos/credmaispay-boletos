@@ -24,7 +24,7 @@ async function sellerContext() {
   const context = await getAccessContext();
   const role = context?.membership?.role;
   if (!context?.membership?.active || !context.membership.store_id || !(role === "store_admin" || role === "store_staff")) return null;
-  if (!storeCan(context.membership, "vender")) return null;
+  if (!storeCan(context.membership, "propostas_complementar")) return null;
   return { ...context, membership: context.membership };
 }
 
@@ -40,7 +40,7 @@ export async function precheckDocument(documentId: string): Promise<PrecheckOutc
 /** Sale screen: Pix of the entry (same rules as the detail page), back to the sale screen. */
 export async function createSaleEntryPix(formData: FormData) {
   const context = await sellerContext();
-  if (!context || !storeCan(context.membership, "vendas_sensiveis")) redirect("/acesso-negado");
+  if (!context || !storeCan(context.membership, "vendas_concluir")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!saleId.success || !applicationId.success) redirect("/loja/solicitacoes");

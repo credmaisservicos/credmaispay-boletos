@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { STORE_CAPABILITIES, permissionOverrides, profileDefault, storeCan } from "../src/lib/store/permissions.ts";
+import { STORE_ACTION_CAPABILITIES, STORE_CAPABILITIES, permissionOverrides, profileDefault, storeCan } from "../src/lib/store/permissions.ts";
 
 const CAPS = ["vender", "financeiro", "vendas_sensiveis", "consultas", "clientes", "produtos"];
 // Expected profile defaults: vender/financeiro as before; the four newer capabilities are on for every
@@ -34,6 +34,27 @@ test("adjustments override the profile default, both ways", () => {
   assert.equal(storeCan({ role: "store_staff", staff_profile: "caixa", staff_permissions: { vender: "true" } }, "vender"), false);
 });
 
+test("per-unit action choices grant or remove one operation independently", () => {
+  assert.equal(profileDefault("vendedor", "vendas_concluir"), true);
+  assert.equal(profileDefault("vendedor", "financeiro_exportar"), false);
+  assert.equal(profileDefault("caixa", "caixa_lancar"), false);
+  assert.equal(storeCan({ role: "store_staff", staff_profile: "vendedor", staff_permissions: { vendas_sensiveis: false } }, "vendas_concluir"), false);
+  const cashier = { role: "store_staff", staff_profile: "caixa", staff_permissions: {
+    propostas_criar: true, propostas_ler: false, documentos_ler: false, caixa_lancar: true,
+    repasses_ler: false, financeiro_exportar: false, mensalidade_pagar: false,
+  } };
+  assert.equal(storeCan(cashier, "propostas_criar"), true);
+  assert.equal(storeCan(cashier, "vender"), false);
+  assert.equal(storeCan(cashier, "propostas_ler"), false);
+  assert.equal(storeCan(cashier, "documentos_ler"), false);
+  assert.equal(storeCan(cashier, "caixa_lancar"), true);
+  assert.equal(storeCan(cashier, "repasses_ler"), false);
+  assert.equal(storeCan(cashier, "financeiro_exportar"), false);
+  assert.equal(storeCan(cashier, "mensalidade_pagar"), false);
+  assert.equal(storeCan({ ...cashier, staff_profile: "vendedor", staff_permissions: { propostas_unidade: false } }, "propostas_unidade"), false);
+  assert.equal(storeCan({ ...cashier, staff_profile: "vendedor", staff_permissions: { vender: false } }, "vendas_concluir"), false);
+});
+
 test("store admin always can, other roles never", () => {
   for (const cap of CAPS) {
     assert.equal(storeCan({ role: "store_admin", staff_permissions: { [cap]: false } }, cap), true);
@@ -63,4 +84,13 @@ test("database rule mirrors the TypeScript defaults", () => {
     assert.match(body.slice(0, body.indexOf("end; $$;")), new RegExp(`store_can\\('${cap}'\\)`), fn);
     assert.match(sql, new RegExp(`grant execute on function public\\.${fn}\\([^)]*\\) to authenticated;`), `${fn} grant`);
   }
+});
+
+test("both membership tables accept the same action keys as the per-unit editor", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/202611250275_store_staff_capabilities.sql", import.meta.url), "utf8");
+  const validator = sql.slice(0, sql.indexOf("revoke all on function private.valid_staff_permissions"));
+  const keys = validator.match(/p_permissions - array\[([^\]]+)\]/)[1].match(/'[a-z_]+'/g).map((key) => key.slice(1, -1));
+  assert.deepEqual(keys.sort(), [...CAPS, ...STORE_ACTION_CAPABILITIES.map(({ key }) => key)].sort());
+  assert.match(sql, /user_memberships_staff_permissions_valid check \(private\.valid_staff_permissions/);
+  assert.match(sql, /store_branch_access_staff_permissions_valid check \(private\.valid_staff_permissions/);
 });

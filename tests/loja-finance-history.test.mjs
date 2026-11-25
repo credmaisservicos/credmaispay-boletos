@@ -66,3 +66,96 @@ test("an unavailable or staff-only target unit cannot be selected through the ow
     assert.deepEqual(runtime.cookiesSet, []);
   }
 });
+
+test("a drill-down returns the exact destination and unit to a fresh document navigation", async () => {
+  const runtime = setup();
+  const form = request("solicitacao");
+  const application = "22222222-2222-4222-8222-222222222222";
+  form.set("record_id", application);
+  assert.deepEqual(await runtime.selectUnitForNavigation(form), {
+    href: `/loja/solicitacoes/${application}`, unitId,
+  });
+  assert.deepEqual(runtime.queried, [[unitId, "current_unit"]]);
+  assert.deepEqual(runtime.redirects, [], "a Server Action redirect would forward the old tab header");
+  assert.equal(runtime.cookiesSet[0]?.[1], unitId);
+});
+
+test("a denied drill-down leaves the previous browser unit in place", async () => {
+  const runtime = setup({ authorized: false });
+  const form = request("ficha");
+  form.set("record_id", "22222222-2222-4222-8222-222222222222");
+  assert.deepEqual(await runtime.selectUnitForNavigation(form), { href: "/unidades?erro=acesso" });
+  assert.deepEqual(runtime.cookiesSet, []);
+});
+
+test("the unit button remembers the confirmed unit before full navigation and preserves it on denial", async () => {
+  const source = readFileSync(new URL("../src/components/store/unit-select-button.tsx", import.meta.url), "utf8");
+  const js = ts.transpileModule(source, {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const formData = request("solicitacao");
+  const href = "/loja/solicitacoes/22222222-2222-4222-8222-222222222222";
+  for (const result of [{ href: "/unidades?erro=acesso" }, { href, unitId }]) {
+    const order = [];
+    const dataset = {};
+    let pending;
+    const jsx = (type, props) => ({ type, props });
+    const module = { exports: {} };
+    const mocks = {
+      react: { useState: () => ["", () => {}], useTransition: () => [false, (action) => { pending = action(); }] },
+      "react/jsx-runtime": { jsx, jsxs: jsx },
+      "@/app/actions/units": {
+        selectUnit() {},
+        async selectUnitForNavigation(body) { assert.equal(body, formData); order.push("authorization"); return result; },
+      },
+      "@/lib/store/active-unit.mjs": activeUnit,
+    };
+    const browser = {
+      sessionStorage: { setItem(key, value) { order.push([key, value]); } },
+      location: { assign(path) { order.push(path); assert.equal(dataset.unitSwitchConfirmed, ""); } },
+    };
+    new Function("require", "module", "exports", "window", "document", "FormData", js)(
+      (name) => mocks[name], module, module.exports, browser, { documentElement: { dataset } }, function () { return formData; },
+    );
+    const form = module.exports.UnitSelectButton({ unitId, destination: "solicitacao" });
+    assert.equal(form.props["data-unit-switch"], true);
+    form.props.onSubmit({ defaultPrevented: true });
+    assert.deepEqual(order, []);
+    form.props.onSubmit({ preventDefault() {} });
+    await pending;
+    assert.deepEqual(order, result.unitId ? ["authorization", [activeUnit.TAB_UNIT_KEY, unitId], href] : ["authorization"]);
+  }
+});
+
+test("an unscoped multi-unit download cannot reuse the browser cookie to read data", async () => {
+  const source = readFileSync(new URL("../src/lib/auth/access.ts", import.meta.url), "utf8");
+  const js = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  for (const [explicit, units, denied] of [[false, 2, true], [false, 1, false], [true, 2, false]]) {
+    const storeClient = {
+      auth: { getUser: async () => ({ data: { user: { id: "tester" } } }) },
+      from: () => ({
+        select() { return this; }, eq() { return this; },
+        maybeSingle: async () => ({ data: { active: true, role: "store_admin", store_id: unitId } }),
+      }),
+      rpc: async () => ({ data: [{ store_id: unitId, role: "store_admin", units }] }),
+    };
+    const deniedClient = {};
+    const modules = {
+      "next/navigation": {},
+      "next/server": { connection: async () => {} },
+      "@/lib/preview/client": { isPreviewMode: async () => false },
+      "@/lib/supabase/server": {
+        createSupabaseServerClient: async (options) => options?.unit === "invalid" ? deniedClient : storeClient,
+      },
+      "@/lib/store/active-unit": { requestUnitSelection: async () => ({ requested: unitId, explicit, download: true }) },
+      "@/lib/store/active-unit.mjs": activeUnit,
+    };
+    const module = { exports: {} };
+    new Function("require", "module", "exports", js)((name) => modules[name], module, module.exports);
+    const access = await module.exports.getAccessContext();
+    assert.equal(access.client, denied ? deniedClient : storeClient);
+    assert.equal(access.membership.store_id, denied ? null : unitId);
+  }
+});

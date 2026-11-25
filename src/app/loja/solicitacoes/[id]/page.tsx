@@ -41,7 +41,7 @@ import type { SaleCancellationPreview } from "@/components/cancel-form";
 import { storeCan } from "@/lib/store/permissions";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatMonth, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 
@@ -82,7 +82,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, membership, storeId, storeName } = await requireStore();
+  const { client, membership, storeId, storeName } = await requireStoreCan("propostas_ler");
   const [{ data: application }, query] = await Promise.all([
     // (query keeps every flag; the old names below come from it)
     client.from("applications").select("id, archived_at, discarded_at, protocol, status, customer_id, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
@@ -129,7 +129,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     { data: advance, error: advanceError }, { data: payoutStore },
   ] = await Promise.all([
     sale ? client.from("sale_cancellation_requests").select("id, kind, reason, status, created_at, decided_at, decision_note").eq("sale_id", sale.id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as CancellationRequest[] }),
-    sale && sale.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: sale.id }) : Promise.resolve({ data: null }),
+    sale && sale.status === "active" && storeCan(membership, "vendas_cancelar")
+      ? client.rpc("sale_cancellation_preview", { p_sale_id: sale.id }) : Promise.resolve({ data: null }),
     sale ? client.from("sale_deliveries").select("product_serial, delivered_on, scheduled_on, warranty_months, checklist, notes").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     sale
       ? client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, agreement_id")
@@ -146,10 +147,10 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       ? client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
       : { data: null },
     // The store's advance for this sale (financeiro permission only; the other profiles never see advances).
-    sale && sale.payout_model === "advance" && storeCan(membership, "financeiro")
+    sale && sale.payout_model === "advance" && storeCan(membership, "repasses_ler")
       ? client.from("store_payouts").select("id, status, amount_cents, created_at, approved_at, completed_at").eq("store_id", storeId).eq("sale_id", sale.id).eq("source", "advance").order("created_at", { ascending: false }).order("id").limit(1).maybeSingle()
       : { data: null, error: null },
-    sale && sale.payout_model === "advance" && storeCan(membership, "financeiro") ? client.from("stores").select("payout_method").eq("id", storeId).maybeSingle() : { data: null },
+    sale && sale.payout_model === "advance" && storeCan(membership, "repasses_ler") ? client.from("stores").select("payout_method").eq("id", storeId).maybeSingle() : { data: null },
   ]);
   const { data: cancelBlocker } = sale && sale.status === "active" ? await client.rpc("sale_cancel_blocker", { p_sale_id: sale.id }) : { data: null };
   const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
@@ -171,9 +172,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
   const paidCount = (installments ?? []).filter((item) => item.status === "paid").length;
   const phoneDigits = customer.phone.replace(/\D/g, "");
-  const canSell = storeCan(membership, "vender");
-  // Cancel, complete the sale and charge the entry: selling plus the "vendas_sensiveis" adjustment.
-  const canSensitive = canSell && storeCan(membership, "vendas_sensiveis");
+  const canSell = storeCan(membership, "propostas_complementar");
+  const canSensitive = storeCan(membership, "vendas_concluir");
   const listQuery = applicationListQuery(query.voltar);
   const fichasQuery = fichasListQuery(query.voltarFichas, sealQuery);
   const contextualQuery = applicationReturnParam(listQuery);
@@ -191,7 +191,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     canSell, canComplete: canSensitive, delivery, deliveryUnavailable: Boolean(deliveryError),
   });
   // AI pre-check (advisory): runs for documents without one while the application is still open at the counter.
-  const precheckOpen = ["draft", "submitted", "in_review", "needs_information"].includes(application.status) && storeCan(membership, "vender")
+  const precheckOpen = ["draft", "submitted", "in_review", "needs_information"].includes(application.status) && storeCan(membership, "documentos_ler")
     && aiReviewConfigured();
   const precheckPending = precheckOpen ? activeDocuments.filter((document) => !precheckOf.has(document.id)).map((document) => document.id) : [];
   const precheckRetry = precheckOpen ? activeDocuments.filter((document) => {
@@ -266,7 +266,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       </ol>
       <div className="lv-sent-acts no-print">
         <a className="ob-btn is-dark" href="#dados-solicitacao"><FileText size={16} aria-hidden /> Abrir ficha</a>
-        {canSell && <Link className="ob-btn" href={contextualQuery ? `/loja/solicitacoes/nova?${contextualQuery}` : "/loja/solicitacoes/nova"}><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}
+        {storeCan(membership, "propostas_criar") && <Link className="ob-btn" href={contextualQuery ? `/loja/solicitacoes/nova?${contextualQuery}` : "/loja/solicitacoes/nova"}><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}
       </div>
     </section>}
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
@@ -280,7 +280,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <p className="flex flex-wrap items-center gap-2"><StoreApplicationStatus status={application.status === "approved" && !approvalValid ? "expired" : application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
       <div className="inline-actions ob-acts no-print">
-        {sale?.payout_model === "advance" && storeCan(membership, "financeiro") && <a className="button-secondary" href="#antecipacao">Conferir repasse</a>}
+        {sale?.payout_model === "advance" && storeCan(membership, "repasses_ler") && <a className="button-secondary" href="#antecipacao">Conferir repasse</a>}
         {application.status === "draft" && primaryAction}
         {canRedo && <Link href={redoHref} className="button-primary">Refazer com ajustes</Link>}
         {phoneDigits.length >= 10 && <a className="icon-action" href={`https://wa.me/55${phoneDigits}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}
@@ -373,7 +373,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
         {sale && <section className="detail-card">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-xs text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-xs text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}.{sale.payout_model === "advance" && storeCan(membership, "financeiro") && <> <a className="underline" href="#antecipacao">Conferir líquido e situação do repasse</a>.</>}</p>}</div>
+            <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-xs text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-xs text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}.{sale.payout_model === "advance" && storeCan(membership, "repasses_ler") && <> <a className="underline" href="#antecipacao">Conferir líquido e situação do repasse</a>.</>}</p>}</div>
             <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary"><ReceiptText size={16} /> Abrir carnê</Link>
           </div>
           {(() => {
@@ -406,7 +406,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
             })}
           </tbody></table></div>
         </section>}
-        {sale && sale.payout_model === "advance" && storeCan(membership, "financeiro") && <AdvanceCard sale={sale} contract={contractRow} payout={advance} protocol={application.protocol} hasPayoutAccount={Boolean(payoutStore?.payout_method)} unavailable={Boolean(advanceError)} />}
+        {sale && sale.payout_model === "advance" && storeCan(membership, "repasses_ler") && <AdvanceCard sale={sale} contract={contractRow} payout={advance} protocol={application.protocol} hasPayoutAccount={Boolean(payoutStore?.payout_method)} unavailable={Boolean(advanceError)} />}
         {sale && agreement && <AgreementCard agreement={agreement} area="store" applicationId={application.id} today={today} policy={policy} payoutModel={sale.payout_model} />}
 
         <section className="detail-card">
@@ -426,17 +426,17 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <VerificationCard applicationId={application.id} rows={renewVerification ? verificationRows.filter((row) => !row.verified_at) : verificationRows} canSend query={{ codigo: query.codigo, verificado: query.verificado, erro: query.erro }} />
           {renewVerification && lastVerificationAt && <p className="status-explainer">A confirmação de {formatDateTime(lastVerificationAt)} passou de 24 horas. Envie outro código para o aceite no balcão.</p>}
         </div>}
-        {canSell && sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
+        {storeCan(membership, "propostas_aceite") && sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
         {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} automatic={automatic} canCharge={canSensitive} /></div>}
-        {canSell && sale && sale.status !== "cancelled" && (deliveryError
+        {storeCan(membership, "pos_venda_editar") && sale && sale.status !== "cancelled" && (deliveryError
           ? <section className="detail-card" id="entrega"><h2>Entrega do produto</h2><p role="alert">Não foi possível carregar o andamento da entrega.</p><a href={`${detailsHref}#entrega`} className="button-secondary">Tentar novamente</a></section>
           : <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={detailsHref} />)}
-        {sale && sale.status !== "cancelled" && contractRow?.status !== "pending" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
+        {storeCan(membership, "propostas_aceite") && sale && sale.status !== "cancelled" && contractRow?.status !== "pending" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <Suspense fallback={null}><SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} /></Suspense>}
         {sale && <div id="contrato-status">{contractError
           ? <section className="detail-card"><h2>Contrato</h2><p role="alert">Não foi possível carregar o status do contrato.</p><a href={`${detailsHref}#contrato-status`} className="button-secondary">Tentar novamente</a></section>
           : <><ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />{contractRow?.status !== "accepted" && contractRow?.status !== "pending" && <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary">Pedir ajuda com o contrato</Link>}</>}</div>}
-        {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} blocked={cancelBlocker as string | null} preview={cancellationPreview as SaleCancellationPreview | null} canRequest={storeCan(membership, "vendas_sensiveis")} />}
+        {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} blocked={cancelBlocker as string | null} preview={cancellationPreview as SaleCancellationPreview | null} canRequest={storeCan(membership, "vendas_cancelar")} />}
         {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card no-print"><h2>Vendedor responsável</h2><ModalAction label="Transferir para outro vendedor" title="Transferir para outro vendedor"><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
           <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><label htmlFor="application-seller">Novo vendedor responsável</label><select id="application-seller" name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></ModalAction></section>}
 
@@ -470,7 +470,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           </ol>
         </details>
 
-        {canSensitive && ["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
+        {storeCan(membership, "vendas_cancelar") && ["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
           <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Use quando o cliente desistir. A análise é encerrada e a aprovação, se houver, deixa de valer." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Cliente comprou à vista", "Dados enviados com erro", "Produto indisponível", "Condições não atenderam o cliente"]} />
         </section>}
 

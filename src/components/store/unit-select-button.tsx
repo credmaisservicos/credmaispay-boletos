@@ -1,15 +1,47 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { selectUnit } from "@/app/actions/units";
+import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { selectUnit, selectUnitForNavigation } from "@/app/actions/units";
 import { TAB_UNIT_KEY } from "@/lib/store/active-unit.mjs";
 
-/** Enters a unit: this tab remembers it before the server action, so the new page is not sent back to the old unit. A request form with unsaved data can veto the submit (data-unit-switch) before anything changes. */
-export function UnitSelectButton({ unitId, className, children, disabled = false, destination, day }: { unitId: string; className?: string; children: ReactNode; disabled?: boolean; destination?: "financeiro" | "caixa" | "recebimentos" | "revisao"; day?: string }) {
-  return <form action={selectUnit} data-unit-switch onSubmit={() => { try { window.sessionStorage.setItem(TAB_UNIT_KEY, unitId); } catch { /* storage blocked */ } }}>
+export type UnitDestination =
+  | "financeiro" | "caixa" | "recebimentos" | "revisao" | "mensalidade"
+  | "solicitacao" | "ficha" | "balcao" | "pos-venda" | "pos-venda-balcao";
+
+export function UnitSelectButton({ unitId, className, children, disabled = false, destination, day, recordId, caseId }: { unitId: string; className?: string; children: ReactNode; disabled?: boolean; destination?: UnitDestination; day?: string; recordId?: string | null; caseId?: string }) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
+  function submit(event: FormEvent<HTMLFormElement>) {
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setError("");
+    startTransition(async () => {
+      try {
+        const selection = await selectUnitForNavigation(data);
+        if (!selection.unitId && selection.href !== "/entrar") {
+          setError("Você não tem acesso a essa unidade.");
+          return;
+        }
+        if (selection.unitId) {
+          try { window.sessionStorage.setItem(TAB_UNIT_KEY, selection.unitId); } catch { /* storage blocked */ }
+          document.documentElement.dataset.unitSwitchConfirmed = "";
+        }
+        // A fresh document uses the checked cookie and avoids forwarding the old tab's header.
+        window.location.assign(selection.href);
+      } catch {
+        delete document.documentElement.dataset.unitSwitchConfirmed;
+        setError("Não foi possível abrir a unidade. Tente novamente.");
+      }
+    });
+  }
+  return <form action={selectUnit} data-unit-switch onSubmit={submit}>
     <input type="hidden" name="unit_id" value={unitId} />
     {destination && <input type="hidden" name="destination" value={destination} />}
     {day && <input type="hidden" name="day" value={day} />}
-    <button className={className} type="submit" disabled={disabled}>{children}</button>
+    {recordId && <input type="hidden" name="record_id" value={recordId} />}
+    {caseId && <input type="hidden" name="case_id" value={caseId} />}
+    <button className={className} type="submit" disabled={disabled || pending}>{children}</button>
+    {error && <p className="form-error" role="alert">{error}</p>}
   </form>;
 }

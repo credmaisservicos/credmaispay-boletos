@@ -135,12 +135,12 @@ export async function getPreviewRole(): Promise<PreviewRole> {
   return PREVIEW_ROLES.includes(value as PreviewRole) ? value as PreviewRole : "store_admin";
 }
 
-function createPreviewClient(scope: string | null, user: User) {
+function createPreviewClient(scope: string | null, user: User, networkAdmin = false) {
   return {
     from: (table: string) => new PreviewQuery(table, scope),
     rpc: (name: string, args?: Record<string, unknown>) => {
       // Read-only RPCs return fictitious data; every other RPC is a write and fails.
-      const result = previewRpc(name, args ?? {}, scope);
+      const result = previewRpc(name, args ?? {}, scope, networkAdmin);
       const response = result ? { data: result.data, error: null } : { data: null, error: PREVIEW_ERROR };
       // Like the real builder: awaitable, or narrowed to one row with maybeSingle()/single().
       const one = async () => ({ ...response, data: Array.isArray(response.data) ? response.data[0] ?? null : response.data });
@@ -184,5 +184,5 @@ export async function getPreviewAccessContext(allowed?: readonly PreviewRole[]) 
     return { client: createPreviewClient(null, user), user, membership: { role, store_id: null, active: true, operator_role: null } };
   }
   const user = previewUser(PREVIEW_USER_ID, "previa@lojaexemplo.com.br");
-  return { client: createPreviewClient(PREVIEW_STORE_ID, user), user, membership: { role, store_id: PREVIEW_STORE_ID, active: true, operator_role: null } };
+  return { client: createPreviewClient(PREVIEW_STORE_ID, user, role === "store_admin"), user, membership: { role, store_id: PREVIEW_STORE_ID, active: true, operator_role: null } };
 }

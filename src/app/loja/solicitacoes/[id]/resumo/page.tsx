@@ -10,7 +10,7 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 
@@ -18,11 +18,11 @@ import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labe
 export default async function SaleSummaryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ origem?: string; voltar?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, storeName, membership } = await requireStore();
+  const { client, storeName, membership } = await requireStoreCan("propostas_ler");
   const query = await searchParams;
   const returnParam = applicationReturnParam(applicationListQuery(query.voltar));
   const detailHref = `/loja/solicitacoes/${id}${returnParam ? `?${returnParam}` : ""}`;
-  const fromSale = query.origem === "venda" && storeCan(membership, "vender");
+  const fromSale = query.origem === "venda" && storeCan(membership, "vendas_concluir");
   const parentHref = fromSale ? `/loja/solicitacoes/${id}/venda${returnParam ? `?${returnParam}` : ""}` : detailHref;
   const parentLabel = fromSale ? "Venda" : "Ficha da solicitação";
   const { data: application } = await client.from("applications").select("id, protocol, customer_id, sale_description").eq("id", id).maybeSingle();

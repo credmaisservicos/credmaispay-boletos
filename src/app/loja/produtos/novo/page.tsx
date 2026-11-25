@@ -1,14 +1,15 @@
+import { storeCan } from "@/lib/store/permissions";
 import { redirect } from "next/navigation";
 import { ProductForm } from "@/app/loja/produtos/product-form";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { isNicheKey } from "@/lib/store/niches";
 
 /** New product or service (store admin). The niche starts as the store segment when it is one of the niches. */
 export default async function NewProductPage() {
-  const { client, membership, storeId } = await requireStore();
-  if (membership.role !== "store_admin") redirect("/loja/produtos?permissao=1");
+  const { client, membership, storeId } = await requireStoreCan("produtos_editar");
+  if (!storeCan(membership, "produtos_editar")) redirect("/loja/produtos?permissao=1");
   const [{ data: store, error: storeError }, { data: maxInstallments, error: limitError }] = await Promise.all([
     client.from("stores").select("segment").eq("id", storeId).maybeSingle(),
     client.rpc("my_max_installments"),

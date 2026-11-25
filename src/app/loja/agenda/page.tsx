@@ -20,8 +20,8 @@ type AgendaPage = { items: AgendaItem[]; count: number; today: string };
 const PERIODS = ["Atrasado", "Hoje", "Próximo", "Sem data"] as const;
 
 export default async function StoreAgendaPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { client, membership } = await requireStoreCan("vender");
-  const canRegisterCustomer = storeCan(membership, "clientes");
+  const { client, membership } = await requireStoreCan("agenda_ler");
+  const canRegisterCustomer = storeCan(membership, "clientes_editar");
   const params = await searchParams, filters = agendaFilters(params);
   const historyId=typeof params.historico==="string" && z.uuid().safeParse(params.historico).success ? params.historico : "";
   const historyKind=typeof params.historico_tipo==="string" && Object.hasOwn(AGENDA_KINDS,params.historico_tipo) ? params.historico_tipo : "";

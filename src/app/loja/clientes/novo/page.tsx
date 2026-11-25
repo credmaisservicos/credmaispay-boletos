@@ -4,7 +4,7 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 import { requireStoreCan } from "@/lib/store/context";
 
 export default async function NewCustomerPage({ searchParams }: { searchParams: Promise<{ nome?: string; telefone?: string }> }) {
-  await requireStoreCan(["vender", "clientes"]);
+  await requireStoreCan("clientes_editar");
   const { nome, telefone } = await searchParams;
   return <div className="page-content ob-page lv-page">
     <header className="ob-hello task-workspace is-compact om-rise">

@@ -8,6 +8,7 @@ import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import "@/components/store/store-extras.css";
 import { requireStoreCan } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 type Period = { offset: number; submitted: number; approved: number; rejected: number; sales: number; sales_cents: number; avg_minutes: number | null };
@@ -31,7 +32,10 @@ function Delta({ now, before, better = "up", format = (value: number) => numbers
 
 /** Independent sections keep available results visible when one aggregate cannot be read. */
 export default async function StoreReportsPage({ searchParams }: { searchParams: Promise<{ dias?: string; desde?: string }> }) {
-  const { client, storeId } = await requireStoreCan("financeiro");
+  const { client, storeId, membership } = await requireStoreCan("financeiro_ler");
+  const canExport = storeCan(membership, "financeiro_exportar");
+  const canExportPayouts = canExport && storeCan(membership, "repasses_ler");
+  const canExportCash = canExport && storeCan(membership, "caixa_ler");
   const { dias: requested, desde } = await searchParams;
   // The reports are rolling windows ending today (7 to 365 days in the database): a start date becomes the day count.
   const today = todayInBrazil();
@@ -59,10 +63,10 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
 
   return <div className="page-content store-list-page store-reports ob-page rl-page">
     <FinanceHeading title="Relatórios da loja" backHref="/loja/financeiro" description="Confira a carteira de hoje e o resultado das vendas no período escolhido.">
-      <div className="inline-actions no-print"><PrintCarnetButton label="Imprimir relatório" /><ActionMenu label="Exportar dados relacionados" title="Arquivos de conferência">
-        <a className="button-secondary" href={`/loja/repasses/exportar?de=${sinceDay}&ate=${today}`}>CSV de antecipações geradas no período</a>
-        <a className="button-secondary" href={`/loja/caixa/exportar?dia=${today}`}>CSV do caixa de hoje</a>
-      </ActionMenu></div>
+      {canExport && <div className="inline-actions no-print"><PrintCarnetButton label="Imprimir relatório" />{(canExportPayouts || canExportCash) && <ActionMenu label="Exportar dados relacionados" title="Arquivos de conferência">
+        {canExportPayouts && <a className="button-secondary" href={`/loja/repasses/exportar?de=${sinceDay}&ate=${today}`}>CSV de antecipações geradas no período</a>}
+        {canExportCash && <a className="button-secondary" href={`/loja/caixa/exportar?dia=${today}`}>CSV do caixa de hoje</a>}
+      </ActionMenu>}</div>}
     </FinanceHeading>
     <nav className="ob-chips no-print" aria-label="Seções do relatório"><Link className="ob-chip" href="#carteira">Carteira hoje</Link><Link className="ob-chip" href="#resultados">Resultado do período</Link><Link className="ob-chip" href="#referencias">Referências</Link></nav>
     <section className="store-report-section" id="carteira">

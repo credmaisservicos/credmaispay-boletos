@@ -40,15 +40,16 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
   let inviteQuery = client.from("store_signup_invites").select("id, label, target_email, segment, parent_store_id, commission_rate_bps, monthly_fee_cents, setup_fee_cents, created_at, expires_at, used_at, revoked_at")
     .is("used_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString());
   if (matrixId) inviteQuery = inviteQuery.eq("parent_store_id", matrixId);
-  const [{ data: pendingRows, error, count: pendingCount }, { data: decidedRows, error: decidedError }, { data: invites, error: inviteError }, { data: stores }, { data: branchRows, error: branchError }, { data: requestedMatrix }] = await Promise.all([
+  const [{ data: pendingRows, error, count: pendingCount }, { data: decidedRows, error: decidedError }, { data: invites, error: inviteError }, { data: stores }, { data: branchRows, error: branchError }, { data: requestedMatrix }, { data: payoutAccount }] = await Promise.all([
     client.from("store_signup_requests").select(SIGNUP_COLUMNS, { count: "exact" }).eq("status", "pending").order("submitted_at", { ascending: true }).order("id", { ascending: true }).range((page - 1) * pageSize, page * pageSize - 1),
     client.from("store_signup_requests").select(SIGNUP_COLUMNS).neq("status", "pending").order("submitted_at", { ascending: false }).order("id", { ascending: false }).limit(20),
     inviteQuery.order("created_at", { ascending: false }).limit(100),
     client.from("stores").select("id, name").eq("active", true).eq("segment", "otica").is("parent_store_id", null).order("name").limit(500),
     client.from("stores").select("id, name, slug, parent_store_id, active").not("parent_store_id", "is", null).order("name").limit(500),
-    matrixId ? client.from("stores").select("id, name, active, parent_store_id, segment, payout_method, payout_destination, payout_pix_key_type").eq("id", matrixId).maybeSingle() : { data: null },
+    matrixId ? client.from("stores").select("id, name, active, parent_store_id, segment").eq("id", matrixId).maybeSingle() : { data: null },
+    matrixId ? client.rpc("store_payout_account", { p_store_id: matrixId }).maybeSingle<{ payout_method: string | null; payout_destination: string | null; payout_pix_key_type: string | null }>() : { data: null },
   ]);
-  const matrix = requestedMatrix && canInviteStoreBranch(requestedMatrix) ? requestedMatrix : null;
+  const matrix = requestedMatrix && canInviteStoreBranch({ ...requestedMatrix, ...payoutAccount }) ? requestedMatrix : null;
   const pending = (pendingRows ?? []) as SignupRequest[];
   const decided = (decidedRows ?? []) as SignupRequest[];
 

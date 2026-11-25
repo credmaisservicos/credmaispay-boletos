@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireStoreCan } from "@/lib/store/context";
+import { requireStoreAny, requireStoreCan } from "@/lib/store/context";
 import { parseRetailSaleItems } from "@/lib/store/retail-sales.mjs";
 
 export type RetailActionState = { error?: string };
@@ -13,7 +13,7 @@ const aftersaleKinds = ["warranty", "exchange", "return", "repair"] as const;
 const aftersaleStatuses = ["reviewing", "awaiting_customer", "in_progress", "resolved", "rejected", "cancelled"] as const;
 
 export async function createRetailSale(_previous: RetailActionState, data: FormData): Promise<RetailActionState> {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreAny(["vendas_concluir", "caixa_lancar"]);
   const requestKey = idSchema.safeParse(field(data, "request_key"));
   const paymentMethod = z.enum(["cash", "pix", "debit_card", "credit_card"]).safeParse(field(data, "payment_method"));
   const items = parseRetailSaleItems(field(data, "items"));
@@ -45,7 +45,7 @@ export async function createRetailSale(_previous: RetailActionState, data: FormD
 }
 
 export async function createRetailAftersaleCase(_previous: RetailActionState, data: FormData): Promise<RetailActionState> {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreCan("pos_venda_editar");
   const saleId = idSchema.safeParse(field(data, "sale_id"));
   const itemId = idSchema.safeParse(field(data, "sale_item_id"));
   const requestKey = idSchema.safeParse(field(data, "request_key"));
@@ -71,7 +71,7 @@ export async function createRetailAftersaleCase(_previous: RetailActionState, da
 }
 
 export async function updateRetailAftersaleCase(_previous: RetailActionState, data: FormData): Promise<RetailActionState> {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreCan("pos_venda_editar");
   const saleId = idSchema.safeParse(field(data, "sale_id"));
   const caseId = idSchema.safeParse(field(data, "case_id"));
   const requestKey = idSchema.safeParse(field(data, "request_key"));

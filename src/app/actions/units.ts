@@ -12,26 +12,40 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /** Picks the unit of this browser. The database confirms the account may use it; the cookie is only the default of a fresh page load. */
 export async function selectUnit(formData: FormData) {
+  redirect((await selectUnitForNavigation(formData)).href);
+}
+
+export async function selectUnitForNavigation(formData: FormData): Promise<{ href: string; unitId?: string }> {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role)) redirect("/entrar");
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role)) return { href: "/entrar" };
   const id = parseUnitId(formData.get("unit_id"));
-  if (!id) redirect("/unidades?erro=acesso");
+  const denied = { href: "/unidades?erro=acesso" };
+  if (!id) return denied;
   const client = await createSupabaseServerClient({ unit: id });
   const { data } = client ? await client.rpc("current_unit") : { data: null };
   const unit = data?.[0];
-  if (unit?.store_id !== id) redirect("/unidades?erro=acesso");
+  if (unit?.store_id !== id) return denied;
   const destination = formData.get("destination");
-  const financeDestination = destination === "financeiro" || destination === "caixa" || destination === "recebimentos" || destination === "revisao";
-  if (financeDestination && unit.role !== "store_admin") redirect("/unidades?erro=acesso");
+  const financeDestination = destination === "financeiro" || destination === "caixa" || destination === "recebimentos" || destination === "revisao" || destination === "mensalidade";
+  if (financeDestination && unit.role !== "store_admin") return denied;
+  const recordId = parseUnitId(formData.get("record_id"));
+  const caseId = parseUnitId(formData.get("case_id"));
   const requestedDay = formData.get("day");
   const day = typeof requestedDay === "string" && cashDay(requestedDay) === requestedDay ? requestedDay : "";
   (await cookies()).set(ACTIVE_UNIT_COOKIE, id, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: false });
   revalidatePath("/loja", "layout");
-  if (destination === "financeiro") redirect(day ? `/loja/financeiro?dia=${day}` : "/loja/financeiro");
-  if (destination === "caixa") redirect(day ? `/loja/caixa?dia=${day}` : "/loja/caixa");
-  if (destination === "recebimentos") redirect(day ? `/loja/repasses?credito=${day}#credito` : "/loja/repasses#resumo");
-  if (destination === "revisao") redirect("/loja/repasses?filtro=revisao#extrato");
-  redirect("/loja");
+  let href = "/loja";
+  if (destination === "financeiro") href = day ? `/loja/financeiro?dia=${day}` : "/loja/financeiro";
+  if (destination === "caixa") href = day ? `/loja/caixa?dia=${day}` : "/loja/caixa";
+  if (destination === "recebimentos") href = day ? `/loja/repasses?credito=${day}#credito` : "/loja/repasses#resumo";
+  if (destination === "revisao") href = "/loja/repasses?filtro=revisao#extrato";
+  if (destination === "mensalidade") href = recordId ? `/loja/mensalidade#mensalidade-${recordId}` : "/loja/mensalidade";
+  if (destination === "solicitacao" && recordId) href = `/loja/solicitacoes/${recordId}`;
+  if (destination === "ficha" && recordId) href = `/loja/fichas?ficha=${recordId}`;
+  if (destination === "balcao" && recordId) href = `/loja/vendas-pagas/${recordId}`;
+  if (destination === "pos-venda" && recordId) href = `/loja/pos-venda?venda=${recordId}#historico`;
+  if (destination === "pos-venda-balcao" && recordId) href = `/loja/vendas-pagas/${recordId}${caseId ? `?caso=${caseId}#caso-${caseId}` : "#pos-venda"}`;
+  return { href, unitId: id };
 }
 
 const DB_MESSAGES: [string, string][] = [

@@ -24,11 +24,12 @@ const ERRORS: Record<string, string> = {
 /** Store view of the monthly fee CredMaisPay charges for using the system. */
 export default async function StoreFeePage({ searchParams }: { searchParams: Promise<{ erro?: string; pix?: string; bloqueado?: string }> }) {
   const { client, storeId, blocked, billingCheckError, membership } = await requireStore(true);
-  if (!storeCan(membership, "financeiro")) {
+  if (!storeCan(membership, "mensalidade_ler")) {
     // A blocked store sends every page here; staff without the finance profile get a message instead of a redirect loop.
     if (!blocked) redirect("/loja?permissao=1");
     return <div className="page-content ob-page"><header className="ob-hello om-rise"><div><p>Financeiro · Mensalidade</p><h1>Loja com acesso limitado</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/suporte">Falar com a CredMaisPay</Link></div></header><section className="ob-card ob-dark"><h2>A taxa de adesão está em atraso</h2><p>Peça ao responsável da loja para conferir e pagar a taxa de adesão. O painel volta a funcionar assim que o pagamento for confirmado.</p></section></div>;
   }
+  const canPay = storeCan(membership, "mensalidade_pagar");
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data: fees, error }, { data: settings, error: settingsError }, { data: store }, { data: storeFees, error: storeFeesError }] = await Promise.all([
@@ -87,7 +88,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
             <Link className="row-subtle-link" href={"/loja/suporte?novo=1&mensalidade=" + fee.id + "#novo"}>Pedir ajuda</Link>
           </div>
         </div>
-        <div className="fee-pay">
+        {canPay && <div className="fee-pay">
           {pixActive ? <div className="pix-box mn-pix">
             {qrs.get(fee.id) && <figure className="mn-qr-wrap"><div className="mn-qr" role="img" aria-label="QR code do Pix da mensalidade" dangerouslySetInnerHTML={{ __html: qrs.get(fee.id)! }} /><figcaption>Aponte a câmera do app do banco</figcaption></figure>}
             <div className="mn-code">
@@ -102,7 +103,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
             <PendingSubmit className="button-primary" pendingLabel="Gerando Pix…"><QrCode size={14} aria-hidden /> {fee.charge_id ? "Gerar novo Pix" : "Pagar com Pix"}</PendingSubmit>
           </form>}
           {fee.boleto_url && <p className="mt-2 text-xs"><a className="table-link action-control" href={fee.boleto_url} target="_blank" rel="noreferrer"><ReceiptText size={12} className="mr-1 inline" />Abrir boleto</a>{fee.digitable_line ? <span className="ml-2 text-muted">{fee.digitable_line}</span> : null}</p>}
-        </div>
+        </div>}
       </section>;
     })}
 

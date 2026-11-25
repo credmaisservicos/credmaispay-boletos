@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { storeCan } from "../src/lib/store/permissions.ts";
 
 const ui = new Proxy({}, { get: (_target, key) => key === "__esModule" ? true : String(key) });
 const jsx = (type, props) => ({ type, props });
@@ -25,6 +26,7 @@ function page({ incomplete = false } = {}) {
   const calls = [];
   const client = {
     from(table) {
+      assert.equal(table, "store_payouts");
       const eq = {};
       return {
         select() { return this; },
@@ -35,16 +37,22 @@ function page({ incomplete = false } = {}) {
           const data = payouts[eq.status ?? "open"];
           return { data, count: data.length + Number(incomplete && eq.status === "awaiting_approval"), error: null };
         },
-        async maybeSingle() { return { data: { payout_method: "pix" }, error: null }; },
       };
     },
-    async rpc() { return { data: [], error: null }; },
+    rpc(name, args) {
+      if (name === "store_payout_account") {
+        assert.equal(args.p_store_id, "unit-qa");
+        return { async maybeSingle() { return { data: { payout_method: "pix" }, error: null }; } };
+      }
+      return Promise.resolve({ data: [], error: null });
+    },
   };
   const imports = {
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" }, "next/link": { default: "Link" }, "lucide-react": ui,
     "@/lib/ui/search-params.mjs": { queryText: () => "" },
     "@/lib/store/list-filters": { storeListPage: () => 1, storeFilterDay: (value) => value ?? "" },
-    "@/lib/store/context": { requireStoreCan: async (permission) => { assert.equal(permission, "financeiro"); return { client, storeId: "unit-qa" }; } },
+    "@/lib/store/context": { requireStoreCan: async (permission) => { assert.equal(permission, "repasses_ler"); return { client, storeId: "unit-qa", membership: { role: "store_admin" } }; } },
+    "@/lib/store/permissions": { storeCan },
     "@/lib/store/advance-progress.mjs": {},
     "@/lib/ui/labels": { formatCents: String, formatDay: String, formatDateTime: String, STORE_PAYOUT_STATUS: {} },
     "@/lib/queries/payouts": {

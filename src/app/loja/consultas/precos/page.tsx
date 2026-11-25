@@ -15,7 +15,7 @@ const searchable = (value: string) => value.normalize("NFD").replace(/\p{Diacrit
 /** Cached provider catalog, filtered locally on the server without spending the store balance. */
 export default async function StoreBureauPricesPage({ searchParams }: { searchParams: Promise<{ q?: string; documento?: string; grupo?: string; ordem?: string }> }) {
   const { client, membership } = await requireStore();
-  if (!storeCan(membership, "vender") && !storeCan(membership, "financeiro")) redirect("/loja?permissao=1");
+  if (!storeCan(membership, "consultas_ler")) redirect("/loja?permissao=1");
   const [catalog, params] = await Promise.all([loadBureauCatalog(client), searchParams]);
   const term = queryText(params.q), document = ["cpf", "cnpj"].includes(params.documento ?? "") ? params.documento! : "";
   const group = BUREAU_GROUPS.find(value => value === params.grupo) ?? "";
@@ -23,11 +23,11 @@ export default async function StoreBureauPricesPage({ searchParams }: { searchPa
   const items = catalog.items.filter(item => (!document || item.documents.includes(document)) && (!group || bureauGroup(item.code) === group) && (!term || searchable(`${item.name} ${item.code} ${BUREAU_DESCRIPTIONS[item.code] ?? ""}`).includes(searchable(term))))
     .sort((a, b) => (order === "preco" ? a.store_cents - b.store_cents : 0) || a.name.localeCompare(b.name, "pt-BR"));
   const filtered = Boolean(term || document || group || order !== "preco");
-  const canConsult = storeCan(membership, "vender") && storeCan(membership, "consultas");
+  const canConsult = storeCan(membership, "consultas_fazer");
 
   return <div className="page-content store-list-page store-bureau store-bureau-prices ob-page lv-page">
     <header className="ob-hello"><div><StoreCrumb parent={canConsult ? "Consultas de crédito" : "Histórico e extrato"} href={canConsult ? "/loja/consultas" : "/loja/consultas/historico"}>Preços</StoreCrumb><h1>Tabela de preços</h1><p>Os preços são por item e incluem a taxa da CredMaisPay. O total aparece no formulário de consulta antes da confirmação.</p></div>
-      <div className="ob-acts">{canConsult && !catalog.loadError && catalog.storeEnabled && (catalog.configured || catalog.preview) && <Link className="ob-btn is-dark" href="/loja/consultas#consultar">Escolher itens para consulta</Link>}{canConsult && <Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link>}{storeCan(membership, "financeiro") && storeCan(membership, "consultas") && <Link className="ob-btn" href="/loja/consultas/recarga">Recarregar saldo</Link>}</div>
+      <div className="ob-acts">{canConsult && !catalog.loadError && catalog.storeEnabled && (catalog.configured || catalog.preview) && <Link className="ob-btn is-dark" href="/loja/consultas#consultar">Escolher itens para consulta</Link>}{canConsult && <Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link>}{storeCan(membership, "consultas_recarregar") && <Link className="ob-btn" href="/loja/consultas/recarga">Recarregar saldo</Link>}</div>
     </header>
     {catalog.loadError && <ErrorNote retry>Não foi possível consultar os itens ou as configurações de preço. Nenhum preço foi presumido.</ErrorNote>}
     {!catalog.loadError && !catalog.configured && !catalog.preview && <div className="info-banner">Novas consultas estão indisponíveis. A tabela mostra somente os preços cadastrados; confirme a disponibilidade com a CredMaisPay.</div>}

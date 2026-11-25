@@ -57,7 +57,7 @@ test("the synthetic sales that have advances use the advance payout model", () =
 
 test("the sale payout read is scoped to the authorized unit and the operator opens an exact reconciliation history by transfer", () => {
   const store = source("src/app/loja/solicitacoes/[id]/page.tsx");
-  assert.match(store, /storeCan\(membership, "financeiro"\)\s*\?\s*client\.from\("store_payouts"\)\.select\("id,[^"]+"\)\.eq\("store_id", storeId\)\.eq\("sale_id", sale\.id\)/);
+  assert.match(store, /storeCan\(membership, "repasses_ler"\)\s*\?\s*client\.from\("store_payouts"\)\.select\("id,[^"]+"\)\.eq\("store_id", storeId\)\.eq\("sale_id", sale\.id\)/);
   assert.doesNotMatch(store.match(/\.from\("store_payouts"\)\.select\("[^"]+"\)/)?.[0] ?? "", /provider_transfer_id/);
   const operator = source("src/app/operador/solicitacoes/[id]/page.tsx");
   assert.match(operator, /historico: "1", tipo: "payout_event", ref: advance\.provider_transfer_id/);

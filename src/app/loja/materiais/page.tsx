@@ -14,7 +14,7 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 type Params = { grupo?: string; q?: string; formato?: string; pagina?: string };
 export default async function StoreMaterialsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { client, storeId, membership } = await requireStore();
-  const canPrintLabels = storeCan(membership, "produtos");
+  const canPrintLabels = storeCan(membership, "etiquetas_gerar");
   const params = await searchParams, q = storeQueryText(params.q), kind = Object.hasOwn(MATERIAL_KINDS, params.formato ?? "") ? params.formato! : "";
   const [{ data, error, count }, { data: store, error: storeError }] = await Promise.all([
     client.from("marketing_materials").select("id, title, description, kind, object_path, mime_type, caption, starts_on, ends_on, created_at", { count: "exact" }).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(300),

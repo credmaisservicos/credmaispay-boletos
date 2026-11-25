@@ -15,7 +15,7 @@ const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim(
 async function access() {
   const context = await getAccessContext();
   const membership = context?.membership;
-  if (!membership?.active || !((storeCan(membership, "vender") && storeCan(membership, "clientes")) || (membership.role === "operator" && operatorCan(membership.operator_role, "credit")))) redirect("/acesso-negado");
+  if (!membership?.active || !(storeCan(membership, "clientes_editar") || (membership.role === "operator" && operatorCan(membership.operator_role, "credit")))) redirect("/acesso-negado");
   return { ...context!, membership };
 }
 const schema = z.object({

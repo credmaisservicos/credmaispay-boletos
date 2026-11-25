@@ -10,7 +10,7 @@ const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 /** CSV of the store's own payouts with the same filters as the page (session + RLS scoped). */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "financeiro")) {
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "repasses_ler") || !storeCan(context.membership, "financeiro_exportar")) {
     return new Response("Acesso negado.", { status: 403 });
   }
   const storeId = context.membership.store_id;

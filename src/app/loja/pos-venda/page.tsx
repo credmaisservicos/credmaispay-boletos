@@ -17,7 +17,7 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 
 type Event = { id: string; sale_id: string; kind: string; scheduled_on: string | null; notes: string; created_at: string };
 export default async function StoreAftersalesPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
-  const { client, storeId, user } = await requireStoreCan("vender");
+  const { client, storeId, user } = await requireStoreCan("pos_venda_ler");
   const params=commercialParams(await searchParams),range=commercialRange(params.pagina),historyRange=commercialRange(params.h_pagina);
   type Sale = { id: string; application_id: string; sale_amount_cents: number | string; status: string; created_at: string; protocol: string; description: string | null; customer_id: string; customer_name: string };
   const { data, error: pageError } = await client.rpc("store_aftersales_page", {

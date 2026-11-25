@@ -1,11 +1,16 @@
 import { requireStoreCan } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { csvDateTime, csvMoney, csvResponse } from "@/lib/csv";
 import { RETAIL_METHOD_LABELS, shiftDay } from "@/lib/store/daily-cash";
 import { normalizeRetailSalesFilters } from "@/lib/store/retail-sales.mjs";
 
 /** Export the active store's paid retail sales using the same filters as its history page. */
 export async function GET(request: Request) {
-  const { client, storeId } = await requireStoreCan("vender");
+  const { client, storeId, membership } = await requireStoreCan("propostas_ler");
+  const override = "staff_permissions" in membership ? membership.staff_permissions?.financeiro_exportar : undefined;
+  if (!(override ?? storeCan(membership, "propostas_exportar"))) {
+    return new Response("Acesso negado.", { status: 403 });
+  }
 
   const filters = normalizeRetailSalesFilters(Object.fromEntries(new URL(request.url).searchParams));
   if (filters.invalidRange) return new Response("Confira as datas do filtro.", { status: 400 });

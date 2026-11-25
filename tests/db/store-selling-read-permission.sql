@@ -79,4 +79,71 @@ do $$declare n integer; begin
   if n<>1 then raise exception 'store admin lost customer edit permission'; end if;
 end$$;
 reset role;
+with sale as (
+  insert into public.sales(store_id, application_id, sale_amount_cents, entry_cents, installment_count, installment_cents, total_installments_cents, created_by)
+  values (current_setting('qa.srp.store')::uuid, current_setting('qa.srp.application')::uuid, 12000, 0, 1, 12000, 12000, current_setting('qa.srp.admin')::uuid)
+  returning id
+)
+select set_config('qa.srp.sale', id::text, true) from sale;
+update public.user_memberships set staff_permissions = '{"propostas_ler":true,"propostas_unidade":false,"propostas_criar":true,"documentos_ler":false,"propostas_complementar":false,"caixa_lancar":true,"repasses_ler":false}'
+where user_id = current_setting('qa.srp.cashier')::uuid;
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.srp.cashier'),'role','authenticated','aal','aal2')::text,true);
+set local role authenticated;
+do $$declare denied boolean := false; begin
+  if public.store_insights(30) is not null or public.store_benchmarks() is not null then
+    raise exception 'own-scope staff received unit-wide insights';
+  end if;
+  if public.sale_cancellation_preview(current_setting('qa.srp.sale')::uuid) is not null then
+    raise exception 'own-scope staff received a colleague cancellation preview';
+  end if;
+  if not private.store_can('caixa_lancar') or private.store_can('repasses_ler') then raise exception 'cash and advance permissions were combined'; end if;
+  if exists (select 1 from public.applications where id = current_setting('qa.srp.application')::uuid) then raise exception 'person-level scope exposed another seller proposal'; end if;
+  if (select sale_count from public.sales_since_summary(now() - interval '1 hour', current_setting('qa.srp.store')::uuid)) <> 0 then
+    raise exception 'person-level scope leaked another seller sale via aggregate';
+  end if;
+  if exists (select 1 from public.store_money_summary(current_setting('qa.srp.store')::uuid)
+    where paid_out_cents is not null or to_pay_cents is not null) then raise exception 'finance report exposed payout totals without payout permission'; end if;
+  begin
+    perform public.save_declared_expenses(current_setting('qa.srp.application')::uuid, '[{"category":"moradia","monthly_cents":100}]'::jsonb);
+  exception when no_data_found then denied := true; end;
+  if not denied then raise exception 'create-only account overwrote a colleague proposal by UUID'; end if;
+end$$;
+reset role;
+update public.user_memberships set staff_permissions = staff_permissions - 'propostas_criar'
+where user_id = current_setting('qa.srp.cashier')::uuid;
+update public.applications set created_by = current_setting('qa.srp.cashier')::uuid where id = current_setting('qa.srp.application')::uuid;
+set local role authenticated;
+do $$declare n integer; begin
+  if not exists (select 1 from public.applications where id = current_setting('qa.srp.application')::uuid) then raise exception 'explicit proposal read was ignored'; end if;
+  if exists (select 1 from public.application_documents where id = current_setting('qa.srp.document')::uuid) then raise exception 'proposal access also granted documents'; end if;
+  update public.applications set proposed_sale_amount_cents = 13000 where id = current_setting('qa.srp.application')::uuid;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'proposal read gave edit permission'; end if;
+end$$;
+reset role;
+update public.stores set payout_method = 'pix', payout_destination = 'qa-secret-1234', payout_pix_key_type = 'RANDOM'
+where id = current_setting('qa.srp.store')::uuid;
+insert into public.pre_applications(store_id, full_name, cpf, phone, consent_at)
+values (current_setting('qa.srp.store')::uuid, 'QA form', '52998224725', '11988887777', now());
+select set_config('qa.srp.form', (select id::text from public.pre_applications where store_id = current_setting('qa.srp.store')::uuid), true);
+set local role authenticated;
+do $$begin
+  if exists (select 1 from public.pre_applications where id = current_setting('qa.srp.form')::uuid) then raise exception 'own-scope cashier read an unassigned online form'; end if;
+  if exists (select 1 from public.store_payout_account(current_setting('qa.srp.store')::uuid)) then raise exception 'cashier read payout account without permission'; end if;
+  if has_column_privilege('public.stores','payout_destination','select') then raise exception 'raw payout destination remains accessible'; end if;
+end$$;
+reset role;
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.srp.admin'),'role','authenticated','aal','aal2')::text,true);
+set local role authenticated;
+do $$begin
+  if (select payout_destination from public.store_payout_account(current_setting('qa.srp.store')::uuid)) is distinct from '••••1234' then raise exception 'store administrator payout data was not masked'; end if;
+  perform public.assign_store_pre_application(current_setting('qa.srp.form')::uuid, current_setting('qa.srp.cashier')::uuid);
+end$$;
+reset role;
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.srp.cashier'),'role','authenticated','aal','aal2')::text,true);
+set local role authenticated;
+do $$begin
+  if not exists (select 1 from public.pre_applications where id = current_setting('qa.srp.form')::uuid) then raise exception 'assignment did not bring the online form into scope'; end if;
+end$$;
+reset role;
 rollback;

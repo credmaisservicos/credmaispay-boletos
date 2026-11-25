@@ -16,7 +16,7 @@ type Params = { q?: string; filtro?: string; ordem?: string; pagina?: string };
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
 
 export default async function StoreRepurchasePage({ searchParams }: { searchParams: Promise<Params> }) {
-  const { client, storeName } = await requireStoreCan("vender");
+  const { client, storeName } = await requireStoreCan("clientes_ler");
   const params = await searchParams;
   const q = storeQueryText(params.q), status = ["quitados", "pagando"].includes(params.filtro ?? "") ? params.filtro! : "";
   const order = ["nome", "recentes"].includes(params.ordem ?? "") ? params.ordem! : "pagos";

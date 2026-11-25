@@ -6,7 +6,7 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 import { Simulator, type SimProduct } from "./simulator";
 
 export default async function StoreSimulatorPage({ searchParams }: { searchParams: Promise<{ valor?: string; entrada?: string; frequencia?: string; cliente?: string; parcelas?: string; produto?: string }> }) {
-  const { client, storeId, storeName } = await requireStoreCan("vender");
+  const { client, storeId, storeName } = await requireStoreCan("propostas_criar");
   const params = await searchParams;
   const [{ data: settings, error: settingsError }, { data: storeFees, error: feesError }, { data: products, error: productsError }, { data: maxInstallments, error: limitError }] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),

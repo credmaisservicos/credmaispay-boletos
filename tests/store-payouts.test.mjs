@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { storeCan } from "../src/lib/store/permissions.ts";
 const require = createRequire(import.meta.url);
 function load(path, overrides = {}) {
   const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -97,10 +98,28 @@ function nodes(tree, predicate) {
 test("store page preserves filters after page ten and does not display false empty results on RPC failure", async () => {
   let fail = false;
   const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
+  const client = {
+    from(table) {
+      assert.equal(table, "store_payouts");
+      return {
+        select() { return this; }, eq() { return this; }, neq() { return this; },
+        gte() { return this; }, lt() { return this; }, in() { return this; },
+        limit: async () => ({ data: [], count: 0, error: null }),
+      };
+    },
+    rpc(name, args) {
+      if (name === "store_payout_account") {
+        assert.equal(args.p_store_id, "native-store");
+        return { maybeSingle: async () => ({ data: { payout_method: "pix" }, error: null }) };
+      }
+      return Promise.resolve({ data: [], error: null });
+    },
+  };
   const page = load("../src/app/loja/repasses/page.tsx", new Proxy({
     "@/lib/ui/search-params.mjs": { queryText }, "@/lib/store/list-filters": listFilters, "next/link": { __esModule: true, default: "Link" }, "./repasses.css": {}, "@/lib/store/advance-progress.mjs": { INSTALLMENTS_NOTE: "", advanceProgress: () => ({ next: "", why: "" }) },
     "@/lib/ui/labels": { formatCents: String, formatDateTime: String, formatDay: String, STORE_PAYOUT_STATUS: {} },
-    "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "native-store", client: { from: () => ({ select() { return this; }, eq() { return this; }, neq() { return this; }, gte() { return this; }, lt() { return this; }, in() { return this; }, limit: async () => ({ data: [], count: 0, error: null }), maybeSingle: async () => ({ data: { payout_method: "pix" }, error: null }) }), rpc: async () => ({ data: [], error: null }) } }) },
+    "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "native-store", client, membership: { role: "store_admin" } }) },
+    "@/lib/store/permissions": { storeCan },
     "@/lib/queries/payouts": { ...payouts, loadStorePayoutPage: async (_client, _filters, page) => ({ ...payload({ page, count: 675, amount_cents: 12000 }), error: fail ? { code: "XX000" } : null }) },
   }, { get(target, name) { return name === "lucide-react" || name.startsWith("@/components/") ? components : target[name]; } })).default;
   const tree = await page({ searchParams: Promise.resolve({ q: "Maria", filtro: "concluidos", origem: "entrada", pagina: "12" }) });

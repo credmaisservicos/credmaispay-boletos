@@ -65,3 +65,5 @@ dialog.unit-return { width: 100%; max-width: none; height: 100%; max-height: non
 .unit-skeleton-line { display: block; height: 18px; border-radius: 6px; }
 .unit-card .unit-metrics.is-compact { margin-top: 10px; }
 .unit-link-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.network-records li > div { min-width: 0; overflow-wrap: anywhere; }
+.network-records li > form { flex-shrink: 0; }

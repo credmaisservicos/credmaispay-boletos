@@ -15,6 +15,7 @@ import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { PAYOUT_FILTERS, loadStorePayoutPage, readPayoutFilters, type PayoutFilterParams, type PayoutRow } from "@/lib/queries/payouts";
 import { requireStoreCan } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, payoutSourceLabel } from "@/lib/ui/labels";
 
 const DAY_MS = 86_400_000;
@@ -46,7 +47,8 @@ function trackPlanningRow(byDay: Map<string, PlanningBucket>, day: string, row: 
 }
 
 export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { q?: string; pagina?: string; mes?: string; visao?: string; credito?: string; creditoPagina?: string; voltarDia?: string }> }) {
-  const { client, storeId, storeName } = await requireStoreCan("financeiro");
+  const { client, storeId, storeName, membership } = await requireStoreCan("repasses_ler");
+  const canExport = storeCan(membership, "financeiro_exportar");
   const params = await searchParams;
   const filters = readPayoutFilters(params);
   const rawQuery = queryText(params.q);
@@ -65,7 +67,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const creditFrom = creditDay ? new Date(`${creditDay}T00:00:00-03:00`).toISOString() : "";
   const creditTo = creditFrom ? new Date(Date.parse(creditFrom) + DAY_MS).toISOString() : "";
   const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, { data: landedRows, count: landedCount, error: landedError }, { data: openRows, count: openCount, error: openError }, { data: awaitingRows, count: awaitingCount, error: awaitingError }, creditResult] = await Promise.all([
-    client.from("stores").select("payout_method, payout_destination").eq("id", storeId).maybeSingle(),
+    client.rpc("store_payout_account", { p_store_id: storeId }).maybeSingle<{ payout_method: string | null; payout_destination: string | null }>(),
     client.rpc("payout_summary", { p_store_id: storeId }),
     loadStorePayoutPage(client, filters, storeListPage(params.pagina), rawQuery),
     // shortcut: a month of completed payouts and the open ones come as rows (capped at 1000); move to an RPC if a store passes that.
@@ -199,7 +201,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       <div className="ob-head">
         <div><h2>Extrato por data de geração</h2><p>{customerError ? "Total do filtro indisponível" : <>{filterCount} registro(s) no filtro · <strong>{formatCents(filterCents)}</strong> em todas as situações selecionadas</>}</p></div>
         <ActionMenu label="Exportar extrato" title="Exportar antecipações">
-          {!error && <a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={16} aria-hidden /> CSV com os filtros aplicados</a>}
+          {canExport && !error && <a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={16} aria-hidden /> CSV com os filtros aplicados</a>}
           <a className="button-secondary" href="/loja/repasses/ofx"><Download size={16} aria-hidden /> OFX de antecipações concluídas</a>
         </ActionMenu>
       </div>
@@ -380,7 +382,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     </section>
 
     <section className="ob-card" id="conta-recebimento" aria-labelledby="conta-recebimento-titulo">
-      <div className="ob-head"><div><h2 id="conta-recebimento-titulo">Conta de recebimento</h2><p>{storeError ? "Não foi possível confirmar a conta cadastrada." : store?.payout_method === "pix" ? "Chave Pix cadastrada" : store?.payout_method === "transfer" ? "Conta CredMaisPay cadastrada" : "Cadastro pendente"}{!storeError && store?.payout_destination ? ` · ${maskDestination(store.payout_destination)}` : ""}</p></div><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar sobre a conta</Link></div>
+      <div className="ob-head"><div><h2 id="conta-recebimento-titulo">Conta de recebimento</h2><p>{storeError ? "Não foi possível confirmar a conta cadastrada." : store?.payout_method === "pix" ? "Chave Pix cadastrada" : store?.payout_method === "transfer" ? "Conta CredMaisPay cadastrada" : "Cadastro pendente"}{!storeError && store?.payout_destination ? ` · ${store.payout_destination}` : ""}</p></div><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar sobre a conta</Link></div>
     </section>
   </div>;
 }
@@ -404,8 +406,4 @@ function PayoutNext({ status, hasPayoutAccount }: { status: string; hasPayoutAcc
   if (status === "completed" || status === "cancelled") return null;
   const progress = advanceProgress({ payout: { status }, hasPayoutAccount });
   return <p className="rp-next"><strong>Próximo passo:</strong> {progress.next} <small>{progress.why}</small></p>;
-}
-
-function maskDestination(value: string) {
-  return value.length <= 6 ? value : `${value.slice(0, 3)}…${value.slice(-3)}`;
 }

@@ -4,6 +4,8 @@ export const ACTIVE_UNIT_HEADER = "x-active-store";
 export const ACTIVE_UNIT_COOKIE = "cm_unit";
 /** Per-tab memory (sessionStorage): the unit this tab was last used on. */
 export const TAB_UNIT_KEY = "cm_unit_tab";
+export const STORE_DOWNLOAD_PARAM = "unidade";
+export const STORE_DOWNLOAD_HEADER = "x-store-download";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -15,7 +17,7 @@ export function parseUnitId(value) {
 
 /** The tab names its unit in the header of every request; the cookie is only the default of a fresh page load. */
 export function requestedUnit({ header, cookie }) {
-  return parseUnitId(header) ?? parseUnitId(cookie);
+  return header != null ? parseUnitId(header) ?? "invalid" : parseUnitId(cookie);
 }
 
 /**
@@ -27,7 +29,7 @@ export function unitState({ requested, row }) {
   const usable = Boolean(row?.store_id);
   const multi = Number(row?.units ?? 1) > 1;
   const selected = Boolean(requested) && usable;
-  return { selected, multi, needsChoice: multi && !selected };
+  return { selected, multi, needsChoice: Boolean(requested && !usable) || (multi && !selected) };
 }
 
 /** Header sent by the browser for a request of a page rendered for `unit` (same-origin only). */
@@ -35,4 +37,25 @@ export function withUnitHeader(headers, unit) {
   const next = new Headers(headers ?? undefined);
   if (unit && !next.has(ACTIVE_UNIT_HEADER)) next.set(ACTIVE_UNIT_HEADER, unit);
   return next;
+}
+
+/** @param {string} pathname */
+export function isStoreDownload(pathname) {
+  return /^\/loja\/(?:[a-z-]+\/exportar|exportar-modulos|repasses\/ofx|certificado)\/?$/.test(pathname)
+    || /^\/api\/(?:documentos\/[^/]+|consultas\/[^/]+\/pdf)\/?$/.test(pathname);
+}
+
+/** @param {Pick<URL, "pathname" | "searchParams">} url @param {HeadersInit} headers */
+export function storeDownloadHeaders(url, headers) {
+  if (!isStoreDownload(url.pathname)) return null;
+  const values = url.searchParams.getAll(STORE_DOWNLOAD_PARAM);
+  const unit = values.length > 0 ? (values.length === 1 ? parseUnitId(values[0]) : null) ?? "invalid" : null;
+  const next = withUnitHeader(headers, unit);
+  next.set(STORE_DOWNLOAD_HEADER, "1");
+  return next;
+}
+
+/** @param {boolean} explicit @param {number} units */
+export function requireDownloadUnit(explicit, units) {
+  return !explicit && units !== 1;
 }

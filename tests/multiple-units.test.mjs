@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { ACTIVE_UNIT_HEADER, parseUnitId, requestedUnit, unitState, withUnitHeader } from "../src/lib/store/active-unit.mjs";
+import * as unitScope from "../src/lib/store/active-unit.mjs";
 import { switcherUnits, unitPlace, unitStatus } from "../src/lib/store/units.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -12,7 +13,7 @@ test("só um uuid vira unidade pedida; o cabeçalho da aba vence o cookie", () =
   assert.equal(parseUnitId(A.toUpperCase()), A);
   for (const bad of [null, undefined, "", "abc", `${A}x`, "1; drop table stores", `${A}\n`]) assert.equal(parseUnitId(bad), bad === `${A}\n` ? A : null);
   assert.equal(requestedUnit({ header: B, cookie: A }), B);
-  assert.equal(requestedUnit({ header: "lixo", cookie: A }), A);
+  assert.equal(requestedUnit({ header: "lixo", cookie: A }), "invalid");
   assert.equal(requestedUnit({ header: null, cookie: null }), null);
 });
 
@@ -37,13 +38,29 @@ test("várias unidades sem escolha vão para a tela de escolha; conta de uma uni
   // The unit named by the cookie or tab is no longer usable: the database returns no unit and the user must choose.
   assert.deepEqual(unitState({ requested: B, row: { store_id: null, units: 2 } }), { selected: false, multi: true, needsChoice: true });
   assert.deepEqual(unitState({ requested: null, row: { store_id: A, units: 1 } }), { selected: false, multi: false, needsChoice: false });
-  assert.deepEqual(unitState({ requested: B, row: { store_id: null, units: 1 } }), { selected: false, multi: false, needsChoice: false });
+  assert.deepEqual(unitState({ requested: B, row: { store_id: null, units: 1 } }), { selected: false, multi: false, needsChoice: true });
 });
 
 test("o cabeçalho da unidade não sobrescreve um já definido", () => {
   assert.equal(withUnitHeader({ accept: "x" }, A).get(ACTIVE_UNIT_HEADER), A);
   assert.equal(withUnitHeader({ [ACTIVE_UNIT_HEADER]: B }, A).get(ACTIVE_UNIT_HEADER), B);
   assert.equal(withUnitHeader(undefined, null).has(ACTIVE_UNIT_HEADER), false);
+});
+
+test("downloads resolvem a unidade explícita sem depender do cookie compartilhado", () => {
+  const csv = new URL(`https://example.test/loja/repasses/ofx?unidade=${A}`);
+  assert.equal(unitScope.storeDownloadHeaders(csv, {}).get(ACTIVE_UNIT_HEADER), A);
+  assert.equal(unitScope.storeDownloadHeaders(csv, { [ACTIVE_UNIT_HEADER]: B }).get(ACTIVE_UNIT_HEADER), B);
+  csv.searchParams.append("unidade", B);
+  assert.equal(unitScope.storeDownloadHeaders(csv, {}).get(ACTIVE_UNIT_HEADER), "invalid");
+  const pdf = new URL(`https://example.test/api/consultas/${A}/pdf`);
+  const unscoped = unitScope.storeDownloadHeaders(pdf, {});
+  assert.equal(unscoped.get(unitScope.STORE_DOWNLOAD_HEADER), "1");
+  assert.equal(unitScope.requireDownloadUnit(false, 2), true);
+  assert.equal(unitScope.requireDownloadUnit(false, Number.NaN), true);
+  assert.equal(unitScope.requireDownloadUnit(false, 1), false);
+  assert.equal(unitScope.requireDownloadUnit(true, 2), false);
+  assert.equal(unitScope.storeDownloadHeaders(new URL(`https://example.test/operador/repasses/exportar?unidade=${A}`), {}), null);
 });
 
 test("situação da unidade: cobrança é só da própria unidade", () => {
@@ -134,11 +151,11 @@ test("o servidor manda a unidade em toda requisição e confere com o banco", ()
   // Several units: the client keeps the header and the unit is dropped (no second call that falls back to the first unit).
   assert.match(access, /Number\(rows\[0\]\.units\) <= 1/);
   assert.match(access, /effective = \{ \.\.\.effective, store_id: null \}/);
-  assert.match(read("src/lib/store/context.ts"), /needsChoice\) redirect\("\/unidades"\)/);
+  assert.match(read("src/lib/store/context.ts"), /needsChoice \|\| !context\.membership\.store_id\) redirect\("\/unidades"\)/);
   assert.match(read("src/app/inicio/page.tsx"), /needsChoice \? "\/unidades" : "\/loja"/);
   const action = read("src/app/actions/units.ts");
   assert.match(action, /rpc\("current_unit"\)/);
-  assert.match(action, /store_id !== id\) redirect\("\/unidades\?erro=acesso"\)/);
+  assert.match(action, /store_id !== id\) return denied/);
   assert.match(read("src/app/actions/auth.ts"), /ACTIVE_UNIT_COOKIE/);
 });
 

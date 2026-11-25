@@ -7,7 +7,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
 export async function manageApplicationRecord(data:FormData) {
   const context=await getAccessContext(); const membership=context?.membership;
-  if(!membership?.active || !(storeCan(membership,"vender") || (membership.role==="operator" && operatorCan(membership.operator_role,"credit")))) redirect("/acesso-negado");
+  if(!membership?.active || !(storeCan(membership,"propostas_complementar") || (membership.role==="operator" && operatorCan(membership.operator_role,"credit")))) redirect("/acesso-negado");
   const operator=membership.role==="operator";
   const id=String(data.get("id")??""), operation=String(data.get("operation")??"");
   const base=operator?"/operador/solicitacoes":"/loja/solicitacoes";
@@ -20,7 +20,7 @@ export async function manageApplicationRecord(data:FormData) {
 /** Store bulk "Descartar rascunhos selecionados": same RPC and rules as the single discard (drafts never sent), one by one. */
 export async function discardApplicationDrafts(data:FormData) {
   const context=await getAccessContext(); const membership=context?.membership;
-  if(!membership?.active || !["store_admin","store_staff"].includes(membership.role) || !storeCan(membership,"vender")) redirect("/acesso-negado");
+  if(!membership?.active || !["store_admin","store_staff"].includes(membership.role) || !storeCan(membership,"propostas_complementar")) redirect("/acesso-negado");
   const ids=[...new Set(data.getAll("ids").map(String).filter((id)=>z.uuid().safeParse(id).success))].slice(0,50);
   if(!ids.length) redirect("/loja/solicitacoes?lote=vazio");
   let done=0;

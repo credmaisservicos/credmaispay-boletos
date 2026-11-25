@@ -61,8 +61,8 @@ function codeHash(applicationId: string, code: string) {
 async function storeApplication(applicationId: string) {
   const context = await getAccessContext();
   if (!context?.membership?.active || !["store_admin", "store_staff", "operator"].includes(context.membership.role)) redirect("/acesso-negado");
-  // Selling steps need the "vender" staff profile (the page hides them; this is the real check).
-  if (context.membership?.role !== "operator" && !storeCan(context.membership!, "vender")) redirect("/acesso-negado");
+  // Selling steps need the "propostas_complementar" staff profile (the page hides them; this is the real check).
+  if (context.membership?.role !== "operator" && !storeCan(context.membership!, "propostas_complementar")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(applicationId);
   if (!id.success) redirect("/inicio");
   // Access proven with the user session (RLS): only the store of the application or an operator reads it.

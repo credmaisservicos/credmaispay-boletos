@@ -9,7 +9,7 @@ const monthLabel = (month: string) => new Intl.DateTimeFormat("pt-BR", { month: 
 /** CSV of the receivables calendar (store session; the database computes the store's own values). */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "financeiro")) {
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "financeiro_ler") || !storeCan(context.membership, "financeiro_exportar")) {
     return new Response("Acesso negado.", { status: 403 });
   }
   const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: context.membership.store_id });

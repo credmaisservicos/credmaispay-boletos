@@ -47,7 +47,7 @@ const productSchema = z.object({
 /** Creates or updates a product or service with its niche attributes, variants, photos and initial stock. */
 export async function saveCatalogProduct(_previous: ProductFormState, formData: FormData): Promise<ProductFormState> {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !context.membership.store_id || context.membership.role !== "store_admin") {
+  if (!context?.membership?.active || !context.membership.store_id || !storeCan(context.membership, "produtos_editar")) {
     return { error: "Somente o responsável da loja cadastra produtos." };
   }
   const storeId = context.membership.store_id;
@@ -128,7 +128,7 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
 /** Stock entry, adjustment, loss or return (store admin or staff who sells). */
 export async function adjustStock(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !context.membership.store_id || !storeCan(context.membership, "vender") || !storeCan(context.membership, "produtos")) redirect("/acesso-negado");
+  if (!context?.membership?.active || !context.membership.store_id || !storeCan(context.membership, "estoque_movimentar")) redirect("/acesso-negado");
   // "item" is "<product id>" or "<product id>:<variant id>" (one select lists products and their variants).
   const [productRaw = "", variantRaw = ""] = field(formData, "item").split(":");
   const productId = z.uuid().safeParse(productRaw);
@@ -155,7 +155,7 @@ export async function adjustStock(formData: FormData) {
 /** Quick price change from the catalog card (store admin only, own store; RLS and the entry < price check also apply). */
 export async function updateProductPrice(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !context.membership.store_id || context.membership.role !== "store_admin") redirect("/loja/produtos?permissao=1");
+  if (!context?.membership?.active || !context.membership.store_id || !storeCan(context.membership, "produtos_editar")) redirect("/loja/produtos?permissao=1");
   const back = /^\/loja\/produtos(\?[\w%=&.,+*-]*)?$/.test(field(formData, "back")) ? field(formData, "back") : "/loja/produtos";
   const join = back.includes("?") ? "&" : "?";
   const id = z.uuid().safeParse(field(formData, "id"));

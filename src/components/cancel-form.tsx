@@ -44,7 +44,7 @@ export function CancelForm({ action, hidden, summary, warning, button, confirm =
 
 export type SaleCancellationPreview = {
   status: string; open_installments: number; open_cents: number; paid_installments: number; scheduled_reminders: number;
-  pending_payouts: number; pending_payouts_cents: number; entry_status: string; entry_cents: number;
+  pending_payouts?: number; pending_payouts_cents?: number; entry_status: string; entry_cents: number;
 };
 
 const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
@@ -60,7 +60,7 @@ export function SaleCancellationEffect({ preview }: { preview: SaleCancellationP
     <ul>
       <li>{preview.open_installments} parcela(s) em aberto canceladas ({brl(Number(preview.open_cents))}) e {preview.scheduled_reminders} lembrete(s) cancelado(s)</li>
       <li>{preview.paid_installments} parcela(s) paga(s) mantida(s), sem estorno</li>
-      <li>{preview.pending_payouts > 0 ? `Antecipação ainda não enviada à loja (${brl(Number(preview.pending_payouts_cents))}): cancelada junto com a venda` : "Nenhuma antecipação pendente de envio"}</li>
+      {typeof preview.pending_payouts === "number" && <li>{preview.pending_payouts > 0 ? `Antecipação ainda não enviada à loja (${brl(Number(preview.pending_payouts_cents))}): cancelada junto com a venda` : "Nenhuma antecipação pendente de envio"}</li>}
       <li>{Number(preview.entry_cents) > 0 ? `Entrada de ${brl(Number(preview.entry_cents))}: ${ENTRY[preview.entry_status] ?? preview.entry_status}` : "Sem entrada"}</li>
     </ul>
   </div>;

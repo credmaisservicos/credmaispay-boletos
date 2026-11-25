@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getPreviewAccessContext, isPreviewMode } from "@/lib/preview/client";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { requestedUnitFromRequest } from "@/lib/store/active-unit";
-import { unitState } from "@/lib/store/active-unit.mjs";
+import { requestUnitSelection } from "@/lib/store/active-unit";
+import { requireDownloadUnit, unitState } from "@/lib/store/active-unit.mjs";
 
 export type Membership = {
   role: "operator" | "store_admin" | "store_staff" | "field_agent";
@@ -14,7 +14,7 @@ export type Membership = {
   /** Store staff only: gerente, vendedor or caixa (null = gerente). See lib/store/permissions. */
   staff_profile?: "gerente" | "vendedor" | "caixa" | null;
   /** Store staff only: per-member adjustments over the profile ({} = profile default). */
-  staff_permissions?: Partial<Record<"vender" | "financeiro" | "vendas_sensiveis" | "consultas" | "clientes" | "produtos", boolean>> | null;
+  staff_permissions?: import("@/lib/store/permissions").StaffPermissions | null;
 };
 
 /** Which unit (store) the request works on; see requireStore for the choice screen. Preview and single-unit accounts: always selected. */
@@ -50,21 +50,24 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
   if (effective?.active && (effective.role === "store_admin" || effective.role === "store_staff")) {
     // The database decides the unit of this request (the same rule its policies use) and the server mirrors it:
     // role, profile and permissions are the ones the user has in THAT unit.
-    const requested = await requestedUnitFromRequest();
+    const { requested, explicit, download } = await requestUnitSelection();
     let { data: rows } = await client.rpc("current_unit");
-    if (requested && rows?.[0] && !rows[0].store_id && Number(rows[0].units) <= 1) {
-      // Single-unit account with a stale cookie: its only unit is the answer.
+    if (!explicit && requested && rows?.[0] && !rows[0].store_id && Number(rows[0].units) <= 1) {
+      // Recover a stale cookie on a fresh load. An explicit tab request always stays on that unit.
       client = (await createSupabaseServerClient({ unit: null }))!;
       ({ data: rows } = await client.rpc("current_unit"));
     }
+    if (download && requireDownloadUnit(explicit, Number(rows?.[0]?.units))) {
+      // A shared cookie cannot authorize a multi-unit file request by itself.
+      client = (await createSupabaseServerClient({ unit: "invalid" }))!;
+      rows = [];
+    }
     const row = rows?.[0];
     unit = unitState({ requested, row });
-    if (requested && !row?.store_id) {
-      // Several units and the one named by the tab or cookie is not usable (access removed, unit inactive): never
-      // another unit. The client keeps the header, so the database denies everything; pages go to the choice screen
-      // and actions find no unit.
+    if (!row?.store_id) {
+      // A denied or unavailable unit cannot fall back to the underlying membership for actions.
       effective = { ...effective, store_id: null };
-    } else if (row?.store_id) {
+    } else {
       effective = {
         ...effective,
         store_id: row.store_id,

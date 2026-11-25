@@ -5,7 +5,7 @@ import { RetailAftersaleOpenForm, RetailAftersaleUpdateForm } from "@/components
 import { RetailReceiptPrintButton } from "@/components/store/retail-sale-form";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { StoreToast } from "@/components/store/store-toast";
-import { requireStoreCan } from "@/lib/store/context";
+import { requireStoreAny } from "@/lib/store/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { retailReceiptMatchesTotal } from "@/lib/store/retail-sales.mjs";
 import "../retail-sales.css";
@@ -19,7 +19,7 @@ type Case = { id: string; sale_item_id: string; kind: string; status: string; su
 type Event = { id: string; case_id: string; event_type: string; status: string; notes: string; created_at: string };
 
 export default async function RetailSaleDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ registrada?: string; caso?: string; atualizado?: string; atendimento?: string }> }) {
-  const { client, storeId, storeName } = await requireStoreCan("vender");
+  const { client, storeId, storeName } = await requireStoreAny(["propostas_ler", "caixa_lancar"]);
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) notFound();
   const { data: saleData, error: saleError } = await client.from("store_retail_sales")

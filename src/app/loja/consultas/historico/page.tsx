@@ -21,7 +21,7 @@ const brasiliaDay = (days: number) => new Intl.DateTimeFormat("en-CA", { timeZon
 /** Independent, server-paged consultation history and balance ledger, scoped to the signed-in store. */
 export default async function StoreBureauHistoryPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { client, storeId, membership } = await requireStore();
-  if (!storeCan(membership, "vender") && !storeCan(membership, "financeiro")) redirect("/loja?permissao=1");
+  if (!storeCan(membership, "consultas_ler")) redirect("/loja?permissao=1");
   const params = await searchParams, filters = readBureauHistoryFilters(params), pageSize = 50;
   // Old links carried the searched CPF/CNPJ in the URL: move them to the opaque reference.
   if (params.cpf) redirect(bureauHistoryHref(filters));
@@ -56,8 +56,8 @@ export default async function StoreBureauHistoryPage({ searchParams }: { searchP
   const historyQuery = bureauHistoryHref(current).split("?")[1] ?? "";
   const hasConsultationFilters = Boolean(filters.status || filters.document || filters.from || filters.to || filters.search);
   const hasLedgerFilters = Boolean(filters.kind || filters.from || filters.to);
-  const canConsult = storeCan(membership, "vender") && storeCan(membership, "consultas");
-  const canTopUp = storeCan(membership, "financeiro") && storeCan(membership, "consultas");
+  const canConsult = storeCan(membership, "consultas_fazer");
+  const canTopUp = storeCan(membership, "consultas_recarregar");
   const today = brasiliaDay(0);
   const summary = (at: number, count: number) => count ? `${(at - 1) * pageSize + 1}–${Math.min(at * pageSize, count)} de ${count} registros` : null;
 

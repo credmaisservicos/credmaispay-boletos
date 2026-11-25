@@ -3,11 +3,11 @@ import { SupportAssistant } from "@/components/support-assistant";
 import { supportAiConfigured } from "@/lib/ai/credit-review";
 import { SupportInbox } from "@/components/support-inbox";
 import { isPreviewMode } from "@/lib/preview/client";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 
 export default async function StoreSupportPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  const [{ client, user, storeId, storeName, membership }, query, preview] = await Promise.all([requireStore(true), searchParams, isPreviewMode()]);
+  const [{ client, user, storeId, storeName, membership }, query, preview] = await Promise.all([requireStoreCan("suporte_ler", true), searchParams, isPreviewMode()]);
   const finance = storeCan(membership, "financeiro");
   return <div className="page-content ob-page support-center">
     <SupportInbox client={client} area="store" userId={user.id} storeId={storeId} storeName={storeName}

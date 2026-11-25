@@ -13,7 +13,7 @@ test("application decisions, conversations and attachments require selling capab
   }
   assert.match(migration, /create or replace function public\.post_application_message[\s\S]*?store_can\('vender'\)/i);
   assert.match(migration, /create or replace function public\.post_application_attachment[\s\S]*?store_can\('vender'\)/i);
-  assert.match(route, /role === ["']store_staff["']\s*&&\s*!storeCan\(membership,\s*["']vender["']\)/);
+  assert.match(route, /role === ["']store_staff["']\s*&&\s*!storeCan\(membership,\s*["']documentos_ler["']\)/);
 });
 
 test("customer update RLS keeps customer editing behind the selling capability", () => {

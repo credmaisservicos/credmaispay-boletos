@@ -95,6 +95,9 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id) {
     return { ok: false, message: "Entre com uma conta ativa da loja para continuar." };
   }
+  if (!storeCan(context.membership, "propostas_ler") || !storeCan(context.membership, "clientes_ler")) {
+    return { ok: false, message: "Para preencher uma solicitação, peça acesso à leitura de fichas e de clientes." };
+  }
 
   const parsed = draftSchema.safeParse(Object.fromEntries([
     "request_key", "full_name", "cpf", "birth_date", "phone", "email", "postal_code",
@@ -142,6 +145,10 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   }
   if (previous && !["draft", "needs_information"].includes(previous.status)) {
     return { ok: false, message: "Esta solicitação já foi analisada. Atualize a página para iniciar outra." };
+  }
+  if (!storeCan(context.membership, previous?.status === "needs_information" ? "propostas_complementar" : "propostas_criar")
+    && !(previous?.status === "draft" && storeCan(context.membership, "propostas_complementar"))) {
+    return { ok: false, message: "Seu perfil não pode salvar esta solicitação." };
   }
   const previousCompany = previous?.buyer_company ?? null;
   const companyChanged = previousCompany?.cnpj !== company.value?.cnpj
@@ -263,6 +270,10 @@ export async function submitDraftApplication(applicationId: string, documents: u
   if (application?.status === "submitted") return { ok: true };
   if (!application || !["draft", "needs_information"].includes(application.status)) {
     return { ok: false, message: "A solicitação não está disponível para envio." };
+  }
+  if (!storeCan(context.membership, "propostas_complementar")
+    && !(application.status === "draft" && storeCan(context.membership, "propostas_criar"))) {
+    return { ok: false, message: "Seu perfil não pode enviar esta solicitação." };
   }
   if (documentsResult.data.some((document) => document.document_type === "identity" && document.file_size_bytes > MAX_IDENTITY_BYTES)) {
     return { ok: false, message: "O documento de identidade deve ter no máximo 15 MiB para a validação facial. Reduza o arquivo e tente novamente." };
@@ -412,7 +423,7 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
 
 export async function completeSale(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeCan(context.membership, "vender") || !storeCan(context.membership, "vendas_sensiveis")) redirect("/acesso-negado");
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeCan(context.membership, "vendas_concluir")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(value(formData, "application_id"));
   const firstDue = z.iso.date().safeParse(value(formData, "first_due_on"));
   if (!id.success) redirect("/loja/solicitacoes");

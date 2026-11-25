@@ -9,6 +9,7 @@ import { storeCan } from "../src/lib/store/permissions.ts";
 import { storeQueryText, storeListPage, storeFilterDay, storeContactPhone } from "../src/lib/store/list-filters.ts";
 import * as documentRef from "../src/lib/security/document-ref.mjs";
 import * as fieldReceipt from "../src/lib/security/field-receipt.mjs";
+import * as activeUnit from "../src/lib/store/active-unit.mjs";
 import { trainingScore } from "../src/lib/store/training.ts";
 import { publicStoreLink } from "../src/lib/store/public-link.ts";
 import * as cnpj from "../src/lib/validation/cnpj.ts";
@@ -29,6 +30,7 @@ function load(path, overrides = {}) {
     if (name === "@/lib/ui/money") return { parseMoneyCents };
     if (name === "@/lib/security/document-ref.mjs") return documentRef;
     if (name === "@/lib/security/field-receipt.mjs") return fieldReceipt;
+    if (name === "@/lib/store/active-unit.mjs") return activeUnit;
     if (name === "@/lib/store/wanted-product") return load("../src/lib/store/wanted-product.ts");
     if (name === "@/lib/store/application-list-return") return load("../src/lib/store/application-list-return.ts");
     if (name === "next/navigation") return { redirect(path) { throw Object.assign(new Error(`REDIRECT ${path}`), { path }); }, notFound() { throw new Error("NOT_FOUND"); } };
@@ -62,9 +64,9 @@ async function simulatorPage(overrides = {}) {
   return { tree: await page({ searchParams: Promise.resolve({}) }), gates };
 }
 
-test("simulator page requires the selling capability", async () => {
+test("simulator page requires permission to create proposals", async () => {
   const { gates } = await simulatorPage();
-  assert.deepEqual(gates, ["vender"]);
+  assert.deepEqual(gates, ["propostas_criar"]);
 });
 for (const [label, overrides] of [
   ["unread settings", { settings: { data: null, error: { message: "offline" } } }],
@@ -477,7 +479,7 @@ test("switching the loaded application changes form identity and cannot retain t
 async function receivedForms(source = "equipe_rua", origin) {
   const sourceFilters = [];
   const row = { id: "form-1", status: "new", full_name: "Cliente Teste", cpf: "52998224725", phone: "", product: null, amount_cents: null, created_at: "2026-11-08T12:00:00Z", upload_session_id: null, source, preferred_visit: null };
-  const client = { from(table) {
+  const client = { rpc: async () => ({ data: [], error: null }), from(table) {
     const response = { data: table === "pre_applications" ? [row] : [], error: null, count: table === "pre_applications" ? 1 : 0 };
     const query = new Proxy({}, { get: (_, name) => name === "then" ? (resolve, reject) => Promise.resolve(response).then(resolve, reject) : (...args) => { if (table === "pre_applications" && name === "eq" && args[0] === "source") sourceFilters.push(args[1]); return query; } });
     return query;
@@ -490,7 +492,10 @@ async function receivedForms(source = "equipe_rua", origin) {
     "@/lib/queries/applications": { searchTerm: () => null },
     "@/lib/ui/masks": load("../src/lib/ui/masks.ts"),
     "@/app/actions/store-edits": {}, "@/app/actions/store-tools": {},
-    "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-a", storeName: "Loja QA", membership: { role: "store_admin" } }) },
+    "@/lib/store/context": { requireStoreCan: async capability => {
+      assert.equal(capability, "propostas_ler");
+      return { client, storeId: "store-a", storeName: "Loja QA", membership: { role: "store_admin" } };
+    } },
     "@/lib/ui/labels": { formatCents: String, formatCpf: String, formatDateTime: String },
   }).default;
   return { tree: await Page({ searchParams: Promise.resolve({ origem: origin }) }), sourceFilters };

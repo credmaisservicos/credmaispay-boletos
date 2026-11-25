@@ -15,19 +15,19 @@ export async function findOrInviteUser(admin: SupabaseClient, email: string, pan
     if (match) {
       // Invited earlier but never accepted (expired, lost or in spam): send the invite again instead of silently doing nothing.
       if (!match.email_confirmed_at) {
-        const sent = await sendInvite(admin, email, panel);
+        const sent = await sendUserInvite(admin, email, panel);
         if (!sent.ok) return sent;
       }
       return { ok: true, userId: match.id, existing: true };
     }
     if (data.users.length < 1000) break;
   }
-  const sent = await sendInvite(admin, email, panel);
+  const sent = await sendUserInvite(admin, email, panel);
   if (!sent.ok) return sent;
   return { ok: true, userId: sent.userId, existing: false };
 }
 
-async function sendInvite(admin: SupabaseClient, email: string, panel: "store" | "operator") {
+export async function sendUserInvite(admin: SupabaseClient, email: string, panel: "store" | "operator") {
   // The invite link opens on the panel of the invited person (each host has its own session).
   const host = panel === "operator" ? process.env.ADMIN_HOST : process.env.STORE_HOST;
   const appUrl = (host ? `https://${host}` : process.env.APP_URL)?.replace(/\/+$/, "") || "https://crediario.sejacredmais.com";

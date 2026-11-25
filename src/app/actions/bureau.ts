@@ -33,7 +33,7 @@ async function operatorContext(permission: "credit" | "admin") {
 /** Store runs a paid consultation: the database validates, checks consent and debits before the provider is called. */
 export async function runStoreConsultation(formData: FormData) {
   const context = await storeContext();
-  if (!storeCan(context.membership, "vender") || !storeCan(context.membership, "consultas")) redirect("/loja?permissao=1");
+  if (!storeCan(context.membership, "consultas_fazer")) redirect("/loja?permissao=1");
   if (!bureauConfigured()) redirect("/loja/consultas?erro=indisponivel");
   const requestNonce = z.uuid().safeParse(field(formData, "request_nonce"));
   if (!requestNonce.success) redirect("/loja/consultas?erro=request_nonce_obrigatorio");
@@ -51,7 +51,7 @@ export async function runStoreConsultation(formData: FormData) {
 /** Store admin or finance: Pix to add balance (minimum R$ 50). The webhook credits it once. */
 export async function createStoreCreditTopup(formData: FormData) {
   const context = await storeContext();
-  if (!storeCan(context.membership, "financeiro") || !storeCan(context.membership, "consultas")) redirect("/loja?permissao=1");
+  if (!storeCan(context.membership, "consultas_recarregar")) redirect("/loja?permissao=1");
   const amount = parseMoneyCents(field(formData, "amount"));
   if (!Number.isInteger(amount) || amount < 5000 || amount > 1_000_000) redirect("/loja/consultas/recarga?erro=valor");
   const result = await issueStoreCreditTopupCharge(context.client, amount);

@@ -60,9 +60,16 @@ end$$;
 set local role authenticated;
 select public.set_store_payout_destination(current_setting('qa.branch.parent')::uuid,'pix','nova-chave@example.invalid','EMAIL');
 do $$declare rejected boolean:=false; begin
-  if not exists(select 1 from public.stores b join public.stores p on p.id=b.parent_store_id
-    where b.id=current_setting('qa.branch.store')::uuid and b.payout_destination='nova-chave@example.invalid'
-      and b.payout_destination=p.payout_destination) then raise exception 'parent Pix change did not propagate to the branch'; end if;
+  if not exists(select 1 from public.stores b
+    cross join lateral public.store_payout_account(b.id) branch_account
+    cross join lateral public.store_payout_account(b.parent_store_id) parent_account
+    where b.id=current_setting('qa.branch.store')::uuid and b.parent_store_id=current_setting('qa.branch.parent')::uuid
+      and branch_account.payout_destination='nova-chave@example.invalid'
+      and branch_account.payout_destination=parent_account.payout_destination
+      and branch_account.payout_method=parent_account.payout_method
+      and branch_account.payout_pix_key_type=parent_account.payout_pix_key_type) then
+    raise exception 'parent Pix change did not propagate to the branch';
+  end if;
   begin perform public.set_store_payout_destination(current_setting('qa.branch.store')::uuid,'pix','chave-indevida@example.invalid','EMAIL');
   exception when invalid_parameter_value then rejected:=sqlerrm='branch payout is inherited from its parent store'; end;
   if not rejected then raise exception 'branch accepted an independent payout destination'; end if;

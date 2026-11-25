@@ -81,19 +81,22 @@ function applicationPage(response = {}, { onLoad, onMembers, memberError = null 
     contract_status: Number(row.id.split("-").at(-1)) % 2 === 0 ? "pending" : "accepted",
   }));
   const page = loadPage("../src/app/loja/solicitacoes/page.tsx", {
-    "@/lib/store/context": { requireStore: async () => ({ client: {
-      rpc: async (name, args) => {
-        if (name === "store_member_emails") {
-          await onMembers?.();
-          return { data: memberError ? null : [{ user_id: "other-user", email: "outro@example.test" }], error: memberError };
-        }
-        assert.equal(name, "application_request_list");
-        requests.push(args);
-        await onLoad?.();
-        return { data: { items, page: 1, count: 123, status_counts: { sale_completed: 120, approved: 1, expired: 1, submitted: 1 }, waiting_count: 1, ...response }, error: null };
-      },
-      from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, async limit() { return { data: [], error: null }; } }),
-    }, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_admin" } }) },
+    "@/lib/store/context": { requireStoreCan: async (permission) => {
+      assert.equal(permission, "propostas_ler");
+      return { client: {
+        rpc: async (name, args) => {
+          if (name === "store_member_emails") {
+            await onMembers?.();
+            return { data: memberError ? null : [{ user_id: "other-user", email: "outro@example.test" }], error: memberError };
+          }
+          assert.equal(name, "application_request_list");
+          requests.push(args);
+          await onLoad?.();
+          return { data: { items, page: 1, count: 123, status_counts: { sale_completed: 120, approved: 1, expired: 1, submitted: 1 }, waiting_count: 1, ...response }, error: null };
+        },
+        from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, async limit() { return { data: [], error: null }; } }),
+      }, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_admin" } };
+    } },
     "@/lib/store/application-list": storeList,
     "@/lib/queries/applications": requestList,
   });

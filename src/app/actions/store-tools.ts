@@ -45,7 +45,7 @@ export type CpfLookupState = { result?: CpfLookup; error?: string; cpf?: string 
 export async function lookupCpf(_previous: CpfLookupState, formData: FormData): Promise<CpfLookupState> {
   const context = await storeContext();
   const cpf = field(formData, "cpf").replace(/\D/g, "");
-  if (!storeCan(context.membership!, "vender")) return { cpf, error: "Seu perfil não pode consultar clientes para uma nova proposta." };
+  if (!storeCan(context.membership!, "clientes_ler") || !storeCan(context.membership!, "propostas_criar")) return { cpf, error: "Seu perfil não pode consultar clientes para uma nova proposta." };
   if (cpf.length !== 11) return { cpf, error: "Digite os 11 números do CPF." };
   const { data, error } = await context.client.rpc("store_cpf_lookup", { p_cpf: cpf });
   if (error || !data) return { cpf, error: "Não foi possível consultar agora. Tente de novo." };
@@ -61,13 +61,14 @@ export async function lookupCpf(_previous: CpfLookupState, formData: FormData): 
 /** History filters go by POST, so a searched CPF/CNPJ never lands in the URL (the page gets an opaque reference). */
 export async function filterBureauHistory(formData: FormData) {
   const { membership } = await storeContext();
-  if (!storeCan(membership!, "vender") && !storeCan(membership!, "financeiro")) redirect("/loja?permissao=1");
+  if (!storeCan(membership!, "consultas_ler")) redirect("/loja?permissao=1");
   redirect(bureauHistoryHref(readBureauHistoryFilters(Object.fromEntries(["filtro", "documento", "tipo", "de", "ate", "cpf"].map((key) => [key, field(formData, key)])))));
 }
 
 // ---- 3. Saved products -------------------------------------------------------------------------
 export async function toggleProduct(formData: FormData) {
-  const context = await storeContext(true);
+  const context = await storeContext();
+  if (!storeCan(context.membership!, "produtos_editar")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "id"));
   if (!id.success) redirect("/loja/produtos?erro=1");
   const { error } = await context.client.from("store_products").update({ active: field(formData, "active") === "true", updated_at: new Date().toISOString() }).eq("id", id.data);
@@ -93,6 +94,8 @@ export async function setPreApplicationStatus(formData: FormData) {
   const { fichasListHref, fichasListQuery, fichasReturnParam } = await import("@/lib/store/application-list-return");
   const filters = fichasListQuery(formData.get("voltarFichas"), sealQuery);
   if (!id.success || !["opened", "converted", "discarded"].includes(status)) redirect(fichasListHref(filters, "erro"));
+  if (!storeCan(context.membership!, "propostas_complementar")
+    && !(status !== "discarded" && storeCan(context.membership!, "propostas_criar"))) redirect("/acesso-negado");
   const { error } = await context.client.rpc("set_pre_application_status", { p_id: id.data, p_status: status });
   if (error) redirect(fichasListHref(filters, "erro"));
   revalidatePath("/loja/fichas");
@@ -103,10 +106,24 @@ export async function setPreApplicationStatus(formData: FormData) {
   redirect(fichasListHref(filters));
 }
 
+export async function assignStorePreApplication(formData: FormData) {
+  const context = await storeContext();
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const assignee = z.uuid().safeParse(field(formData, "user_id"));
+  const { fichasListHref, fichasListQuery } = await import("@/lib/store/application-list-return");
+  const back = fichasListQuery(formData.get("voltarFichas"), sealQuery);
+  if (!storeCan(context.membership!, "propostas_atribuir")) redirect("/acesso-negado");
+  if (!id.success || !assignee.success) redirect(fichasListHref(back, "erro"));
+  const { error } = await context.client.rpc("assign_store_pre_application", { p_id: id.data, p_user_id: assignee.data });
+  if (error) redirect(fichasListHref(back, "erro"));
+  revalidatePath("/loja/fichas");
+  redirect(fichasListHref(back));
+}
+
 // ---- 11. Cancellation / return request --------------------------------------------------------
 export async function requestSaleCancellation(formData: FormData) {
   const context = await storeContext();
-  if (!storeCan(context.membership!, "vendas_sensiveis")) redirect("/acesso-negado");
+  if (!storeCan(context.membership!, "vendas_cancelar")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const path = back(formData, "/loja/solicitacoes");
   const kind = field(formData, "kind");
@@ -183,7 +200,7 @@ const COUNTER_ERRORS: Record<string, string> = {
 
 export async function counterAcceptContract(_previous: CounterAcceptState, formData: FormData): Promise<CounterAcceptState> {
   const context = await storeContext();
-  if (!storeCan(context.membership!, "vender")) return { message: "Seu perfil não pode registrar o aceite do contrato." };
+  if (!storeCan(context.membership!, "propostas_aceite")) return { message: "Seu perfil não pode registrar o aceite do contrato." };
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (!saleId.success || formData.get("agree") !== "yes") return { message: "O cliente precisa marcar que leu e concorda." };
   const { data: contract, error: contractError } = await context.client.from("sale_contracts")

@@ -1,5 +1,6 @@
 import { saveOnboarding } from "@/app/actions/wave3";
 import { grantBranchAccess, revokeBranchAccess } from "@/app/actions/wave6";
+import { setStoreNetworkAdmin } from "@/app/actions/operator-store-network";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MessageCircle, Phone, UserPlus } from "lucide-react";
@@ -32,7 +33,7 @@ type BranchRow = { id: string; name: string; active: boolean; slug: string; addr
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string }>;
+  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string; rede?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -40,8 +41,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
   const today = todayInBrazil();
-  const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }, { data: openFee, error: openFeeError }] = await Promise.all([
-    client.from("stores").select("id, name, slug, active, created_at, segment, payout_method, payout_destination, payout_pix_key_type, commission_rate_bps, monthly_fee_cents, monthly_fee_since, setup_fee_cents, parent_store_id").eq("id", id).maybeSingle(),
+  const [{ data: storeRow }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }, { data: openFee, error: openFeeError }, { data: payoutAccount, error: payoutAccountError }] = await Promise.all([
+    client.from("stores").select("id, name, slug, active, created_at, segment, payout_method, commission_rate_bps, monthly_fee_cents, monthly_fee_since, setup_fee_cents, parent_store_id").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(60),
     searchParams,
@@ -50,13 +51,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     client.rpc("store_billing_block", { p_store_id: id }),
     // The oldest open fee is the one to collect; read apart so it is never cut by the 24-fee window above.
     client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).eq("status", "open").order("due_on", { ascending: true }).limit(1).maybeSingle(),
+    client.rpc("store_payout_account", { p_store_id: id }).maybeSingle<{ payout_destination: string | null; payout_pix_key_type: string | null }>(),
   ]);
-  if (!store) notFound();
-  const [{ data: parentStore }, { data: registrationRow }, { data: branches, error: branchesError }] = await Promise.all([
+  if (!storeRow) notFound();
+  const store = { ...storeRow, payout_destination: payoutAccount?.payout_destination ?? null, payout_pix_key_type: payoutAccount?.payout_pix_key_type ?? null };
+  const [{ data: parentStore }, { data: registrationRow }, { data: branches, error: branchesError }, networkAdmin] = await Promise.all([
     store.parent_store_id ? client.from("stores").select("id, name").eq("id", store.parent_store_id).maybeSingle() : { data: null },
     client.from("stores").select(STORE_REGISTRATION_COLUMNS).eq("id", id).maybeSingle(),
     store.parent_store_id ? { data: [], error: null } : selectAllPages<BranchRow>((from, to) =>
       client.from("stores").select("id, name, active, slug, address_line, address_number, city, state").eq("parent_store_id", id).order("name").order("id").range(from, to)),
+    canAdmin && !store.parent_store_id ? client.rpc("operator_store_network_admin", { p_store_id: id }) : { data: null, error: null },
   ]);
   const registration = registrationRow as unknown as StoreRegistrationRow | null;
   const missing = registration ? registrationMissing(registration) : [];
@@ -94,6 +98,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     : { data: [], error: null };
   const emailById = new Map(((emails ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
   const userLookupFailed = Boolean(emailError);
+  const networkCandidates = (memberships ?? []).filter((item) => item.role === "store_admin" && item.active && emailById.has(item.user_id));
+  const canSetNetworkAdmin = store.active && !branchesError && (branches ?? []).some((branch) => branch.active) && networkCandidates.length > 0;
 
   const messages: Record<string, string> = {
     configuracao: "Convites não estão disponíveis no momento. Fale com o suporte técnico.",
@@ -327,6 +333,29 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             </form>
             <p className="status-explainer">Equipe: {new Set((terms ?? []).map((row) => row.user_id)).size} aceitaram o termo · {new Set((training ?? []).map((row) => row.user_id)).size} fizeram treinamento ({(training ?? []).length} módulo(s)).{(nps ?? []).length ? ` Satisfação (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}.` : ""}</p>
           </section>
+          {canAdmin && !store.parent_store_id && (networkAdmin.data || (branches ?? []).length > 0) && (
+            <section className="detail-card" id="gestao-da-rede">
+              <h2>Administração da matriz e filiais</h2>
+              <p>Conceda à conta responsável da matriz a visão consolidada e a gestão de equipe das filiais vinculadas.</p>
+              {query.rede && <p role="status" className={query.rede === "erro" ? "form-error" : "info-banner"}>
+                {query.rede === "ativada" ? "Administração da rede ativada." : query.rede === "desativada" ? "Administração da rede desativada." : "Não foi possível alterar a administração da rede."}
+              </p>}
+              {networkAdmin.error ? <p className="form-error" role="alert">Não foi possível consultar a conta responsável pela rede.</p> : <>
+                {networkAdmin.data && <p>Conta autorizada <strong>{emailById.get(String(networkAdmin.data)) ?? "Conta da matriz"}</strong></p>}
+                {canSetNetworkAdmin && <form action={setStoreNetworkAdmin} className="target-form">
+                  <input type="hidden" name="store_id" value={id} />
+                  <label htmlFor="network-admin">Conta da matriz</label>
+                  <select id="network-admin" name="user_id" defaultValue={String(networkAdmin.data ?? "")} required>
+                    <option value="">Escolha uma conta</option>
+                    {networkCandidates.map((member) => <option key={member.user_id} value={member.user_id}>{emailById.get(member.user_id)}</option>)}
+                  </select>
+                  <button className="button-secondary" type="submit">Salvar administração da rede</button>
+                </form>}
+                {networkAdmin.data && <ConfirmAction action={setStoreNetworkAdmin} hidden={{ store_id: id, remove: "yes" }} label="Desativar gestão da rede"
+                  warning="A conta da matriz perde a administração herdada das filiais." confirmLabel="Confirmo a desativação" />}
+              </>}
+            </section>
+          )}
           <section className="detail-card" id="filiais">
             <h2>Acesso de usuários de outras lojas</h2><p>Dono ou gerente de mais de uma loja: libere esta loja para o usuário dele. Ele troca de loja em “Minha conta”.</p>
             {query.filial && <p className={query.filial === "ok" || query.filial === "removida" ? "info-banner" : "form-error"} role="status">{BRANCH_MESSAGES[query.filial] ?? "Não foi possível salvar."}</p>}
@@ -364,7 +393,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             {query.repasse && <div className="info-banner" role="status">Conta de recebimento salva.</div>}
             {query.erro === "repasse" && <ErrorNote>{messages.repasse}</ErrorNote>}
             <p>A CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, em até 24 h após o aceite do contrato e a entrada paga.</p>
-            {store.parent_store_id ? <p className="status-explainer">Esta filial recebe pela chave Pix da matriz. {parentStore && <Link className="table-link" href={operatorStoreHref(parentStore.id, { aba: "config", voltar }, "#conta")}>Ver conta de recebimento de {parentStore.name}</Link>}</p> : !canAdmin ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. A alteração é feita pelo administrador.</p> : <form action={setStorePayoutDestination} className="decision-form">
+            {store.parent_store_id ? <p className="status-explainer">Esta filial recebe pela chave Pix da matriz. {parentStore && <Link className="table-link" href={operatorStoreHref(parentStore.id, { aba: "config", voltar }, "#conta")}>Ver conta de recebimento de {parentStore.name}</Link>}</p> : payoutAccountError ? <ErrorNote>Não foi possível consultar a conta de recebimento. Atualize antes de alterá-la.</ErrorNote> : !canAdmin ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. A alteração é feita pelo administrador.</p> : <form action={setStorePayoutDestination} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
               {voltar !== undefined && <input type="hidden" name="voltar" value={voltar} />}
               <div className="form-field"><label htmlFor="payout-method">Forma de envio da antecipação</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Conta Asaas vinculada (WalletId)</option><option value="pix">Pix para a chave da loja</option></select></div>

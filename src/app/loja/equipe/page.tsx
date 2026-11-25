@@ -54,9 +54,15 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     client.rpc("unit_team_candidates", { p_store_id: storeId }),
     client.rpc("unit_staff_scope", { p_store_id: storeId }),
   ]);
-  const { data: directAdmin, error: directAdminError } = await client.from("user_memberships").select("user_id")
-    .eq("user_id", user.id).eq("store_id", storeId).eq("role", "store_admin").eq("active", true).maybeSingle();
-  const canManageTeam = !directAdminError && Boolean(directAdmin);
+  const [{ data: directAdmin, error: directAdminError }, centralized, network] = await Promise.all([
+    client.from("user_memberships").select("user_id")
+      .eq("user_id", user.id).eq("store_id", storeId).eq("role", "store_admin").eq("active", true).maybeSingle(),
+    client.rpc("store_team_is_centralized", { p_store_id: storeId }),
+    client.rpc("my_store_network"),
+  ]);
+  const managementUnavailable = Boolean(directAdminError || centralized.error);
+  const canManageTeam = !managementUnavailable && Boolean(directAdmin) && centralized.data !== true;
+  const canManageNetwork = !network.error && Array.isArray(network.data) && network.data.some((unit) => unit.store_id === storeId);
   const candidates = (candidatesError ? [] : candidateRows ?? []) as { user_id: string; email: string; display_name: string | null; units: string }[];
   const otherUnits = new Map<string, number>((scopeError ? [] : scopeRows ?? []).map((row: { user_id: string; other_units: number }) => [row.user_id, row.other_units]));
   const linked: { user_id: string; email: string; role: string; staff_profile: string | null; staff_permissions: StaffPermissions | null; display_name: string | null; active: boolean; linked_at: string; last_sign_in_at: string | null }[] = linkedError ? [] : (linkedRows ?? []);
@@ -86,7 +92,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
       <div className="ob-acts"><Link className="ob-btn" href="/loja/desempenho"><BarChart3 size={15} aria-hidden="true" /> Metas e ranking</Link>{canManageTeam && !error && matrixRows.length > 0 && <Link className="ob-btn" href="#matriz">Quadro de permissões</Link>}{canManageTeam && <><Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></>}</div></header>
     <StoreToast message={params.visibilidade ? "Permissão de visualização atualizada." : params.convite ? "Convite enviado. A pessoa recebe um e-mail para definir a senha; se não aparecer em alguns minutos, peça para olhar o spam." : params.acesso ? ({ concedido: "Acesso concedido nesta unidade. A pessoa entra com o perfil escolhido e continua com as outras unidades.", ja: "Esta pessoa já tem acesso a esta unidade. Nada foi alterado.", removido: "Acesso removido só desta unidade. As outras unidades da pessoa continuam como estavam.", "ja-removido": "Esta pessoa já não tinha acesso a esta unidade." } as Record<string, string>)[params.acesso] ?? null : params.atualizado ? "Acesso atualizado." : params.sessoes ? "Sessões encerradas. A pessoa precisa entrar de novo." : null} />
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
-    {!canManageTeam && <p className="status-explainer" role={directAdminError ? "alert" : "status"}>{directAdminError ? "Não foi possível confirmar a permissão de edição. A equipe está em modo de leitura; tente atualizar." : "Acesso de leitura. Alterações de equipe são feitas pelo administrador principal da unidade ou pela CredMaisPay."}</p>}
+    {!canManageTeam && <p className="status-explainer" role={managementUnavailable ? "alert" : "status"}>{managementUnavailable ? "Não foi possível confirmar a permissão de edição. Tente atualizar." : centralized.data === true ? "A administradora da matriz gerencia a equipe desta unidade." : "Alterações de equipe são feitas pelo administrador principal da unidade ou pela CredMaisPay."} {canManageNetwork && <Link href="/unidades/equipe" className="table-link">Abrir Equipe e acessos da rede</Link>}</p>}
 
     {!error && <ul className="tm-numbers om-stagger" aria-label="Resumo da equipe">
       <li className="ob-card ob-dark"><span className="ob-label">Pessoas com acesso</span><strong className="ob-big"><CountUp value={(members ?? []).length} /></strong><small>{visibilityUnavailable ? "Visibilidade indisponível" : ownOnly ? "Funcionários veem só os próprios cadastros" : "Funcionários veem todos os cadastros"}</small></li>

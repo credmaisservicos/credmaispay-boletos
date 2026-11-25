@@ -30,7 +30,7 @@ export async function createStoreFeeCharge(formData: FormData) {
   if (role === "operator") {
     if (!operatorCan(context.membership!.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
   } else if (!context.membership?.store_id || !["store_admin", "store_staff"].includes(role)
-    || !storeCan(context.membership, "financeiro")) redirect("/acesso-negado");
+    || !storeCan(context.membership, "mensalidade_pagar")) redirect("/acesso-negado");
   const back = role === "operator" ? "/operador/mensalidades" : "/loja/mensalidade";
   const id = z.uuid().safeParse(field(formData, "fee_id"));
   if (!id.success) redirect(`${back}?erro=pix-failed`);

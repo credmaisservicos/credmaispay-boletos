@@ -4,7 +4,7 @@ import { MessageCircle, Phone } from "lucide-react";
 import "./cobrancas.css";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { hideCpf, hidePhone } from "@/lib/ui/masks";
 import { StoreCrumb } from "@/components/store/store-crumb";
@@ -14,7 +14,7 @@ const PAGE = 20;
 
 /** Attention list: customers with an overdue installment. The store only guides them; CredMaisPay does the billing. */
 export default async function StoreLateCustomersPage({ searchParams }: { searchParams: Promise<{ pagina?: string }> }) {
-  const { client, storeId, storeName, membership } = await requireStore();
+  const { client, storeId, storeName, membership } = await requireStoreCan("financeiro_ler");
   const requested = storeListPage((await searchParams).pagina);
   // The caller's row-level security applies to the RPC, so only this store's customers come back.
   const load = (page: number) => client.rpc("store_customer_list", { p_store_id: storeId, p_query: "", p_neighborhood: "", p_min_spent_cents: null, p_filter: "atraso", p_page: page, p_page_size: PAGE });
@@ -27,7 +27,7 @@ export default async function StoreLateCustomersPage({ searchParams }: { searchP
   const unavailable = result.error || !Array.isArray(result.data);
   const rows = unavailable ? [] : result.data as LateRow[];
   const total = Number(rows[0]?.total_count ?? 0);
-  const canSeeFinance = storeCan(membership, "financeiro");
+  const canSeeFinance = storeCan(membership, "financeiro_ler");
   return <div className="page-content store-list-page ob-page cb-page">
     <header className="ob-hello"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Em atraso</StoreCrumb><h1>Clientes em atraso</h1></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/clientes?filtro=atraso">Buscar em Clientes</Link></div>

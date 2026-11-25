@@ -11,7 +11,7 @@ function harness({denied=false,token='native',error=null}={}) {
   const calls=[],module={exports:{}};
   const imports={
     'next/cache':{revalidatePath(){}},'next/navigation':{redirect(path){throw Error('REDIRECT '+path);}},zod:{z},
-    '@/lib/store/context':{async requireStoreCan(capability){assert.equal(capability,'vender');if(denied)throw Error('denied');return {client:{async rpc(name,args){calls.push({name,args});return {error};}}};}},
+    '@/lib/store/context':{async requireStoreCan(capability){assert.equal(capability,'agenda_editar');if(denied)throw Error('denied');return {client:{async rpc(name,args){calls.push({name,args});return {error};}}};}},
     '@/lib/customer/session':{async customerToken(){return token;},async customerRpc(name,args){calls.push({name,args});return 'ok';}},
     '@/lib/store/agenda.mjs':agenda,'@/lib/customer/timeline.mjs':timeline,
     '@/lib/store-modules':{validModuleDate:value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value).toISOString().slice(0,10)===value},

@@ -18,7 +18,7 @@ import { CopyProtocol } from "@/components/store/copy-protocol";
 import { ListPagination } from "@/components/list-pagination";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { APPLICATION_PAGE_SIZE, loadApplicationRequestList, requestGroupCount } from "@/lib/queries/applications";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
@@ -37,10 +37,10 @@ function waitedFor(iso: string) {
 const COUNTED_GROUPS = ["todas", "acao", "documentos", "aprovadas", "andamento", "rascunhos", "vendidas"];
 
 export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string; lote?: string; ref?: string }> }) {
-  const { client, storeId, user, membership } = await requireStore();
+  const { client, storeId, user, membership } = await requireStoreCan("propostas_ler");
   const params = await searchParams;
-  const canSell = storeCan(membership, "vender");
-  const canComplete = canSell && storeCan(membership, "vendas_sensiveis");
+  const canSell = storeCan(membership, "propostas_criar");
+  const canComplete = storeCan(membership, "vendas_concluir");
   const { term: rawQuery, ref } = searchTerm(params);
   const { group, args } = storeApplicationFilters(params);
   const { p_min: minCents, p_max: maxCents, p_order: order, p_waiting: atStore } = args;
@@ -207,9 +207,9 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         : <div className="empty-state"><p>{rawQuery ? "Nenhuma solicitação corresponde à busca. Confira o número ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."} Ajuste ou limpe os filtros acima.</p></div>)}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3">
         {listAvailable && rows.length > 0 && <StoreResultSummary page={page} count={rows.length} total={count} />}
-        {canSell && listAvailable && <a className="button-secondary ml-auto" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={16} aria-hidden /> Exportar CSV</a>}
+        {storeCan(membership, "propostas_exportar") && listAvailable && <a className="button-secondary ml-auto" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={16} aria-hidden /> Exportar CSV</a>}
       </div>
-      {rows.length > 0 && canSell && <BulkActions query={hrefFor(group.key).split("?")[1] ?? ""} />}
+      {rows.length > 0 && storeCan(membership, "propostas_exportar") && storeCan(membership, "propostas_complementar") && <BulkActions query={hrefFor(group.key).split("?")[1] ?? ""} />}
       {rows.length > 0 && <PreviewRows><div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards lv-preview-table min-w-[760px]">
         <thead><tr>{canSell && <th className="lv-check-cell"><BulkSelectAll /></th>}<th>Cliente / protocolo</th><th>Proposta</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{rows.map((row) => {
@@ -225,7 +225,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
               {row.status === "sale_completed" && Number(row.entry_cents ?? 0) > 0 && <small className={row.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>{row.entry_charge_method === "store_pix" && row.entry_status !== "paid" ? "Entrada recebida na loja · repasse pendente" : `Entrada ${row.entry_status === "paid" ? "paga" : "pendente"}`}</small>}
               {row.status === "sale_completed" && row.contract_status && row.contract_status !== "cancelled" && <small className={row.contract_status === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {row.contract_status === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>
             <td data-label="Criada em" className="text-muted">{formatDateTime(row.created_at)}</td>
-            <td className="text-right"><div className="inline-actions !flex-wrap">{row.discarded_at ? <IntentLink href={detailHref(row.id)} className="button-secondary">Ver rascunho</IntentLink> : !["Abrir", "Ver solicitação"].includes(action.label) && <IntentLink href={action.href} className={action.label === "Concluir venda" ? "button-primary" : "button-secondary"}>{action.label}</IntentLink>}<Link href={previewHref(row.id)} scroll={false} className="button-secondary" data-preview-id={row.id} aria-label={`Prévia de ${row.customer_name ?? "cliente"}, ${row.protocol}`}><Eye size={16} aria-hidden /> Prévia</Link>{canSell && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
+            <td className="text-right"><div className="inline-actions !flex-wrap">{row.discarded_at ? <IntentLink href={detailHref(row.id)} className="button-secondary">Ver rascunho</IntentLink> : !["Abrir", "Ver solicitação"].includes(action.label) && <IntentLink href={action.href} className={action.label === "Concluir venda" ? "button-primary" : "button-secondary"}>{action.label}</IntentLink>}<Link href={previewHref(row.id)} scroll={false} className="button-secondary" data-preview-id={row.id} aria-label={`Prévia de ${row.customer_name ?? "cliente"}, ${row.protocol}`}><Eye size={16} aria-hidden /> Prévia</Link>{storeCan(membership, "propostas_complementar") && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
           </tr>;
         })}</tbody>
       </table></div></PreviewRows>}

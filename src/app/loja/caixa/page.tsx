@@ -12,13 +12,15 @@ import "@/components/store/store-extras.css";
 
 /** Daily close: sales, money received by method, cancellations and payouts of one day, to check against the cash and the bank. */
 export default async function StoreDailyCashPage({ searchParams }: { searchParams: Promise<{ dia?: string }> }) {
-  const { client, storeId, storeName, membership, unit } = await requireStoreCan("financeiro");
+  const { client, storeId, storeName, membership, unit } = await requireStoreCan("caixa_ler");
   const requested = (await searchParams).dia;
   const day = cashDay(requested);
   const isToday = day === todayInBrazil();
   const { data, error } = await client.rpc("store_daily_cash", { p_store_id: storeId, p_day: day });
   const result = data as DailyCash | null;
-  const cash = !error && result?.sales && result.cancellations && result.payouts_created && result.payouts_completed ? result : null;
+  const canReadPayouts = storeCan(membership, "repasses_ler");
+  const cash = !error && result?.sales && result.cancellations
+    && (!canReadPayouts || (result.payouts_created && result.payouts_completed)) ? result : null;
   const entries = Array.isArray(cash?.entries) ? cash.entries : null;
   const installments = Array.isArray(cash?.installments) ? cash.installments : null;
   const agreements = cash?.agreement_installments;
@@ -34,7 +36,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
   const sellers = [...(sellerRows ?? [])].sort((a, b) => Number(b.amount_cents) - Number(a.amount_cents) || sellerName(a.name).localeCompare(sellerName(b.name), "pt-BR"));
   const maxRow = Math.max(1, ...rows.map((row) => Number(row.amount_cents)));
   const maxSeller = Math.max(1, ...sellers.map((row) => Number(row.amount_cents)));
-  const canExport = cash && received && retailSales && sellerRows;
+  const canExport = cash && received && retailSales && sellerRows && storeCan(membership, "financeiro_exportar");
   return <div className="page-content store-list-page store-daily-cash ob-page cx-page">
     <div className="no-print"><FinanceHeading title="Movimento do dia" backHref={`/loja/financeiro?dia=${day}`} description={`${storeName} · ${formatDay(day)}${isToday ? " · hoje, consulta parcial" : " · horário de Brasília"}`}>
       {canExport && <a className="button-secondary" href={`/loja/caixa/exportar?dia=${day}`}><Download size={16} aria-hidden="true" /> Exportar CSV do dia</a>}
@@ -58,7 +60,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
     {!error && cash && <>
       <div className="no-print"><FinanceSummary label="Conferência do dia" metrics={[
         { label: "Recebido no balcão", value: retailSales ? formatCents(Number(retailSales.amount_cents)) : "—", detail: retailSales ? `${retailSales.count} venda(s) pagas diretamente à loja` : "Valores do balcão indisponíveis", href: "#vendas-loja" },
-        { label: "Antecipações na conta", value: formatCents(Number(cash.payouts_completed.amount_cents)), detail: `${cash.payouts_completed.count} envio(s) concluído(s) no dia`, href: `/loja/repasses?credito=${day}#credito` },
+        ...(canReadPayouts ? [{ label: "Antecipações na conta", value: formatCents(Number(cash.payouts_completed.amount_cents)), detail: `${cash.payouts_completed.count} envio(s) concluído(s) no dia`, href: `/loja/repasses?credito=${day}#credito` }] : []),
         { label: "Pago à CredMaisPay", value: received ? formatCents(received.amount_cents) : "—", detail: received ? `${received.count} pagamento(s) de clientes no crediário` : "Pagamentos indisponíveis", href: "#recebimentos" },
       ]} /></div>
       <div className="cx-desk">
@@ -71,8 +73,8 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
           <div className="is-sub"><dt>Entradas previstas</dt><dd>{formatCents(Number(cash.sales.entry_cents))}</dd></div>
           <div><dt><Wallet size={14} aria-hidden /> Pago à CredMaisPay{received ? ` (${received.count})` : ""}</dt><dd>{received ? formatCents(received.amount_cents) : "Indisponível"}</dd></div>
           <div className={Number(cash.cancellations.count) > 0 ? "is-bad" : undefined}><dt><XCircle size={14} aria-hidden /> Cancelamentos ({cash.cancellations.count})</dt><dd>{Number(cash.cancellations.amount_cents) > 0 ? "− " : ""}{formatCents(Number(cash.cancellations.amount_cents))}</dd></div>
-          <div className="is-total"><dt><Send size={14} aria-hidden /> Antecipações na conta ({cash.payouts_completed.count})</dt><dd>{formatCents(Number(cash.payouts_completed.amount_cents))}</dd></div>
-          <div className="is-sub"><dt>Antecipações geradas no dia ({cash.payouts_created.count})</dt><dd>{formatCents(Number(cash.payouts_created.amount_cents))}</dd></div>
+          {canReadPayouts && <><div className="is-total"><dt><Send size={14} aria-hidden /> Antecipações na conta ({cash.payouts_completed.count})</dt><dd>{formatCents(Number(cash.payouts_completed.amount_cents))}</dd></div>
+          <div className="is-sub"><dt>Antecipações geradas no dia ({cash.payouts_created.count})</dt><dd>{formatCents(Number(cash.payouts_created.amount_cents))}</dd></div></>}
         </dl>
         {/* Printed close: lines to sign when the counter checks the day against the cash and the bank. */}
         <div className="cx-sign" aria-hidden="true"><span>Conferido por</span><span>Assinatura</span></div>
@@ -91,10 +93,10 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
           </li>)}</ul>
           <p className="store-result-summary">Total anotado: <strong>{formatCents(Number(retailSales.amount_cents))}</strong> · {retailSales.count} venda(s).</p>
         </>}
-        {storeCan(membership, "vender") && <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href={`/loja/vendas-pagas?de=${day}&ate=${day}#historico`}>Ver vendas pagas deste dia</Link></div>}
+        {(storeCan(membership, "caixa_lancar") || storeCan(membership, "propostas_ler")) && <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href={`/loja/vendas-pagas?de=${day}&ate=${day}#historico`}>Ver vendas pagas deste dia</Link></div>}
       </section>
 
-      <section className="ob-card om-rise" id="repasses">
+      {canReadPayouts && <section className="ob-card om-rise" id="repasses">
         <div className="ob-head"><div><h2>Antecipações da unidade</h2><p>Valor líquido da loja, após a comissão da CredMaisPay.</p></div></div>
         <div className="overflow-x-auto"><table className="data-table store-cards">
           <thead><tr><th>Situação</th><th>Quantidade</th><th>Valor</th></tr></thead>
@@ -104,7 +106,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
           </tbody>
         </table></div>
         <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href={`/loja/repasses?${new URLSearchParams({ de: day, ate: day, voltarDia: day })}#extrato`}>Ver geradas neste dia</Link><Link className="button-secondary" href={`/loja/repasses?credito=${day}#credito`}>Ver creditadas neste dia</Link></div>
-      </section>
+      </section>}
 
       <section className="ob-card om-rise" id="recebimentos">
         <div className="ob-head"><div><h2>Pago à CredMaisPay por forma</h2><p>Entradas e parcelas do crediário registradas neste dia. A baixa manual identifica registro pela CredMaisPay fora do banco.</p></div></div>

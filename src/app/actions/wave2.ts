@@ -51,7 +51,7 @@ export async function updateStoreCustomerTag(formData: FormData) {
   const customerId = z.uuid().safeParse(field(formData, "customer_id"));
   if (!customerId.success) redirect("/loja/clientes");
   const back = `/loja/clientes/${customerId.data}`;
-  if (!storeCan(context.membership!, "vender") || !storeCan(context.membership!, "clientes")) redirect(flag(back, "erro=etiquetas-permissao"));
+  if (!storeCan(context.membership!, "clientes_editar")) redirect(flag(back, "erro=etiquetas-permissao"));
   const action = field(formData, "action");
   const tag = action === "add" ? normalizeCustomerTag(field(formData, "tag")) : field(formData, "tag");
   if (!["add", "remove", "favorite", "unfavorite"].includes(action) || (["add", "remove"].includes(action) && !tag)) redirect(flag(back, "erro=etiquetas"));
@@ -64,7 +64,7 @@ export async function updateStoreCustomerTag(formData: FormData) {
 // ---- Store: delivery data and transfer ----------------------------------------------------------
 export async function saveDelivery(formData: FormData) {
   const context = await store();
-  if (!storeCan(context.membership!, "vender")) redirect("/acesso-negado");
+  if (!storeCan(context.membership!, "pos_venda_editar")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const back = safeBack(field(formData, "back"), "/loja/solicitacoes");
   if (!saleId.success) redirect(back);

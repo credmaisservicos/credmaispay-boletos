@@ -23,7 +23,7 @@ import { applicationListHref, applicationListQuery, applicationReturnParam, fich
 const PRODUCT_COLUMNS = "id, name, price_cents, entry_cents, installment_count, payment_frequency";
 
 export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string; voltar?: string; voltarFichas?: string; origem?: string }> }) {
-  const { client, storeId, storeSegment, user } = await requireStoreCan("vender");
+  const { client, storeId, storeSegment, user } = await requireStoreCan("propostas_criar");
   const query = await searchParams;
   const listQuery = applicationListQuery(query.voltar);
   const returnParam = applicationReturnParam(listQuery);

@@ -353,7 +353,9 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
 
   // Unsaved changes: confirm before leaving by a link (menu, Cancelar, Voltar) or closing the tab.
   useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => { if (dirty.current && !leaving.current) event.preventDefault(); };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirty.current && !leaving.current && !document.documentElement.hasAttribute("data-unit-switch-confirmed")) event.preventDefault();
+    };
     const onClick = (event: MouseEvent) => {
       if (!dirty.current || leaving.current || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null;

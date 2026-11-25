@@ -4,6 +4,7 @@ import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { DEMO_PASS_COOKIE, demoTokenSecondsLeft } from "@/lib/preview/demo-link";
 import { isAllowedPreviewRequest, PREVIEW_BROWSER_COOKIE, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES, shouldUsePreview } from "@/lib/preview/policy.mjs";
 import { sealQuery } from "@/lib/security/document-ref.mjs";
+import { storeDownloadHeaders } from "@/lib/store/active-unit.mjs";
 
 export async function proxy(request: NextRequest) {
   const config = getPublicSupabaseConfig();
@@ -42,14 +43,18 @@ export async function proxy(request: NextRequest) {
   }
   if (!config) return clearDemoCookies(previewAreaRole(request), clearDemoSessionCookies);
 
-  let response = NextResponse.next({ request });
+  const resume = () => {
+    const headers = isSafeMethod(request.method) ? storeDownloadHeaders(request.nextUrl, request.headers) : null;
+    return headers ? NextResponse.next({ request: { headers } }) : NextResponse.next({ request });
+  };
+  let response = resume();
   const supabase = createServerClient(config.url, config.publishableKey, {
     global: { fetch: serverFetch },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = resume();
         cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
       },
     },

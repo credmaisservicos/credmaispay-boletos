@@ -27,7 +27,7 @@ export async function createEntryCharge(formData: FormData) {
     if (!operatorCan(context.membership!.operator_role ?? "admin", "credit")
       && !operatorCan(context.membership!.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
   } else if (!context.membership?.store_id || !["store_admin", "store_staff"].includes(role)
-    || !storeCan(context.membership, "vender") || !storeCan(context.membership, "vendas_sensiveis")) redirect("/acesso-negado");
+    || !storeCan(context.membership, "vendas_concluir")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!saleId.success || !applicationId.success) redirect(role === "operator" ? "/operador/fila" : "/loja/solicitacoes");

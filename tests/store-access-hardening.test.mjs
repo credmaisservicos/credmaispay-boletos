@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { storeCan } from "../src/lib/store/permissions.ts";
 
 const require = createRequire(import.meta.url);
 function load(path, overrides = {}) {
@@ -52,18 +53,28 @@ test("store billing guard still distinguishes a confirmed block from an open sto
   assert.equal((await clear.context.requireStore()).blocked, false);
 });
 
-test("paid retail CSV requires the shared active-store sales guard", async () => {
+test("paid retail CSV uses the active store and honors explicit export denial", async () => {
   const guards = [];
+  const membership = { role: "store_staff", staff_profile: "vendedor", staff_permissions: {} };
+  let queries = 0;
   const query = { select() { return this; }, eq() { return this; }, order() { return this; }, range: async () => ({ data: [], error: null, count: 0 }) };
   const route = load("../src/app/loja/vendas-pagas/exportar/route.ts", {
-    "@/lib/store/context": { requireStoreCan: async capability => { guards.push(capability); return { storeId: "store-1", client: { from: () => query } }; } },
+    "@/lib/store/context": { requireStoreCan: async capability => {
+      guards.push(capability);
+      return { storeId: "store-1", membership, client: { from: () => { queries += 1; return query; } } };
+    } },
+    "@/lib/store/permissions": { storeCan },
     "@/lib/csv": { csvDateTime: String, csvMoney: String, csvResponse: () => new Response("csv") },
     "@/lib/store/daily-cash": { RETAIL_METHOD_LABELS: {}, shiftDay: day => day },
     "@/lib/store/retail-sales.mjs": { normalizeRetailSalesFilters: () => ({ invalidRange: false }) },
   });
-  const response = await route.GET(new Request("https://example.test/loja/vendas-pagas/exportar"));
+  const request = new Request("https://example.test/loja/vendas-pagas/exportar");
+  const response = await route.GET(request);
   assert.equal(response.status, 200);
-  assert.deepEqual(guards, ["vender"]);
+  membership.staff_permissions = { financeiro_exportar: false };
+  assert.equal((await route.GET(request)).status, 403);
+  assert.deepEqual(guards, ["propostas_ler", "propostas_ler"]);
+  assert.equal(queries, 1, "unauthorized export cannot reach the query");
 });
 
 test("every direct store billing check fails closed when its result is unknown", () => {

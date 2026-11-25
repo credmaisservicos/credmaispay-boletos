@@ -24,7 +24,7 @@ export default async function StorePromotionPage() {
 
   return <div className="page-content store-list-page store-complete store-promotion ob-page dv-page">
     <header className="ob-hello no-print om-rise"><div><p>Divulgação</p><h1>Link e cartaz da ficha online</h1><p>Envie ao cliente para que ele preencha a ficha e anexe os documentos pelo celular.</p></div>
-      {storeCan(membership, "vender") && <div className="ob-acts"><Link className="ob-btn" href="/loja/fichas">Ver fichas recebidas</Link></div>}</header>
+      {storeCan(membership, "propostas_ler") && <div className="ob-acts"><Link className="ob-btn" href="/loja/fichas">Ver fichas recebidas</Link></div>}</header>
     <section className="ob-card dv-hero no-print om-rise">
       <div className="dv-body">
         <h2 className="dv-title">Compartilhar a ficha da loja</h2>
@@ -45,7 +45,7 @@ export default async function StorePromotionPage() {
         <PrintCarnetButton label="Imprimir cartaz" />
         <a className="button-secondary" href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr)}`} download={`qr-ficha-${store?.slug ?? "loja"}.svg`}><Download size={14} aria-hidden /> Baixar QR code</a>
         <a className="button-secondary" href="/loja/certificado">Baixar certificado da loja</a>
-        {storeCan(membership, "produtos") && <Link className="button-secondary" href="/loja/etiquetas">Etiquetas de preço</Link>}
+        {storeCan(membership, "etiquetas_gerar") && <Link className="button-secondary" href="/loja/etiquetas">Etiquetas de preço</Link>}
       </div>
     </section>
     <details className="ob-card dv-campaign no-print">

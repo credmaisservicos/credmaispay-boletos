@@ -13,7 +13,7 @@ import { todayInBrazil } from "@/lib/ui/labels";
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
 export async function saveAgendaContact(form: FormData) {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreCan("agenda_editar");
   const filters = agendaFilters(Object.fromEntries(["pagina","q","tipo","periodo"].map(key=>[key,text(form,key)]))), back = agendaHref(filters, filters.page);
   const kind = text(form,"kind"), id = text(form,"id"), key = text(form,"request_key"), version = text(form,"version");
   const result = text(form,"result"), date = text(form,"next_on");

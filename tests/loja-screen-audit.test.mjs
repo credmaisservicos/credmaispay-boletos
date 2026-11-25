@@ -45,7 +45,7 @@ test("recebimentos separa o que aguarda aprovação, o envio pendente, a revisã
 test("bloqueio de mensalidade mantém o suporte e omite o retorno ao hub financeiro", () => {
   const source = store("mensalidade/page.tsx");
   assert.match(source, /requireStore\(true\)/);
-  assert.match(source, /if \(!storeCan\(membership, "financeiro"\)\)/);
+  assert.match(source, /if \(!storeCan\(membership, "mensalidade_ler"\)\)/);
   assert.match(source, /backHref=\{blocked \|\| billingCheckError \? undefined : "\/loja\/financeiro"\}/);
   assert.match(source, /Aguardando confirmação do banco/);
   assert.match(source, /href="\/loja\/suporte\?novo=1#novo"/);

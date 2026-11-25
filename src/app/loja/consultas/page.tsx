@@ -34,7 +34,7 @@ const BUREAU_ERRORS: Record<string, string> = {
 
 /** Store tool: paid credit-bureau consultations from a prepaid balance. */
 export default async function StoreBureauPage({ searchParams }: { searchParams: Promise<{ erro?: string; documento?: string; alerta?: string; ref?: string }> }) {
-  const { client, storeId, membership } = await requireStoreCan(["vender", "consultas"]);
+  const { client, storeId, membership } = await requireStoreCan("consultas_fazer");
   const params = await searchParams;
   // Old links carried the document in the URL: move them to the opaque reference.
   if (/^[0-9A-Z]{11,14}$/.test(params.documento ?? "")) redirect(`/loja/consultas?ref=${sealDocument(params.documento!)}`);
@@ -52,7 +52,7 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
   // The balance does not pay even the cheapest item of the catalog: no consultation can be sent.
   const cheapestCents = !catalog.loadError && catalog.items.length ? Math.min(...catalog.items.map((item) => item.store_cents)) : null;
   const cannotAfford = !balanceError && cheapestCents !== null && balanceCents < cheapestCents;
-  const topUp = storeCan(membership, "financeiro") && storeCan(membership, "consultas");
+  const topUp = storeCan(membership, "consultas_recarregar");
   const opened = openDocument(params.ref) ?? "";
   const initialDocument = /^[0-9A-Z]{11,14}$/.test(opened) ? opened : "";
 

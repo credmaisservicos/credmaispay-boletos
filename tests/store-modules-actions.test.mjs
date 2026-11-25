@@ -65,7 +65,7 @@ test('interest service failure is a visible error and never a saved intention', 
 test('quote conversion rechecks selling capability and opens the native server draft', async () => {
   const h = harness();
   await assert.rejects(h.actions.convertStoreQuotation(form({ id: ID })), new RegExp(`retomar=${ID}`));
-  assert.deepEqual(h.auth, ['vender']);
+  assert.deepEqual(h.auth, ['agenda_editar']);
   assert.equal(h.calls[0].name, 'store_convert_quotation');
   assert.equal(h.calls[0].args.p_id, ID);
   const denied = harness({ denied: true });
@@ -78,7 +78,7 @@ test('aftersales rejects financial operations and invalid scheduling before muta
     const state = await h.actions.addStoreAftersale({}, form({ sale_id: ID, request_key: OTHER, notes: 'Atendimento do cliente', ...event }));
     assert.ok(state.message);
     assert.equal(state.values.notes, 'Atendimento do cliente');
-    assert.deepEqual(h.auth, ['vender']);
+    assert.deepEqual(h.auth, ['pos_venda_editar']);
     assert.equal(h.calls.length, 0);
   }
 });

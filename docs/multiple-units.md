@@ -2,11 +2,21 @@
 
 Um login acessa várias unidades (lojas) do mesmo dono. Cada unidade é uma loja: dados, equipe, financeiro e mensalidade próprios. Migration `202611130186_multiple_units.sql`.
 
+## Administração de matriz e filiais
+
+Em **Operador → Lojas → ficha da matriz → Administração da matriz e filiais**, um administrador da CredMaisPay autoriza uma conta responsável ativa da matriz. A autorização usa as filiais aprovadas vinculadas à matriz e termina quando o vínculo ou a autorização é retirado. Os acessos diretos que a CredMaisPay já concedeu às filiais seguem o próprio vínculo.
+
+No painel da loja, **Minhas unidades** dá acesso às unidades, aos relatórios da rede e a **Equipe e acessos**. O painel da rede mostra o bairro nas lojas de mesmo nome. A administradora usa um login para consultar o consolidado e escolhe a unidade para abrir a operação local. Contratos, clientes, pagamentos e mensalidades continuam registrados na sua unidade de origem.
+
+Em **Equipe e acessos** a administradora cadastra a pessoa pelo e-mail e define perfil e permissões em cada unidade. Convidados novos ficam pendentes até confirmar o convite. Retirar o acesso de uma filial preserva os demais vínculos. Ao retirar a pessoa da rede, acessos concedidos por outra rede são preservados. Cada mudança de acesso tem registro de auditoria.
+
+As migrations `202611250274` a `202611250278` entregam autorização da rede, permissões por ação, equipe e relatórios. A liberação inicial é por matriz. Para interromper a gestão central, use **Desativar gestão da rede** na ficha da matriz. A opção revoga a administração herdada e preserva os vínculos de funcionários e os registros da operação.
+
 ## Modelo
 
 - **Primeira unidade**: continua em `user_memberships.store_id`. Nada é migrado: ids de lojas, vendas, clientes, contratos e histórico não mudam.
 - **Unidades extras**: vínculos em `store_branch_access` (papel, perfil e permissões **por unidade**). O dono ganha o vínculo (`store_admin`) quando o operador aprova a unidade.
-- **Unidade ativa = parâmetro da requisição**, nunca estado da conta. O servidor manda `x-active-store` em toda chamada ao banco e o banco confere (`private.active_unit`): conta ativa, MFA, unidade ativa e vínculo. Sem cabeçalho vale a primeira unidade (conta de uma unidade e clientes antigos não mudam). Cabeçalho com unidade sem acesso devolve **nenhuma** unidade, nunca outra.
+- **Unidade ativa = parâmetro da requisição**, nunca estado da conta. O servidor manda `x-active-store` ao banco quando a requisição identifica a unidade e o banco confere (`private.active_unit`): conta ativa, MFA, unidade ativa e vínculo. Sem cabeçalho vale a primeira unidade. Cabeçalho inválido ou com unidade sem acesso devolve **nenhuma** unidade.
 - `private.current_store_id()`, `is_store_admin()` e `store_can()` leem a unidade ativa; por isso RLS, RPCs e Server Actions existentes passam a valer para a unidade da requisição sem mudar uma a uma. O papel e as permissões são os que o usuário tem **naquela** unidade.
 - **Storage**: a unidade é a primeira pasta do caminho. As políticas usam `private.unit_role(pasta)` e, para documentos de proposta, `private.unit_application_open` (proposta aberta naquela unidade, sem depender da RLS da requisição), não o cabeçalho. As sessões de upload pelo celular também seguem a unidade da linha. O cliente do navegador não envia o cabeçalho (outra origem; evita preflight CORS).
 - `switch_store` e `my_branches` foram removidos: a troca persistente fazia da unidade um estado global da conta, compartilhado por todas as abas.
@@ -27,7 +37,7 @@ Um login acessa várias unidades (lojas) do mesmo dono. Cada unidade é uma loja
 5. Bloqueio por taxa de adesão em atraso continua por unidade (`store_is_blocked(store_id)`): uma unidade bloqueada não bloqueia as outras e o dono ainda troca de unidade, vê mensalidades e fala com o suporte.
 6. Mesmo CNPJ/CPF: permitido só quando todas as lojas com aquele documento são administradas pelo mesmo dono (`owner_has_unit`). Documento de terceiro continua recusado.
 
-## Equipe por unidade (migration `202611130189_unit_overview_team.sql`)
+## Equipe por unidade fora de redes com gestão central
 
 O responsável de uma unidade (e só da unidade da requisição) gerencia quem trabalha nela:
 

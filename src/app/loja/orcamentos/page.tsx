@@ -20,8 +20,8 @@ import styles from "./orcamentos.module.css";
 
 type Lead = StoreInterest & { contact_name: string; contact_phone: string; contact_shared_at: string };
 export default async function StoreQuotationsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
-  const { client, storeId, user, membership } = await requireStoreCan("vender");
-  const canRegisterCustomer = storeCan(membership, "clientes");
+  const { client, storeId, user, membership } = await requireStoreCan("agenda_ler");
+  const canRegisterCustomer = storeCan(membership, "clientes_editar");
   const params = commercialParams(await searchParams), customerSearch = (params.cliente_q ?? "").trim().slice(0, 80);
   const quoteRange=commercialRange(params.o_pagina),leadRange=commercialRange(params.i_pagina);
   const [quotesResult, customersResult, interestsResult, limitResult,editingResult,leadResult] = await Promise.all([

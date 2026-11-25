@@ -8,7 +8,7 @@ import { PriceTagMaker } from "./price-tag-maker";
 import "./etiquetas.css";
 
 export default async function PriceTagsPage() {
-  const { client, storeId, storeName } = await requireStoreCan("produtos");
+  const { client, storeId, storeName } = await requireStoreCan("etiquetas_gerar");
   const [{ data: store, error: storeError }, { data: rates, error: ratesError }, { data: products, error: productsError }, { data: maximum, error: maximumError }] = await Promise.all([
     client.from("stores").select("slug").eq("id", storeId).maybeSingle(),
     client.rpc("public_simulation_rates"),

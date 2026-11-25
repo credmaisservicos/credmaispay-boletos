@@ -19,7 +19,7 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client, storeId, membership } = await requireStore();
-  if (!storeCan(membership, "vender") && !storeCan(membership, "financeiro")) redirect("/loja?permissao=1");
+  if (!storeCan(membership, "consultas_ler")) redirect("/loja?permissao=1");
   const query = await searchParams;
   const historyQuery = typeof query.historico === "string" ? query.historico : undefined;
   const historyParams = new URLSearchParams(historyQuery);
@@ -42,7 +42,7 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
   const preview = await isPreviewMode();
   const processing = row.status === "processando";
   const uncertain = processing && (query.erro === "incerto" || row.error_code === "provider_submission_uncertain");
-  const canConsult = storeCan(membership, "vender") && storeCan(membership, "consultas");
+  const canConsult = storeCan(membership, "consultas_fazer");
   const charged = Number(row.charged_cents), refunded = Number(row.refunded_cents);
 
   return <div className="page-content store-list-page store-bureau ob-page lv-page">

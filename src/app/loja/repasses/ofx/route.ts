@@ -9,7 +9,7 @@ const escape = (text: string) => text.replace(/[<>&]/g, " ");
 /** Completed payouts of the store as an OFX statement (imports into banks and accounting software). */
 export async function GET() {
   const context = await getAccessContext();
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "financeiro")) return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "repasses_ler") || !storeCan(context.membership, "financeiro_exportar")) return new Response("Acesso negado.", { status: 403 });
   const result = await loadStorePayouts(context.client, readPayoutFilters({ filtro: "concluidos" }));
   if (result.error?.code === "54000" || result.rows.length > 5000) return new Response("O histórico passa de 5.000 registros. Exporte um período em CSV. Nenhum OFX parcial foi gerado.", { status: 413 });
   if (result.error?.code === "42501") return new Response("Acesso negado.", { status: 403 });

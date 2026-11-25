@@ -14,7 +14,7 @@ const PRESETS = [[7, "Últimos 7 dias"], [30, "Últimos 30 dias"], [90, "Último
 
 /** Store sales funnel as a report: fixed period filters, one large funnel, conversion by stage and export. */
 export default async function FunnelPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { client, storeId } = await requireStoreCan("vender");
+  const { client, storeId } = await requireStoreCan(["agenda_ler", "propostas_ler"]);
   const params = commercialParams(await searchParams), period = commercialPeriod(params);
   const [result, members] = await Promise.all([
     client.rpc("commercial_funnel", { p_from: period.from, p_until: period.until, p_store: period.store, p_seller: period.seller }),

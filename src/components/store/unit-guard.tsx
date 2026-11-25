@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ACTIVE_UNIT_COOKIE, TAB_UNIT_KEY, parseUnitId, withUnitHeader } from "@/lib/store/active-unit.mjs";
+import { ACTIVE_UNIT_COOKIE, STORE_DOWNLOAD_PARAM, TAB_UNIT_KEY, isStoreDownload, parseUnitId, withUnitHeader } from "@/lib/store/active-unit.mjs";
 
 // Unit of the page this tab is showing. Every same-origin request (navigation data, Server Actions) names it, and
 // the server and the database check it again, so a request never uses the unit another tab picked later.
@@ -54,11 +54,36 @@ export function UnitGuard({ unitId }: { unitId: string }) {
     rendered = unitId; rememberTab(unitId); if (readCookie() !== unitId) writeCookie(unitId);
     const release = setTimeout(() => setBlocked(null), 0);
     const sync = () => { if (document.visibilityState === "visible" && rendered && readCookie() !== rendered) writeCookie(rendered); };
+    const downloadUrl = (href: string) => {
+      const url = new URL(href, window.location.href);
+      return url.origin === window.location.origin && isStoreDownload(url.pathname) ? url : null;
+    };
+    const scopeLink = (event: Event) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      const url = link && downloadUrl(link.href);
+      if (!link || !url) return;
+      url.searchParams.set(STORE_DOWNLOAD_PARAM, unitId);
+      link.href = url.href;
+    };
+    const scopeForm = (event: SubmitEvent) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || form.method !== "get" || !downloadUrl(form.action)) return;
+      const input = form.querySelector<HTMLInputElement>(`input[name="${STORE_DOWNLOAD_PARAM}"]`) ?? document.createElement("input");
+      input.type = "hidden";
+      input.name = STORE_DOWNLOAD_PARAM;
+      input.value = unitId;
+      if (!input.isConnected) form.append(input);
+    };
+    const linkEvents = ["click", "auxclick", "contextmenu"];
+    for (const type of linkEvents) document.addEventListener(type, scopeLink, true);
+    document.addEventListener("submit", scopeForm, true);
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("focus", sync);
     window.addEventListener("pageshow", sync);
     return () => {
       clearTimeout(release);
+      for (const type of linkEvents) document.removeEventListener(type, scopeLink, true);
+      document.removeEventListener("submit", scopeForm, true);
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("focus", sync);
       window.removeEventListener("pageshow", sync);

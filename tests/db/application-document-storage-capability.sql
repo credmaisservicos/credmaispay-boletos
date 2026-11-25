@@ -30,8 +30,7 @@ do $$declare v_delete_policy text; begin
   select qual into v_delete_policy from pg_policies
   where schemaname='storage' and tablename='objects' and policyname='application_documents_storage_delete';
   if v_delete_policy is null
-    or position('unit_can' in v_delete_policy)=0
-    or position('unit_application_open' in v_delete_policy)=0
+    or position('unit_can_upload_application' in v_delete_policy)=0
     or position('application_document_registered' in v_delete_policy)=0 then
     raise exception 'Storage API delete policy must require vender, an open application and an unregistered document';
   end if;

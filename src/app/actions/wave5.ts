@@ -26,7 +26,7 @@ async function operator() {
 // ---- Store: reference contacts of a customer -----------------------------------------------------
 export async function addCustomerReference(formData: FormData) {
   const context = await store();
-  if (!storeCan(context.membership!, "clientes")) redirect("/acesso-negado");
+  if (!storeCan(context.membership!, "clientes_editar")) redirect("/acesso-negado");
   const customerId = z.uuid().safeParse(field(formData, "customer_id"));
   if (!customerId.success) redirect("/loja/clientes");
   const back = `/loja/clientes/${customerId.data}`;
@@ -43,7 +43,7 @@ export async function addCustomerReference(formData: FormData) {
 
 export async function deleteCustomerReference(formData: FormData) {
   const context = await store();
-  if (!storeCan(context.membership!, "clientes")) redirect("/acesso-negado");
+  if (!storeCan(context.membership!, "clientes_editar")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "id"));
   const customerId = z.uuid().safeParse(field(formData, "customer_id"));
   if (!id.success || !customerId.success) redirect("/loja/clientes");

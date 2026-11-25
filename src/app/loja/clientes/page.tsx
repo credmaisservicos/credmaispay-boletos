@@ -14,7 +14,7 @@ import { CUSTOMER_TEMPLATE } from "./importar/csv-model";
 import { ListPagination } from "@/components/list-pagination";
 import { ActionMenu } from "@/components/action-menu";
 import { PullRefresh } from "@/components/store/pull-refresh";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { hideCpf, hidePhone } from "@/lib/ui/masks";
@@ -24,10 +24,10 @@ import { StoreToast } from "@/components/store/store-toast";
 
 
 export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string; etiqueta?: string; visao?: string; ref?: string }> }) {
-  const { client, storeId, storeName, membership, user } = await requireStore();
-  const canSell = storeCan(membership, "vender");
-  const canManage = canSell && storeCan(membership, "clientes");
-  const canExport = canManage && storeCan(membership, "financeiro");
+  const { client, storeId, storeName, membership, user } = await requireStoreCan("clientes_ler");
+  const canSell = storeCan(membership, "propostas_criar");
+  const canManage = storeCan(membership, "clientes_editar");
+  const canExport = storeCan(membership, "clientes_exportar");
   const params = await searchParams;
   const { term: rawQuery, ref } = searchTerm(params);
 
@@ -57,7 +57,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     list = first.data; error = first.error; actualPage = 1;
   }
   const rows = (list ?? []) as CustomerRow[];
-  const { data: actionStates, error: actionStatesError } = rows.length && storeCan(membership, "vender")
+  const { data: actionStates, error: actionStatesError } = rows.length && storeCan(membership, "propostas_criar")
     ? await client.from("customers").select("id, archived_at").in("id", rows.map((row) => row.id))
     : { data: [], error: null };
   const archivedById = new Map((actionStates ?? []).map((row) => [String(row.id), Boolean(row.archived_at)]));

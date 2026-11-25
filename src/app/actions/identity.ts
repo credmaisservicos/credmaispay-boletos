@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { newCaptureToken } from "@/lib/identity/capture";
 import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
 
 export type IdentityLinkState = { message?: string; url?: string; expiresAt?: string };
 
@@ -15,7 +16,9 @@ export async function createIdentityLink(_previous: IdentityLinkState, formData:
   const context = await getAccessContext();
   if (!context?.membership?.active) return { message: "Sessão expirada. Entre novamente." };
   const { role, operator_role } = context.membership;
-  const allowed = role === "operator" ? operatorCan(operator_role ?? "admin", "credit") : role === "store_admin" || role === "store_staff";
+  const allowed = role === "operator" ? operatorCan(operator_role ?? "admin", "credit")
+    : Boolean(context.membership.store_id) && storeCan(context.membership, "propostas_ler")
+      && storeCan(context.membership, "documentos_ler") && storeCan(context.membership, "propostas_complementar");
   if (!allowed) return { message: "Você não tem permissão para gerar este link." };
   const applicationId = z.uuid().safeParse(formData.get("application_id"));
   if (!applicationId.success) return { message: "Proposta inválida." };

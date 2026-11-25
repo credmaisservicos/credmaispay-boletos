@@ -20,7 +20,7 @@ import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { PullRefresh } from "@/components/store/pull-refresh";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { isNicheKey, NICHES, productPhotoUrl } from "@/lib/store/niches";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
@@ -35,10 +35,10 @@ const unitShort = (unit: string) => unit === "un" ? "un." : unit === "m2" ? "m²
 
 /** Products and services the store sells: photo, price, installment estimate and stock at a glance. */
 export default async function StoreProductsPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; q?: string; filtro?: string; categoria?: string; movimentado?: string; permissao?: string; ordem?: string; pagina?: string }> }) {
-  const { client, membership, storeName, storeId } = await requireStore();
-  const canEdit = membership.role === "store_admin";
-  const canMove = storeCan(membership, "vender");
-  const canUseProducts = storeCan(membership, "produtos");
+  const { client, membership, storeName, storeId } = await requireStoreCan("produtos_ler");
+  const canEdit = storeCan(membership, "produtos_editar");
+  const canMove = storeCan(membership, "estoque_movimentar");
+  const canUseProducts = storeCan(membership, "etiquetas_gerar");
   // Stock movements also need the "produtos" adjustment; selling from the catalog only needs "vender".
   const canStock = canMove && canUseProducts;
   const params = await searchParams;

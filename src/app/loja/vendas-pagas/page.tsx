@@ -5,7 +5,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { ErrorNote } from "@/components/ui";
 import { RetailSaleForm, type RetailProduct } from "@/components/store/retail-sale-form";
 import { StoreCrumb } from "@/components/store/store-crumb";
-import { requireStoreCan } from "@/lib/store/context";
+import { requireStoreAny } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { selectAllPages } from "@/lib/queries/batch";
 import { storeListPage } from "@/lib/store/list-filters";
@@ -20,7 +20,10 @@ type VariantRow = RetailProduct["variants"][number] & { product_id: string };
 type SaleRow = { id: string; paid_at: string; payment_method: string; total_cents: number | string; customer_name: string | null; customer_phone: string | null };
 
 export default async function RetailSalesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { client, storeId, membership } = await requireStoreCan("vender");
+  const { client, storeId, membership } = await requireStoreAny(["propostas_ler", "vendas_concluir", "caixa_lancar"]);
+  const canRegister = storeCan(membership, "vendas_concluir") || storeCan(membership, "caixa_lancar");
+  const exportOverride = "staff_permissions" in membership ? membership.staff_permissions?.financeiro_exportar : undefined;
+  const canExport = exportOverride ?? storeCan(membership, "propostas_exportar");
   const params = await searchParams;
   const filters = normalizeRetailSalesFilters(params);
   const pageSize = 25;
@@ -69,16 +72,16 @@ export default async function RetailSalesPage({ searchParams }: { searchParams: 
 
   return <div className="page-content store-list-page ob-page retail-sales-page">
     <header className="ob-hello"><div><StoreCrumb parent="Vender" href="/loja">Vendas pagas</StoreCrumb><h1>Vendas pagas</h1></div>
-      <div className="ob-acts"><a className="ob-btn" href="#historico">Ver histórico</a>{storeCan(membership, "financeiro") && <Link className="ob-btn" href="/loja/caixa">Ver movimento do dia</Link>}</div>
+      <div className="ob-acts"><a className="ob-btn" href="#historico">Ver histórico</a>{storeCan(membership, "caixa_ler") && <Link className="ob-btn" href="/loja/caixa">Ver movimento do dia</Link>}</div>
     </header>
-    {loadError && <ErrorNote retry>Não foi possível carregar todo o catálogo. Atualize antes de registrar uma venda.</ErrorNote>}
-    <section className="ob-card retail-register scroll-mt-24" id="registrar" aria-labelledby="retail-register-title">
+    {canRegister && loadError && <ErrorNote retry>Não foi possível carregar todo o catálogo. Atualize antes de registrar uma venda.</ErrorNote>}
+    {canRegister && <section className="ob-card retail-register scroll-mt-24" id="registrar" aria-labelledby="retail-register-title">
       <div className="ob-head"><h2 id="retail-register-title">Registrar venda à vista recebida</h2></div>
       {!loadError && (catalog.length ? <RetailSaleForm products={catalog} requestKey={randomUUID()} /> : <div className="ob-ghost"><p>Ative um produto no catálogo para registrar a primeira venda paga.</p><Link className="ob-btn" href="/loja/produtos">Abrir catálogo</Link></div>)}
-    </section>
+    </section>}
     <section className="ob-card retail-recent-sales scroll-mt-24" id="historico" aria-labelledby="retail-recent-title">
       <div className="ob-head"><div><h2 id="retail-recent-title">Histórico de vendas pagas</h2><p>{filters.invalidRange || salesResult?.error ? "Consulta indisponível." : `${saleCount} venda(s) no filtro, até ${pageSize} por página.`}</p></div>
-        {!filters.invalidRange && <a className="button-secondary" href={exportHref}>Exportar CSV</a>}
+        {!filters.invalidRange && storeCan(membership, "propostas_ler") && canExport && <a className="button-secondary" href={exportHref}>Exportar CSV</a>}
       </div>
       <form className="ob-work-filters" method="get" action="/loja/vendas-pagas#historico" role="search" aria-label="Filtrar vendas pagas">
         <div className="ob-list-tools">

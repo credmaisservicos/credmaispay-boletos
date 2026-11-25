@@ -22,7 +22,7 @@ function refreshModules() {
 }
 
 export async function saveStoreQuotation(_previous: StoreFormState, data: FormData): Promise<StoreFormState> {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreCan("agenda_editar");
   const values = storeFormValues(data, ["id", "request_key", "customer_id", "interest_id", "description", "amount", "entry", "count", "frequency", "valid_until", "next_contact_on", "stage"]);
   const id = text(data, "id"), requestKey = text(data, "request_key"), customerId = text(data, "customer_id"), interestId = text(data, "interest_id"), description = text(data, "description"), stage = text(data, "stage");
   const value = { ...terms(data), validUntil: text(data, "valid_until"), nextContact: text(data, "next_contact_on") };
@@ -42,7 +42,7 @@ export async function saveStoreQuotation(_previous: StoreFormState, data: FormDa
 }
 
 export async function convertStoreQuotation(data: FormData) {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreCan("agenda_editar");
   const id = text(data, "id");
   if (!uuid(id)) redirect("/loja/orcamentos?erro=invalid");
   const { data: applicationId, error } = await client.rpc("store_convert_quotation", { p_id: id });
@@ -53,7 +53,7 @@ export async function convertStoreQuotation(data: FormData) {
 }
 
 export async function closeStoreQuotation(data: FormData) {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreCan("agenda_editar");
   const id = text(data, "id");
   if (!uuid(id)) redirect("/loja/orcamentos?erro=invalid");
   const { error } = await client.rpc("store_close_quotation", { p_id: id });
@@ -63,7 +63,7 @@ export async function closeStoreQuotation(data: FormData) {
 }
 
 export async function updateStoreInterest(data: FormData) {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreCan("agenda_editar");
   const id = text(data, "id"), stage = text(data, "stage");
   if (!uuid(id) || !["contacted", "closed"].includes(stage)) redirect("/loja/orcamentos?erro=invalid");
   const { data: saved, error } = await client.rpc("store_update_interest", { p_id: id, p_stage: stage });
@@ -73,7 +73,7 @@ export async function updateStoreInterest(data: FormData) {
 }
 
 export async function addStoreAftersale(_previous: StoreFormState, data: FormData): Promise<StoreFormState> {
-  const { client } = await requireStoreCan("vender");
+  const { client } = await requireStoreCan("pos_venda_editar");
   const values = storeFormValues(data, ["sale_id", "request_key", "kind", "scheduled_on", "notes"]);
   const saleId = text(data, "sale_id"), requestKey = text(data, "request_key"), kind = text(data, "kind"), scheduledOn = text(data, "scheduled_on"), notes = text(data, "notes");
   if (!uuid(saleId) || !uuid(requestKey) || !Object.hasOwn(AFTERSALE_KINDS, kind) || notes.length < 3 || notes.length > 1000 || (kind === "delivery_scheduled" && !scheduledOn) || (scheduledOn && (!validModuleDate(scheduledOn) || scheduledOn < todayInBrazil()))) return { values, message: "Confira a venda, o evento, a descrição e a data do agendamento." };

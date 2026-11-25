@@ -1,17 +1,18 @@
+import { storeCan } from "@/lib/store/permissions";
 import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
 import { manageCatalogProduct } from "@/app/actions/catalog-management";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ProductForm, type EditableProduct, type EditableVariant } from "@/app/loja/produtos/product-form";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
 
 /** Edit a product or service (store admin). Stock is changed on the stock page, never here. */
 export default async function EditProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aviso?: string; duplicado?: string }> }) {
-  const { client, membership, storeId } = await requireStore();
-  if (membership.role !== "store_admin") redirect("/loja/produtos?permissao=1");
+  const { client, membership, storeId } = await requireStoreCan("produtos_ler");
+  if (!storeCan(membership, "produtos_editar")) redirect("/loja/produtos?permissao=1");
   const [{ id }, { aviso, duplicado }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [{ data: product, error: productError }, { data: variants, error: variantError }, { data: maxInstallments, error: limitError }, { data: store, error: storeError }] = await Promise.all([

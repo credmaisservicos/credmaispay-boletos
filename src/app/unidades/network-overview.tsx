@@ -1,0 +1,263 @@
+import Link from "next/link";
+import { signOut } from "@/app/actions/auth";
+import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
+import { RetryButton } from "@/components/retry-button";
+import { UnitSelectButton, type UnitDestination } from "@/components/store/unit-select-button";
+import { requireRole } from "@/lib/auth/access";
+import {
+  NETWORK_CATEGORIES, networkCents, networkHref, quickPeriods, readNetworkFilters,
+  readSummaryFilters, saoPauloDay, summaryHref,
+} from "@/lib/store/units-summary.mjs";
+import { unitPlace } from "@/lib/store/units.mjs";
+import { formatDateTime, formatDay } from "@/lib/ui/labels";
+
+export type NetworkUnit = {
+  store_id: string; name: string; city: string | null; state: string | null;
+  neighborhood?: string | null; is_head_office: boolean; active: boolean;
+};
+type Section = keyof typeof NETWORK_CATEGORIES;
+type Filters = ReturnType<typeof readSummaryFilters>;
+type ListFilters = ReturnType<typeof readNetworkFilters>;
+type Parameters = Record<string, string | string[] | undefined>;
+type Total = { store_id: string; category: string; status: string; count: number; cents: string };
+type Item = {
+  store_id: string; id: string; status: string; occurred_at: string;
+  reference: string | null; amount_cents: string | null; detail_id: string | null; source: string | null;
+};
+type Result = { items: Item[]; totals: Total[]; total_count: number; page: number };
+type Category = { label: string; date: string; statuses: Record<string, string> };
+type Scope = "unidades" | "resumo" | Section;
+
+export function NetworkNavigation({ current, filters }: { current?: Scope; filters?: Filters }) {
+  const period = filters ? { ...filters, category: undefined, status: undefined, page: undefined } : undefined;
+  return <nav className="inline-actions" aria-label="Rede de unidades">
+    <Link className="unit-period" aria-current={current === "unidades" ? "true" : undefined} href="/unidades">Unidades</Link>
+    <Link className="unit-period" aria-current={current === "resumo" ? "true" : undefined} href={filters ? summaryHref(filters) : "/unidades/resumo"}>Resumo da rede</Link>
+    <Link className="unit-period" aria-current={current === "solicitacoes" ? "true" : undefined} href={period ? networkHref("solicitacoes", period) : "/unidades/solicitacoes"}>Solicitações e vendas</Link>
+    <Link className="unit-period" aria-current={current === "financeiro" ? "true" : undefined} href={period ? networkHref("financeiro", period) : "/unidades/financeiro"}>Financeiro</Link>
+    <Link className="unit-period" href="/unidades/equipe">Equipe e acessos</Link>
+  </nav>;
+}
+
+export function networkUnitLabel(unit: NetworkUnit) {
+  return [unit.is_head_office ? "Matriz" : unit.name, unit.neighborhood].filter(Boolean).join(" · ");
+}
+
+function NetworkTop() {
+  return <header className="units-top"><strong>CredMaisPay</strong><form action={signOut}><button className="button-secondary" type="submit">Sair</button></form></header>;
+}
+
+function PeriodFilters({ filters, units, href, clear, category }: {
+  filters: Filters & Partial<ListFilters>; units: NetworkUnit[]; href: (filters: Filters) => string; clear: boolean; category?: Category;
+}) {
+  return <section className="units-panel" aria-labelledby="network-period-title">
+    <h2 id="network-period-title">Período e unidade</h2>
+    <nav className="unit-periods" aria-label="Períodos rápidos">
+      {quickPeriods(filters.today).map((period) => <Link className="unit-period" key={period.key}
+        href={href({ ...filters, from: period.from, to: period.to })}
+        aria-current={filters.from === period.from && filters.to === period.to ? "true" : undefined}>{period.label}</Link>)}
+    </nav>
+    <form className="unit-filter-form" method="get">
+      {filters.category && <input type="hidden" name="categoria" value={filters.category} />}
+      <label className="store-filter-field">Unidade
+        <select id="sum-unit" name="unidade" defaultValue={filters.unit ?? ""}>
+          <option value="">Todas as unidades</option>
+          {units.filter((unit) => unit.active).map((unit) => <option key={unit.store_id} value={unit.store_id}>{networkUnitLabel(unit)}</option>)}
+        </select>
+      </label>
+      <label className="store-filter-field">De<input name="de" type="date" defaultValue={filters.from} required /></label>
+      <label className="store-filter-field">Até<input name="ate" type="date" defaultValue={filters.to} required /></label>
+      {category && <label className="store-filter-field">{filters.category === "balcao" ? "Pagamento" : "Situação"}
+        <select name="situacao" defaultValue={filters.status ?? ""}>
+          <option value="">Todas</option>
+          {Object.entries(category.statuses).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
+        </select>
+      </label>}
+      <button className="button-secondary" type="submit">Aplicar filtros</button>
+    </form>
+    {filters.invalid && <p className="info-banner" role="status">{filters.invalid}</p>}
+    {clear && <p className="info-banner" role="status">Unidade indisponível neste resumo. <Link href={href({ ...filters, unit: null })}>Ver todas neste período</Link></p>}
+    {filters.invalidStatus && <p className="info-banner" role="status">Situação indisponível nesta categoria. Mostrando todas as situações.</p>}
+    <p className="unit-scope">{formatDay(filters.from)} a {formatDay(filters.to)} (horário de Brasília)</p>
+    {category && <p className="unit-scope">{category.date}.</p>}
+  </section>;
+}
+
+const brNumber = new Intl.NumberFormat("pt-BR");
+const countLabel = (count: number, one: string, many: string) => `${brNumber.format(count)} ${count === 1 ? one : many}`;
+
+function addTotals(rows: Total[]) {
+  return rows.reduce((total, row) => ({ count: total.count + row.count, cents: total.cents + BigInt(row.cents) }), { count: 0, cents: BigInt(0) });
+}
+
+function overviewMetrics(totals: Total[], filters: Filters) {
+  const forCategory = (category: string, statuses?: string[]) =>
+    addTotals(totals.filter((row) => row.category === category && (!statuses || statuses.includes(row.status))));
+  const credit = forCategory("vendas", ["active", "paid"]);
+  const retail = forCategory("balcao");
+  const review = forCategory("propostas", ["submitted", "in_review"]);
+  const signature = forCategory("propostas", ["awaiting_signature"]);
+  return [
+    { label: "Vendas no crediário", value: networkCents(credit.cents), detail: countLabel(credit.count, "venda concluída", "vendas concluídas"),
+      href: networkHref("solicitacoes", filters, { category: "vendas", status: "completed" }) },
+    { label: "Vendas pagas no balcão", value: networkCents(retail.cents), detail: countLabel(retail.count, "venda", "vendas"),
+      href: networkHref("solicitacoes", filters, { category: "balcao" }) },
+    { label: "Propostas em análise ou na fila", value: brNumber.format(review.count),
+      href: networkHref("solicitacoes", filters, { category: "propostas", status: "analysis" }) },
+    { label: "Aprovadas aguardando aceite", value: brNumber.format(signature.count),
+      href: networkHref("solicitacoes", filters, { category: "propostas", status: "awaiting_signature" }) },
+    ...Object.entries(NETWORK_CATEGORIES.financeiro.antecipacoes.statuses).map(([status, label]) => {
+      const advance = forCategory("antecipacoes", [status]);
+      return { label: `Antecipações · ${label}`, value: networkCents(advance.cents),
+        detail: countLabel(advance.count, "antecipação", "antecipações"),
+        href: networkHref("financeiro", filters, { category: "antecipacoes", status }) };
+    }),
+  ];
+}
+
+export async function NetworkSummary({ client, units, filters }: {
+  client: Awaited<ReturnType<typeof requireRole>>["client"]; units: NetworkUnit[]; filters: Filters;
+}) {
+  const unavailable = Boolean(filters.unit && !units.some((unit) => unit.store_id === filters.unit && unit.active));
+  const query = unavailable ? null : await client.rpc("store_network_overview", {
+    p_from: filters.from, p_to: filters.to, p_store: filters.unit,
+  });
+  const result = query?.data as Result | null;
+  const visible = units.filter((unit) => unit.active && (!filters.unit || unit.store_id === filters.unit));
+  return <>
+    <NetworkTop />
+    <main className="units-main" id="conteudo">
+      <FinanceHeading title="Resumo da rede" description="Compare vendas, propostas e antecipações da matriz e das filiais." />
+      <NetworkNavigation current="resumo" filters={unavailable ? { ...filters, unit: null } : filters} />
+      <PeriodFilters filters={filters} units={units} href={summaryHref} clear={unavailable} />
+      {query && !result && <p className="panel-error" role="alert">Não foi possível consultar o resumo da rede. <RetryButton /></p>}
+      {result && <>
+        <section aria-labelledby="network-total-title">
+          <h2 id="network-total-title">{filters.unit ? networkUnitLabel(visible[0]) : `Total das ${visible.length} unidades`}</h2>
+          <FinanceSummary label="Indicadores no período" metrics={overviewMetrics(result.totals, filters)} />
+          <p className="unit-scope">Propostas pela data de criação. Antecipações creditadas pela data do crédito e as demais pela data de geração.</p>
+        </section>
+        {!filters.unit && <section aria-labelledby="network-by-unit-title">
+          <h2 id="network-by-unit-title">Por unidade</h2>
+          <ul className="units-grid">{visible.map((unit) => {
+            const unitFilters = { ...filters, unit: unit.store_id };
+            const metrics = overviewMetrics(result.totals.filter((row) => row.store_id === unit.store_id), unitFilters);
+            return <li className="unit-card" key={unit.store_id}>
+              <div><h3>{networkUnitLabel(unit)}</h3><p>{unitPlace(unit)}</p>
+                <dl className="unit-metrics is-compact">{metrics.slice(0, 4).map((metric) => <div key={metric.label}>
+                  <dt>{metric.label}</dt><dd><Link className="row-subtle-link" href={metric.href}>{metric.value}</Link>{metric.detail ? ` · ${metric.detail}` : ""}</dd>
+                </div>)}</dl>
+              </div>
+              <Link className="button-secondary" href={summaryHref(unitFilters)}>Ver resumo desta unidade</Link>
+            </li>;
+          })}</ul>
+        </section>}
+      </>}
+    </main>
+  </>;
+}
+
+const SOURCES: Record<string, string> = {
+  entry: "Entrada", installment: "Parcela", agreement: "Acordo", advance: "Antecipação",
+  monthly: "Mensalidade", setup: "Taxa de adesão", warranty: "Garantia", exchange: "Troca",
+  return: "Devolução", repair: "Reparo", credit: "Crediário", cash: "Dinheiro", pix: "Pix",
+  debit_card: "Cartão de débito", credit_card: "Cartão de crédito",
+};
+
+function RowLink({ row, category }: { row: Item; category: string }) {
+  let destination: UnitDestination = "solicitacao";
+  if (category === "fichas") destination = "ficha";
+  if (category === "balcao" || (category === "caixa" && row.status === "retail")) destination = "balcao";
+  if (category === "pos-venda") destination = row.source === "credit" ? "pos-venda" : "pos-venda-balcao";
+  if (category === "mensalidades") destination = "mensalidade";
+  if (category === "caixa" && !row.detail_id) destination = "caixa";
+  const label = destination === "mensalidade" ? "Ver cobrança" : destination === "caixa" ? "Abrir caixa do dia" : "Abrir registro";
+  return <UnitSelectButton unitId={row.store_id} destination={destination} recordId={row.detail_id}
+    caseId={destination === "pos-venda-balcao" ? row.id : undefined}
+    day={destination === "caixa" ? saoPauloDay(new Date(row.occurred_at)) : undefined}
+    className="button-secondary">{label}</UnitSelectButton>;
+}
+
+function FinanceTotals({ rows, units, statuses }: { rows: Total[]; units: NetworkUnit[]; statuses: Record<string, string> }) {
+  const activeStatuses = Object.entries(statuses).filter(([status]) => rows.some((row) => row.status === status));
+  if (activeStatuses.length === 0) return null;
+  return <section aria-labelledby="network-finance-total"><h2 id="network-finance-total">Totais no período</h2>
+    <FinanceSummary label="Totais da consulta" metrics={activeStatuses.map(([status, label]) => {
+      const amount = addTotals(rows.filter((row) => row.status === status));
+      return { label, value: networkCents(amount.cents), detail: countLabel(amount.count, "registro", "registros") };
+    })} />
+    {units.length > 1 && <details className="units-panel mt-3">
+      <summary className="disclosure-button">Ver totais por unidade</summary>
+      <ul className="units-list">{units.flatMap((unit) => rows.filter((row) => row.store_id === unit.store_id).map((row) =>
+        <li key={`${unit.store_id}:${row.status}`}><span>{networkUnitLabel(unit)} · {statuses[row.status]}</span><strong>{networkCents(row.cents)}</strong></li>))}</ul>
+    </details>}
+  </section>;
+}
+
+export async function NetworkList({ section, searchParams }: { section: Section; searchParams: Promise<Parameters> }) {
+  const [{ client }, params] = await Promise.all([requireRole(["store_admin", "store_staff"]), searchParams]);
+  const { data: network, error: accessError } = await client.rpc("my_store_network");
+  const units = (network ?? []) as NetworkUnit[];
+  const filters = readNetworkFilters(section, params);
+  const title = section === "solicitacoes" ? "Solicitações e vendas da rede" : "Financeiro da rede";
+  if (accessError || units.length === 0) return <>
+    <NetworkTop />
+    <main className="units-main" id="conteudo"><FinanceHeading title={title} />
+      {accessError ? <p className="panel-error" role="alert">Não foi possível confirmar o acesso à rede. <RetryButton /></p>
+        : <p className="panel-error" role="alert">Acesso restrito à administração da matriz.</p>}
+      <Link className="button-secondary" href="/unidades">Minhas unidades</Link>
+    </main>
+  </>;
+
+  const categories: Record<string, Category> = NETWORK_CATEGORIES[section];
+  const category = categories[filters.category];
+  const unavailable = Boolean(filters.unit && !units.some((unit) => unit.store_id === filters.unit && unit.active));
+  const query = unavailable ? null : await client.rpc("store_network_overview", { p_from: filters.from, p_to: filters.to,
+    p_store: filters.unit, p_category: filters.category, p_status: filters.status, p_page: filters.page });
+  const result = query?.data as Result | null;
+  const unitOf = new Map(units.map((unit) => [unit.store_id, unit]));
+  const pages = result ? Math.max(1, Math.ceil(result.total_count / 30)) : 1;
+  return <>
+    <NetworkTop />
+    <main className="units-main" id="conteudo">
+      <FinanceHeading title={title} />
+      <NetworkNavigation current={section} filters={unavailable ? { ...filters, unit: null } : filters} />
+      <section className="units-panel" aria-labelledby="network-category-title">
+        <h2 id="network-category-title">{category.label}</h2>
+        <nav className="unit-periods" aria-label="Categoria">
+          {Object.entries(categories).map(([key, value]) => <Link className="unit-period" key={key}
+            href={networkHref(section, filters, { category: key, status: null, page: 1 })}
+            aria-current={key === filters.category ? "true" : undefined}>{value.label}</Link>)}
+        </nav>
+      </section>
+      <PeriodFilters filters={filters} units={units} category={category} clear={unavailable}
+        href={(period) => networkHref(section, { ...filters, ...period, page: 1 })} />
+      {query && !result && <p className="panel-error" role="alert">Não foi possível carregar os registros. <RetryButton /></p>}
+      {result && <>
+        {section === "financeiro" && <FinanceTotals rows={result.totals} units={units.filter((unit) => unit.active && (!filters.unit || filters.unit === unit.store_id))}
+          statuses={category.statuses} />}
+        <section className="units-panel" aria-labelledby="network-items-title">
+          <h2 id="network-items-title">Registros</h2>
+          <p>{result.total_count ? countLabel(result.total_count, "registro", "registros") : "Nenhum registro com estes filtros."}</p>
+          <ul className="units-list network-records">{result.items.map((row) => {
+            const unit = unitOf.get(row.store_id);
+            const status = category.statuses[row.status] ?? "Situação registrada";
+            const source = row.source && SOURCES[row.source];
+            const unitName = unit ? networkUnitLabel(unit) : "Unidade da rede";
+            const title = row.reference ?? source ?? status;
+            return <li key={`${row.id}:${row.status}`}><div>
+              <strong>{title}</strong>
+              <p>{unitName} · {formatDateTime(row.occurred_at)}</p>
+              <p>{[row.reference && source, status !== title && status, row.amount_cents === null ? null : networkCents(row.amount_cents)].filter(Boolean).join(" · ")}</p>
+            </div><RowLink row={row} category={filters.category} /></li>;
+          })}</ul>
+          {pages > 1 && <nav className="unit-periods" aria-label="Paginação">
+            {result.page > 1 && <Link className="unit-period" href={networkHref(section, filters, { page: result.page - 1 })}>Anterior</Link>}
+            <span className="unit-period" aria-current="page">Página {result.page} de {pages}</span>
+            {result.page < pages && <Link className="unit-period" href={networkHref(section, filters, { page: result.page + 1 })}>Próxima</Link>}
+          </nav>}
+        </section>
+      </>}
+    </main>
+  </>;
+}

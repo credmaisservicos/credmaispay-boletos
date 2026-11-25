@@ -8,6 +8,7 @@ import { requireRole } from "@/lib/auth/access";
 import { SUMMARY_DEFINITIONS, quickPeriods, readSummaryFilters, summaryHref, summaryTotals } from "@/lib/store/units-summary.mjs";
 import { unitPlace } from "@/lib/store/units.mjs";
 import { formatCents, formatDay } from "@/lib/ui/labels";
+import { NetworkSummary, type NetworkUnit } from "../network-overview";
 
 export const metadata: Metadata = { title: "Resumo das unidades · CredMaisPay" };
 
@@ -19,8 +20,11 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** Read-only summary of every unit this account administers. Nothing here moves money or changes the unit of any tab. */
 export default async function UnitsSummaryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { client } = await requireRole(["store_admin", "store_staff"]);
-  const filters = readSummaryFilters(await searchParams);
-  const { data: units, error: unitsError } = await client.rpc("my_units");
+  const [params, { data: units, error: unitsError }, { data: network }] = await Promise.all([
+    searchParams, client.rpc("my_units"), client.rpc("my_store_network"),
+  ]);
+  const filters = readSummaryFilters(params);
+  if (network?.length) return <NetworkSummary client={client} units={network as NetworkUnit[]} filters={filters} />;
   const administered = ((units ?? []) as Unit[]).filter((item) => item.role === "store_admin" && item.active);
   const denied = !unitsError && administered.length === 0;
   // A unit named in the address that this account does not administer is ignored (the database refuses it anyway).

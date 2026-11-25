@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import * as storePermissions from "../src/lib/store/permissions.ts";
 
 const require = createRequire(import.meta.url);
 const applicationId = "11111111-1111-4111-8111-111111111111";
@@ -14,7 +15,7 @@ function documents() {
     statement_month: index >= 3 ? `2026-0${index}-01` : null,
   }));
 }
-function setup({ status = "draft", applicationError = null, knownError = null, missing = false, copyError = null, rpcError = null, refreshedStatus = "draft", company = null } = {}) {
+function setup({ status = "draft", applicationError = null, knownError = null, missing = false, copyError = null, rpcError = null, refreshedStatus = "draft", company = null, permissions = {} } = {}) {
   const events = [];
   let applicationReads = 0;
   const client = {
@@ -33,7 +34,8 @@ function setup({ status = "draft", applicationError = null, knownError = null, m
     "next/cache": { revalidatePath: path => events.push(path) },
     "next/navigation": {},
     "next/server": { after: () => events.push("after") },
-    "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "store_staff", store_id: storeId } }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "store_staff", store_id: storeId, staff_profile: "vendedor", staff_permissions: permissions } }) },
+    "@/lib/store/permissions": storePermissions,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => { events.push("admin"); return { storage: { from: () => ({ copy: async () => { events.push("copy"); return { error: copyError }; } }) } }; } },
     "@/lib/billing/payment-terms": { PAYMENT_FREQUENCIES: ["monthly", "weekly", "fortnightly"] },
     "@/lib/validation/cpf": { validCpf: () => true },
@@ -60,6 +62,13 @@ test("application read failure asks for a retry without touching photos", async 
   const result = await submit(documents());
   assert.equal(result.ok, false);
   assert.match(result.message, /tente novamente/i);
+  assert.deepEqual(events, ["applications"]);
+});
+test("staff without submission permissions cannot copy phone photos", async () => {
+  const { submit, events } = setup({ permissions: { propostas_criar: false, propostas_complementar: false } });
+  const result = await submit(documents());
+  assert.equal(result.ok, false);
+  assert.match(result.message, /seu perfil/i);
   assert.deepEqual(events, ["applications"]);
 });
 test("incomplete document groups are rejected before copying", async () => {

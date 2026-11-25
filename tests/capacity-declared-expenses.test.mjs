@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import * as terms from "../src/lib/billing/payment-terms.ts";
+import * as storePermissions from "../src/lib/store/permissions.ts";
 import * as cnpj from "../src/lib/validation/cnpj.ts";
 import { loadTs } from "./_ts-module.mjs";
 
@@ -11,7 +12,7 @@ const require = createRequire(import.meta.url);
 const storeId = "22222222-2222-4222-8222-222222222222";
 const buyerCompany = loadTs("src/lib/billing/buyer-company.ts", { "@/lib/validation/cnpj": cnpj });
 
-function setup({ segment = "pneus" } = {}) {
+function setup({ segment = "pneus", permissions = {} } = {}) {
   const rpcs = [];
   const rows = [];
   const result = (table) => table === "platform_settings" ? { data: { default_addon_rate_bps: 1299, default_weekly_rate_bps: 999, default_fortnightly_rate_bps: 899 }, error: null }
@@ -25,7 +26,8 @@ function setup({ segment = "pneus" } = {}) {
   };
   const overrides = {
     zod: require("zod"), "next/cache": {}, "next/navigation": {}, "next/server": { after() {} },
-    "@/lib/auth/access": { getAccessContext: async () => ({ client, user: { id: "u" }, membership: { active: true, role: "store_staff", store_id: storeId } }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ client, user: { id: "u" }, membership: { active: true, role: "store_staff", store_id: storeId, staff_profile: "vendedor", staff_permissions: permissions } }) },
+    "@/lib/store/permissions": storePermissions,
     "@/lib/billing/payment-terms": terms, "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-14" },
     "@/lib/billing/buyer-company": buyerCompany,
   };
@@ -55,6 +57,15 @@ test("valor de despesa inválido recusa o envio sem gravar nada", async () => {
   const result = await create({ exp_moradia: "abc" });
   assert.equal(result.ok, false);
   assert.equal(rpcs.some((call) => call.name === "save_declared_expenses"), false);
+});
+
+test("complementar propostas não concede criação de proposta", async () => {
+  const { create, rpcs, rows } = setup({ permissions: { propostas_criar: false, propostas_complementar: true } });
+  const result = await create({ exp_moradia: "1200,50" });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /seu perfil/i);
+  assert.deepEqual(rows, []);
+  assert.deepEqual(rpcs, []);
 });
 
 const company = { buyer_type: "company", buyer_cnpj: "12.ABC.345/01de-35", buyer_legal_name: "  Oficina QA LTDA  ", buyer_address: "Rua A, 10,   São Paulo" };

@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import ts from "typescript";
 import { loadTs } from "./_ts-module.mjs";
+import { storeCan } from "../src/lib/store/permissions.ts";
 
 const capture = loadTs("src/lib/identity/capture.ts");
 const token = capture.newCaptureToken().token;
@@ -355,9 +356,10 @@ function linkAction({ membership, rpc = async () => ({ data: "2026-11-14T12:30:0
   const calls = [];
   const mod = loadTs("src/app/actions/identity.ts", {
     zod,
-    "@/lib/auth/access": { getAccessContext: async () => (membership ? { membership, client: { rpc: async (n, a) => { calls.push({ n, a }); return rpc(n, a); } } } : null) },
+    "@/lib/auth/access": { getAccessContext: async () => (membership ? { membership: { store_id: "test-store", ...membership }, client: { rpc: async (n, a) => { calls.push({ n, a }); return rpc(n, a); } } } : null) },
     "@/lib/identity/capture": capture,
     "@/lib/operator/permissions": { operatorCan: (role, permission) => role === "admin" || (role === "analyst" && permission === "credit") },
+    "@/lib/store/permissions": { storeCan },
   }, { APP_URL: "https://app.test/", STORE_HOST: "" });
   const form = new FormData();
   form.set("application_id", "6f1c1c7e-7a2e-4d0e-9c5a-2f6f0c3b9a11");
@@ -377,7 +379,7 @@ test("link: operador com crédito e dono/equipe da loja geram; token vai só em 
 });
 
 test("link: sem sessão, operador sem crédito, cliente/rua ou UUID inválido não chegam ao banco", async () => {
-  for (const membership of [null, { active: false, role: "store_admin" }, { active: true, role: "operator", operator_role: "finance" }, { active: true, role: "customer" }, { active: true, role: "field_agent" }]) {
+  for (const membership of [null, { active: false, role: "store_admin" }, { active: true, role: "operator", operator_role: "finance" }, { active: true, role: "customer" }, { active: true, role: "field_agent" }, { active: true, role: "store_staff", staff_permissions: { documentos_ler: false } }]) {
     const s = linkAction({ membership });
     const r = await s.run();
     assert.ok(!r.url && r.message);

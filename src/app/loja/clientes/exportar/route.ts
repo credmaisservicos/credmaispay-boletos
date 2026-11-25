@@ -10,7 +10,7 @@ import { searchTerm } from "@/lib/security/document-ref.mjs";
 export async function GET(request: Request) {
   const context = await getAccessContext();
   const storeId = context?.membership?.store_id;
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeId || !storeCan(context.membership, "vender") || !storeCan(context.membership, "financeiro") || !storeCan(context.membership, "clientes")) return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeId || !storeCan(context.membership, "clientes_exportar") || !storeCan(context.membership, "clientes_ler")) return new Response("Acesso negado.", { status: 403 });
   const search = new URL(request.url).searchParams;
   // Same search term as the list page (including the document `ref`).
   const { term: rawQuery } = searchTerm(Object.fromEntries(search));

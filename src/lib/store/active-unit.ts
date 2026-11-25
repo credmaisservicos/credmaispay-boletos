@@ -1,13 +1,18 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import { ACTIVE_UNIT_COOKIE, ACTIVE_UNIT_HEADER, requestedUnit } from "@/lib/store/active-unit.mjs";
+import { ACTIVE_UNIT_COOKIE, ACTIVE_UNIT_HEADER, STORE_DOWNLOAD_HEADER, requestedUnit } from "@/lib/store/active-unit.mjs";
 
-/** Unit named by the current request (tab header first, then the browser cookie); null outside a request. */
-export async function requestedUnitFromRequest() {
+/** Distinguish a unit explicitly named by the tab from a browser default on a fresh load. */
+export async function requestUnitSelection() {
   try {
     const [requestHeaders, jar] = await Promise.all([headers(), cookies()]);
-    return requestedUnit({ header: requestHeaders.get(ACTIVE_UNIT_HEADER), cookie: jar.get(ACTIVE_UNIT_COOKIE)?.value });
+    const header = requestHeaders.get(ACTIVE_UNIT_HEADER);
+    return { requested: requestedUnit({ header, cookie: jar.get(ACTIVE_UNIT_COOKIE)?.value }), explicit: header !== null, download: requestHeaders.get(STORE_DOWNLOAD_HEADER) === "1" };
   } catch {
-    return null;
+    return { requested: null, explicit: false, download: false };
   }
+}
+
+export async function requestedUnitFromRequest() {
+  return (await requestUnitSelection()).requested;
 }

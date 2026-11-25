@@ -17,7 +17,7 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 import { sealQuery } from "@/lib/security/document-ref.mjs";
 import { StoreToast } from "@/components/store/store-toast";
 import { ErrorNote } from "@/components/ui";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
 
@@ -55,7 +55,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     } else if (returnQuery) search.set("voltar", returnQuery);
     return `${CUSTOMER_LIST}/${id}${search.size ? `?${search}` : ""}`;
   };
-  const { client, storeId, storeName, user, membership } = await requireStore();
+  const { client, storeId, storeName, user, membership } = await requireStoreCan("clientes_ler");
   const { data: customer, error: customerError } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at, archived_at")
     .eq("id", id).eq("store_id", storeId).maybeSingle();
   if (customerError) return <div className="page-content ob-page cf-page">
@@ -72,8 +72,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const tags: string[] = tagRow?.tags ?? [];
 
   const firstName = customer.full_name.split(" ")[0];
-  const canSell = storeCan(membership, "vender");
-  const canManage = canSell && storeCan(membership, "clientes");
+  const canSell = storeCan(membership, "propostas_criar");
+  const canManage = storeCan(membership, "clientes_editar");
   const hasPhone = phone.length >= 10;
   // Ready message for the counter: opens the customer's chat with the text filled in; nothing is sent by the system.
   const greeting = `Olá, ${firstName}! Aqui é da ${storeName}. Tudo bem? Estou à disposição para o que precisar.`;

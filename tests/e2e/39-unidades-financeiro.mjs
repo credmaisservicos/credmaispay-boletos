@@ -1,6 +1,6 @@
-// Browser check of the unit overview, team per unit, advance clarity and new-unit prefill, in the fictitious demo (read only).
+// Browser check of the network overview, team, advance clarity and new-unit prefill in the read-only demo.
 // Usage: ENABLE_PRODUCTION_DEMO_PREVIEW=true pnpm dev -p 3107; node tests/e2e/39-unidades-financeiro.mjs [baseUrl]
-// Not covered here (needs real accounts): the database answers, two tabs on different units, granting/revoking on real links.
+// Database reads, actual unit changes and grants/revocations require real accounts in staging.
 import { AUDIT, checker, launch, pause } from "./_cdp.mjs";
 
 const b = await launch(process.argv[2] ?? "http://localhost:3107");
@@ -16,11 +16,11 @@ try {
   // 1. Minhas unidades leads to the summary.
   await b.viewport(1440); await b.open("/unidades"); await pause(1500);
   ok("Minhas unidades has the summary link", await b.evaluate(`!!document.querySelector('a[href="/unidades/resumo"]')`));
-  await b.clickText("Ver resumo de todas as unidades", "a"); await pause(3000);
+  await b.clickText("Resumo da rede", "a"); await pause(3000);
   ok("link opens the summary", await b.evaluate("location.pathname") === "/unidades/resumo");
   const text = await b.text("main");
   ok("summary lists both administered units", text.includes("Loja Exemplo · Shopping") && /Por unidade/.test(text));
-  ok("summary explains what each number counts", /O que cada número conta/.test(text) && /situação de agora/.test(text));
+  ok("summary explains advance dates and separates proposals waiting for signature", /Antecipações creditadas pela data do crédito/.test(text) && /Aprovadas aguardando aceite/.test(text));
   ok("summary shows the totals of the 2 units", /Total das 2 unidades/.test(text));
   ok("filter shows the selected period as pressed", await b.evaluate(`document.querySelector('.unit-period[aria-current="true"]')?.textContent`) === "Este mês");
 
@@ -31,7 +31,7 @@ try {
   ok("period chip pressed after navigation", await b.evaluate(`document.querySelector('.unit-period[aria-current="true"]')?.textContent`) === "Mês passado");
   await b.open("/unidades/resumo?unidade=00000000-0000-4000-8000-0000000000b2&de=2026-10-01&ate=2026-10-31"); await pause(1500);
   ok("unit filter restored from the address", await b.evaluate(`document.getElementById("sum-unit").value`) === "00000000-0000-4000-8000-0000000000b2");
-  ok("only the chosen unit is shown", await b.evaluate(`document.querySelectorAll(".units-grid .unit-card").length`) === 1);
+  ok("only the chosen unit is shown", await b.text("#network-total-title") === "Loja Exemplo · Shopping");
   ok("scope line names the period in Brasilia", /1 de out\. de 2026 a 31 de out\. de 2026 \(horário de Brasília\)/.test(await b.text(".unit-scope")));
   await b.open("/unidades/resumo?de=2026-02-30&ate=2026-03-01");
   let invalidNotice = "";
@@ -42,8 +42,37 @@ try {
   }
   ok("invalid date warns instead of silently changing", /Data inválida/.test(invalidNotice), invalidNotice);
   await b.open("/unidades/resumo?unidade=11111111-1111-4111-8111-111111111111"); await pause(2500);
-  const unitNotice = (await b.text(".info-banner")).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-  ok("unit outside the administered ones is ignored with a notice", unitNotice.includes("essa unidade nao esta entre as que voce administra") && unitNotice.includes("mostrando todas."), unitNotice);
+  const unitNotice = await b.text(".info-banner");
+  ok("unit outside the network stops the query", /Unidade indisponível/.test(unitNotice) && !(await b.text("#network-total-title")), unitNotice);
+  await b.open("/unidades/resumo?unidade=00000000-0000-4000-8000-0000000000b2");
+  await b.clickText("Vendas pagas no balcão", "main dd a"); await pause(1000);
+  const drilldown = new URLSearchParams(await b.evaluate("location.search"));
+  ok("metric opens the filtered branch sale list", drilldown.get("categoria") === "balcao" &&
+    drilldown.get("unidade") === "00000000-0000-4000-8000-0000000000b2");
+  ok("branch sale retains exact cents and the intended operational unit", /125,01/.test(await b.text(".network-records")) &&
+    await b.evaluate(`document.querySelector('.network-records input[name=unit_id]')?.value`) === drilldown.get("unidade"));
+  await b.open("/unidades/financeiro?categoria=caixa&situacao=retail");
+  ok("cash view keeps retail collections separate and shows their source store", /Pagamento direto à loja/.test(await b.text(".network-records")) &&
+    /Shopping/.test(await b.text(".network-records")));
+
+  // Report filters do not change the current operational choice in either browser tab.
+  const otherTab = await b.send("Runtime.evaluate", { expression: `(() => {
+    sessionStorage.setItem("cm_unit_tab", "matriz");
+    window.qaNetworkTab = window.open("/unidades/resumo?unidade=00000000-0000-4000-8000-0000000000b2");
+    return Boolean(window.qaNetworkTab);
+  })()`, userGesture: true, returnByValue: true });
+  try {
+    if (otherTab.result.value) {
+      await pause(1800);
+      await b.evaluate(`window.qaNetworkTab.sessionStorage.setItem("cm_unit_tab", "filial"); window.qaNetworkTab.location.href = "/unidades/financeiro?categoria=caixa"; true`);
+      await pause(1800);
+    }
+    ok("filter navigation preserves independent tab choices", otherTab.result.value && await b.evaluate(`
+      sessionStorage.getItem("cm_unit_tab") === "matriz" && window.qaNetworkTab.sessionStorage.getItem("cm_unit_tab") === "filial"
+    `));
+  } finally {
+    await b.evaluate(`window.qaNetworkTab?.close(); sessionStorage.removeItem("cm_unit_tab"); true`);
+  }
 
   // 3. Layout, contrast and focus on every size and theme.
   for (const mode of ["light", "dark"]) for (const width of SIZES) {
@@ -56,25 +85,17 @@ try {
   await b.tab(); await b.tab();
   ok("keyboard reaches the page controls with a visible focus", await b.evaluate(`(() => { const el = document.activeElement; return el && el !== document.body && getComputedStyle(el).outlineStyle !== "none" || el?.matches("a,button,input,select"); })()`));
 
-  // 4. Team: grant section, linked person with profile and "remover desta unidade".
-  await b.viewport(1440); await b.open("/loja/equipe"); await theme("light"); await pause(1500);
+  // 4. Team: network members, unit filter and an invitation pending acceptance.
+  await b.viewport(1440); await b.open("/unidades/equipe"); await theme("light"); await pause(1500);
   const team = await b.text("main");
-  ok("team offers access for people of another unit", /Dar acesso a quem já é de outra unidade/.test(team));
-  ok("linked person explains the profile is per unit", /o perfil vale só nesta unidade/.test(team));
-  ok("linked staff has Perfil nesta unidade", await b.evaluate(`[...document.querySelectorAll("button, summary, a")].some((el) => el.textContent.includes("Perfil nesta unidade"))`));
-  await b.evaluate(`document.querySelector(".store-team-list .action-menu summary, .store-team-list details > summary")?.click()`); await pause(500);
-  ok("Remover desta unidade is offered for the linked person", await b.evaluate(`document.body.innerText.includes("Remover desta unidade")`));
+  ok("team displays active and pending status", /Ativo/.test(team) && /Pendente/.test(team));
+  ok("read-only team preview hides mutation controls", !/Reenviar convite|Novo funcionário/.test(team));
+  await b.open("/unidades/equipe?unidade=00000000-0000-4000-8000-0000000000b2");
+  ok("team restores branch filter", await b.evaluate(`document.querySelector('select[name=unidade]')?.value`) === "00000000-0000-4000-8000-0000000000b2");
   for (const mode of ["light", "dark"]) for (const width of SIZES) {
-    await front(); await b.viewport(width); await b.open("/loja/equipe"); await theme(mode); await pause(700);
+    await front(); await b.viewport(width); await b.open("/unidades/equipe"); await theme(mode); await pause(700);
     ok(`team ${mode} ${width}: no horizontal scroll`, !(await overflow()));
   }
-  // The confirmation dialog states the consequences and cancels without a request.
-  await b.viewport(1440); await b.open("/loja/equipe"); await theme("light");
-  await b.clickText("Dar acesso a uma pessoa", "button"); await pause(800);
-  const dialog = await b.evaluate(`document.querySelector("dialog[open]")?.innerText ?? ""`);
-  ok("grant confirmation explains the consequences", /só com o perfil escolhido/.test(dialog) && /Cada mudança fica registrada/.test(dialog), dialog.slice(0, 120));
-  await b.key("Escape", "Escape", 27); await pause(500);
-  ok("Escape cancels the confirmation", await b.evaluate(`!document.querySelector("dialog[open]")`));
 
   // 5. Financeiro: advance next step and installments note.
   await b.viewport(1440); await b.open("/loja/repasses"); await theme("light"); await pause(1500);
@@ -92,6 +113,13 @@ try {
   ok("e-mail is the account's and read only", await b.evaluate(`document.getElementById("reg-responsible_email")?.readOnly ?? true`));
   ok("terms are not pre-accepted", await b.evaluate(`!document.querySelector('input[name="terms"]')?.checked`));
   ok("no JavaScript errors on the visited pages", b.errors.length === 0, JSON.stringify(b.errors.slice(0, 3)));
+
+  await b.cookies([["cmp_preview_role", "store_staff"], ["cmp_preview_browser", "1"]]);
+  await b.open("/unidades");
+  ok("employee has no network consultation links", !(await b.evaluate(`document.querySelector('nav[aria-label="Rede de unidades"]')`)));
+  await b.open("/unidades/financeiro");
+  ok("employee is denied direct network finance URL", /Acesso restrito/.test(await b.text("main")) &&
+    !(await b.evaluate(`Boolean(document.querySelector(".network-records"))`)));
 } finally {
   await b.close();
 }

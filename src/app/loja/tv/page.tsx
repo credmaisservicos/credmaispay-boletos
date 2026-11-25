@@ -1,6 +1,6 @@
 import "./tv.css";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { loadApprovalValidity } from "@/lib/queries/applications";
 import { TvClock, TvUpdateStatus } from "./tv-clock";
@@ -9,7 +9,7 @@ import { ErrorNote } from "@/components/ui";
 
 /** Store TV panel: sales of the day and month, analysis queue, approvals waiting and the month goal (refreshes every minute). */
 export default async function StoreTvPage() {
-  const { client, storeName, storeId } = await requireStore();
+  const { client, storeName, storeId } = await requireStoreCan("propostas_ler");
   const today = todayInBrazil();
   const since = new Date(`${today}T00:00:00-03:00`).toISOString();
   const monthSince = new Date(`${today.slice(0, 7)}-01T00:00:00-03:00`).toISOString();

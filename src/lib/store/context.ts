@@ -16,7 +16,7 @@ const loadStore = cache(async () => {
   const context = await requireRole(["store_admin", "store_staff"]);
   // Several units and none picked (new session, or the picked one is no longer usable): the user chooses first.
   // A single-unit account never sees this screen.
-  if (context.unit.needsChoice) redirect("/unidades");
+  if (context.unit.needsChoice || !context.membership.store_id) redirect("/unidades");
   const storeId = context.membership.store_id!;
   const [{ data: store }, { data: blocked, error: billingError }] = await Promise.all([
     context.client.from("stores").select("id, name, segment").eq("id", storeId).maybeSingle(),
@@ -40,6 +40,12 @@ export async function requireStore(allowWhenBlocked = false) {
 export async function requireStoreCan(capability: StoreCapability | StoreCapability[], allowWhenBlocked = false) {
   const context = await requireStore(allowWhenBlocked);
   if (![capability].flat().every((item) => storeCan(context.membership, item))) redirect("/loja?permissao=1");
+  return context;
+}
+
+export async function requireStoreAny(capabilities: StoreCapability[]) {
+  const context = await requireStore();
+  if (!capabilities.some((capability) => storeCan(context.membership, capability))) redirect("/loja?permissao=1");
   return context;
 }
 

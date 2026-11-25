@@ -12,7 +12,7 @@ import { APPLICATION_STATUS_LABELS, formatCpf } from "@/lib/ui/labels";
 export async function GET(request: Request) {
   const context = await getAccessContext();
   const storeId = context?.membership?.store_id;
-  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeId || !storeCan(context.membership, "vender")) return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeId || !storeCan(context.membership, "propostas_exportar")) return new Response("Acesso negado.", { status: 403 });
 
   const search = new URL(request.url).searchParams;
   const params = Object.fromEntries(search);

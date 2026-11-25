@@ -17,7 +17,7 @@ function loadPage(area, authorization) {
     "@/components/ui": { ErrorNote: "ErrorNote" },
     "@/lib/operator/context": { requireOperator: authorization },
     "@/lib/operator/permissions": { operatorCan: (role, permission) => permission === "finance" && ["finance", "admin"].includes(role) },
-    "@/lib/store/context": { requireStoreCan: authorization },
+    "@/lib/store/context": { requireStoreAny: authorization },
     "@/lib/store/permissions": { storeCan: (member, capability) => member.role === "store_admin" || member.staff_permissions?.[capability] === true },
     "@/lib/ui/labels": { formatCents: (value) => `BRL ${value}`, formatDay: String, todayInBrazil: () => "2026-11-25" },
   };
@@ -77,8 +77,8 @@ test("an authorized operator can return to their most recent financial review", 
 test("the store workspace reads only the authorized unit and does not show zero after a failed read", async () => {
   const calls = [];
   const page = loadPage("loja", async (capability) => {
-    assert.equal(capability, "financeiro");
-    return { storeId: "unit-qa", membership: { role: "store_staff" }, client: { rpc: async (name, params) => {
+    assert.deepEqual(capability, ["repasses_ler", "caixa_ler", "financeiro_ler"]);
+    return { storeId: "unit-qa", membership: { role: "store_staff", staff_permissions: { repasses_ler: true, caixa_ler: true, propostas_ler: true } }, client: { rpc: async (name, params) => {
       calls.push({ name, params });
       return name === "payout_summary" ? { error: { code: "offline" } } : { data: { sales: { amount_cents: 3500 } } };
     } } };

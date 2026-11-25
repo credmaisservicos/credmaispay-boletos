@@ -1,4 +1,5 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
+import { parseUnitId } from "@/lib/store/active-unit.mjs";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeContactPhone, storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { FICHAS_FILTERS, fichasReturnParam } from "@/lib/store/application-list-return";
@@ -12,16 +13,16 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 import Link from "next/link";
 import { Camera, ClipboardList, Megaphone } from "lucide-react";
 import { restorePreApplication } from "@/app/actions/store-edits";
-import { setPreApplicationStatus } from "@/app/actions/store-tools";
+import { assignStorePreApplication, setPreApplicationStatus } from "@/app/actions/store-tools";
 import { ErrorNote } from "@/components/ui";
 import { StoreToast } from "@/components/store/store-toast";
 import { RankBars } from "@/components/charts";
 import { ListPagination } from "@/components/list-pagination";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
 
-type PreApplication = { id: string; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null; source: string | null; preferred_visit: string | null };
+type PreApplication = { id: string; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null; source: string | null; preferred_visit: string | null; assigned_staff_id: string | null };
 
 /** Day N days ago (YYYY-MM-DD). */
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
@@ -36,12 +37,15 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 /** Forms filled by customers on the store's public page (data + document photos). */
-export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; q?: string; origem?: string | string[]; ordem?: string; de?: string; ate?: string; ref?: string }> }) {
-  const { client, storeId, storeName, membership } = await requireStore();
+export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; q?: string; origem?: string | string[]; ordem?: string; de?: string; ate?: string; ref?: string; ficha?: string }> }) {
+  const { client, storeId, storeName, membership } = await requireStoreCan("propostas_ler");
   const params = await searchParams;
-  const canSell = storeCan(membership, "vender");
+  const canSell = storeCan(membership, "propostas_criar");
+  const canComplement = storeCan(membership, "propostas_complementar");
+  const canReadDocuments = storeCan(membership, "documentos_ler");
   const filters = FICHAS_FILTERS;
-  const filter = filters.some((item) => item.key === params.filtro) ? params.filtro! : "abertas";
+  const specificForm = parseUnitId(params.ficha);
+  const filter = filters.some((item) => item.key === params.filtro) ? params.filtro! : specificForm ? "todas" : "abertas";
   const { term: rawQuery, ref } = sealedSearch(params), term = searchTerm(rawQuery);
   const source = queryText(params.origem);
   const order = params.ordem === "antigas" ? "antigas" : "recentes";
@@ -49,7 +53,8 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   let page = storeListPage(params.pagina);
   const PAGE = 50;
   const buildQuery = (n: number) => {
-    let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id, source, preferred_visit", { count: "exact" }).eq("store_id", storeId).order("created_at", { ascending: order === "antigas" }).order("id").range((n - 1) * PAGE, n * PAGE - 1);
+    let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id, source, preferred_visit, assigned_staff_id", { count: "exact" }).eq("store_id", storeId).order("created_at", { ascending: order === "antigas" }).order("id").range((n - 1) * PAGE, n * PAGE - 1);
+    if (specificForm) query = query.eq("id", specificForm);
     if (filter === "abertas") query = query.in("status", ["new", "opened"]);
     if (filter === "novas") query = query.eq("status", "new");
     if (filter === "atendimento") query = query.eq("status", "opened");
@@ -74,6 +79,10 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   }
   const rows = (data ?? []) as PreApplication[];
+  const { data: assignees } = storeCan(membership, "propostas_atribuir")
+    ? await client.rpc("store_pre_application_assignees")
+    : { data: [] };
+  const assignmentOptions = (assignees ?? []) as { user_id: string; display_name: string }[];
   const queryFor = (extra: Record<string, string>) => {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries({ filtro: filter, ...(ref ? { ref } : { q: rawQuery }), origem: source, ordem: order === "antigas" ? order : "", de: from, ate: to, ...extra })) if (value) query.set(key, value);
@@ -84,6 +93,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const returnQuery = queryFor({ pagina: page > 1 ? String(page) : "" });
   const returnParam = fichasReturnParam(returnQuery);
   const activeFilters = [
+    ...(specificForm ? [{ label: "Ficha selecionada", href: "/loja/fichas" }] : []),
     ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: link({ q: "", ref: "" }) }] : []),
     ...(filter !== "abertas" ? [{ label: filters.find((item) => item.key === filter)!.label, href: link({ filtro: "abertas" }) }] : []),
     ...(source ? [{ label: `Origem: ${sourceLabel(source)}`, href: link({ origem: "" }) }] : []),
@@ -94,7 +104,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const visits = new Map<string, number>();
   for (const row of visitRows ?? []) visits.set(row.source || "direto", (visits.get(row.source || "direto") ?? 0) + Number(row.visits));
   const totalVisits = [...visits.values()].reduce((sum, value) => sum + value, 0);
-  const sessions = rows.flatMap((row) => row.upload_session_id ? [row.upload_session_id] : []);
+  const sessions = canReadDocuments ? rows.flatMap((row) => row.upload_session_id ? [row.upload_session_id] : []) : [];
   const cpfs = [...new Set(rows.map((row) => row.cpf))];
   const [{ data: files, error: filesError }, { data: customers, error: customersError }, { data: referrals }] = await Promise.all([
     sessions.length ? client.from("upload_session_files").select("session_id, slot").in("session_id", sessions) : Promise.resolve({ data: [] as { session_id: string; slot: string }[], error: null }),
@@ -157,7 +167,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     {(filesError || relatedUnavailable) && <ErrorNote retry>Não foi possível consultar todos os documentos ou vínculos com solicitações. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
     {!error && rows.length === 0 && <section className="ob-card lv-empty"><ClipboardList size={24} aria-hidden /><div><h2>{activeFilters.length ? "Nenhuma ficha neste filtro" : "Nenhuma ficha para atender"}</h2><p className="ob-quiet">{activeFilters.length ? "Ajuste ou limpe os filtros acima para ver outras fichas." : "As fichas preenchidas pelo link ou pelo cartaz da loja aparecem aqui."}</p></div>{!activeFilters.length && <Link className="ob-btn is-dark" href="/loja/divulgacao">Divulgar link da loja</Link>}</section>}
     {rows.length > 0 && <div className="overflow-x-auto ob-card lv-table-card"><table className="data-table store-cards">
-      <thead><tr><th>Cliente</th><th>Produto e valor</th><th>Recebida</th><th>Documentos</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
+      <thead><tr><th>Cliente</th><th>Produto e valor</th><th>Recebida</th>{canReadDocuments && <th>Documentos</th>}<th><span className="screen-reader-only">Ações</span></th></tr></thead>
       <tbody className="om-stagger">{rows.map((row) => {
       const application = applicationFor(row);
       const status = application && row.status !== "discarded" ? STATUS.converted : STATUS[row.status] ?? { label: "Situação não reconhecida", tone: "status-review" };
@@ -176,14 +186,25 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
           {row.status === "discarded" && <small>Fora da fila. Restaure só se o cliente quiser continuar.</small>}</td>
         <td data-label="Produto e valor">{row.product || "Produto não informado"}<small>{row.amount_cents !== null ? formatCents(Number(row.amount_cents)) : "Valor não informado"}{row.preferred_visit ? ` · visita: ${row.preferred_visit}` : ""}</small></td>
         <td data-label="Recebida"><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><small>{row.source ? sourceLabel(row.source) : "Link direto"}</small></td>
-        <td data-label="Documentos"><span className="inline-flex items-center gap-1"><Camera size={14} aria-hidden />{filesError ? "Indisponível" : photos === 0 ? "Nenhum arquivo enviado" : `${photos} ${photos === 1 ? "arquivo recebido" : "arquivos recebidos"}`}</span>
-          {!converted && row.status !== "discarded" && <small>{filesError ? "Tente novamente antes de orientar o cliente." : photos === 0 ? "Peça os documentos ou fotografe na loja." : missingDocs.length ? `Confira as pendências: ${missingDocs.join(", ")}.` : "Revise os arquivos antes de enviar."}</small>}</td>
+        {canReadDocuments && <td data-label="Documentos"><span className="inline-flex items-center gap-1"><Camera size={14} aria-hidden />{filesError ? "Indisponível" : photos === 0 ? "Nenhum arquivo enviado" : `${photos} ${photos === 1 ? "arquivo recebido" : "arquivos recebidos"}`}</span>
+          {!converted && row.status !== "discarded" && <small>{filesError ? "Tente novamente antes de orientar o cliente." : photos === 0 ? "Peça os documentos ou fotografe na loja." : missingDocs.length ? `Confira as pendências: ${missingDocs.join(", ")}.` : "Revise os arquivos antes de enviar."}</small>}</td>}
         <td className="text-right"><div className="inline-actions !flex-wrap">
           {application ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}${returnParam ? `?${returnParam}` : ""}`}>Ver solicitação</Link>
             : converted ? <Link className="button-secondary" href={`/loja/solicitacoes?q=${encodeURIComponent(row.full_name)}`}>Buscar solicitação</Link>
-            : canSell && !relatedUnavailable && (row.status === "discarded"
-              ? <form action={restorePreApplication}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-secondary" pendingLabel="Restaurando…">Restaurar</PendingSubmit></form>
-              : <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-primary" pendingLabel="Abrindo ficha…">{row.status === "opened" ? "Continuar atendimento" : "Conferir e criar solicitação"}</PendingSubmit></form>)}
+            : !relatedUnavailable && (row.status === "discarded"
+              ? canComplement && <form action={restorePreApplication}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-secondary" pendingLabel="Restaurando…">Restaurar</PendingSubmit></form>
+              : canSell && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-primary" pendingLabel="Abrindo ficha…">{row.status === "opened" ? "Continuar atendimento" : "Conferir e criar solicitação"}</PendingSubmit></form>)}
+          {assignmentOptions.length > 0 && !converted && row.status !== "discarded" && <details>
+            <summary className="button-secondary">Atribuir responsável</summary>
+            <form action={assignStorePreApplication} className="mt-2">
+              <input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltarFichas" value={returnQuery} />
+              <label className="store-filter-field">Responsável<select name="user_id" required defaultValue={row.assigned_staff_id ?? ""}>
+                <option value="" disabled>Escolher pessoa</option>
+                {assignmentOptions.map((person) => <option key={person.user_id} value={person.user_id}>{person.display_name}</option>)}
+              </select></label>
+              <PendingSubmit className="button-secondary" pendingLabel="Atribuindo…">Atribuir</PendingSubmit>
+            </form>
+          </details>}
           {(phone || (canSell && !relatedUnavailable && !converted && row.status !== "discarded")) && <ActionMenu title={`Ficha de ${row.full_name}`}>{phone && <a className="button-secondary" href={`https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${row.full_name.split(" ")[0]}! Aqui é da ${storeName}. Recebemos sua ficha do crediário. ${filesError ? "Podemos conferir os documentos e combinar o atendimento?" : photos >= 4 ? "Quando pode vir à loja para conferirmos os documentos?" : "Para seguir, precisamos das fotos dos documentos (RG ou CNH, comprovante de endereço e de renda). Pode mandar por aqui ou trazer na loja?"}`)}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
           {canSell && !relatedUnavailable && !converted && row.status !== "discarded" && <details><summary className="button-secondary cursor-pointer">Descartar</summary><form action={setPreApplicationStatus} className="mt-2"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="discarded" /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-secondary" pendingLabel="Descartando…">Confirmar: descartar a ficha de {row.full_name.split(" ")[0]}</PendingSubmit></form></details>}</ActionMenu>}
         </div></td>

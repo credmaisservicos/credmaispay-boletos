@@ -87,7 +87,7 @@ reset role;
 select set_config('request.headers','{"x-active-store":"not-a-uuid"}',true);
 set local role authenticated;
 do $$begin
-  if (select private.current_store_id()) is distinct from current_setting('qa.mu.sa')::uuid then raise exception 'malformed header must behave as no header'; end if;
+  if (select private.current_store_id()) is not null then raise exception 'malformed header fell back to the first store'; end if;
 end$$;
 reset role;
 

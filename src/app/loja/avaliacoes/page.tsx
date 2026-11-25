@@ -6,7 +6,7 @@ import { CountUp } from "@/components/operator/count-up";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
-import { requireStore } from "@/lib/store/context";
+import { requireStoreCan } from "@/lib/store/context";
 import { storeListPage } from "@/lib/store/list-filters";
 import { formatDateTime } from "@/lib/ui/labels";
 import { StoreCrumb } from "@/components/store/store-crumb";
@@ -15,7 +15,7 @@ const stars = (value: number) => "★".repeat(Math.min(5, Math.max(0, value))) +
 type Params = { nota?: string; comentario?: string; ordem?: string; pagina?: string };
 
 export default async function StoreRatingsPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const { client, storeId } = await requireStore();
+  const { client, storeId } = await requireStoreCan("clientes_ler");
   const params = await searchParams, note = /^[1-5]$/.test(params.nota ?? "") ? params.nota! : "", comments = params.comentario === "sim", oldest = params.ordem === "antigas", pageSize = 25;
   let page = storeListPage(params.pagina);
   const load = (at: number) => {

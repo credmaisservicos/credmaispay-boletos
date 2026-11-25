@@ -196,5 +196,5 @@ test("financeiro: antecipação separada da cobrança do cliente, com valor prev
   assert.match(card, /Não depende de o cliente pagar todas as parcelas/);
   const detail = read("src/app/loja/solicitacoes/[id]/page.tsx");
   assert.match(detail, /<AdvanceCard/);
-  assert.match(detail, /storeCan\(membership, "financeiro"\)/);
+  assert.match(detail, /storeCan\(membership, "repasses_ler"\)/);
 });

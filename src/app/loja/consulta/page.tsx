@@ -6,8 +6,8 @@ import Link from "next/link";
 import styles from "./consulta.module.css";
 
 export default async function StoreCpfLookupPage() {
-  const { membership } = await requireStoreCan("vender");
-  const canConsult = storeCan(membership, "consultas");
+  const { membership } = await requireStoreCan(["clientes_ler", "propostas_criar"]);
+  const canConsult = storeCan(membership, "consultas_fazer");
   return <div className={`page-content store-list-page store-complete store-cpf ob-page lv-page ${styles.page}`}>
     <header className="ob-hello">
       <div><StoreCrumb parent="Clientes" href="/loja/clientes">Consulta CPF</StoreCrumb><h1>Consulta CPF</h1><p>Consulte gratuitamente o histórico de um CPF no crediário da CredMaisPay.</p></div>
