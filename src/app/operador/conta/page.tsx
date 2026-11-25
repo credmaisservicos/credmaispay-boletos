@@ -59,7 +59,7 @@ export default async function OperatorAccountPage() {
         </section>
         <section className="detail-card">
           <div className="form-panel-heading"><span className="form-step"><KeyRound size={15} aria-hidden="true" /></span><div><h2>Trocar senha</h2><p>Use pelo menos 12 caracteres.</p></div></div>
-          <SetPasswordForm />
+          <SetPasswordForm email={user.email ?? ""} />
         </section>
       </div>
     </div>

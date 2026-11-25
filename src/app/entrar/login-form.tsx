@@ -25,11 +25,11 @@ export function LoginForm({ previewOnly = false }: { previewOnly?: boolean }) {
     try {
       const form = new FormData(event.currentTarget);
       const { error } = await client.auth.signInWithPassword({
-        email: String(form.get("email")),
+        email: String(form.get("email") ?? "").trim().toLowerCase(),
         password: String(form.get("password")),
       });
       if (error) {
-        setMessage("Não foi possível entrar. Confira o e-mail e a senha ou procure o administrador da plataforma.");
+        setMessage("E-mail ou senha não conferem. Use o e-mail que recebeu o convite desta loja (cada loja ou filial tem o seu). Se esqueceu a senha, use “Esqueci minha senha”.");
         return;
       }
 
