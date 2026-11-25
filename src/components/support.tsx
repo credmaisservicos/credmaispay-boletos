@@ -7,7 +7,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { ListPagination } from "@/components/list-pagination";
 import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type InternalNote, type TeamOperator } from "@/components/operator/service-panels";
 import { PendingSubmit } from "@/components/pending-submit";
-import { SupportReplyForm, SupportReadReceipt } from "@/components/support-forms";
+import { SupportReplyForm, SupportConversationView } from "@/components/support-forms";
 import { SupportStatus, supportPath, type SupportArea } from "@/components/support-inbox";
 import { ErrorNote } from "@/components/ui";
 import { contactLinks } from "@/lib/operator/service-rules.mjs";
@@ -76,7 +76,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
     : ticket.fee_id && fee?.data ? operatorSide ? "/operador/mensalidades" : "/loja/mensalidade#mensalidade-" + ticket.fee_id : null;
 
   return <article className="support-conversation">
-    {latestVisible && <SupportReadReceipt ticketId={id} through={latestVisible} />}
+    <SupportConversationView ticketId={id} through={latestVisible} latestAt={messagePage === 1 ? ticket.last_message_at : null} />
     <header className="support-thread-heading support-sheet">
       <Link href={base + "?" + returnQuery} className="button-secondary support-back"><ArrowLeft size={14} aria-hidden /> Voltar aos chamados</Link>
       <p>{supportProtocol(ticket.id)} ? {store?.name ?? "Loja"}</p>
@@ -103,7 +103,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
       <div className="panel-header"><div><h2>Conversa</h2><p>{error ? "Consulta indisponível" : `${messageCount ?? 0} mensagem(ns) · mais recentes na primeira página`}</p></div></div>
       {messagePage > 1 && <p className="store-result-summary"><Link className="button-secondary" href={conversationHref(1)}>Ver mensagens mais recentes</Link></p>}
       {!error && messages.length === 0 && <p className="empty-state">Nenhuma mensagem neste chamado. Use o campo abaixo para responder.</p>}
-      <div className="support-thread support-message-stack">{(messages ?? []).map((message) => <div key={message.id} className={`support-message ${mine(message.from_operator) ? "is-mine" : ""}`}>
+      <div className="support-thread support-message-stack" id="support-message-history" role="region" tabIndex={0} aria-label="Histórico de mensagens">{(messages ?? []).map((message) => <div key={message.id} className={`support-message ${mine(message.from_operator) ? "is-mine" : ""}`}>
         <small>{message.from_operator ? "CredMaisPay" : store?.name ?? "Loja"}{message.author_id === userId ? " (você)" : ""} · {formatDateTime(message.created_at)}</small>
         <p>{message.body}</p>
       </div>)}</div>

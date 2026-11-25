@@ -48,13 +48,17 @@ function TicketFields({ operator, link, stores, selectedStore, category, returnQ
   </form>;
 }
 
-export function SupportReadReceipt({ ticketId, through }: { ticketId: string; through: string }) {
+export function SupportConversationView({ ticketId, through, latestAt }: { ticketId: string; through: string | null; latestAt: string | null }) {
   useEffect(() => {
+    const messages = document.getElementById("support-message-history");
+    if (messages) messages.scrollTop = latestAt ? messages.scrollHeight : 0;
+    if (!through) return;
+
     const mark = () => { if (document.visibilityState === "visible") void markSupportRead(ticketId, through).catch(() => undefined); };
     mark();
     document.addEventListener("visibilitychange", mark);
     return () => document.removeEventListener("visibilitychange", mark);
-  }, [ticketId, through]);
+  }, [ticketId, through, latestAt]);
   return null;
 }
 
