@@ -106,7 +106,7 @@ begin
         (p_priority is null or t.priority = p_priority)
       ))
       and (trim(coalesce(p_query, '')) = '' or
-        position(lower(trim(p_query)) in lower(concat_ws(' ', t.subject, s.name, s.city, a.protocol, t.id::text, 'CH-' || left(t.id::text, 8)))) > 0)
+        position(lower(trim(p_query)) in lower(concat_ws(' ', t.subject, s.name, s.city, a.protocol, t.id::text, 'CH-' || right(t.id::text, 8)))) > 0)
     ), filtered as (
       select * from candidates where p_filter = 'todos'
         or (p_filter = 'responder' and status = 'open' and not paused)

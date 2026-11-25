@@ -97,7 +97,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
     <SupportConversationView ticketId={id} through={latestVisible} latestAt={messagePage === 1 ? ticket.last_message_at : null} />
     <header className="support-thread-heading support-sheet">
       <Link href={base + "?" + returnQuery} className="button-secondary support-back"><ArrowLeft size={14} aria-hidden /> Voltar aos chamados</Link>
-      <p>{supportProtocol(ticket.id)} ? {store?.name ?? "Loja"}</p>
+      <p>{supportProtocol(ticket.id)} · {store?.name ?? "Loja"}</p>
       <h1>{ticket.subject}</h1>
       <div className="support-thread-meta">
         <SupportStatus status={ticket.status} area={area} requested={ticket.requested_reply_at === ticket.last_message_at} />
@@ -122,7 +122,6 @@ export async function SupportThread({ client, area, id, query, userId, financial
     {query.erro && <div className="form-error mb-4" role="alert">{ERRORS[query.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar as mensagens.</ErrorNote>}
     <section className="support-sheet support-messages" id="conversa" aria-label="Conversa">
-      <div className="panel-header"><div><h2>Conversa</h2><p>{error ? "Consulta indisponível" : `${messageCount ?? 0} mensagem(ns) · mais recentes na primeira página`}</p></div></div>
       {messagePage > 1 && <p className="store-result-summary"><Link className="button-secondary" href={conversationHref(1)}>Ver mensagens mais recentes</Link></p>}
       {!error && messages.length === 0 && <p className="empty-state">Nenhuma mensagem neste chamado. Use o campo abaixo para responder.</p>}
       <div className="support-thread support-message-stack" id="support-message-history" role="region" tabIndex={0} aria-label="Histórico de mensagens">{(messages ?? []).map((message) => <div key={message.id} className={`support-message ${mine(message.from_operator) ? "is-mine" : ""}`}>

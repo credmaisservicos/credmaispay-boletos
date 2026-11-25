@@ -150,7 +150,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         (args.p_category && args.p_category !== (row.category ?? "outro")) ||
         (args.p_owner && args.p_owner !== row.assignee_id) ||
         (args.p_unassigned && row.assignee_id) || (args.p_priority && args.p_priority !== row.priority))) return [];
-      if (term && ![row.subject, store?.name, store?.city, application?.protocol, row.id, "CH-" + String(row.id).slice(0, 8)].join(" ").toLowerCase().includes(term)) return [];
+      if (term && ![row.subject, store?.name, store?.city, application?.protocol, row.id, "CH-" + String(row.id).slice(-8)].join(" ").toLowerCase().includes(term)) return [];
       return [{ ...row, store_name: store?.name, store_city: store?.city, parent_name: parent?.name, protocol: application?.protocol,
         category: row.category ?? "outro", unread: false, paused: false, paused_until: null,
       } as Row];

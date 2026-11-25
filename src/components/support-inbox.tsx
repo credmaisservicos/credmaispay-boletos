@@ -106,14 +106,16 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
     {!compact && assistant}
     <section className="support-sheet" aria-label="Chamados">
       <div className="support-toolbar">
-        <FilterChips active={active} items={tabs.map(({ key, label }) => ({
+        {!compact && <FilterChips active={active} items={tabs.map(({ key, label }) => ({
           key, label: data ? label + " (" + (data.counts[key] ?? 0) + ")" : label, href: href(1, key),
-        }))} />
+        }))} />}
         <form method="get" action={base} className="support-search" role="search">
-          <input type="hidden" name="filtro" value={active} />
+          {compact ? <label>Situação<select name="filtro" defaultValue={active}>
+            {tabs.map(({ key, label }) => <option key={key} value={key}>{label}{data ? " (" + (data.counts[key] ?? 0) + ")" : ""}</option>)}
+          </select></label> : <input type="hidden" name="filtro" value={active} />}
           <div className="support-search-row">
-            <label className="screen-reader-only" htmlFor="support-search">Buscar chamado</label>
-            <input id="support-search" name="q" defaultValue={term} type="search" maxLength={100} placeholder={operator ? "Loja, assunto ou protocolo" : "Assunto ou protocolo"} />
+            <label className="screen-reader-only" htmlFor="support-search">Buscar chamado por assunto, loja ou protocolo</label>
+            <input id="support-search" name="q" defaultValue={term} type="search" maxLength={100} placeholder={operator ? "Loja ou protocolo" : "Assunto ou protocolo"} />
             <button className="button-secondary" type="submit"><Search size={15} aria-hidden /> Buscar</button>
           </div>
           {operator && <details className="support-filters" open={filtersApplied}>

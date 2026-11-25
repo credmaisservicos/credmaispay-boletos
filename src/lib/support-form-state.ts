@@ -20,7 +20,7 @@ export function supportId(value: string | null | undefined) {
 }
 
 export function supportProtocol(id: string) {
-  return "CH-" + id.slice(0, 8).toUpperCase();
+  return "CH-" + id.slice(-8).toUpperCase();
 }
 
 export function supportFormValues(data: FormData) {
