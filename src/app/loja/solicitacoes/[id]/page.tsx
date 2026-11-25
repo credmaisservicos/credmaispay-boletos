@@ -6,12 +6,11 @@ import { Suspense } from "react";
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Banknote, Check, CheckCircle2, FilePlus2, FileText, Hourglass, House, IdCard, Landmark, LifeBuoy, MessageCircle, Phone, ReceiptText, RotateCcw, WalletCards, type LucideIcon } from "lucide-react";
+import { Banknote, Check, CheckCircle2, FilePlus2, FileText, Hourglass, House, IdCard, Landmark, LifeBuoy, MessageCircle, Phone, ReceiptText, RotateCcw, type LucideIcon } from "lucide-react";
 import { CopyProtocol } from "@/components/store/copy-protocol";
 import { StoreApplicationStatus, StoreStatusPill } from "@/components/store/store-status";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { OtherLateNotice } from "@/components/store/other-late-notice";
-import { completeSale } from "@/app/actions/applications";
 import { cancelApplication } from "@/app/actions/cancellations";
 import { CancelForm } from "@/components/cancel-form";
 import { RatingCard } from "@/components/rating-card";
@@ -24,10 +23,14 @@ import { ContractCard, type SaleContract } from "@/components/billing/contract-c
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { CounterAccept } from "@/components/store/counter-accept";
 import { DeliveryCard, type Delivery } from "@/components/store/delivery-card";
-import { DueDateInput } from "@/components/store/due-date-input";
 import { transferApplication } from "@/app/actions/wave2";
 import { CancellationRequestCard, type CancellationRequest } from "@/components/store/cancellation-request";
-import { NextStepCard } from "@/components/store/next-step-card";
+import { SaleNextAction } from "@/components/store/next-step-card";
+import { StoreCrumb } from "@/components/store/store-crumb";
+import { ErrorNote } from "@/components/ui";
+import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery } from "@/lib/store/application-list-return";
+import { sealQuery } from "@/lib/security/document-ref.mjs";
+import { storeSaleStep } from "@/lib/workflow/store-sale";
 import { AdvanceCard } from "@/components/store/advance-card";
 import { AnalysisTimeNote } from "@/components/store/analysis-time";
 import { PrecheckRunner } from "@/components/store/precheck-runner";
@@ -40,7 +43,6 @@ import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charg
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { addDays } from "@/lib/ui/dates";
 import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatMonth, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 
 /** Customer code confirmed in the last 24 hours (enables the contract acceptance at the counter). */
@@ -76,7 +78,7 @@ function elapsed(iso: string) {
 
 export default async function StoreApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ gestao?: string; erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string; codigo?: string; verificado?: string; pedido?: string; mensagem?: string; entrega?: string; transferida?: string }>;
+  searchParams: Promise<{ gestao?: string; erro?: string; cancelado?: string; entrada?: string; venda?: string; enviada?: string; codigo?: string; verificado?: string; pedido?: string; mensagem?: string; entrega?: string; transferida?: string; voltar?: string; voltarFichas?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -91,9 +93,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
   const today = todayInBrazil();
   const [
-    { data: customer }, { data: documents }, { data: decisions }, { data: sale }, { data: events },
-    { data: verifications }, { data: flags }, { data: rating }, { data: messageRows },
-    { data: precheckRows }, { data: members }, { data: holidays },
+    { data: customer }, { data: documents, error: documentsError }, { data: decisions }, { data: sale }, { data: events },
+    { data: verifications }, { data: flags, error: flagsError }, { data: rating }, { data: messageRows },
+    { data: precheckRows }, { data: members },
     { data: feeSettings }, { data: storeFees }, { data: documentAccess },
   ] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
@@ -112,7 +114,6 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200),
     client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
     membership.role === "store_admin" ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [] }),
-    client.from("holidays").select("day, name").gte("day", todayInBrazil()).lte("day", addDays(todayInBrazil(), 120)),
     client.from("platform_settings").select("commission_rate_bps, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
     client.rpc("application_document_access", { p_application_id: id }),
@@ -123,20 +124,20 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     : { data: null };
   const { erro, cancelado, entrada, venda, enviada } = query;
   const [
-    { data: cancellationRows }, { data: cancellationPreview }, { data: delivery },
-    { data: installments }, { data: contractRow }, { data: agreementRows }, { data: portalLink },
+    { data: cancellationRows }, { data: cancellationPreview }, { data: delivery, error: deliveryError },
+    { data: installments }, { data: contractRow, error: contractError }, { data: agreementRows }, { data: portalLink },
     { data: advance, error: advanceError }, { data: payoutStore },
   ] = await Promise.all([
     sale ? client.from("sale_cancellation_requests").select("id, kind, reason, status, created_at, decided_at, decision_note").eq("sale_id", sale.id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as CancellationRequest[] }),
     sale && sale.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: sale.id }) : Promise.resolve({ data: null }),
-    sale ? client.from("sale_deliveries").select("product_serial, delivered_on, scheduled_on, warranty_months, checklist, notes").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null }),
+    sale ? client.from("sale_deliveries").select("product_serial, delivered_on, scheduled_on, warranty_months, checklist, notes").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     sale
       ? client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, agreement_id")
         .eq("sale_id", sale.id).order("installment_number", { ascending: true })
       : { data: [] },
     sale
       ? client.from("sale_contracts").select("status, template_version, body, body_sha256, accepted_pdf_sha256, accepted_channel, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
-      : { data: null },
+      : { data: null, error: null },
     sale
       ? client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
         .eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1)
@@ -152,7 +153,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   ]);
   const { data: cancelBlocker } = sale && sale.status === "active" ? await client.rpc("sale_cancel_blocker", { p_sale_id: sale.id }) : { data: null };
   const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
-  const verifiedRecently = verifiedWithinDay((verifications ?? []).map((row) => row.verified_at));
+  const verificationRows = (verifications ?? []) as VerificationRow[];
+  const verifiedRecently = verifiedWithinDay(verificationRows.map((row) => row.verified_at));
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
   const decision = decisions?.[0];
   const policy = readCollectionPolicy(feeSettings);
@@ -164,7 +166,6 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     : { data: [] };
   const agreement: AgreementView | null = agreementRow ? { ...agreementRow, installments: agreementInstallments ?? [] } as AgreementView : null;
   const approvalValid = decision?.action === "approved" && decision.valid_until >= today;
-  const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
   const activeDocuments = (documents ?? []).filter((document) => document.active);
   const identityCaptureAvailable = activeDocuments.some((document) => document.document_type === "identity" && ["image/jpeg", "image/png"].includes(document.mime_type));
   const replacedDocuments = (documents ?? []).filter((document) => !document.active);
@@ -173,6 +174,20 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const canSell = storeCan(membership, "vender");
   // Cancel, complete the sale and charge the entry: selling plus the "vendas_sensiveis" adjustment.
   const canSensitive = canSell && storeCan(membership, "vendas_sensiveis");
+  const listQuery = applicationListQuery(query.voltar);
+  const fichasQuery = fichasListQuery(query.voltarFichas, sealQuery);
+  const contextualQuery = applicationReturnParam(listQuery);
+  const detailPath = `/loja/solicitacoes/${id}`;
+  const detailsHref = contextualQuery ? `${detailPath}?${contextualQuery}` : detailPath;
+  const saleHref = contextualQuery ? `${detailPath}/venda?${contextualQuery}` : `${detailPath}/venda`;
+  const summaryHref = contextualQuery ? `${detailPath}/resumo?${contextualQuery}` : `${detailPath}/resumo`;
+  const canRedo = canSell && !application.discarded_at && (["rejected", "cancelled"].includes(application.status) || (application.status === "approved" && !approvalValid));
+  const newForCustomer = `/loja/solicitacoes/nova?cliente=${application.customer_id}`;
+  const nextSaleStep = storeSaleStep({
+    detailHref: detailsHref, saleHref, approved: application.status === "approved" && approvalValid,
+    sale, contractStatus: contractRow?.status, contractUnavailable: Boolean(contractError),
+    canSell, canComplete: canSensitive, delivery, deliveryUnavailable: Boolean(deliveryError),
+  });
   // AI pre-check (advisory): runs for documents without one while the application is still open at the counter.
   const precheckOpen = ["draft", "submitted", "in_review", "needs_information"].includes(application.status) && storeCan(membership, "vender")
     && aiReviewConfigured();
@@ -182,16 +197,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     return row && (row.status === "unavailable" || (row.status === "pending" && stalePrecheck(row.created_at)));
   }).map((document) => document.id) : [];
 
-  // Header keeps one primary action (next step for the status) and two secondary buttons; the rest lives in "Ações".
-  const primaryAction = canSell && !application.discarded_at
-    ? application.status === "approved" && approvalValid ? (canSensitive ? <a className="button-primary" href="#concluir"><WalletCards size={16} aria-hidden /> Concluir venda</a> : null)
-    : application.status === "needs_information" || application.status === "draft" ? <Link className="button-primary" href={`/loja/solicitacoes/nova?retomar=${application.id}`}>{application.status === "draft" ? "Continuar preenchimento" : "Enviar documentos"}</Link>
-    : sale && sale.status === "active" ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}/venda`}><WalletCards size={16} aria-hidden /> Venda em uma tela</Link>
-    : null : null;
+  const primaryAction = canSell && !application.discarded_at && ["needs_information", "draft"].includes(application.status)
+    ? <Link className="button-primary" href={`/loja/solicitacoes/nova?retomar=${application.id}${contextualQuery ? `&${contextualQuery}` : ""}`}>{application.status === "draft" ? "Continuar preenchimento" : "Enviar documentos"}</Link>
+    : null;
   const moreActions = <>
     {phoneDigits.length >= 10 && <a className="button-secondary" href={`tel:+55${phoneDigits}`}><Phone size={16} aria-hidden /> Ligar</a>}
     <PrintCarnetButton label="Imprimir" />
-    {sale && <Link href={`/loja/solicitacoes/${application.id}/resumo`} className="button-secondary"><ReceiptText size={16} aria-hidden /> Resumo e recibo</Link>}
+    {sale && <Link href={summaryHref} className="button-secondary"><ReceiptText size={16} aria-hidden /> Resumo e recibo</Link>}
+    {canRedo && <Link className="button-secondary" href={`${newForCustomer}${contextualQuery ? `&${contextualQuery}` : ""}`}>Nova solicitação para este cliente</Link>}
     <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={16} aria-hidden /> Falar com a CredMaisPay</Link>
   </>;
 
@@ -199,16 +212,16 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const firstName = customer.full_name.split(/\s+/)[0];
   const wa = (text: string) => phoneDigits.length >= 10 ? `https://wa.me/55${phoneDigits}?text=${encodeURIComponent(text)}` : null;
   const entryPending = Boolean(sale && sale.status === "active" && sale.entry_charge_method !== "store_pix" && sale.entry_cents > 0 && !["paid", "not_required", "cancelled"].includes(sale.entry_status));
-  const redoHref = `/loja/solicitacoes/nova?cliente=${application.customer_id}&valor=${(application.proposed_sale_amount_cents / 100).toFixed(2)}&entrada=${(application.proposed_entry_cents / 100).toFixed(2)}&parcelas=${application.proposed_installment_count}&frequencia=${application.proposed_payment_frequency}`;
+  const redoHref = `${newForCustomer}&valor=${(application.proposed_sale_amount_cents / 100).toFixed(2)}&entrada=${(application.proposed_entry_cents / 100).toFixed(2)}&parcelas=${application.proposed_installment_count}&frequencia=${application.proposed_payment_frequency}${contextualQuery ? `&${contextualQuery}` : ""}`;
   const awaitingAccept = Boolean(sale && sale.status === "active" && contractRow?.status === "pending");
-  const reminders: { label: string; href: string | null; external: boolean }[] = [
-    ...(application.status === "needs_information" ? [{ label: "Pedir pelo WhatsApp", href: wa(`Olá, ${firstName}! Aqui é da ${storeName}. Para continuar a análise do seu crediário, precisamos de mais informações${decision?.reason ? `: ${decision.reason}` : ""}. Pode enviar por aqui ou trazer na loja?`), external: true }] : []),
-    ...(application.status === "approved" && approvalValid ? [{ label: "Avisar da aprovação", href: wa(`Boa notícia, ${firstName}! Seu crediário foi aprovado na ${storeName}. A aprovação vale até ${formatDay(decision!.valid_until)}. Venha à loja para concluir a compra.`), external: true }] : []),
-    ...(canSell && awaitingAccept ? [{ label: "Mostrar QR do contrato", href: `/loja/solicitacoes/${application.id}/venda`, external: false }] : []),
-    ...(sale && sale.status === "active" && contractRow?.status === "pending" ? [{ label: "Lembrar do aceite do contrato", href: wa(`Olá, ${firstName}! Falta só aceitar o contrato da sua compra na ${storeName}. Leva um minuto, pelo celular ou aqui na loja.`), external: true }] : []),
-    ...(entryPending && sale ? [{ label: "Lembrar da entrada", href: wa(`Olá, ${firstName}! A entrada de ${formatCents(sale.entry_cents)} da sua compra na ${storeName} ainda está pendente. Posso mandar o Pix?`), external: true }] : []),
-    ...(sale && sale.status === "active" ? [{ label: "Enviar resumo", href: wa(`Resumo da sua compra na ${storeName}: ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), total das parcelas ${formatCents(sale.total_installments_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}. Protocolo ${application.protocol}.`), external: true }] : []),
-    ...(canSell && !application.discarded_at && (["rejected", "cancelled"].includes(application.status) || (application.status === "approved" && !approvalValid)) ? [{ label: "Refazer com ajustes", href: redoHref, external: false }] : []),
+  const renewVerification = awaitingAccept && !verifiedRecently;
+  const lastVerificationAt = verificationRows.find((row) => row.verified_at)?.verified_at;
+  const requestDocumentsHref = application.status === "needs_information" ? wa(`Olá, ${firstName}! Aqui é da ${storeName}. Para continuar a análise do seu crediário, precisamos de mais informações${decision?.reason ? `: ${decision.reason}` : ""}. Pode enviar por aqui ou trazer na loja?`) : null;
+  const reminders = [
+    ...(application.status === "approved" && approvalValid ? [{ label: "Avisar da aprovação", href: wa(`Boa notícia, ${firstName}! Seu crediário foi aprovado na ${storeName}. A aprovação vale até ${formatDay(decision!.valid_until)}. Venha à loja para concluir a compra.`) }] : []),
+    ...(awaitingAccept ? [{ label: "Lembrar do aceite do contrato", href: wa(`Olá, ${firstName}! Falta só aceitar o contrato da sua compra na ${storeName}. Leva um minuto, pelo celular ou aqui na loja.`) }] : []),
+    ...(entryPending && sale ? [{ label: "Lembrar da entrada", href: wa(`Olá, ${firstName}! A entrada de ${formatCents(sale.entry_cents)} da sua compra na ${storeName} ainda está pendente. Posso mandar o Pix?`) }] : []),
+    ...(sale && sale.status === "active" ? [{ label: "Enviar resumo", href: wa(`Resumo da sua compra na ${storeName}: ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), total das parcelas ${formatCents(sale.total_installments_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}. Protocolo ${application.protocol}.`) }] : []),
   ];
   const HERO_TITLE: Record<string, string> = { draft: "Termine a ficha", submitted: "Na fila da análise", in_review: "Em análise agora", needs_information: "A análise pediu informações", approved: approvalValid ? "Aprovada: conclua a venda" : "Aprovação expirada", sale_completed: "Venda concluída", rejected: "Recusada pela análise", cancelled: "Solicitação cancelada" };
 
@@ -240,6 +253,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
   return <div className="page-content ob-page lv-page">
     {awaitingAccept && <AutoRefresh seconds={8} />}
+    <div className="no-print"><StoreCrumb parent={fichasQuery ? "Fichas online" : "Solicitações"} href={fichasQuery ? fichasListHref(fichasQuery) : applicationListHref(listQuery)}>{application.protocol}</StoreCrumb></div>
     {justSent && <section className="ob-card ob-dark lv-sent om-rise" role="status" aria-labelledby="sent-title">
       <div className="ob-head"><h2 id="sent-title"><CheckCircle2 size={18} aria-hidden /> Solicitação enviada para análise</h2><span className="om-live" aria-hidden="true" /></div>
       <div className="lv-sent-protocol"><span className="ob-label">Protocolo</span><strong>{application.protocol}</strong><CopyProtocol value={application.protocol} className="ob-btn" /></div>
@@ -249,40 +263,58 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <li><strong>Como a loja fica sabendo</strong><span>A decisão aparece nesta ficha, em Notificações e num aviso no painel aberto. Aprovada, conclua a venda com o cliente dentro da validade.</span></li>
       </ol>
       <div className="lv-sent-acts no-print">
-        <Link className="ob-btn is-dark" href={`/loja/solicitacoes/${application.id}`}><FileText size={16} aria-hidden /> Abrir ficha</Link>
-        {canSell && <Link className="ob-btn" href="/loja/solicitacoes/nova"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}
+        <a className="ob-btn is-dark" href="#dados-solicitacao"><FileText size={16} aria-hidden /> Abrir ficha</a>
+        {canSell && <Link className="ob-btn" href={contextualQuery ? `/loja/solicitacoes/nova?${contextualQuery}` : "/loja/solicitacoes/nova"}><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}
       </div>
     </section>}
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
-    <div className="ob-hello">
+    <header className="ob-hello scroll-mt-24" id="dados-solicitacao" tabIndex={-1}>
       <div>
-        <p className="flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyProtocol value={application.protocol} className="ob-chip no-print" /></p>
-        <h1>{customer.full_name}</h1>
+        {!justSent && <p className="flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyProtocol value={application.protocol} className="ob-chip no-print" /></p>}
+        <h1 className="break-words">{customer.full_name}</h1>
         <p className="flex flex-wrap items-center gap-2"><StoreApplicationStatus status={application.status === "approved" && !approvalValid ? "expired" : application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
       <div className="inline-actions ob-acts no-print">
-        {primaryAction}
+        {application.status === "draft" && primaryAction}
+        {canRedo && <Link href={redoHref} className="button-primary">Refazer com ajustes</Link>}
         {phoneDigits.length >= 10 && <a className="icon-action" href={`https://wa.me/55${phoneDigits}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}
         {canSell
           ? <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)}>{moreActions}</ApplicationManagementMenu>
           : <ActionMenu title="Ações da proposta">{moreActions}</ActionMenu>}
       </div>
-    </div>
+    </header>
+
+    {erro === "contrato" && <div className="form-error" role="alert">A venda não foi concluída porque o modelo do contrato não está configurado. Avise a CredMaisPay para configurá-lo e tente novamente.</div>}
+    {erro === "venda" && <div className="form-error" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
+    {venda && <div className="info-banner" role="status">Venda concluída. Confira o próximo passo desta compra.</div>}
+    {nextSaleStep && <div id={application.status === "approved" ? "concluir" : undefined} className="scroll-mt-24" tabIndex={application.status === "approved" ? -1 : undefined}>
+      <SaleNextAction step={nextSaleStep} />
+      {canSensitive && application.status === "approved" && approvalValid && commissionBps > 0 && <p className="status-explainer">Valor previsto para a loja: {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} após a comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%. Acompanhe a liberação em Recebimentos.</p>}
+    </div>}
+    {application.status === "needs_information" && <section className="ob-card lv-asked scroll-mt-24" id="pendencia" tabIndex={-1} aria-labelledby="asked-title">
+      <div className="ob-head"><h2 id="asked-title">A análise pediu informações{askedAt ? <small> · {formatDateTime(askedAt)}</small> : null}</h2></div>
+      {decision?.reason && <blockquote>{decision.reason}</blockquote>}
+      {missing.length > 0 ? <ul className="lv-asked-list">{missing.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : !decision?.reason && <p>Confira o pedido na <a className="table-link" href="#conversa">conversa com o analista</a>.</p>}
+      {(documentsError || flagsError) && <ErrorNote retry>Não foi possível conferir todos os anexos e marcações da análise. Tente novamente antes de reenviar.</ErrorNote>}
+      {canSell ? <p className="ob-quiet">Envie o que foi pedido. Os documentos que você mantiver continuam valendo.</p> : <p className="ob-quiet">Peça a quem tem autorização de venda para responder ao pedido.</p>}
+      <div className="ob-acts no-print">{primaryAction}{requestDocumentsHref && <a className="button-secondary" href={requestDocumentsHref} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Pedir pelo WhatsApp</a>}</div>
+    </section>}
 
     <div className="lv-split lv-ficha-top">
     {STATUS_HELP[application.status] && <section className="ob-card ob-dark lv-next" aria-labelledby="next-action">
-      <div className="ob-head"><h2 id="next-action">{HERO_TITLE[application.status] ?? "Situação da solicitação"}</h2>{["submitted", "in_review"].includes(application.status) && <span className="om-live" aria-hidden="true" />}</div>
-      <p>{STATUS_HELP[application.status]}{application.submitted_at && ["submitted", "in_review"].includes(application.status) ? ` Enviada ${elapsed(application.submitted_at)}.` : ""}</p>
+      <div className="ob-head"><h2 id="next-action">{nextSaleStep || application.status === "needs_information" ? "Condições da proposta" : HERO_TITLE[application.status] ?? "Situação da solicitação"}</h2>{["submitted", "in_review"].includes(application.status) && <span className="om-live" aria-hidden="true" />}</div>
+      {!nextSaleStep && application.status !== "needs_information" && <p>{application.discarded_at ? "Restaure o rascunho pelo menu Ações para voltar ao preenchimento." : application.status === "approved" && !approvalValid ? "Abra uma nova solicitação para consultar outras condições." : STATUS_HELP[application.status]}{application.submitted_at && ["submitted", "in_review"].includes(application.status) ? ` Enviada ${elapsed(application.submitted_at)}.` : ""}</p>}
+      {application.status === "draft" && !canSell && !application.discarded_at && <p className="text-muted">Peça a quem tem autorização de venda para continuar o preenchimento.</p>}
       <dl className="lv-facts om-stagger">
         <div><dt>Valor da venda</dt><dd>{formatCents(application.proposed_sale_amount_cents)}</dd></div>
         <div><dt>Entrada</dt><dd>{formatCents(application.proposed_entry_cents)}</dd></div>
         <div><dt>Parcelamento</dt><dd>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</dd></div>
         <div><dt>1º vencimento</dt><dd>{formatDay(application.proposed_first_due_on)}</dd></div>
       </dl>
-      {reminders.length > 0 && <div className="lv-quick no-print">{reminders.map((item) => item.href ? (item.external ? <a key={item.label} className="ob-chip" href={item.href} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> {item.label}</a> : <Link key={item.label} className="ob-chip" href={item.href}>{item.label}</Link>) : null)}{phoneDigits.length < 10 && <small className="ob-quiet">Sem telefone válido para o WhatsApp. Atualize o cadastro do cliente.</small>}</div>}
+      {reminders.length > 0 && <div className="lv-quick no-print">{reminders.map((item) => item.href ? <a key={item.label} className="ob-chip" href={item.href} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> {item.label}</a> : null)}{phoneDigits.length < 10 && <small className="ob-quiet">Atualize o telefone do cliente para enviar pelo WhatsApp.</small>}</div>}
     </section>}
     <section className="ob-card" aria-labelledby="timeline-title">
       <div className="ob-head"><h2 id="timeline-title">Andamento</h2></div>
@@ -297,9 +329,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={`/loja/solicitacoes/${application.id}`} error={erro === "mensagem"} />}
 
     {enviada && !justSent && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
-    {venda && <div className="info-banner" role="status">Venda concluída. Agora, com o cliente na loja: 1) <a className="underline" href="#verificacao">envie e confirme o código do cliente</a>; 2) <a className="underline" href="#aceite">faça o aceite do contrato no balcão</a>; 3) se tiver entrada, <a className="underline" href="#entrada">{sale?.entry_charge_method === "store_pix" ? "confirme o repasse à CredMaisPay" : "envie a cobrança da entrada ao cliente"}</a>; 4) <a className="underline" href="#entrega">registre a entrega</a>.</div>}
     {entrada && <div className="info-banner" role="status">{sale?.entry_charge_method === "store_pix" ? "Pix de repasse gerado. Este código é da loja para a CredMaisPay; não o envie ao cliente." : "Pix da entrada gerado. Envie o código ao cliente."}</div>}
     {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
+    {erro === "entrada-uncertain" && <div className="form-error mb-4" role="alert">O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredMaisPay para conferir a autorização antes de continuar.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
     {erro === "entrega" && <div className="form-error mb-4" role="alert">Não foi possível salvar os dados da entrega. Confira os campos e tente de novo.</div>}
     {erro === "transferir" && <div className="form-error mb-4" role="alert">Não foi possível transferir a solicitação. Escolha um vendedor ativo da loja e tente de novo.</div>}
@@ -308,47 +340,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {query.pedido && <div className="info-banner" role="status">{query.pedido === "desistiu" ? "Pedido de cancelamento retirado. A venda continua ativa." : "Pedido de cancelamento enviado. A CredMaisPay avisa aqui quando decidir."}</div>}
     {erro === "desistir-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível retirar o pedido. Ele pode já ter sido decidido pela CredMaisPay.</div>}
     {erro === "pedido-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível enviar o pedido. Informe o motivo (5 a 280 caracteres) e confira se a venda está ativa.</div>}
-    {erro === "contrato" && <div className="form-error mb-4" role="alert">A venda não foi concluída porque o modelo do contrato não está configurado. Avise a CredMaisPay para configurá-lo e tente novamente.</div>}
-    {erro === "venda" && <div className="form-error mb-4" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
-    {(flags ?? []).length > 0 && ["submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. Veja em Documentos anexados e envie de novo em “Atualizar dados e documentos”.</div>}
-    {application.status === "needs_information" && <section className="ob-card lv-asked" role="alert" aria-labelledby="asked-title">
-      <div className="ob-head"><h2 id="asked-title">A análise pediu informações{askedAt ? <small> · {formatDateTime(askedAt)}</small> : null}</h2></div>
-      {decision?.reason && <blockquote>{decision.reason}</blockquote>}
-      {missing.length > 0 ? <ul className="lv-asked-list">{missing.map((item) => <li key={item}>{item}</li>)}</ul> : !decision?.reason && <p>Veja o pedido na conversa com o analista abaixo.</p>}
-      <p className="ob-quiet">Envie só o que foi pedido: os documentos que não forem trocados continuam valendo.</p>
-      {primaryAction}
-    </section>}
-
-    {((application.status === "approved" && approvalValid) || (sale && sale.status === "active")) && <NextStepCard steps={[
-      { key: "venda", label: "Concluir a venda", done: Boolean(sale), href: "#concluir", hint: "Confira as condições aprovadas e confirme a venda com o cliente na loja." },
-      { key: "codigo", label: "Confirmar o código do cliente", done: contractRow?.status === "accepted" || verifiedRecently, href: "#verificacao", hint: "Confirme o código recebido pelo cliente. A confirmação vale por 24 horas para aceitar o contrato no balcão." },
-      { key: "aceite", label: "Aceite do contrato", done: contractRow?.status === "accepted", href: contractRow?.status === "pending" ? "#aceite" : "#contrato-status", hint: !contractRow ? "O contrato ainda não foi gerado. Fale com a CredMaisPay para disponibilizá-lo antes do aceite." : contractRow.status === "cancelled" ? "O contrato está cancelado. Fale com a CredMaisPay para regularizar a situação." : "O cliente lê e aceita o contrato no seu aparelho ou no dele." },
-      ...(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" ? [{ key: "entrada", label: sale.entry_charge_method === "store_pix" ? "Repassar a entrada à CredMaisPay" : "Receber a entrada", done: sale.entry_status === "paid", href: "#entrada", hint: sale.entry_charge_method === "store_pix" ? "O cliente já pagou à loja. Gere o Pix de repasse e aguarde a confirmação." : "Gere o Pix da entrada e mostre ao cliente, ou registre o pagamento." }] : []),
-    ]} />}
-    {/* Phones: the next action stays pinned above the bottom bar while the ficha scrolls. */}
-    {primaryAction && <div className="st-sticky-submit lv-mobile-next no-print">{primaryAction}</div>}
-    <div className="lv-stack">
-        {canSell && !canSensitive && application.status === "approved" && approvalValid && <p className="status-explainer">Aprovada. Seu acesso não permite concluir a venda: peça ao responsável da loja ou a quem tem essa permissão.</p>}
-        {canSensitive && application.status === "approved" && approvalValid && <section className="detail-card action-card" id="concluir">
-          <h2>Concluir venda</h2><p>Aprovação válida até {formatDay(decision!.valid_until)}. A confirmação cria as parcelas, que a CredMaisPay cobra do cliente. Depois, a tela mostra as próximas etapas da entrada e o QR do contrato. <Link className="table-link action-control" href={`/loja/solicitacoes/${application.id}/venda`}>Abrir a venda em uma tela</Link></p>
-          {commissionBps > 0 && <p className="status-explainer">A loja recebe {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} (venda − comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%), antecipados por Pix em até 24 horas depois que a venda é concluída.</p>}
-          <form action={completeSale} className="sale-completion">
-            <input type="hidden" name="application_id" value={application.id} />
-            <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue={dueDate} min={today} max={addDays(today, 90)} holidays={holidays ?? []} /><small id="first_due_help" className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
-            <button className="button-primary" type="submit"><WalletCards size={16} aria-hidden /> Concluir venda</button>
-          </form>
-        </section>}
-        {!application.discarded_at && (application.status === "needs_information" || application.status === "draft") && <section className="detail-card action-card">
-          <h2>{application.status === "draft" ? "Rascunho não enviado" : "Complementar solicitação"}</h2>
-          <p>{application.status === "draft" ? "Finalize a ficha e anexe os documentos para enviar à análise." : "Corrija os dados ou anexe só os documentos pedidos. A solicitação volta para a fila do operador."}</p>
-          {!canSell && <p className="text-muted">Peça a quem tem o perfil de vendas para continuar.</p>}
-        </section>}
-        {((application.status === "approved" && !approvalValid) || application.status === "rejected" || application.status === "cancelled") && <section className="detail-card action-card no-print">
-          <h2>{application.status === "rejected" ? "Nova tentativa" : application.status === "cancelled" ? "Vender de novo" : "Aprovação expirada"}</h2>
-          <p>{application.status === "rejected" ? "Envie uma nova solicitação com outras condições (por exemplo, entrada maior ou menos parcelas)." : application.status === "cancelled" ? "Se o cliente voltou, abra uma nova solicitação; os dados dele já vêm preenchidos." : "Envie uma nova solicitação; os dados do cliente já vêm preenchidos."}</p>
-          <Link className="button-primary w-full" href={`/loja/solicitacoes/nova?cliente=${application.customer_id}`}>Nova solicitação para este cliente</Link>
-        </section>}
-    </div>
+    {(flags ?? []).length > 0 && ["submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. <a className="table-link" href="#documentos">Confira os documentos anexados</a> e acompanhe o pedido da análise.</div>}
 
     <div className="detail-main">
       <div>
@@ -427,19 +419,26 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       </div>
 
       <aside className="side-stack">
-        {canSell && ["approved", "sale_completed"].includes(application.status) && <VerificationCard applicationId={application.id} rows={(verifications ?? []) as VerificationRow[]} canSend query={{ codigo: query.codigo, verificado: query.verificado, erro: query.erro }} />}
+        {canSell && ["approved", "sale_completed"].includes(application.status) && <div className="lv-stack [&_#verificacao]:scroll-mt-24">
+          <VerificationCard applicationId={application.id} rows={renewVerification ? verificationRows.filter((row) => !row.verified_at) : verificationRows} canSend query={{ codigo: query.codigo, verificado: query.verificado, erro: query.erro }} />
+          {renewVerification && lastVerificationAt && <p className="status-explainer">A confirmação de {formatDateTime(lastVerificationAt)} passou de 24 horas. Envie outro código para o aceite no balcão.</p>}
+        </div>}
         {canSell && sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
         {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} automatic={automatic} canCharge={canSensitive} /></div>}
-        {canSell && sale && sale.status !== "cancelled" && <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={`/loja/solicitacoes/${application.id}`} />}
+        {canSell && sale && sale.status !== "cancelled" && (deliveryError
+          ? <section className="detail-card" id="entrega"><h2>Entrega do produto</h2><p role="alert">Não foi possível carregar o andamento da entrega.</p><a href={`${detailsHref}#entrega`} className="button-secondary">Tentar novamente</a></section>
+          : <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={detailsHref} />)}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <Suspense fallback={null}><SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} /></Suspense>}
-        {sale && <div id="contrato-status"><ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />{contractRow?.status !== "accepted" && contractRow?.status !== "pending" && <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary">Pedir ajuda com o contrato</Link>}</div>}
+        {sale && <div id="contrato-status">{contractError
+          ? <section className="detail-card"><h2>Contrato</h2><p role="alert">Não foi possível carregar o status do contrato.</p><a href={`${detailsHref}#contrato-status`} className="button-secondary">Tentar novamente</a></section>
+          : <><ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />{contractRow?.status !== "accepted" && contractRow?.status !== "pending" && <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary">Pedir ajuda com o contrato</Link>}</>}</div>}
         {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} blocked={cancelBlocker as string | null} preview={cancellationPreview as SaleCancellationPreview | null} canRequest={storeCan(membership, "vendas_sensiveis")} />}
         {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card no-print"><h2>Vendedor responsável</h2><ModalAction label="Transferir para outro vendedor" title="Transferir para outro vendedor"><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
           <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><label htmlFor="application-seller">Novo vendedor responsável</label><select id="application-seller" name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></ModalAction></section>}
 
-        <section className="detail-card">
-          <h2>Documentos anexados</h2><p>Toque para abrir. Cada abertura fica registrada na auditoria.{precheckOpen ? " A IA confere cada documento em segundos (só uma ajuda: não impede o envio nem decide a análise)." : ""}</p>
+        <section className="detail-card scroll-mt-24" id="documentos" tabIndex={-1}>
+          <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.{precheckOpen ? " A conferência da IA ajuda a revisar os arquivos. A decisão cabe à análise de crédito." : ""}</p>
           {(precheckPending.length > 0 || precheckRetry.length > 0) && <PrecheckRunner pending={precheckPending} retry={precheckRetry} />}
           <div className="documents-list-light">
             {activeDocuments.map((document) => { const Icon = DOCUMENT_ICONS[document.document_type] ?? FileText; const extension = /\.([a-z0-9]{2,4})$/i.exec(document.file_name ?? "")?.[1]?.toUpperCase(); return <div key={document.id} className={`doc-item ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link action-control lv-doc" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
@@ -447,7 +446,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
               <span className="lv-doc-name">{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}<small>Enviado em {formatDateTime(document.created_at)}</small></span>
               {documentState(document.id)}<small>Abrir</small>
             </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}<DocumentPrecheckNote precheck={precheckOf.get(document.id)} /></div>; })}
-            {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
+            {documentsError ? <ErrorNote retry>Não foi possível carregar os anexos.</ErrorNote> : activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
           </div>
           {canSell && ["submitted", "in_review", "needs_information"].includes(application.status) && <div className="mt-3">
             <h3 className="insights-title">Conferência de identidade</h3>

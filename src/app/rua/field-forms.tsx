@@ -41,7 +41,8 @@ export function FieldContactForm({ item, returnTo }: { item: Pick<FieldOpportuni
     <input type="hidden" name="id" value={item.id} /><input type="hidden" name="return_to" value={returnTo} />
     <label htmlFor={`kind-${item.id}`}>Tipo do contato</label><select name="kind" id={`kind-${item.id}`} defaultValue={state.values?.kind ?? "visit"}><option value="visit">Visita realizada</option><option value="call">Ligação</option><option value="message">Mensagem</option></select>
     <label htmlFor={`result-${item.id}`}>Resultado</label><textarea name="result" id={`result-${item.id}`} required minLength={3} maxLength={500} rows={3} defaultValue={state.values?.result ?? ""} />
-    <label htmlFor={`date-${item.id}`}>Novo retorno (opcional)</label><input name="return_on" id={`date-${item.id}`} type="date" defaultValue={state.values?.return_on ?? item.return_on ?? ""} min="2020-01-01" max="2099-12-31" />
+    <label htmlFor={`date-${item.id}`}>Próximo retorno (opcional)</label><input name="return_on" id={`date-${item.id}`} type="date" defaultValue={state.values?.return_on ?? item.return_on ?? ""} min="2020-01-01" max="2099-12-31" />
+    <p className="capp-muted">Deixe a data vazia para concluir o retorno atual.</p>
     <button className="capp-button" type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar contato e retorno"}</button>
   </form>;
 }

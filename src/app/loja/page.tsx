@@ -202,7 +202,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const goalDone = Math.max(0, Number(storeGoal?.done_cents ?? 0));
   const goalProgress = goalTarget > 0 ? Math.min(100, Math.round(goalDone / goalTarget * 100)) : 0;
   // Header shortcuts this profile may open (same rules as the menu); the rest of the list never reaches the browser.
-  const shortcutKeys = [...(canSell ? ["nova"] : []), "simulador", ...(canSell ? ["consulta"] : []), "clientes", "fichas", "produtos", ...(seesMoney ? ["recebimentos"] : [])];
+  const shortcutKeys = [...(canSell ? ["simulador", "consulta"] : []), "clientes", "fichas", "produtos", ...(seesMoney ? ["recebimentos"] : [])];
   const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const formNames = (newFormRows ?? []).slice(0, 3).map((row) => row.full_name.trim().split(/\s+/)[0]).filter(Boolean);
@@ -220,7 +220,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   ].filter(Boolean);
 
   const extraNotices = notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)));
-  const nextTodos = todos.slice(0, 3);
   const counterName = counterRequest && !recent.error ? recent.customers.get(counterRequest.customer_id) ?? "Cliente" : null;
 
   // Sparkline (month sales) and month bars, both in ink: the current month is the solid one.
@@ -233,14 +232,12 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   return <div className="page-content store-home store-bento ob-page">
     <header className="ob-hello">
       <div><p>{dayLabel} · {storeName} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></p><h1>{greeting}</h1></div>
-      <HomeShortcuts allowed={shortcutKeys} defaults={shortcutKeys.filter((key) => key !== "nova").slice(0, 4)} />
+      <div className="ob-acts">
+        {canSell ? <>
+          <Link className="ob-btn is-dark" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>
+        </> : <Link className="ob-btn is-dark" href={seesMoney ? "/loja/repasses" : "/loja/solicitacoes"}>{seesMoney ? "Ver recebimentos" : "Ver solicitações"} <ArrowRight size={16} aria-hidden /></Link>}
+      </div>
     </header>
-
-    {membership.role === "store_admin" && goalTarget > 0 && <section className="ob-card bento-goal" aria-labelledby="store-goal-title">
-      <svg className="bento-gauge" viewBox="0 0 220 124" role="img" aria-label={`${goalProgress}% da meta do mês`}><path d="M20 114 A90 90 0 0 1 200 114" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" /><path className="om-draw" style={{ "--om-to": 1000 - goalProgress * 10 } as CSSProperties} d="M20 114 A90 90 0 0 1 200 114" stroke="var(--ink)" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} /><text x="110" y="106" textAnchor="middle">{goalProgress}%</text></svg>
-      <div><h2 id="store-goal-title">Meta da loja no mês</h2><p className="bento-goal-money">{formatCents(goalDone)} <span>de {formatCents(goalTarget)}</span></p><small>{goalDone < goalTarget ? `Faltam ${formatCents(goalTarget - goalDone)} para a meta.` : "Meta atingida."}</small></div>
-      {membership.role === "store_admin" && <Link className="ob-chip" href="/loja/desempenho">Metas e ranking <ArrowRight size={16} aria-hidden /></Link>}
-    </section>}
 
     {showSetup && <section className="ob-card bento-start" aria-labelledby="store-start-title">
       <div className="ob-head"><div><h2 id="store-start-title">Primeiros passos</h2>{nextSetup && <p>Próximo: {nextSetup.label}. {nextSetup.hint}</p>}</div><span className="count-pill">{setupDone} de {setupSteps.length}</span></div>
@@ -264,6 +261,24 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
 
     <div className={`bento-grid${seesMoney ? " has-money" : ""}`}>
       <h2 className="screen-reader-only">O movimento da loja hoje, {formatDay(today)}</h2>
+      <section className="ob-card ob-dark bento-focus" aria-labelledby="store-counter-title">
+        <div className="ob-head"><h2 id="store-counter-title">Agora no balcão</h2>{counterRequest && !recent.error ? <WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /> : <span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span>}</div>
+        {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus">
+          <div className="bento-counter-title"><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong className="ob-dark-title">{counterName}</strong></div>
+          <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
+          <Link className="ob-white-btn" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar análise <ArrowRight size={16} aria-hidden /></Link>
+        </div> : <div className="store-counter-focus is-empty">
+          <p className="ob-quiet">Ninguém esperando análise na loja.</p>
+        </div>}
+        <section id="pendencias" className="bento-next bento-todos" aria-labelledby="store-next-actions">
+          <div className="ob-head"><h3 id="store-next-actions">Próximas ações</h3></div>
+          {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações.</ErrorNote>}
+          {todos.length === 0 && !todosUnavailable && <p className="ob-quiet">Nenhuma ação pendente.</p>}
+          {todos.length > 0 && <StorePriorityList items={todos} />}
+          {canSell && <Link href="/loja/solicitacoes?filtro=acao" className="table-link action-control">Ver solicitações que precisam de ação <ArrowRight size={14} aria-hidden /></Link>}
+        </section>
+      </section>
+
       <section className="ob-card bento-m1" aria-labelledby="store-month-title">
         <div className="ob-head"><div className="st-hint-row"><h2 id="store-month-title">Vendas no mês</h2><MoneyHint term="Vendas no mês">Soma do valor dos produtos vendidos neste mês (horário de Brasília), sem as vendas canceladas. É o valor da venda, não o que a loja recebe.</MoneyHint></div>{summaryUnavailable ? <ShoppingBag size={17} aria-hidden /> : <svg className="bento-spark" viewBox="0 0 100 40" aria-hidden="true"><polyline className="om-draw" pathLength={1000} points={sparkPoints} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}</div>
         <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : formatCents(monthSoldCents)}</strong>{!summaryUnavailable && monthChange !== null && <small className={`st-change${monthChange < 0 ? " is-down" : ""}`}>{monthChange > 0 ? "+" : monthChange < 0 ? "−" : ""}{Math.abs(monthChange)}% vs. os mesmos dias do mês passado</small>}<small>{summaryUnavailable ? "Valor indisponível" : <>Hoje: <CountUp value={todaySalesCount} /> venda(s), {formatCents(todaySoldCents)}</>}</small></div></div>
@@ -276,35 +291,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <div className="ob-head"><h2>Esperando na loja</h2>{!summaryUnavailable && waitingNow > 0 ? <span className="om-live" aria-label="Ao vivo" /> : <span className="ob-arrow"><Hourglass size={15} aria-hidden /></span>}</div>
         <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : <CountUp value={waitingNow} />}</strong><small>{waitingNow > 0 ? "Cliente(s) aguardando a análise agora" : "Ninguém aguardando a análise agora"}</small></div></div>
       </Link>
-
-      <section className="ob-card ob-dark bento-focus" aria-labelledby="store-counter-title">
-        <div className="ob-head"><h2 id="store-counter-title">Agora no balcão</h2>{counterRequest && !recent.error ? <WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /> : <span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span>}</div>
-        {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus">
-          <Link className="bento-counter-title" href={`/loja/solicitacoes/${counterRequest.id}`}><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong className="ob-dark-title">{counterName}</strong></Link>
-          <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
-          <ol className="bento-steps" aria-label="Etapas do atendimento"><li className="is-done">Enviada</li><li className={counterRequest.status === "in_review" ? "is-current" : ""} aria-current={counterRequest.status === "in_review" ? "step" : undefined}>Em análise</li><li>Resposta</li><li>Venda</li></ol>
-          <Link className="ob-white-btn" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar {formatCents(counterRequest.proposed_sale_amount_cents)} <ArrowRight size={16} aria-hidden /></Link>
-        </div> : <div className="store-counter-focus is-empty">
-          <small>Ninguém esperando agora</small><strong className="ob-dark-title">Balcão livre</strong>
-          <p>Quando um cliente aguardar a análise na loja, ele aparece aqui com o tempo de espera.</p>
-          {canSell && <Link className="ob-white-btn" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>}
-        </div>}
-        <div className="bento-next">
-          <div className="ob-head"><h3>Próximas ações</h3><span className="count-pill">{todos.length}</span></div>
-          {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações.</ErrorNote>}
-          {nextTodos.length === 0 && !todosUnavailable && <p className="ob-quiet"><CheckCircle2 size={16} aria-hidden /> Nada pendente agora. Aprovações, entradas e lembretes aparecem aqui.</p>}
-          {nextTodos.length > 0 && <ol className="ob-list om-stagger">{nextTodos.map((todo, index) => <li key={todo.key}><div className={index === 0 ? "is-hot" : undefined}><span className="ob-ico">{index + 1}</span><span className="ob-txt"><strong>{todo.title}</strong><small>{todo.name}</small></span><Link href={todo.href} className="ob-btn bento-next-action" aria-label={`${todo.cta}: ${todo.name}`}>{todo.cta}</Link></div></li>)}</ol>}
-          {todos.length > 3 && <Link href="#pendencias" className="table-link">Ver todas as {todos.length} ações <ArrowRight size={14} aria-hidden /></Link>}
-        </div>
-      </section>
-
-      <section id="resultados" className="ob-card bento-chart" aria-labelledby="store-evolution">
-        <div className="ob-head"><div><h2 id="store-evolution">Vendas por mês</h2><p>{summaryUnavailable ? "Histórico indisponível" : `${formatCents(monthSoldCents)} neste mês`}</p></div><span className="ob-chip">{chartPeriod}</span></div>
-        {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${row.label}: ${formatCents(row.value)}`} data-tip={`${row.label}
-${formatCents(row.value)}`}>
-          <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
-        {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
-      </section>
 
       {seesMoney ? <section className="ob-card bento-money" aria-labelledby="store-payout-overview-title">
         <div className="ob-head"><div className="st-hint-row"><h2 id="store-payout-overview-title">A receber</h2><MoneyHint term="A receber">Antecipações que a CredMaisPay ainda vai enviar para a conta da loja: em aprovação, aguardando envio, em processamento e em revisão. O valor já vem sem a comissão.</MoneyHint></div><Link href="/loja/repasses" className="ob-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></div>
@@ -329,11 +315,11 @@ ${formatCents(row.value)}`}>
             const canComplete = canSell && row.status === "approved" && (validUntil.get(row.id) ?? "") >= today;
             const name = recent.customers.get(row.customer_id) ?? "Cliente";
             return <tr key={row.id}>
-              <td><span className="bento-who"><span aria-hidden>{initials(name)}</span><span><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${name}`}>{name}</IntentLink><small>{row.protocol}</small></span></span></td>
-              <td>{row.sale_description ?? "Produto não informado"}<small>{row.proposed_installment_count} parcelas · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency].toLowerCase()}</small></td>
-              <td><ApplicationStatus status={row.status} store /></td>
-              <td className="is-money">{formatCents(row.proposed_sale_amount_cents)}</td>
-              <td>{canComplete ? <Link className="button-primary" href={`/loja/solicitacoes/${row.id}`}>Concluir venda</Link> : row.status === "needs_information" ? <Link className="button-secondary" href={`/loja/solicitacoes/${row.id}`}>Ver pedido</Link> : null}</td>
+              <td><span className="screen-reader-only">Cliente: </span><span className="bento-who"><span aria-hidden>{initials(name)}</span><span><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${name}`}>{name}</IntentLink><small>{row.protocol}</small></span></span></td>
+              <td><span className="screen-reader-only">Produto: </span>{row.sale_description ?? "Produto não informado"}<small>{row.proposed_installment_count} parcelas · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency].toLowerCase()}</small></td>
+              <td><span className="screen-reader-only">Situação: </span><ApplicationStatus status={row.status} store /></td>
+              <td className="is-money"><span className="screen-reader-only">Valor: </span>{formatCents(row.proposed_sale_amount_cents)}</td>
+              <td><span className="screen-reader-only">Ação: </span>{canComplete ? <Link className="button-primary" href={`/loja/solicitacoes/${row.id}`}>Concluir venda</Link> : row.status === "needs_information" ? <Link className="button-secondary" href={`/loja/solicitacoes/${row.id}`}>Ver pedido</Link> : null}</td>
             </tr>;
           })}</tbody>
         </table>}
@@ -346,14 +332,18 @@ ${formatCents(row.value)}`}>
         </dl></>}
       </aside>
 
-      <section id="pendencias" className="ob-card bento-todos" aria-labelledby="store-next-actions">
-        <div className="ob-head"><div><h2 id="store-next-actions">Todas as próximas ações</h2><p>Aprovações, documentos, entradas, contratos, lembretes e retiradas ópticas.</p></div><span className="count-pill" aria-label={`${todos.length} ações carregadas`}>{todos.length}</span></div>
-        {todos.length === 0 && !todosUnavailable && <p className="ob-quiet"><CheckCircle2 size={16} aria-hidden /> Nenhuma ação pendente encontrada neste momento.</p>}
-        {todos.length > 0 && <StorePriorityList items={todos} />}
-      </section>
+      <details id="resultados" className="ob-card ob-fold bento-chart">
+        <summary className="disclosure-button">Vendas por mês</summary>
+        <div className="ob-fold-content">
+          {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${row.label}: ${formatCents(row.value)}`} data-tip={`${row.label}
+${formatCents(row.value)}`}>
+            <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
+          {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
+        </div>
+      </details>
 
       <section className="ob-card bento-extras" aria-labelledby="store-extras-title">
-        <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2></div>
+        <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2><Link href="/loja/modulos" className="ob-chip">Todos os módulos <ArrowRight size={16} aria-hidden /></Link></div>
         {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="bento-row"><span>Prontos para nova compra <small>{repurchaseCount} cliente(s) com bom histórico</small></span><ArrowRight size={15} aria-hidden /></Link>}
         <details className="bento-fold"><summary>Resultados do dia <span>Atividade e totais</span></summary><dl className="bento-legend">
           <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
@@ -376,5 +366,14 @@ ${formatCents(row.value)}`}>
         {askNps && terms && <details className="bento-fold"><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></details>}
       </section>
     </div>
+    <section className="ob-card bento-shortcuts" aria-labelledby="store-favorites-title">
+      <div className="ob-head"><h2 id="store-favorites-title">Atalhos favoritos</h2></div>
+      <HomeShortcuts allowed={shortcutKeys} defaults={shortcutKeys.slice(0, 2)} />
+    </section>
+    {membership.role === "store_admin" && goalTarget > 0 && <section className="ob-card bento-goal" aria-labelledby="store-goal-title">
+      <svg className="bento-gauge" viewBox="0 0 220 124" role="img" aria-label={`${goalProgress}% da meta do mês`}><path d="M20 114 A90 90 0 0 1 200 114" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" /><path className="om-draw" style={{ "--om-to": 1000 - goalProgress * 10 } as CSSProperties} d="M20 114 A90 90 0 0 1 200 114" stroke="var(--ink)" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} /><text x="110" y="106" textAnchor="middle">{goalProgress}%</text></svg>
+      <div><h2 id="store-goal-title">Meta da loja no mês</h2><p className="bento-goal-money">{formatCents(goalDone)} <span>de {formatCents(goalTarget)}</span></p><small>{goalDone < goalTarget ? `Faltam ${formatCents(goalTarget - goalDone)} para a meta.` : "Meta atingida."}</small></div>
+      {membership.role === "store_admin" && <Link className="ob-chip" href="/loja/desempenho">Metas e ranking <ArrowRight size={16} aria-hidden /></Link>}
+    </section>}
   </div>;
 }

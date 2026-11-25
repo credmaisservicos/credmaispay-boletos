@@ -1,35 +1,30 @@
 /* Customers: dense rows with the contact actions always one tap away (counter and phone use). */
-/* Layout: summary rail on the left (count, late, birthdays, groups) and the dense list on the right. */
 .cl-page { gap: 14px; }
-.cl-sub { max-width: 62ch; }
-.cl-layout { display: grid; grid-template-columns: minmax(240px, 290px) minmax(0, 1fr); gap: 12px; align-items: start; }
-.cl-rail { display: grid; gap: 12px; min-width: 0; }
-.cl-groups { gap: 10px; }
 .cl-bad { color: var(--bad); }
 .cl-page .ob-chip b { font-variant-numeric: tabular-nums; }
+.cl-page .ob-chip { min-height: 44px; white-space: normal; }
 .cl-panel { gap: 10px; }
 .cl-search { display: grid; gap: 8px; }
-.cl-more > summary { list-style: none; width: fit-content; }
-.cl-more > summary::-webkit-details-marker { display: none; }
+.cl-search-line { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-search-line .ob-search { flex: 1 1 min(200px, 100%); min-width: 0; }
+.cl-search-line .ob-search:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cl-more > summary { display: list-item; list-style: revert; align-content: center; width: fit-content; }
+.cl-more .store-filter-grid { margin-top: 12px; }
 .cl-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .cl-row { transition: background-color .15s ease; }
-.cl-row:hover { background: color-mix(in srgb, var(--surface-soft) 60%, transparent); }
+.cl-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--surface-soft) 60%, transparent); }
 .cl-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
 .cl-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-soft); font-size: 13px; font-weight: 800; }
 .cl-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+.cl-open { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 44px; overflow-wrap: anywhere; }
+.cl-open svg { flex: none; }
 .cl-main > small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .cl-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cl-spent { display: grid; justify-items: end; font-size: 15px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .cl-spent small { color: var(--muted); font-size: 11px; font-weight: 500; }
 .cl-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
 .cl-actions :is(.icon-action, .ob-chip) { min-height: 44px; min-width: 44px; justify-content: center; }
-@media (max-width: 1100px) {
-  .cl-layout { grid-template-columns: minmax(0, 1fr); }
-  .cl-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .cl-groups { grid-column: 1 / -1; }
-}
 @media (max-width: 860px) {
-  .cl-rail { grid-template-columns: minmax(0, 1fr); }
   .cl-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
   .cl-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
@@ -37,11 +32,6 @@
 .cl-avatar.is-ok { background: var(--ink); color: var(--surface); }
 .cl-avatar.is-new { background: var(--surface-soft); color: var(--muted); }
 .cl-avatar.is-late { background: var(--bad-soft); color: var(--bad); box-shadow: inset 0 0 0 1.5px var(--bad); }
-/* Birthdays: a subtle festive card (sparse ink dots) above the list and a labeled message button on each row. */
-.cl-party { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: radial-gradient(circle, color-mix(in srgb, var(--ink) 12%, transparent) 1.5px, transparent 2.5px) 0 0 / 26px 22px, var(--surface-soft); }
-.cl-party h2 { margin: 0 0 2px; font-size: 15px; }
-.cl-party-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--surface); }
-.cl-actions .cl-party-btn { white-space: nowrap; }
 
 /* Phones: the amount drops under the name so the name keeps the full column (it broke into "Mende / s" at 320 px). */
 @media (max-width: 480px) {

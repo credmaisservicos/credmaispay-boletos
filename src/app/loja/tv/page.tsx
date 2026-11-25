@@ -5,6 +5,7 @@ import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { loadApprovalValidity } from "@/lib/queries/applications";
 import { TvClock } from "./tv-clock";
 import { CountUp } from "@/components/operator/count-up";
+import { ErrorNote } from "@/components/ui";
 
 /** Store TV panel: sales of the day and month, analysis queue, approvals waiting and the month goal (refreshes every minute). */
 export default async function StoreTvPage() {
@@ -25,16 +26,17 @@ export default async function StoreTvPage() {
   const goal = ((insights.data as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((item) => item.user_id === null);
   const goalPercent = goal && Number(goal.target_cents) > 0 ? Math.min(999, Math.round(Number(goal.done_cents) / Number(goal.target_cents) * 100)) : null;
   const tiles = [
-    { label: "Vendido hoje", value: formatCents(Number(sales.data?.amount_cents ?? 0)), note: `${Number(sales.data?.sale_count ?? 0)} venda(s) hoje`, main: true },
-    { label: "Vendido no mês", value: formatCents(Number(monthSales.data?.amount_cents ?? 0)), note: `${Number(monthSales.data?.sale_count ?? 0)} venda(s) no mês` },
-    { label: "Em análise", value: String(waiting.count ?? 0), count: waiting.count ?? 0, note: "solicitações na fila da CredMaisPay" },
-    { label: "Aprovadas para concluir", value: String(approvedCount), count: approvedCount, note: "o cliente pode fechar a compra" },
+    { label: "Vendido hoje", value: sales.error ? "—" : formatCents(Number(sales.data?.amount_cents ?? 0)), note: sales.error ? "Consulta indisponível" : `${Number(sales.data?.sale_count ?? 0)} venda(s) hoje`, main: true },
+    { label: "Vendido no mês", value: monthSales.error ? "—" : formatCents(Number(monthSales.data?.amount_cents ?? 0)), note: monthSales.error ? "Consulta indisponível" : `${Number(monthSales.data?.sale_count ?? 0)} venda(s) no mês` },
+    { label: "Em análise", value: "—", count: waiting.count, note: waiting.error ? "Consulta indisponível" : "solicitações na fila da CredMaisPay" },
+    { label: "Aprovadas para concluir", value: "—", count: approved.error ? null : approvedCount, note: approved.error ? "Consulta indisponível" : "o cliente pode fechar a compra" },
     ...(goalPercent !== null ? [{ label: "Meta do mês", value: `${goalPercent}%`, note: `${formatCents(Number(goal!.done_cents))} de ${formatCents(Number(goal!.target_cents))}`, bar: Math.min(100, goalPercent) }] : []),
   ];
   return <div className="ls-tv">
     <AutoRefresh seconds={60} />
     <header className="ls-tv-head om-rise"><div><h1>{storeName}</h1><p><span className="om-live ls-tv-live" aria-hidden="true" />ao vivo · atualiza a cada minuto</p></div><TvClock /></header>
-    {approvedCount > 0 && <div className="om-ticker ls-tv-ticker" role="status"><div><span>{approvedCount} aprovação(ões) aguardando a conclusão da venda</span><span>{waiting.count ?? 0} solicitação(ões) em análise na CredMaisPay</span><span>Chame o cliente aprovado e conclua a venda antes da validade</span></div></div>}
+    {(sales.error || monthSales.error || waiting.error || approved.error || insights.error) && <ErrorNote retry>Alguns números do balcão estão temporariamente indisponíveis.</ErrorNote>}
+    {approvedCount > 0 && <div className="om-ticker ls-tv-ticker" role="status"><div><span>{approvedCount} aprovação(ões) aguardando a conclusão da venda</span>{waiting.count !== null && <span>{waiting.count} solicitação(ões) em análise na CredMaisPay</span>}<span>Chame o cliente aprovado e conclua a venda antes da validade</span></div></div>}
     <div className="ls-tv-grid om-stagger">{tiles.map((tile) => <article key={tile.label} className={`ls-tv-tile${tile.main ? " is-main" : ""}`}>
       <span>{tile.label}</span><strong>{"count" in tile && typeof tile.count === "number" ? <CountUp value={tile.count} /> : tile.value}</strong>
       {tile.bar !== undefined && <div className="ls-tv-bar" role="presentation"><i className="om-grow" style={{ width: `${tile.bar}%` }} /></div>}

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAccessContext } from "@/lib/auth/access";
+import { storeCan } from "@/lib/store/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /** Opens an application chat file with a short signed URL after proving access with the user session (RLS) and auditing it. */
@@ -7,8 +8,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Arquivo inválido.", { status: 400 });
   const context = await getAccessContext();
-  const role = context?.membership?.active ? context.membership.role : null;
-  if (!context || !role || !["operator", "store_admin", "store_staff"].includes(role)) return new Response("Acesso negado.", { status: 403 });
+  const membership = context?.membership;
+  const role = membership?.active ? membership.role : null;
+  if (!context || !membership || !membership.active || !role || !["operator", "store_admin", "store_staff"].includes(role)) return new Response("Acesso negado.", { status: 403 });
+  if (role === "store_staff" && !storeCan(membership, "vender")) return new Response("Acesso negado.", { status: 403 });
   const { data: row } = await context.client.from("application_message_attachments").select("object_path, application_id, store_id").eq("id", id).maybeSingle();
   if (!row) return new Response("Arquivo não encontrado.", { status: 404 });
   const admin = createSupabaseAdminClient();

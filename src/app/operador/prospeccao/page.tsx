@@ -4,7 +4,6 @@ import { CommercialFilters, CommercialPagination } from "@/components/commercial
 import Link from "next/link";
 import { ArrowRight, MessageCircle, Phone, UserPlus } from "lucide-react";
 import { moveOperatorProspect } from "@/app/actions/operator-modules";
-import { CountUp } from "@/components/operator/count-up";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { PROSPECT_STAGES, prospectStep, type OperatorProspect } from "@/lib/operator-modules";
 import { phoneDigits } from "@/lib/store/health";
@@ -74,34 +73,26 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
 
   return <div className="page-content ob-page pq-page">
     <header className="ob-hello">
-      <div><p>Lojas · antes do credenciamento</p><h1>Prospecção de lojas</h1></div>
+      <h1>Prospecção de lojas</h1>
       <div className="ob-acts"><Link className="ob-btn" href="/operador/lojas/nova">Abrir cadastro completo de loja</Link><a className="ob-btn is-dark" href="#contato"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span>Novo contato</a></div>
     </header>
     {params.salvo && <div className="info-banner" role="status">Acompanhamento salvo.</div>}
     {params.erro && <ErrorNote>{params.erro === "preview" ? "Pré-visualização: contatos não são gravados." : params.erro === "dados" ? "Confira nome comercial, contato, responsável e data válida." : "Não foi possível salvar. Se o responsável perdeu o acesso, escolha outro administrador ativo."}</ErrorNote>}
 
-    <section className="ob-card ob-dark pq-agenda om-rise" aria-label="Retornos">
-      <div className="pq-agenda-main"><span className="ob-label">{closed ? "Contatos encerrados" : "Em acompanhamento"}</span><strong className="ob-big"><CountUp value={count ?? 0} /></strong><small>{closed ? "Encerrados e perdidos no filtro" : "contato(s) no filtro, retornos mais próximos primeiro"}</small></div>
-      <ul className="pq-ticks">
-        <li className={late ? "is-hot" : undefined}><b>{late}</b><span>Atrasados</span></li>
-        <li><b>{dueToday}</b><span>Para hoje</span></li>
-        <li><b>{thisWeek}</b><span>Próximos 7 dias</span></li>
-        <li><b>{noReturn}</b><span>Sem retorno</span></li>
-      </ul>
-      <nav className="ob-chips" aria-label="Situação dos contatos"><Link className="ob-chip" aria-current={!closed ? "page" : undefined} href="/operador/prospeccao">Em acompanhamento</Link><Link className="ob-chip" aria-current={closed ? "page" : undefined} href="/operador/prospeccao?filtro=encerrados">Encerrados e perdidos</Link></nav>
-    </section>
+    {!error && <div className="ob-list-meta">
+      <span>{count ?? 0} {count === 1 ? "contato" : "contatos"} no filtro</span>
+      {!closed && <><span>{late} em atraso</span><span>{dueToday} para hoje</span><span>{thisWeek} nos próximos 7 dias</span><span>{noReturn} sem retorno</span></>}
+    </div>}
+    <nav className="ob-chips" aria-label="Situação dos contatos">
+      <Link className="ob-chip" aria-current={!closed ? "page" : undefined} href={"/operador/prospeccao?" + new URLSearchParams(hidden.filter(([key]) => key !== "filtro"))}>Em acompanhamento</Link>
+      <Link className="ob-chip" aria-current={closed ? "page" : undefined} href={"/operador/prospeccao?" + new URLSearchParams([...hidden.filter(([key]) => key !== "filtro"), ["filtro", "encerrados"]])}>Encerrados e perdidos</Link>
+    </nav>
 
     <details className="ob-card pq-filters" open={hasFilter}><summary>Filtrar e exportar</summary>
       <ModuleExportLink area="operador" module="prospeccao" params={params} />
       <CommercialFilters params={params} extraKeys={["responsavel"]} stages={{ ...PROSPECT_STAGES, encerrados: "Encerrados e perdidos" }} extra={<label className="form-field">Responsável<select name="responsavel" defaultValue={params.responsavel??""}><option value="">Todos</option>{filterOwners.map(owner=><option key={owner.user_id} value={owner.user_id}>{owner.email}</option>)}</select></label>}/>
       <p className="form-microcopy">As datas filtram o próximo retorno. Sem situação escolhida, todas as etapas ficam acessíveis.</p>
     </details>
-
-    {params.editar&&(!selected||selectedResult.error)&&<ErrorNote>Contato indisponível para edição.</ErrorNote>}
-    <section className="ob-card pq-form" id="contato" aria-labelledby="pq-form-title">
-      <div className="ob-head"><div><h2 id="pq-form-title">{selected ? `Editar: ${selected.name}` : "Novo contato comercial"}</h2><p>Só o contato comercial mínimo. CPF, documentos e dados bancários ficam no cadastro completo.</p></div>{selected && <Link className="ob-chip" href={`/operador/prospeccao?${new URLSearchParams(hidden)}`}>Cancelar edição</Link>}</div>
-      {team.error ? <ErrorNote>Não foi possível carregar os responsáveis. Atualize a página antes de cadastrar.</ErrorNote> : owners.length === 0 ? <ErrorNote>Nenhum administrador ativo disponível como responsável.</ErrorNote> : <ProspectForm key={`${user.id}:${selected?.id ?? "new"}`} returnParams={params} owners={owners} prospect={selected ?? undefined} currentUser={user.id} />}
-    </section>
 
     {error ? <ErrorNote>Não foi possível carregar os contatos.</ErrorNote> : closed ? (prospects.length === 0 ? <div className="ob-card"><div className="ob-ghost"><span>Nenhum contato encerrado. Contatos encerrados ou perdidos ficam guardados aqui com o histórico.</span></div></div>
       : <ul className="pq-closed">{prospects.map(prospect => <li key={prospect.id} className="ob-card"><h3>{prospect.name}</h3><span className="ob-chip">{PROSPECT_STAGES[prospect.stage]}</span><small className="ob-label">{prospect.contact}</small>
@@ -112,6 +103,12 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
         {cards.length === 0 ? <div className="ob-ghost"><span>Nenhum contato nesta etapa.{stage === "new" && <> <a className="row-subtle-link" href="#contato">Cadastrar contato <ArrowRight size={12} aria-hidden="true" /></a></>}</span></div> : <ul className="pq-cards">{cards.map(card)}</ul>}
       </section>; })}</div>}
     <CommercialPagination path="/operador/prospeccao" params={params} page={range.page} count={count??0}/>
-    <p className="page-footnote">Use somente contato comercial mínimo. CPF, documentos e dados bancários pertencem ao cadastro completo. Nenhum convite é enviado por este módulo.</p>
+    {params.editar&&(!selected||selectedResult.error)&&<ErrorNote>Contato indisponível para edição.</ErrorNote>}
+    <section className="ob-card pq-form" id="contato" aria-labelledby="pq-form-title">
+      <div className="ob-head"><div><h2 id="pq-form-title">{selected ? `Editar: ${selected.name}` : "Novo contato comercial"}</h2></div>{selected && <Link className="ob-chip" href={`/operador/prospeccao?${new URLSearchParams(hidden)}`}>Cancelar edição</Link>}</div>
+      {team.error ? <ErrorNote>Não foi possível carregar os responsáveis. Atualize a página antes de cadastrar.</ErrorNote> : owners.length === 0 ? <ErrorNote>Nenhum administrador ativo disponível como responsável.</ErrorNote> : <ProspectForm key={`${user.id}:${selected?.id ?? "new"}`} returnParams={params} owners={owners} prospect={selected ?? undefined} currentUser={user.id} />}
+    </section>
+
+    <p className="page-footnote">Registre só os dados do contato comercial. Use o cadastro completo para CPF, documentos e dados bancários.</p>
   </div>;
 }

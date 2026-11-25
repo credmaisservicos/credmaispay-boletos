@@ -8,8 +8,12 @@ export const HEALTH_CHECKS: Record<string, { label: string; action: string; href
   payout_events_unmatched: { label: "Confirmações do banco sem antecipação correspondente", action: "Conferir na conciliação", href: "/operador/conciliacao?tipo=payout_event", alert: true },
   payments_unknown_charge: { label: "Pagamentos de cobrança desconhecida", action: "Identificar o pagador na conciliação", href: "/operador/conciliacao?tipo=unknown_charge", alert: true },
   payments_duplicate: { label: "Pagamentos em duplicidade", action: "Devolver ou creditar o cliente", href: "/operador/conciliacao?tipo=duplicate_payment", alert: true },
-  notifications_failed: { label: "Lembretes com falha", action: "Reagendar", href: "/operador/cobrancas/lembretes?filtro=falhas", alert: false },
+  notifications_failed: { label: "Lembretes com falha", action: "Reagendar", href: "/operador/cobrancas/lembretes?filtro=falhas", alert: true },
   notifications_stuck: { label: "Lembretes enviando há mais de 1 h", action: "Conferir canal de envio", href: "/operador/cobrancas/lembretes?filtro=enviando", alert: true },
+  customer_notices_failed: { label: "Avisos de pré-aprovação ou indicação com falha ou resultado incerto", action: "Conferir a rotina e os canais; resultado incerto não deve ser reenviado", href: "/operador/saude", alert: true },
+  customer_notices_stuck: { label: "Avisos de pré-aprovação ou indicação enviando há mais de 1 h", action: "Conferir a rotina e os canais", href: "/operador/saude", alert: true },
+  push_due_failed: { label: "Push de vencimento com falha ou resultado incerto", action: "Conferir o canal; resultado incerto não deve ser reenviado", href: "/operador/saude", alert: true },
+  push_due_stuck: { label: "Push de vencimento enviando há mais de 1 h", action: "Conferir a rotina e o canal", href: "/operador/saude", alert: true },
   payments_review: { label: "Pagamentos em revisão (7 dias)", action: "Conferir na conciliação", href: "/operador/conciliacao", alert: true },
   stores_blocked: { label: "Lojas bloqueadas por setup", action: "Acompanhar mensalidades", href: "/operador/mensalidades", alert: false },
 };
@@ -22,23 +26,76 @@ export const HEARTBEAT_LIMITS: Record<string, { label: string; maxAgeMinutes: nu
   saude: { label: "Verificação de saúde", maxAgeMinutes: 30 },
   retencao: { label: "Retenção de arquivos aprovada", maxAgeMinutes: 30 },
   analise_ia: { label: "Parecer da IA nas fichas", maxAgeMinutes: 10, optional: true },
+  vision: { label: "OCR e validação de identidade", maxAgeMinutes: 30, optional: true },
+  asaas_config: { label: "Configuração do Asaas", maxAgeMinutes: 15, optional: true },
+  asaas_webhook: { label: "Webhook do Asaas", maxAgeMinutes: 15, optional: true },
   bureau: { label: "Consultas de crédito (bureau)", maxAgeMinutes: 10, optional: true },
   boletos: { label: "Boletos do carnê", maxAgeMinutes: 10, optional: true },
   pix_automatico: { label: "Débitos do Pix Automático", maxAgeMinutes: 70, optional: true },
 };
 
+HEARTBEAT_LIMITS.identity_capture_cleanup = { label: "Limpeza de capturas de identidade", maxAgeMinutes: 30 };
+
 /** Jobs that only run with the Asaas integration on; without it their heartbeat is not expected. */
 export const BANK_JOBS = new Set(["repasses", "boletos", "pix_automatico"]);
 
+export const ASAAS_WEBHOOK_STALE_AFTER_MINUTES = 15;
+export const HEALTH_ALERT_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+/** Suppress repeat alerts only after a successful recent delivery of the same problem set. */
+export function shouldSuppressHealthAlert(
+  previous: Pick<Heartbeat, "last_error" | "details"> | null | undefined,
+  signature: string,
+  now = Date.now(),
+) {
+  if (!previous || previous.last_error || !signature || String(previous.details?.signature ?? "") !== signature) return false;
+  const sentAt = Date.parse(String(previous.details?.sent_at ?? ""));
+  const age = now - sentAt;
+  return Number.isFinite(sentAt) && age >= 0 && age < HEALTH_ALERT_INTERVAL_MS;
+}
+
+export function staleAsaasWebhookProblem(receivedAt: string | null, now = Date.now()) {
+  if (!receivedAt) return null;
+  const age = now - Date.parse(receivedAt);
+  return Number.isFinite(age) && age > ASAAS_WEBHOOK_STALE_AFTER_MINUTES * 60_000 ? "pending_events_over_15m" : null;
+}
+
+export function notificationHeartbeatError(input: { channelCount: number; failed: number; feeFailed: boolean; overdueRemindersFailed?: boolean; promiseReminderClaimFailed?: boolean }) {
+  return [input.feeFailed && "fees_failed", input.channelCount === 0 && "no_channel_available", input.failed > 0 && "delivery_failed",
+    input.overdueRemindersFailed && "overdue_reminders_failed", input.promiseReminderClaimFailed && "promise_reminders_claim_failed"]
+    .filter(Boolean).join(",") || null;
+}
+
+export function asaasConfigurationProblem(enabled: boolean, configured: boolean) {
+  return enabled && !configured ? "asaas_configuration_invalid" : null;
+}
+
 export type Heartbeat = { job: string; last_run_at: string; last_ok_at: string | null; last_error: string | null; details: Record<string, unknown> };
 
+/** Return a safe error code when a heartbeat write fails, including a rejected request. */
+export async function heartbeatWriteError(
+  write: () => PromiseLike<{ error: { code?: string } | null }>,
+): Promise<string | null> {
+  try {
+    const { error } = await write();
+    return error ? error.code || "unknown" : null;
+  } catch {
+    return "unknown";
+  }
+}
+
+export function backupOffsiteWarning(info: unknown) {
+  return typeof info === "string" && /(?:^|\s)offsite=not_configured(?:\s|$)/.test(info);
+}
+
 /** Problems with the background jobs: never ran, failing, or late. Optional jobs only count once they ran. */
-export function heartbeatProblems(heartbeats: Heartbeat[], now = Date.now()) {
+export function heartbeatProblems(heartbeats: Heartbeat[], now = Date.now(), requiredJobs: ReadonlySet<string> = new Set()) {
   const byJob = new Map(heartbeats.map((item) => [item.job, item]));
   return Object.entries(HEARTBEAT_LIMITS).flatMap(([job, limit]) => {
     const beat = byJob.get(job);
-    if (!beat) return limit.optional ? [] : [{ job, label: limit.label, problem: "nunca executou" }];
+    if (!beat) return limit.optional && !requiredJobs.has(job) ? [] : [{ job, label: limit.label, problem: "nunca executou" }];
     if (beat.last_error) return [{ job, label: limit.label, problem: `falhou: ${beat.last_error}` }];
+    if (job === "backup" && backupOffsiteWarning(beat.details?.info)) return [{ job, label: limit.label, problem: "cópia externa não configurada" }];
     const okAt = beat.last_ok_at ? new Date(beat.last_ok_at).getTime() : 0;
     if (now - okAt > limit.maxAgeMinutes * 60_000) return [{ job, label: limit.label, problem: "atrasado" }];
     return [];

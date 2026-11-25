@@ -162,7 +162,7 @@ export async function cancelOpenCharge(config: BankConfig, chargeId: string) {
   if (isUnpaidCancellation(payment)) return true;
   if (!["PENDING", "OVERDUE"].includes(payment.status)) return false;
   await asaasRequest(config, `/payments/${raw}`, "DELETE");
-  return true;
+  return isUnpaidCancellation(await getPayment(config, raw));
 }
 export async function getPixCharge(config: BankConfig, chargeId: string): Promise<PixCharge> {
   const raw = remoteChargeId(chargeId, config.environment), admin = adminClient();

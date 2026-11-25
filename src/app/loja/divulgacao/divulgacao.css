@@ -1,5 +1,5 @@
 /* Promotion: the QR and the share actions come first. */
-.ob-card.dv-hero { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 20px; border-top: 4px solid var(--ink); }
+.ob-card.dv-hero { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: start; gap: 20px; border-top: 4px solid var(--ink); }
 .dv-qr { width: 220px; max-width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: #fff; }
 .dv-qr svg { display: block; width: 100%; height: auto; }
 .dv-body { display: grid; gap: 12px; min-width: 0; }
@@ -9,9 +9,18 @@
 .dv-scan { position: absolute; left: 8%; right: 8%; top: 0; height: 2px; border-radius: 2px; background: var(--ink); opacity: 0; animation: dv-scan 1.8s cubic-bezier(.4, 0, .2, 1) .3s 2 both; }
 @keyframes dv-scan { 0% { top: 8%; opacity: 0; } 15% { opacity: .7; } 85% { opacity: .7; } 100% { top: 92%; opacity: 0; } }
 .dv-kit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.dv-kit-col { display: grid; min-width: 0; }
-.dv-kit-col > * { margin: 0; }
+.dv-kit > * { min-width: 0; margin: 0; }
+.dv-campaign > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
+.dv-campaign > summary::-webkit-details-marker { display: none; }
+.dv-campaign[open] > summary { margin-bottom: 12px; }
+.dv-campaign[open] > summary svg { transform: rotate(180deg); }
+.dv-campaign .inline-actions { margin-top: 12px; }
 @media (max-width: 1000px) { .dv-kit { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .dv-scan { display: none; } }
-.dv-body .inline-actions > * { min-height: 44px; }
-@media (max-width: 700px) { .ob-card.dv-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; } .dv-body { width: 100%; } }
+.dv-page .inline-actions > * { min-height: 44px; }
+.dv-body .row-subtle-link { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }
+@media (max-width: 700px) {
+  .ob-card.dv-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .dv-body { width: 100%; }
+  .dv-qr { width: 176px; }
+}

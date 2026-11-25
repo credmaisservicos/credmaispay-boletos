@@ -30,6 +30,7 @@ const EXPENSE_FIELDS: [string, string][] = [
 type Props = {
   /** Versioned local draft key, scoped on the server to the authenticated owner and intake origin. */
   draftStorageKey: string;
+  returnParam?: string;
   /** Installment limit of the store segment (the database enforces it too). */
   maxInstallments?: number;
   initialRequestKey?: string;
@@ -58,6 +59,7 @@ type ManifestDocument = {
 
 const allowedTypes = ["application/pdf", "image/jpeg", "image/png"];
 const maxFileSize = 20 * 1024 * 1024;
+const maxIdentityFileSize = 15 * 1024 * 1024;
 const bucket = "application-documents";
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const FILE_LABELS: Record<string, string> = {
@@ -96,7 +98,7 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
 const DRAFT_FIELDS = new Set(["product_id", "variant_id", "sale_description", "customer_waiting", "proposed_sale_amount", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
 const draftOnly = (values: Record<string, string>) => Object.fromEntries(Object.entries(values).filter(([name]) => DRAFT_FIELDS.has(name)));
 
-export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
+export function ApplicationForm({ draftStorageKey, returnParam = "", maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles }: Props) {
   const resubmission = Boolean(existingDocuments);
   const router = useRouter();
   const requestKey = useRef(initialRequestKey ?? "");
@@ -160,7 +162,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     setActiveStep(step);
     requestAnimationFrame(() => {
       const heading = formRef.current?.querySelector<HTMLElement>(`#application-step-${step} > summary`);
-      heading?.scrollIntoView({ behavior: "smooth", block: "start" });
+      heading?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
       heading?.focus({ preventScroll: true });
     });
   }
@@ -174,7 +176,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
     }
     const section = formRef.current?.querySelector(`[data-form-step="${step}"]`);
     const invalid = Array.from(section?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select") ?? []).find((field) => !field.validity.valid);
-    if (invalid) { invalid.reportValidity(); return; }
+    if (invalid) { fail(invalid.validationMessage, invalid); return; }
     if (step === 1 && entryTooHigh) { fail("A entrada precisa ser menor que o valor da venda.", formRef.current?.elements.namedItem("proposed_entry") as HTMLElement); return; } if (step === 1 && entryMissing) { fail("Informe o valor da entrada ou escolha Sem entrada.", formRef.current?.elements.namedItem("proposed_entry") as HTMLElement); return; }
     refreshForm();
     openStep(step + 1);
@@ -360,7 +362,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
           if (parent instanceof HTMLDetailsElement) parent.open = true;
           parent = parent.parentElement;
         }
-        field.scrollIntoView({ behavior: "smooth", block: "center" });
+        field.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
         field.focus({ preventScroll: true });
         if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.reportValidity();
       });
@@ -413,7 +415,9 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
         if (phoneFiles[slot.key]) { files.push({ key: slot.key, type: slot.type, month: slot.month, file: null, phone: phoneFiles[slot.key] }); continue; }
         return fail(`Anexe o arquivo: ${FILE_LABELS[slot.key]}.`, field);
       }
-      if (!allowedTypes.includes(item.type) || item.size > maxFileSize) return fail(`O arquivo de ${FILE_LABELS[slot.key]} precisa ser PDF, JPG ou PNG com até 20 MB.`, field);
+      const maxSize = slot.key === "identity" ? maxIdentityFileSize : maxFileSize;
+      const sizeLabel = slot.key === "identity" ? "15 MiB" : "20 MB";
+      if (!allowedTypes.includes(item.type) || item.size > maxSize) return fail(`O arquivo de ${FILE_LABELS[slot.key]} precisa ser PDF, JPG ou PNG com até ${sizeLabel}.`, field);
       files.push({ key: slot.key, type: slot.type, month: slot.month, file: item });
     }
 
@@ -447,8 +451,9 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
       setBusy(false);
       return fail(draft.message ?? "Não foi possível iniciar a solicitação.");
     }
+    const submittedHref = `/loja/solicitacoes/${draft.applicationId}?enviada=1${returnParam ? `&${returnParam}` : ""}`;
     if (draft.alreadySubmitted) {
-      router.push(`/loja/solicitacoes/${draft.applicationId}?enviada=1`);
+      router.push(submittedHref);
       return;
     }
 
@@ -496,12 +501,12 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
       const result = await submitDraftApplication(draft.applicationId, documents);
       if (!result.ok) throw new Error(result.message ?? "Não foi possível concluir o envio.");
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-      router.push(`/loja/solicitacoes/${draft.applicationId}?enviada=1`);
+      router.push(submittedHref);
       router.refresh();
     } catch (error) {
       const { data: current } = await client.from("applications").select("status").eq("id", draft.applicationId).maybeSingle();
       if (current?.status === "submitted") {
-        router.push(`/loja/solicitacoes/${draft.applicationId}?enviada=1`);
+        router.push(submittedHref);
         router.refresh();
         return;
       }
@@ -662,7 +667,7 @@ export function ApplicationForm({ draftStorageKey, maxInstallments = 12, initial
       <details id="application-step-2" data-form-step="2" open={activeStep === 2} className="application-stage">
       <summary onClick={(event) => { event.preventDefault(); openStep(2); }}><span>3. Documentos</span><small>{documentsComplete ? "Documentos disponíveis · conferir" : documentItems.some((item) => !item.done) ? `${documentItems.filter((item) => !item.done).length} grupo(s) de documentos pendente(s)` : "Confira os meses dos extratos"}</small></summary>
       <section className="form-panel">
-        <div className="form-panel-heading"><span className="form-step">04</span><div><h2>Documentos do cliente</h2><p>{resubmission ? "Anexe só o que o operador pediu. O que não for trocado continua valendo." : "PDF, JPG ou PNG. Máximo de 20 MB por arquivo."}</p></div></div>
+        <div className="form-panel-heading"><span className="form-step">04</span><div><h2>Documentos do cliente</h2><p>{resubmission ? "Anexe só o que o operador pediu. O que não for trocado continua valendo." : "PDF, JPG ou PNG. Identidade até 15 MiB; demais arquivos até 20 MB."}</p></div></div>
         {existingDocuments && existingDocuments.length > 0 && <div className="info-banner"><strong>Já enviados:</strong> {existingDocuments.map((document) => document.detail ? `${document.label} (${document.detail})` : document.label).join(" · ")}. Para trocar os extratos, envie os três meses.</div>}
         {resubmission && requestedDocuments.length > 0 && <div className="form-error">A análise pediu: {requestedDocuments.map((group) => ({ identity: "documento de identidade", address: "comprovante de endereço", bank_statement: "os três extratos", income: "comprovante de renda", other: "outro documento (veja o motivo)" } as Record<string, string>)[group] ?? group).join(", ")}. Os campos pedidos estão destacados.</div>}
         <PhoneUploadPanel onFiles={onPhoneFiles} onModeChange={setUploadMode} slots={phoneSlots} />
@@ -801,12 +806,14 @@ function FileField({ name, label, required = false, hint, phone = false, highlig
   const [file, setFile] = useState<{ name: string; size: number } | null>(null);
   const [error, setError] = useState("");
   const [quality, setQuality] = useState("");
+  const maxSize = name === "identity" ? maxIdentityFileSize : maxFileSize;
+  const sizeLabel = name === "identity" ? "15 MiB" : "20 MB";
 
   function onChange(event: ChangeEvent<HTMLInputElement>) {
     const field = event.currentTarget;
     const selected = field.files?.[0];
     if (!selected) { setFile(null); setError(""); field.setCustomValidity(""); onPick?.(name, false, ""); return; }
-    const problem = !allowedTypes.includes(selected.type) ? "Use PDF, JPG ou PNG." : selected.size > maxFileSize ? "O arquivo passa de 20 MB." : "";
+    const problem = !allowedTypes.includes(selected.type) ? "Use PDF, JPG ou PNG." : selected.size > maxSize ? `O arquivo passa de ${sizeLabel}.` : "";
     field.setCustomValidity(problem);
     setError(problem);
     setFile(problem ? null : { name: selected.name, size: selected.size });

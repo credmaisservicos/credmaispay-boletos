@@ -4,8 +4,14 @@ import { timingSafeEqual } from "node:crypto";
 export const BANK_PROVIDER = "asaas";
 export type BankConfig = { baseUrl: string; apiKey: string; environment: "sandbox" | "production" };
 /** Events the webhook handler acts on; the health check alerts when Asaas stops sending one of them. */
-export const REQUIRED_WEBHOOK_EVENTS = ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE",
+export const REQUIRED_WEBHOOK_EVENTS = ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED",
   "TRANSFER_DONE", "TRANSFER_FAILED", "TRANSFER_CANCELLED"] as const;
+export function missingRequiredWebhookEvents(hooks: readonly { events?: unknown }[]) {
+  // Keep compatibility with older API responses that omit the field, but treat an explicit [] as no subscriptions.
+  if (!hooks.some((hook) => Array.isArray(hook.events))) return [];
+  const configured = new Set(hooks.flatMap((hook) => Array.isArray(hook.events) ? hook.events : []));
+  return REQUIRED_WEBHOOK_EVENTS.filter((event) => !configured.has(event));
+}
 // Subscribed only when the Asaas account has Pix Automático enabled (the API refuses them otherwise, 2026-11-13).
 export const PIX_AUTOMATIC_WEBHOOK_EVENTS = ["PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CREATED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED", "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_EXPIRED"] as const;
 export class BankError extends Error {

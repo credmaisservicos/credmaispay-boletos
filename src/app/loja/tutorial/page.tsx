@@ -22,7 +22,7 @@ export default async function StoreTutorialPage({ searchParams }: { searchParams
   const start = START_HERE.map(findGuide).filter(guide => guide !== undefined);
   return <div className="page-content store-list-page ob-page tu-page">
     <header className="ob-hello"><div><p>Tudo o que a loja faz no painel, tela por tela.</p><h1>Tutorial</h1></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/loja/treinamento">Treinamento</Link><Link className="ob-btn" href="/loja/suporte#novo">Abrir chamado</Link></div></header>
+      <div className="ob-acts"><Link className="ob-btn" href="/loja/treinamento">Treinamento</Link><Link className="ob-btn" href="/loja/suporte?novo=1#novo">Abrir chamado</Link></div></header>
     <div className="tu-layout">
       <TutorialIndex />
       <div className="tu-main">
@@ -38,7 +38,7 @@ export default async function StoreTutorialPage({ searchParams }: { searchParams
             <div className="ob-head"><div><h2 id="tu-comece">Comece por aqui</h2><p>O caminho de uma loja nova, da primeira venda ao primeiro repasse.</p></div></div>
             <ol className="tu-path">{start.map(guide => <li key={guide.slug}><Link href={`/loja/tutorial/${guide.slug}`}>{guide.title}</Link></li>)}</ol>
           </section>}
-        {term && found === 0 && <section className="ob-card tu-empty" aria-label="Sem resultados"><p>Tente outra palavra, veja as seções ao lado ou <Link href="/loja/suporte#novo">fale com a CredMaisPay</Link>.</p></section>}
+        {term && found === 0 && <section className="ob-card tu-empty" aria-label="Sem resultados"><p>Tente outra palavra, veja as seções ao lado ou <Link href="/loja/suporte?novo=1#novo">fale com a CredMaisPay</Link>.</p></section>}
         <div className="tu-sections">{sections.map(section => <section key={section.id} id={section.id} className="ob-card tu-section" aria-labelledby={`${section.id}-titulo`}>
           <div className="ob-head"><div><h2 id={`${section.id}-titulo`}>{section.title}</h2><p>{section.summary}</p></div></div>
           {!term && <SectionProgress slugs={section.guides.map(guide => guide.slug)} />}

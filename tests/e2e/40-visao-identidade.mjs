@@ -2,11 +2,11 @@
 // Fixtures: extrato escaneado sintético e retratos de DOMÍNIO PÚBLICO (NASA/Commons) em QA_FIXTURES; nenhum dado de cliente.
 // Papéis cobertos: operador admin/analista/financeiro, dono e equipe da loja, dono de outra loja, anônimo. Limpeza: cleanup.sql + cleanup-storage.mjs.
 // Uso (dentro do contêiner do app, com as variáveis dele): QA_FIXTURES=/tmp/qa node - < 40-visao-identidade.mjs
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
-const BASE = process.env.QA_BASE ?? process.env.APP_URL, CRON = process.env.CRON_SECRET, FIX = process.env.QA_FIXTURES ?? "/tmp/qa";
+const BASE = process.env.QA_BASE ?? process.env.APP_URL, APP_BASE = process.env.APP_URL, CRON = process.env.CRON_SECRET, FIX = process.env.QA_FIXTURES ?? "/tmp/qa";
 const tag = Date.now().toString(36);
 const results = []; let failures = 0;
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; };
@@ -25,8 +25,10 @@ async function makeUser(label, membership) {
   return { id: c.data.id, session: (await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } })).data };
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
-const page = async (path, s) => (await (await fetch(`${BASE}${path}`, { headers: s ? { cookie: cookie(s) } : {} })).text()).replace(/<!-- -->/g, "");
+const page = async (path, s) => (await (await fetch(`${APP_BASE}${path}`, { headers: s ? { cookie: cookie(s) } : {} })).text()).replace(/<!-- -->/g, "");
 const PHONE = `119${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+const captureIps = [];
+let captureIp = 1;
 const cpf = () => { const d = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)); for (const n of [9, 10]) { const s = d.reduce((a, x, i) => a + x * (n + 1 - i), 0); d.push((s * 10) % 11 % 10); } return d.join(""); };
 const file = (name) => readFileSync(`${FIX}/${name}`);
 const sha = (t) => createHash("sha256").update(t).digest("hex");
@@ -39,7 +41,9 @@ const capture = (token, frames, { consent = "yes", extra = [] } = {}) => {
   form.set("consent", consent);
   for (const [name, type, bytes] of frames) form.append("frame", new Blob([bytes], { type }), name);
   for (const [k, v] of extra) form.set(k, v);
-  return fetch(`${BASE}/api/identidade/${token}`, { method: "POST", body: form });
+  const ip = `198.51.100.${captureIp++}`;
+  captureIps.push(ip);
+  return fetch(`${BASE}/api/identidade/${token}`, { method: "POST", headers: { "cf-connecting-ip": ip }, body: form });
 };
 const jpg = (n) => ["f.jpg", "image/jpeg", file(n)];
 
@@ -77,18 +81,20 @@ try {
   const cron = () => fetch(`${BASE}/api/cron/analise-ia`, { method: "POST", headers: { Authorization: `Bearer ${CRON}`, "Content-Type": "application/json" }, body: "{}" });
   const runOf = async (docId) => (await service("GET", `/rest/v1/application_statement_runs?document_id=eq.${docId}&select=*`)).data?.[0];
   const first = await cron();
-  check("cron de leitura responde", first.ok, String(first.status));
+  const firstBody = await first.json();
+  check("cron executa OCR local sem configurar IA paga", first.status === 503 && firstBody.error === "not_configured" && firstBody.statements?.failed === 0, `${first.status} ${JSON.stringify(firstBody)}`);
   const scanRun = await runOf(scan.doc.id), noiseRun = await runOf(noise.doc.id);
-  check("extrato escaneado lido por OCR local (origem ocr, sem leitura por imagem)", scanRun?.source === "ocr" && scanRun?.status === "done" && !scanRun?.ocr_error, JSON.stringify(scanRun)?.slice(0, 300));
+  check("extrato escaneado lido por OCR local (origem ocr, sem leitura por imagem)", scanRun?.source === "ocr" && scanRun?.status === "unavailable" && !scanRun?.ocr_error, JSON.stringify(scanRun)?.slice(0, 300));
   const pages = (await service("GET", `/rest/v1/application_document_pages?document_id=eq.${scan.doc.id}&select=page,source,engine,chars,confidence_bp,text_sha256,created_at`)).data ?? [];
   check("evidência por página gravada (página, origem, motor, confiança, hash do texto)", pages.length >= 1 && pages[0].source === "ocr" && /rapidocr/.test(pages[0].engine) && pages[0].confidence_bp > 6000 && /^[0-9a-f]{64}$/.test(pages[0].text_sha256), JSON.stringify(pages).slice(0, 200));
   const lines = (await service("GET", `/rest/v1/application_statement_lines?document_id=eq.${scan.doc.id}&select=amount_cents,direction`)).data ?? [];
-  check("lançamentos extraídos do texto do OCR (valores em centavos inteiros)", lines.length >= 2 && lines.every((l) => Number.isInteger(Number(l.amount_cents))), JSON.stringify(lines).slice(0, 200));
+  check("sem provedor de IA, OCR não inventa lançamentos nem consome tokens", lines.length === 0 && Number(scanRun?.input_tokens) === 0 && Number(scanRun?.output_tokens) === 0, JSON.stringify({ lines: lines.length, input: scanRun?.input_tokens, output: scanRun?.output_tokens }));
   check("imagem ilegível: cai para a leitura por imagem e o motivo fica visível (ocr_error)", noiseRun?.source === "vision" && ["ilegivel", "tempo_esgotado"].includes(noiseRun?.ocr_error), JSON.stringify(noiseRun)?.slice(0, 300));
-  await cron();
+  const second = await cron();
+  const secondBody = await second.json();
   const scanRun2 = await runOf(scan.doc.id);
   const pages2 = (await service("GET", `/rest/v1/application_document_pages?document_id=eq.${scan.doc.id}&select=created_at`)).data ?? [];
-  check("idempotência: o run existe, terminou (done, finished_at) com tokens válidos e o segundo ciclo não relê nem gasta IA", scanRun?.status === "done" && Boolean(scanRun?.finished_at) && Number(scanRun?.input_tokens) > 0 && Number(scanRun?.output_tokens) > 0 && scanRun2?.status === "done" && scanRun2.input_tokens === scanRun.input_tokens && scanRun2.output_tokens === scanRun.output_tokens && scanRun2.attempts === scanRun.attempts && scanRun2.finished_at === scanRun.finished_at && pages2.length === pages.length && pages2.length > 0 && pages2.every((x, i) => x.created_at === pages[i]?.created_at), JSON.stringify({ a: scanRun, b: scanRun2 }).slice(0, 300));
+  check("OCR fica idempotente sem IA: páginas não são relidas nem há tokens", second.status === 503 && secondBody.error === "not_configured" && scanRun?.status === "unavailable" && Boolean(scanRun?.finished_at) && Number(scanRun?.input_tokens) === 0 && Number(scanRun?.output_tokens) === 0 && scanRun2?.status === "unavailable" && scanRun2.input_tokens === scanRun.input_tokens && scanRun2.output_tokens === scanRun.output_tokens && scanRun2.attempts === scanRun.attempts && scanRun2.finished_at === scanRun.finished_at && pages2.length === pages.length && pages2.length > 0 && pages2.every((x, i) => x.created_at === pages[i]?.created_at), JSON.stringify({ a: scanRun, b: scanRun2 }).slice(0, 300));
 
 
   // ---------------------------------------------------------------- papéis: quem gera o link
@@ -107,7 +113,7 @@ try {
   let token = newToken();
   check("analista gera o link", (await gen(analyst.session, appA, token)).ok);
   const opPage = await page(`/operador/solicitacoes/${appA.id}`, analyst.session);
-  check("ficha do analista mostra identidade com aviso de não ser prova de vida e botão de gerar link", opPage.includes("Identidade (comparação facial 1:1)") && opPage.includes("não é prova de vida homologada") && opPage.includes("Gerar novo link"), opPage.includes("Não foi possível carregar") ? "tela com erro" : "");
+  check("ficha do analista mostra identidade com aviso de não ser prova de vida e ação para solicitar link", opPage.includes("Identidade (comparação facial 1:1)") && opPage.includes("não é prova de vida homologada") && opPage.includes("Solicitar conferência facial"), opPage.includes("Não foi possível carregar") ? "tela com erro" : "ação ou aviso ausente");
   const finPage = await page(`/operador/solicitacoes/${appA.id}`, finance.session);
   check("financeiro não vê o botão de gerar link", !finPage.includes("Gerar link de captura") && !finPage.includes("Gerar novo link"));
   const custPage = await page(`/identidade/${token}`);
@@ -173,6 +179,10 @@ try {
   check("nenhuma selfie/quadro da câmera foi gravado no armazenamento", Array.isArray(listed) && listed.length === 2, `${listed?.length} objetos`);
 } catch (error) {
   check("execução", false, error instanceof Error ? `${error.message}\n${error.stack?.split("\n").slice(0, 3).join("\n")}` : String(error));
+}
+if (SECRET && captureIps.length) {
+  const hashes = captureIps.map((ip) => createHmac("sha256", SECRET).update(`customer-login:${ip}`).digest("hex"));
+  await service("DELETE", `/rest/v1/customer_login_origin_limits?scope=eq.identity_capture&origin_hash=in.(${hashes.join(",")})`, undefined, { Prefer: "return=minimal" });
 }
 console.log(`IDS ${JSON.stringify(globalThis.__ids ?? {})}`);
 console.log(results.join("\n")); console.log(`\n${results.length - failures}/${results.length} ok`);

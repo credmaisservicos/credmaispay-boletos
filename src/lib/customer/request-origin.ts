@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServerSupabaseConfig } from "@/lib/supabase/env";
 
-export type CustomerOriginScope = "message" | "verify" | "passkey";
+export type CustomerOriginScope = "message" | "verify" | "passkey" | "identity_capture";
 
 /** Produces a keyed, non-reversible origin identifier for database rate limits. */
 export function customerRequestOriginHash(request: Request): string | null {

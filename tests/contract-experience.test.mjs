@@ -87,6 +87,7 @@ test("QR generation reuses the active cookie token and creates a new one only af
   };
   const { shareSaleLinks } = load("../src/app/actions/ux-wave.ts", {
     zod: require("zod"),
+    "@/lib/store/application-list-return": load("../src/lib/store/application-list-return.ts"),
     "next/cache": { revalidatePath() {} },
     "next/headers": { cookies: async () => ({ get: () => ({ value: cookieToken }), set() {} }) },
     "next/navigation": { redirect() { throw Error("Unexpected redirect"); } },

@@ -19,10 +19,8 @@ test('upload validation: real type, size and empty files', async () => {
 });
 
 function route(path, { context, formData }) {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-  const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
   const imports = {
+    'server-only': {},
     'next/server': { NextResponse: { redirect: (url) => ({ redirected: String(url) }) } },
     '@/lib/auth/access': { getAccessContext: async () => context },
     '@/lib/supabase/admin': { createSupabaseAdminClient: () => { throw new Error('admin must not be reached'); } },
@@ -30,8 +28,24 @@ function route(path, { context, formData }) {
     '@/lib/attachment-file.mjs': { MAX_UPLOAD_REQUEST_BYTES: 1 },
     '@/lib/attachment-upload': { uploadAttachment: async () => { throw new Error('upload must not be reached'); }, removeUpload: async () => {} },
   };
-  vm.runInNewContext(output, { module, exports: module.exports, Response, require: (name) => { if (!(name in imports)) throw new Error(`Unexpected dependency ${name}`); return imports[name]; } });
-  return module.exports;
+  const paths = {
+    '@/lib/support-attachments': '../src/lib/support-attachments.ts',
+    '@/lib/support-form-state': '../src/lib/support-form-state.ts',
+  };
+  imports['@/lib/ui/search-params.mjs'] = { queryText: value => value ?? '' };
+  imports['@/lib/store/list-filters'] = { storeListPage: () => 1 };
+  const load = (sourcePath) => {
+    const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+    const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const module = { exports: {} };
+    vm.runInNewContext(output, { module, exports: module.exports, Response, URL, URLSearchParams, require: (name) => {
+      if (name in imports) return imports[name];
+      if (name in paths) return load(paths[name]);
+      throw new Error(`Unexpected dependency ${name}`);
+    } });
+    return module.exports;
+  };
+  return load(path);
 }
 const form = (entries) => { const data = new FormData(); for (const [key, value] of Object.entries(entries)) data.set(key, value); return data; };
 const ID = '11111111-1111-4111-8111-111111111111';

@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { Handshake, Mail, MessageCircle, PhoneCall, Search, Send } from "lucide-react";
+import { Handshake, Mail, MessageCircle, PhoneCall, Search } from "lucide-react";
 import { sendCollectionNow, sendCollectionToAll } from "@/app/actions/collection-send";
 import { confirmAgreementProposal } from "@/app/actions/wave2";
 import { withdrawAgreementProposal } from "@/app/actions/operator-edits";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { CollectionContactForm } from "@/components/billing/collection-contact";
 import { CollectionContactFeedback } from "@/components/operator/collection-contact-form";
-import { CountUp } from "@/components/operator/count-up";
+import { ActionMenu } from "@/components/action-menu";
+import { ModalAction } from "@/components/modal-action";
 import { ErrorNote } from "@/components/ui";
 import { getAnyConnectionState, getEvolutionApiConfig } from "@/lib/whatsapp/evolution";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
@@ -67,8 +68,6 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
     const inRange = rows.filter((row) => Number(row.max_days_late) >= from && Number(row.max_days_late) <= to);
     return { label, count: inRange.length, cents: inRange.reduce((sum, row) => sum + Number(row.overdue_cents), 0) };
   });
-  const rangeMax = Math.max(1, ...ranges.map((range) => range.count));
-  const reasonMax = Math.max(1, ...Object.keys(COLLECTION_REASONS).map(reasonCount));
   const whatsapp = getEvolutionApiConfig();
   const whatsappState = await getAnyConnectionState();
   const emailReady = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
@@ -78,13 +77,13 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
     const value = search.toString();
     return value ? `/operador/cobranca-hoje?${value}` : "/operador/cobranca-hoje";
   };
+  const returnTo = hrefFor({});
   const filtered = Boolean(reasonFilter || storeFilter || rawQuery);
-  const pct = rows.length ? Math.round(contactedToday / rows.length * 100) : 0;
 
   return <div className="page-content ob-page ch-page"><CollectionContactFeedback>
     <header className="ob-hello">
-      <div><p>Na ordem de prioridade: promessas quebradas, promessas para hoje, sem contato recente e maior atraso. Quem tem promessa futura ou acordo ativo fica de fora.</p><h1>Cobrança de hoje</h1></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/operador/vencidas">Todas as vencidas</Link><Link className="ob-btn" href="/operador/cobrancas/lote">Baixas em lote</Link></div>
+      <h1>Cobrança de hoje</h1>
+      {offers.length > 0 && <Link className="ob-btn" href="#pedidos-acordo">Pedidos de acordo ({offers.length})</Link>}
     </header>
     {params.cobranca === "enviada" && <div className="info-banner" role="status">Cobrança enviada por {params.via}. O contato ficou registrado no histórico.</div>}
     {params.cobranca === "falhou" && <ErrorNote>Não foi enviada: {params.motivo}.</ErrorNote>}
@@ -100,63 +99,42 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
     {params.proposta === "retirada" && <div className="info-banner" role="status">Pedido de acordo recusado. O cliente pode pedir de novo no app.</div>}
     {params.erro === "retirar" && <ErrorNote>Informe o motivo (3 a 300 caracteres) para recusar o pedido.</ErrorNote>}
 
-    <div className="ch-top">
-      <section className="ob-card ob-dark ch-board" aria-label="Painel de embarque">
-        <div className="ob-head"><div><h2>A recuperar na lista de hoje</h2><p>{rows.length} cliente(s) para contatar · {offers.length} pedido(s) de acordo</p></div></div>
-        <div className="ch-board-body">
-          <div><strong className="ob-big"><CountUp value={total} format="brl" /></strong>
-            <dl className="ch-facts"><div className={broken ? "is-hot" : undefined}><dt>Promessas quebradas</dt><dd>{broken}</dd></div><div><dt>Sem contato</dt><dd>{reasonCount("nunca")}</dd></div><div><dt>Pedidos de acordo</dt><dd>{offers.length}</dd></div></dl></div>
-          <div className="ch-ring"><div className="ob-ring" style={{ ["--v" as string]: pct }} role="img" aria-label={`${contactedToday} de ${rows.length} clientes contatados hoje`}><span>{contactedToday}/{rows.length}<small>contatados</small></span></div></div>
-        </div>
-        <dl className="ch-split" aria-label="Valor por faixa de atraso">{ranges.map((range) => <div key={range.label}><dt>{range.label}</dt><dd>{formatCents(range.cents)}</dd></div>)}</dl>
-        <ul className="ch-channels" aria-label="Canais de cobrança">
-          <li className={whatsappState === "open" ? undefined : "is-off"}><i aria-hidden="true" className={whatsappState === "open" ? "om-live" : undefined} />WhatsApp · {whatsappState === "open" ? "conectado" : whatsapp ? "desconectado" : "não configurado"}</li>
-          <li className={emailReady ? undefined : "is-off"}><i aria-hidden="true" className={emailReady ? "om-live" : undefined} />E-mail · {emailReady ? "pronto" : "não configurado"}</li>
-        </ul>
-        {whatsappState !== "open" && <p className="ob-quiet">Sem WhatsApp, use e-mail ou “Abrir conversa” no seu celular.</p>}
-      </section>
-      <div className="ch-side">
-      <section className="ob-card"><div className="ob-head"><div><h2>Por que estão na lista</h2><p>Toque para filtrar</p></div></div>
-        <ul className="ob-bars">{(Object.entries(COLLECTION_REASONS) as [keyof typeof COLLECTION_REASONS, string][]).map(([key, label]) => <li key={key}><Link href={hrefFor({ razao: reasonFilter === key ? "" : key })} aria-current={reasonFilter === key ? "page" : undefined}><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${reasonCount(key) / reasonMax * 100}%` }} /></span><b>{reasonCount(key)}</b></Link></li>)}</ul>
-      </section>
-      <section className="ob-card"><div className="ob-head"><div><h2>Faixas de atraso</h2><p>Maior atraso de cada cliente</p></div></div>
-        <ul className="ob-bars">{ranges.map((range) => <li key={range.label}><div title={formatCents(range.cents)}><span>{range.label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${range.count / rangeMax * 100}%` }} /></span><b>{range.count}</b></div></li>)}</ul>
-      </section></div>
-    </div>
-
-    {offers.length > 0 && <section className="ob-card ch-offers" id="pedidos-acordo" aria-label="Pedidos de acordo do app">
-      <div className="ob-head"><div><h2><Handshake size={15} className="mr-1 inline" aria-hidden="true" />Pedidos de acordo pelo app ({offers.length})</h2><p>O cliente escolheu uma oferta pronta (regras em Configurações). Confira e crie o acordo; a decisão é sua.</p></div></div>
-      <ul className="ch-offer-list">{offers.map((offer) => {
-        const info = offerContext(offer.sale_id);
-        return <li key={offer.id}>
-          <div>
-            {info.applicationId ? <Link className="row-title" href={`/operador/solicitacoes/${info.applicationId}#acordo`}>{info.name}</Link> : <strong>{info.name}</strong>}
-            <small>{info.protocol} · {offer.installment_ids.length} parcela(s) vencida(s) · {offer.installment_count}x de até {formatCents(Number(offer.part_cents))} · total {formatCents(Number(offer.total_cents))} · 1º vencimento {formatDay(offer.first_due_on)} · pedido {formatDateTime(offer.created_at)}</small>
-          </div>
-          {canSend && <div className="ob-acts">
-            <form action={confirmAgreementProposal}><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="back" value="/operador/cobranca-hoje" /><button className="ob-btn is-dark" type="submit">Criar o acordo</button></form>
-            <form action={withdrawAgreementProposal} className="ch-refuse"><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="return_to" value="/operador/cobranca-hoje" /><input name="reason" required minLength={3} maxLength={300} placeholder="Motivo da recusa" aria-label="Motivo da recusa" /><button className="ob-btn" type="submit">Recusar</button></form>
-          </div>}
-        </li>;
-      })}</ul>
-    </section>}
-
     <section className="ob-card ch-list-card" aria-labelledby="ch-list-title">
-      <div className="ob-head"><div><h2 id="ch-list-title">Quem contatar agora</h2><p>{filtered ? `${visible.length} de ${rows.length} cliente(s) neste filtro` : `${rows.length} cliente(s) na ordem de prioridade`}</p></div>
-        {rows.length > 0 && canSend && <form action={sendCollectionToAll} className="ch-bulk">
-          <fieldset><legend className="screen-reader-only">Canais do envio em massa</legend>
-            <label><input type="checkbox" name="channel" value="whatsapp" defaultChecked /> WhatsApp</label>
-            <label><input type="checkbox" name="channel" value="email" defaultChecked /> E-mail</label>
-            <label><input type="checkbox" required /> Confirmo o envio para até {Math.min(40, rows.length)} cliente(s)</label></fieldset>
-          <button className="ob-btn is-dark" type="submit"><Send size={14} aria-hidden="true" /> Cobrar quem não foi contatado hoje</button>
-        </form>}
+      <div className="ob-head"><div><h2 id="ch-list-title">Quem contatar agora</h2>
+        {!error && <p>{filtered ? visible.length + " de " + rows.length : rows.length} {rows.length === 1 ? "registro" : "registros"} na ordem de prioridade</p>}
       </div>
-      <form method="get" className="ch-filters" role="search">
-        {reasonFilter && <input type="hidden" name="razao" value={reasonFilter} />}
-        <div className="ob-search"><Search size={16} aria-hidden="true" /><label className="screen-reader-only" htmlFor="ch-q">Buscar cliente ou loja</label><input id="ch-q" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente ou loja" /><button className="ob-chip" type="submit">Buscar</button></div>
-        <label className="ch-store">Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{stores.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
-        {filtered && <Link className="ob-chip" href="/operador/cobranca-hoje">Limpar filtros</Link>}
+        {!error && rows.length > 0 && canSend && <ModalAction label="Revisar cobrança em lote" title="Cobrança em lote" triggerClassName="button-secondary">
+          <form action={sendCollectionToAll} className="ch-bulk">
+            <input type="hidden" name="return_to" value={returnTo} />
+            <p>O envio usa a fila do dia inteira. Até 40 vendas sem contato hoje entram no lote.</p>
+            <fieldset><legend>Canais de envio</legend>
+              <label><input type="checkbox" name="channel" value="whatsapp" defaultChecked={whatsappState === "open"} /> WhatsApp</label>
+              <label><input type="checkbox" name="channel" value="email" defaultChecked={emailReady} /> E-mail</label>
+            </fieldset>
+            <label><input type="checkbox" required /> Conferi os canais e o alcance do envio</label>
+            <button className="ob-btn is-dark" type="submit">Confirmar envio</button>
+          </form>
+        </ModalAction>}
+      </div>
+      <form className="ob-list-tools" action="/operador/cobranca-hoje" role="search" key={returnTo}>
+        <label className="ob-list-field ob-list-search" htmlFor="ch-q">Buscar cobrança
+          <input id="ch-q" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente ou loja" maxLength={100} />
+        </label>
+        <label className="ob-list-field" htmlFor="ch-store">Loja
+          <select id="ch-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{stores.map((name) => <option key={name} value={name}>{name}</option>)}</select>
+        </label>
+        <label className="ob-list-field" htmlFor="ch-reason">Motivo
+          <select id="ch-reason" name="razao" defaultValue={reasonFilter}>
+            <option value="">Todos</option>
+            {Object.entries(COLLECTION_REASONS).map(([key, label]) => <option key={key} value={key}>{label}{!error && " (" + reasonCount(key) + ")"}</option>)}
+          </select>
+        </label>
+        <button className="ob-btn is-dark" type="submit">Aplicar</button>
       </form>
+      <div className="ob-list-meta">
+        {!error && <span>{contactedToday} de {rows.length} com contato hoje</span>}
+        {filtered && <Link href="/operador/cobranca-hoje">Limpar filtros</Link>}
+      </div>
       {error && <ErrorNote retry>Não foi possível montar a fila de cobrança.</ErrorNote>}
       {!error && rows.length === 0 && <div className="ch-empty"><PhoneCall size={28} aria-hidden="true" /><strong>Ninguém para cobrar hoje</strong><span>Quem tem promessa futura ou acordo ativo fica fora desta lista. Quando uma parcela vencer sem promessa, o cliente aparece aqui com os botões de cobrança.</span><Link className="ob-btn is-dark" href="/operador/vencidas">Ver todas as vencidas</Link></div>}
       {!error && rows.length > 0 && visible.length === 0 && <div className="ch-empty"><Search size={28} aria-hidden="true" /><strong>Nenhum cliente neste filtro</strong><span>Mude a busca, a loja ou o motivo para ver os outros clientes da lista.</span><Link className="ob-btn is-dark" href="/operador/cobranca-hoje">Limpar filtros</Link></div>}
@@ -164,6 +142,8 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
         const phone = row.phone.replace(/\D/g, "");
         const items = bySale.get(row.sale_id) ?? [];
         const reason = collectionReason(row, today);
+        const hasPhone = phone.length >= 10;
+        const primaryChannel = canSend && whatsappState === "open" && hasPhone ? "whatsapp" : canSend && emailReady ? "email" : null;
         const text = `Olá, ${row.customer_name.split(" ")[0]}! Aqui é da CredMaisPay, sobre o crediário da ${row.store_name}. Consta ${Number(row.overdue_count)} parcela(s) em aberto, no total de ${formatCents(Number(row.overdue_cents))}. Podemos ajudar a regularizar?`;
         return <li key={row.sale_id} className={`ch-row${row.broken_promise ? " is-urgent" : ""}`}>
           <span className="ch-rank" aria-label={`Posição ${index + 1}`}>{index + 1}</span>
@@ -174,14 +154,22 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
           </div>
           <div className="ch-money"><strong>{formatCents(Number(row.overdue_cents))}</strong><span className={`ch-tag is-${reason}`}>{COLLECTION_REASONS[reason]}</span></div>
           <div className="ch-acts">
-            {canSend && <form action={sendCollectionNow} className="ch-send">
+            {primaryChannel ? <form action={sendCollectionNow}>
               <input type="hidden" name="sale_id" value={row.sale_id} />
-              <input type="hidden" name="return_to" value="/operador/cobranca-hoje" />
-              <button className="ob-btn is-dark" type="submit" name="channel" value="whatsapp" title="Envia pelo WhatsApp da CredMaisPay"><MessageCircle size={14} aria-hidden="true" /> Cobrar no WhatsApp</button>
-              <button className="ob-btn" type="submit" name="channel" value="email"><Mail size={14} aria-hidden="true" /> E-mail</button>
-            </form>}
-            {phone.length >= 10 && <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Abrir conversa</a>}
-            {phone.length >= 10 && <a className="ob-btn" href={`tel:+55${phone}`}><PhoneCall size={14} aria-hidden="true" /> Ligar</a>}
+              <input type="hidden" name="return_to" value={returnTo} />
+              <button className="ob-btn is-dark" type="submit" name="channel" value={primaryChannel}>
+                {primaryChannel === "whatsapp" ? <><MessageCircle size={14} aria-hidden="true" /> Cobrar no WhatsApp</> : <><Mail size={14} aria-hidden="true" /> Cobrar por e-mail</>}
+              </button>
+            </form> : hasPhone && <a className="ob-btn is-dark" href={"https://wa.me/55" + phone + "?text=" + encodeURIComponent(text)} target="_blank" rel="noreferrer">Abrir conversa</a>}
+            {(hasPhone || (primaryChannel === "whatsapp" && emailReady)) && <ActionMenu label="Mais opções" title={row.customer_name}>
+              {primaryChannel === "whatsapp" && emailReady && <form action={sendCollectionNow}>
+                <input type="hidden" name="sale_id" value={row.sale_id} />
+                <input type="hidden" name="return_to" value={returnTo} />
+                <button className="button-secondary" type="submit" name="channel" value="email"><Mail size={14} aria-hidden="true" /> Cobrar por e-mail</button>
+              </form>}
+              {primaryChannel && hasPhone && <a className="button-secondary" href={"https://wa.me/55" + phone + "?text=" + encodeURIComponent(text)} target="_blank" rel="noreferrer">Abrir conversa</a>}
+              {hasPhone && <a className="button-secondary" href={"tel:+55" + phone}><PhoneCall size={14} aria-hidden="true" /> Ligar</a>}
+            </ActionMenu>}
           </div>
           {canSend && <div className="ch-contact"><CollectionContactForm compact saleId={row.sale_id} installmentId={items[0]?.id} returnTo="/operador/cobranca-hoje" today={today} /></div>}
           <details className="ch-details">
@@ -203,5 +191,36 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
       })}</ol>
       {rows.length > 0 && <p className="ob-quiet">A mensagem leva as parcelas, o valor atualizado e os boletos. Cada envio fica no histórico de cobrança.</p>}
     </section>
+    {offers.length > 0 && <section className="ob-card ch-offers" id="pedidos-acordo" aria-label="Pedidos de acordo do app">
+      <div className="ob-head"><div><h2><Handshake size={15} className="mr-1 inline" aria-hidden="true" />Pedidos de acordo pelo app ({offers.length})</h2><p>O cliente escolheu uma oferta pronta (regras em Configurações). Confira e crie o acordo; a decisão é sua.</p></div></div>
+      <ul className="ch-offer-list">{offers.map((offer) => {
+        const info = offerContext(offer.sale_id);
+        return <li key={offer.id}>
+          <div>
+            {info.applicationId ? <Link className="row-title" href={`/operador/solicitacoes/${info.applicationId}#acordo`}>{info.name}</Link> : <strong>{info.name}</strong>}
+            <small>{info.protocol} · {offer.installment_ids.length} parcela(s) vencida(s) · {offer.installment_count}x de até {formatCents(Number(offer.part_cents))} · total {formatCents(Number(offer.total_cents))} · 1º vencimento {formatDay(offer.first_due_on)} · pedido {formatDateTime(offer.created_at)}</small>
+          </div>
+          {canSend && <div className="ob-acts">
+            <form action={confirmAgreementProposal}><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="back" value="/operador/cobranca-hoje" /><button className="ob-btn is-dark" type="submit">Criar o acordo</button></form>
+            <form action={withdrawAgreementProposal} className="ch-refuse"><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="return_to" value="/operador/cobranca-hoje" /><input name="reason" required minLength={3} maxLength={300} placeholder="Motivo da recusa" aria-label="Motivo da recusa" /><button className="ob-btn" type="submit">Recusar</button></form>
+          </div>}
+        </li>;
+      })}</ul>
+    </section>}
+
+    <details className="ob-card ob-fold">
+      <summary>Resumo e canais de cobrança</summary>
+      <div className="ob-fold-content">
+        {!error && <>
+          <p><strong>{formatCents(total)}</strong> na fila · {broken} {broken === 1 ? "promessa não cumprida" : "promessas não cumpridas"}</p>
+          <dl className="ch-split" aria-label="Valor por faixa de atraso">{ranges.map((range) => <div key={range.label}><dt>{range.label} ({range.count})</dt><dd>{formatCents(range.cents)}</dd></div>)}</dl>
+        </>}
+        <ul className="ch-channels" aria-label="Canais de cobrança">
+          <li className={whatsappState === "open" ? undefined : "is-off"}><i aria-hidden="true" />WhatsApp · {whatsappState === "open" ? "conectado" : whatsapp ? "desconectado" : "não configurado"}</li>
+          <li className={emailReady ? undefined : "is-off"}><i aria-hidden="true" />E-mail · {emailReady ? "pronto" : "não configurado"}</li>
+        </ul>
+        <p className="ob-quiet">A fila prioriza promessas não cumpridas, promessas para hoje, falta de contato recente e maior atraso. Promessas futuras e acordos ativos ficam fora da fila.</p>
+      </div>
+    </details>
   </CollectionContactFeedback></div>;
 }

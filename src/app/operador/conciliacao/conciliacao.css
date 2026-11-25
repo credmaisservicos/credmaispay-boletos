@@ -1,8 +1,4 @@
 /* Conciliação: inbox of money exceptions. The most urgent one is in highlight, the others sit in columns by waiting time. */
-.cc-top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: stretch; }
-.cc-top > * { min-width: 0; }
-.cc-top:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
-.cc-status.is-open { border-top-color: var(--bad); }
 .cc-urgent { display: grid; gap: 8px; padding: 16px; border-top: 4px solid var(--ink); border-radius: 16px; background: var(--surface-soft); }
 .cc-urgent .ob-chip { justify-self: start; min-height: 28px; }
 .cc-urgent .cc-amount { font-size: 30px; }
@@ -12,7 +8,7 @@
 .cc-urgent small, .cc-item small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .cc-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .cc-acts :is(.ob-btn, .disclosure-button, summary, button) { min-height: 44px; }
-.cc-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cc-lanes { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .cc-lanes .ob-col { min-height: 120px; }
 .cc-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cc-item { display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: var(--surface); }
@@ -24,5 +20,4 @@
 .cc-table th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: var(--surface); box-shadow: 0 1px 0 var(--line); color: var(--muted); font-size: 12px; font-weight: 700; text-align: left; }
 .cc-table td { padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top; }
 .cc-table small { display: block; color: var(--muted); font-size: 12px; }
-@media (max-width: 1000px) { .cc-top, .cc-lanes { grid-template-columns: minmax(0, 1fr); } }
 .cc-page .ob-btn[aria-current="page"] { background: var(--ink); color: var(--surface); }

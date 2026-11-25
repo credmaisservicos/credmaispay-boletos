@@ -61,6 +61,7 @@ function storeExport(result, canFinance = true, blockedError = null) {
     "@/lib/store/permissions": { storeCan: () => canFinance },
     "@/lib/queries/payouts": { ...payouts, loadStorePayouts: async (_client, _filters, q) => { calls.push(q); return result; } },
     "@/lib/ui/labels": { payoutSourceLabel: load("../src/lib/ui/labels.ts").payoutSourceLabel, PAYOUT_STATUS: { completed: { label: "Concluído" } } },
+    "@/lib/csv": load("../src/lib/csv.ts"),
   });
   return { calls, run: () => GET(new Request("https://example.test/loja/repasses/exportar?q=Maria&store_id=foreign")) };
 }

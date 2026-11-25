@@ -21,7 +21,7 @@ const expense = { id: "", month: "2026-08", category: "administrativo", descript
 const prospect = { id: "", name: "Loja exemplo", contact: "Contato comercial", owner_id: id, stage: "new", next_contact_on: "2026-11-20", notes: "Texto\ncom duas linhas", filtro: "encerrados", q: "exemplo", pagina: "2" };
 const announcement = { title: "Título digitado", body: "Mensagem\ncom parágrafos", audience: "store", store_id: id, segment: "moveis", visible_from: "2026-12-01T10:15", email: "yes" };
 const invitation = { email: "Pessoa@exemplo.com.br", operator_role: "finance", filtro: "desativados" };
-function actions({ fail = false, preview = false, allowed = true, configured = true, inviteOk = true } = {}) {
+function actions({ fail = false, preview = false, allowed = true, configured = true, inviteOk = true, operatorRole = "admin" } = {}) {
   const calls = [];
   const client = { rpc: async (name, args) => { calls.push([name, args]); return { data: null, error: fail ? { code: "42501" } : null }; } };
   const imports = {
@@ -29,7 +29,9 @@ function actions({ fail = false, preview = false, allowed = true, configured = t
     "@/lib/operator/context": { requireOperatorPermission: async permission => { if (!allowed) throw Error("/acesso-negado"); return { client }; } },
     "@/lib/preview/client": { isPreviewMode: async () => preview }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-12" }, "@/lib/operator-modules": modules,
     "@/lib/commercial-reporting": { commercialParams: params => Object.fromEntries(Object.entries(params).filter(([, value]) => typeof value === "string")), commercialHiddenParams: commercial.commercialHiddenParams },
-    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: allowed ? "operator" : "store_admin", operator_role: "admin" }, client }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: allowed ? "operator" : "store_admin", operator_role: operatorRole }, client }) },
+    "@/lib/operator/permissions": { operatorCan: role => role === "admin" },
+    "@/lib/bank/manual-writeoff": { prepareManualWriteoff: async () => null, releaseManualWriteoff: async () => {} },
     "@/lib/email/layout": { emailLayout: () => "" }, "@/lib/security/document-ref.mjs": { sealDocument: () => "ref" }, "@/lib/operator/task-date": { parseTaskDateTime }, "@/lib/operator/task-links": {}, "@/lib/operator/task-repeat": {},
     "@/lib/auth/invite": { findOrInviteUser: async () => { calls.push(["invite"]); return inviteOk ? { ok: true, userId: id } : { ok: false, reason: "email" }; } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => { calls.push(["admin"]); return configured ? {} : null; } },
@@ -37,6 +39,11 @@ function actions({ fail = false, preview = false, allowed = true, configured = t
   return { calls, ...load("../src/app/actions/operator-modules.ts", imports), ...load("../src/app/actions/operator-tools.ts", imports), ...load("../src/app/actions/operator-team.ts", imports) };
 }
 const invoke = (action, form) => action.length === 1 ? action(form) : action({}, form);
+test("only operator admins can publish store announcements", async () => {
+  const analyst = actions({ operatorRole: "analyst" });
+  await assert.rejects(invoke(analyst.createAnnouncement, formData(announcement)), /acesso-negado/);
+  assert.deepEqual(analyst.calls, []);
+});
 for (const [action, values] of [["saveOperatorExpense", expense], ["saveOperatorProspect", prospect], ["createAnnouncement", announcement], ["inviteOperator", invitation]]) {
   test(`${action} returns submitted values when storage fails`, async () => {
     const a = actions({ fail: true });
@@ -158,7 +165,7 @@ function callerPage(route, userId, params = {}) {
   const imports = {
     "next/link": { __esModule: true, default: "Link" }, "lucide-react": components,
     "@/lib/operator/context": { requireOperatorPermission: context, requireOperator: context },
-    "@/lib/commercial-reporting": commercial, "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: {} },
+    "@/lib/commercial-reporting": commercial, "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: {}, operatorCan: role => role === "admin" },
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-10", formatCents: String, formatDay: String, formatDateTime: String },
     "@/lib/store/registration": { STORE_SEGMENTS: {} },
     "@/lib/ui/dates": { addDays: (day, offset) => new Date(Date.parse(`${day}T12:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10) },
@@ -203,4 +210,39 @@ test("announcement and invitation callers reset drafts across signed-in operator
     assert.ok(a.key);
     assert.notEqual(a.key, b.key);
   }
+});
+
+test("delivery review returns to its queue, including on a conflicting update", async () => {
+  const calls = [];
+  let conflict = false;
+  const { recoverOperationalDelivery } = load("../src/app/actions/delivery-recovery.ts", {
+    "next/navigation": { redirect: path => { throw Error(path); } },
+    "next/cache": { revalidatePath() {} },
+    "@/lib/operator/context": {
+      requireOperatorPermission: async permission => {
+        assert.equal(permission, "admin");
+        return { client: { rpc: async (name, args) => {
+          calls.push([name, args]);
+          return { error: conflict ? { code: "40001" } : null };
+        } } };
+      },
+    },
+  });
+  const values = {
+    id, updated_at: "2026-11-20T10:00:00Z", outcome: "sent", note: "Provedor confirmou a aceitação da entrega.",
+    confirmed: "yes", filtro: "incertas", pagina: "2",
+  };
+  await assert.rejects(recoverOperationalDelivery(formData(values)), {
+    message: "/operador/entregas?filtro=incertas&pagina=2&atualizada=1",
+  });
+  assert.equal(calls[0][0], "resolve_operational_delivery");
+  assert.equal(calls[0][1].p_outcome, "sent");
+  conflict = true;
+  await assert.rejects(recoverOperationalDelivery(formData(values)), {
+    message: "/operador/entregas?filtro=incertas&pagina=2&erro=alterada",
+  });
+  await assert.rejects(recoverOperationalDelivery(formData({ ...values, confirmed: "", filtro: "//example.test", pagina: "99999" })), {
+    message: "/operador/entregas?erro=dados",
+  });
+  assert.equal(calls.length, 2);
 });

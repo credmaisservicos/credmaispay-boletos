@@ -51,7 +51,7 @@ export default async function StoreHistoryPage({ searchParams }: { searchParams:
     return groups;
   }, []);
   return <div className="page-content store-list-page store-complete store-activity ob-page hs-page">
-    <header className="ob-hello om-rise"><div><p>Loja · Auditoria</p><h1>Registro de atividades</h1><p>Tudo o que aconteceu na loja, dia a dia, no horário de Brasília. A abertura de documentos não aparece aqui.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/suporte#novo">Pedir ajuda</Link></div></header>
+    <header className="ob-hello om-rise"><div><p>Loja · Auditoria</p><h1>Registro de atividades</h1><p>Tudo o que aconteceu na loja, dia a dia, no horário de Brasília. A abertura de documentos não aparece aqui.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/suporte?novo=1#novo">Pedir ajuda</Link></div></header>
     <PullRefresh />
     <section className="ob-card hs-filters om-rise">
       <nav className="ob-chips" aria-label="Assuntos"><Link className="ob-chip" href={subjectHref("")} aria-current={subject ? undefined : "true"}>Todos</Link>{Object.entries(SUBJECTS).map(([key, item]) => <Link key={key} className="ob-chip" href={subjectHref(key)} aria-current={subject === key ? "true" : undefined}>{item.label}</Link>)}</nav>

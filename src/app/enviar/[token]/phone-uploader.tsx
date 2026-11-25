@@ -15,8 +15,11 @@ const SLOTS = [
 ];
 const ERRORS: Record<string, string> = {
   expired: "Este link de fotos venceu. Fale com a loja (ou com quem te atendeu) para receber outro.", too_large: "Arquivo muito grande (máximo 20 MB).",
+  identity_too_large: "O documento de identidade deve ter até 15 MiB para a validação facial.",
   invalid_type: "Envie foto (JPG/PNG) ou PDF.", too_many: "Limite de arquivos atingido.",
 };
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_IDENTITY_BYTES = 15 * 1024 * 1024;
 
 /** One row per document: take a photo or pick a file (gallery or PDF from the bank app); the photo is shrunk and sent. */
 export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token: string; initial: string[]; expiresAt: string; only?: string[] }) {
@@ -30,9 +33,13 @@ export function PhoneUploader({ token, initial, expiresAt, only = [] }: { token:
   async function send(slot: string, original: File | undefined) {
     if (!original) return;
     if (busy) { setMessage("Aguarde o envio anterior terminar e escolha o arquivo de novo."); return; }
+    const maxBytes = slot === "identity" ? MAX_IDENTITY_BYTES : MAX_FILE_BYTES;
+    const sizeError = slot === "identity" ? "O documento de identidade deve ter até 15 MiB." : "O arquivo deve ter até 20 MB.";
+    if (original.size > maxBytes) { setMessage(sizeError); return; }
     setBusy(slot); setMessage("");
     try {
       const [file, warning] = await Promise.all([compressImage(original), photoQualityWarning(original)]);
+      if (file.size > maxBytes) throw new Error(sizeError);
       setWarnings((current) => ({ ...current, [slot]: warning }));
       const body = new FormData();
       body.set("slot", slot);

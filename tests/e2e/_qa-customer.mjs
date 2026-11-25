@@ -1,6 +1,7 @@
 // QA customer with contacts and a completed sale (first installment paid, the others open) in a new QA store,
 // for the customer app checks. Same flow as suite 21; removed by cleanup.sql (store loja-teste-qa-*, users qa-*@example.com).
 import { randomBytes, randomUUID } from "node:crypto";
+import { manualWriteoff } from "./_manual-writeoff.mjs";
 import { freshCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
@@ -48,6 +49,6 @@ export async function createQaCustomer(label) {
   const saleRes = await rpc(S, "complete_sale", { p_application_id: app.id, p_first_due_on: day(20) });
   const saleId = must("venda", saleRes, typeof saleRes.data === "string");
   const first = must("parcelas", await service("GET", `/rest/v1/installments?sale_id=eq.${saleId}&select=id&order=installment_number&limit=1`))[0];
-  must("baixa", await rpc(A, "mark_installment_paid", { p_installment_id: first.id, p_paid_on: day(0), p_note: "QA", p_received_cents: null }));
+  must("baixa", await manualWriteoff(service, rpc, A, "installment", first.id, { p_installment_id: first.id, p_paid_on: day(0), p_note: "QA", p_received_cents: null }));
   return { cpf, name, storeId, saleId };
 }

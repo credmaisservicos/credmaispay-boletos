@@ -1,4 +1,4 @@
-// Removes the storage objects of every QA store (slug loja-teste-qa-*) through the Storage API (recursive).
+// Removes storage objects from QA stores used by the API and Asaas sandbox suites.
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, SECRET = process.env.SUPABASE_SECRET_KEY;
 const h = { apikey: SECRET, Authorization: `Bearer ${SECRET}`, "Content-Type": "application/json" };
 const list = async (bucket, prefix) => (await (await fetch(`${URL_}/storage/v1/object/list/${bucket}`, { method: "POST", headers: h, body: JSON.stringify({ prefix, limit: 1000 }) })).json());
@@ -8,7 +8,10 @@ async function collect(bucket, prefix, depth, names) {
     if (entry.id) names.push(path); else if (depth < 4) await collect(bucket, path, depth + 1, names);
   }
 }
-const stores = await (await fetch(`${URL_}/rest/v1/stores?slug=like.loja-teste-qa-*&select=id`, { headers: h })).json();
+const storesUrl = new URL(`${URL_}/rest/v1/stores`);
+storesUrl.searchParams.set("or", "(slug.like.loja-teste-qa*,slug.like.loja-sandbox-asaas-*)");
+storesUrl.searchParams.set("select", "id");
+const stores = await (await fetch(storesUrl, { headers: h })).json();
 let removed = 0;
 for (const { id } of stores) for (const bucket of ["application-documents", "counter-signatures", "product-photos"]) {
   const names = [];

@@ -50,7 +50,7 @@ export async function issuePayoffPix(token: string, saleId: string): Promise<Pay
   const previous = previousChargeId ? previousChargeId.replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
   let chargeId: string | null = null;
   let attachmentAttempted = false;
-  const releaseReservation = () => admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId });
+  const releaseReservation = async () => { await admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId }); };
   const cancelUnattached = async () => {
     if (!chargeId) return;
     try {
@@ -59,6 +59,19 @@ export async function issuePayoffPix(token: string, saleId: string): Promise<Pay
       logger.error({ saleId, code: caught instanceof Error ? caught.message : "unknown" }, "Could not cancel unattached payoff Pix");
     }
   };
+  if (previousChargeId) {
+    try {
+      if (!(await cancelOpenCharge(config, previousChargeId))) {
+        logger.warn({ saleId }, "Previous payoff Pix was not confirmed unpaid before replacement");
+        await releaseReservation().catch(() => undefined);
+        return { ok: false, reason: "failed" };
+      }
+    } catch (caught) {
+      logger.warn({ saleId, code: caught instanceof Error ? caught.message : "unknown" }, "Could not cancel previous payoff Pix before replacement");
+      await releaseReservation().catch(() => undefined);
+      return { ok: false, reason: "failed" };
+    }
+  }
   try {
     const charge = await createPixCharge(config, {
       amountCents, previousChargeId: previousChargeId ?? undefined,

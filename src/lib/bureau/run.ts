@@ -7,9 +7,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isPreviewMode } from "@/lib/preview/client";
 
 export type PendingConsultation = {
-  id: string; provider_id: string | null; provider_request_started_at: string | null; items: string[]; item_prices: Record<string, { provider: number; store: number }>; created_at: string; status: string;
+  id: string; provider_id: string | null; provider_request_started_at: string | null; items: string[]; item_prices: Record<string, { provider: number; store: number }>; created_at: string; status: string; error_code: string | null;
 };
-const PENDING_COLUMNS = "id, provider_id, provider_request_started_at, items, item_prices, created_at, status";
+const PENDING_COLUMNS = "id, provider_id, provider_request_started_at, items, item_prices, created_at, status, error_code";
 const ageMs = (iso: string) => Date.now() - new Date(iso).getTime();
 
 /** Refreshes the cached catalog (prices) when older than a day, or always with force. Client: admin or operator admin session. */
@@ -33,7 +33,7 @@ export async function syncBureauCatalog(client: SupabaseClient, force = false): 
 
 /**
  * Sends a consultation already debited and recorded by the database (start_*_consultation, with the user session) to the
- * provider. Only this module finishes consultations with the service role. Any failure refunds everything.
+ * provider. Only a definitive provider rejection refunds. An ambiguous POST stays reserved for reconciliation.
  */
 export async function submitConsultation(id: string): Promise<{ ok: true } | { ok: false; code: string }> {
   const admin = createSupabaseAdminClient();
@@ -55,6 +55,18 @@ export async function submitConsultation(id: string): Promise<{ ok: true } | { o
     return { ok: false, code: "claim_failed" };
   }
   if (claim.data !== true) return { ok: true };
+  const preserveUncertainSubmission = async (code: string, providerId: string | null = null, sandbox = false) => {
+    try {
+      const { data, error } = await admin.rpc("mark_bureau_submission_uncertain", {
+        p_id: id, p_provider_id: providerId, p_sandbox: sandbox,
+      });
+      if (error || data !== true) logger.error({ code: error?.code ?? "not_marked", consultation: id }, "bureau submission needs manual reconciliation");
+    } catch {
+      logger.error({ consultation: id }, "bureau submission needs manual reconciliation");
+    }
+    logger.error({ consultation: id, code }, "bureau provider request outcome is uncertain; store credit remains reserved");
+    return { ok: false as const, code: "submission_uncertain" };
+  };
   const failSubmittedRequest = async (code: string) => {
     try {
       const { error } = await admin.rpc("finish_consultation", {
@@ -66,18 +78,24 @@ export async function submitConsultation(id: string): Promise<{ ok: true } | { o
     }
     return { ok: false as const, code };
   };
+  let knownProviderId: string | null = null;
+  let providerSandbox = false;
   try {
     const created = await createBureauConsultation({ documento: row.document, itens: row.items, cep: row.cep });
+    knownProviderId = created.id;
+    providerSandbox = created.sandbox;
     const { error } = await admin.rpc("attach_consultation_provider", { p_id: id, p_provider_id: created.id, p_sandbox: created.sandbox });
     if (error) {
       logger.error({ code: error.code, consultation: id }, "bureau provider id not attached");
-      return await failSubmittedRequest("provider_attach_failed");
+      return await preserveUncertainSubmission("provider_attach_failed", created.id, created.sandbox);
     }
     return { ok: true };
   } catch (caught) {
     const code = caught instanceof BureauError ? caught.code : "unknown";
     logger.warn({ consultation: id, code }, "bureau consultation request failed");
-    return await failSubmittedRequest(code);
+    const status = caught instanceof BureauError ? caught.status : 0;
+    const definiteRejection = caught instanceof BureauError && (code === "not_configured" || [400, 401, 403, 404, 422, 429].includes(status));
+    return definiteRejection ? await failSubmittedRequest(code) : await preserveUncertainSubmission(code, knownProviderId, providerSandbox);
   }
 }
 
@@ -90,7 +108,12 @@ export async function refreshConsultation(admin: SupabaseClient, row: PendingCon
   };
   if (!row.provider_id) {
     const submissionStartedAt = row.provider_request_started_at ?? row.created_at;
-    return ageMs(submissionStartedAt) > 120_000 ? fail("sem_resposta") : "processando";
+    if (ageMs(submissionStartedAt) > 120_000 && row.error_code !== "provider_submission_uncertain") {
+      const { error } = await admin.rpc("mark_bureau_submission_uncertain", { p_id: row.id, p_provider_id: null, p_sandbox: false });
+      if (error) logger.error({ code: error.code, consultation: row.id }, "bureau uncertain submission could not be marked");
+      else logger.error({ consultation: row.id }, "bureau submission outcome requires operator reconciliation");
+    }
+    return "processando";
   }
   let result;
   try {

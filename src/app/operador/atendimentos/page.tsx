@@ -10,7 +10,7 @@ import { ArrowUpRight, Headset } from "lucide-react";
 import { answerCustomerRequest, answerSelectedRequests, updateCustomerRequest } from "@/app/actions/customer-requests";
 import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type InternalNote, type TeamOperator } from "@/components/operator/service-panels";
 import { averageStars, contactLinks, slaStatus } from "@/lib/operator/service-rules.mjs";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatCpf, formatDateTime, waitLabel } from "@/lib/ui/labels";
@@ -141,8 +141,9 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     <div className="desk-detail-foot"><span className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}</span><ProtocolTaskLinks kind="atendimento" id={row.id}/>
       <ActionMenu title="Ações do atendimento"><ConfirmAction action={manageOperatorCustomerRequest} hidden={{ id: row.id, operation: row.status === "closed" || row.status === "cancelled" ? "reopen" : "close", voltar: listHref(page).split("?")[1] }} label={row.status === "closed" || row.status === "cancelled" ? "Reabrir atendimento" : "Encerrar sem nova resposta"} warning="As mensagens e os anexos serão preservados. O motivo ficará no histórico do atendimento." confirmLabel="Confirmo a alteração da situação"><label>Motivo<textarea name="reason" minLength={3} maxLength={300} required /></label></ConfirmAction></ActionMenu></div>
   </section>;
+  const canReplyInBulk = rows.some((row) => row.status === "open") && (replies ?? []).length > 0;
   return <div className="page-content ob-page desk-page">
-    <div className="ob-hello"><div><p>Pedidos feitos pelos clientes no app. A resposta chega pelo app, WhatsApp e e-mail.</p><h1>Atendimento ao cliente</h1></div></div>
+    <header className="ob-hello"><h1>Atendimento ao cliente</h1></header>
     {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
     {params.lote && <div className="info-banner" role="status">{params.lote} resposta(s) salva(s) no app do cliente{Number(params.sem_aviso) > 0 ? `; em ${params.sem_aviso} o aviso por WhatsApp ou e-mail não foi enviado (a resposta já aparece no app; avise o cliente por outro canal)` : ""}{Number(params.falhas) > 0 ? `; ${params.falhas} não puderam ser respondidas (já respondidas, encerradas ou com dados da resposta pronta faltando)` : ""}.</div>}
     {params.equipe && <div className="info-banner" role="status">Responsável e tipo do pedido salvos.</div>}
@@ -155,38 +156,47 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     {requestedId && (!selected || selectedResult?.error) && <ErrorNote>Não foi possível abrir o atendimento selecionado.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {recentError && <ErrorNote retry>Não foi possível carregar os números dos últimos 30 dias.</ErrorNote>}
-    <div className="ob-grid at-grid">
-      <article className="ob-card at-open"><span className="ob-label">Abertos</span><div className="ob-kpi"><div><span className="ob-big">{shown(openCount, openError)}</span><small>aguardando resposta</small></div></div></article>
-      <article className="ob-card at-late"><span className="ob-label">Sem resposta há +24 h</span><div className="ob-kpi"><div><span className="ob-big">{shown(lateCount, lateError)}</span><small>entre os abertos</small></div></div></article>
-      <article className="ob-card at-avg"><span className="ob-label">Tempo médio de resposta</span><div className="ob-kpi"><div><span className="ob-big">{recentError ? "—" : avgLabel}</span><small>últimos 30 dias</small></div></div></article>
-      <article className="ob-card at-done"><span className="ob-label">Respondidos</span><div className="ob-kpi"><div><span className="ob-big">{recentError ? "—" : answered.length}</span><small>últimos 30 dias</small></div></div></article>
       <section className="ob-card ob-split at-split" aria-label="Pedidos e resposta">
       <aside className="desk-list" aria-label="Pedidos">
-        <FilterChips active={filter} items={[{ key: "abertos", label: "Aguardando", href: listHref(1, "abertos") }, { key: "respondidos", label: "Respondidos", href: listHref(1, "respondidos") }, { key: "encerrados", label: "Encerrados", href: listHref(1, "encerrados") }, { key: "nao-reconhece", label: "Não reconhece", href: listHref(1, "nao-reconhece") }, { key: "todos", label: "Todos", href: listHref(1, "todos") }]} />
-        <SearchForm to="/operador/atendimentos" className="desk-search" role="search">
-          <input type="hidden" name="filtro" value={filter} />
-          <label className="screen-reader-only" htmlFor="request-search">Buscar por nome, CPF, loja ou protocolo</label><input id="request-search" name="q" type="search" maxLength={100} defaultValue={term} placeholder="Nome, CPF, loja ou protocolo" />
-          <label className="screen-reader-only" htmlFor="request-store">Filtrar por loja</label><select id="request-store" name="loja" defaultValue={storeId}><option value="">Todas as lojas</option>{(storeOptions ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-          <button className="button-secondary" type="submit">Buscar</button>
+        <SearchForm key={listHref(1)} to="/operador/atendimentos" className="ob-list-tools" role="search">
+          <label className="ob-list-field ob-list-search" htmlFor="request-search">Buscar atendimento
+            <input id="request-search" name="q" type="search" maxLength={100} defaultValue={term} placeholder="Nome, CPF, loja ou protocolo" />
+          </label>
+          <label className="ob-list-field" htmlFor="request-state">Situação
+            <select id="request-state" name="filtro" defaultValue={filter}>
+              <option value="abertos">Aguardando</option><option value="respondidos">Respondidos</option><option value="encerrados">Encerrados</option><option value="nao-reconhece">Não reconhece</option><option value="todos">Todos</option>
+            </select>
+          </label>
+          <label className="ob-list-field" htmlFor="request-store">Loja
+            <select id="request-store" name="loja" defaultValue={storeId}><option value="">Todas as lojas</option>{(storeOptions ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
+          </label>
+          <button className="ob-btn is-dark" type="submit">Aplicar</button>
         </SearchForm>
-        {rows.some((row) => row.status === "open") && (replies ?? []).length > 0 && <form id="bulk-reply" action={answerSelectedRequests} className="svc-bulk">
+        {canReplyInBulk && <form id="bulk-reply" action={answerSelectedRequests} className="svc-bulk">
           <input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
           <label className="screen-reader-only" htmlFor="bulk-template">Resposta pronta para os pedidos marcados</label>
           <select id="bulk-template" name="template" required defaultValue=""><option value="" disabled>Resposta pronta para vários…</option>{(replies ?? []).map((reply) => <option key={reply.id} value={reply.id}>{reply.title}</option>)}</select>
           <BulkReplySubmit formId="bulk-reply" />
           <small className="form-microcopy">Marque pedidos abertos na lista. Cada cliente recebe a resposta com o próprio nome.</small>
         </form>}
-        <p className="desk-count">{result?.count ?? 0} pedido(s) neste filtro</p>
+        {result && !error && <p className="desk-count">{result.count} {result.count === 1 ? "pedido" : "pedidos"} no filtro</p>}
         {!error && rows.length === 0 ? <div className="ob-ghost"><span><strong>{filter === "abertos" ? "Ninguém esperando resposta" : "Nenhum pedido neste filtro"}</strong><br />Quando um cliente pedir ajuda pelo app, o pedido aparece aqui, por ordem de chegada.</span></div>
-          : <ul className="desk-items">{rows.map((row) => <li key={row.id}><div className="svc-pick">{row.status === "open" ? <label><span className="screen-reader-only">Selecionar o pedido de {row.customer_name}</span><input type="checkbox" form="bulk-reply" name="ids" value={row.id} /></label> : null}<Link href={openHref(row.id)} aria-current={active?.id === row.id ? "true" : undefined} className={`desk-item is-${row.status}${row.kind === "nao_reconheco" ? " is-alert" : ""}`}>
+          : <ul className="desk-items">{rows.map((row) => <li key={row.id}><div className="svc-pick">{canReplyInBulk && row.status === "open" ? <label><span className="screen-reader-only">Selecionar o pedido de {row.customer_name}</span><input type="checkbox" form="bulk-reply" name="ids" value={row.id} /></label> : null}<Link href={openHref(row.id)} aria-current={active?.id === row.id ? "true" : undefined} className={`desk-item is-${row.status}${row.kind === "nao_reconheco" ? " is-alert" : ""}`}>
             <span className="desk-avatar" aria-hidden="true">{row.customer_name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "?"}</span>
             <span className="desk-item-copy"><strong>{row.customer_name}</strong><small>{KINDS[row.kind] ?? row.kind}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</small><em>{row.message}</em></span>
             <span className="desk-item-meta"><time dateTime={row.created_at}>{waitLabel(row.created_at)}</time><i>{statusLabel(row.status)}</i>{row.status === "open" && (() => { const sla = slaStatus(row.created_at, now); return <i className={`svc-sla${sla.late ? " is-late" : ""}`}>{sla.text}</i>; })()}</span>
           </Link></div></li>)}</ul>}
         {!error && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas de atendimento ao cliente" />}
       </aside>
-      <div className="desk-main"><ReplyDraftGuard />{active ? detail(active) : <div className="ob-pane-empty"><Headset size={30} aria-hidden="true" /><h2>Escolha um pedido</h2><p className="ob-quiet">O pedido mostra a mensagem do cliente, os anexos, o histórico e o campo de resposta.</p><p className="ob-quiet">Exemplo de como o cliente vê a resposta</p><div className="ob-phone"><div className="ob-bubble">Mensagem do cliente</div><div className="ob-bubble is-me">Sua resposta aparece assim no app.</div></div></div>}</div>
+      <div className="desk-main"><ReplyDraftGuard />{active ? detail(active) : <div className="ob-pane-empty"><Headset size={30} aria-hidden="true" /><h2>Escolha um pedido</h2><p className="ob-quiet">O pedido mostra a mensagem do cliente, os anexos, o histórico e o campo de resposta.</p></div>}</div>
       </section>
+    <details className="ob-card ob-fold">
+      <summary>Indicadores e respostas prontas</summary>
+    <div className="ob-grid at-grid">
+      <article className="ob-card at-open"><span className="ob-label">Abertos</span><div className="ob-kpi"><div><span className="ob-big">{shown(openCount, openError)}</span><small>aguardando resposta</small></div></div></article>
+      <article className="ob-card at-late"><span className="ob-label">Sem resposta há +24 h</span><div className="ob-kpi"><div><span className="ob-big">{shown(lateCount, lateError)}</span><small>entre os abertos</small></div></div></article>
+      <article className="ob-card at-avg"><span className="ob-label">Tempo médio de resposta</span><div className="ob-kpi"><div><span className="ob-big">{recentError ? "—" : avgLabel}</span><small>últimos 30 dias</small></div></div></article>
+      <article className="ob-card at-done"><span className="ob-label">Respondidos</span><div className="ob-kpi"><div><span className="ob-big">{recentError ? "—" : answered.length}</span><small>últimos 30 dias</small></div></div></article>
       <article className="ob-card at-rate"><span className="ob-label">Avaliação dos clientes</span><div className="ob-kpi"><div><span className="ob-big">{recentError || avgStars === null ? "—" : avgStars.toFixed(1).replace(".", ",")}</span><small>{recentError ? "—" : rated.length} avaliação(ões) em 30 dias · nota de 1 a 5</small></div></div></article>
       <article className="ob-card at-tpl"><div className="ob-head"><h2>Respostas prontas</h2><Link className="ob-arrow" href="/operador/respostas" aria-label="Gerenciar respostas prontas"><ArrowUpRight size={16} aria-hidden="true" /></Link></div>
         {(replies ?? []).length === 0 ? <div className="ob-ghost">Nenhuma resposta pronta cadastrada. Elas aparecem aqui e no campo de resposta.</div> : (replies ?? []).slice(0, 3).map((reply) => <div key={reply.id} className="ob-tpl"><strong>{reply.title}</strong><span>{reply.body.length > 90 ? `${reply.body.slice(0, 90)}…` : reply.body}</span></div>)}
@@ -196,5 +206,6 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
       <article className="ob-card at-kinds"><div className="ob-head"><h2>Tipos mais pedidos</h2><span className="ob-chip">30 dias</span></div>
         <ul className="ob-bars">{kindBars.map(([kind, count]) => <li key={kind}><div><span>{KINDS[kind] ?? kind}</span><span className="ob-track"><i style={{ width: `${Math.round(count / kindMax * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul></article>
     </div>
+    </details>
   </div>;
 }

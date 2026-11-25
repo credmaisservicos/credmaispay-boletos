@@ -42,7 +42,7 @@ export async function SearchResults({ client, area, query }: { client: SupabaseC
     <div className="page-heading"><div><p className="eyebrow">Busca</p><h1>{q ? `Resultados para “${q}”` : "Buscar"}</h1><p>Cliente (nome, CPF ou telefone), protocolo{area === "operator" ? " ou loja" : ""}. Atalho: tecla /.</p></div></div>
     <SearchForm role="search" className="search-form !px-0" to={`${prefix}/busca`}>
       <label className="screen-reader-only" htmlFor="search-page">Buscar</label>
-      <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} autoFocus />
+      <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} />
       <button className="button-secondary" type="submit"><Search size={14} /> Buscar</button>
       {area === "operator" && digits.length === 11 && <Link className="button-secondary" href={cpfHref(digits)}>Visão completa do CPF</Link>}
     </SearchForm>

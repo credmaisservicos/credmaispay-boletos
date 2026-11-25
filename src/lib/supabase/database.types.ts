@@ -308,6 +308,7 @@ export type Database = {
           created_at: string
           document_findings: Json
           documents_ok: boolean
+          documents_read_complete: boolean
           model: string
           points: Json
           recommendation: string
@@ -320,6 +321,7 @@ export type Database = {
           created_at?: string
           document_findings?: Json
           documents_ok?: boolean
+          documents_read_complete?: boolean
           model: string
           points?: Json
           recommendation: string
@@ -332,6 +334,7 @@ export type Database = {
           created_at?: string
           document_findings?: Json
           documents_ok?: boolean
+          documents_read_complete?: boolean
           model?: string
           points?: Json
           recommendation?: string
@@ -934,6 +937,42 @@ export type Database = {
         }
         Relationships: []
       }
+      asaas_webhook_anomalies: {
+        Row: {
+          created_at: string
+          details: Json
+          event_id: string
+          id: string
+          reason: string
+          received_event_type: string
+          received_remote_id: string
+          recorded_event_type: string
+          recorded_remote_id: string
+        }
+        Insert: {
+          created_at?: string
+          details?: Json
+          event_id: string
+          id?: string
+          reason: string
+          received_event_type: string
+          received_remote_id: string
+          recorded_event_type: string
+          recorded_remote_id: string
+        }
+        Update: {
+          created_at?: string
+          details?: Json
+          event_id?: string
+          id?: string
+          reason?: string
+          received_event_type?: string
+          received_remote_id?: string
+          recorded_event_type?: string
+          recorded_remote_id?: string
+        }
+        Relationships: []
+      }
       audit_events: {
         Row: {
           actor_id: string | null
@@ -1032,6 +1071,8 @@ export type Database = {
           provider_cost_cents: number
           provider_id: string | null
           provider_ref: string | null
+          provider_request_started_at: string | null
+          purpose: string | null
           refunded_cents: number
           requested_by: string
           results: Json | null
@@ -1058,6 +1099,8 @@ export type Database = {
           provider_cost_cents?: number
           provider_id?: string | null
           provider_ref?: string | null
+          provider_request_started_at?: string | null
+          purpose?: string | null
           refunded_cents?: number
           requested_by: string
           results?: Json | null
@@ -1084,6 +1127,8 @@ export type Database = {
           provider_cost_cents?: number
           provider_id?: string | null
           provider_ref?: string | null
+          provider_request_started_at?: string | null
+          purpose?: string | null
           refunded_cents?: number
           requested_by?: string
           results?: Json | null
@@ -1764,6 +1809,46 @@ export type Database = {
           kind?: string
         }
         Relationships: []
+      }
+      customer_notice_deliveries: {
+        Row: {
+          attempt_count: number
+          channel: string
+          claimed_at: string | null
+          completed_at: string | null
+          last_error: string | null
+          next_attempt_at: string | null
+          notice_id: string
+          status: string
+        }
+        Insert: {
+          attempt_count?: number
+          channel: string
+          claimed_at?: string | null
+          completed_at?: string | null
+          last_error?: string | null
+          next_attempt_at?: string | null
+          notice_id: string
+          status?: string
+        }
+        Update: {
+          attempt_count?: number
+          channel?: string
+          claimed_at?: string | null
+          completed_at?: string | null
+          last_error?: string | null
+          next_attempt_at?: string | null
+          notice_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_notice_deliveries_notice_id_fkey"
+            columns: ["notice_id"]
+            referencedRelation: "customer_notices"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       customer_passkeys: {
         Row: {
@@ -4295,19 +4380,37 @@ export type Database = {
       }
       push_due_reminders: {
         Row: {
+          attempt_count: number
+          claimed_at: string | null
+          completed_at: string | null
           created_at: string
           installment_id: string
           kind: string
+          last_error: string | null
+          next_attempt_at: string | null
+          status: string
         }
         Insert: {
+          attempt_count?: number
+          claimed_at?: string | null
+          completed_at?: string | null
           created_at?: string
           installment_id: string
           kind: string
+          last_error?: string | null
+          next_attempt_at?: string | null
+          status?: string
         }
         Update: {
+          attempt_count?: number
+          claimed_at?: string | null
+          completed_at?: string | null
           created_at?: string
           installment_id?: string
           kind?: string
+          last_error?: string | null
+          next_attempt_at?: string | null
+          status?: string
         }
         Relationships: [
           {
@@ -5022,6 +5125,7 @@ export type Database = {
           note: string | null
           product_id: string
           reason: string
+          retail_sale_id: string | null
           reversal_of: string | null
           sale_id: string | null
           store_id: string
@@ -5035,6 +5139,7 @@ export type Database = {
           note?: string | null
           product_id: string
           reason: string
+          retail_sale_id?: string | null
           reversal_of?: string | null
           sale_id?: string | null
           store_id: string
@@ -5048,12 +5153,20 @@ export type Database = {
           note?: string | null
           product_id?: string
           reason?: string
+          retail_sale_id?: string | null
           reversal_of?: string | null
           sale_id?: string | null
           store_id?: string
           variant_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "stock_movements_retail_sale_id_fkey"
+            columns: ["retail_sale_id"]
+            isOneToOne: false
+            referencedRelation: "store_retail_sales"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stock_movements_product_fk"
             columns: ["product_id", "store_id"]
@@ -5134,6 +5247,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      store_retail_sales: {
+        Row: { created_at: string; customer_name: string | null; customer_phone: string | null; id: string; paid_at: string; payment_method: string; request_fingerprint: string; request_key: string; sold_by: string; store_id: string; total_cents: number }
+        Insert: { created_at?: string; customer_name?: string | null; customer_phone?: string | null; id?: string; paid_at?: string; payment_method: string; request_fingerprint: string; request_key: string; sold_by: string; store_id: string; total_cents?: number }
+        Update: { created_at?: string; customer_name?: string | null; customer_phone?: string | null; id?: string; paid_at?: string; payment_method?: string; request_fingerprint?: string; request_key?: string; sold_by?: string; store_id?: string; total_cents?: number }
+        Relationships: [{ foreignKeyName: "store_retail_sales_store_id_fkey"; columns: ["store_id"]; isOneToOne: false; referencedRelation: "stores"; referencedColumns: ["id"] }]
+      }
+      store_retail_sale_items: {
+        Row: { created_at: string; id: string; product_id: string; product_name: string; quantity: number; sale_id: string; store_id: string; total_cents: number; unit_price_cents: number; variant_attributes: Json; variant_id: string | null }
+        Insert: { created_at?: string; id?: string; product_id: string; product_name: string; quantity: number; sale_id: string; store_id: string; total_cents: number; unit_price_cents: number; variant_attributes?: Json; variant_id?: string | null }
+        Update: { created_at?: string; id?: string; product_id?: string; product_name?: string; quantity?: number; sale_id?: string; store_id?: string; total_cents?: number; unit_price_cents?: number; variant_attributes?: Json; variant_id?: string | null }
+        Relationships: [
+          { foreignKeyName: "store_retail_sale_items_product_fk"; columns: ["product_id", "store_id"]; isOneToOne: false; referencedRelation: "store_products"; referencedColumns: ["id", "store_id"] },
+          { foreignKeyName: "store_retail_sale_items_sale_fk"; columns: ["sale_id", "store_id"]; isOneToOne: false; referencedRelation: "store_retail_sales"; referencedColumns: ["id", "store_id"] },
+          { foreignKeyName: "store_retail_sale_items_variant_fk"; columns: ["variant_id", "product_id"]; isOneToOne: false; referencedRelation: "product_variants"; referencedColumns: ["id", "product_id"] },
+        ]
+      }
+      store_retail_aftersale_cases: {
+        Row: { created_at: string; created_by: string; id: string; kind: string; request_fingerprint: string; request_key: string; sale_id: string; sale_item_id: string; status: string; store_id: string; summary: string; updated_at: string }
+        Insert: { created_at?: string; created_by: string; id?: string; kind: string; request_fingerprint: string; request_key: string; sale_id: string; sale_item_id: string; status?: string; store_id: string; summary: string; updated_at?: string }
+        Update: { created_at?: string; created_by?: string; id?: string; kind?: string; request_fingerprint?: string; request_key?: string; sale_id?: string; sale_item_id?: string; status?: string; store_id?: string; summary?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "store_retail_aftersale_sale_fk"; columns: ["sale_id", "store_id"]; isOneToOne: false; referencedRelation: "store_retail_sales"; referencedColumns: ["id", "store_id"] },
+          { foreignKeyName: "store_retail_aftersale_item_fk"; columns: ["sale_item_id", "sale_id", "store_id"]; isOneToOne: false; referencedRelation: "store_retail_sale_items"; referencedColumns: ["id", "sale_id", "store_id"] },
+        ]
+      }
+      store_retail_aftersale_events: {
+        Row: { case_id: string; created_at: string; created_by: string; event_type: string; id: string; notes: string; request_fingerprint: string; request_key: string; status: string; store_id: string }
+        Insert: { case_id: string; created_at?: string; created_by: string; event_type: string; id?: string; notes: string; request_fingerprint: string; request_key: string; status: string; store_id: string }
+        Update: { case_id?: string; created_at?: string; created_by?: string; event_type?: string; id?: string; notes?: string; request_fingerprint?: string; request_key?: string; status?: string; store_id?: string }
+        Relationships: [{ foreignKeyName: "store_retail_aftersale_events_case_fk"; columns: ["case_id", "store_id"]; isOneToOne: false; referencedRelation: "store_retail_aftersale_cases"; referencedColumns: ["id", "store_id"] }]
       }
       store_agenda_contacts: {
         Row: {
@@ -6286,6 +6430,13 @@ export type Database = {
           expires_at: string
           id: string
           label: string | null
+          target_email: string | null
+          segment: string | null
+          segment_other: string | null
+          parent_store_id: string | null
+          commission_rate_bps: number | null
+          monthly_fee_cents: number | null
+          setup_fee_cents: number | null
           parent_request_id: string | null
           revoked_at: string | null
           token_hash: string
@@ -6297,6 +6448,13 @@ export type Database = {
           expires_at: string
           id?: string
           label?: string | null
+          target_email?: string | null
+          segment?: string | null
+          segment_other?: string | null
+          parent_store_id?: string | null
+          commission_rate_bps?: number | null
+          monthly_fee_cents?: number | null
+          setup_fee_cents?: number | null
           parent_request_id?: string | null
           revoked_at?: string | null
           token_hash: string
@@ -6308,6 +6466,13 @@ export type Database = {
           expires_at?: string
           id?: string
           label?: string | null
+          target_email?: string | null
+          segment?: string | null
+          segment_other?: string | null
+          parent_store_id?: string | null
+          commission_rate_bps?: number | null
+          monthly_fee_cents?: number | null
+          setup_fee_cents?: number | null
           parent_request_id?: string | null
           revoked_at?: string | null
           token_hash?: string
@@ -6318,6 +6483,13 @@ export type Database = {
             foreignKeyName: "store_signup_invites_parent_request_id_fkey"
             columns: ["parent_request_id"]
             referencedRelation: "store_signup_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_signup_invites_parent_store_id_fkey"
+            columns: ["parent_store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
             referencedColumns: ["id"]
           },
         ]
@@ -6440,11 +6612,13 @@ export type Database = {
           logo_path: string | null
           monthly_fee_cents: number | null
           monthly_fee_since: string | null
+          setup_fee_cents: number | null
           monthly_revenue_cents: number | null
           name: string
           neighborhood: string | null
           opening_date: string | null
           owner_cpf: string | null
+          parent_store_id: string | null
           payout_destination: string | null
           payout_method: string | null
           payout_pix_key_type: string | null
@@ -6480,11 +6654,13 @@ export type Database = {
           logo_path?: string | null
           monthly_fee_cents?: number | null
           monthly_fee_since?: string | null
+          setup_fee_cents?: number | null
           monthly_revenue_cents?: number | null
           name: string
           neighborhood?: string | null
           opening_date?: string | null
           owner_cpf?: string | null
+          parent_store_id?: string | null
           payout_destination?: string | null
           payout_method?: string | null
           payout_pix_key_type?: string | null
@@ -6520,11 +6696,13 @@ export type Database = {
           logo_path?: string | null
           monthly_fee_cents?: number | null
           monthly_fee_since?: string | null
+          setup_fee_cents?: number | null
           monthly_revenue_cents?: number | null
           name?: string
           neighborhood?: string | null
           opening_date?: string | null
           owner_cpf?: string | null
+          parent_store_id?: string | null
           payout_destination?: string | null
           payout_method?: string | null
           payout_pix_key_type?: string | null
@@ -6872,6 +7050,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      audit_bureau_consultation_access_v2: {
+        Args: { p_access_type: string; p_consultation_id: string }
+        Returns: undefined
+      }
+      get_bureau_consultation_result: {
+        Args: { p_consultation_id: string }
+        Returns: Json
+      }
+      mark_bureau_submission_uncertain: {
+        Args: { p_id: string; p_provider_id?: string | null; p_sandbox?: boolean }
+        Returns: boolean
+      }
+      resolve_bureau_submission_uncertain: {
+        Args: { p_confirm?: boolean; p_id: string; p_provider_id?: string | null; p_resolution: string; p_sandbox?: boolean }
+        Returns: undefined
+      }
       ai_review_queue: {
         Args: { p_limit?: number }
         Returns: { id: string; store_id: string }[]
@@ -7050,6 +7244,32 @@ export type Database = {
             }
             Returns: undefined
           }
+      attach_reserved_entry_charge: {
+        Args: {
+          p_charge_id: string
+          p_copy_paste: string
+          p_expires_at: string
+          p_method: string
+          p_reservation_id: string
+          p_sale_id: string
+        }
+        Returns: undefined
+      }
+      attach_pix_automatic_entry_authorization: {
+        Args: {
+          p_conciliation_identifier: string
+          p_copy_paste: string
+          p_customer_id: string
+          p_environment: string
+          p_expires_at: string
+          p_frequency: string
+          p_remote_id: string
+          p_reservation_id: string
+          p_sale_id: string
+          p_value_cents: number
+        }
+        Returns: string
+      }
       attach_installment_bundle_charge: {
         Args: {
           p_amount_cents: number
@@ -7117,6 +7337,10 @@ export type Database = {
       }
       audit_document_access: {
         Args: { p_document_id: string }
+        Returns: undefined
+      }
+      audit_sale_contract_access: {
+        Args: { p_sale_id: string }
         Returns: undefined
       }
       audit_store_signup_document_access: {
@@ -7305,8 +7529,12 @@ export type Database = {
           id: string
           kind: string
           push: boolean
-          whatsapp_phone: string
+          whatsapp_phone: string | null
         }[]
+      }
+      finish_customer_notice_delivery: {
+        Args: { p_channel: string; p_error?: string | null; p_notice_id: string; p_outcome: string }
+        Returns: boolean
       }
       claim_document_precheck: {
         Args: { p_document_id: string }
@@ -7436,6 +7664,21 @@ export type Database = {
           kind: string
           store_name: string
         }[]
+      }
+      claim_push_due_reminder_jobs: {
+        Args: { p_limit?: number }
+        Returns: {
+          amount_cents: number
+          cpf: string
+          due_on: string
+          installment_id: string
+          kind: string
+          store_name: string
+        }[]
+      }
+      finish_push_due_reminder: {
+        Args: { p_error?: string | null; p_installment_id: string; p_kind: string; p_outcome: string }
+        Returns: boolean
       }
       claim_store_fee_warnings: {
         Args: never
@@ -7671,6 +7914,21 @@ export type Database = {
         Args: { p_days: number; p_label: string; p_token_hash: string }
         Returns: string
       }
+      create_targeted_store_signup_invite: {
+        Args: {
+          p_commission_rate_bps: number | null
+          p_days: number
+          p_label: string
+          p_monthly_fee_cents: number | null
+          p_parent_store_id: string | null
+          p_segment: string | null
+          p_segment_other: string | null
+          p_setup_fee_cents: number | null
+          p_target_email: string | null
+          p_token_hash: string
+        }
+        Returns: string
+      }
       create_upload_session: { Args: never; Returns: Json }
       customer_accept_contract: {
         Args: {
@@ -7742,6 +8000,18 @@ export type Database = {
           p_token: string
         }
         Returns: string
+      }
+      complete_customer_payment_proof: {
+        Args: { p_authorizations: Json; p_charge_ids: Json; p_message: string; p_reservation_id: string }
+        Returns: Json
+      }
+      customer_payment_proof_snapshot: {
+        Args: { p_reservation_id: string }
+        Returns: Json
+      }
+      reconcile_customer_payment_proof_cancellations: {
+        Args: { p_authorization_ids: string[]; p_charge_ids: string[]; p_reservation_id: string }
+        Returns: undefined
       }
       customer_data_export: { Args: { p_cpf: string }; Returns: Json }
       customer_installment_bundle: {
@@ -8267,6 +8537,7 @@ export type Database = {
           p_note?: string
           p_paid_on: string
           p_received_cents?: number
+          p_reservation_id?: string | null
         }
         Returns: undefined
       }
@@ -8276,16 +8547,22 @@ export type Database = {
         Returns: undefined
       }
       mark_entry_paid: {
-        Args: { p_note?: string; p_paid_on: string; p_sale_id: string }
+        Args: { p_note: string | null; p_paid_on: string; p_reservation_id: string; p_sale_id: string }
         Returns: undefined
       }
       mark_installment_paid: {
         Args: {
           p_installment_id: string
-          p_note?: string
+          p_note: string | null
           p_paid_on: string
-          p_received_cents?: number
+          p_received_cents: number | null
+          p_reservation_id: string
         }
+        Returns: undefined
+      }
+      invalidate_manual_payment_pix: { Args: { p_reservation_id: string }; Returns: undefined }
+      reconcile_manual_payment_writeoff_cancellations: {
+        Args: { p_authorization_ids: string[]; p_charge_ids: string[]; p_reservation_id: string }
         Returns: undefined
       }
       mark_store_fee_paid: {
@@ -8981,6 +9258,10 @@ export type Database = {
         Args: { p_reservation_id: string }
         Returns: undefined
       }
+      release_sale_cancellation: {
+        Args: { p_sale_id: string }
+        Returns: undefined
+      }
       release_store_signup_document_upload: {
         Args: { p_upload_id: string }
         Returns: undefined
@@ -9047,6 +9328,13 @@ export type Database = {
       reserve_installment_pix: {
         Args: { p_installment_id: string }
         Returns: Json
+      }
+      reserve_entry_payment: { Args: { p_method: string; p_sale_id: string }; Returns: Json }
+      reserve_customer_payment_proof: { Args: { p_sale_id: string; p_token: string }; Returns: Json }
+      reserve_manual_payment_writeoff: { Args: { p_id: string; p_kind: string; p_paid_on: string; p_received_cents: number | null }; Returns: Json }
+      reserve_sale_cancellation: {
+        Args: { p_request_id?: string | null; p_sale_id: string }
+        Returns: string
       }
       reserve_sale_payoff: {
         Args: { p_amount_cents: number; p_sale_id: string }
@@ -9392,6 +9680,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_store_fees_with_setup: {
+        Args: {
+          p_commission_rate_bps: number | null
+          p_monthly_fee_cents: number | null
+          p_setup_fee_cents: number | null
+          p_store_id: string
+        }
+        Returns: undefined
+      }
       set_store_membership_active: {
         Args: { p_active: boolean; p_user_id: string }
         Returns: undefined
@@ -9632,6 +9929,9 @@ export type Database = {
         Args: { p_day: string; p_store_id: string }
         Returns: Json
       }
+      store_create_retail_sale: { Args: { p_customer_name: string | null; p_customer_phone: string | null; p_items: Json; p_payment_method: string; p_request_key: string }; Returns: string }
+      store_create_retail_aftersale_case: { Args: { p_kind: string; p_request_key: string; p_sale_id: string; p_sale_item_id: string; p_summary: string }; Returns: string }
+      store_update_retail_aftersale_case: { Args: { p_case_id: string; p_notes: string; p_request_key: string; p_status: string }; Returns: string }
       store_effective_fees: {
         Args: never
         Returns: {

@@ -12,7 +12,8 @@ export async function GET(request: Request) {
   if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "financeiro")) {
     return new Response("Acesso negado.", { status: 403 });
   }
-  const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: context.membership.store_id });
+  const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: context.membership.store_id });
+  if (blockedError || typeof blocked !== "boolean") return new Response("Não foi possível confirmar o acesso da loja. Tente novamente.", { status: 503 });
   if (blocked === true) return new Response("Loja bloqueada: regularize a mensalidade para exportar.", { status: 403 });
   const { data, error } = await context.client.rpc("store_receivables_calendar");
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });

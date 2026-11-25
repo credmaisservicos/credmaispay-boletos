@@ -35,22 +35,27 @@ export function TaskFields({ prefix, title = "", due = "", stores, links = {}, e
       <div className="task-quick-times" role="group" aria-label="Horários rápidos">{QUICK_OPTIONS.map(option => <button key={option} type="button" className="button-secondary" title={QUICK_TIMES[option]} onClick={() => fill(option)}>{QUICK_LABELS[option]}</button>)}</div>
       <small id={`${prefix}-timezone`} className="form-microcopy">Horário de Brasília.</small>
     </div>
-    <div className="form-field"><label htmlFor={`${prefix}-repeat`}>Repetir</label>
-      <select id={`${prefix}-repeat`} name="repeat_rule" defaultValue={links.repeat ?? ""}><option value="">Não repetir</option>{Object.entries(REPEAT_RULES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-      <small className="form-microcopy">Ao concluir, o próximo lembrete é criado sozinho.</small>
-    </div>
-    {stores && <>
-      {editing && <input type="hidden" name="link_fields" value="1" />}
-      <div className="form-field"><label htmlFor={`${prefix}-store`}>Loja (opcional)</label>
-        <select id={`${prefix}-store`} name="store_id" defaultValue={links.storeId ?? ""}><option value="">Sem loja</option>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></div>
-      <div className="form-field"><label htmlFor={`${prefix}-cpf`}>CPF do cliente (opcional)</label>
-        <input id={`${prefix}-cpf`} name="customer_cpf" inputMode="numeric" autoComplete="off" maxLength={14} />
-        <small className="form-microcopy">{editing ? "Deixe em branco para manter o cliente já ligado." : "O cliente precisa estar cadastrado."}</small></div>
-      <div className="form-field"><label htmlFor={`${prefix}-protocol-type`}>Tipo de protocolo (opcional)</label>
-        <select id={`${prefix}-protocol-type`} name="protocol_type" defaultValue={links.protocolType ?? ""}><option value="">Sem vínculo</option><option value="atendimento">Atendimento</option><option value="pos-venda">Pós-venda</option></select></div>
-      <div className="form-field"><label htmlFor={`${prefix}-protocol-id`}>Código completo do protocolo</label>
-        <input id={`${prefix}-protocol-id`} name="protocol_id" defaultValue={links.protocolId ?? ""} maxLength={36} autoComplete="off" /></div>
-    </>}
+    <details className="task-field-options" open={Boolean(links.repeat || links.storeId || links.protocolType || links.protocolId)}>
+      <summary className="disclosure-button">{stores ? "Repetição e vínculos" : "Repetição"}</summary>
+      <div className="task-fields">
+        <div className="form-field"><label htmlFor={`${prefix}-repeat`}>Repetir</label>
+          <select id={`${prefix}-repeat`} name="repeat_rule" defaultValue={links.repeat ?? ""}><option value="">Não repetir</option>{Object.entries(REPEAT_RULES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <small className="form-microcopy">Ao concluir, o próximo lembrete é criado sozinho.</small>
+        </div>
+        {stores && <>
+          {editing && <input type="hidden" name="link_fields" value="1" />}
+          <div className="form-field"><label htmlFor={`${prefix}-store`}>Loja (opcional)</label>
+            <select id={`${prefix}-store`} name="store_id" defaultValue={links.storeId ?? ""}><option value="">Sem loja</option>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></div>
+          <div className="form-field"><label htmlFor={`${prefix}-cpf`}>CPF do cliente (opcional)</label>
+            <input id={`${prefix}-cpf`} name="customer_cpf" inputMode="numeric" autoComplete="off" maxLength={14} />
+            <small className="form-microcopy">{editing ? "Deixe em branco para manter o cliente já ligado." : "O cliente precisa estar cadastrado."}</small></div>
+          <div className="form-field"><label htmlFor={`${prefix}-protocol-type`}>Tipo de protocolo (opcional)</label>
+            <select id={`${prefix}-protocol-type`} name="protocol_type" defaultValue={links.protocolType ?? ""}><option value="">Sem vínculo</option><option value="atendimento">Atendimento</option><option value="pos-venda">Pós-venda</option></select></div>
+          <div className="form-field"><label htmlFor={`${prefix}-protocol-id`}>Código completo do protocolo</label>
+            <input id={`${prefix}-protocol-id`} name="protocol_id" defaultValue={links.protocolId ?? ""} maxLength={36} autoComplete="off" /></div>
+        </>}
+      </div>
+    </details>
   </div>;
 }
 

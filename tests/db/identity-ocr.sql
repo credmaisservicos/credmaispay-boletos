@@ -7,6 +7,7 @@ select set_config('qa.id.other_owner', gen_random_uuid()::text, true);
 select set_config('qa.id.other_app', gen_random_uuid()::text, true);
 select set_config('qa.id.other_customer', gen_random_uuid()::text, true);
 select set_config('qa.id.doc', gen_random_uuid()::text, true);
+select set_config('qa.id.seller', gen_random_uuid()::text, true);
 insert into auth.users(id, email) values (current_setting('qa.id.other_owner')::uuid, 'other-owner-id@example.invalid');
 insert into public.stores(id, name, slug) values (current_setting('qa.id.other_store')::uuid, 'Identity Other QA', 'idq-' || current_setting('qa.id.other_store'));
 insert into public.user_memberships(user_id, store_id, role) values (current_setting('qa.id.other_owner')::uuid, current_setting('qa.id.other_store')::uuid, 'store_admin');
@@ -26,6 +27,31 @@ select set_config('request.jwt.claims', '{"role":"anon"}', true);
 set local role anon;
 do $$ begin
   begin perform public.create_identity_capture(current_setting('qa.case.app')::uuid, repeat('a', 64)); raise exception 'anon issued a link'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- A seller cannot issue identity links for another seller's proposal in a store configured as own-only.
+insert into auth.users(id, email) values (current_setting('qa.id.seller')::uuid, 'identity-seller@example.invalid');
+insert into public.user_memberships(user_id, store_id, role, staff_profile)
+values (current_setting('qa.id.seller')::uuid, current_setting('qa.case.store')::uuid, 'store_staff', 'vendedor');
+update public.stores set staff_sees_own_only = true where id = current_setting('qa.case.store')::uuid;
+select set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub', current_setting('qa.id.seller'), 'aal', 'aal2')::text, true);
+select set_config('request.headers', jsonb_build_object('x-active-store', current_setting('qa.case.store'))::text, true);
+set local role authenticated;
+do $$ begin
+  begin perform public.create_identity_capture(current_setting('qa.case.app')::uuid, repeat('c', 64)); raise exception 'seller issued a link for a colleague proposal'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- The public identity upload budget is atomic and limited to ten requests per IP per hour.
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+do $$ declare i integer; result text; begin
+  for i in 1..10 loop
+    result := public.consume_customer_login_origin(repeat('9', 64), 'identity_capture');
+    if result <> 'ok' then raise exception 'identity request % unexpectedly limited: %', i, result; end if;
+  end loop;
+  if public.consume_customer_login_origin(repeat('9', 64), 'identity_capture') <> 'too_many' then raise exception 'identity origin limit not enforced'; end if;
 end $$;
 reset role;
 
@@ -56,17 +82,17 @@ do $$ declare c jsonb; begin
   if public.identity_capture_info(repeat('b', 64)) ->> 'state' <> 'open' then raise exception 'live link should be open'; end if;
   if public.identity_capture_info(repeat('a', 64)) ->> 'state' <> 'closed' then raise exception 'replaced link should be closed'; end if;
   if public.identity_capture_info(repeat('f', 64)) is not null then raise exception 'forged token answered'; end if;
-  if public.claim_identity_capture(repeat('f', 64), true) ->> 'error' <> 'closed' then raise exception 'forged token claimed'; end if;
-  if public.claim_identity_capture(repeat('a', 64), true) ->> 'error' <> 'closed' then raise exception 'replaced token claimed'; end if;
+  if public.claim_identity_capture(repeat('f', 64), true, 160000) ->> 'error' <> 'closed' then raise exception 'forged token claimed'; end if;
+  if public.claim_identity_capture(repeat('a', 64), true, 160000) ->> 'error' <> 'closed' then raise exception 'replaced token claimed'; end if;
   if public.claim_identity_capture(repeat('b', 64), false) ->> 'error' <> 'consent_required' then raise exception 'claimed without consent'; end if;
-  c := public.claim_identity_capture(repeat('b', 64), true);
+  c := public.claim_identity_capture(repeat('b', 64), true, 160000);
   if c ->> 'application_id' <> current_setting('qa.case.app') or c ->> 'document_id' <> current_setting('qa.id.doc') then raise exception 'claim not bound to the proposal document: %', c; end if;
-  if public.claim_identity_capture(repeat('b', 64), true) ->> 'error' <> 'closed' then raise exception 'token reused while processing'; end if;
-  begin perform public.finish_identity_capture((c ->> 'id')::uuid, 'approved', '{}'::jsonb, 'x'); raise exception 'invalid status accepted'; exception when invalid_parameter_value then null; end;
-  begin perform public.finish_identity_capture((c ->> 'id')::uuid, 'verified', '{}'::jsonb, null); raise exception 'verified without provider ref'; exception when check_violation then null; end;
-  perform public.finish_identity_capture((c ->> 'id')::uuid, 'inconclusive', '{"overall":"inconclusive"}'::jsonb, 'yunet+sface');
-  begin perform public.finish_identity_capture((c ->> 'id')::uuid, 'verified', '{}'::jsonb, 'yunet+sface'); raise exception 'verdict rewritten'; exception when object_not_in_prerequisite_state then null; end;
-  if public.claim_identity_capture(repeat('b', 64), true) ->> 'error' <> 'closed' then raise exception 'finished token reused'; end if;
+  if public.claim_identity_capture(repeat('b', 64), true, 160000) ->> 'error' <> 'closed' then raise exception 'token reused while processing'; end if;
+  begin perform public.finish_identity_capture((c ->> 'id')::uuid, (c ->> 'attempts')::integer, 'approved', '{}'::jsonb, 'x'); raise exception 'invalid status accepted'; exception when invalid_parameter_value then null; end;
+  begin perform public.finish_identity_capture((c ->> 'id')::uuid, (c ->> 'attempts')::integer, 'verified', '{}'::jsonb, null); raise exception 'verified without provider ref'; exception when check_violation then null; end;
+  perform public.finish_identity_capture((c ->> 'id')::uuid, (c ->> 'attempts')::integer, 'inconclusive', '{"overall":"inconclusive"}'::jsonb, 'yunet+sface');
+  begin perform public.finish_identity_capture((c ->> 'id')::uuid, (c ->> 'attempts')::integer, 'verified', '{}'::jsonb, 'yunet+sface'); raise exception 'verdict rewritten'; exception when object_not_in_prerequisite_state then null; end;
+  if public.claim_identity_capture(repeat('b', 64), true, 160000) ->> 'error' <> 'closed' then raise exception 'finished token reused'; end if;
 end $$;
 reset role;
 do $$ begin
@@ -80,7 +106,7 @@ values (current_setting('qa.case.app')::uuid, current_setting('qa.case.store')::
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
 do $$ declare c jsonb; i integer; begin
-  if public.claim_identity_capture(repeat('d', 64), true) ->> 'error' <> 'closed' then raise exception 'expired token claimed'; end if;
+  if public.claim_identity_capture(repeat('d', 64), true, 160000) ->> 'error' <> 'closed' then raise exception 'expired token claimed'; end if;
   if (select status from public.application_identity_checks where token_hash = repeat('d', 64)) <> 'expired' then raise exception 'expired not marked'; end if;
 end $$;
 reset role;
@@ -91,12 +117,34 @@ select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
 do $$ declare c jsonb; i integer; begin
   for i in 1..3 loop
-    c := public.claim_identity_capture(repeat('e', 64), true);
+    c := public.claim_identity_capture(repeat('e', 64), true, 160000);
     if c ->> 'id' is null then raise exception 'attempt % refused: %', i, c; end if;
-    perform public.release_identity_capture((c ->> 'id')::uuid);
+    perform public.release_identity_capture((c ->> 'id')::uuid, (c ->> 'attempts')::integer);
   end loop;
   if (select status from public.application_identity_checks where token_hash = repeat('e', 64)) <> 'inconclusive' then raise exception 'attempts not capped'; end if;
-  if public.claim_identity_capture(repeat('e', 64), true) ->> 'error' <> 'closed' then raise exception 'capped token claimed'; end if;
+  if public.claim_identity_capture(repeat('e', 64), true, 160000) ->> 'error' <> 'closed' then raise exception 'capped token claimed'; end if;
+end $$;
+reset role;
+
+-- A stale worker cannot complete or release the claim recovered by a later attempt.
+insert into public.application_identity_checks(application_id, store_id, provider, status, token_hash, expires_at)
+values (current_setting('qa.case.app')::uuid, current_setting('qa.case.store')::uuid, 'vision-local', 'pending', repeat('g', 64), now() + interval '10 minutes');
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+do $$ declare first_claim jsonb; retry_claim jsonb; denied boolean := false; begin
+  first_claim := public.claim_identity_capture(repeat('g', 64), true, 160000);
+  update public.application_identity_checks set lease_expires_at = now() - interval '1 second' where id = (first_claim ->> 'id')::uuid;
+  if public.identity_capture_info(repeat('g', 64)) ->> 'state' <> 'open' then raise exception 'expired processing lease was not retryable'; end if;
+  retry_claim := public.claim_identity_capture(repeat('g', 64), true, 160000);
+  if (retry_claim ->> 'attempts')::integer <> 2 then raise exception 'stale capture was not reclaimed'; end if;
+  begin
+    perform public.finish_identity_capture((first_claim ->> 'id')::uuid, (first_claim ->> 'attempts')::integer, 'verified', '{}'::jsonb, 'old-worker');
+  exception when object_not_in_prerequisite_state then denied := true;
+  end;
+  if not denied then raise exception 'stale worker finalized a newer attempt'; end if;
+  perform public.release_identity_capture((first_claim ->> 'id')::uuid, (first_claim ->> 'attempts')::integer);
+  if (select status from public.application_identity_checks where id = (retry_claim ->> 'id')::uuid) <> 'processing' then raise exception 'stale release reset the new claim'; end if;
+  perform public.finish_identity_capture((retry_claim ->> 'id')::uuid, (retry_claim ->> 'attempts')::integer, 'verified', '{}'::jsonb, 'new-worker');
 end $$;
 reset role;
 
@@ -114,3 +162,21 @@ reset role;
 do $$ begin
   begin insert into public.application_document_pages(document_id, page, application_id, store_id, source, engine, chars, text_sha256) values (current_setting('qa.id.doc')::uuid, 3, current_setting('qa.id.other_app')::uuid, current_setting('qa.id.other_store')::uuid, 'ocr', 'x', 1, repeat('0', 64)); raise exception 'page evidence crossed stores'; exception when foreign_key_violation then null; end;
 end $$;
+
+-- A health run recovers stale identity leases: retry while attempts remain, then close terminal claims.
+insert into public.application_identity_checks(application_id, store_id, provider, status, token_hash, expires_at, attempts, lease_expires_at)
+values (current_setting('qa.case.app')::uuid, current_setting('qa.case.store')::uuid, 'vision-local', 'processing', repeat('h', 64), now() + interval '10 minutes', 1, now() - interval '1 second');
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+do $$ declare r jsonb; v_id uuid; begin
+  select id into v_id from public.application_identity_checks where token_hash = repeat('h', 64);
+  r := public.cleanup_stale_identity_captures(200);
+  if r ->> 'retryable' <> '1' or (select status from public.application_identity_checks where id = v_id) <> 'pending' then raise exception 'retryable lease was not recovered'; end if;
+  update public.application_identity_checks set status = 'processing', attempts = 3, lease_expires_at = now() - interval '1 second' where id = v_id;
+  r := public.cleanup_stale_identity_captures(200);
+  if r ->> 'inconclusive' <> '1' or (select status from public.application_identity_checks where id = v_id) <> 'inconclusive' then raise exception 'attempt limit did not close stale lease'; end if;
+  update public.application_identity_checks set status = 'processing', attempts = 1, expires_at = now() - interval '1 second', lease_expires_at = now() - interval '1 second' where id = v_id;
+  r := public.cleanup_stale_identity_captures(200);
+  if r ->> 'expired' <> '1' or (select status from public.application_identity_checks where id = v_id) <> 'expired' then raise exception 'expired lease was not closed'; end if;
+end $$;
+reset role;

@@ -7,7 +7,7 @@ import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
-import { Clock3, FileText, LifeBuoy, MessageSquare, Phone, ReceiptText, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Clock3, FileText, LifeBuoy, MessageSquare, Phone, ReceiptText, ShieldAlert } from "lucide-react";
 import { registerInstallmentBoleto, startApplicationReview } from "@/app/actions/applications";
 import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/cancellations";
 import { writeOffInstallment } from "@/app/actions/compliance";
@@ -41,7 +41,7 @@ import { contactLinks } from "@/lib/operator/service-rules.mjs";
 import { CountUp } from "@/components/operator/count-up";
 import { assignApplication } from "@/app/actions/improvements";
 import { setApplicationPriorityOnSheet } from "@/app/actions/application-detail";
-import { TabHashRedirect } from "./tab-hash-redirect";
+import { DetailNavigation } from "./tab-hash-redirect";
 import "./ficha-solicitacao.css";
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { sendCollectionNow } from "@/app/actions/collection-send";
@@ -60,10 +60,11 @@ import { operatorApplicationWorkflow } from "@/lib/workflow/operator-application
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
+const REQUESTED_DOCUMENT_LABELS: Record<string, string> = { ...DOCUMENT_LABELS, bank_statement: "Extratos bancários", income: "Comprovante de renda", other: "Outro documento" };
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; capacidade?: string; queue_return?: string; aba?: string; mensagem?: string; anexo?: string; prioridade?: string; tarefa?: string }>;
+  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; capacidade?: string; queue_return?: string; aba?: string; mensagem?: string; anexo?: string; prioridade?: string; tarefa?: string; pedir?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -90,7 +91,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.from("stores").select("id, name, slug, segment, phone, whatsapp").eq("id", application.store_id).maybeSingle(),
     client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at, storage_removed_at")
       .eq("application_id", id).neq("document_type", "prescription").order("created_at", { ascending: false }),
-    client.from("application_decisions").select("id, action, reason, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
+    client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20),
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, max_installments, max_installments_by_segment").eq("singleton", true).maybeSingle(),
@@ -176,15 +177,21 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     (documents ?? []).filter((other) => !other.active && other.document_type === document.document_type && (document.document_type !== "bank_statement" || other.statement_month === document.statement_month) && other.created_at < document.created_at)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const { data: validitySettings } = await client.from("platform_settings").select("approval_valid_days").eq("singleton", true).maybeSingle();
-  const activeDocuments = (documents ?? []).filter((document) => document.active);
+  const documentOrder = Object.keys(DOCUMENT_LABELS);
+  const documentRank = (type: string) => documentOrder.includes(type) ? documentOrder.indexOf(type) : documentOrder.length;
+  const activeDocuments = (documents ?? []).filter((document) => document.active && !document.storage_removed_at).sort((a, b) =>
+    Number(flagByDocument.has(b.id)) - Number(flagByDocument.has(a.id)) ||
+    documentRank(a.document_type) - documentRank(b.document_type) ||
+    (b.statement_month ?? "").localeCompare(a.statement_month ?? ""));
   // AI findings next to the documents, and the "Pedir o que a IA apontou" draft (the analyst edits and sends).
   const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
   const precheckLines = activeDocuments.flatMap((document) => { const row = precheckOf.get(document.id); return row ? [{
     type: document.document_type, label: `${DOCUMENT_LABELS[document.document_type] ?? document.document_type}${document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}`,
     status: row.status, summary: row.summary, findings: strings(row.findings) }] : []; });
   const aiRequest = aiRequestDraft(strings((aiReview as AiReview | null)?.document_findings), precheckLines.filter((line) => line.status === "attention"));
-  const replacedDocuments = (documents ?? []).filter((document) => !document.active);
+  const replacedDocuments = (documents ?? []).filter((document) => !document.active || document.storage_removed_at);
   const statementCount = activeDocuments.filter((document) => document.document_type === "bank_statement").length;
+  const flaggedCount = activeDocuments.filter((document) => flagByDocument.has(document.id)).length;
   const identityCaptureAvailable = activeDocuments.some((document) => document.document_type === "identity" && ["image/jpeg", "image/png"].includes(document.mime_type));
   const receivedAt = application.submitted_at ?? application.created_at;
   const income = customer.monthly_income_cents as number | null;
@@ -202,7 +209,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const openCents = liveInstallments.filter((item) => item.status !== "paid").reduce((sum, item) => sum + Number(item.amount_cents), 0);
   const lateItems = liveInstallments.filter((item) => item.status !== "paid" && item.due_on < today);
   const lateCents = lateItems.reduce((sum, item) => sum + Number(item.amount_cents), 0);
-  const operatorWorkflow = operatorApplicationWorkflow({
+  const workflow = operatorApplicationWorkflow({
     status: application.status,
     hasSale: Boolean(sale),
     contractStatus: contractRow?.status ?? null,
@@ -214,13 +221,26 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   });
   // The tab comes from the link; the result of an action (?baixa, ?contato...) reopens the tab where it happened.
   const inReview = ["submitted", "in_review"].includes(application.status);
+  const waitingStore = application.status === "needs_information";
+  const pendingRequest = waitingStore ? (decisions ?? []).find((item) => item.action === "needs_information") : undefined;
+  const requestedDocuments: string[] = pendingRequest?.requested_documents ?? [];
+  const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role ?? "admin", "admin"));
+  const requestDocuments = canDecide && query.pedir === "documentos";
   const hasAny = (...keys: (keyof typeof query)[]) => keys.some((key) => Boolean(query[key]));
-  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "baixa", "boleto", "cancelamento"].includes(erro ?? "");
+  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "baixa", "boleto", "cancelamento", "cobranca", "nao-cancelavel"].includes(erro ?? "");
   const billingResult = hasAny("contato", "cobranca", "proposta", "promessa") || ["contato", "proposta", "promessa", "retirar"].includes(erro ?? "");
   const tabs: [string, string][] = [["analise", "Análise"], ...(sale ? [["venda", "Venda e parcelas"], ["cobranca", "Cobrança"]] as [string, string][] : []), ["conversa", "Conversa"], ["historico", "Linha do tempo"]];
   const wanted = query.aba ?? (query.mensagem || query.anexo || erro === "mensagem" ? "conversa" : saleResult ? "venda" : billingResult ? "cobranca" : "analise");
   const tab = tabs.some(([name]) => name === wanted) ? wanted : "analise";
-  const tabHref = (name: string) => `/operador/solicitacoes/${application.id}?aba=${name}`;
+  const detailPath = `/operador/solicitacoes/${application.id}`;
+  const queueContext = query.queue_return ? `&queue_return=${encodeURIComponent(queueReturn)}` : "";
+  const tabHref = (name: string) => `${detailPath}?aba=${name}${queueContext}`;
+  const analysisAnchor = (anchor: string) => `${tab === "analise" ? "" : tabHref("analise")}#${anchor}`;
+  const operatorWorkflow = { ...workflow, steps: workflow.steps.map((step) => {
+    const href = new URL(step.href, `http://local${tabHref("analise")}`);
+    if (query.queue_return) href.searchParams.set("queue_return", queueReturn);
+    return { ...step, href: `${href.pathname}${href.search}${href.hash}` };
+  }) };
   const sequenceHref = `/operador/analise?id=${application.id}&queue_return=${encodeURIComponent(queueReturn)}`;
   const ledger = <ul className="sd-ledger" aria-label="Situação do carnê">
     <li><small>Pago</small><b>{formatCents(paidCents)}</b></li>
@@ -228,17 +248,17 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     <li className={lateCents > 0 ? "is-bad" : ""}><small>Em atraso</small><b>{formatCents(lateCents)}</b><em>{lateItems.length} parcela(s)</em></li>
   </ul>;
 
-  return <div className="page-content ob-page sd-page">
+  return <DetailNavigation current={tab} available={tabs.map(([name]) => name)} queueReturn={queueReturn}>
+    <div className="ob-acts sd-back"><Link href={queueReturn} className="ob-btn"><ArrowLeft size={16} aria-hidden="true" />Voltar à fila</Link><Link href="/operador/solicitacoes" className="ob-btn">Todas as solicitações</Link></div>
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
     {canCredit && <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/>}
 
-    <TabHashRedirect current={tab} available={tabs.map(([name]) => name)} targets={{ venda: "venda", acordo: "venda", cobranca: "cobranca", conversa: "conversa", analise: "analise", documentos: "analise", bureau: "analise", checklist: "analise", notas: "analise", historico: "historico" }} />
     <header className="ob-card ob-dark sd-head om-rise">
       <div className="sd-id">
-        <p className="ob-label"><Link href="/operador/solicitacoes">Solicitações</Link> · {application.protocol}</p>
+        <p className="ob-label">{application.protocol}</p>
         <h1>{customer.full_name}</h1>
         <p className="ob-label">{store ? <Link href={`/operador/lojas/${store.id}`}>{store.name}</Link> : "Loja"} · CPF {formatCpf(customer.cpf)} · <Clock3 size={12} className="mr-1 inline" aria-hidden="true" />recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</p>
         <div className="ob-chips">
@@ -259,23 +279,30 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       <nav className="ob-chips" aria-label="Seções da solicitação">
         {tabs.map(([name, label]) => <Link key={name} className="ob-chip" href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
       </nav>
-      <div className="ob-acts">
-        {canCredit && inReview && <Link className="ob-btn is-dark" href={sequenceHref}>Analisar em sequência</Link>}
-        {canCredit && application.status === "submitted" && <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit">Assumir</button></form>}
-        {canCredit && application.status === "in_review" && assignment?.user_id !== user.id && <form action={assignApplication}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="user_id" value={user.id}>Atribuir a mim</button></form>}
-        {canCredit && application.status === "submitted" && <form action={setApplicationPriorityOnSheet}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="priority" value={prioritized ? "0" : "1"}>{prioritized ? "Tirar prioridade" : "Prioridade"}</button></form>}
-        {canCredit && ["submitted", "in_review", "needs_information"].includes(application.status) && <Link className="ob-btn" href={`${tabHref("analise")}#documentos`}>Pedir documento</Link>}
-        {application.status !== "draft" && <Link className="ob-btn" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Abrir conversa</Link>}
-        {storeLine && <a className="ob-btn" href={storeLine.tel}><Phone size={14} aria-hidden="true" />Ligar para a loja</a>}
-      </div>
+    </div>
+    <div className="ob-acts sd-actions">
+      {(inReview || waitingStore) && <Link className="ob-btn is-dark" href={analysisAnchor(waitingStore ? "pendencia" : "documentos")}>{waitingStore ? "Ver pendência" : "Conferir documentos"}</Link>}
+      {canDecide && <Link className="ob-btn" href={analysisAnchor("analise")}>Registrar decisão</Link>}
+      {canDecide && <Link className="ob-btn" href={`${tabHref("analise")}&pedir=documentos#analise`}>Pedir documentos</Link>}
+      {canCredit && application.status === "submitted" && <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit">Assumir análise</button></form>}
+      {(application.status !== "draft" || storeLine) && <details className="sd-options">
+        <summary className="ob-btn">Mais ações <span aria-hidden="true">▾</span></summary>
+        <div className="ob-acts">
+          {canCredit && inReview && <Link className="ob-btn" href={sequenceHref}>Analisar em sequência</Link>}
+          {canCredit && application.status === "in_review" && assignment?.user_id !== user.id && <form action={assignApplication}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="user_id" value={user.id}>Atribuir a mim</button></form>}
+          {canCredit && application.status === "submitted" && <form action={setApplicationPriorityOnSheet}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="priority" value={prioritized ? "0" : "1"}>{prioritized ? "Tirar prioridade" : "Marcar prioridade"}</button></form>}
+          {application.status !== "draft" && <Link className="ob-btn" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Abrir conversa</Link>}
+          {storeLine && <a className="ob-btn" href={storeLine.tel}><Phone size={14} aria-hidden="true" />Ligar para a loja</a>}
+        </div>
+      </details>}
     </div>
     <StatusSteps status={application.status} />
-    <NextStepCard steps={operatorWorkflow.steps} closed={operatorWorkflow.closed} emptyText={operatorWorkflow.closed ? "A solicitação foi encerrada. O histórico continua disponível para auditoria." : undefined} />
+    {!inReview && !waitingStore && <NextStepCard steps={operatorWorkflow.steps} closed={operatorWorkflow.closed} emptyText={operatorWorkflow.closed ? "A solicitação foi encerrada. O histórico continua disponível para auditoria." : undefined} />}
     {query.prioridade && <div className="info-banner" role="status">Prioridade atualizada.</div>}
     {erro === "prioridade" && <div className="form-error mb-4" role="alert">Não foi possível mudar a prioridade. Atualize a página e confira o status.</div>}
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link action-control" href="/operador/restricoes">Ver lista</Link></div>}
     {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`${cpfHref(customer.cpf)}#mesma-pessoa`}>Ver vínculos</Link></div>}
-    {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">Decisão registrada e enviada à loja.{nextId && <Link href={analysisHref} className="button-primary">Analisar a próxima</Link>}</div>}
+    {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">{waitingStore ? "Pedido enviado. A ficha fica aguardando a loja." : "Decisão registrada e enviada à loja."}{nextId && <Link href={analysisHref} className="button-primary">Analisar a próxima</Link>}</div>}
     {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
     {query.perda && <div className="info-banner" role="status">{query.perda === "desfeita" ? "Baixa como perda desfeita. A parcela voltou à carteira normal." : "Parcela baixada como perda. A dívida continua em aberto e pode ser cobrada; um pagamento depois conta como perda recuperada."}</div>}
     {erro === "perda" && <div className="form-error mb-4" role="alert">Não foi possível baixar como perda. Informe o motivo e confira se a parcela está em aberto há 90 dias ou mais.</div>}
@@ -293,6 +320,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {query.reaberta && <div className="info-banner" role="status">Análise reaberta. Registre a nova decisão.</div>}
     {query.documento && <div className="info-banner" role="status">Marcação do documento salva. A loja vê o aviso na solicitação.</div>}
     {["atribuir", "checklist", "nota", "reabrir", "documento"].includes(query.erro ?? "") && <div className="form-error" role="alert">Não foi possível salvar. Confira os dados e tente de novo.</div>}
+    {query.erro === "entrada-uncertain" && <div className="form-error mb-4" role="alert">O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Confira a autorização no Asaas antes de tentar novamente ou liberar outra forma de pagamento.</div>}
     {query.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
     {boleto && <div className="info-banner">Boleto registrado em nome da CredMaisPay. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     {query.contrato && <div className="info-banner" role="status">Contrato gerado com o modelo atual. O cliente aceita pelo link do cliente.</div>}
@@ -303,45 +331,81 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {query.erro === "acordo-cancelar" && <div className="form-error mb-4" role="alert">Não foi possível cancelar o acordo (informe o motivo; acordos com parcela paga não podem ser cancelados).</div>}
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. A loja também vê o código na solicitação.</div>}
     {cancelado && <div className="info-banner">Cancelamento registrado na auditoria. Boletos e cobranças abertas no Asaas foram cancelados automaticamente.</div>}
-    {erro === "cancelamento" && <div className="form-error mb-4">Não foi possível cancelar. Informe o motivo, confirme e verifique o status atual.</div>}
+    {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique o status atual.</div>}
+    {erro === "cobranca" && <div className="form-error mb-4" role="alert">A venda continua ativa. Uma cobrança do Asaas não foi cancelada e confirmada; confira o financeiro antes de tentar novamente.</div>}
+    {erro === "nao-cancelavel" && <div className="form-error mb-4" role="alert">Esta venda não pode mais ser cancelada porque já foi entregue ou a antecipação foi enviada à loja.</div>}
     <ReversalNotice baixa={baixa} erro={erro} />
     {baixa && baixa !== "desfeita" && <div className="info-banner">Pagamento registrado manualmente. Os lembretes pendentes foram cancelados e o boleto aberto no Asaas é cancelado automaticamente.</div>}
-    {erro === "baixa" && <div className="form-error mb-4">Não foi possível registrar o pagamento. Confira a data (até hoje), se ainda está em aberto e o valor: ele não pode passar da parcela com multa e juros da data.</div>}
-    {erro === "boleto" && <div className="form-error mb-4">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
-    {erro === "analise" && <div className="form-error mb-4">Não foi possível assumir a análise. Atualize a página e confira o status atual.</div>}
+    {erro === "baixa" && <div className="form-error mb-4" role="alert">Não foi possível registrar o pagamento. Confira a data (até hoje), se ainda está em aberto e o valor: ele não pode passar da parcela com multa e juros da data.</div>}
+    {erro === "boleto" && <div className="form-error mb-4" role="alert">Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</div>}
+    {erro === "analise" && <div className="form-error mb-4" role="alert">Não foi possível assumir a análise. Atualize a página e confira o status atual.</div>}
 
-    {tab === "analise" && <div className="sd-grid">
+    {tab === "analise" && <>
+    {waitingStore && <section className="detail-card sd-pending" id="pendencia" tabIndex={-1} aria-labelledby="sd-pending-title">
+      <h2 id="sd-pending-title">Aguardando complemento da loja</h2>
+      <p>{pendingRequest ? `Pedido enviado em ${formatDateTime(pendingRequest.created_at)}. ` : ""}A ficha volta à fila de análise quando a loja reenviar a solicitação.</p>
+      {pendingRequest?.reason && <p className="sd-request-reason">{pendingRequest.reason}</p>}
+      {requestedDocuments.length > 0 ? <ul className="sd-requested-documents" aria-label="Documentos solicitados">
+        {requestedDocuments.map((type) => <li key={type}>{REQUESTED_DOCUMENT_LABELS[type] ?? type}</li>)}
+      </ul> : null}
+      <Link className="ob-btn" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Acompanhar conversa</Link>
+    </section>}
+    <div className="sd-grid">
       <div className="sd-col">
-        <section className="detail-card" id="documentos">
-          <h2>Documentos</h2><p>{activeDocuments.length} arquivo{activeDocuments.length === 1 ? "" : "s"} ativo{activeDocuments.length === 1 ? "" : "s"} · {statementCount} de 3 extratos. Cada abertura é auditada.</p>
-          <div className="documents-list-light">
-            {(documents ?? []).filter((document) => document.storage_removed_at).map((document) => <p key={document.id} className="form-microcopy">{document.file_name} · Arquivo removido pela política de retenção em {formatDateTime(document.storage_removed_at!)}. Metadados e versões preservados.</p>)}
-            {activeDocuments.map((document) => { const flag = flagByDocument.get(document.id); return <div key={document.id} className={`doc-item ${flag ? "is-flagged" : ""}`}>
-              <div className="document-link">
-                <a className="document-link-main" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}</span></a>
-                <span className="inline-actions !gap-2"><DocumentPreview id={document.id} mime={document.mime_type} /><a className="table-link !text-[11px] action-control" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">Abrir</a></span>
-              </div>
-              {flag && <small className="document-flag">Marcado: {flag.issue}</small>}
-              <DocumentPrecheckNote precheck={precheckOf.get(document.id)} />
-              {(() => { const before = previousVersion(document); return before ? <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · {before.storage_removed_at ? <span>versão anterior removida pela política de retenção</span> : <a className="table-link action-control" href={`/api/documentos/${before.id}`} target="_blank" rel="noreferrer">ver versão anterior ({formatDateTime(before.created_at)})</a>}</small> : null; })()}
-              {canCredit && <details className="boleto-details"><summary className="row-subtle-link">{flag ? "Alterar marcação" : "Marcar problema"}</summary>
-                <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
-                  <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>
-                  <button className="button-secondary !min-h-8" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar"}</button></form></details>}
-            </div>; })}
-            {activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}
-          </div>
-          {canCredit && ["submitted", "in_review", "needs_information"].includes(application.status) && <div className="mt-3">
+        <section className="detail-card sd-documents" id="documentos" tabIndex={-1} aria-labelledby="sd-documents-title">
+          <h2 id="sd-documents-title">Documentos para conferência</h2>
+          <p>{activeDocuments.length} {activeDocuments.length === 1 ? "arquivo ativo" : "arquivos ativos"} · {statementCount} de 3 extratos{flaggedCount > 0 ? ` · ${flaggedCount} com problema` : ""}. Cada abertura é auditada.</p>
+          {inReview && openedDocuments === 0 && activeDocuments.length > 0 && <p className="status-explainer">Nenhum documento desta solicitação foi aberto ainda.</p>}
+          {activeDocuments.length > 0 ? <ul className="documents-list-light sd-document-list" role="list">
+            {activeDocuments.map((document) => {
+              const flag = flagByDocument.get(document.id);
+              const before = previousVersion(document);
+              const label = `${DOCUMENT_LABELS[document.document_type] ?? document.document_type}${document.document_type === "bank_statement" && document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}`;
+              return <li key={document.id} className={`doc-item ${flag ? "is-flagged" : ""}`}>
+                <div className="document-link">
+                  <h3 className="document-link-main"><FileText size={15} aria-hidden="true" /><span>{label}</span></h3>
+                  <div className="inline-actions sd-document-actions"><DocumentPreview id={document.id} mime={document.mime_type} label={label} /><a className="table-link action-control" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer" aria-label={`Abrir em nova aba: ${label}`}>Abrir em nova aba</a></div>
+                </div>
+                {flag && <small className="document-flag">Problema informado à loja: {flag.issue}</small>}
+                <DocumentPrecheckNote precheck={precheckOf.get(document.id)} />
+                {before && <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · {before.storage_removed_at ? <span>versão anterior removida pela política de retenção</span> : <a className="table-link action-control" href={`/api/documentos/${before.id}`} target="_blank" rel="noreferrer" aria-label={`Ver versão anterior de ${label} em nova aba (${formatDateTime(before.created_at)})`}>Ver versão anterior</a>}</small>}
+                {canCredit && <details className="boleto-details"><summary className="row-subtle-link">{flag ? "Alterar marcação" : "Marcar problema"}<span className="screen-reader-only"> em {label}</span></summary>
+                  <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
+                    <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>
+                    <button className="button-secondary" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar"}</button></form></details>}
+              </li>;
+            })}
+          </ul> : <p className="text-xs text-muted">Nenhum documento ativo.</p>}
+          {canCredit && (inReview || waitingStore) && <div className="mt-3">
             <h3 className="insights-title">Conferência de identidade</h3>
             <IdentityLinkForm applicationId={application.id} canCapture={identityCaptureAvailable} />
           </div>}
-          {replacedDocuments.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted disclosure-button">{replacedDocuments.length} versão(ões) anterior(es)</summary>
-            <div className="documents-list-light mt-2">{replacedDocuments.map((document) => <a key={document.id} className="document-link superseded-document" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
-              <span className="document-link-main"><FileText size={15} /><span>{DOCUMENT_LABELS[document.document_type] ?? document.document_type}</span></span><small>{formatDateTime(document.created_at)}</small>
-            </a>)}</div>
+          {replacedDocuments.length > 0 && <details className="mt-3"><summary className="disclosure-button">Histórico de arquivos ({replacedDocuments.length})</summary>
+            <ul className="documents-list-light sd-document-list" role="list">{replacedDocuments.map((document) => {
+              const label = DOCUMENT_LABELS[document.document_type] ?? document.document_type;
+              return <li key={document.id} className="sd-old-document">
+                {document.storage_removed_at ? <><strong>{label} · {document.file_name}</strong><small>Arquivo removido pela política de retenção em {formatDateTime(document.storage_removed_at)}.</small></> :
+                  <a className="table-link action-control" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">{label} · {formatDateTime(document.created_at)} (nova aba)</a>}
+              </li>;
+            })}</ul>
           </details>}
         </section>
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} />
+      </div>
+      <div className="sd-col">
+        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} />}
+        {inReview && !canDecide && <section className="detail-card" id="analise" tabIndex={-1}>
+          <h2>Decisão de crédito</h2>
+          <p>{canCredit ? "A solicitação está com outro analista. Somente ele ou um administrador pode registrar a decisão." : "A análise de crédito é feita por analistas e administradores."}</p>
+        </section>}
+        {!inReview && <section className="detail-card" id="analise" tabIndex={-1}>
+          <h2>{waitingStore ? "Decisão em espera" : "Análise encerrada"}</h2>
+          <p>{waitingStore ? "A decisão fica disponível quando a loja reenviar a solicitação." : `Situação atual: ${APPLICATION_STATUS_LABELS[application.status] ?? application.status}.`}</p>
+        </section>}
+      </div>
+    </div>
+    <div className="sd-grid">
+      <div className="sd-col">
         <NotesCard applicationId={application.id} notes={(notes ?? []).map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, mine: note.author_id === user.id }))} />
         <section className="detail-card">
           <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
@@ -363,7 +427,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <Data label="Profissão" value={customer.occupation ?? "—"} /><Data label="CEP" value={customer.postal_code ? maskCep(customer.postal_code) : "—"} />
           </div>
         </section>
-        {decision && <section className="detail-card">
+        {decision && decision.id !== pendingRequest?.id && <section className="detail-card">
           <h2>Última decisão</h2><p>{DECISION_LABELS[decision.action] ?? decision.action} em {formatDateTime(decision.created_at)}.</p>
           {decision.action === "approved" && <div className="detail-data-grid mb-4">
             <Data label="Valor aprovado" value={formatCents(decision.approved_sale_amount_cents)} />
@@ -379,17 +443,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {sale && <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary mt-3"><ReceiptText size={14} /> Abrir carnê da venda</Link>}
         </section>}
       </div>
-      <aside className="sd-col sd-sticky">
-        {application.status === "submitted" && <section className="detail-card action-card">
-          <h2>Na fila</h2><p>Decida direto abaixo (a solicitação fica com você) ou assuma antes para analisar com calma, sem que outra pessoa decida ao mesmo tempo.</p>
-          {canCredit ? <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="button-secondary w-full" type="submit">Só assumir</button></form> : <p className="status-explainer">A análise de crédito é feita por analistas ou administradores.</p>}
-        </section>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && openedDocuments === 0 && activeDocuments.length > 0 && <p className="status-explainer" role="status">Nenhum documento desta solicitação foi aberto ainda.</p>}
-        {["submitted", "in_review"].includes(application.status) && canCredit && <div id="analise"><DecisionForm key={application.id} queueReturn={queueReturn} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={todayInBrazil()} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={aiRequest} /></div>}
-        {application.status !== "submitted" && application.status !== "in_review" && <section className="detail-card" id="analise">
-          <h2>Análise encerrada</h2>
-          <p className="status-explainer">O status atual é “{APPLICATION_STATUS_LABELS[application.status] ?? application.status}”. {application.status === "needs_information" ? "A loja precisa complementar a proposta; ela volta à fila quando for reenviada." : "Não é possível registrar outra decisão neste estado."}</p>
-        </section>}
+      <aside className="sd-col">
         {["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
         <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />
         <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.capacidade} />
@@ -402,7 +456,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Loja pediu o cancelamento", "Solicitação duplicada", "Dados enviados com erro", "Outro motivo"]} />
         </section>}
       </aside>
-    </div>}
+    </div>
+    </>}
 
     {tab === "venda" && sale && <>
       {ledger}
@@ -511,7 +566,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>
       </aside>
     </div>}
-  </div>;
+  </DetailNavigation>;
 }
 
 function Data({ label, value }: { label: string; value: string }) {

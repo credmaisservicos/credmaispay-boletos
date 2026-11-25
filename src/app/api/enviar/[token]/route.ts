@@ -6,6 +6,7 @@ import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body"
 
 const SLOTS = ["identity", "address", "bank_statement_1", "bank_statement_2", "bank_statement_3", "payslip", "other_income"];
 const MAX = 20 * 1024 * 1024;
+const MAX_IDENTITY = 15 * 1024 * 1024;
 const MAX_REQUEST = MAX + 64 * 1024;
 
 /** Detects the real file type from its first bytes (the browser label is not trusted). */
@@ -39,7 +40,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const slot = form?.get("slot");
   const file = form?.get("file");
   if (typeof slot !== "string" || !SLOTS.includes(slot) || !(file instanceof File)) return NextResponse.json({ error: "invalid_file" }, { status: 400 });
-  if (file.size < 1 || file.size > MAX) return NextResponse.json({ error: "too_large" }, { status: 413 });
+  if (file.size < 1 || file.size > (slot === "identity" ? MAX_IDENTITY : MAX)) {
+    return NextResponse.json({ error: slot === "identity" ? "identity_too_large" : "too_large" }, { status: 413 });
+  }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = sniff(bytes);
   if (!kind) return NextResponse.json({ error: "invalid_type" }, { status: 415 });

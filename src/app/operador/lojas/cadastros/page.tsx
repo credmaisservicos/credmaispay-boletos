@@ -6,11 +6,14 @@ import { SignupInviteForm } from "@/components/operator/signup-invite-form";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperatorPermission } from "@/lib/operator/context";
+import { canInviteStoreBranch, operatorStoreHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { formatDateTime } from "@/lib/ui/labels";
 import { SIGNUP_CHECKS as CHECKS, SIGNUP_COLUMNS, SIGNUP_STATUS, originLabel, type SignupRequest } from "./signup-data";
 import "./cadastros.css";
 
-type Invite = { id: string; label: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null };
+type Invite = { id: string; label: string | null; target_email: string | null; segment: string | null; parent_store_id: string | null; commission_rate_bps: number | null; monthly_fee_cents: number | null; setup_fee_cents: number | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null };
+type StoreOption = { id: string; name: string };
+type Branch = { id: string; name: string; slug: string; parent_store_id: string; active: boolean };
 
 const MESSAGES: Record<string, string> = {
   "novo-documento": "O cartão CNPJ original não está disponível. Use Devolver para correção para a loja enviar um documento novo.",
@@ -23,19 +26,28 @@ const clock = () => Date.now();
 const DAY = 86_400_000;
 
 /** Store signups: a queue to analyze, recent decisions and the signup links. Each signup opens its own review page. */
-export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string; documento?: string; reanalisado?: string; pagina?: string; ver?: string }> }) {
+export default async function StoreSignupsPage({ searchParams }: { searchParams: Promise<{ erro?: string; motivo?: string; recusado?: string; link?: string; documento?: string; reanalisado?: string; pagina?: string; ver?: string; matriz?: string; voltar?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
-  const view = params.ver === "decididos" || params.ver === "links" ? params.ver : "pendentes";
+  const view = params.ver === "decididos" || params.ver === "links" || params.ver === "filiais" ? params.ver : "pendentes";
+  const matrixRequested = view === "links" && params.matriz !== undefined;
+  const matrixId = matrixRequested && typeof params.matriz === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.matriz) ? params.matriz : null;
+  const backToList = storeDirectoryQuery(params.voltar);
   const requestedPage = Number(params.pagina);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 1000000) : 1;
   const pageSize = 50;
-  const [{ data: pendingRows, error, count: pendingCount }, { data: decidedRows, error: decidedError }, { data: invites }] = await Promise.all([
+  let inviteQuery = client.from("store_signup_invites").select("id, label, target_email, segment, parent_store_id, commission_rate_bps, monthly_fee_cents, setup_fee_cents, created_at, expires_at, used_at, revoked_at")
+    .is("used_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString());
+  if (matrixId) inviteQuery = inviteQuery.eq("parent_store_id", matrixId);
+  const [{ data: pendingRows, error, count: pendingCount }, { data: decidedRows, error: decidedError }, { data: invites, error: inviteError }, { data: stores }, { data: branchRows, error: branchError }, { data: requestedMatrix }] = await Promise.all([
     client.from("store_signup_requests").select(SIGNUP_COLUMNS, { count: "exact" }).eq("status", "pending").order("submitted_at", { ascending: true }).order("id", { ascending: true }).range((page - 1) * pageSize, page * pageSize - 1),
     client.from("store_signup_requests").select(SIGNUP_COLUMNS).neq("status", "pending").order("submitted_at", { ascending: false }).order("id", { ascending: false }).limit(20),
-    client.from("store_signup_invites").select("id, label, created_at, expires_at, used_at, revoked_at")
-      .is("used_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(100),
+    inviteQuery.order("created_at", { ascending: false }).limit(100),
+    client.from("stores").select("id, name").eq("active", true).eq("segment", "otica").is("parent_store_id", null).order("name").limit(500),
+    client.from("stores").select("id, name, slug, parent_store_id, active").not("parent_store_id", "is", null).order("name").limit(500),
+    matrixId ? client.from("stores").select("id, name, active, parent_store_id, segment, payout_method, payout_destination, payout_pix_key_type").eq("id", matrixId).maybeSingle() : { data: null },
   ]);
+  const matrix = requestedMatrix && canInviteStoreBranch(requestedMatrix) ? requestedMatrix : null;
   const pending = (pendingRows ?? []) as SignupRequest[];
   const decided = (decidedRows ?? []) as SignupRequest[];
 
@@ -57,8 +69,10 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
 
   return <div className="page-content ob-page cd-page">
     <header className="ob-hello">
-      <div><p>Lojas</p><h1>Cadastros de lojas</h1></div>
-      <div className="ob-acts"><Link className="ob-btn is-dark" href="/operador/lojas/cadastros?ver=links#novo-link"><span className="ob-btn-icon"><Link2 size={14} aria-hidden="true" /></span>Gerar link de cadastro</Link></div>
+      <div><p>Lojas</p><h1>{matrixRequested ? "Convidar filial" : "Cadastros de lojas"}</h1></div>
+      <div className="ob-acts">{matrixRequested
+        ? <Link className="ob-btn" href={requestedMatrix ? operatorStoreHref(requestedMatrix.id, { voltar: backToList }) : "/operador/lojas"}>{requestedMatrix ? "Voltar à loja" : "Voltar às lojas"}</Link>
+        : <Link className="ob-btn is-dark" href="/operador/lojas/cadastros?ver=links#novo-link"><span className="ob-btn-icon"><Link2 size={14} aria-hidden="true" /></span>Gerar link de cadastro</Link>}</div>
     </header>
     {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
     {params.reanalisado && <div className="info-banner" role="status">Nova análise criada e vinculada à recusa original.</div>}
@@ -66,16 +80,17 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
     {params.documento === "excluido" && <div className="info-banner" role="status">Cartão CNPJ excluído conforme a regra de retenção.</div>}
     {params.link === "cancelado" && <div className="info-banner" role="status">Link cancelado.</div>}
 
-    <section className={`ob-card ob-dark cd-lead om-rise${pendingCount ? " is-hot" : ""}`} aria-label="Cadastro mais antigo">
+    {!matrixRequested && <section className={`ob-card ob-dark cd-lead om-rise${pendingCount ? " is-hot" : ""}`} aria-label="Cadastro mais antigo">
       <div className="cd-lead-count"><span className="ob-label">Aguardando análise</span><strong className="ob-big">{error ? "—" : <CountUp value={pendingCount ?? 0} />}</strong><small>Decida em até 1 dia útil</small></div>
       {oldest ? <div className="cd-lead-next"><span className="ob-label">Mais antigo na fila</span><strong>{String(oldest.data.name ?? "Loja")}</strong><small>{originLabel(oldest)} · {waitText(oldest)}</small><Link className="ob-btn is-dark" href={`/operador/lojas/cadastros/${oldest.id}`}>Analisar agora</Link></div>
         : <div className="cd-lead-next"><strong>{error ? "Não foi possível consultar a fila." : "Fila em dia"}</strong><small>{error ? "Atualize a página para tentar novamente." : "Quando uma loja enviar o cadastro, ele aparece aqui. Você também pode mandar um link para a loja preencher."}</small>{!error && <Link className="ob-btn" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link de cadastro</Link>}</div>}
       <nav className="cd-flow ob-chips" aria-label="Cadastro de lojas">
         <Link className="ob-chip" href="/operador/lojas/cadastros" aria-current={view === "pendentes" ? "page" : undefined}>Aguardando análise{!error && typeof pendingCount === "number" ? ` (${pendingCount})` : ""}</Link>
         <Link className="ob-chip" href="/operador/lojas/cadastros?ver=links" aria-current={view === "links" ? "page" : undefined}>Links enviados ({(invites ?? []).length})</Link>
+        <Link className="ob-chip" href="/operador/lojas/cadastros?ver=filiais" aria-current={view === "filiais" ? "page" : undefined}>Grupos e filiais ({(branchRows ?? []).length})</Link>
         <Link className="ob-chip" href="/operador/lojas/cadastros?ver=decididos" aria-current={view === "decididos" ? "page" : undefined}>Decididos ({decided.length})</Link>
       </nav>
-    </section>
+    </section>}
 
     {view === "pendentes" && <section id="pendentes" className="scroll-mt-24" aria-label="Aguardando análise">
       {error && <ErrorNote retry>Não foi possível carregar os cadastros.</ErrorNote>}
@@ -87,20 +102,37 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
       {!error && <ListPagination page={page} count={pendingCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?pagina=${n}`} label="Páginas de cadastros pendentes" />}
     </section>}
 
-    {view === "links" && <div id="novo-link" className="cd-links scroll-mt-24">
+    {matrixRequested && !matrix && <ErrorNote>A matriz precisa ser uma ótica ativa com chave Pix de recebimento cadastrada. Volte à ficha e confira a situação e a conta de recebimento.</ErrorNote>}
+    {view === "links" && (!matrixRequested || matrix) && <div id="novo-link" className="cd-links scroll-mt-24">
       <section className="ob-card">
-        <div className="ob-head"><div><h2>Novo link de cadastro</h2><p>Cada link serve para um cadastro e expira na data escolhida.</p></div></div>
-        <SignupInviteForm />
+        <div className="ob-head"><div><h2>{matrix ? "Dados do convite" : "Novo link de cadastro"}</h2><p>Cada link serve para um cadastro e expira na data escolhida.</p></div></div>
+        <SignupInviteForm key={matrix?.id ?? "general"} stores={(stores ?? []) as StoreOption[]} matrix={matrix ? { id: matrix.id, name: matrix.name } : undefined} />
       </section>
       <section className="ob-card">
-        <div className="ob-head"><h2>Links abertos</h2><span className="ob-chip is-on">{(invites ?? []).length}</span></div>
-        {(invites ?? []).length === 0 ? <div className="ob-ghost"><span>Nenhum link aguardando cadastro. Gere um link e envie pelo WhatsApp para a loja preencher.</span></div>
+        <div className="ob-head"><h2>{matrix ? "Convites abertos da matriz" : "Links abertos"}</h2>{!inviteError && <span className="ob-chip is-on">{(invites ?? []).length}</span>}</div>
+        {inviteError ? <ErrorNote retry>Não foi possível consultar os convites abertos.</ErrorNote> : (invites ?? []).length === 0 ? <div className="ob-ghost"><span>Nenhum link aguardando cadastro.</span></div>
           : <ul className="ob-list">{(invites as Invite[]).map((invite) => <li key={invite.id}><div>
-            <span className="ob-txt"><strong>{invite.label ?? "Sem identificação"}</strong><small>Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></span>
-            <form action={revokeStoreSignupInvite}><input type="hidden" name="invite_id" value={invite.id} /><button className="ob-chip" type="submit">Cancelar</button></form>
+            <span className="ob-txt"><strong>{invite.label ?? "Sem identificação"}</strong><small>{invite.target_email ? `E-mail: ${invite.target_email} · ` : ""}{invite.parent_store_id ? "Filial · Pix da matriz · " : invite.segment === "outro" ? "Comércio variado · " : "Ótica · "}{invite.commission_rate_bps === 0 && invite.monthly_fee_cents === 0 && invite.setup_fee_cents === 0 ? "sem comissão, mensalidade e setup · " : ""}Criado {formatDateTime(invite.created_at)} · vale até {formatDateTime(invite.expires_at)}</small></span>
+            <form action={revokeStoreSignupInvite}>
+              <input type="hidden" name="invite_id" value={invite.id} />
+              {matrix && <input type="hidden" name="matriz" value={matrix.id} />}
+              {matrix && backToList !== undefined && <input type="hidden" name="voltar" value={backToList} />}
+              <button className="ob-chip" type="submit">Cancelar</button>
+            </form>
           </div></li>)}</ul>}
       </section>
     </div>}
+
+    {view === "filiais" && <section className="ob-card" aria-label="Grupos e filiais">
+      <div className="ob-head"><div><h2>Grupos e filiais</h2><p>Contas, clientes, propostas e financeiro continuam separados por loja. O vínculo compartilha apenas o destino de repasse configurado no convite.</p></div><span className="ob-chip is-on">{(branchRows ?? []).length} filiais</span></div>
+      {branchError && <ErrorNote retry>Não foi possível carregar as lojas vinculadas.</ErrorNote>}
+      {!branchError && (branchRows ?? []).length === 0 && <div className="ob-ghost"><span>Nenhuma filial cadastrada. Gere um convite do tipo “Filial de uma ótica” na aba Links enviados.</span></div>}
+      {!branchError && (branchRows ?? []).length > 0 && <ul className="ob-list">{(branchRows as Branch[]).map((branch) => {
+        const parent = (stores ?? []).find((store) => store.id === branch.parent_store_id) as StoreOption | undefined;
+        return <li key={branch.id}><div><span className="ob-txt"><Link className="row-title" href={`/operador/lojas/${branch.id}`}>{branch.name}</Link><small>{parent?.name ?? "Ótica principal"} · login próprio · dados separados</small></span>
+          <span className={`status-pill ${branch.active ? "status-approved" : "status-review"}`}>{branch.active ? "Ativa" : "Inativa"}</span><Link className="ob-chip" href={`/operador/lojas/${branch.id}`}>Abrir loja</Link></div></li>;
+      })}</ul>}
+    </section>}
 
     {view === "decididos" && <section className="ob-card" aria-label="Decididos recentemente">
       <div className="ob-head"><h2>Decididos recentemente</h2><span className="ob-chip is-on">{decided.length}</span></div>

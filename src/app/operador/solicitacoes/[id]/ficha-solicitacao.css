@@ -1,4 +1,6 @@
-/* Ficha da solicitação: identity header, sticky tabs + actions and two-column tabs (kits: operator-bento/motion). */
+/* Ficha da solicitação: identity header, sticky tabs and two-column sections. */
+.sd-back .ob-btn, .sd-actions .ob-btn, .sd-pending .ob-btn { min-height: 44px; }
+.sd-page :is(.sd-id, .sd-pending, .sd-documents) { overflow-wrap: anywhere; }
 .sd-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, auto); align-items: center; gap: 18px; }
 .sd-id { display: grid; gap: 8px; min-width: 0; }
 .sd-id h1 { margin: 0; overflow-wrap: anywhere; font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.03em; }
@@ -13,25 +15,46 @@
 .sd-facts small { color: var(--muted); font-size: 12px; }
 .sd-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; background: var(--canvas); }
 .sd-bar .ob-chip { min-height: 44px; }
-.sd-bar .ob-btn { background: var(--surface); }
-.sd-bar .ob-btn.is-dark { background: var(--ink); }
-.sd-bar form { margin: 0; }
+.sd-actions { align-items: start; }
+.sd-actions .ob-btn:not(.is-dark), .sd-back .ob-btn, .sd-pending .ob-btn { background: var(--surface); }
+.sd-options > summary { list-style: none; }
+.sd-options > summary::-webkit-details-marker { display: none; }
+.sd-options[open] { flex-basis: 100%; }
+.sd-options[open] > .ob-acts { margin-top: 6px; }
 .sd-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
 .sd-grid.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sd-col { display: grid; gap: 12px; min-width: 0; align-content: start; }
 .sd-col > * { min-width: 0; }
 html:root .sd-col > .detail-card { margin-top: 0; padding: 18px; }
-.sd-sticky { position: sticky; top: 72px; }
+.sd-pending { border-inline-start: 4px solid var(--ink); }
+.sd-request-reason { white-space: pre-wrap; }
+.sd-requested-documents { margin: 0 0 12px; padding-inline-start: 20px; }
+.sd-document-list { margin: 0; padding: 0; list-style: none; }
+.sd-documents .document-link { flex-wrap: wrap; }
+.sd-documents h3.document-link-main { margin: 0; }
+.sd-documents .document-link-main span { overflow: visible; white-space: normal; }
+.sd-documents :is(.sd-document-actions, .sd-old-document) { min-width: 0; }
+.sd-documents :is(summary, .table-link, .button-secondary), .sd-page .document-preview-dialog .table-link { min-height: 44px; }
+.sd-old-document { display: grid; gap: 4px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.sd-old-document small { color: var(--muted); }
+.sd-page .document-preview-dialog { max-height: 92dvh; }
+.sd-page .document-preview-dialog > button { align-self: flex-end; }
+.sd-page .decision-choice label { min-height: 44px; text-align: center; }
+.sd-page .decision-choice label:has(input:focus-visible) { outline-color: var(--ink); }
+.sd-page .weekday-picker { display: grid; gap: 0 12px; }
+.sd-page .weekday-picker label { min-height: 44px; gap: 8px; }
+.sd-page .decision-templates summary { min-height: 44px; }
+html:root .sd-page .reason-templates .filter-chip { height: auto; min-height: 44px; padding-block: 6px; white-space: normal; text-align: start; }
 .sd-ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .sd-ledger li { display: grid; gap: 4px; padding: 16px 18px; border-radius: var(--radius-card, 20px); background: var(--surface); }
 .sd-ledger small, .sd-ledger em { color: var(--muted); font-size: 12px; font-style: normal; }
 .sd-ledger b { font-size: 22px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .sd-ledger li.is-bad b { color: var(--bad); }
-.sd-page [id] { scroll-margin-top: 130px; }
-@media (max-width: 1100px) { .sd-grid, .sd-grid.is-even { grid-template-columns: minmax(0, 1fr); } .sd-sticky { position: static; } }
+.sd-page [id] { scroll-margin-top: 80px; }
+@media (max-width: 1100px) { .sd-grid, .sd-grid.is-even { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .sd-head { grid-template-columns: minmax(0, 1fr); }
   .sd-bar { position: static; }
-  .sd-bar .ob-acts { width: 100%; }
+  .sd-page [id] { scroll-margin-top: 16px; }
   .sd-ledger { grid-template-columns: minmax(0, 1fr); }
 }

@@ -29,7 +29,7 @@ const draftTime = () => Date.now();
 /** Complete store registration (create or edit). Errors keep what was typed and point to each field. */
 /** "signup" is the public form opened from an invite link (no internal identifier; the store accepts the terms). "unit" is the owner adding another unit: no new login, no e-mail field, no card upload. */
 /** "prefill" (unit mode) is a starting suggestion only: typed values, a restored draft and a server answer all win over it, and the person is told to check it. */
-export function StoreRegistrationForm({ mode, storeId, token, initial = {}, ownerEmail, prefill = {}, prefillFailed = false }: { mode: "create" | "edit" | "signup" | "public" | "unit"; storeId?: string; token?: string; initial?: RegistrationValues; ownerEmail?: string; prefill?: RegistrationValues; prefillFailed?: boolean }) {
+export function StoreRegistrationForm({ mode, storeId, token, initial = {}, ownerEmail, prefill = {}, prefillFailed = false, signupSegment = "otica", signupSegmentOther = "", sharedPayout = false, voltar }: { mode: "create" | "edit" | "signup" | "public" | "unit"; storeId?: string; token?: string; initial?: RegistrationValues; ownerEmail?: string; prefill?: RegistrationValues; prefillFailed?: boolean; signupSegment?: string; signupSegmentOther?: string; sharedPayout?: boolean; voltar?: string }) {
   const [state, action, pending] = useActionState<RegistrationState, FormData>(mode === "create" ? registerStore : mode === "signup" ? submitStoreSignup : mode === "public" ? submitStoreSignupPublic : mode === "unit" ? submitUnitSignup : updateStoreRegistration, {});
   // Store fills its own registration (invite link, the public site or the owner's new unit): terms, no internal identifier.
   const selfService = mode === "signup" || mode === "public" || mode === "unit";
@@ -37,12 +37,12 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
   const values = { ...prefill, ...initial, ...(state.values ?? {}) };
   const prefilled = Object.values(prefill).some(Boolean);
   const [personType, setPersonType] = useState(values.person_type === "pf" ? "pf" : "pj");
-  const [segment, setSegment] = useState(mode === "edit" ? values.segment ?? "" : "otica");
+  const [segment, setSegment] = useState(mode === "edit" ? values.segment ?? "" : signupSegment);
   const [company, setCompany] = useState<CnpjInfo | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [clientErrors, setClientErrors] = useState<RegistrationState["fieldErrors"]>({});
   const formRef = useRef<HTMLFormElement>(null);
-  const steps: StepId[] = ["loja", "responsavel", "contato", "recebimento", ...(personType === "pj" && !unit ? ["documento" as const] : []), "revisar"];
+  const steps: StepId[] = ["loja", "responsavel", "contato", ...(sharedPayout ? [] : ["recebimento" as const]), ...(personType === "pj" && !unit ? ["documento" as const] : []), "revisar"];
   const [stepId, setStepId] = useState<StepId>("loja");
   const stepIndex = Math.max(0, steps.indexOf(stepId));
   const [review, setReview] = useState<RegistrationValues>({});
@@ -72,7 +72,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     })) as RegistrationValues;
   }
   function formErrors(form: HTMLFormElement, formValues: RegistrationValues) {
-    const errors: Partial<Record<RegistrationField, string>> = { ...validateRegistration(formValues, mode === "create", mode !== "edit").errors, ...(selfService ? validatePayoutPix(formValues).errors : {}) };
+    const errors: Partial<Record<RegistrationField, string>> = { ...validateRegistration(formValues, mode === "create", mode === "signup" ? signupSegment === "otica" : mode !== "edit").errors, ...(selfService && !sharedPayout ? validatePayoutPix(formValues).errors : {}) };
     if (selfService && !unit && !(formValues.responsible_email ?? "").trim()) {
       errors.responsible_email = "Informe o e-mail do responsável: ele recebe o acesso ao painel.";
     }
@@ -203,11 +203,12 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     ["Celular e e-mail do responsável", [review.responsible_phone, review.responsible_email].filter(Boolean).join(" · ")],
     ["Contato da loja", [review.phone, review.whatsapp && `WhatsApp ${review.whatsapp}`, review.email].filter(Boolean).join(" · ")],
     ["Endereço", [`${review.address_line ?? ""}, ${review.address_number ?? ""}`, review.address_complement, review.neighborhood, `${review.city ?? ""}/${(review.state ?? "").toUpperCase()}`, review.postal_code].filter(Boolean).join(" · ")],
-    ["Chave Pix para repasses", review.payout_pix_key ? `${PIX_KEY_TYPES[review.payout_pix_key_type ?? ""] ?? ""} · ${review.payout_pix_key}` : "Não informada (combinar depois)"],
+    ["Chave Pix para repasses", sharedPayout ? "Mesma chave Pix da ótica principal" : review.payout_pix_key ? `${PIX_KEY_TYPES[review.payout_pix_key_type ?? ""] ?? ""} · ${review.payout_pix_key}` : "Não informada (combinar depois)"],
   ];
 
   return <form ref={formRef} action={action} onSubmit={validateBeforeSubmit} onInput={saveDraft} onKeyDown={onKeyDown} noValidate={selfService} className={`store-profile-form${selfService ? " signup-wizard" : ""}`} key={JSON.stringify(state.values ?? {})}>
     {storeId && <input type="hidden" name="store_id" value={storeId} />}
+    {mode === "edit" && voltar !== undefined && <input type="hidden" name="voltar" value={voltar} />}
     {token && <input type="hidden" name="token" value={token} />}
     {mode === "public" && <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}><label>Não preencha<input name="company_site" tabIndex={-1} autoComplete="off" /></label></div>}
     {selfService && <nav className="signup-steps" aria-label="Etapas do cadastro">
@@ -230,9 +231,9 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
         {field("name", "Nome fantasia (como aparece para o cliente)", { required: true, maxLength: 120 })}
         {field("legal_name", personType === "pj" ? "Razão social" : "Nome completo do titular", { required: true, maxLength: 180 })}
         <div className="form-field"><label htmlFor="reg-segment">Tipo de loja</label>
-          {mode === "edit" ? <select id="reg-segment" name="segment" value={segment} onChange={(event) => setSegment(event.target.value)} required aria-invalid={error("segment") ? true : undefined} aria-describedby={error("segment") ? "reg-segment-error" : undefined}>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select> : <><input id="reg-segment" value="Ótica" readOnly /><input type="hidden" name="segment" value="otica" /></>}
+          {mode === "edit" ? <select id="reg-segment" name="segment" value={segment} onChange={(event) => setSegment(event.target.value)} required aria-invalid={error("segment") ? true : undefined} aria-describedby={error("segment") ? "reg-segment-error" : undefined}>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select> : <><input id="reg-segment" value={signupSegment === "outro" ? signupSegmentOther || "Comércio variado" : STORE_SEGMENTS[signupSegment] ?? "Ótica"} readOnly /><input type="hidden" name="segment" value={signupSegment} />{signupSegment === "outro" && <input type="hidden" name="segment_other" value={signupSegmentOther} />}</>}
           {error("segment") && <small id="reg-segment-error" className="field-error">{error("segment")}</small>}</div>
-        {segment === "outro" && field("segment_other", "Qual tipo?", { required: true, maxLength: 80 })}
+        {segment === "outro" && mode !== "signup" && field("segment_other", "Qual tipo?", { required: true, maxLength: 80 })}
         {personType === "pj" && field("state_registration", "Inscrição estadual (opcional)", { maxLength: 30 })}
         {field("opening_date", "Início das atividades (opcional)", { type: "date" })}
         {field("monthly_revenue", "Faturamento mensal aproximado (R$, opcional)", { inputMode: "decimal", placeholder: "Ex.: 50.000,00" })}
@@ -285,7 +286,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
         {field("state", "UF", { required: true, maxLength: 2, placeholder: "SP" })}
       </div>
     </section>
-    {selfService && <section className="detail-card" hidden={hiddenUnless("recebimento")}>
+    {selfService && !sharedPayout && <section className="detail-card" hidden={hiddenUnless("recebimento")}>
       <div className="form-panel-heading"><span className="form-step"><Landmark size={15} /></span><div><h2>Onde a loja recebe as antecipações</h2><p>Opcional. Informe a chave Pix da própria loja (ou do titular) para receber as entradas e as parcelas pagas. A CredMaisPay confere antes de liberar; se preferir, deixe em branco e combine depois.</p></div></div>
       <div className="form-grid">
         <div className="form-field"><label htmlFor="reg-payout_pix_key_type">Tipo da chave Pix</label>
@@ -298,7 +299,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     </section>}
     {selfService && <section className="detail-card signup-review" hidden={hiddenUnless("revisar")}>
       <h2>Confira antes de enviar</h2>
-      <dl>{reviewRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value?.trim() || "—"}</dd></div>)}</dl>
+      <dl>{reviewRows.filter(([label]) => !sharedPayout || label !== "Chave Pix para repasses").map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value?.trim() || "—"}</dd></div>)}{sharedPayout && <div><dt>Recebimento das antecipações</dt><dd>Chave Pix da ótica principal da rede</dd></div>}</dl>
       {personType === "pj" && !unit && <p className="form-microcopy">Cartão CNPJ anexado.</p>}
       {unit && <p className="form-microcopy">A CredMaisPay confere os dados antes de ativar a unidade. Só depois da aprovação a unidade começa a vender e a ser cobrada.</p>}
       <p className="form-microcopy">Algo errado? Use Voltar para corrigir; nada é enviado até você tocar em Enviar cadastro.</p>

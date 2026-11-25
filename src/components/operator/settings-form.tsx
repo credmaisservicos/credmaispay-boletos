@@ -68,7 +68,15 @@ export function SettingsForm({ children, formKey, ...props }: ComponentProps<"fo
 
 export function SettingsSubmitButton({ children, pendingLabel = "Salvando…", disabled, ...props }: ComponentProps<"button"> & { pendingLabel?: string }) {
   const { pending } = useFormStatus();
-  return <button {...props} type="submit" data-settings-submit="" disabled={pending || disabled} aria-busy={pending}>
+  const ref = useRef<HTMLButtonElement>(null);
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (pending) { wasPending.current = true; return; }
+    if (!wasPending.current) return;
+    wasPending.current = false;
+    ref.current?.dispatchEvent(new Event("settings-action-settled", { bubbles: true }));
+  }, [pending]);
+  return <button {...props} ref={ref} type="submit" data-settings-submit="" disabled={pending || disabled} aria-busy={pending}>
     {pending ? <><LoaderCircle size={14} className="settings-saving-icon" aria-hidden="true" /><span role="status">{pendingLabel}</span></> : children}
   </button>;
 }
@@ -78,8 +86,6 @@ export function SettingsFormsGuard({ children, owner }: { children: ReactNode; o
   const pathname = usePathname();
   useEffect(() => {
     let submitting = false;
-    let restoringHistory = false;
-    let previousUrl = location.href;
     const navigation = (window as Window & { navigation?: EventTarget }).navigation;
     const dirtyForms = () => [...document.querySelectorAll<HTMLFormElement>('form[data-settings-dirty="true"]')];
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -108,35 +114,26 @@ export function SettingsFormsGuard({ children, owner }: { children: ReactNode; o
       submitting = true;
     };
     const onInput = () => { submitting = false; };
+    const onActionSettled = () => { submitting = false; };
     const onNavigate = (event: Event) => {
       const traversal = event as Event & { navigationType?: string; hashChange?: boolean };
       if (submitting || event.defaultPrevented || !event.cancelable || traversal.navigationType !== "traverse" || traversal.hashChange || !dirtyForms().length) return;
       if (!window.confirm("Sair sem salvar? As alterações deste formulário serão perdidas.")) event.preventDefault();
     };
-    const onPopState = () => {
-      const currentUrl = new URL(location.href);
-      const lastUrl = new URL(previousUrl);
-      previousUrl = currentUrl.href;
-      if (restoringHistory) { restoringHistory = false; return; }
-      if (lastUrl.pathname === currentUrl.pathname && lastUrl.search === currentUrl.search) return;
-      if (submitting || !dirtyForms().length || window.confirm("Sair sem salvar? As alterações deste formulário serão perdidas.")) return;
-      restoringHistory = true;
-      window.history.go(1);
-    };
     window.addEventListener("beforeunload", beforeUnload);
-    // Use cancelable navigate events where available and popstate as the older-browser fallback.
+    // `popstate` cannot cancel traversal and does not reveal Back versus Forward. Drafts stay in the tab's module map and are offered when the operator returns.
     if (navigation) navigation.addEventListener("navigate", onNavigate);
-    else window.addEventListener("popstate", onPopState);
     document.addEventListener("click", onClick, true);
     document.addEventListener("submit", onSubmit, true);
     document.addEventListener("input", onInput);
+    document.addEventListener("settings-action-settled", onActionSettled);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
       if (navigation) navigation.removeEventListener("navigate", onNavigate);
-      else window.removeEventListener("popstate", onPopState);
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("submit", onSubmit, true);
       document.removeEventListener("input", onInput);
+      document.removeEventListener("settings-action-settled", onActionSettled);
     };
   }, [pathname]);
   return <DraftOwner value={owner}><div className="settings-content">{children}</div></DraftOwner>;

@@ -51,7 +51,7 @@ export async function OperatorSearchResults({ client, query, sealedRef = "", typ
     <header className="ob-hello"><div><p>Busca</p><h1>{q ? `Resultados para “${q}”` : "Buscar"}</h1></div></header>
     <SearchForm to="/operador/busca" role="search" className="bs-form">
       <label className="ob-search"><Search size={16} aria-hidden="true" /><span className="screen-reader-only">Buscar</span>
-        <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} autoFocus placeholder="Nome, CPF, telefone, protocolo ou loja" />
+        <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} placeholder="Nome, CPF, telefone, protocolo ou loja" />
         {only && <input type="hidden" name="tipo" value={only} />}
         <button className="ob-btn is-dark" type="submit">Buscar</button></label>
       {digits.length === 11 && <Link className="ob-btn" href={cpfHref(digits)}>Visão completa do CPF</Link>}

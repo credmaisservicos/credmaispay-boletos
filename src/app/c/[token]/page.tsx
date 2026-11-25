@@ -21,6 +21,9 @@ type PortalInstallment = { number: number; due_on: string; amount_cents: number;
 type PortalData = {
   customer_first_name: string; protocol: string; description: string | null; store_name: string; store_phone: string | null;
   sale_status: string; sale_amount_cents: number; entry_cents: number; entry_status: string; entry_charge_method?: string | null; entry_paid_at: string | null;
+  contract_payment_allowed?: boolean;
+  payment_review_pending: boolean;
+  payment_update_pending?: boolean;
   entry_pix: string | null; entry_pix_expires_at: string | null; installment_count: number; payment_frequency: string;
   late_fee_bps: number; late_interest_monthly_bps: number; beneficiary_legal_name: string; beneficiary_cnpj: string;
   support_phone: string; support_email: string; today: string; installments: PortalInstallment[];
@@ -94,32 +97,42 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
   const storeRemittancePending = data.entry_cents > 0 && data.entry_status === "pending" && data.entry_charge_method === "store_pix";
   const pendingEntry = data.entry_status === "pending" && !storeRemittancePending ? data.entry_cents : 0;
   const remaining = open.reduce((sum, item) => sum + (item.updated_cents ?? item.amount_cents), pendingEntry);
-  // Pix for installments only while the bank integration is configured and the sale is active.
-  const pix = Boolean(getBankConfig()) && data.sale_status === "active";
+  const paymentReviewPending = data.payment_review_pending === true;
+  const paymentUpdatePending = data.payment_update_pending === true;
+  const paymentsPaused = paymentReviewPending || paymentUpdatePending;
+  const contractAllowsPayments = data.contract_payment_allowed === true;
+  const canPay = contractAllowsPayments && data.sale_status === "active";
+  // Pix for installments only while the bank integration is configured and the sale is payable.
+  const pix = Boolean(getBankConfig()) && canPay;
   // Right after the acceptance (?aceito=1): success screen with the entry Pix as the single next step.
   const justAccepted = accepted && contract?.status === "accepted";
   const entryPending = data.entry_cents > 0 && data.entry_status === "pending" && !storeRemittancePending;
   const cardLink = entryCardLink(data.entry_pix);
   const dueDates = data.installments.map((item) => item.due_on).sort();
+  const contractPending = contract?.status === "pending" && data.sale_status === "active";
 
   return <main className="portal-page">
     <section className="portal-card portal-hero">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
-      <p className="eyebrow">Meu carnê · protocolo {data.protocol}</p>
+      <p className="eyebrow">{contractPending ? "Contrato da compra" : "Meu carnê"} · protocolo {data.protocol}</p>
       <h1>Olá, {data.customer_first_name}</h1>
       <p>Compra em <strong>{data.store_name}</strong>{data.description ? ` · ${data.description}` : ""}. {data.installment_count} parcela(s){isPaymentFrequency(data.payment_frequency) ? ` · ${PAYMENT_FREQUENCY_LABELS[data.payment_frequency].toLocaleLowerCase("pt-BR")}` : ""}, pagas à CredMaisPay.</p>
       {data.sale_status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos abaixo.</p>}
-      <div className="portal-summary">
+      {paymentReviewPending && <p className="status-explainer" role="status">Comprovante em verificação. Os pagamentos estão pausados até a loja concluir a conferência.</p>}
+      {paymentUpdatePending && <p className="status-explainer" role="status">Estamos atualizando suas cobranças. Aguarde alguns minutos antes de tentar pagar novamente.</p>}
+      {contractPending && <p className="status-explainer"><a href="#contrato" className="table-link action-control">Ler o contrato e confirmar o aceite</a>. Depois você poderá acompanhar os pagamentos aqui.</p>}
+      {!canPay && data.sale_status === "active" && !contractPending && <p className="status-explainer" role="status">Aguarde a confirmação do contrato para liberar os pagamentos desta compra.</p>}
+      {!contractPending && <><div className="portal-summary">
         <div><small>Em aberto</small><strong>{formatCents(remaining)}</strong></div>
         <div><small>Próximo vencimento</small><strong>{next ? formatDay(next.due_on) : "—"}</strong></div>
         <div><small>{data.agreement ? "Pagas da compra original" : "Parcelas pagas"}</small><strong>{paid.length} de {data.installment_count}</strong></div>
         {data.agreement && <div><small>Pagas do acordo</small><strong>{agreementPaid.length} de {data.agreement.installment_count}</strong></div>}
       </div>
       <div className="portal-progress" role="progressbar" aria-label="Parcelas pagas" aria-valuenow={paid.length} aria-valuemin={0} aria-valuemax={data.installment_count}><i style={{ width: `${data.installment_count ? paid.length / data.installment_count * 100 : 0}%` }} /></div>
-      {overdue.length > 0 && <p className="form-error" role="alert">{overdue.length} parcela(s) vencida(s). Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês; o valor atualizado aparece em cada parcela.</p>}
+      {overdue.length > 0 && <p className="form-error" role="alert">{overdue.length} parcela(s) vencida(s). Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês; o valor atualizado aparece em cada parcela.</p>}</>}
     </section>
 
-    {justAccepted && <AcceptSuccess entry={entryPending ? { cents: data.entry_cents, pix: data.entry_pix, expiresAt: data.entry_pix_expires_at } : null}
+    {justAccepted && <AcceptSuccess entry={entryPending && !paymentsPaused ? { cents: data.entry_cents, pix: data.entry_pix, expiresAt: data.entry_pix_expires_at } : null}
       firstDue={next ? { dueOn: next.due_on, cents: next.amount_cents } : null} carneHref="#parcelas" poll={false}
       reminders={<><p>Entre no app com seu CPF para receber lembretes antes de cada vencimento.</p><a className="acc-btn" href="/cliente">Abrir o app do cliente</a></>} />}
 
@@ -149,6 +162,9 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       {data.entry_status === "paid"
         ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Paga{data.entry_paid_at ? ` em ${formatDay(data.entry_paid_at.slice(0, 10))}` : ""}.</p>
         : storeRemittancePending ? <p className="status-explainer !m-0">Entrada recebida pela loja. N&atilde;o pague novamente; o repasse &agrave; CredMaisPay est&aacute; pendente.</p>
+        : !canPay ? <p className="status-explainer !m-0">{contract?.status === "pending" ? "Aceite o contrato acima para liberar o pagamento da entrada." : "Aguarde a confirmação do contrato para liberar o pagamento."}</p>
+        : paymentReviewPending ? <p className="status-explainer !m-0">A entrada continua pendente enquanto o comprovante é conferido.</p>
+        : paymentUpdatePending ? <p className="status-explainer !m-0">A entrada continua pendente enquanto atualizamos as cobranças.</p>
         : cardLink ? <><a className="acc-btn is-primary" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p>Informe os dados do cartão somente na página oficial do Asaas.</p></> : data.entry_pix ? <div className="pix-box">
           <label htmlFor="portal-pix">Pix copia e cola</label>
           <textarea id="portal-pix" readOnly value={data.entry_pix} rows={3} />
@@ -168,8 +184,8 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
             <span className={`status-pill ${item.status === "paid" ? "status-approved" : item.status === "cancelled" ? "status-review" : late ? "status-declined" : "status-pending"}`}>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : late ? "Vencida" : "A vencer"}</span>
           </div>
           <p>Vencimento {formatDay(item.due_on)}{payable && dueText(item.due_on, data.today) ? <> · <strong>{dueText(item.due_on, data.today)}</strong></> : null} · {formatCents(item.amount_cents)}{late && item.updated_cents ? <> · <strong>atualizado hoje {formatCents(item.updated_cents)}</strong></> : null}{item.status === "paid" && item.paid_at ? ` · paga em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</p>
-          {payable && pix && !item.has_boleto_charge && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} primary={!boleto && !item.digitable_line} item={`Parcela ${item.number}/${data.installment_count} · ${data.protocol}`} poll={false} />}
-          {payable && (boleto || item.digitable_line
+          {payable && canPay && !paymentsPaused && pix && !item.has_boleto_charge && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} primary={!boleto && !item.digitable_line} item={`Parcela ${item.number}/${data.installment_count} · ${data.protocol}`} poll={false} />}
+          {payable && paymentsPaused ? <p className="status-explainer !m-0">{paymentReviewPending ? "Pagamento pausado durante a conferência do comprovante." : "Pagamento pausado enquanto atualizamos as cobranças."}</p> : payable && canPay && (boleto || item.digitable_line
             ? <PayOptions title={`Parcela ${item.number}/${data.installment_count}`} amount={late && item.updated_cents ? item.updated_cents : item.amount_cents} boleto={boleto} line={item.digitable_line} late={late} />
             : pix && !item.has_boleto_charge ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredMaisPay.</p>)}
         </li>;
@@ -187,8 +203,8 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
           <div className="portal-installment-head"><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}/${data.agreement!.installment_count}`}</strong>
             <span className={`status-pill ${item.status === "paid" ? "status-approved" : item.status === "cancelled" ? "status-review" : late ? "status-declined" : "status-pending"}`}>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : late ? "Vencida" : "A vencer"}</span></div>
           <p>Vencimento {formatDay(item.due_on)}{item.status === "open" && dueText(item.due_on, data.today) ? <> · <strong>{dueText(item.due_on, data.today)}</strong></> : null} · {formatCents(item.amount_cents)}{late && item.updated_cents ? <> · <strong>atualizado hoje {formatCents(item.updated_cents)}</strong></> : null}</p>
-          {item.status === "open" && pix && !boleto && !item.digitable_line && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} agreement primary item={item.is_entry ? `Entrada do acordo · ${data.protocol}` : `Acordo ${item.number} · ${data.protocol}`} poll={false} />}
-          {item.status === "open" && (boleto || item.digitable_line
+          {item.status === "open" && canPay && !paymentsPaused && pix && !boleto && !item.digitable_line && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} agreement primary item={item.is_entry ? `Entrada do acordo · ${data.protocol}` : `Acordo ${item.number} · ${data.protocol}`} poll={false} />}
+          {item.status === "open" && paymentsPaused ? <p className="status-explainer !m-0">{paymentReviewPending ? "Pagamento pausado durante a conferência do comprovante." : "Pagamento pausado enquanto atualizamos as cobranças."}</p> : item.status === "open" && canPay && (boleto || item.digitable_line
             ? <PayOptions title={item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`} amount={late && item.updated_cents ? item.updated_cents : item.amount_cents} boleto={boleto} line={item.digitable_line} late={false} />
             : pix ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredMaisPay.</p>)}
         </li>;

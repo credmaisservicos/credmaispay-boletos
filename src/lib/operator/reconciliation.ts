@@ -2,7 +2,7 @@
 export const RECONCILIATION_KINDS = {
   unknown_charge: { label: "Cobrança desconhecida", help: "Dinheiro entrou, mas nenhuma parcela, entrada, mensalidade, recarga ou quitação usa esta cobrança. Identifique o pagador no extrato do banco." },
   duplicate_payment: { label: "Pago em duplicidade", help: "O item já estava pago quando este pagamento chegou. Devolva ao cliente ou combine o crédito." },
-  payment_problem: { label: "Pagamento não baixado", help: "Valor abaixo do devido ou item cancelado/fechado. Confira e, se for o caso, dê baixa manual." },
+  payment_problem: { label: "Pagamento não baixado", help: "Pode ser um pagamento recebido antes do aceite do contrato, valor abaixo do devido ou item cancelado/fechado. Confira o contrato e o extrato antes de baixar manualmente." },
   payout_event: { label: "Confirmação de antecipação sem par", help: "O banco confirmou uma transferência que não está nas antecipações há mais de 1 h." },
   payout_stuck: { label: "Antecipação parada", help: "Em processamento há mais de 1 h. Confira o extrato e use Reconsultar (o banco não paga duas vezes)." },
 } as const;
@@ -19,6 +19,7 @@ export type ReconciliationRow = {
 const OUTCOME_LABELS: Record<string, string> = {
   unknown_charge: "Cobrança não encontrada",
   already_paid: "Item já estava pago",
+  contract_consent_missing: "Pagamento recebido antes do aceite do contrato",
   installment_cancelled: "Parcela cancelada",
   amount_below_installment: "Valor abaixo da parcela",
   entry_not_pending: "Entrada não estava pendente",

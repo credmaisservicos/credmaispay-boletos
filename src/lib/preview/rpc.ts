@@ -140,6 +140,42 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     })) };
   }
 
+  if (name === "support_center_page") {
+    const term = String(args.p_query ?? "").trim().toLowerCase();
+    const candidates = table("support_tickets").filter(inScope).flatMap(row => {
+      const store = table("stores").find(item => item.id === row.store_id);
+      const parent = table("stores").find(item => item.id === store?.parent_store_id);
+      const application = table("applications").find(item => item.id === row.application_id);
+      if (!scope && ((args.p_store_id && args.p_store_id !== row.store_id) ||
+        (args.p_category && args.p_category !== (row.category ?? "outro")) ||
+        (args.p_owner && args.p_owner !== row.assignee_id) ||
+        (args.p_unassigned && row.assignee_id) || (args.p_priority && args.p_priority !== row.priority))) return [];
+      if (term && ![row.subject, store?.name, store?.city, application?.protocol, row.id, "CH-" + String(row.id).slice(-8)].join(" ").toLowerCase().includes(term)) return [];
+      return [{ ...row, store_name: store?.name, store_city: store?.city, parent_name: parent?.name, protocol: application?.protocol,
+        category: row.category ?? "outro", unread: false, paused: false, paused_until: null,
+      } as Row];
+    });
+    const counts = { responder: 0, aguardando: 0, pausados: 0, encerrados: 0, abertos: 0, todos: candidates.length };
+    for (const row of candidates) {
+      if (row.status === "open") counts.responder++;
+      if (row.status === "answered") counts.aguardando++;
+      if (row.status === "closed") counts.encerrados++;
+      else counts.abertos++;
+    }
+    const visible = candidates.filter(row => args.p_filter === "todos" ||
+      (args.p_filter === "responder" && row.status === "open") ||
+      (args.p_filter === "aguardando" && row.status === "answered") ||
+      (args.p_filter === "encerrados" && row.status === "closed") ||
+      (args.p_filter === "abertos" && row.status !== "closed"));
+    const rank = (row: Row) => !scope && row.status === "open" ? row.priority === "alta" ? 0 : 1 : 2;
+    visible.sort((a, b) => rank(a) - rank(b) || (rank(a) < 2
+      ? String(a.last_message_at).localeCompare(String(b.last_message_at))
+      : String(b.last_message_at).localeCompare(String(a.last_message_at))) || String(b.id).localeCompare(String(a.id)));
+    const size = Number(args.p_page_size) || 20;
+    const offset = (Number(args.p_page || 1) - 1) * size;
+    return { data: { items: visible.slice(offset, offset + size), count: visible.length, counts } };
+  }
+
   if (name === "support_inbox_page" || (name === "customer_request_inbox_page" && !scope)) {
     const support = name === "support_inbox_page";
     const query = String(args.p_query ?? "").trim().toLowerCase();
@@ -816,6 +852,9 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
       const bySource = (source: string) => items.filter((row) => row.source === source);
       return [{ store_count: bySource("store").length, charged_cents: sum(bySource("store").map((row) => Number(row.charged_cents) - Number(row.refunded_cents))),
         store_cost_cents: sum(bySource("store").map((row) => Number(row.provider_cost_cents ?? 0))), operator_count: bySource("operator").length, operator_cost_cents: sum(bySource("operator").map((row) => Number(row.provider_cost_cents ?? 0))) }];
+    }
+    case "get_bureau_consultation_result": {
+      return table("bureau_consultations").find((row) => row.id === args.p_consultation_id)?.results ?? null;
     }
     case "collection_queue_today": {
       return table("sales").filter((sale) => sale.status === "active" && !table("agreements").some((agreement) => agreement.sale_id === sale.id && agreement.status === "active")).flatMap((sale) => {

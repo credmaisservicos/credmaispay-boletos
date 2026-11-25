@@ -6,7 +6,7 @@
 .mn-qr svg { display: block; width: 100%; height: auto; }
 .mn-page .fee-months strong { font-variant-numeric: tabular-nums; }
 /* Bill layout: plan and month strip on the side, the open invoice (or the all-clear check) in the main column. */
-.mn-layout { display: grid; grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.mn-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 12px; align-items: start; }
 .mn-side, .mn-main { display: grid; gap: 12px; min-width: 0; }
 .mn-main > .detail-card { margin: 0; }
 .mn-plan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
@@ -17,7 +17,7 @@
 .mn-clear { flex-direction: row; align-items: center; gap: 18px; }
 .mn-check { flex: none; width: 72px; height: 72px; fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .mn-wait { display: inline-flex; align-items: center; gap: 8px; }
-@media (max-width: 1000px) { .mn-layout { grid-template-columns: minmax(0, 1fr); } .mn-main { order: -1; } }
+@media (max-width: 1000px) { .mn-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .mn-clear { flex-direction: column; align-items: flex-start; } }
 /* Pix: the QR big beside the copy-and-paste code, with one large copy button. */
 .mn-pix { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: start; }

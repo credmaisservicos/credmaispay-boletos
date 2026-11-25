@@ -8,6 +8,7 @@ import { InboxLive } from "@/components/operator/inbox-live";
 import { remindInboxItem, snoozeInboxItem, takeInboxItem, toggleRoutine, wakeInboxItem } from "@/app/actions/inbox";
 import { QUICK_TIMES } from "@/lib/operator/quick-times";
 import { heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
@@ -118,16 +119,6 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     if (targetPage > 1) next.set("pagina", String(targetPage));
     return `/operador/caixa${next.size ? `?${next}` : ""}`;
   };
-  const newestHref = (recent: boolean) => {
-    const next = new URLSearchParams();
-    if (group) next.set("tipo", group);
-    if (search) next.set("q", search);
-    if (recent) next.set("ordem", "recentes");
-    if (storeFilter) next.set("loja", storeFilter);
-    if (atStore) next.set("naloja", "1");
-    if (showSnoozed) next.set("adiados", "1");
-    return `/operador/caixa${next.size ? `?${next}` : ""}`;
-  };
   const withParam = (key: string, value: string) => {
     const next = new URL(href(group), "http://x").searchParams;
     if (value) next.set(key, value); else next.delete(key);
@@ -154,7 +145,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const done = doneToday ?? 0;
   const doneTotal = done + (openTasks ?? 0);
   const doneShare = doneTotal ? Math.round(done / doneTotal * 100) : 0;
-  const jobProblems = heartbeatProblems((beats ?? []) as Heartbeat[], now);
+  const jobProblems = heartbeatProblems((beats ?? []) as Heartbeat[], now, aiReviewConfigured() ? new Set(["analise_ia"]) : undefined);
   const routineCounts: Record<string, number | null> = { fila: (waiting ?? []).length, antecipacoes: (advances ?? []).length + (failedPayouts ?? []).length, conciliacao: ((reconciliation ?? []) as ReconciliationRow[]).length, cobranca: null };
   const routineLeft = ROUTINE.filter((row) => !routineDone.has(row.item)).length;
   const storeOptions = [...new Map(loaded.filter((item) => item.storeId).map((item) => [item.storeId!, storeName.get(item.storeId!) ?? "Loja"])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
@@ -211,19 +202,26 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
       </section>
 
       <section className="ob-card inbox-work" aria-labelledby="inbox-work-title">
-        <div className="ob-head inbox-work-head"><div><h2 id="inbox-work-title">Lista de trabalho</h2><p>{group ? `${GROUPS[group]} · ` : ""}{filtered.length} item(ns) · {newest ? "mais recentes primeiro" : "mais antigos primeiro"}</p></div>
-          <form method="get" className="ob-search inbox-search" role="search">
-            {group && <input type="hidden" name="tipo" value={group} />}
-            {newest && <input type="hidden" name="ordem" value="recentes" />}
-            <Search size={16} aria-hidden="true" /><label htmlFor="inbox-search" className="screen-reader-only">Buscar nos itens carregados</label><input id="inbox-search" type="search" name="q" defaultValue={search} maxLength={160} autoComplete="off" placeholder="Cliente, loja, protocolo ou assunto" />
-          </form>
-          <form method="get" className="inbox-store-filter">
-            {group && <input type="hidden" name="tipo" value={group} />}{search && <input type="hidden" name="q" value={search} />}{newest && <input type="hidden" name="ordem" value="recentes" />}{atStore && <input type="hidden" name="naloja" value="1" />}{showSnoozed && <input type="hidden" name="adiados" value="1" />}
-            <label htmlFor="inbox-store" className="screen-reader-only">Filtrar por loja</label>
+        <div className="ob-head"><div><h2 id="inbox-work-title">Lista de trabalho</h2><p>{group ? GROUPS[group] + " · " : ""}{filtered.length} {filtered.length === 1 ? "item" : "itens"}</p></div></div>
+        <form key={href(group)} action="/operador/caixa" className="ob-list-tools" role="search">
+          {group && <input type="hidden" name="tipo" value={group} />}
+          {atStore && <input type="hidden" name="naloja" value="1" />}
+          {showSnoozed && <input type="hidden" name="adiados" value="1" />}
+          <label className="ob-list-field ob-list-search" htmlFor="inbox-search">Buscar item
+            <input id="inbox-search" type="search" name="q" defaultValue={search} maxLength={160} autoComplete="off" placeholder="Cliente, loja, protocolo ou assunto" />
+          </label>
+          <label className="ob-list-field" htmlFor="inbox-store">Loja
             <select id="inbox-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
-            <button type="submit" className="ob-chip">Filtrar</button>
-          </form>
-          <div className="ob-chips"><Link className={`ob-chip${atStore ? " is-on" : ""}`} href={withParam("naloja", atStore ? "" : "1")}>Cliente na loja {inStore}</Link><Link className={`ob-chip${showSnoozed ? " is-on" : ""}`} href={showSnoozed ? "/operador/caixa" : "/operador/caixa?adiados=1"}>Adiados {snoozed.size}</Link><Link className={`ob-chip${!newest ? " is-on" : ""}`} href={newestHref(false)}>Mais antigos</Link><Link className={`ob-chip${newest ? " is-on" : ""}`} href={newestHref(true)}>Mais recentes</Link>{activeFilters && <Link className="ob-chip" href="/operador/caixa">Limpar filtros</Link>}</div>
+          </label>
+          <label className="ob-list-field" htmlFor="inbox-order">Ordenar por
+            <select id="inbox-order" name="ordem" defaultValue={newest ? "recentes" : ""}><option value="">Mais antigos</option><option value="recentes">Mais recentes</option></select>
+          </label>
+          <button className="ob-btn is-dark" type="submit">Aplicar</button>
+        </form>
+        <div className="ob-chips">
+          <Link className="ob-chip" href={withParam("naloja", atStore ? "" : "1")} aria-current={atStore ? "true" : undefined}>Cliente na loja {inStore}</Link>
+          <Link className="ob-chip" href={withParam("adiados", showSnoozed ? "" : "1")} aria-current={showSnoozed ? "true" : undefined}>Adiados {snoozed.size}</Link>
+          {activeFilters && <Link className="ob-chip" href="/operador/caixa">Limpar filtros</Link>}
         </div>
         <div className="ob-cols">{sections.map((section) => <section key={section.key} className={`ob-col inbox-col is-${section.key}`} aria-labelledby={`inbox-${section.key}`}>
           <header><h3 id={`inbox-${section.key}`}>{section.title}</h3><span>{section.items.length}</span></header>

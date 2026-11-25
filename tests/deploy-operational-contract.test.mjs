@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+
+test("cron defers bearer expansion to the shell inside the app container", () => {
+  const cron = readFileSync(new URL("../deploy/cron.sh", import.meta.url), "utf8");
+  const invocation = cron.match(/docker exec([^\r\n]+)/)?.[1];
+  assert.ok(invocation, "cron invokes docker exec");
+  const [execArgs, request] = invocation.split(" sh -c ", 2);
+  assert.ok(request, "cron runs the request inside the app container");
+  assert.doesNotMatch(execArgs, /\$[A-Z_][A-Z0-9_]*/i, "docker argv contains no expanded host environment value");
+  assert.match(request, /Authorization: Bearer \\\$CRON_SECRET/);
+  assert.ok(cron.indexOf("flock -n 9") < cron.indexOf("call /api/cron/notificacoes"), "cron batches cannot overlap");
+});
+
+test("cron calls have a finite execution limit and record timed-out calls", () => {
+  const cron = readFileSync(new URL("../deploy/cron.sh", import.meta.url), "utf8");
+  assert.match(cron, /timeout(?:\s+--kill-after=[^\s]+)?\s+[0-9]+s\s+docker exec/, "a stuck docker exec must not hold the batch lock forever");
+  assert.match(cron, /124[^\n]*(timeout|limite)|timeout[^\n]*(124|limite)/i, "timeout must be visible in the host cron log");
+});
+
+test("local logs and tooling artifacts are excluded from the Docker build context", () => {
+  const dockerIgnore = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8");
+  assert.match(dockerIgnore, /^debug\.log$/m);
+  for (const path of [".cache", ".deploy", ".superpowers", "graphify-out", "services/vision"]) assert.match(dockerIgnore, new RegExp(`^${path.replaceAll(".", "\\.")}$`, "m"));
+});
+
+test("full QA smoke cannot report success when QA cleanup fails", () => {
+  const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
+  assert.match(script, /cleanup-storage\.mjs[\s\S]*\|\| \{[^}]*rc=1/);
+  assert.match(script, /cleanup\.sql[\s\S]*?else[\s\S]*?rc=1/);
+});
+
+test("QA runner accepts only the dedicated staging app and database projects", () => {
+  const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
+  assert.match(script, /CREDIMAISPAY_TEST_PROJECT/);
+  assert.match(script, /CREDIMAISPAY_TEST_APP/);
+  assert.match(script, /CREDIMAISPAY_TEST_DB/);
+  assert.match(script, /com\.docker\.compose\.project/);
+  assert.match(script, /crediario-boletos-app/);
+  assert.match(script, /crediario_supabase-db-1/);
+  assert.match(script, /crediario_staging_app/);
+  assert.match(script, /crediario_staging/);
+  assert.match(script, /APP_PROJECT_EXPECTED/);
+  assert.match(script, /DB_PROJECT_EXPECTED/);
+});
+
+test("QA runner pins the app's public and internal Supabase targets away from production", () => {
+  const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
+  for (const name of [
+    "CREDIMAISPAY_TEST_SUPABASE_URL",
+    "CREDIMAISPAY_TEST_APP_URL",
+    "CREDIMAISPAY_TEST_STORE_HOST",
+    "CREDIMAISPAY_TEST_ADMIN_HOST",
+    "CREDIMAISPAY_TEST_SUPABASE_INTERNAL_URL",
+    "CREDIMAISPAY_TEST_SUPABASE_REST_INTERNAL_URL",
+    "CREDIMAISPAY_TEST_SUPABASE_AUTH_INTERNAL_URL",
+    "SUPABASE_INTERNAL_URL",
+    "SUPABASE_REST_INTERNAL_URL",
+    "SUPABASE_AUTH_INTERNAL_URL",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "APP_URL",
+  ]) assert.ok(script.includes(name), `missing QA target check for ${name}`);
+  for (const host of ["api.sejacredmais.com", "crediario.sejacredmais.com", "adminboletos.sejacredmais.com"])
+    assert.ok(script.includes(host), `known production host must be rejected: ${host}`);
+  assert.match(script, /qa_exec[\s\S]*STORE_HOST=/);
+  assert.match(script, /qa_exec[\s\S]*ADMIN_HOST=/);
+  assert.match(script, /CREDIMAISPAY_TEST_APP_URL.*https:\/\//);
+});
+
+test("QA runner stages E2E modules in the app container so relative imports resolve", () => {
+  const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
+  assert.match(script, /QA_TEST_DIR=.*crediario-qa-tests/);
+  assert.ok(script.includes('docker cp "$SRC/tests/e2e/." "$APP:$QA_TEST_DIR/"'));
+  assert.ok(script.includes('qa_exec node "$QA_TEST_DIR/$(basename "$f")"'));
+  assert.doesNotMatch(script, /node --input-type=module - < "\$f"/);
+});
+
+test("QA runner removes root-owned staged test files with an explicit container user", () => {
+  const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
+  assert.match(script, /docker exec -u 0 "\$APP" rm -rf "\$QA_TEST_DIR"/);
+});
+
+test("QA runner sends smoke-test stdin through docker exec -i and sets up vision fixtures", () => {
+  const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
+  assert.match(script, /qa_exec_stdin\(\)\s*\{\s*docker exec -i[\s\S]*?"\$APP"/);
+  assert.ok(script.includes('qa_exec_stdin node --input-type=module - < "$SRC/tests/smoke.mjs"'));
+  assert.match(script, /QA_TEST_DIR="\/tmp\/crediario-qa-tests-[^\n]+"\s+QA_FIXTURES="\$QA_TEST_DIR\/fixtures"/);
+  assert.ok(script.includes('docker cp "$SRC/tests/fixtures/vision/." "$APP:$QA_FIXTURES/"'));
+  assert.match(script, /QA_FIXTURES=\$QA_FIXTURES/);
+  assert.match(script, /QA_BASE=http:\/\/127\.0\.0\.1:3000/);
+});
+
+test("QA runner keeps browser E2E suites out of the app container loop", () => {
+  const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
+  assert.ok(script.includes('"$SRC"/tests/e2e/[0-2][0-9]-*.mjs'), "the app-container loop includes suites 00–29");
+  assert.ok(script.includes('"$SRC"/tests/e2e/3[0-3]-*.mjs'), "the app-container loop includes suites 30–33");
+  assert.doesNotMatch(script, /tests\/e2e\/\[0-9\]\[0-9\]-\*\.mjs/, "browser suites 34–39 require a real browser runner");
+});
+
+function workflowStep(source, marker) {
+  const start = source.indexOf(`      - ${marker}`);
+  assert.notEqual(start, -1, `${marker} exists`);
+  const end = source.indexOf("\n      - ", start + 1);
+  return source.slice(start, end === -1 ? source.length : end);
+}
+
+for (const workflow of ["docker", "vision"]) {
+  test(`${workflow} reports GHCR failure after uploading its deployment artifact`, () => {
+    const source = readFileSync(new URL(`../.github/workflows/${workflow}.yml`, import.meta.url), "utf8");
+    const publish = workflowStep(source, "name: Publish registry copy");
+    assert.ok(source.indexOf("uses: actions/upload-artifact@v4") < source.indexOf("name: Publish registry copy"));
+    assert.doesNotMatch(publish, /continue-on-error:\s*true/);
+  });
+
+  test(`${workflow} keeps deployment image artifact retention at one day`, () => {
+    const source = readFileSync(new URL(`../.github/workflows/${workflow}.yml`, import.meta.url), "utf8");
+    const artifact = workflowStep(source, "uses: actions/upload-artifact@v4");
+    assert.match(artifact, /retention-days:\s*1\b/);
+  });
+}
+
+test("Vision keeps the preloaded-image deployment contract", () => {
+  const compose = readFileSync(new URL("../deploy/vision/docker-compose.yml", import.meta.url), "utf8");
+  assert.match(compose, /pull_policy:\s*never/);
+});
+
+test("SQL fixture dependencies stay separate when the runner loads them", () => {
+  const runner = readFileSync(new URL("../scripts/run-sql-tests.sh", import.meta.url), "utf8");
+  assert.ok(runner.includes("tr -d '\\r'"), "the runner strips CRLF carriage returns but keeps line separators between dependencies");
+  assert.doesNotMatch(runner, /tr -d '\\n'/, "deleting newlines concatenates multiple fixture filenames");
+  const directory = new URL("../tests/db/", import.meta.url);
+  const dependenciesFor = name => readFileSync(new URL(name, directory), "utf8").match(/^-- requires: ([^\r\n]+)$/gm)?.map(line => line.slice("-- requires: ".length)) ?? [];
+  for (const name of readdirSync(directory).filter(name => name.endsWith(".sql"))) {
+    for (const dependency of dependenciesFor(name)) assert.ok(existsSync(new URL(dependency, directory)), `${name} references existing fixture ${dependency}`);
+  }
+  assert.deepEqual(dependenciesFor("analysis-queue-paging.sql"), ["store-agenda.sql", "operator-task-queue.sql"]);
+  assert.deepEqual(dependenciesFor("panel-completion.sql"), ["operator-task-queue.sql", "store-agenda.sql", "customer-timeline.sql", "field-goal-results.sql"]);
+});
+
+test("backup retention runs after a complete local snapshot and before fallible offsite transfer", () => {
+  const script = readFileSync(new URL("../deploy/backup.sh", import.meta.url), "utf8");
+  const complete = script.indexOf('"$snapshot/COMPLETE"');
+  const retention = script.indexOf('find "$DIR" -mindepth');
+  const offsite = script.indexOf('rsync -a');
+  assert.ok(complete >= 0 && retention > complete && offsite > retention, "completed local backups must be retained even when rsync fails");
+});
+
+for (const workflow of ["docker", "vision"]) {
+  test(`${workflow} cannot publish registry tags from a manual non-main ref`, () => {
+    const source = readFileSync(new URL(`../.github/workflows/${workflow}.yml`, import.meta.url), "utf8");
+    const publish = workflowStep(source, "name: Publish registry copy");
+    assert.match(publish, /if:\s*github\.ref == 'refs\/heads\/main'/);
+  });
+}

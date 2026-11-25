@@ -44,7 +44,7 @@ export async function runStoreConsultation(formData: FormData) {
   if (error || typeof id !== "string") redirect(`/loja/consultas?erro=${errorCode(error?.message)}`);
   const sent = await submitConsultation(id);
   revalidatePath("/loja/consultas");
-  if (!sent.ok) redirect(`/loja/consultas/${id}?erro=${sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}`);
+  if (!sent.ok) redirect(`/loja/consultas/${id}?erro=${sent.code === "submission_uncertain" ? "incerto" : sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}`);
   redirect(`/loja/consultas/${id}`);
 }
 
@@ -82,7 +82,7 @@ export async function pullOperatorConsultation(formData: FormData) {
   if (error || typeof id !== "string") redirect(`${back}${sep}bureau=${errorCode(error?.message)}#bureau`);
   const sent = await submitConsultation(id);
   revalidatePath(back.split("?")[0]);
-  redirect(`${back}${sep}bureau=${sent.ok ? "ok" : sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}#bureau`);
+  redirect(`${back}${sep}bureau=${sent.ok ? "ok" : sent.code === "submission_uncertain" ? "incerto" : sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}#bureau`);
 }
 
 /** Owner/credit operator consults any CPF or CNPJ from the panel, with the stated purpose (LGPD), paid by CredMaisPay. */
@@ -98,7 +98,7 @@ export async function runOperatorFreeConsultation(formData: FormData) {
   if (error || typeof id !== "string") redirect(`/operador/consultas?erro=${errorCode(error?.message)}`);
   const sent = await submitConsultation(id);
   revalidatePath("/operador/consultas");
-  redirect(`/operador/consultas/${id}${sent.ok ? "" : `?erro=${sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}`}`);
+  redirect(`/operador/consultas/${id}${sent.ok ? "" : `?erro=${sent.code === "submission_uncertain" ? "incerto" : sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}`}`);
 }
 
 const percentToBps = (value: string) => {
@@ -143,4 +143,25 @@ export async function adjustStoreCredit(formData: FormData) {
   if (error) redirect(`/operador/consultas?erro=${error.message?.includes("saldo_insuficiente") ? "ajuste-saldo" : "ajuste"}`);
   revalidatePath("/operador/consultas");
   redirect("/operador/consultas?ajuste=1");
+}
+
+/** Operator admin reconciles an ambiguous bureau submission after checking the provider portal. */
+export async function resolveBureauSubmission(formData: FormData) {
+  const context = await operatorContext("admin");
+  const id = z.uuid().safeParse(field(formData, "consultation_id"));
+  const resolution = field(formData, "resolution");
+  if (!id.success || !["provider_id", "confirmed_not_submitted"].includes(resolution)) redirect("/operador/consultas");
+  const providerId = field(formData, "provider_id");
+  if (resolution === "provider_id" && !/^[A-Za-z0-9_-]{1,120}$/.test(providerId)) redirect(`/operador/consultas/${id.data}?erro=reconciliacao`);
+  const { error } = await context.client.rpc("resolve_bureau_submission_uncertain", {
+    p_id: id.data,
+    p_resolution: resolution,
+    p_provider_id: resolution === "provider_id" ? providerId : null,
+    p_sandbox: formData.get("sandbox") === "on",
+    p_confirm: resolution === "confirmed_not_submitted" && formData.get("confirm_not_submitted") === "on",
+  });
+  if (error) redirect(`/operador/consultas/${id.data}?erro=reconciliacao`);
+  revalidatePath(`/operador/consultas/${id.data}`);
+  revalidatePath("/operador/saude");
+  redirect(`/operador/consultas/${id.data}?reconciliada=1`);
 }

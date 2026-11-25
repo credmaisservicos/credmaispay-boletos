@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 import { getBankConfig, verifyAsaasWebhook, internalChargeId, amountToCents, recoverTransfer, isUnpaidCancellation } from "@/lib/bank/asaas";
-import { getPayment, getPixAutomaticAuthorization, getTransfer } from "@/lib/bank/asaas-api";
+import { asaasRequest, getPayment, getPixAutomaticAuthorization, getTransfer } from "@/lib/bank/asaas-api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readBoundedJson, BodyTooLargeError } from "@/lib/http/bounded-body";
+import { logger } from "@/lib/logger";
 const text = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 200 ? value : null;
 const json = NextResponse.json;
 const UNATTACHED_GRACE_MS = 10 * 60_000;
+function safeFailureCode(error: unknown) {
+  const candidate = error && typeof error === "object" && "code" in error
+    ? (error as { code?: unknown }).code
+    : error instanceof Error ? error.name : null;
+  return typeof candidate === "string" && /^[A-Za-z0-9_.:-]{1,100}$/.test(candidate) ? candidate : "unexpected_error";
+}
 export async function POST(request: Request) {
   const config = getBankConfig(), secret = process.env.ASAAS_WEBHOOK_TOKEN;
   if (!config || !secret) return json({ error: "not_configured" }, { status: 503 });
@@ -26,12 +33,25 @@ export async function POST(request: Request) {
   if (saveError) return json({ error: "persistence_unavailable" }, { status: 503 });
   const { data: logged, error: logError } = await admin.from("asaas_webhook_log").select("*").eq("event_id", eventId).maybeSingle();
   if (logError || !logged) return json({ error: "persistence_unavailable" }, { status: 503 });
-  if (logged.event_type !== type || logged.remote_id !== remoteId) return json({ error: "event_mismatch" }, { status: 409 });
-  if (logged.processed_at) return json({ outcome: "duplicate" });
   async function done(outcome: string) {
     const { error } = await admin!.from("asaas_webhook_log").update({ outcome, processed_at: new Date().toISOString() }).eq("event_id", eventId!);
     return error ? json({ error: "persistence_unavailable" }, { status: 503 }) : json({ outcome });
   }
+  async function anomaly(reason: string, details: Record<string, unknown> = {}, outcome = "event_mismatch_review", markProcessed = false) {
+    const { error } = await admin!.from("asaas_webhook_anomalies").upsert({
+      event_id: eventId, recorded_event_type: logged!.event_type, recorded_remote_id: logged!.remote_id,
+      received_event_type: type, received_remote_id: remoteId, reason, details,
+    }, { onConflict: "event_id,received_event_type,received_remote_id,reason", ignoreDuplicates: true });
+    if (error) return json({ error: "anomaly_persistence_unavailable" }, { status: 503 });
+    console.warn(JSON.stringify({ level: 40, time: Date.now(), msg: "Asaas webhook anomaly", event: type, reason }));
+    return markProcessed ? done(outcome) : json({ outcome });
+  }
+  async function paymentReview(chargeId: string, amountCents: number, reason: string) {
+    const { error } = await admin!.rpc("flag_payment_review", { p_charge_id: chargeId, p_outcome: reason, p_amount_cents: amountCents });
+    return error ? json({ error: "review_unavailable" }, { status: 503 }) : anomaly(reason, { charge_id: chargeId, amount_cents: amountCents }, "operator_review_mismatch", true);
+  }
+  if (logged.event_type !== type || logged.remote_id !== remoteId) return anomaly("event_id_payload_mismatch");
+  if (logged.processed_at) return json({ outcome: "duplicate" });
   try {
     if (type.startsWith("PAYMENT_")) {
       if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED"].includes(type)) return done("observed");
@@ -48,6 +68,10 @@ export async function POST(request: Request) {
       const cardConfirmed = type === "PAYMENT_CONFIRMED" && payment.billingType === "CREDIT_CARD" && payment.status === "CONFIRMED";
       if (type === "PAYMENT_CONFIRMED" && !cardConfirmed) return done("awaiting_available_balance");
       const chargeId = internalChargeId(remoteId, config.environment), gross = amountToCents(payment.value, "reais");
+      const { data: op, error: opError } = type === "PAYMENT_RECEIVED" || cardConfirmed
+        ? await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "charge").eq("external_reference", payment.externalReference).maybeSingle()
+        : { data: null, error: null };
+      if (opError) return json({ error: "operation_unavailable" }, { status: 503 });
       if (type !== "PAYMENT_RECEIVED" && !cardConfirmed) {
         if (type === "PAYMENT_DELETED" && isUnpaidCancellation(payment)) {
           const { error: closeError } = await admin.from("asaas_operations").update({ state: "closed", updated_at: new Date().toISOString() }).eq("environment", config.environment).eq("kind", "charge").eq("remote_id", remoteId).eq("external_reference", payment.externalReference).eq("customer_id", payment.customer);
@@ -56,12 +80,18 @@ export async function POST(request: Request) {
         const { error } = await admin.rpc("flag_payment_review", { p_charge_id: chargeId, p_outcome: `asaas:${type}`, p_amount_cents: gross });
         return error ? json({ error: "review_unavailable" }, { status: 503 }) : done("operator_review");
       }
-      if (payment.status !== "RECEIVED" && !cardConfirmed) return json({ error: "payment_not_received" }, { status: 409 });
-      const { data: op, error: opError } = await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "charge").eq("external_reference", payment.externalReference).maybeSingle();
-      if (opError) return json({ error: "operation_unavailable" }, { status: 503 });
+      if (payment.status !== "RECEIVED" && !cardConfirmed) {
+        if (op) return anomaly("payment_received_status_pending", { charge_id: chargeId, provider_status: payment.status }, "operator_review_status_pending", true);
+        const conciliation = text((payment as unknown as Record<string, unknown>).pixQrCodeId);
+        if (conciliation) {
+          const { data: authorization, error: authorizationError } = await admin.from("pix_automatic_authorizations").select("id").eq("environment", config.environment).eq("conciliation_identifier", conciliation).maybeSingle();
+          if (authorizationError) return json({ error: "authorization_unavailable" }, { status: 503 });
+          if (authorization) return anomaly("payment_received_status_pending", { charge_id: chargeId, provider_status: payment.status }, "operator_review_status_pending", true);
+        }
+      }
       if (op) {
         const base = payment.originalValue == null ? gross : amountToCents(payment.originalValue, "reais");
-        if (payment.customer !== op.customer_id || payment.billingType !== op.billing_type || base !== Number(op.amount_cents) || gross < base || (op.remote_id && op.remote_id !== remoteId)) return json({ error: "payment_mismatch" }, { status: 409 });
+        if (payment.customer !== op.customer_id || payment.billingType !== op.billing_type || base !== Number(op.amount_cents) || gross < base || (op.remote_id && op.remote_id !== remoteId)) return paymentReview(chargeId, gross, "payment_mismatch");
         const { error: adoptError } = await admin.from("asaas_operations").update({ remote_id: remoteId, state: "created", updated_at: new Date().toISOString() }).eq("id", op.id);
         if (adoptError) return json({ error: "operation_unavailable" }, { status: 503 });
         const { error: rememberError } = await admin.rpc("remember_asaas_charge", { p_operation: op.id });
@@ -74,10 +104,12 @@ export async function POST(request: Request) {
           const { error: flagError } = await admin.rpc("flag_unattached_asaas_payment", { p_operation: op.id, p_remote_id: remoteId, p_amount_cents: gross });
           return flagError ? json({ error: "review_unavailable" }, { status: 503 }) : done("operator_review_unattached");
         }
-        const net = amountToCents(payment.netValue, "reais");
-        if (!Number.isSafeInteger(net) || net < 0 || net > gross) return json({ error: "invalid_provider_fee" }, { status: 409 });
-        const { error: receiptError } = await admin.from("asaas_receipts").upsert({ environment: config.environment, payment_id: remoteId, operation_id: op.id, gross_cents: gross, net_cents: net, fee_cents: gross - net, received_at: new Date().toISOString() }, { onConflict: "environment,payment_id", ignoreDuplicates: true });
-        if (receiptError) return json({ error: "receipt_unavailable" }, { status: 503 });
+        if (type === "PAYMENT_RECEIVED") {
+          const net = amountToCents(payment.netValue, "reais");
+          if (!Number.isSafeInteger(net) || net < 0 || net > gross) return paymentReview(chargeId, gross, "invalid_provider_fee");
+          const { error: receiptError } = await admin.from("asaas_receipts").upsert({ environment: config.environment, payment_id: remoteId, operation_id: op.id, gross_cents: gross, net_cents: net, fee_cents: gross - net, received_at: new Date().toISOString() }, { onConflict: "environment,payment_id", ignoreDuplicates: true });
+          if (receiptError) return json({ error: "receipt_unavailable" }, { status: 503 });
+        }
       }
       if (!op) {
         // Not created by the app. The first Pix Automático payment is matched by its QR conciliation identifier
@@ -92,7 +124,7 @@ export async function POST(request: Request) {
           if (entrySale) {
           // The receipt records gross, net and fee even without a local operation (operation_id is nullable since migration 184).
           const entryNet = amountToCents(payment.netValue, "reais");
-          if (!Number.isSafeInteger(entryNet) || entryNet < 0 || entryNet > gross) return json({ error: "invalid_provider_fee" }, { status: 409 });
+          if (!Number.isSafeInteger(entryNet) || entryNet < 0 || entryNet > gross) return paymentReview(chargeId, gross, "invalid_provider_fee");
           const { error: entryReceiptError } = await admin.from("asaas_receipts").upsert({ environment: config.environment, payment_id: remoteId, operation_id: null, gross_cents: gross, net_cents: entryNet, fee_cents: gross - entryNet, received_at: new Date().toISOString() }, { onConflict: "environment,payment_id", ignoreDuplicates: true });
           if (entryReceiptError) return json({ error: "receipt_unavailable" }, { status: 503 });
           }
@@ -101,7 +133,7 @@ export async function POST(request: Request) {
       const paidDay = payment.paymentDate ?? payment.clientPaymentDate ?? (cardConfirmed ? payment.confirmedDate : undefined);
       if (!paidDay || !/^\d{4}-\d{2}-\d{2}$/.test(paidDay)) return json({ error: "payment_date_unavailable" }, { status: 503 });
       const paidAt = new Date(`${paidDay}T12:00:00-03:00`);
-      if (!Number.isFinite(paidAt.getTime()) || paidAt.toISOString().slice(0, 10) !== paidDay) return json({ error: "invalid_payment_date" }, { status: 409 });
+      if (!Number.isFinite(paidAt.getTime()) || paidAt.toISOString().slice(0, 10) !== paidDay) return paymentReview(chargeId, gross, "invalid_payment_date");
       const { data: outcome, error } = await admin.rpc("record_provider_payment", { p_provider: "asaas", p_event_id: eventId, p_charge_id: chargeId,
         p_amount_cents: gross, p_paid_at: paidAt.toISOString() });
       if (error) return json({ error: "settlement_unavailable" }, { status: 503 });
@@ -117,7 +149,46 @@ export async function POST(request: Request) {
       const authorization = await getPixAutomaticAuthorization(config, remoteId);
       const { data: known, error: knownError } = await admin.from("pix_automatic_authorizations").select("id").eq("environment", config.environment).eq("remote_id", remoteId).maybeSingle();
       if (knownError) return json({ error: "authorization_unavailable" }, { status: 503 });
-      if (!known) return done("untracked_authorization");
+      if (!known) {
+        const webhookAuthorization = body.authorization && typeof body.authorization === "object" && !Array.isArray(body.authorization)
+          ? body.authorization as Record<string, unknown> : null;
+        const apiContractId = typeof authorization.contractId === "string" && authorization.contractId.length <= 100 ? authorization.contractId : null;
+        const webhookContractId = typeof webhookAuthorization?.contractId === "string" && webhookAuthorization.contractId.length <= 100 ? webhookAuthorization.contractId : null;
+        const contractId = apiContractId ?? webhookContractId;
+        if (!contractId) return done("untracked_authorization");
+        const { data: operation, error: operationError } = await admin.from("asaas_operations").select("id, creator, state, target_reference, remote_id, created_at")
+          .eq("environment", config.environment).eq("kind", "authorization").eq("external_reference", contractId).maybeSingle();
+        if (operationError) return json({ error: "authorization_unavailable" }, { status: 503 });
+        if (!operation || !/^pix-auto-entry:[0-9a-f-]{36}$/i.test(String(operation.target_reference))) return done("untracked_authorization");
+        if (operation.remote_id && operation.remote_id !== remoteId) {
+          return anomaly("pix_automatic_authorization_unmatched", { operation_id: operation.id, authorization_status: authorization.status }, "operator_review_authorization", true);
+        }
+        let operationState = operation.state;
+        if (operationState === "creating") {
+          const ageMs = Date.now() - Date.parse(String(operation.created_at));
+          if (!Number.isFinite(ageMs) || ageMs < UNATTACHED_GRACE_MS) return json({ error: "authorization_attachment_pending" }, { status: 503 });
+          const { data: recovered, error: recoveryError } = await admin.from("asaas_operations").update({ state: "uncertain", remote_id: remoteId, updated_at: new Date().toISOString() })
+            .eq("id", operation.id).eq("creator", operation.creator).eq("state", "creating").select("id").maybeSingle();
+          if (recoveryError || !recovered) return json({ error: "authorization_attachment_pending" }, { status: 503 });
+          operationState = "uncertain";
+        }
+        if (operationState !== "uncertain") return done("untracked_authorization");
+        if (authorization.status === "CREATED") {
+          try {
+            await asaasRequest(config, `/pix/automatic/authorizations/${encodeURIComponent(remoteId)}`, "DELETE");
+            if ((await getPixAutomaticAuthorization(config, remoteId)).status !== "CANCELLED") return json({ error: "authorization_cancellation_pending" }, { status: 503 });
+          } catch { return json({ error: "authorization_cancellation_pending" }, { status: 503 }); }
+        } else if (!["CANCELLED", "REFUSED", "EXPIRED"].includes(authorization.status)) {
+          const { data: saved, error: saveError } = await admin.from("asaas_operations").update({ remote_id: remoteId, updated_at: new Date().toISOString() })
+            .eq("id", operation.id).eq("creator", operation.creator).eq("state", "uncertain").select("id").maybeSingle();
+          if (saveError || !saved) return json({ error: "authorization_unavailable" }, { status: 503 });
+          return anomaly("pix_automatic_authorization_unmatched", { operation_id: operation.id, authorization_status: authorization.status }, "operator_review_authorization", true);
+        }
+        const { data: closed, error: closeError } = await admin.from("asaas_operations").update({ state: "rejected", remote_id: null, updated_at: new Date().toISOString() })
+          .eq("id", operation.id).eq("creator", operation.creator).eq("state", "uncertain").select("id").maybeSingle();
+        if (closeError || !closed) return json({ error: "authorization_unavailable" }, { status: 503 });
+        return done("authorization_reconciled_cancelled");
+      }
       const status = ({ ACTIVE: "active", REFUSED: "refused", CANCELLED: "cancelled", EXPIRED: "expired" } as Record<string, string>)[authorization.status] ?? "created";
       const { error: statusError } = await admin.from("pix_automatic_authorizations").update({ status, cancellation_reason: authorization.cancellationReason ?? null, updated_at: new Date().toISOString() }).eq("id", known.id);
       return statusError ? json({ error: "authorization_save_failed" }, { status: 503 }) : done(`authorization_${status}`);
@@ -132,10 +203,10 @@ export async function POST(request: Request) {
       console.warn(JSON.stringify({ level: 40, time: Date.now(), msg: "Asaas transfer without operation", transferStatus: transfer.status }));
       return done("untracked_transfer");
     }
-    if (amountToCents(transfer.value, "reais") !== Number(op.amount_cents)) return json({ error: "transfer_mismatch" }, { status: 409 });
+    if (amountToCents(transfer.value, "reais") !== Number(op.amount_cents)) return anomaly("transfer_amount_mismatch", { operation_id: op.id }, "transfer_mismatch_review", true);
     if (transfer.transferFee != null) {
       const fee = amountToCents(transfer.transferFee, "reais");
-      if (!Number.isSafeInteger(fee) || fee < 0) return json({ error: "invalid_transfer_fee" }, { status: 409 });
+      if (!Number.isSafeInteger(fee) || fee < 0) return anomaly("invalid_transfer_fee", { operation_id: op.id }, "transfer_mismatch_review", true);
       const { error: feeError } = await admin.from("asaas_operations").update({ result: { ...op.result, transferFeeCents: fee, remoteStatus: transfer.status } }).eq("id", op.id);
       if (feeError) return json({ error: "transfer_fee_save_failed" }, { status: 503 });
     }
@@ -144,5 +215,8 @@ export async function POST(request: Request) {
     if (bindError) return json({ error: "transfer_attachment_pending" }, { status: 503 });
     const { data: outcome, error: recordError } = await admin.rpc("record_payout_event", { p_provider: "asaas", p_event_id: eventId, p_transfer_id: transferId, p_success: transfer.status === "DONE", p_error_code: transfer.status === "DONE" ? null : `asaas_${String(transfer.status).toLowerCase()}` });
     return recordError ? json({ error: "transfer_record_failed" }, { status: 503 }) : done(String(outcome));
-  } catch { return json({ error: "provider_confirmation_unavailable" }, { status: 503 }); }
+  } catch (caught) {
+    logger.error({ eventType: /^[A-Z_]{1,80}$/.test(type) ? type : "unknown", code: safeFailureCode(caught) }, "Asaas webhook processing failed; provider will retry");
+    return json({ error: "provider_confirmation_unavailable" }, { status: 503 });
+  }
 }

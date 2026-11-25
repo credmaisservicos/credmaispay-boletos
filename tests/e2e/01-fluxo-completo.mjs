@@ -1,5 +1,6 @@
 // Full regression in production with QA data only (stores loja-teste-qa-*, users qa-*@example.com).
 import { randomUUID, randomBytes } from "node:crypto";
+import { manualWriteoff } from "./_manual-writeoff.mjs";
 import { formatCpf, freshCpf, maskCpf } from "./_ids.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
@@ -122,11 +123,20 @@ try {
   group("Boletos, baixa e repasse");
   check("analista não registra boleto", !(await rpc(AN, "register_installment_boleto", { p_installment_id: inst[0].id, p_boleto_url: "https://example.com/qa.pdf", p_digitable_line: null })).ok);
   check("loja não registra boleto", !(await rpc(S, "register_installment_boleto", { p_installment_id: inst[0].id, p_boleto_url: "https://example.com/qa.pdf", p_digitable_line: null })).ok);
-  for (const item of inst) await rpc(FI, "register_installment_boleto", { p_installment_id: item.id, p_boleto_url: `https://example.com/qa-${item.installment_number}.pdf`, p_digitable_line: "00190000090000000000000000000000000000000000000" });
+  // Keep installment 1 without a manually registered boleto so the cash write-off is a valid path.
+  for (const item of inst.slice(1)) await rpc(FI, "register_installment_boleto", { p_installment_id: item.id, p_boleto_url: `https://example.com/qa-${item.installment_number}.pdf`, p_digitable_line: "00190000090000000000000000000000000000000000000" });
   const jobs = (await service("GET", `/rest/v1/notification_jobs?installment_id=in.(${inst.map((x) => x.id).join(",")})&select=id,status`)).data ?? [];
-  check("financeiro registra boletos e lembretes são agendados", jobs.length >= 3, `${jobs.length} lembrete(s)`);
-  check("loja não dá baixa", !(await rpc(S, "mark_installment_paid", { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA" })).ok);
-  const paid = await rpc(FI, "mark_installment_paid", { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
+  check("financeiro registra boletos e lembretes são agendados", jobs.length >= 2, `${jobs.length} lembrete(s)`);
+  const deniedWriteoff = await service("POST", "/rest/v1/rpc/reserve_manual_payment_writeoff", {
+    p_kind: "installment", p_id: inst[0].id, p_paid_on: day(0), p_received_cents: null,
+  });
+  const deniedClaim = deniedWriteoff.data?.reservation_id;
+  const storeWriteoff = deniedClaim ? await rpc(S, "mark_installment_paid", {
+    p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null, p_reservation_id: deniedClaim,
+  }) : deniedWriteoff;
+  if (deniedClaim) await service("POST", "/rest/v1/rpc/release_sale_payment_creation", { p_reservation_id: deniedClaim });
+  check("loja não dá baixa (permissão verificada)", !storeWriteoff.ok && storeWriteoff.data?.code === "42501", JSON.stringify(storeWriteoff.data).slice(0, 160));
+  const paid = await manualWriteoff(service, rpc, FI, "installment", inst[0].id, { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
   check("financeiro dá baixa", paid.ok, JSON.stringify(paid.data).slice(0, 160));
   const payouts = (await get(SA, `store_payouts?sale_id=eq.${saleId}&select=amount_cents,status`)).data ?? [];
   check("repasse gerado e visível para a loja", payouts.length === 1 && payouts[0].amount_cents > 0);
@@ -234,6 +244,8 @@ try {
   check("loja não entra no painel do operador", !crossPanel.text.includes("Fila de análise</h1>"));
 
   group("Cancelamento e segurança");
+  const cancellationReservation = await rpc(FI, "reserve_sale_cancellation", { p_sale_id: saleId, p_request_id: null });
+  check("financeiro reserva o cancelamento", cancellationReservation.ok, JSON.stringify(cancellationReservation.data).slice(0, 120));
   const cancel = await rpc(FI, "cancel_sale", { p_sale_id: saleId, p_reason: "Teste QA de cancelamento" });
   check("financeiro cancela a venda", cancel.ok, JSON.stringify(cancel.data).slice(0, 120));
   const afterCancel = (await service("GET", `/rest/v1/installments?sale_id=eq.${saleId}&select=status&order=installment_number`)).data.map((x) => x.status);

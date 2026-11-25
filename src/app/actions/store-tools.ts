@@ -12,10 +12,12 @@ import type { Preapproval } from "@/components/store/preapproval-badge";
 import { performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
 import { storeCan } from "@/lib/store/permissions";
 import { storeFormValues, type StoreFormState } from "@/lib/store/form-state";
-import { sealDocument } from "@/lib/security/document-ref.mjs";
+import { sealDocument, sealQuery } from "@/lib/security/document-ref.mjs";
 import { bureauHistoryHref, readBureauHistoryFilters } from "@/lib/bureau/store-filters";
-import { contractPdfResponse, discardContractPdf } from "@/lib/contracts/pdf";
+import { contractPdfResponse, reconcileContractPdfAcceptance } from "@/lib/contracts/pdf";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { cancelSaleCharges, releaseSaleCancellation } from "@/lib/bank/sale-cancellation";
+import { issueEntryCharge } from "@/lib/bank/entry-charge";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const cents = parseMoneyCents;
@@ -88,12 +90,17 @@ export async function setPreApplicationStatus(formData: FormData) {
   const context = await storeContext();
   const id = z.uuid().safeParse(field(formData, "id"));
   const status = field(formData, "status");
-  if (!id.success || !["opened", "converted", "discarded"].includes(status)) redirect("/loja/fichas?erro=1");
+  const { fichasListHref, fichasListQuery, fichasReturnParam } = await import("@/lib/store/application-list-return");
+  const filters = fichasListQuery(formData.get("voltarFichas"), sealQuery);
+  if (!id.success || !["opened", "converted", "discarded"].includes(status)) redirect(fichasListHref(filters, "erro"));
   const { error } = await context.client.rpc("set_pre_application_status", { p_id: id.data, p_status: status });
-  if (error) redirect("/loja/fichas?erro=1");
+  if (error) redirect(fichasListHref(filters, "erro"));
   revalidatePath("/loja/fichas");
-  if (status === "opened") redirect(`/loja/solicitacoes/nova?ficha=${id.data}`);
-  redirect("/loja/fichas");
+  if (status === "opened") {
+    const returnParam = fichasReturnParam(filters);
+    redirect(`/loja/solicitacoes/nova?ficha=${id.data}${returnParam ? `&${returnParam}` : ""}`);
+  }
+  redirect(fichasListHref(filters));
 }
 
 // ---- 11. Cancellation / return request --------------------------------------------------------
@@ -119,7 +126,22 @@ export async function decideSaleCancellation(formData: FormData) {
   if (!operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/operador/cancelamentos?erro=permissao");
   const id = z.uuid().safeParse(field(formData, "id"));
   if (!id.success) redirect("/operador/cancelamentos?erro=1");
-  const { error } = await context.client.rpc("decide_sale_cancellation", { p_id: id.data, p_approve: field(formData, "approve") === "true", p_note: field(formData, "note").slice(0, 500) });
+  const approve = field(formData, "approve") === "true";
+  if (approve) {
+    const { data: request, error: requestError } = await context.client.from("sale_cancellation_requests").select("sale_id,status").eq("id", id.data).maybeSingle();
+    if (requestError || request?.status !== "pending" || !request.sale_id) redirect("/operador/cancelamentos?erro=1");
+    const { data: blocker, error: blockerError } = await context.client.rpc("sale_cancel_blocker", { p_sale_id: request.sale_id });
+    if (blockerError || blocker) redirect("/operador/cancelamentos?erro=nao-cancelavel");
+    try { await cancelSaleCharges(request.sale_id, id.data); }
+    catch { redirect("/operador/cancelamentos?erro=cobranca"); }
+  }
+  let error: { code: string; message: string } | null = null;
+  try { ({ error } = await context.client.rpc("decide_sale_cancellation", { p_id: id.data, p_approve: approve, p_note: field(formData, "note").slice(0, 500) })); }
+  catch { error = { code: "request_failed", message: "" }; }
+  if (error && approve) {
+    const { data: request } = await context.client.from("sale_cancellation_requests").select("sale_id").eq("id", id.data).maybeSingle();
+    if (request?.sale_id) try { await releaseSaleCancellation(request.sale_id); } catch { /* reservation expires automatically */ }
+  }
   if (error) redirect(`/operador/cancelamentos?erro=${error.code === "42501" ? "permissao" : error.code === "22023" && error.message.includes("sale_not_cancellable") ? "nao-cancelavel" : "1"}`);
   revalidatePath("/operador/cancelamentos");
   redirect("/operador/cancelamentos?decidido=1");
@@ -158,7 +180,10 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
   const { data: contract, error: contractError } = await context.client.from("sale_contracts")
     .select("body, body_sha256, template_version, status").eq("sale_id", saleId.data).maybeSingle();
   if (contractError || !contract) return { message: "Não foi possível localizar o contrato desta venda." };
-  if (contract.status === "accepted") return { message: COUNTER_ERRORS.already_accepted };
+  if (contract.status === "accepted") {
+    await issueEntryCharge(context.client, saleId.data).catch(() => undefined);
+    return { message: COUNTER_ERRORS.already_accepted };
+  }
   if (contract.status !== "pending" || field(formData, "sha256") !== contract.body_sha256) return { message: COUNTER_ERRORS.text_changed };
   const acceptedAt = new Date().toISOString();
   const acceptedName = field(formData, "full_name").slice(0, 180);
@@ -177,21 +202,26 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
     p_sale_id: saleId.data, p_full_name: acceptedName, p_sha256: contract.body_sha256, p_accepted: true,
     p_accepted_at: acceptedAt, p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (requestHeaders.get("user-agent") ?? "").slice(0, 400),
   });
+  const reconcile = () => reconcileContractPdfAcceptance(admin, saleId.data, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]));
+  const issueEntry = () => issueEntryCharge(context.client, saleId.data).catch(() => undefined);
   let result: Awaited<ReturnType<typeof accept>>;
   try { result = await accept(); }
   catch {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
+    const committed = await reconcile();
+    if (committed) { await issueEntry(); revalidatePath("/loja/solicitacoes/[id]", "page"); return { ok: true }; }
     return { message: "Não foi possível registrar o aceite agora." };
   }
   const { data, error } = result;
   if (error) {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
+    const committed = await reconcile();
+    if (committed) { await issueEntry(); revalidatePath("/loja/solicitacoes/[id]", "page"); return { ok: true }; }
     return { message: "Não foi possível registrar o aceite agora." };
   }
   if (data !== "accepted") {
-    await discardContractPdf(() => admin.storage.from("sale-contracts").remove([pdfPath]));
+    if (await reconcile()) { await issueEntry(); revalidatePath("/loja/solicitacoes/[id]", "page"); return { ok: true }; }
     return { message: COUNTER_ERRORS[String(data)] ?? "Não foi possível registrar o aceite." };
   }
+  await issueEntry();
   revalidatePath("/loja/solicitacoes/[id]", "page");
   return { ok: true };
 }

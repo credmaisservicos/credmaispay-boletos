@@ -19,6 +19,6 @@ ENV PYTHONPATH=/deps PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREAD
     VISION_MODELS_DIR=/app/models PORT=8080
 USER vision
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=3)" || exit 1
+HEALTHCHECK --interval=30s --timeout=15s --start-period=60s --retries=3 \
+  CMD python -c "import os,urllib.request;r=urllib.request.Request('http://127.0.0.1:8080/readyz',headers={'Authorization':'Bearer '+os.environ['VISION_TOKEN']});urllib.request.urlopen(r,timeout=12)" || exit 1
 CMD ["python", "app.py"]

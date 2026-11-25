@@ -1,8 +1,4 @@
 /* Contatos inválidos: attention list. Summary and causes on top, one card per customer below. */
-.ci-top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr); align-items: stretch; }
-.ci-top > * { min-width: 0; }
-.ci-top .ob-big { margin-top: auto; }
-.ci-alert.is-open { border-top-color: var(--bad); }
 .ci-cards { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
 .ci-card { gap: 10px; }
 .ci-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -19,5 +15,4 @@
 .ci-empty strong { color: var(--ink); font-size: 16px; }
 .ci-empty span { max-width: 460px; }
 @media (max-width: 1200px) { .ci-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1000px) { .ci-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .ci-cards { grid-template-columns: minmax(0, 1fr); } }

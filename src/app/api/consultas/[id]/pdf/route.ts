@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const audit = context.client.rpc.bind(context.client) as unknown as (name: string, args: Record<string, unknown>) => PromiseLike<{ error: { code: string } | null }>;
   let auditError: { code: string } | null;
   try {
-    ({ error: auditError } = await audit("audit_bureau_consultation_access", { p_consultation_id: id }));
+    ({ error: auditError } = await audit("audit_bureau_consultation_access_v2", { p_consultation_id: id, p_access_type: "pdf_download" }));
   } catch {
     return new Response("Não foi possível registrar o acesso à consulta.", { status: 503 });
   }

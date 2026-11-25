@@ -450,11 +450,11 @@ const stockMovements: Row[] = [
   delta, reason, note, sale_id: null, created_by: PREVIEW_USER_ID, created_at: at(days as number),
 }));
 
-const ticket = (index: number, values: Row, messages: [boolean, number, string][]) => ({ ticket: <Row>{ id: uid(30, index), store_id: STORE_ID, application_id: null, opened_by_operator: false, created_by: PREVIEW_USER_ID, closed_at: null, ...values }, messages });
+const ticket = (index: number, values: Row, messages: [boolean, number, string][]) => ({ ticket: <Row>{ id: uid(30, index), store_id: STORE_ID, application_id: null, opened_by_operator: false, created_by: PREVIEW_USER_ID, closed_at: null, assignee_id: null, priority: "normal", category: "outro", requested_reply_at: null, ...values }, messages });
 const ticketSeed = [
   ticket(1, { application_id: applications[2].id, subject: "Dúvida sobre o extrato pedido", status: "answered", created_at: at(-1, -4), last_message_at: at(-1, -3) },
     [[false, 0, "A cliente só tem o extrato do app do banco. Serve o PDF exportado?"], [true, 50, "Serve, sim. O PDF do app do banco vale, desde que mostre nome, período e saldo."]]),
-  ticket(2, { subject: "Repasse da primeira parcela em revisão", status: "open", created_at: at(-2, -2), last_message_at: at(-2, -2) },
+  ticket(2, { subject: "Repasse da primeira parcela em revisão", status: "open", category: "repasse", priority: "alta", created_at: at(-2, -2), last_message_at: at(-2, -2) },
     [[false, 0, "O repasse da parcela 1 da venda da Patrícia aparece em revisão. Precisa de algo da loja?"]]),
   ticket(3, { subject: "Confirme a chave Pix de repasse", status: "answered", opened_by_operator: true, created_by: PREVIEW_OPERATOR_ID, created_at: at(-4), last_message_at: at(-4) },
     [[true, 0, "Atualizamos o cadastro de repasse. Confira se a chave @lojaexemplo está correta no perfil da loja."]]),
@@ -487,7 +487,17 @@ export const PREVIEW_TABLES: Record<string, Row[]> = {
     id: SUSPENDED_STORE_ID, name: "Móveis Bairro Sul", legal_name: null, cnpj: null, phone: null, email: null, postal_code: null,
     address_line: null, address_number: null, address_complement: null, neighborhood: null, city: "Santo André", state: "SP", logo_path: null, active: false,
     slug: "moveis-bairro-sul", created_at: at(-200), payout_method: null, payout_destination: null, payout_pix_key_type: null,
-  }],
+  }, ...[
+    ["matriz", "Rua Exemplo", "10"],
+    ["centro", "Rua das Acácias", "24"],
+    ["norte", "Avenida do Horizonte", "680"],
+    ["shopping", "Avenida das Palmeiras", "35"],
+  ].map(([site, address_line, address_number], index) => ({
+    id: uid(71, index + 1), name: "Ótica Modelo", slug: `otica-modelo-${site}`, segment: "otica",
+    active: true, created_at: at(-15), city: "São Paulo", state: "SP", address_line, address_number,
+    parent_store_id: index === 0 ? null : uid(71, 1),
+    payout_method: "pix", payout_destination: "repasse@example.invalid", payout_pix_key_type: "EMAIL",
+  }))],
   user_memberships: [
     { user_id: PREVIEW_USER_ID, store_id: STORE_ID, role: "store_admin", active: true, created_at: at(-119) },
     { user_id: STAFF_ID, store_id: STORE_ID, role: "store_staff", active: true, created_at: at(-90), staff_profile: "vendedor" },

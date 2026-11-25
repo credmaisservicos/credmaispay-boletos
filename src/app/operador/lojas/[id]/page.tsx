@@ -2,7 +2,7 @@ import { saveOnboarding } from "@/app/actions/wave3";
 import { grantBranchAccess, revokeBranchAccess } from "@/app/actions/wave6";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MessageCircle, Phone, UserPlus } from "lucide-react";
+import { ArrowLeft, MessageCircle, Phone, UserPlus } from "lucide-react";
 import { inviteStoreMember, setStoreActive, setStoreMemberActive } from "@/app/actions/applications";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { setStorePayoutDestination } from "@/app/actions/payments";
@@ -11,6 +11,8 @@ import { percentText } from "@/lib/billing/late-charges";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
 import { requireOperator } from "@/lib/operator/context";
+import { canInviteStoreBranch, operatorStoreHref, operatorStoreRegistrationHref, storeDirectoryHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
+import { selectAllPages } from "@/lib/queries/batch";
 import { AUDIT_EVENT_LABELS, FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant } from "@/lib/ui/labels";
 import { addDays } from "@/lib/ui/dates";
 import { saveStoreNotes, setStoreUnblock } from "@/app/actions/improvements";
@@ -19,7 +21,6 @@ import { formatCpf } from "@/lib/ui/labels";
 import { ErrorNote } from "@/components/ui";
 import { LineChart, RingChart, SegmentBar } from "@/components/charts";
 import { MonthBars } from "@/components/month-bars";
-import { CountUp } from "@/components/operator/count-up";
 import { phoneDigits, storeAlerts, storeHealthLevel } from "@/lib/store/health";
 import { StoreCustomers } from "./store-customers";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
@@ -27,9 +28,11 @@ import "./ficha.css";
 import { operatorCan } from "@/lib/operator/permissions";
 import { todayInBrazil } from "@/lib/ui/labels";
 
+type BranchRow = { id: string; name: string; active: boolean; slug: string; address_line: string | null; address_number: string | null; city: string | null; state: string | null };
+
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string }>;
+  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -38,7 +41,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
   const today = todayInBrazil();
   const [{ data: store }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }, { data: openFee, error: openFeeError }] = await Promise.all([
-    client.from("stores").select("id, name, slug, active, created_at, payout_method, payout_destination, payout_pix_key_type, commission_rate_bps, monthly_fee_cents, monthly_fee_since").eq("id", id).maybeSingle(),
+    client.from("stores").select("id, name, slug, active, created_at, segment, payout_method, payout_destination, payout_pix_key_type, commission_rate_bps, monthly_fee_cents, monthly_fee_since, setup_fee_cents, parent_store_id").eq("id", id).maybeSingle(),
     client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(60),
     searchParams,
@@ -49,7 +52,12 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).eq("status", "open").order("due_on", { ascending: true }).limit(1).maybeSingle(),
   ]);
   if (!store) notFound();
-  const { data: registrationRow } = await client.from("stores").select(STORE_REGISTRATION_COLUMNS).eq("id", id).maybeSingle();
+  const [{ data: parentStore }, { data: registrationRow }, { data: branches, error: branchesError }] = await Promise.all([
+    store.parent_store_id ? client.from("stores").select("id, name").eq("id", store.parent_store_id).maybeSingle() : { data: null },
+    client.from("stores").select(STORE_REGISTRATION_COLUMNS).eq("id", id).maybeSingle(),
+    store.parent_store_id ? { data: [], error: null } : selectAllPages<BranchRow>((from, to) =>
+      client.from("stores").select("id, name, active, slug, address_line, address_number, city, state").eq("parent_store_id", id).order("name").order("id").range(from, to)),
+  ]);
   const registration = registrationRow as unknown as StoreRegistrationRow | null;
   const missing = registration ? registrationMissing(registration) : [];
   const fmtPhone = (value: string | null) => !value ? "—" : value.replace(/\D/g, "").replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
@@ -65,7 +73,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const branchLinks = (branchRows ?? []) as { user_id: string; email: string; role: string; current_store: string | null }[];
   const BRANCH_MESSAGES: Record<string, string> = { ok: "Acesso de filial liberado.", removida: "Acesso removido.", ativa: "Não dá para remover: é a loja que a pessoa está usando agora.", email: "Informe um e-mail válido.", user_not_found: "Nenhum usuário com este e-mail.", not_store_user: "Este e-mail não é de um usuário de loja.", erro: "Só o administrador pode liberar filiais." };
   // Totals are summed in the database: the API caps lists at 1000 rows, which made big stores look smaller.
-  const [{ data: controls }, { data: money }, { data: blockHistory }, { data: monthly }] = await Promise.all([
+  const [{ data: controls }, { data: money, error: moneyError }, { data: blockHistory }, { data: monthly }] = await Promise.all([
     client.from("store_controls").select("unblocked_until, unblock_reason, internal_notes, updated_at").eq("store_id", id).maybeSingle(),
     client.rpc("store_money_summary", { p_store_id: id }).maybeSingle<{ sale_count: number; sold_cents: number; open_count: number; open_cents: number; overdue_cents: number; paid_out_cents: number; to_pay_cents: number }>(),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).in("event_type", ["store.unblocked", "store.unblock_ended", "store.status_changed", "fee.paid", "fee.paid_manual"]).order("created_at", { ascending: false }).limit(20),
@@ -97,12 +105,18 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     "motivo-status": "Informe o motivo da suspensão (5 a 300 caracteres).",
     repasse: "Confira a conta de recebimento: informe o WalletId de uma conta Asaas vinculada, ou a chave Pix e o tipo da chave.",
   };
-  const errorMessage = query.erro ? messages[query.erro] : undefined;
+  const errorMessage = query.erro && Object.hasOwn(messages, query.erro) ? messages[query.erro] : undefined;
   // Settings actions come back with a result flag: open the settings tab so the result is next to the form.
   const settingsResult = ["convite", "criada", "usuario", "repasse", "desbloqueio", "notas", "cadastro", "credenciamento", "filial", "condicoes", "sessoes", "loja", "erro"].some((key) => query[key as keyof typeof query]);
   const tab = query.aba === "clientes" || query.aba === "historico" || query.aba === "config" ? query.aba : settingsResult ? "config" : "visao";
   const customerPage = Math.max(1, Math.min(Number(query.pagina) || 1, 100000));
-  const tabHref = (name: string) => `/operador/lojas/${store.id}${name === "visao" ? "" : `?aba=${name}`}`;
+  const voltar = storeDirectoryQuery(query.voltar);
+  const tabHref = (name: string) => operatorStoreHref(store.id, { aba: name === "visao" ? undefined : name, voltar });
+  const editHref = operatorStoreRegistrationHref(store.id, voltar);
+  const inviteParams = new URLSearchParams({ ver: "links", matriz: id });
+  if (voltar !== undefined) inviteParams.set("voltar", voltar);
+  const inviteHref = canAdmin && canInviteStoreBranch(store) ? `/operador/lojas/cadastros?${inviteParams}#novo-link` : undefined;
+  const parentHref = parentStore ? operatorStoreHref(parentStore.id, { voltar }, "#rede") : undefined;
 
   const initials = store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase();
   const contactPhone = phoneDigits(registration?.responsible_phone ?? registration?.whatsapp ?? registration?.phone);
@@ -113,14 +127,15 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const fix: Record<string, [string, string] | null> = {
     inactive: canAdmin ? [`${tabHref("config")}#status`, "Reativar"] : null,
     blocked: [`${tabHref("config")}#mensalidade`, "Ver mensalidade"],
-    no_payout: [`${tabHref("config")}#conta`, "Cadastrar conta"],
-    incomplete: canAdmin ? [`/operador/lojas/${store.id}/cadastro`, "Completar cadastro"] : null,
+    no_payout: [`${tabHref("config")}#conta`, canAdmin ? "Configurar recebimento" : "Ver conta de recebimento"],
+    incomplete: canAdmin ? [editHref, "Completar cadastro"] : null,
     overdue: [`/operador/cobrancas?loja=${store.id}`, "Ver cobranças"],
     overdue_high: [`/operador/cobrancas?loja=${store.id}`, "Ver cobranças"],
     no_sales: [`/operador/suporte?loja=${store.id}#novo`, "Falar com a loja"],
   };
   const statusLabel = !store.active ? "Suspensa" : blocked === true ? "Bloqueada: adesão em atraso" : "Ativa";
-  const recentEvents = (activity ?? []).slice(0, 6);
+  const overdueFee = openFee && openFee.due_on < today && !(blocked === true && openFee.kind === "setup");
+  const storeLocation = [registration?.segment ? (registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment) : null, registration?.city ? [registration.city, registration.state].filter(Boolean).join("/") : null].filter(Boolean).join(" · ");
   const feeCard = (
       <section className={`ob-card${openFee ? " fc-fee-open" : ""}`} id="mensalidade">
         <h2>Taxa de adesão e mensalidade</h2>
@@ -140,27 +155,30 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   );
 
   return <div className="page-content ob-page fc-page">
+      <Link className="ob-btn fc-back" href={storeDirectoryHref(voltar, store.id)}><ArrowLeft size={15} aria-hidden="true" /> Voltar às lojas</Link>
       <header className="ob-card ob-dark fc-head om-rise">
         <span className="fc-avatar" aria-hidden="true">{initials}</span>
         <div className="fc-id">
-          <p className="ob-label"><Link href="/operador/lojas">Lojas</Link> · {store.slug}</p>
           <h1>{store.name}</h1>
-          <p className="ob-label">{[registration?.segment ? (registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment) : null, registration?.city ? `${registration.city}/${registration.state ?? ""}` : null, `cadastrada em ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(store.created_at))}`].filter(Boolean).join(" · ")}</p>
-          <div className="ob-chips"><span className={`ob-chip ${level === "critical" ? "fc-chip-bad" : "is-on"}`}>{statusLabel}</span>{alerts.length > 0 && store.active && <span className="ob-chip">{alerts.length} alerta(s)</span>}<span className="ob-chip">{(memberships ?? []).filter((row) => row.active).length} usuário(s) ativo(s)</span></div>
+          <div className="fc-meta">
+            <span className={`status-pill ${!store.active || blocked === true ? "status-declined" : "status-approved"}`}>{statusLabel}</span>
+            {storeLocation && <p className="ob-label">{storeLocation}</p>}
+          </div>
+          {parentStore && parentHref && <p className="ob-label">Filial de <Link className="table-link" href={parentHref}>{parentStore.name}</Link></p>}
         </div>
-        <div className="fc-contact">
-          <span className="ob-label">{registration?.responsible_name ? `Responsável: ${registration.responsible_name}` : "Responsável não informado"}</span>
-          {contactPhone ? <div className="ob-acts"><a className="ob-btn" href={`tel:+${contactPhone}`}><Phone size={14} aria-hidden="true" />Ligar</a><a className="ob-btn" href={`https://wa.me/${contactPhone}`} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" />WhatsApp</a></div> : <p className="ob-quiet">Sem celular cadastrado.{canAdmin && <> <Link href={`/operador/lojas/${store.id}/cadastro`}>Completar cadastro</Link></>}</p>}
-        </div>
+        <details className="fc-contact">
+          <summary className="ob-btn">Contato</summary>
+          <div className="fc-contact-body">
+            <p className="ob-label">{registration?.responsible_name ?? "Responsável não informado"}</p>
+            {contactPhone ? <div className="ob-acts"><a className="ob-btn" href={`tel:+${contactPhone}`}><Phone size={14} aria-hidden="true" />Ligar</a><a className="ob-btn" href={`https://wa.me/${contactPhone}`} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" />WhatsApp</a></div> : <p className="ob-quiet">Sem celular cadastrado.{canAdmin && <> <Link href={editHref}>Completar cadastro</Link></>}</p>}
+            <Link className="ob-btn" href={`/operador/suporte?loja=${store.id}#novo`}>Abrir chamado</Link>
+          </div>
+        </details>
       </header>
       <div className="fc-bar">
         <nav className="ob-chips" aria-label="Seções da loja">
           {([["visao", "Visão geral"], ["clientes", "Clientes"], ["historico", "Histórico"], ["config", "Configurações"]] as const).map(([name, label]) => <Link key={name} className="ob-chip" href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
         </nav>
-        <div className="ob-acts">
-          <Link className="ob-btn is-dark" href={`/operador/suporte?loja=${store.id}#novo`}>Abrir chamado</Link>
-          <Link className="ob-btn" href={`/operador/mensalidades?loja=${store.id}&filtro=todas`}>Mensalidades</Link>
-        </div>
       </div>
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
       {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e criada. O responsável recebeu o convite por e-mail para criar a senha. {query.pix === "1" ? "A chave Pix informada no cadastro já é a conta de recebimento das antecipações." : <>Falta 1 passo: cadastre a <a className="underline" href={`${tabHref("config")}#conta`}>conta de recebimento das antecipações</a>.</>}</div>}
@@ -174,54 +192,65 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.desbloqueio && <div className="info-banner" role="status">{query.desbloqueio === "fim" ? "Desbloqueio temporário encerrado." : "Loja desbloqueada temporariamente. Ela volta a operar até a data informada."}</div>}
       {query.notas && <div className="info-banner" role="status">Notas internas salvas.</div>}
       {query.erro === "desbloqueio" && <div className="form-error" role="alert">Informe uma data entre hoje e 30 dias e o motivo do desbloqueio.</div>}
-      {tab === "visao" && <div className="fc-grid">
-        <div className="fc-col">
+      {tab === "visao" && <div className="fc-overview">
           <section className={`ob-card fc-health is-${level}`} aria-labelledby="fc-health-title">
-            <div className="ob-head"><div><h2 id="fc-health-title">Saúde da loja</h2><p>O que precisa de uma ação agora. São avisos para a equipe, sem bloqueio automático.</p></div></div>
-            {alerts.length === 0 ? <p className="ob-quiet">Sem alertas: cadastro completo, conta de recebimento cadastrada e carteira em dia.</p> : <ul className="fc-alerts om-stagger">{alerts.map((alert) => <li key={alert.key} className={`is-${alert.tone}`}><span><b>{alert.label}</b>{alert.key === "incomplete" && missing.length > 0 && <small>Falta: {missing.join(", ")}.</small>}{alert.key === "no_payout" && <small>As antecipações desta loja vão falhar até a conta ser cadastrada.</small>}</span>{fix[alert.key] && <Link className="ob-chip" href={fix[alert.key]![0]}>{fix[alert.key]![1]}</Link>}</li>)}</ul>}
-            {(() => {
-              const health = openCents ? Math.max(0, 1 - overdueCents / openCents) : 1;
-              return <RingChart title="Carteira em dia" caption="Parte da carteira sem atraso" share={health} center={`${Math.round(health * 100)}%`} centerLabel="em dia" rows={[
-                { label: "Carteira em aberto", display: formatCents(openCents), tone: "solid" },
-                { label: "Vencido", display: formatCents(overdueCents), tone: overdueCents ? "bad" : "hollow" },
-                { label: "Vendas ativas", display: String(Number(money?.sale_count ?? 0)), tone: "hollow" },
-              ]} />;
-            })()}
+            <h2 id="fc-health-title">Pendências da loja</h2>
+            {!alerts.length && !overdueFee && !openFeeError && !moneyError && <p className="ob-quiet">Nenhuma pendência registrada.</p>}
+            {(alerts.length > 0 || overdueFee) && <ul className="fc-alerts">
+              {alerts.map((alert) => <li key={alert.key} className={`is-${alert.tone}`}><span><b>{alert.label}</b>{alert.key === "incomplete" && missing.length > 0 && <small>Falta: {missing.join(", ")}.</small>}{alert.key === "no_payout" && <small>As antecipações aguardam uma conta de recebimento.</small>}</span>{fix[alert.key] && <Link className="ob-chip" href={fix[alert.key]![0]}>{fix[alert.key]![1]}</Link>}</li>)}
+              {overdueFee && <li className="is-bad"><span><b>{openFee.kind === "setup" ? "Taxa de adesão em atraso" : "Mensalidade em atraso"}</b><small>{formatCents(Number(openFee.amount_cents))} · Venceu em {formatDay(openFee.due_on)}</small></span><Link className="ob-chip" href={`${tabHref("config")}#mensalidade`}>Ver fatura</Link></li>}
+            </ul>}
+            {openFeeError && <ErrorNote retry>Não foi possível consultar a mensalidade em aberto.</ErrorNote>}
+            {moneyError && <ErrorNote retry>Não foi possível consultar os dados da carteira.</ErrorNote>}
           </section>
-          <section className="ob-card">
-            <div className="ob-head"><div><h2>Vendas da loja</h2><p>Total vendido desde o cadastro</p></div><strong className="ob-big"><CountUp value={soldCents} format="brl" /></strong></div>
-            <LineChart title="Vendido por mês" caption={`${formatCents(soldCents)} no total`} legend="Vendido" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} />
-          </section>
-          <section className="ob-card">
-            <SegmentBar title="Dinheiro da loja" caption="Antecipações da CredMaisPay" parts={[
-              { label: "Já antecipado", value: paidOut, display: formatCents(paidOut), color: "var(--chart-2)" },
-              { label: "A enviar", value: toPay, display: formatCents(toPay), color: "var(--chart-3)" },
-            ]} />
-            <MonthBars title="Vencido por mês" caption="Parcelas em aberto, pelo mês em que venceram" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.overdue, display: formatCents(row.overdue) }))} />
-          </section>
-        </div>
-        <div className="fc-col">
-          {feeCard}
+          {(branchesError || Boolean(branches?.length)) && <section id="rede" className="ob-card" aria-labelledby="fc-branches-title">
+            <div className="ob-head"><h2 id="fc-branches-title">Filiais {branches?.length ? `(${branches.length})` : ""}</h2>
+              {inviteHref && <Link className="ob-btn" href={inviteHref}>Convidar filial</Link>}
+            </div>
+            {branchesError ? <ErrorNote retry>Não foi possível consultar as filiais.</ErrorNote> : <ul className="ob-list">
+              {(branches ?? []).map(branch => {
+                const address = [branch.address_line, branch.address_number].filter(Boolean).join(", ") || branch.slug;
+                const place = [branch.city, branch.state].filter(Boolean).join("/");
+                return <li key={branch.id}><Link href={operatorStoreHref(branch.id, { voltar })}>
+                  <span className="ob-txt"><strong>{branch.name}</strong><small>{[address, place].filter(Boolean).join(" · ")}</small></span>
+                  <span className={`status-pill ${branch.active ? "status-approved" : "status-declined"}`}>{branch.active ? "Ativa" : "Suspensa"}</span>
+                </Link></li>;
+              })}
+            </ul>}
+          </section>}
+          <details className="ob-card fc-more">
+            <summary>Indicadores e gráficos</summary>
+            <div className="fc-more-content">
+              {!moneyError && (() => {
+                const health = openCents ? Math.max(0, 1 - overdueCents / openCents) : 1;
+                return <RingChart title="Carteira em dia" caption="Parte da carteira sem atraso" share={health} center={`${Math.round(health * 100)}%`} centerLabel="em dia" rows={[
+                  { label: "Carteira em aberto", display: formatCents(openCents), tone: "solid" },
+                  { label: "Vencido", display: formatCents(overdueCents), tone: overdueCents ? "bad" : "hollow" },
+                  { label: "Vendas ativas", display: String(Number(money?.sale_count ?? 0)), tone: "hollow" },
+                ]} />;
+              })()}
+              <LineChart title="Vendido por mês" caption={moneyError ? "Vendas da loja" : `${formatCents(soldCents)} no total`} legend="Vendido" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} />
+              {!moneyError && <SegmentBar title="Antecipações da loja" parts={[
+                { label: "Já antecipado", value: paidOut, display: formatCents(paidOut), color: "var(--chart-2)" },
+                { label: "A enviar", value: toPay, display: formatCents(toPay), color: "var(--chart-3)" },
+              ]} />}
+              <MonthBars title="Vencido por mês" caption="Parcelas em aberto, pelo mês em que venceram" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.overdue, display: formatCents(row.overdue) }))} />
+            </div>
+          </details>
           {/* Internal notes carry agreements and alerts: shown to whoever opens the store; edited in Configurações. */}
           {controls?.internal_notes?.trim() && <section className="ob-card" aria-labelledby="fc-notes-title">
             <div className="ob-head"><div><h2 id="fc-notes-title">Notas internas</h2><p>Visíveis só para a CredMaisPay.{controls.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p></div><Link className="ob-chip" href={`${tabHref("config")}#notas`}>Editar</Link></div>
             <p className="whitespace-pre-line break-words">{controls.internal_notes}</p>
           </section>}
-          <section className="ob-card" aria-labelledby="store-shortcuts-heading">
-            <h2 id="store-shortcuts-heading">Ver só desta loja</h2>
-            <nav aria-label="Atalhos desta loja"><ul className="ob-list">
-              {([[`/operador/solicitacoes?loja=${store.id}`, "Fichas", "Todas as solicitações"], [`/operador/fila?loja=${store.id}`, "Fila de análise", "Fichas abertas agora"], [`/operador/cobrancas?loja=${store.id}`, "Cobranças", "Parcelas e boletos"], [`/operador/repasses?loja=${store.id}`, "Antecipações", "Enviadas e a aprovar"], [`/operador/suporte?loja=${store.id}#novo`, "Abrir chamado", "Falar com a loja"]] as const).map(([href, title, hint]) => <li key={href}><Link href={href}><span className="ob-txt"><strong>{title}</strong><small>{hint}</small></span></Link></li>)}
-            </ul></nav>
-            <p className="ob-quiet">{new Set((terms ?? []).map((row) => row.user_id)).size} pessoa(s) aceitaram o termo{(nps ?? []).length ? ` · satisfação recente (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}` : ""}.</p>
-          </section>
-          <section className="ob-card" aria-labelledby="fc-recent-title">
-            <div className="ob-head"><h2 id="fc-recent-title">Atividade recente</h2><Link className="ob-chip" href={tabHref("historico")}>Ver tudo</Link></div>
-            {recentEvents.length === 0 ? <p className="ob-quiet">Nada registrado ainda. Solicitações, vendas, acessos e alterações desta loja aparecem aqui.</p>
-              : <ol className="fc-timeline">{recentEvents.map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}</ol>}
-          </section>
-        </div>
+          <details className="ob-card fc-more">
+            <summary>Atalhos desta loja</summary>
+            <nav className="ob-chips" aria-label="Atalhos desta loja">
+              {inviteHref && !branches?.length && !branchesError && <Link className="ob-chip" href={inviteHref}>Convidar filial</Link>}
+              {([[`/operador/solicitacoes?loja=${store.id}`, "Solicitações"], [`/operador/fila?loja=${store.id}`, "Fila de análise"], [`/operador/cobrancas?loja=${store.id}`, "Cobranças"], [`/operador/repasses?loja=${store.id}`, "Antecipações"], [`/operador/mensalidades?loja=${store.id}&filtro=todas`, "Mensalidades"]] as const).map(([href, title]) => <Link key={href} className="ob-chip" href={href}>{title}</Link>)}
+            </nav>
+          </details>
       </div>}
-      {tab === "clientes" && <section className="ob-card"><StoreCustomers client={client} storeId={store.id} search={searchTerm(query, "q", 80)} page={customerPage} /></section>}
+      {tab === "clientes" && <section className="ob-card"><StoreCustomers client={client} storeId={store.id} search={searchTerm(query, "q", 80)} page={customerPage} voltar={voltar} /></section>}
       {tab === "historico" && <div className="fc-grid is-even">
         <section className="ob-card"><div className="ob-head"><div><h2>Atividade da loja</h2><p>Solicitações, vendas, acessos e alterações nesta loja, do mais recente ao mais antigo.</p></div></div>
           {(!activity || activity.length === 0) ? <p className="ob-quiet">Nenhum evento registrado.</p>
@@ -232,19 +261,18 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             : <ol className="fc-timeline">{(blockHistory ?? []).map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small>{typeof event.details?.reason === "string" && <span>{event.details.reason}</span>}</li>)}</ol>}
         </section>
       </div>}
-      {query.repasse && <div className="info-banner">Conta de recebimento salva. Antecipações pendentes desta loja seguem no próximo envio.</div>}
-      {errorMessage && <div className="form-error mb-4">{errorMessage}</div>}
+      {errorMessage && query.erro !== "repasse" && <div className="form-error mb-4" role="alert">{errorMessage}</div>}
       {query.condicoes && <div className="info-banner" role="status">Condições da loja salvas. A comissão vale para as próximas vendas; a mensalidade, a partir de hoje.</div>}
       {query.erro === "condicoes" && <div className="form-error mb-4" role="alert">Confira a comissão (0% a 100%, até duas casas) e a mensalidade em reais. Deixe vazio para usar o padrão.</div>}
       {query.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora (o acesso já aberto vale até expirar).</div>}
       {query.erro === "sessoes" && <div className="form-error mb-4" role="alert">Não foi possível encerrar as sessões.</div>}
 
       {tab === "config" && <>
-      <nav className="ob-chips fc-jump" aria-label="Ir para a seção">{([["conta", "Conta de recebimento"], ["condicoes", "Condições"], ["mensalidade", "Mensalidade"], ["usuarios", "Usuários"], ["cadastro", "Dados cadastrais"], ["credenciamento", "Credenciamento"], ["filiais", "Filiais"], ["notas", "Notas"], ["status", "Status"]] as const).map(([anchor, label]) => <a key={anchor} className="ob-chip" href={`#${anchor}`}>{label}</a>)}</nav>
+      <nav className="ob-chips fc-jump" aria-label="Ir para a seção">{([["conta", "Conta de recebimento"], ["condicoes", "Condições"], ["mensalidade", "Mensalidade"], ["usuarios", "Usuários"], ["cadastro", "Dados cadastrais"], ["credenciamento", "Credenciamento"], ["filiais", "Acessos externos"], ["notas", "Notas"], ["status", "Status"]] as const).map(([anchor, label]) => <a key={anchor} className="ob-chip" href={`#${anchor}`}>{label}</a>)}</nav>
       <div className="detail-main store-detail-layout fc-config">
         <div className="grid gap-3">
           <section className="detail-card">
-            <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar usuário</h2><p>Uma conta só pode pertencer a uma loja.</p></div></div>
+            <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar usuário</h2><p>Para alguém que já acessa outra loja, use “Acesso de usuários de outras lojas”.</p></div></div>
             {!canAdmin ? <p className="status-explainer">Só administradores convidam usuários.</p> : !store.active ? <p className="decision-reason">Ative esta loja antes de convidar usuários.</p> : <form action={inviteStoreMember} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="member-email">E-mail da pessoa</label><input id="member-email" name="email" type="email" required placeholder="pessoa@sualoja.com.br" /></div>
@@ -269,7 +297,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             </div>)}</div>
           </section>
           {registration && <section className="detail-card" id="cadastro">
-            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Dados cadastrais</h2><p className="mt-1 text-[11px] text-muted">{registration.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}{registration.segment ? ` · ${registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment}` : ""}</p></div>{canAdmin && <Link className="button-secondary" href={`/operador/lojas/${store.id}/cadastro`}>Editar cadastro</Link>}</div>
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Dados cadastrais</h2><p className="mt-1 text-[11px] text-muted">{registration.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}{registration.segment ? ` · ${registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment}` : ""}</p></div>{canAdmin && <Link className="button-secondary" href={editHref}>Editar cadastro</Link>}</div>
             <div className="detail-data-grid mt-3">
               <Data label={registration.person_type === "pf" ? "CPF do titular" : "CNPJ"} value={registration.person_type === "pf" ? (registration.owner_cpf ? formatCpf(registration.owner_cpf) : "—") : (registration.cnpj ? fmtCnpj(registration.cnpj) : "—")} />
               <Data label={registration.person_type === "pf" ? "Titular" : "Razão social"} value={registration.legal_name ?? "—"} />
@@ -300,11 +328,11 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <p className="status-explainer">Equipe: {new Set((terms ?? []).map((row) => row.user_id)).size} aceitaram o termo · {new Set((training ?? []).map((row) => row.user_id)).size} fizeram treinamento ({(training ?? []).length} módulo(s)).{(nps ?? []).length ? ` Satisfação (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}.` : ""}</p>
           </section>
           <section className="detail-card" id="filiais">
-            <h2>Filiais e acessos de outras lojas</h2><p>Dono ou gerente de mais de uma loja: libere esta loja para o usuário dele. Ele troca de loja em “Minha conta”.</p>
+            <h2>Acesso de usuários de outras lojas</h2><p>Dono ou gerente de mais de uma loja: libere esta loja para o usuário dele. Ele troca de loja em “Minha conta”.</p>
             {query.filial && <p className={query.filial === "ok" || query.filial === "removida" ? "info-banner" : "form-error"} role="status">{BRANCH_MESSAGES[query.filial] ?? "Não foi possível salvar."}</p>}
             <ul className="action-list">{branchLinks.map((link) => <li key={link.user_id} className="action-item"><div className="min-w-0"><strong>{link.email}</strong><small>{link.role === "store_admin" ? "Responsável" : "Funcionário"} · usando agora: {link.current_store ?? "—"}</small></div>
               {canAdmin && <ConfirmAction action={revokeBranchAccess} hidden={{ store_id: id, user_id: link.user_id }} label="Remover" warning="O usuário perde o acesso a esta loja." confirmLabel="Confirmo a remoção do acesso" />}</li>)}</ul>
-            {!canAdmin ? <p className="status-explainer">Só administradores liberam ou removem filiais.</p> : <form action={grantBranchAccess} className="target-form mt-2"><input type="hidden" name="store_id" value={id} />
+            {!canAdmin ? <p className="status-explainer">Só administradores liberam ou removem acessos.</p> : <form action={grantBranchAccess} className="target-form mt-2"><input type="hidden" name="store_id" value={id} />
               <input name="email" type="email" required placeholder="E-mail do usuário de outra loja" aria-label="E-mail" />
               <select name="role" defaultValue="store_admin" aria-label="Papel nesta loja"><option value="store_admin">Responsável</option><option value="store_staff">Funcionário</option></select>
               <button className="button-secondary" type="submit">Liberar acesso</button></form>}
@@ -322,19 +350,23 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           {feeCard}
           <section className="detail-card" id="condicoes">
             <h2>Condições desta loja</h2>
-            <p>Em uso: comissão de {percentText(store.commission_rate_bps ?? billing?.commission_rate_bps ?? 0)} e mensalidade de {(store.monthly_fee_cents ?? billing?.monthly_fee_cents) === 0 ? "R$ 0,00 (isenta)" : formatCents(Number(store.monthly_fee_cents ?? billing?.monthly_fee_cents ?? 0))}{store.monthly_fee_since ? ` (desde ${formatDay(store.monthly_fee_since)})` : ""}. Padrão da plataforma: {percentText(billing?.commission_rate_bps ?? 0)} e {formatCents(Number(billing?.monthly_fee_cents ?? 0))}.</p>
+            <p>Em uso: comissão {percentText(store.commission_rate_bps ?? billing?.commission_rate_bps ?? 0)}, mensalidade {(store.monthly_fee_cents ?? billing?.monthly_fee_cents) === 0 ? "R$ 0,00 (isenta)" : formatCents(Number(store.monthly_fee_cents ?? billing?.monthly_fee_cents ?? 0))} e setup {(store.setup_fee_cents ?? billing?.setup_fee_cents) === 0 ? "R$ 0,00 (isento)" : formatCents(Number(store.setup_fee_cents ?? billing?.setup_fee_cents ?? 0))}{store.monthly_fee_since ? ` (mensalidade desde ${formatDay(store.monthly_fee_since)})` : ""}. Padrão da plataforma: {percentText(billing?.commission_rate_bps ?? 0)}, {formatCents(Number(billing?.monthly_fee_cents ?? 0))} por mês e {formatCents(Number(billing?.setup_fee_cents ?? 0))} de setup.</p>
             {canAdmin ? <form action={saveStoreFees} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="store-commission">Comissão (%)</label><div className="percent-input"><input id="store-commission" name="commission_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={store.commission_rate_bps == null ? "" : (store.commission_rate_bps / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.commission_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><span>%</span></div><small className="form-microcopy">Vazio = padrão da plataforma. Vale para as próximas vendas.</small></div>
               <div className="form-field"><label htmlFor="store-monthly-fee">Mensalidade (R$)</label><input id="store-monthly-fee" name="monthly_fee" inputMode="decimal" defaultValue={store.monthly_fee_cents == null ? "" : (Number(store.monthly_fee_cents) / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.monthly_fee_cents ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><small className="form-microcopy">Vazio = padrão; 0 = isenta. Vale a partir de hoje.</small></div>
+              <div className="form-field"><label htmlFor="store-setup-fee">Taxa de setup (R$)</label><input id="store-setup-fee" name="setup_fee" inputMode="decimal" defaultValue={store.setup_fee_cents == null ? "" : (Number(store.setup_fee_cents) / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.setup_fee_cents ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><small className="form-microcopy">Vazio = padrão da plataforma; 0 = isenta.</small></div>
               <button className="button-primary" type="submit">Salvar condições</button>
             </form> : <p className="status-explainer">Só administradores mudam as condições da loja.</p>}
           </section>
           <section className="detail-card" id="conta">
             <h2>Conta de recebimento das antecipações</h2>
+            {query.repasse && <div className="info-banner" role="status">Conta de recebimento salva.</div>}
+            {query.erro === "repasse" && <ErrorNote>{messages.repasse}</ErrorNote>}
             <p>A CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, em até 24 h após o aceite do contrato e a entrada paga.</p>
-            {!canFinance ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. Só o financeiro ou um administrador altera.</p> : <form action={setStorePayoutDestination} className="decision-form">
+            {store.parent_store_id ? <p className="status-explainer">Esta filial recebe pela chave Pix da matriz. {parentStore && <Link className="table-link" href={operatorStoreHref(parentStore.id, { aba: "config", voltar }, "#conta")}>Ver conta de recebimento de {parentStore.name}</Link>}</p> : !canAdmin ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. A alteração é feita pelo administrador.</p> : <form action={setStorePayoutDestination} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
+              {voltar !== undefined && <input type="hidden" name="voltar" value={voltar} />}
               <div className="form-field"><label htmlFor="payout-method">Forma de envio da antecipação</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Conta Asaas vinculada (WalletId)</option><option value="pix">Pix para a chave da loja</option></select></div>
               <div className="form-field"><label htmlFor="payout-destination">WalletId Asaas ou chave Pix</label><input id="payout-destination" name="payout_destination" defaultValue={store.payout_destination ?? ""} required minLength={2} maxLength={140} autoComplete="off" /></div>
               <div className="form-field"><label htmlFor="payout-key-type">Tipo da chave Pix</label><select id="payout-key-type" name="payout_pix_key_type" defaultValue={store.payout_pix_key_type ?? ""}><option value="">Não se aplica (transferência)</option><option value="CNPJ">CNPJ</option><option value="CPF">CPF</option><option value="EMAIL">E-mail</option><option value="PHONE">Telefone</option><option value="RANDOM">Chave aleatória</option></select><small className="form-microcopy">Obrigatório só para Pix.</small></div>

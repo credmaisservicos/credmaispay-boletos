@@ -1,58 +1,53 @@
-/* Catalog gallery: photo, price and the installment plan on each card. White cards, black detail only. */
 .pk-page { gap: 14px; }
-.pk-page .ob-big.pk-warn { color: var(--bad); }
-.pk-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pk-filters .ob-search { flex: 1 1 280px; }
-.pk-select { display: grid; gap: 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
-html:root .page-content .pk-select select { min-height: 44px; min-width: 150px; border-radius: 999px; background: var(--surface); }
+.pk-page .pk-filters { display: flex; flex-flow: row wrap; align-items: end; gap: 12px; }
+.pk-filters .form-field { flex: 1 1 145px; min-width: 0; }
+.pk-filters .pk-search { flex: 2 1 240px; }
+.pk-page .ob-chips .ob-chip { min-height: 44px; }
 .pk-page .ob-chip b { font-variant-numeric: tabular-nums; }
-.pk-frame { overflow: hidden; border-radius: 14px; }
-.pk-frame .pk-photo { transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
-.pk-card:hover .pk-frame .pk-photo { transform: scale(1.04); }
-/* Stock meter: full at three times the minimum; red edge when at or below the minimum. */
-.pk-meter { display: block; height: 4px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
-.pk-meter i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
-.pk-meter.is-low i { background: var(--bad); }
-@media (prefers-reduced-motion: reduce) { .pk-frame .pk-photo, .pk-card:hover .pk-frame .pk-photo { transition: none; transform: none; } }
-.pk-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.pk-card { gap: 10px; padding: 12px; }
-.pk-card.is-muted .pk-frame { filter: grayscale(1); }
+
+.pk-grid { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pk-page .pk-card {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) minmax(0, 240px);
+  align-items: start;
+  gap: 10px 14px;
+  padding: 14px;
+}
 .pk-card.is-muted { background: var(--surface-soft); }
-.pk-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--surface-soft); }
+.pk-frame { grid-row: span 2; }
+.pk-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
 .pk-photo-empty { display: grid; place-items: center; color: var(--muted); }
-.pk-body { display: grid; align-content: start; gap: 4px; padding: 0 6px; }
+.pk-body, .pk-values { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.pk-body h2 { font-size: 16px; }
+.pk-body h2 a { display: inline-flex; min-height: 44px; align-items: center; }
 .pk-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.pk-body h2 { font-size: 15px; overflow-wrap: anywhere; }
-.pk-body h2 a { color: inherit; text-decoration: none; }
-.pk-meta, .pk-plan { margin: 0; color: var(--muted); font-size: 12px; }
-.pk-price { font-size: 26px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.pk-price-edit summary { min-height: 44px; }
-.pk-price-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 8px; }
-.pk-price-form label { display: grid; gap: 4px; flex: 1 1 140px; color: var(--muted); font-size: 12px; }
-.pk-price-form input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
-.pk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding: 0 6px 4px; }
-.pk-actions .ob-btn.is-dark { flex: 1 1 100%; justify-content: center; }
-.pk-actions .icon-action { min-width: 44px; min-height: 44px; }
-.pk-stepper { display: inline-flex; align-items: center; margin-left: auto; border: 1px solid var(--line); border-radius: 999px; }
-.pk-stepper button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.pk-tags :is(.status-pill, .tag-pill) { white-space: normal; }
+.pk-meta, .pk-plan { margin: 0; color: var(--muted); font-size: 13px; }
+.pk-meta:empty { display: none; }
+.pk-price { color: var(--ink); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pk-price-form { display: grid; justify-items: start; gap: 8px; }
+.pk-price-form label { display: grid; width: 100%; gap: 4px; color: var(--muted); font-size: 13px; }
+.pk-price-form input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--ink); font-size: 14px; }
+.pk-actions { display: flex; grid-column: 2 / -1; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Quick stock edit: require the direction button and use the number field only for quantity. */
+.pk-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; }
+.pk-stepper button:not([hidden]) { display: grid; place-items: center; width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer; }
 .pk-stepper button:disabled { color: var(--muted); cursor: not-allowed; }
 .pk-stepper button:hover:not(:disabled) { background: var(--surface-soft); }
-.pk-stepper span { min-width: 28px; text-align: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-@media (max-width: 760px) {
-  .pk-grid { grid-template-columns: minmax(0, 1fr); }
-  .pk-filters .pk-select { flex: 1 1 140px; }
+.pk-stepper .pk-qty { width: 52px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; text-align: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pk-page :is(.pk-qty, .pk-stepper button, .pk-body a):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+@media (max-width: 720px) {
+  .pk-page .pk-card { grid-template-columns: 56px minmax(0, 1fr); }
+  .pk-frame { grid-row: auto; }
+  .pk-values, .pk-actions { grid-column: 1 / -1; }
 }
-/* Photo first: real photos get depth; without one, an ink icon on soft grey. Low stock badge sits on the photo. */
-.pk-frame { position: relative; }
-.pk-frame.has-photo { box-shadow: 0 10px 24px rgb(0 0 0 / 10%); }
-.pk-photo.pk-photo-empty { align-content: center; gap: 6px; }
-.pk-photo-icon { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--surface); color: var(--ink); }
-.pk-photo-empty small { color: var(--muted); font-size: 11px; font-weight: 600; }
-.pk-low { position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 5px 10px; border-radius: 999px; background: var(--surface); color: var(--bad); font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / 12%); }
-.pk-low i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: pk-pulse 1.6s ease-in-out infinite; }
-@keyframes pk-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
-@media (prefers-reduced-motion: reduce) { .pk-low i { animation: none; } }
-/* Quick stock edit: quantity field between minus and plus, current stock beside. */
-.pk-stepper .pk-qty { width: 52px; min-height: 36px; padding: 0 4px; border: 0; background: transparent; text-align: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.pk-stepper .pk-qty:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 8px; }
-.pk-stock-now { padding-right: 12px; color: var(--muted); font-size: 12px; white-space: nowrap; }

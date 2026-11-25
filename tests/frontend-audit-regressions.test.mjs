@@ -264,7 +264,7 @@ test("staff login: a rejected auth request shows an error and unlocks the form",
   await form.props.onSubmit({ preventDefault() {}, currentTarget: {} });
   const nodes = view.render();
   assert.ok(nodes.some((node) => node.props?.role === "alert"), "the connection failure is announced");
-  assert.equal(nodes.find((node) => node.type === "button").props.disabled, false, "the form can be retried");
+  assert.equal(nodes.find((node) => node.type === "button" && node.props.type === "submit").props.disabled, false, "the form can be retried");
 });
 
 test("customer login: database failure is unavailable, not an invalid code", async () => {
@@ -298,6 +298,7 @@ test("customer request route returns the target as JSON for the background post"
   const route = (rpc) => loadModule(src("app/api/cliente/pedido/route.ts"), {
     "@/lib/customer/session": { customerToken: async () => "token", customerRpc: rpc },
     "@/lib/customer/attachment": { attachCustomerFile: async () => "1" },
+    "@/lib/bank/payment-proof": { prepareCustomerPaymentProof: async () => "00000000-0000-4000-8000-000000000009" },
     "@/lib/http/bounded-body": { BodyTooLargeError, readBoundedFormData: async (request) => request.formData() },
   });
   const post = (handler, headers = {}) => { const body = new FormData(); body.set("kind", "duvida"); body.set("message", "Preciso de ajuda"); return handler.POST(new Request("https://example.invalid/api/cliente/pedido", { method: "POST", body, headers })); };
@@ -413,7 +414,7 @@ function fieldActions() {
   });
   return { actions, calls };
 }
-const fieldForm = (extra) => { const data = new FormData(); for (const [key, value] of Object.entries({ store: "loja-teste", full_name: "Joana Silva QA", cpf: "529.982.247-25", phone: "(11) 91234-5678", consent: "yes", ...extra })) data.set(key, value); return data; };
+const fieldForm = (extra) => { const data = new FormData(); for (const [key, value] of Object.entries({ store: "loja-teste", full_name: "Joana Silva QA", cpf: "529.982.247-25", phone: "(11) 91234-5678", consent: "yes", submission_token: "A".repeat(43), ...extra })) data.set(key, value); return data; };
 test("street form: invalid money comes back as an error with the typed values", async () => {
   for (const [field, value] of [["monthly_income", "abc"], ["monthly_income", "-5"], ["amount", "1.200,000"]]) {
     const { actions, calls } = fieldActions();

@@ -7,7 +7,7 @@ import { registrationValues, type RegistrationValues, type StoreRegistrationRow 
 
 export const metadata: Metadata = { title: "Cadastro da loja · CredMaisPay", robots: { index: false, follow: false } };
 
-type InviteStatus = { valid: boolean; used: boolean; label?: string | null; correction?: boolean; reason?: string | null; prefill?: Record<string, unknown> };
+type InviteStatus = { valid: boolean; used: boolean; label?: string | null; segment?: string; segmentOther?: string | null; sharedPayout?: boolean; correction?: boolean; reason?: string | null; prefill?: Record<string, unknown> };
 
 /** Previous submission, in form values, for a correction link: the owner fixes only what was asked. */
 function prefillValues(prefill: Record<string, unknown> | undefined): RegistrationValues {
@@ -42,8 +42,9 @@ export default async function StoreSignupPage({ params, searchParams }: { params
         : !status.valid
           ? <section className="detail-card"><h2>Link indisponível</h2><p>{status.used ? "Este link já foi usado para enviar um cadastro." : "Este link expirou, foi cancelado ou não existe."} Peça um novo link à CredMaisPay.</p></section>
           : <>
-            {status.correction && <section className="detail-card signup-correction-note" role="status"><h2>Ajuste pedido pela CredMaisPay</h2><p>{status.reason}</p><p className="form-microcopy">O formulário já traz os dados da loja e do endereço. Por segurança, digite de novo CPF, e-mails e chave Pix{status.prefill?.person_type !== "pf" ? " e anexe o cartão CNPJ outra vez" : ""}. Depois envie.</p></section>}
-            <StoreRegistrationForm mode="signup" token={token} initial={status.correction ? prefillValues(status.prefill) : undefined} />
+            {status.correction && <section className="detail-card signup-correction-note" role="status"><h2>Ajuste pedido pela CredMaisPay</h2><p>{status.reason}</p><p className="form-microcopy">O formulário já traz os dados da loja e do endereço. Por segurança, digite de novo CPF e e-mails{status.sharedPayout ? "" : " e chave Pix"}{status.prefill?.person_type !== "pf" ? " e anexe o cartão CNPJ outra vez" : ""}. Depois envie.</p></section>}
+            <StoreRegistrationForm mode="signup" token={token} initial={status.correction ? prefillValues(status.prefill) : undefined}
+              signupSegment={status.segment ?? "otica"} signupSegmentOther={status.segmentOther ?? ""} sharedPayout={status.sharedPayout === true} />
           </>}
     </div>
   </main>;

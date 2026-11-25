@@ -64,3 +64,45 @@ test("CI build jobs do not grant repository content write access or fallback rel
     assert.doesNotMatch(source, /gh release create/);
   }
 });
+
+test("image release requires the exact deployment artifact and reports registry failure", () => {
+  for (const path of [".github/workflows/docker.yml", ".github/workflows/vision.yml"]) {
+    const source = read(path);
+    const artifact = source.match(/- uses: actions\/upload-artifact@v4[\s\S]*?(?=\n\s*- name: Publish registry copy)/)?.[0];
+    assert.ok(artifact, `${path} must upload an exact deployment artifact`);
+    assert.doesNotMatch(artifact, /continue-on-error:\s*true/);
+    assert.match(artifact, /if-no-files-found:\s*error/);
+    assert.ok(source.indexOf("actions/upload-artifact@v4") < source.indexOf("- name: Publish registry copy"), `${path} must upload before publishing the registry copy`);
+    const publish = source.match(/- name: Publish registry copy[\s\S]*?(?=\n\s*- name:|$)/)?.[0];
+    assert.ok(publish, `${path} must publish the registry copy`);
+    assert.doesNotMatch(publish, /continue-on-error:\s*true/);
+    assert.match(publish, /docker push/);
+  }
+});
+
+test("the app image build rejects missing public Supabase configuration", () => {
+  const workflow = read(".github/workflows/docker.yml");
+  assert.match(workflow, /NEXT_PUBLIC_SUPABASE_URL/);
+  assert.match(workflow, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(workflow, /Validate public Supabase build configuration/);
+  assert.match(workflow, /test -n "\$SUPABASE_URL"/);
+  assert.match(workflow, /test -n "\$SUPABASE_PUBLISHABLE_KEY"/);
+});
+
+test("vision release cannot skip real-face fixtures and publish an untested model", () => {
+  const workflow = read(".github/workflows/vision.yml");
+  const fixtures = workflow.match(/- name: Face fixtures \(public domain\)[\s\S]*?(?=\n\s*- name: Worker tests)/)?.[0];
+  assert.ok(fixtures, "the real-face fixture step must precede worker tests");
+  assert.doesNotMatch(fixtures, /continue-on-error:\s*true/);
+  assert.match(fixtures, /fetch_face_fixtures\.py/);
+  assert.match(fixtures, /VISION_FACE_FIXTURES=/);
+});
+
+test("vision client timeout covers worker processing and request admission", () => {
+  const client = read("src/lib/vision/client.ts");
+  const worker = read("services/vision/limits.py");
+  assert.match(client, /export const VISION_COMPARE_TIMEOUT_MS = 130_000/);
+  assert.match(client, /call\("\/v1\/identity\/compare"[\s\S]*VISION_COMPARE_TIMEOUT_MS\);/);
+  assert.match(client, /application\/octet-stream[^\n]*130_000/);
+  assert.match(worker, /DEADLINE_SECONDS = float\(os\.environ\.get\("VISION_DEADLINE_SECONDS", 90\)\)/);
+});

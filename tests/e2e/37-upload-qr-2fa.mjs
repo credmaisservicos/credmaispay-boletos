@@ -105,7 +105,8 @@ try {
   const [cookieName, cookieValue] = sessionCookie();
   await qa.cookies([[cookieName, cookieValue]]);
   await qa.open("/entrar/verificar");
-  t.ok("2FA: page offers app, WhatsApp and e-mail", (await qa.evaluate(`[...document.querySelectorAll(".chip-row button")].map((b) => b.textContent)`)).join(",") === "App autenticador,WhatsApp,E-mail", await qa.evaluate("location.pathname"));
+  const channels = await qa.evaluate(`[...document.querySelectorAll(".chip-row button")].map((b) => b.textContent.trim())`);
+  t.ok("2FA: page offers available channels and masks the e-mail", channels.length === 3 && channels[0] === "App autenticador" && channels[1].startsWith("WhatsApp") && channels[2].startsWith("E-mail") && channels[2].includes("••••@example.invalid") && !channels[2].includes("qa@example.invalid"), JSON.stringify(channels));
   await qa.clickText("WhatsApp", ".chip-row button");
   t.ok("2FA: WhatsApp chosen", await qa.evaluate(`document.querySelector('.chip-row button[aria-pressed=true]').textContent === "WhatsApp"`));
   mock.calls.length = 0;
@@ -120,8 +121,8 @@ try {
   await qa.type("#code", "123456");
   await qa.clickText("Verificar e entrar");
   t.ok("2FA: wrong code shows the retry message and keeps the form", await waitFor(`(document.querySelector(".auth-message")?.innerText ?? "").includes("Código inválido")`) && (await qa.evaluate(`!!document.querySelector("#code")`)), await qa.text(".auth-card"));
-  await qa.clickText("E-mail", ".chip-row button");
-  t.ok("2FA: after the failure the channel can change again and asks for a new code", await qa.evaluate(`!document.querySelector("#code") && document.querySelector('.chip-row button[aria-pressed=true]').textContent === "E-mail"`));
+  await qa.evaluate(`document.querySelectorAll(".chip-row button")[2].click()`);
+  t.ok("2FA: after the failure the channel can change again and asks for a new code", await qa.evaluate(`!document.querySelector("#code") && document.querySelector('.chip-row button[aria-pressed=true]').textContent.startsWith("E-mail") && document.querySelector("form button.button-primary")?.textContent.includes("Enviar código pelo E-mail")`));
   for (const width of [320, 390, 768, 1440]) {
     await qa.viewport(width);
     await qa.open("/entrar/verificar");

@@ -4,8 +4,10 @@
 // The copy button (no instance in the demo), multi-unit behaviour (UnitGuard, unit switch confirmation, team of an extra unit) needs real accounts and is not covered here.
 import { AUDIT, checker, launch, pause } from "./_cdp.mjs";
 
-const b = await launch(process.argv[2] ?? "http://localhost:3107");
+const base = process.argv[2] ?? "http://localhost:3107";
+let b = await launch(base);
 const { ok, failures } = checker();
+const waitFor = async (expression, ms = 5000) => { for (let i = 0; i < ms / 100; i++) { if (await b.evaluate(expression).catch(() => false)) return true; await pause(100); } return false; };
 const theme = (name) => b.evaluate(`localStorage.setItem('cmp-theme','${name}');document.documentElement.dataset.theme='${name}';window.dispatchEvent(new Event('cmp-theme-change'))`);
 const mine = (audit, ...parts) => audit.contrast.filter((row) => parts.some((part) => row.includes(part)));
 const rgb = (value) => value.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
@@ -40,12 +42,19 @@ try {
   await b.key("F", "KeyF", 70, 9); await pause(2500);
   ok("Alt+Shift+F opens the queue", await b.evaluate("location.pathname") === "/operador/fila", await b.evaluate("location.pathname"));
 
+  // The preview role is an identity fixture. Start a clean browser for the store account instead of switching identities in place.
+  await b.close();
+  b = await launch(base);
   await b.cookies([["cmp_preview_role", "store_admin"], ["cmp_preview_browser", "1"]]);
 
   // 09 + 11: aligned inputs and unclipped labels at every width and theme, then signup by keyboard.
-  for (const mode of ["light", "dark"]) {
+  await b.viewport(1440); await b.open("/unidades/nova");
+  const signupReady = await waitFor(`(() => { const main = document.querySelector("main.units-main"); const button = document.querySelector(".signup-nav .button-primary"); return !!button && main?.getAttribute("aria-busy") !== "true" && button.getClientRects().length > 0 && Object.keys(button).some((key) => key.startsWith("__reactProps$")); })()`, 20000);
+  ok("new unit form finishes loading and is interactive", signupReady);
+  if (signupReady) for (const mode of ["light", "dark"]) {
+    await theme(mode);
     for (const width of [320, 390, 768, 1440]) {
-      await b.viewport(width); await b.open("/unidades/nova"); await theme(mode); await pause(500);
+      await b.viewport(width); await pause(500);
       const layout = await b.evaluate(`(() => {
         const tops = ["reg-cnpj", "reg-name", "reg-legal_name", "reg-segment"].map((id) => document.getElementById(id)?.getBoundingClientRect());
         const labels = [...document.querySelectorAll(".signup-wizard section:not([hidden]) .form-field > label")].filter((l) => l.getClientRects().length);
@@ -55,25 +64,36 @@ try {
       if (width === 1440) ok(`signup ${mode} 1440: inputs of one row aligned`, !layout.missing && layout.tops[0] === layout.tops[1] && layout.tops[2] === layout.tops[3], JSON.stringify(layout.tops));
     }
   }
-  await b.viewport(1440); await b.open("/unidades/nova"); await theme("light");
+  if (signupReady) {
+  await b.viewport(1440); await theme("light");
   await b.evaluate(`(() => {
     const set = (id, value) => { const el = document.getElementById(id); const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true })); };
     document.getElementById("reg-cnpj").setAttribute("data-lookup", "11222333000181");
     set("reg-cnpj", "11.222.333/0001-81"); set("reg-name", "Unidade QA"); set("reg-legal_name", "Unidade QA LTDA");
   })()`);
   ok("new unit segment stays fixed to optics", await b.evaluate(`document.getElementById("reg-segment")?.value === "Ótica" && document.querySelector('input[name="segment"]')?.value === "otica"`));
+  await pause(300);
   await b.evaluate(`document.querySelector(".signup-nav .button-primary").focus()`);
-  await b.key("Enter", "Enter", 13); await pause(800);
-  const step2 = await b.evaluate(`({ text: document.activeElement.textContent, tag: document.activeElement.tagName })`);
-  ok("keyboard Continuar moves focus to 'Passo 2 de'", /^Passo 2 de \d/.test(step2.text), JSON.stringify(step2));
+  ok("Continuar receives keyboard focus", await b.evaluate(`document.activeElement === document.querySelector(".signup-nav .button-primary")`));
+  await b.key("Enter", "Enter", 13);
+  const advanced = await waitFor(`document.querySelector(".signup-steps p")?.innerText.startsWith("Passo 2 de")`);
+  const step2 = await b.evaluate(`({ label: document.querySelector(".signup-steps p")?.innerText, text: document.activeElement.textContent, tag: document.activeElement.tagName })`);
+  ok("keyboard Continuar moves focus to 'Passo 2 de'", advanced && /^Passo 2 de \d/.test(step2.text), JSON.stringify(step2));
   await b.tab();
   ok("next Tab reaches the first field of the new step", await b.evaluate("document.activeElement.id") === "reg-responsible_name", await b.evaluate("document.activeElement.id"));
-  await b.evaluate(`document.querySelector(".signup-nav .button-secondary").focus()`);
-  await b.key("Enter", "Enter", 13); await pause(800);
-  ok("Voltar moves focus to 'Passo 1 de' and keeps values", /^Passo 1 de/.test(await b.evaluate("document.activeElement.textContent")) && await b.evaluate(`document.getElementById("reg-name").value`) === "Unidade QA");
-  await b.evaluate(`(() => { const el = document.getElementById("reg-name"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ""); document.querySelector(".signup-nav .button-primary").focus(); })()`);
-  await b.key("Enter", "Enter", 13); await pause(800);
-  ok("a validation error keeps focus on the first wrong field", await b.evaluate("document.activeElement.id") === "reg-name", await b.evaluate("document.activeElement.id"));
+  const backAvailable = await b.evaluate(`!!document.querySelector(".signup-nav .button-secondary")`);
+  ok("back button is available on the next step", backAvailable);
+  if (backAvailable) {
+    await b.evaluate(`document.querySelector(".signup-nav .button-secondary").focus()`);
+    await b.key("Enter", "Enter", 13);
+    const returned = await waitFor(`document.querySelector(".signup-steps p")?.innerText.startsWith("Passo 1 de")`);
+    ok("Voltar moves focus to 'Passo 1 de' and keeps values", returned && /^Passo 1 de/.test(await b.evaluate("document.activeElement.textContent")) && await b.evaluate(`document.getElementById("reg-name").value`) === "Unidade QA");
+    await b.evaluate(`(() => { const el = document.getElementById("reg-name"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ""); document.querySelector(".signup-nav .button-primary").focus(); })()`);
+    await b.key("Enter", "Enter", 13);
+    await waitFor(`document.activeElement.id === "reg-name"`);
+    ok("a validation error keeps focus on the first wrong field", await b.evaluate("document.activeElement.id") === "reg-name", await b.evaluate("document.activeElement.id"));
+  }
+  }
   ok("no script errors", b.errors.filter((e) => !/Failed to load resource|brasilapi|ERR_/.test(e)).length === 0, b.errors.join(" | "));
 } finally { await b.close(); }
 process.exit(failures().length ? 1 : 0);

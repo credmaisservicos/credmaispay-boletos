@@ -4,6 +4,7 @@ import { ErrorNote } from "@/components/ui";
 import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
 import { selectAllPages, selectByIds } from "@/lib/queries/batch";
+import { SUPPORT_CATEGORIES } from "@/lib/support-form-state";
 import { todayInBrazil } from "@/lib/ui/labels";
 import "./atendimentos.css";
 
@@ -27,11 +28,24 @@ export default async function ServiceReportPage() {
   const since = `${todayInBrazil(-DAYS)}T00:00:00-03:00`;
   const [{ data: requests, error: requestsError }, { data: tickets, error: ticketsError }, { data: team }] = await Promise.all([
     selectAllPages<{ id: string; status: string; created_at: string; responded_at: string | null; responded_by: string | null }>((from, to) => client.from("customer_requests").select("id, status, created_at, responded_at, responded_by").gte("created_at", since).order("id").range(from, to), 5000),
-    selectAllPages<{ id: string; status: string; created_at: string; opened_by_operator: boolean }>((from, to) => client.from("support_tickets").select("id, status, created_at, opened_by_operator").gte("created_at", since).order("id").range(from, to), 5000),
+    selectAllPages<{ id: string; status: string; created_at: string; opened_by_operator: boolean; category: keyof typeof SUPPORT_CATEGORIES; store_id: string }>((from, to) => client.from("support_tickets").select("id, status, created_at, opened_by_operator, category, store_id").gte("created_at", since).order("id").range(from, to), 5000),
     client.rpc("operator_team"), // admin only; other roles see a short id instead of the e-mail
   ]);
   const storeTickets = (tickets ?? []).filter((row) => !row.opened_by_operator);
-  const { data: messages, error: messagesError } = await selectByIds<{ ticket_id: string; author_id: string | null; created_at: string }>(client, "support_messages", "ticket_id, author_id, created_at", storeTickets.map((row) => row.id), "ticket_id", { from_operator: "true" });
+  const [{ data: messages, error: messagesError }, { data: stores, error: storesError }] = await Promise.all([
+    selectByIds<{ ticket_id: string; author_id: string | null; created_at: string }>(client, "support_messages", "ticket_id, author_id, created_at", storeTickets.map((row) => row.id), "ticket_id", { from_operator: "true" }),
+    selectByIds<{ id: string; name: string; city: string | null }>(client, "stores", "id, name, city", [...new Set(storeTickets.map(row => row.store_id))]),
+  ]);
+  const storeNames = new Map(stores.map(row => [row.id, [row.name, row.city].filter(Boolean).join(" · ")]));
+  const rankedTickets = (key: "category" | "store_id", label: (id: string) => string) => {
+    const totals = new Map<string, number>();
+    for (const row of storeTickets) {
+      const id = row[key] || "outro";
+      totals.set(id, (totals.get(id) ?? 0) + 1);
+    }
+    return [...totals].sort((left, right) => right[1] - left[1]).slice(0, 8)
+      .map(([id, total]) => ({ key: id, label: label(id), value: total, display: String(total) }));
+  };
   const emailById = new Map(((team ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
   const agentName = (id: string) => emailById.get(id) ?? `Operador …${id.slice(-6)}`;
 
@@ -69,7 +83,7 @@ export default async function ServiceReportPage() {
       <div><p>Pedidos dos clientes e chamados de suporte das lojas abertos nos últimos {DAYS} dias.</p><h1>Atendimentos</h1></div>
       <div className="ob-acts"><CsvButton filename="atendimentos-30-dias.csv" label="Exportar por operador" rows={[["Operador", "Pedidos respondidos", "Tempo médio (pedidos)", "Chamados (1ª resposta)", "Tempo médio (chamados)"], ...agentRows.map(([id, row]) => [agentName(id), String(row.requests), duration(average(row.requestTimes)), String(row.tickets), duration(average(row.ticketTimes))])]} /><Link className="ob-btn is-dark" href="/operador/relatorios">Relatórios financeiros</Link></div>
     </header>
-    {(requestsError || ticketsError || messagesError) && <ErrorNote retry>Não foi possível carregar todos os atendimentos.</ErrorNote>}
+    {(requestsError || ticketsError || messagesError || storesError) && <ErrorNote retry>Não foi possível carregar todos os atendimentos.</ErrorNote>}
 
     <div className="archive-band">
       <section className="ob-card om-rise">{summary.map((row) => <SegmentBar key={row.label} title={row.label} caption={`${row.rows?.length ?? 0} no período · média ${duration(row.avg)}`} parts={Object.entries(STATUS).map(([status, label], slot) => ({ label, value: count(row.rows, status), display: String(count(row.rows, status)), color: ["var(--chart-3)", "var(--chart-1)", "var(--chart-2)", "var(--muted)"][slot % 4] }))} />)}</section>
@@ -104,6 +118,12 @@ export default async function ServiceReportPage() {
         </tr>)}</tbody>
       </table></div>}
     </section>
+    {!ticketsError && <div className="archive-band">
+      <section className="ob-card"><RankBars title="Chamados por categoria" empty="As categorias aparecem quando uma loja abre um chamado."
+        rows={rankedTickets("category", id => Object.hasOwn(SUPPORT_CATEGORIES, id) ? SUPPORT_CATEGORIES[id as keyof typeof SUPPORT_CATEGORIES] : "Outro")} /></section>
+      {!storesError && <section className="ob-card"><RankBars title="Chamados por loja e filial" empty="Nenhuma loja abriu chamado no período."
+        rows={rankedTickets("store_id", id => storeNames.get(id) ?? "Loja")} /></section>}
+    </div>}
     <p className="page-footnote">Até 5.000 registros por canal. O nome do operador aparece só para administradores; os demais veem o final do identificador.</p>
   </div>;
 }

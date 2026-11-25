@@ -20,6 +20,16 @@ export type PushMessage = {
   url: string;
 };
 
+type PushResult = { sent: number; failed: number; unknown: number; retryable: number };
+
+/** A push that may have reached any device is never repeated as a whole. */
+export function pushDeliveryState(result: PushResult): "sent" | "retry" | "failed" | "unknown" {
+  if (result.unknown || (result.sent && (result.failed || result.retryable))) return "unknown";
+  if (result.sent) return "sent";
+  if (result.retryable) return "retry";
+  return "failed";
+}
+
 /**
  * Sends a push to the subscriptions matching the recipients chosen by the server. Never throws: a no-op without
  * VAPID keys; expired subscriptions (404/410) are removed and other failures counted.
@@ -28,31 +38,37 @@ export async function sendPush({ area, userIds, storeId, customerCpf, title, bod
   const publicKey = vapidPublicKey();
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   // A recipient filter is required, so a push never goes to every device of an area.
-  if (!publicKey || !privateKey || (!userIds?.length && !customerCpf)) return { sent: 0, failed: 0 };
+  if (!publicKey || !privateKey || (!userIds?.length && !customerCpf)) return { sent: 0, failed: 0, unknown: 0, retryable: 0 };
   const admin = createSupabaseAdminClient();
-  if (!admin) return { sent: 0, failed: 0 };
+  if (!admin) return { sent: 0, failed: 0, unknown: 0, retryable: 0 };
   let query = admin.from("push_subscriptions").select("id, endpoint, p256dh, auth, failures").eq("area", area);
   if (userIds?.length) query = query.in("user_id", userIds);
   if (storeId) query = query.eq("store_id", storeId);
   if (customerCpf) query = query.eq("customer_cpf", customerCpf);
   const { data, error } = await query;
-  if (error) { logger.warn({ code: error.code }, "Failed to read push subscriptions"); return { sent: 0, failed: 0 }; }
+  if (error) { logger.warn({ code: error.code }, "Failed to read push subscriptions"); return { sent: 0, failed: 0, unknown: 1, retryable: 0 }; }
   const vapidDetails = { subject: process.env.VAPID_SUBJECT || "mailto:contato@sejacredmais.com", publicKey, privateKey };
   const payload = JSON.stringify({ title, body, url });
   const results = await Promise.all((data ?? []).map(async (row) => {
     try {
       await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload, { vapidDetails, TTL: 12 * 3600, timeout: 10_000 });
       await admin.from("push_subscriptions").update({ last_success_at: new Date().toISOString(), failures: 0 }).eq("id", row.id);
-      return true;
+      return "sent" as const;
     } catch (caught) {
       const status = (caught as WebPushError).statusCode;
       if (status === 404 || status === 410) await admin.from("push_subscriptions").delete().eq("id", row.id);
       else await admin.from("push_subscriptions").update({ failures: row.failures + 1 }).eq("id", row.id);
-      return false;
+      if (status === 429) return "retry" as const;
+      if (status && [400, 401, 403, 404, 405, 410, 413, 415, 422].includes(status)) return "failed" as const;
+      return "unknown" as const;
     }
   }));
-  const sent = results.filter(Boolean).length;
-  return { sent, failed: results.length - sent };
+  return {
+    sent: results.filter((result) => result === "sent").length,
+    failed: results.filter((result) => result === "failed").length,
+    unknown: results.filter((result) => result === "unknown").length,
+    retryable: results.filter((result) => result === "retry").length,
+  };
 }
 
 type Admin = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
@@ -124,22 +140,37 @@ const DUE_REMINDER_TITLES: Record<string, string> = {
   due_today: "Sua parcela vence hoje", due_1: "Sua parcela vence amanhã",
   due_3: "Sua parcela vence em 3 dias", due_7: "Sua parcela vence em 7 dias",
 };
+// The cron wrapper has a 210-second hard timeout; reminders are delivered sequentially,
+// so keep the claimed batch comfortably below that window even when pushes time out.
+const DUE_REMINDER_BATCH_SIZE = 10;
 
 /** Customer: one advance reminder at the chosen lead time and one on the due date, claimed by the reminder cron. */
 export async function pushDueReminders(admin: Admin) {
   // Only in the daytime (Brazil), so "vence hoje" never wakes anyone at midnight.
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  if (!vapidPublicKey() || hour < 8 || hour >= 20) return 0;
-  const { data, error } = await admin.rpc("claim_push_due_reminders", { p_limit: 200 });
-  if (error) { logger.warn({ code: error.code }, "Failed to claim push due reminders"); return 0; }
-  let sent = 0;
-  for (const row of (data ?? []) as { cpf: string; kind: string; amount_cents: number; store_name: string }[]) {
+  const empty = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
+  if (!vapidPublicKey() || hour < 8 || hour >= 20) return empty;
+  const { data, error } = await admin.rpc("claim_push_due_reminder_jobs", { p_limit: DUE_REMINDER_BATCH_SIZE });
+  if (error) { logger.warn({ code: error.code }, "Failed to claim push due reminders"); return { ...empty, failed: 1 }; }
+  const stats = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
+  for (const row of (data ?? []) as { installment_id: string; cpf: string; kind: string; amount_cents: number; store_name: string }[]) {
+    stats.claimed += 1;
     const result = await sendPush({
       area: "customer", customerCpf: row.cpf, url: "/cliente/inicio",
       title: DUE_REMINDER_TITLES[row.kind] ?? "Sua parcela está perto de vencer",
       body: `${money(row.amount_cents)} · ${row.store_name}. Pague pelo app.`,
     });
-    sent += result.sent;
+    const outcome = pushDeliveryState(result);
+    const { data: finished, error: finishError } = await admin.rpc("finish_push_due_reminder", {
+      p_installment_id: row.installment_id, p_kind: row.kind, p_outcome: outcome,
+      p_error: outcome === "sent" ? null : `push_${outcome}`,
+    });
+    if (finishError || finished !== true) {
+      logger.error({ code: finishError?.code ?? "claim_not_owned" }, "Failed to persist push reminder outcome");
+      stats.unknown += 1;
+    } else if (outcome === "sent") stats.sent += 1;
+    else if (outcome === "unknown") stats.unknown += 1;
+    else stats.failed += 1;
   }
-  return sent;
+  return stats;
 }

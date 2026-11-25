@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Download, Search } from "lucide-react";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 import { requireOperator } from "@/lib/operator/context";
@@ -82,24 +82,26 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
 
   return <div className="page-content ob-page">
     <header className="ob-hello"><div><p>Sistema</p><h1>Auditoria</h1></div>
-      <div className="ob-acts"><a className="ob-btn is-dark" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`}><span className="ob-btn-icon"><Download size={14} aria-hidden="true" /></span>Exportar CSV{filtered ? " filtrado" : ""}</a></div></header>
-    <p className="ob-quiet">Eventos registrados pelo sistema: decisões, acessos a documentos, pagamentos, repasses, cancelamentos e acessos. O arquivo traz até 10 mil eventos, com os mesmos filtros da tela.</p>
-    <div className="ob-grid aud-band">
-      <section className="ob-card aud-chart"><MonthBars title="Atividade dos últimos 14 dias" caption={`${recentRows.length} evento(s) em todas as lojas`} points={perDay} /></section>
-      <section className="ob-card"><RankBars title="Por área" empty="Nenhum evento no período." rows={perGroup} /></section>
-    </div>
+      <div className="ob-acts"><a className="ob-btn is-dark" title="Exporta até 10 mil eventos com os filtros da tela" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`}><span className="ob-btn-icon"><Download size={14} aria-hidden="true" /></span>Exportar CSV{filtered ? " filtrado" : ""}</a></div></header>
     <section className="ob-card" aria-labelledby="aud-events">
       <div className="ob-head"><div><h2 id="aud-events">Linha do tempo</h2><p>{count ?? 0} evento(s) · página {page} de {totalPages}</p></div></div>
-      <FilterChips active={group || (type ? "" : "todos")} items={[{ key: "todos", label: "Tudo", href: "/operador/auditoria" }, ...AUDIT_GROUPS.map((item) => ({ key: item.key, label: item.label, href: `/operador/auditoria?grupo=${item.key}` }))]} />
-      <form method="get" className="aud-filters">
-        {group && <input type="hidden" name="grupo" value={group} />}
-        <label>Loja<select name="loja" defaultValue={storeId}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-        <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{TYPE_OPTIONS.map(([area, options]) => <optgroup key={area} label={area}>{options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>)}</select></label>
-        <label>De<input type="date" name="de" defaultValue={from} /></label>
-        <label>Até<input type="date" name="ate" defaultValue={to} /></label>
-        <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas</option>{((team ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (operador)</option>)}{((emails ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (loja)</option>)}</select></label>
-        <button className="button-secondary" type="submit"><Search size={14} aria-hidden="true" /> Filtrar</button>
-        {filtered && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
+      <form method="get" className="ob-work-filters" aria-label="Filtrar eventos">
+        <div className="aud-filters">
+          <label>Área<select name="grupo" defaultValue={group}><option value="">Todas</option>{AUDIT_GROUPS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+          <label>Loja<select name="loja" defaultValue={storeId}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+          <button className="button-secondary" type="submit"><Search size={14} aria-hidden="true" /> Filtrar</button>
+          {filtered && <Link href="/operador/auditoria" className="button-secondary">Limpar</Link>}
+        </div>
+        <details open={Boolean(type || from || to || person)}>
+          <summary className="disclosure-button">Tipo, período e pessoa</summary>
+          <div className="aud-filters">
+            <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{TYPE_OPTIONS.map(([area, options]) => <optgroup key={area} label={area}>{options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>)}</select></label>
+            <label>De<input type="date" name="de" defaultValue={from} /></label>
+            <label>Até<input type="date" name="ate" defaultValue={to} /></label>
+            <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas</option>{((team ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (operador)</option>)}{((emails ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (loja)</option>)}</select></label>
+          </div>
+          <p className="ob-quiet">Selecione uma loja e aplique os filtros para carregar seus usuários. O tipo de evento tem prioridade quando uma área também está selecionada.</p>
+        </details>
       </form>
       {error && <ErrorNote retry>Não foi possível carregar a auditoria.</ErrorNote>}
       {!error && (events ?? []).length === 0 && <p className="empty-state">{filtered ? "Nenhum evento com esses filtros. " : "Nenhum evento registrado ainda. As ações do sistema aparecem aqui assim que acontecerem. "}{filtered && <Link className="table-link action-control" href="/operador/auditoria">Limpar filtros</Link>}</p>}
@@ -115,6 +117,12 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
       </div>)}
       <ListPagination page={page} count={count ?? 0} pageSize={PAGE_SIZE} href={pageHref} label="Paginação" />
     </section>
-    <p className="ob-quiet">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>
+    <details className="ob-card ob-fold">
+      <summary className="disclosure-button">Atividade dos últimos 14 dias</summary>
+      <div className="ob-grid aud-band">
+        <section className="ob-card aud-chart"><MonthBars title="Eventos por dia" caption={`${recentRows.length} evento(s) em todas as lojas`} points={perDay} /></section>
+        <section className="ob-card"><RankBars title="Por área" empty="Nenhum evento no período." rows={perGroup} /></section>
+      </div>
+    </details>
   </div>;
 }

@@ -21,21 +21,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return <main className="auth-page">
     <section className="auth-brand-panel">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} priority />
-      <div>
-        <h1>Crédito claro.<br /><span>Atendimento ágil.</span></h1>
-        <p>Solicitações de crediário com análise da CredMaisPay, carnê para o cliente e antecipação para a loja em um só lugar.</p>
-      </div>
-      <p className="!m-0 !text-xs !text-[var(--muted)]">Acesso restrito a lojas e operadores autorizados.</p>
     </section>
     <section className="auth-main">
       <div className="auth-card">
-        <p className="eyebrow">CredMaisPay Boletos</p>
-        <h2>Entre na sua conta</h2>
-        <p>Use o acesso fornecido pelo administrador da plataforma.</p>
+        <h1>Entrar na CredMaisPay</h1>
+        <p>Acesso para lojas e operadores.</p>
         {notice && <div className="auth-notice !mt-0 !mb-4" role="status">{notice}</div>}
         <LoginForm previewOnly={preview} />
-        {!preview && <Link href="/recuperar-senha" className="auth-forgot-link">Esqueci minha senha</Link>}
-        <Link href="/instalar" className="auth-forgot-link">Instalar no PC</Link>
+        <div className="auth-links">
+          {!preview && <Link href="/recuperar-senha" className="auth-forgot-link">Esqueci minha senha</Link>}
+          <Link href="/instalar" className="auth-forgot-link">Instalar no PC</Link>
+        </div>
         {showDemoEntries ? <div className="auth-preview-entries">
           <p>Demonstração somente leitura, sem senha e com dados totalmente fictícios:</p>
           <Link href={storeDemoHref} prefetch={false} className="auth-preview-link auth-preview-account">

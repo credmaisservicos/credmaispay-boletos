@@ -91,7 +91,10 @@ try {
   check("analista não marca comissão paga", !(await rpc(analyst.session, "pay_field_commissions", { p_agent_id: coord.id })).ok);
   const paid = await rpc(fin.session, "pay_field_commissions", { p_agent_id: coord.id });
   check("financeiro marca comissão paga", paid.ok && paid.data?.total_cents === 1000, JSON.stringify(paid.data));
-  await service("PATCH", `/rest/v1/sales?id=eq.${sale.id}`, { status: "cancelled" }, { Prefer: "return=minimal" });
+  const reservation = await rpc(fin.session, "reserve_sale_cancellation", { p_sale_id: sale.id });
+  check("financeiro reserva cancelamento da venda", reservation.ok, JSON.stringify(reservation.data));
+  const cancelled = reservation.ok ? await rpc(fin.session, "cancel_sale", { p_sale_id: sale.id, p_reason: "Cancelamento QA da venda" }) : reservation;
+  check("financeiro cancela a venda pela operação autorizada", cancelled.ok, JSON.stringify(cancelled.data));
   const after = (await service("GET", `/rest/v1/field_commissions?sale_id=eq.${sale.id}&select=agent_id,status`)).data ?? [];
   check("venda cancelada cancela comissão não paga e mantém a paga", after.find((c) => c.agent_id === seller.id)?.status === "cancelled" && after.find((c) => c.agent_id === coord.id)?.status === "paid", JSON.stringify(after));
 

@@ -1,5 +1,7 @@
 "use server";
 
+import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
+
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -42,13 +44,16 @@ export async function createSaleEntryPix(formData: FormData) {
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!saleId.success || !applicationId.success) redirect("/loja/solicitacoes");
-  const { data: blocked } = await context.client.rpc("store_billing_block", { p_store_id: null });
+  const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: null });
+  if (blockedError || typeof blocked !== "boolean") redirect("/loja/mensalidade?erro=verificacao");
   if (blocked === true) redirect("/loja/mensalidade?bloqueado=1");
   const back = `/loja/solicitacoes/${applicationId.data}/venda`;
+  const returnParam = applicationReturnParam(applicationListQuery(formData.get("voltar")));
   const method = ENTRY_METHODS.find((item) => item === field(formData, "method")) ?? "customer_pix";
   const result = field(formData, "method") === "pix_auto" ? await startEntryAuthorization(context.client, saleId.data) : await issueEntryCharge(context.client, saleId.data, method);
   revalidatePath(back);
-  redirect(result === "created" || result === "active" ? back : `${back}?erro=entrada-${result}`);
+  const query = [result === "created" || result === "active" ? "" : `erro=entrada-${result}`, returnParam].filter(Boolean).join("&");
+  redirect(query ? `${back}?${query}` : back);
 }
 
 export type SaleLinksState = { url?: string; message?: string; sent?: boolean };
@@ -79,7 +84,7 @@ export async function shareSaleLinks(_previous: SaleLinksState, formData: FormDa
   }
   if (!token) {
     const { data, error } = await context.client.rpc("create_portal_link", { p_sale_id: saleId.data });
-    if (error || typeof data !== "string") return { message: error?.code === "22023" ? "Venda cancelada: não há link para o cliente." : "Não foi possível gerar o link agora." };
+    if (error || typeof data !== "string") return { message: error?.code === "55P03" ? "Outro pedido gerou o link agora. Atualize a tela antes de solicitar outro." : error?.code === "22023" ? "Venda cancelada: não há link para o cliente." : "Não foi possível gerar o link agora." };
     token = data;
   }
   await rememberPortalLink(sale.application_id, token);

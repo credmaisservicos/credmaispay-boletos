@@ -105,7 +105,13 @@ do $$begin
 end$$;
 reset role;
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.cf.coord'),'aal','aal2')::text,true);
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+set local role service_role;
+select public.reserve_sale_cancellation(current_setting('qa.cf.linked_sale')::uuid);
 update public.sales set status='cancelled' where id=current_setting('qa.cf.linked_sale')::uuid;
+reset role;
+select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.cf.coord'),'aal','aal2')::text,true);
+set local role authenticated;
 do $$declare panel jsonb;begin
  panel:=public.field_modules_panel(date_trunc('month',current_date)::date);
  if exists(select 1 from jsonb_array_elements(panel->'goals') g where (g->>'actual_conversions')::int>0) then raise exception 'cancelled sale counted';end if;

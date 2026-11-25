@@ -7,6 +7,9 @@ select set_config('qa.sm.cashier',gen_random_uuid()::text,true);
 select set_config('qa.sm.operator',gen_random_uuid()::text,true);
 select set_config('qa.sm.customer_a',gen_random_uuid()::text,true);
 select set_config('qa.sm.customer_b',gen_random_uuid()::text,true);
+select set_config('qa.sm.token_a',replace(gen_random_uuid()::text,'-','') || left(replace(gen_random_uuid()::text,'-',''),11),true);
+select set_config('qa.sm.token_b',replace(gen_random_uuid()::text,'-','') || left(replace(gen_random_uuid()::text,'-',''),11),true);
+select set_config('qa.sm.token_x',replace(gen_random_uuid()::text,'-','') || left(replace(gen_random_uuid()::text,'-',''),11),true);
 insert into auth.users(id,email) values
  (current_setting('qa.sm.user_a')::uuid,'qa-sm-a-'||current_setting('qa.sm.user_a')||'@example.invalid'),
  (current_setting('qa.sm.user_b')::uuid,'qa-sm-b-'||current_setting('qa.sm.user_b')||'@example.invalid'),
@@ -24,8 +27,8 @@ insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by) v
  (current_setting('qa.sm.customer_a')::uuid,current_setting('qa.sm.store_a')::uuid,'Synthetic customer A','19000000001','11900000001','sm-a@example.invalid',current_setting('qa.sm.user_a')::uuid),
  (current_setting('qa.sm.customer_b')::uuid,current_setting('qa.sm.store_b')::uuid,'Synthetic customer B','19000000002','11900000002','sm-b@example.invalid',current_setting('qa.sm.user_b')::uuid);
 insert into public.customer_sessions(cpf,token_hash) values
- ('19000000001',encode(extensions.digest(repeat('A',43),'sha256'),'hex')),
- ('19000000002',encode(extensions.digest(repeat('B',43),'sha256'),'hex'));
+ ('19000000001',encode(extensions.digest(current_setting('qa.sm.token_a'),'sha256'),'hex')),
+ ('19000000002',encode(extensions.digest(current_setting('qa.sm.token_b'),'sha256'),'hex'));
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.user_a'))::text,true);
 set local role authenticated;
 do $$declare q uuid;a uuid;b uuid;denied boolean:=false;begin
@@ -80,27 +83,27 @@ reset role;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 set local role anon;
 do $$declare a uuid;b uuid;k uuid:=gen_random_uuid();denied boolean:=false;begin
- a:=public.customer_save_interest(repeat('A',43),current_setting('qa.sm.store_a')::uuid,k,'Next synthetic purchase',120001,1,3,'monthly','Synthetic contact','11900000001',true);
- b:=public.customer_save_interest(repeat('A',43),current_setting('qa.sm.store_a')::uuid,k,'Next synthetic purchase',120001,1,3,'monthly','Synthetic contact','11900000001',true);
+ a:=public.customer_save_interest(current_setting('qa.sm.token_a'),current_setting('qa.sm.store_a')::uuid,k,'Next synthetic purchase',120001,1,3,'monthly','Synthetic contact','11900000001',true);
+ b:=public.customer_save_interest(current_setting('qa.sm.token_a'),current_setting('qa.sm.store_a')::uuid,k,'Next synthetic purchase',120001,1,3,'monthly','Synthetic contact','11900000001',true);
  if a is null or a<>b then raise exception 'customer retry duplicated interest';end if;
- if public.customer_save_interest(repeat('A',43),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'Next synthetic purchase',120001,1,3,'monthly','Synthetic contact','11900000001',true)<>a then raise exception 'same active intention duplicated';end if;
+ if public.customer_save_interest(current_setting('qa.sm.token_a'),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'Next synthetic purchase',120001,1,3,'monthly','Synthetic contact','11900000001',true)<>a then raise exception 'same active intention duplicated';end if;
  perform set_config('qa.sm.interest',a::text,true);
- if jsonb_array_length(public.customer_interests_list(repeat('B',43)))<>0 then raise exception 'other customer saw interest';end if;
- if public.customer_cancel_interest(repeat('B',43),a) then raise exception 'other customer cancelled interest';end if;
- begin perform public.customer_save_interest(repeat('X',43),current_setting('qa.sm.store_a')::uuid,k,'Invalid token',1000,0,1,'monthly','Synthetic contact','11900000001',true); exception when insufficient_privilege then denied:=true;end;
+ if jsonb_array_length(public.customer_interests_list(current_setting('qa.sm.token_b')))<>0 then raise exception 'other customer saw interest';end if;
+ if public.customer_cancel_interest(current_setting('qa.sm.token_b'),a) then raise exception 'other customer cancelled interest';end if;
+ begin perform public.customer_save_interest(current_setting('qa.sm.token_x'),current_setting('qa.sm.store_a')::uuid,k,'Invalid token',1000,0,1,'monthly','Synthetic contact','11900000001',true); exception when insufficient_privilege then denied:=true;end;
  if not denied then raise exception 'invalid token created interest';end if;
  denied:=false;
- begin perform public.customer_save_interest(repeat('A',43),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'No consent',1000,0,1,'monthly','Synthetic contact','11900000001',false); exception when invalid_parameter_value then denied:=true;end;
+ begin perform public.customer_save_interest(current_setting('qa.sm.token_a'),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'No consent',1000,0,1,'monthly','Synthetic contact','11900000001',false); exception when invalid_parameter_value then denied:=true;end;
  if not denied then raise exception 'missing contact consent accepted';end if;
- b:=public.customer_save_interest(repeat('B',43),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'Customer without local registration',1000,0,1,'monthly','Customer informed name','11900000002',true);
+ b:=public.customer_save_interest(current_setting('qa.sm.token_b'),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'Customer without local registration',1000,0,1,'monthly','Customer informed name','11900000002',true);
  perform set_config('qa.sm.new_customer_interest',b::text,true);
  for n in 1..19 loop
-   perform public.customer_save_interest(repeat('A',43),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'Quota fixture '||n,1000+n,0,1,'monthly','Synthetic contact','11900000001',true);
+   perform public.customer_save_interest(current_setting('qa.sm.token_a'),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'Quota fixture '||n,1000+n,0,1,'monthly','Synthetic contact','11900000001',true);
  end loop;
  denied:=false;
- begin perform public.customer_save_interest(repeat('A',43),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'Quota exceeded',2000,0,1,'monthly','Synthetic contact','11900000001',true); exception when invalid_parameter_value then denied:=true;end;
+ begin perform public.customer_save_interest(current_setting('qa.sm.token_a'),current_setting('qa.sm.store_a')::uuid,gen_random_uuid(),'Quota exceeded',2000,0,1,'monthly','Synthetic contact','11900000001',true); exception when invalid_parameter_value then denied:=true;end;
  if not denied then raise exception 'interest quota bypassed';end if;
- if public.customer_save_interest(repeat('A',43),current_setting('qa.sm.store_a')::uuid,k,'Next synthetic purchase',120001,1,3,'monthly','Synthetic contact','11900000001',true)<>a then raise exception 'quota blocked an existing retry';end if;
+ if public.customer_save_interest(current_setting('qa.sm.token_a'),current_setting('qa.sm.store_a')::uuid,k,'Next synthetic purchase',120001,1,3,'monthly','Synthetic contact','11900000001',true)<>a then raise exception 'quota blocked an existing retry';end if;
 end$$;
 reset role;
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.user_b'))::text,true);
@@ -119,7 +122,7 @@ do $$declare q uuid;begin
 end$$;
 reset role;
 set local role anon;
-do $$begin if not public.customer_cancel_interest(repeat('A',43),current_setting('qa.sm.interest')::uuid) then raise exception 'owner cannot cancel interest';end if;end$$;
+do $$begin if not public.customer_cancel_interest(current_setting('qa.sm.token_a'),current_setting('qa.sm.interest')::uuid) then raise exception 'owner cannot cancel interest';end if;end$$;
 reset role;
 set local role authenticated;
 do $$declare denied boolean:=false;begin
@@ -135,9 +138,9 @@ end$$;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 set local role anon;
 do $$declare v_export jsonb;begin
- v_export:=public.customer_self_export(repeat('B',43));
+ v_export:=public.customer_self_export(current_setting('qa.sm.token_b'));
  if jsonb_array_length(v_export->'purchase_interests')<>1 or not exists(select 1 from jsonb_array_elements(v_export->'purchase_interests') x where x->>'id'=current_setting('qa.sm.new_customer_interest')) then raise exception 'self export missing own interest or leaking another CPF';end if;
- if public.customer_self_export(repeat('X',43)) is not null then raise exception 'invalid token exported data';end if;
+ if public.customer_self_export(current_setting('qa.sm.token_x')) is not null then raise exception 'invalid token exported data';end if;
 end$$;
 reset role;
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.operator'))::text,true);

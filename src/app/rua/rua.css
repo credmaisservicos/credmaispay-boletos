@@ -32,7 +32,8 @@ html:root .rua .capp-main > * { min-width: 0; }
 .rua-skeleton { min-height: 220px; }
 .rua-visit { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); }
 .rua-visit > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.rua-visit strong { font-size: 15px; overflow-wrap: anywhere; }
+.rua-visit-name { color: var(--ink); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
+.rua-item[id] { scroll-margin-block-start: 96px; }
 .rua-visit small { color: var(--muted); font-size: 13px; }
 .rua-visit small.is-late { color: var(--bad); font-weight: 700; }
 .rua-icon-btn { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--ink); }
@@ -67,9 +68,12 @@ html:root .rua .capp-main > * { min-width: 0; }
 .rua-actions :is(a, button) { min-height: 44px; }
 .rua-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
-/* Comissoes: a pagar x pago. */
-.rua-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.rua-pay .ob-big { font-size: clamp(22px, 6vw, 30px); }
+/* Extrato de comissões. */
+.rua .rua-statement-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.rua-statement-filters > label { display: grid; flex: 1 1 132px; min-width: 0; gap: 6px; }
+.rua-statement-filters > label:has(input[type="month"]) { flex-basis: 212px; }
+.rua-statement-filters :is(input, select) { min-width: 0; }
+.rua-statement-totals > div { grid-template-rows: 1fr auto; }
 .rua-ledger { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .rua-ledger > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); }
 .rua-ledger strong { font-size: 15px; overflow-wrap: anywhere; }
@@ -128,7 +132,7 @@ html:root .rua .capp-main > * { min-width: 0; }
 .rua-summary dt { color: var(--muted); }
 .rua-summary dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 
-@media (max-width: 380px) { .rua-pay, .rua-facts { grid-template-columns: 1fr; } .rua-goal-main { flex-wrap: wrap; } }
+@media (max-width: 380px) { .rua-facts { grid-template-columns: 1fr; } .rua-goal-main { flex-wrap: wrap; } }
 
 /* The follow-up chips lived in a scrolling row and the second one was cut at the card edge ("1 retorno(s) hoj"): they wrap instead. */
 .capp-card .chip-row { flex-wrap: wrap; overflow: visible; padding: 0 0 4px; }

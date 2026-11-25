@@ -5,14 +5,14 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
-import { sendCustomerMessage } from "@/lib/messages/welcome";
+import { sendCustomerMessageDelivery } from "@/lib/messages/delivery";
 import { operatorCan } from "@/lib/operator/permissions";
 
 type Context = NonNullable<Awaited<ReturnType<typeof getAccessContext>>>;
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 const day = (iso: string) => iso.split("-").reverse().join("/");
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-const back = (value: string) => /^\/operador(\/[A-Za-z0-9_/?=&%.#-]*)?$/.test(value) ? value : "/operador/cobranca-hoje";
+const back = (value: string) => /^\/operador(\/[A-Za-z0-9_/?=&%.#+*-]*)?$/.test(value) ? value : "/operador/cobranca-hoje";
 const withParam = (path: string, param: string) => { const [base, hash] = path.split("#"); return `${base}${base.includes("?") ? "&" : "?"}${param}${hash ? `#${hash}` : ""}`; };
 
 /**
@@ -56,20 +56,22 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   const detail = lines.map((item) => `• Parcela ${item.installment_number} — venceu ${day(item.due_on)} — ${money(item.updated)} hoje${item.digitable_line ? `\nLinha digitável: ${item.digitable_line}` : ""}${item.boleto_url ? `\nBoleto: ${item.boleto_url}` : ""}`).join("\n\n");
   const text = `Olá, ${first}! Aqui é a CredMaisPay, sobre o seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}).\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto, total atualizado hoje de ${money(total)}:\n\n${detail}\n\nVocê também vê tudo no app do cliente: ${base}/cliente\n\nSe já pagou, desconsidere. Precisa negociar? Responda esta mensagem.`;
   const emailText = `Olá, ${first}.\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto do seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}), total atualizado hoje de ${money(total)}.\n\n${detail}\n\n${base}/cliente\n\nSe já pagou, desconsidere. Para negociar, fale com a CredMaisPay pelo app.`;
-  const sent = await sendCustomerMessage({
+  const sent = await sendCustomerMessageDelivery({
     phone: channels.includes("whatsapp") ? customer.phone : null, email: channels.includes("email") ? customer.email : null,
     whatsappText: text, emailSubject: `Parcela em aberto — protocolo ${application.protocol}`, emailText,
     emailTitle: "Parcela em aberto", emailButton: "Ver e pagar no app", emailTone: "warn",
     idempotencyKey: `credmaispay-cobranca-${saleId}-${today()}-${channels.join("-")}`,
   });
-  const used = [sent.whatsapp ? "whatsapp" : null, sent.email ? "email" : null].filter(Boolean) as string[];
-  // shortcut: a channel that reported failure is released for a retry, even if the provider delivered before erroring; upgrade with a provider delivery id.
-  const notSent = channels.filter((channel) => !used.includes(channel));
+  const status = (channel: string) => channel === "whatsapp" ? sent.whatsapp : channel === "email" ? sent.email : "skipped";
+  const used = channels.filter((channel) => status(channel) === "accepted");
+  const notSent = channels.filter((channel) => status(channel) === "failed" || status(channel) === "skipped");
+  const uncertain = channels.filter((channel) => status(channel) === "unknown");
   if (notSent.length) await client.rpc("release_collection_send", { p_sale_id: saleId, p_channels: notSent });
   for (const channel of used) {
     await client.rpc("record_collection_contact", { p_sale_id: saleId, p_installment_id: null, p_channel: channel, p_outcome: "other", p_promised_on: null, p_note: `Cobrança enviada pelo sistema: ${lines.length} parcela(s), ${money(total)}.` });
   }
-  return { ok: used.length > 0, reason: used.length ? used.join(" e ") : "nenhum canal disponível (WhatsApp desconectado ou e-mail não configurado/sem e-mail)" };
+  const reason = [...used, ...(uncertain.length ? [`resultado incerto em ${uncertain.join(" e ")}; nova tentativa bloqueada hoje`] : [])].join(" e ");
+  return { ok: used.length > 0, reason: reason || "nenhum canal disponível (WhatsApp desconectado ou e-mail não configurado/sem e-mail)" };
 }
 
 async function operator() {
@@ -97,7 +99,8 @@ export async function sendCollectionNow(formData: FormData) {
 export async function sendCollectionToAll(formData: FormData) {
   const context = await operator();
   const channels = channelsOf(formData);
-  if (!channels.length) redirect("/operador/cobranca-hoje?cobranca=erro");
+  const path = back(String(formData.get("return_to") ?? ""));
+  if (!channels.length) redirect(withParam(path, "cobranca=erro"));
   const { data } = await context.client.rpc("collection_queue_today");
   const startOfDay = new Date(`${today()}T00:00:00-03:00`).getTime();
   const targets = ((data ?? []) as { sale_id: string; last_contact_at: string | null }[])
@@ -105,5 +108,5 @@ export async function sendCollectionToAll(formData: FormData) {
   let ok = 0;
   for (const row of targets) if ((await sendOne(context, row.sale_id, channels)).ok) ok++;
   revalidatePath("/operador/cobranca-hoje");
-  redirect(`/operador/cobranca-hoje?cobranca=lote&enviadas=${ok}&total=${targets.length}`);
+  redirect(withParam(path, `cobranca=lote&enviadas=${ok}&total=${targets.length}`));
 }

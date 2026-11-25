@@ -3,7 +3,6 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ActionMenu } from "@/components/action-menu";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
-import { Search, X } from "lucide-react";
 import { registerInstallmentBoleto } from "@/app/actions/applications";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ReversalNotice, ReversePaymentForm } from "@/components/billing/reverse-payment-form";
@@ -40,7 +39,7 @@ const FILTERS: {
 ];
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
-/** CredMaisPay (the operator) bills every store's installments: a due-date agenda on top, the installment list below. */
+/** Find installments across stores and consult the due-date agenda when needed. */
 export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; filtro?: string; q?: string; loja?: string; dia?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
@@ -68,7 +67,6 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     listQuery(),
     client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
   ]);
-  const error = summaryError ?? listError;
   const summary = new Map(((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[])
     .map((row) => [row.bucket, { count: Number(row.installment_count), cents: Number(row.amount_cents) }]));
   const listed = (data ?? []) as Installment[];
@@ -108,7 +106,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const until = addDays(today, 34);
   let upcomingQuery = client.from("installments").select("due_on, amount_cents").gte("due_on", today).lte("due_on", until).not("status", "in", "(paid,cancelled)").limit(10000);
   if (storeFilter) upcomingQuery = upcomingQuery.eq("store_id", storeFilter);
-  const { data: upcoming } = await upcomingQuery;
+  const { data: upcoming, error: upcomingError } = await upcomingQuery;
   const days = dueDays((upcoming ?? []) as { due_on: string; amount_cents: number }[], today, 35);
   const sumDays = (list: typeof days) => ({ count: list.reduce((total, day) => total + day.count, 0), cents: list.reduce((total, day) => total + day.cents, 0) });
   // dd/mm from the ISO day (the long date cut at 5 characters left only "21 de").
@@ -120,8 +118,8 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
 
   return <div className="page-content ob-page cb-page">
     <header className="ob-hello">
-      <div><p>A CredMaisPay cobra as parcelas de todas as lojas. O carnê é emitido automaticamente depois do aceite do contrato; registre boleto à mão só se a emissão falhar.</p><h1>Cobranças</h1></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/operador/vencidas">Parcelas vencidas</Link><Link className="ob-btn" href="/operador/cobrancas/lembretes">Avisos automáticos</Link></div>
+      <h1>Parcelas e boletos</h1>
+      {!summaryError && noBoleto.count > 0 && filter.key !== "sem-boleto" && <div className="ob-acts"><Link className="ob-btn" href={hrefFor("sem-boleto", { dia: "" }) + "#parcelas"}>Ver parcelas sem boleto</Link></div>}
     </header>
     {params.boleto && <div className="info-banner">Boleto registrado. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     <ReversalNotice baixa={params.baixa} erro={params.erro} />
@@ -130,49 +128,30 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     {params.erro === "boleto" && <ErrorNote>Não foi possível registrar o boleto. Confira o link HTTPS e se a parcela ainda não tem boleto.</ErrorNote>}
     {params.erro === "baixa" && <ErrorNote>Não foi possível dar baixa. Confira a data (até hoje), se a parcela ainda está em aberto e o valor: ele não pode passar da parcela com multa e juros da data.</ErrorNote>}
 
-    <div className="cb-agenda">
-      <section className="ob-card ob-dark" aria-labelledby="cb-week-title">
-        <div className="ob-head"><div><h2 id="cb-week-title">Agenda de vencimentos</h2><p>{storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas"} · próximos 7 dias · toque num dia para ver as parcelas</p></div></div>
-        <div className="cb-week-total"><strong className="ob-big"><CountUp value={weekTotal.cents} format="brl" /></strong><small>a receber em {plural(weekTotal.count)} nos próximos 7 dias</small></div>
-        <ol className="cb-week">{days.slice(0, 7).map((day, index) => <li key={day.key}><Link href={hrefFor(filter.key, { dia: dayFilter === day.key ? "" : day.key, pagina: "" })} className={`${index === 0 ? "is-today" : ""}${dayFilter === day.key ? " is-picked" : ""}`} aria-current={dayFilter === day.key ? "true" : undefined} aria-label={`${formatDay(day.key)}: ${formatCents(day.cents)} em ${plural(day.count)}`}>
-          <small>{index === 0 ? "hoje" : WEEKDAYS[new Date(`${day.key}T12:00:00Z`).getUTCDay()]}</small><b>{day.key.slice(8, 10)}</b>
-          <i aria-hidden="true"><u className="om-grow-y" style={{ height: `${day.cents ? Math.max(8, day.cents / dayMax * 100) : 0}%` }} /></i>
-          <span>{day.count ? formatCents(day.cents) : "—"}</span>
-        </Link></li>)}</ol>
-        <ul className="ob-bars cb-weeks" aria-label="Semanas seguintes">{weeks.map((item) => <li key={item.label}><div><span>{item.label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${item.cents / weekMax * 100}%` }} /></span><b>{item.count}</b></div></li>)}</ul>
-      </section>
-      <div className="cb-side">
-        <section className="ob-card"><div className="ob-head"><div><h2>Ciclo das parcelas</h2><p>{storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas"}</p></div></div>
-          <ul className="ob-bars">
-            <li><Link href={hrefFor("abertas", { dia: "" })}><span>A vencer</span><span className="ob-track"><i className="om-grow" style={{ width: `${toCome / cycleMax * 100}%` }} /></span><b>{summaryError ? "—" : toCome}</b></Link></li>
-            <li><Link href={hrefFor("vencidas", { dia: "" })}><span className="cb-bad">Vencidas</span><span className="ob-track"><i className="om-grow cb-bad-fill" style={{ width: `${overdue.count / cycleMax * 100}%` }} /></span><b>{summaryError ? "—" : overdue.count}</b></Link></li>
-            <li><Link href={hrefFor("pagas", { dia: "" })}><span>Pagas</span><span className="ob-track"><i className="om-grow" style={{ width: `${paid.count / cycleMax * 100}%` }} /></span><b>{summaryError ? "—" : paid.count}</b></Link></li>
-          </ul>
-          <p className="ob-quiet">{summaryError ? "Resumo indisponível agora." : `Em atraso: ${formatCents(overdue.cents)} em ${plural(overdue.count)}.`}</p>
-        </section>
-        <section className="ob-card cb-carnet"><div className="ob-head"><div><h2>Carnê automático</h2><p>Boleto de cada parcela, depois do aceite</p></div></div>
-          <strong className={`ob-big${noBoleto.count ? " cb-bad" : ""}`}>{summaryError ? "—" : noBoleto.count}</strong>
-          <p className="ob-label">{noBoleto.count ? "parcela(s) sem boleto: emissão pendente ou com falha" : "Todas as parcelas em aberto têm boleto."}</p>
-          {noBoleto.count > 0 && <Link className="ob-btn" href={hrefFor("sem-boleto", { dia: "" })}>Ver parcelas sem boleto</Link>}
-        </section>
-      </div>
-    </div>
-
-    <section className="ob-card" aria-labelledby="cb-list-title">
-      <div className="ob-head"><div><h2 id="cb-list-title">Parcelas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : " · todas as lojas"}{dayFilter ? ` · vencem em ${formatDay(dayFilter)}` : ""} · até 500{q ? " · busca nesta lista" : ""}</p></div><span className="ob-chip is-on">{items.length}</span></div>
-      <form method="get" className="cb-filters" role="search">
-        {filter.key !== "abertas" && <input type="hidden" name="filtro" value={filter.key} />}
-        {dayFilter && <input type="hidden" name="dia" value={dayFilter} />}
-        <div className="ob-search"><Search size={16} aria-hidden="true" /><label className="screen-reader-only" htmlFor="cb-q">Buscar cliente, protocolo ou loja</label><input id="cb-q" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /><button className="ob-chip" type="submit">Buscar</button></div>
-        <label className="cb-store">Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+    <section id="parcelas" className="ob-card" aria-labelledby="cb-list-title">
+      <div className="ob-head"><div><h2 id="cb-list-title">Parcelas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : " · todas as lojas"}{dayFilter ? ` · vencem em ${formatDay(dayFilter)}` : ""}</p></div><span className="ob-chip is-on">{listError ? "—" : items.length}</span></div>
+      <form method="get" action="/operador/cobrancas#parcelas" className="ob-work-filters" role="search">
+        <div className="ob-list-tools">
+          <label className="ob-list-field ob-list-search">Buscar parcela
+            <input name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
+          </label>
+          <label className="ob-list-field">Loja
+            <select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
+          </label>
+          <label className="ob-list-field">Situação
+            <select name="filtro" defaultValue={filter.key}>{FILTERS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+          </label>
+          <button className="ob-btn is-dark" type="submit">Aplicar</button>
+          {(dayFilter || rawQuery || storeFilter || filter.key !== "abertas") && <Link className="ob-btn" href="/operador/cobrancas#parcelas">Limpar</Link>}
+        </div>
+        <details open={Boolean(dayFilter)}>
+          <summary className="disclosure-button">Dia do vencimento</summary>
+          <div className="ob-list-tools"><label className="ob-list-field">Data<input type="date" name="dia" defaultValue={dayFilter} /></label></div>
+        </details>
       </form>
-      <nav className="ob-chips" aria-label="Situação das parcelas">
-        {FILTERS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor(item.key, { pagina: "" })} aria-current={item.key === filter.key ? "page" : undefined}>{item.label} · {summaryError ? "—" : sum(item.key).count}</Link>)}
-        {dayFilter && <Link className="ob-chip is-on" href={hrefFor(filter.key, { dia: "" })}>Dia {formatDay(dayFilter)} <X size={13} aria-hidden="true" /><span className="screen-reader-only">Remover filtro de dia</span></Link>}
-      </nav>
-      {error && <ErrorNote retry>Não foi possível carregar as cobranças.</ErrorNote>}
-      {!error && items.length === 0 && <div className="cb-empty"><strong>Nenhuma parcela neste filtro</strong><span>{listed.length === 0 && !dayFilter && !storeFilter ? "Quando uma venda for concluída, as parcelas aparecem aqui com vencimento, boleto e lembretes." : "Mude a situação, o dia ou a loja para ver as outras parcelas."}</span><Link className="ob-btn is-dark" href="/operador/cobrancas">Ver todas em aberto</Link></div>}
-      {items.length > 0 && <div className="cb-scroll"><table className="cb-table" aria-label={`Parcelas · ${filter.label}`}><thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Lembretes</th><th scope="col">Boleto</th><th scope="col">Pagamento</th></tr></thead><tbody>
+      {listError && <ErrorNote retry>Não foi possível carregar as parcelas.</ErrorNote>}
+      {!listError && items.length === 0 && <div className="cb-empty"><strong>Nenhuma parcela neste filtro</strong><span>{listed.length === 0 && !dayFilter && !storeFilter ? "Quando uma venda for concluída, as parcelas aparecem aqui com vencimento, boleto e lembretes." : "Mude a situação, o dia ou a loja para ver as outras parcelas."}</span><Link className="ob-btn is-dark" href="/operador/cobrancas">Ver todas em aberto</Link></div>}
+      {items.length > 0 && <div className="cb-scroll"><table className="cb-table" role="table" aria-label={`Parcelas · ${filter.label}`}><thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Boleto e ações</th></tr></thead><tbody>
         {pageItems.map((item) => {
           const sale = sales.get(item.sale_id);
           const display = installmentDisplay(item.status, item.due_on, today);
@@ -180,20 +159,66 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
           const email = notifications.get(`${item.id}:email`);
           const whatsapp = notifications.get(`${item.id}:whatsapp`);
           return <tr key={item.id}>
-            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"} · <Link href={`/crediario/carnes/${item.sale_id}`} className="underline">carnê</Link></small></td>
-            <td>{item.installment_number} / {sale?.installmentCount ?? "—"}<small>{sale ? PAYMENT_FREQUENCY_LABELS[sale.paymentFrequency] : "—"}</small></td>
-            <td className={display.overdue ? "cb-bad" : ""}>{formatDay(item.due_on)}</td>
-            <td className="cb-amount">{formatCents(item.amount_cents)}</td>
+            <td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small></td>
+            <td><span className="cb-mobile-label" aria-hidden>Parcela</span>{item.installment_number} / {sale?.installmentCount ?? "—"}<small>{sale ? PAYMENT_FREQUENCY_LABELS[sale.paymentFrequency] : "—"}</small></td>
+            <td className={display.overdue ? "cb-bad" : ""}><span className="cb-mobile-label" aria-hidden>Vencimento</span>{formatDay(item.due_on)}</td>
+            <td className="cb-amount"><span className="cb-mobile-label" aria-hidden>Valor</span>{formatCents(item.amount_cents)}</td>
             <td><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
-            <td><small>E-mail: {email ? NOTIFICATION_LABELS[email] ?? email : "—"}</small><small>WhatsApp: {whatsapp ? NOTIFICATION_LABELS[whatsapp] ?? whatsapp : "—"}</small></td>
-            <td className="cb-acts">{href ? <a href={href} target="_blank" rel="noreferrer" className="ob-chip">2ª via do boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={hrefFor(filter.key)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></ModalAction> : "—"}{canFinance && href && !["paid", "cancelled"].includes(item.status) && <ActionMenu><BoletoCorrection kind="installment" id={item.id} url={href} line={item.digitable_line} /></ActionMenu>}</td>
-            <td className="cb-acts">{item.status === "paid" ? <div className="grid gap-1"><span className="text-muted">Pago{item.paid_method === "manual" ? " (baixa manual)" : ""}</span>{canFinance && item.paid_method === "manual" && <ReversePaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} />}</div> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : canFinance ? <ManualPaymentForm kind="installment" id={item.id} returnTo={hrefFor(filter.key)} today={today} title={`Parcela ${item.installment_number}${sale ? `/${sale.installmentCount} · ${sale.customerName}` : ""}`} /> : <span className="text-muted">Em aberto</span>}</td>
+            <td className="cb-acts"><div className="ob-acts">
+              {href ? <a href={href} target="_blank" rel="noreferrer" className="ob-chip">2ª via do boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={pageHref(page)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></ModalAction> : null}
+              <ActionMenu label="Mais ações" title="Opções da parcela">
+                <Link className="button-secondary" href={'/crediario/carnes/' + item.sale_id}>Abrir carnê</Link>
+                {canFinance && href && !["paid", "cancelled"].includes(item.status) && <BoletoCorrection kind="installment" id={item.id} url={href} line={item.digitable_line} />}
+                {canFinance && (item.status === "paid"
+                  ? item.paid_method === "manual" && <ReversePaymentForm kind="installment" id={item.id} returnTo={pageHref(page)} />
+                  : item.status !== "cancelled" && <ManualPaymentForm kind="installment" id={item.id} returnTo={pageHref(page)} today={today} title={"Parcela " + item.installment_number + (sale ? "/" + sale.installmentCount + " · " + sale.customerName : "")} />)}
+                <div className="cb-reminder-status">
+                  <strong>Lembretes do vencimento</strong>
+                  <p>E-mail {email ? NOTIFICATION_LABELS[email] ?? email : "sem registro"}</p>
+                  <p>WhatsApp {whatsapp ? NOTIFICATION_LABELS[whatsapp] ?? whatsapp : "sem registro"}</p>
+                </div>
+              </ActionMenu>
+            </div></td>
           </tr>;
         })}
       </tbody></table></div>}
-      <ListPagination page={page} count={items.length} pageSize={pageSize} href={pageHref} label="Páginas das parcelas" />
+      <ListPagination page={page} count={items.length} pageSize={pageSize} href={target => pageHref(target) + "#parcelas"} label="Páginas das parcelas" />
       {listed.length >= 500 && <p className="ob-quiet">A lista mostra as 500 parcelas mais recentes deste filtro e a busca vale só para elas.</p>}
     </section>
-    <p className="ob-quiet">Os boletos são emitidos em nome da CredMaisPay. A loja não cobra: ela acompanha as vendas e recebe a antecipação da venda.</p>
+    <details className="ob-card ob-fold">
+      <summary className="disclosure-button">Agenda de vencimentos e resumo</summary>
+      <div className="ob-fold-content">
+        <div className="cb-agenda">
+          <section className="ob-card ob-dark" aria-labelledby="cb-week-title">
+            <div className="ob-head"><div><h2 id="cb-week-title">Agenda de vencimentos</h2><p>{storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas"} · próximos 7 dias · toque num dia para ver as parcelas</p></div></div>
+            {upcomingError ? <ErrorNote retry>Não foi possível carregar a agenda.</ErrorNote> : <>
+              <div className="cb-week-total"><strong className="ob-big"><CountUp value={weekTotal.cents} format="brl" /></strong><small>a receber em {plural(weekTotal.count)} nos próximos 7 dias</small></div>
+              <ol className="cb-week">{days.slice(0, 7).map((day, index) => <li key={day.key}><Link href={hrefFor(filter.key, { dia: dayFilter === day.key ? "" : day.key }) + "#parcelas"} className={`${index === 0 ? "is-today" : ""}${dayFilter === day.key ? " is-picked" : ""}`} aria-current={dayFilter === day.key ? "true" : undefined} aria-label={`${formatDay(day.key)}: ${formatCents(day.cents)} em ${plural(day.count)}`}>
+                <small>{index === 0 ? "hoje" : WEEKDAYS[new Date(`${day.key}T12:00:00Z`).getUTCDay()]}</small><b>{day.key.slice(8, 10)}</b>
+                <i aria-hidden="true"><u className="om-grow-y" style={{ height: `${day.cents ? Math.max(8, day.cents / dayMax * 100) : 0}%` }} /></i>
+                <span>{day.count ? formatCents(day.cents) : "—"}</span>
+              </Link></li>)}</ol>
+              <ul className="ob-bars cb-weeks" aria-label="Semanas seguintes">{weeks.map((item) => <li key={item.label}><div><span>{item.label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${item.cents / weekMax * 100}%` }} /></span><b>{item.count}</b></div></li>)}</ul>
+            </>}
+          </section>
+          <div className="cb-side">
+            <section className="ob-card"><div className="ob-head"><div><h2>Ciclo das parcelas</h2><p>{storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas"}</p></div></div>
+              <ul className="ob-bars">
+                <li><Link href={hrefFor("abertas", { dia: "" }) + "#parcelas"}><span>A vencer</span><span className="ob-track"><i className="om-grow" style={{ width: `${toCome / cycleMax * 100}%` }} /></span><b>{summaryError ? "—" : toCome}</b></Link></li>
+                <li><Link href={hrefFor("vencidas", { dia: "" }) + "#parcelas"}><span className="cb-bad">Vencidas</span><span className="ob-track"><i className="om-grow cb-bad-fill" style={{ width: `${overdue.count / cycleMax * 100}%` }} /></span><b>{summaryError ? "—" : overdue.count}</b></Link></li>
+                <li><Link href={hrefFor("pagas", { dia: "" }) + "#parcelas"}><span>Pagas</span><span className="ob-track"><i className="om-grow" style={{ width: `${paid.count / cycleMax * 100}%` }} /></span><b>{summaryError ? "—" : paid.count}</b></Link></li>
+              </ul>
+              <p className="ob-quiet">{summaryError ? "Resumo indisponível agora." : `Em atraso: ${formatCents(overdue.cents)} em ${plural(overdue.count)}.`}</p>
+            </section>
+            <section className="ob-card cb-carnet"><div className="ob-head"><div><h2>Carnê automático</h2><p>Boleto de cada parcela, depois do aceite</p></div></div>
+              <strong className={`ob-big${noBoleto.count ? " cb-bad" : ""}`}>{summaryError ? "—" : noBoleto.count}</strong>
+              <p className="ob-label">{summaryError ? "Consulta indisponível." : noBoleto.count ? "parcela(s) sem boleto: emissão pendente ou com falha" : "Todas as parcelas em aberto têm boleto."}</p>
+
+            </section>
+          </div>
+        </div>
+        <p className="ob-quiet">A CredMaisPay emite o carnê após o aceite do contrato. Use o registro manual do boleto quando a emissão falhar.</p>
+      </div>
+    </details>
   </div>;
 }

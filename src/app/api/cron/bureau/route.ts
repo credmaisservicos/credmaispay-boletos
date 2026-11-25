@@ -18,12 +18,29 @@ export async function POST(request: Request) {
   const catalog = await syncBureauCatalog(admin);
   const { data: pending, error } = await admin.from("bureau_consultations").select(PENDING_COLUMNS)
     .eq("status", "processando").lt("created_at", new Date(Date.now() - 10_000).toISOString()).order("created_at").limit(20);
-  if (error) return NextResponse.json({ error: "query_failed" }, { status: 500 });
+  if (error) {
+    const { error: heartbeatError } = await admin.rpc("record_heartbeat", {
+      p_job: "bureau", p_ok: false, p_error: "consultation_queue_unavailable", p_details: { catalog },
+    });
+    return NextResponse.json({ error: heartbeatError ? "heartbeat_failed" : "query_failed" }, { status: heartbeatError ? 503 : 500 });
+  }
   let finished = 0;
   for (const row of (pending ?? []) as PendingConsultation[]) {
     if ((await refreshConsultation(admin, row)) !== "processando") finished++;
   }
-  const ok = catalog !== "failed";
-  await admin.rpc("record_heartbeat", { p_job: "bureau", p_ok: ok, p_error: ok ? null : "catalogo_indisponivel", p_details: { pending: pending?.length ?? 0, finished, catalog } });
-  return NextResponse.json({ ok: true, pending: pending?.length ?? 0, finished, catalog });
+  const { count: uncertain, error: uncertainError } = await admin.from("bureau_consultations").select("id", { count: "exact", head: true })
+    .eq("status", "processando").eq("error_code", "provider_submission_uncertain");
+  if (uncertainError) {
+    const { error: heartbeatError } = await admin.rpc("record_heartbeat", {
+      p_job: "bureau", p_ok: false, p_error: "reconciliation_queue_unavailable", p_details: { catalog, pending: pending?.length ?? 0, finished },
+    });
+    return NextResponse.json({ error: heartbeatError ? "heartbeat_failed" : "reconciliation_query_failed" }, { status: heartbeatError ? 503 : 500 });
+  }
+  const ok = catalog !== "failed" && (uncertain ?? 0) === 0;
+  const { error: heartbeatError } = await admin.rpc("record_heartbeat", {
+    p_job: "bureau", p_ok: ok, p_error: catalog === "failed" ? "catalogo_indisponivel" : (uncertain ?? 0) ? "submission_uncertain" : null,
+    p_details: { pending: pending?.length ?? 0, finished, uncertain: uncertain ?? 0, catalog },
+  });
+  if (heartbeatError) return NextResponse.json({ error: "heartbeat_failed" }, { status: 503 });
+  return NextResponse.json({ ok, pending: pending?.length ?? 0, finished, uncertain: uncertain ?? 0, catalog }, { status: ok ? 200 : 503 });
 }

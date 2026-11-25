@@ -38,7 +38,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
 
   return <div className="page-content ob-page fc-page">
     <header className="ob-hello">
-      <div><p>Entradas e saídas do mês para conferência e para o contador.</p><h1>Fechamento de {label}</h1></div>
+      <h1>Fechamento de {label}</h1>
       <div className="ob-acts"><a className="ob-btn is-dark" href={`/operador/fechamento/exportar?mes=${month}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a></div>
     </header>
     <nav className="ob-card fc-bar" aria-label="Período do fechamento">
@@ -62,14 +62,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
             <div className={Number(closing.overdue_cents) ? "is-hot" : undefined}><dt>Vencido hoje</dt><dd>{formatCents(Number(closing.overdue_cents))}</dd></div></dl>
         </section>
       </div>
-      <section className="ob-card fc-chart"><Waterfall title="Como o resultado se forma" caption={label} format={formatCents} steps={[
-        { label: "Parcelas", value: Number(closing.installments_cents) },
-        { label: "Entradas", value: Number(closing.entries_cents) },
-        { label: "Acordos", value: Number(closing.agreements_cents) },
-        { label: "Antecipações", value: -Number(closing.payouts_generated_cents) },
-        { label: "Mensalidades", value: Number(closing.fees_cents) },
-        { label: "Resultado", value: result, total: true },
-      ]} /></section>
+
       <div className="fc-break">
         <section className="ob-card"><div className="ob-head"><div><h2>Demonstrativo do mês</h2><p>O mesmo conteúdo do CSV</p></div></div><table className="fc-table"><tbody>
           {closingLines(closing).map(([name, cents, note]) => <tr key={name} className={name.startsWith("  ") ? "is-sub" : name.startsWith("Resultado") || name.startsWith("Total") ? "is-total" : ""}>
@@ -83,17 +76,29 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
             <tr><th scope="row">Recuperado após a baixa no mês</th><td>{formatCents(Number(writeOff.recovered_cents))}</td><td><small>{Number(writeOff.recovered_count)} parcela(s) paga(s) depois da baixa</small></td></tr>
           </tbody></table> : <p className="ob-ghost">Sem dados de perdas para este mês. Quando uma parcela for baixada como perda em Vencidas, ela entra aqui.</p>}
         </section>
-      </div></>}
+      </div>      <details className="ob-card ob-fold fc-chart">
+        <summary>Como o resultado se forma</summary>
+        <Waterfall title="Como o resultado se forma" caption={label} format={formatCents} steps={[
+        { label: "Parcelas", value: Number(closing.installments_cents) },
+        { label: "Entradas", value: Number(closing.entries_cents) },
+        { label: "Acordos", value: Number(closing.agreements_cents) },
+        { label: "Antecipações", value: -Number(closing.payouts_generated_cents) },
+        { label: "Mensalidades", value: Number(closing.fees_cents) },
+        { label: "Resultado", value: result, total: true },
+      ]} />
+      </details>
+    </>}
     <section className="ob-card">
       <div className="ob-head"><div><h2>Resultado por loja</h2><p>Recebido, antecipado, comissão e mensalidade de cada loja no mês</p></div></div>
       {stores.length === 0 ? <p className="ob-ghost">Nenhuma loja com movimento neste mês.</p> : <div className="fc-scroll"><table className="fc-stores"><thead><tr><th>Loja</th><th>Recebido</th><th>Antecipações</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>
         {stores.map((row) => <tr key={row.store_id}><td><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.name}</Link></td><td>{formatCents(Number(row.received_cents))}</td><td>{formatCents(Number(row.payouts_cents))}</td><td>{formatCents(Number(row.commission_cents))}</td><td>{formatCents(Number(row.fees_cents))}</td><td className="fc-result"><b className={Number(row.result_cents) < 0 ? "is-negative" : undefined}>{formatCents(Number(row.result_cents))}</b><i aria-hidden="true"><u className={`om-grow${Number(row.result_cents) < 0 ? " is-negative" : ""}`} style={{ width: `${Math.abs(Number(row.result_cents)) / storeMax * 100}%` }} /></i></td></tr>)}
       </tbody></table></div>}
     </section>
-    {cash.length > 0 && <section className="ob-card">
-      <div className="ob-head"><div><h2>Fluxo de caixa projetado</h2><p>O que deve entrar nos próximos 12 meses se os clientes pagarem em dia (valores brutos)</p></div></div>
+    {cash.length > 0 && <details className="ob-card ob-fold">
+      <summary>Fluxo de caixa projetado</summary>
+      <p className="ob-quiet">Previsão bruta para os próximos 12 meses se os clientes pagarem em dia.</p>
       <MonthBars title="Previsto por mês" caption="Parcelas e acordos com vencimento em cada mês" points={cash.map((row) => { const total = Number(row.installments_cents) + Number(row.agreements_cents); return { key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month}T12:00:00Z`)).replace(".", ""), value: total, display: formatCents(total) }; })} />
-    </section>}
+    </details>}
     {query.meta && <div className="info-banner" role="status">Meta mensal salva.</div>}
     {query.erro === "meta" && <ErrorNote>Não foi possível salvar a meta. Use um valor como 100.000,00.</ErrorNote>}
     {query.erro === "permissao" && <ErrorNote>Só administradores mudam a meta mensal.</ErrorNote>}

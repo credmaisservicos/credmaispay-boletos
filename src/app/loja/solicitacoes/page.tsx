@@ -1,15 +1,19 @@
 import { searchTerm } from "@/lib/security/document-ref.mjs";
+import { ActionMenu } from "@/components/action-menu";
 import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
+import { StoreCrumb } from "@/components/store/store-crumb";
+import { storeSaleStep } from "@/lib/workflow/store-sale";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { Calculator, Download, Eye, FilePlus2, Search } from "lucide-react";
+import { Calculator, Download, Eye, FilePlus2 } from "lucide-react";
 import { PreviewDrawer, PreviewRows } from "@/components/store/preview-drawer";
 import { selectByIds } from "@/lib/queries/batch";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
 import { applicationTone, StoreApplicationStatus } from "@/components/store/store-status";
+import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { CopyProtocol } from "@/components/store/copy-protocol";
 import { ListPagination } from "@/components/list-pagination";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
@@ -20,7 +24,6 @@ import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime, todayInBrazil }
 import { hideCpf } from "@/lib/ui/masks";
 import { addDays } from "@/lib/ui/dates";
 import { WaitTimer } from "@/components/wait-timer";
-import { CountUp } from "@/components/operator/count-up";
 import { StoreSavedFilters } from "@/components/store/saved-filters";
 import { StoreToast } from "@/components/store/store-toast";
 import { BulkActions, BulkCheck, BulkSelectAll } from "@/components/store/bulk-actions";
@@ -29,7 +32,7 @@ const GROUPS: { key: string; label: string; statuses: string[] | null }[] = [
   { key: "todas", label: "Todas", statuses: null },
   { key: "documentos", label: "Aguardando documentos", statuses: ["needs_information"] },
   { key: "aprovadas", label: "Aprovadas para venda", statuses: ["approved"] },
-  { key: "acao", label: "Sua vez", statuses: ["needs_information", "approved"] },
+  { key: "acao", label: "Precisa de ação", statuses: ["needs_information", "approved"] },
   { key: "andamento", label: "Em análise", statuses: ["submitted", "in_review"] },
   { key: "vendidas", label: "Vendidas", statuses: ["sale_completed"] },
   { key: "contrato", label: "Aguardando aceite do contrato", statuses: ["sale_completed"] },
@@ -45,13 +48,14 @@ function waitedFor(iso: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
   return minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 1440)} dia(s)`;
 }
-/** Groups shown as chips; the others stay in the "Mais filtros" select. */
-const CHIPS = ["todas", "documentos", "aprovadas", "andamento", "vendidas"];
+/** Familiar status counts for the options that describe the loaded list. */
+const COUNTED_GROUPS = ["todas", "acao", "documentos", "aprovadas", "andamento", "rascunhos", "vendidas"];
 
 export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string; lote?: string; ref?: string }> }) {
   const { client, storeId, user, membership } = await requireStore();
   const params = await searchParams;
   const canSell = storeCan(membership, "vender");
+  const canComplete = canSell && storeCan(membership, "vendas_sensiveis");
   const { term: rawQuery, ref } = searchTerm(params);
   const q = rawQuery.toLocaleLowerCase("pt-BR");
   const digits = q.replace(/\D/g, "");
@@ -94,7 +98,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const waitingCount = periodFiltered.filter(isWaiting).length;
   const filtered = atStore ? periodFiltered.filter(isWaiting) : periodFiltered;
   const loadSaleDetails = async (applications: typeof filtered) => {
-    const { data: saleRows } = await selectByIds<{ id: string; application_id: string; entry_cents: number; entry_status: string; entry_charge_method: string | null }>(client, "sales", "id, application_id, entry_cents, entry_status, entry_charge_method", applications.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
+    const { data: saleRows } = await selectByIds<{ id: string; application_id: string; status: string; entry_cents: number; entry_status: string; entry_charge_method: string | null }>(client, "sales", "id, application_id, status, entry_cents, entry_status, entry_charge_method", applications.filter((row) => row.status === "sale_completed").map((row) => row.id), "application_id");
     const entryByApp = new Map(saleRows.map((row) => [row.application_id, row]));
     const { data: contractRows } = await selectByIds<{ sale_id: string; status: string }>(client, "sale_contracts", "sale_id, status", saleRows.map((row) => row.id), "sale_id");
     const contractBySale = new Map(contractRows.map((row) => [row.sale_id, row.status]));
@@ -153,23 +157,39 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const invalidRange = Boolean(from && to && from > to) || (minCents !== null && maxCents !== null && minCents > maxCents);
 
   const countOf = (key: string) => filtered.filter((row) => inGroup(GROUPS.find((entry) => entry.key === key)!, row)).length;
-  const yourTurn = countOf("acao");
+  const actionCount = result.error ? 0 : countOf("acao");
+  const listHref = page > 1 ? `${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page}` : hrefFor(group.key);
+  const returnParam = applicationReturnParam(applicationListQuery(listHref.split("?")[1]));
+  const detailHref = (id: string) => `/loja/solicitacoes/${id}${returnParam ? `?${returnParam}` : ""}`;
+  const newForCustomer = `/loja/solicitacoes/nova?cliente=`;
   /** Next step for the store on a row (also the main button of the preview). */
   const actionFor = (row: (typeof allRows)[number]) => {
     const status = statusOf(row);
-    return !canSell ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver solicitação" } : status === "expired"
-      ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}`, label: "Nova solicitação" }
+    const sale = entryByApp.get(row.id);
+    const contractStatus = contractOf(row.id);
+    if (canSell && sale?.status === "active" && (contractStatus === "pending" || (contractStatus === "accepted" && sale.entry_status === "pending" && sale.entry_cents > 0))) {
+      const step = storeSaleStep({
+        detailHref: detailHref(row.id),
+        saleHref: "/loja/solicitacoes/" + row.id + "/venda" + (returnParam ? "?" + returnParam : ""),
+        approved: false, sale, contractStatus, contractUnavailable: false, canSell, canComplete,
+        delivery: null, deliveryUnavailable: false,
+      });
+      if (step?.action) return step.action;
+    }
+    return !canSell ? { href: detailHref(row.id), label: "Ver solicitação" } : status === "expired"
+      ? { href: `${newForCustomer}${row.customer_id}${returnParam ? `&${returnParam}` : ""}`, label: "Nova solicitação" }
       : row.status === "rejected" || row.status === "cancelled"
-      ? { href: `/loja/solicitacoes/nova?cliente=${row.customer_id}&valor=${(Number(row.proposed_sale_amount_cents) / 100).toFixed(2)}&parcelas=${row.proposed_installment_count}&frequencia=${row.proposed_payment_frequency}`, label: "Refazer com ajustes" }
+      ? { href: `${newForCustomer}${row.customer_id}&valor=${(Number(row.proposed_sale_amount_cents) / 100).toFixed(2)}&parcelas=${row.proposed_installment_count}&frequencia=${row.proposed_payment_frequency}${returnParam ? `&${returnParam}` : ""}`, label: "Refazer com ajustes" }
       : row.status === "needs_information"
-      ? { href: `/loja/solicitacoes/${row.id}`, label: "Ver pedido" }
+      ? { href: `${detailHref(row.id)}#pendencia`, label: "Ver pendência" }
       : row.status === "draft"
-        ? { href: `/loja/solicitacoes/nova?retomar=${row.id}`, label: "Continuar" }
-        : { href: `/loja/solicitacoes/${row.id}`, label: row.status === "approved" ? "Concluir venda" : "Abrir" };
+        ? { href: `/loja/solicitacoes/nova?retomar=${row.id}${returnParam ? `&${returnParam}` : ""}`, label: "Continuar" }
+        : row.status === "approved" && canComplete
+          ? { href: `/loja/solicitacoes/${row.id}/venda${returnParam ? `?${returnParam}` : ""}#confirmar-venda`, label: "Concluir venda" }
+          : { href: detailHref(row.id), label: "Abrir" };
   };
   const statusBadge = (row: (typeof allRows)[number]) => <StoreApplicationStatus status={statusOf(row)} />;
   // Preview drawer (?ver=<id>): only a row of the current filtered list, so the URL never reaches another store's data.
-  const listHref = page > 1 ? `${hrefFor(group.key)}${hrefFor(group.key).includes("?") ? "&" : "?"}pagina=${page}` : hrefFor(group.key);
   const previewHref = (id: string) => `${listHref}${listHref.includes("?") ? "&" : "?"}ver=${id}`;
   const preview = typeof params.ver === "string" ? allRows.find((row) => row.id === params.ver) ?? null : null;
   const previewAction = preview ? actionFor(preview) : null;
@@ -180,52 +200,55 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : bulkDone ? `${bulkDone} rascunho(s) descartado(s).` : null} />
     {bulkKept > 0 && <ErrorNote>{bulkKept} rascunho(s) não puderam ser descartados: já foram enviados ou têm documentos. Eles continuam em Rascunhos.</ErrorNote>}
     {params.lote === "vazio" && <ErrorNote>Selecione pelo menos um rascunho para descartar.</ErrorNote>}
-    <div className="ob-hello">
-      <div><p>{yourTurn ? `${yourTurn} na sua vez` : "Nada na sua vez"} · {waitingCount ? `${waitingCount} cliente(s) esperando na loja` : "ninguém esperando na loja"}</p><h1>Solicitações</h1></div>
-      <div className="ob-acts">{storeCan(membership, "vender") && <a className="ob-btn" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={16} aria-hidden /> Exportar CSV</a>}{canSell && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link>}</div>
-    </div>
-    <nav className="lv-funnel om-stagger" aria-label="Etapas das solicitações">
-      <div className="ob-card ob-dark"><div className="ob-head"><h2>Sua vez</h2>{yourTurn > 0 && <span className="om-live" aria-hidden="true" />}</div><strong className="lv-num"><CountUp value={yourTurn} /></strong><div className="lv-side-links"><IntentLink href={hrefFor("documentos")} className="ob-chip">Aguardando documentos <b>{countOf("documentos")}</b></IntentLink><IntentLink href={hrefFor("aprovadas")} className="ob-chip">Concluir venda <b>{countOf("aprovadas")}</b></IntentLink></div></div>
-      {(["andamento", "vendidas", "rascunhos"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-card" aria-current={group.key === key ? "true" : undefined}><div className="ob-head"><h2>{item.label}</h2></div><strong className="lv-num"><CountUp value={countOf(key)} /></strong><span className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${filtered.length ? Math.round(countOf(key) / filtered.length * 100) : 0}%` }} /></span></IntentLink>; })}
-    </nav>
-    <div className="lv-side-links ob-chips" aria-label="Outras situações">{(["expiradas", "recusadas", "canceladas"] as const).map((key) => { const item = GROUPS.find((entry) => entry.key === key)!; return <IntentLink key={key} href={hrefFor(key)} className="ob-chip" aria-current={group.key === key ? "true" : undefined}>{item.label} <b>{countOf(key)}</b></IntentLink>; })}</div>
+    <header className="ob-hello">
+      <div><StoreCrumb parent="Loja" href="/loja">Solicitações</StoreCrumb><h1>Solicitações</h1></div>
+      {canSell && <div className="ob-acts"><Link href={returnParam ? `/loja/solicitacoes/nova?${returnParam}` : "/loja/solicitacoes/nova"} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link><ActionMenu label="Mais opções" title="Solicitações"><Link className="button-secondary" href="/loja/simulador"><Calculator size={16} aria-hidden /> Simular parcelas</Link></ActionMenu></div>}
+    </header>
     <section className="panel">
-      <SearchForm to="/loja/solicitacoes" className="search-form" role="search">
-        <label className="store-filter-field" htmlFor="application-search">Buscar solicitação<input id="application-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo…" /></label>
+      <SearchForm key={hrefFor(group.key)} to="/loja/solicitacoes" className="ob-work-filters" role="search">
         {atStore && <input type="hidden" name="loja" value="1" />}
-        <button className="button-secondary" type="submit"><Search size={16} aria-hidden /> Buscar</button>
-        <details className="w-full" open={Boolean(from || to || params.min || params.max || who || order !== "recentes" || !CHIPS.includes(group.key))}>
-          <summary className="disclosure-button">Filtros e ordenação</summary>
+        <div className="ob-list-tools">
+          <label className="ob-list-field ob-list-search" htmlFor="application-search">Buscar solicitação
+            <input id="application-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo" />
+          </label>
+          <label className="ob-list-field" htmlFor="store-status">Situação
+            <select id="store-status" name="filtro" defaultValue={group.key}>
+              {[...GROUPS, ...(GROUPS.includes(group) ? [] : [group])].map((item) => <option key={item.key} value={item.key}>{item.label}{!result.error && COUNTED_GROUPS.includes(item.key) && " (" + countOf(item.key) + ")"}</option>)}
+            </select>
+          </label>
+          <button className="ob-btn is-dark" type="submit">Aplicar</button>
+        </div>
+        <details open={Boolean(from || to || params.min || params.max || who || order !== "recentes")}>
+          <summary className="disclosure-button">Mais filtros</summary>
           <div className="store-filter-grid">
-            <label className="store-filter-field" htmlFor="store-status">Situação<select id="store-status" name="filtro" defaultValue={group.key}>{[...GROUPS, ...(GROUPS.includes(group) ? [] : [group])].map((item) => <option key={item.key} value={item.key}>{item.key === "todas" ? "Todas as situações" : item.label}</option>)}</select></label>
             <label className="store-filter-field" htmlFor="store-from">Criada a partir de<input id="store-from" name="de" type="date" defaultValue={from} max={to || undefined} /></label>
             <label className="store-filter-field" htmlFor="store-to">Criada até<input id="store-to" name="ate" type="date" defaultValue={to} min={from || undefined} /></label>
             <label className="store-filter-field" htmlFor="store-min">Valor mínimo (R$)<input id="store-min" name="min" inputMode="decimal" autoComplete="off" defaultValue={params.min ?? ""} placeholder="Ex.: 100,00" /></label>
             <label className="store-filter-field" htmlFor="store-max">Valor máximo (R$)<input id="store-max" name="max" inputMode="decimal" autoComplete="off" defaultValue={params.max ?? ""} placeholder="Ex.: 2000,00" /></label>
             {memberList.length > 1 && <label className="store-filter-field" htmlFor="store-who">Quem cadastrou<select id="store-who" name="quem" defaultValue={params.quem ?? ""}><option value="">Toda a equipe</option><option value="eu">Só as minhas</option>{memberList.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)}</select></label>}
             <label className="store-filter-field" htmlFor="store-order">Ordenação<select id="store-order" name="ordem" defaultValue={order}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas</option><option value="valor">Maior valor</option><option value="cliente">Cliente (A–Z)</option></select></label>
-            <button className="button-secondary" type="submit">Aplicar filtros</button>
           </div>
+          <nav className="chip-row !flex-wrap !overflow-visible" aria-label="Atalhos de período">
+            {periods.map((period) => { const active = from === period.de && to === period.ate; return <IntentLink key={period.key} className="filter-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</IntentLink>; })}
+          </nav>
         </details>
       </SearchForm>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/solicitacoes" />
       {params.visao === "erro" && <p className="form-error" role="alert">Não foi possível salvar ou remover o filtro. Use um nome curto e diferente dos outros (até 12 filtros).</p>}
       <StoreSavedFilters scope="solicitacoes" current={hrefFor(group.key, true, false).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
       {invalidRange && <ErrorNote>O início do período ou valor mínimo é maior que o final. Ajuste os campos ou limpe os filtros.</ErrorNote>}
-      <FilterChips active={group.key} items={GROUPS.filter((item) => CHIPS.includes(item.key)).map((item) => ({
-        key: item.key, label: item.label, href: hrefFor(item.key),
-        count: filtered.filter((row) => inGroup(item, row)).length,
-      }))} />
-      <nav className="chip-row !pt-0" aria-label="Atalhos de período">
-        <IntentLink className="filter-chip" href={linkWith({ loja: atStore ? "" : "1" })} aria-current={atStore ? "true" : undefined}>Cliente na loja <span className="chip-count">{waitingCount}</span></IntentLink>
-        {periods.map((period) => { const active = from === period.de && to === period.ate; return <IntentLink key={period.key} className="filter-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</IntentLink>; })}
-      </nav>
+      {(waitingCount > 0 || atStore || actionCount > 0) && <nav className="ob-chips" aria-label="Atalhos de trabalho">
+        {actionCount > 0 && group.key !== "acao" && <IntentLink className="ob-chip" href={hrefFor("acao")}>Precisa de ação <span className="chip-count">{actionCount}</span></IntentLink>}
+        {(waitingCount > 0 || atStore) && <IntentLink className="ob-chip" href={linkWith({ loja: atStore ? "" : "1" })} aria-current={atStore ? "true" : undefined}>Cliente na loja <span className="chip-count">{waitingCount}</span></IntentLink>}
+      </nav>}
       {result.error && <ErrorNote retry>Falha ao carregar solicitações. Tente novamente.</ErrorNote>}
       {!result.error && rows.length === 0 && (activeFilters.length === 0 && result.rows.length === 0
-        ? <div className="lv-empty-start"><div><h2>Nenhuma solicitação ainda</h2><p className="ob-quiet">Cada proposta enviada à análise aparece aqui, com a situação e o próximo passo. Comece simulando as parcelas com o cliente ou abra a primeira solicitação.</p></div>
-          {canSell && <div className="ob-acts"><Link className="ob-btn" href="/loja/simulador"><Calculator size={16} aria-hidden /> Simular parcelas</Link><Link className="ob-btn is-dark" href="/loja/solicitacoes/nova"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link></div>}</div>
-        : <div className="empty-state"><p>{q ? "Nenhuma solicitação corresponde à busca. Confira o CPF ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."}</p>{(q || atStore || from || to) && <IntentLink href={hrefFor(group.key, false)} className="button-secondary mt-3">Limpar filtros</IntentLink>}</div>)}
-      {!result.error && <StoreResultSummary page={page} count={rows.length} total={allRows.length} />}
+        ? <div className="lv-empty-start"><div><h2>Nenhuma solicitação ainda</h2><p className="ob-quiet">As solicitações aparecem aqui com a situação e o próximo passo.{canSell ? " Simule as parcelas ou abra uma solicitação para começar." : ""}</p></div></div>
+        : <div className="empty-state"><p>{q ? "Nenhuma solicitação corresponde à busca. Confira o número ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."} Ajuste ou limpe os filtros acima.</p></div>)}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3">
+        {!result.error && rows.length > 0 && <StoreResultSummary page={page} count={rows.length} total={allRows.length} />}
+        {canSell && <a className="button-secondary ml-auto" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={16} aria-hidden /> Exportar CSV</a>}
+      </div>
       {!result.error && result.rows.length >= 5000 && <p className="page-footnote">Mostrando as 5.000 solicitações mais recentes. Use a busca ou o período para encontrar as mais antigas.</p>}
       {rows.length > 0 && canSell && <BulkActions query={hrefFor(group.key).split("?")[1] ?? ""} />}
       {rows.length > 0 && <PreviewRows><div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards lv-preview-table min-w-[760px]">
@@ -236,14 +259,14 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
           const action = actionFor(row);
           return <tr key={row.id} data-preview={previewHref(row.id)} data-tone={applicationTone(status)} className={[preview?.id === row.id ? "is-active" : "", isWaiting(row) ? "is-waiting" : ""].filter(Boolean).join(" ") || undefined}>
             {canSell && <td className="lv-check-cell"><BulkCheck id={row.id} draft={row.status === "draft" && !row.discarded_at} label={`Selecionar ${result.customers.get(row.customer_id) ?? "cliente"}, ${row.protocol}`} /></td>}
-            <td><IntentLink href={`/loja/solicitacoes/${row.id}`} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</IntentLink><small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""} · <Link href={`/loja/clientes/${row.customer_id}`} className="row-subtle-link">ver cliente</Link></small>{isWaiting(row) && <span className="lv-waiting"><span className="om-live" aria-hidden="true" /><WaitTimer since={row.submitted_at ?? row.created_at} /></span>}</td>
+            <td>{row.discarded_at ? <strong className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</strong> : <IntentLink href={detailHref(row.id)} className="row-title">{result.customers.get(row.customer_id) ?? "Cliente"}</IntentLink>}<small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""} · <Link href={`/loja/clientes/${row.customer_id}`} className="row-subtle-link">ver cliente</Link></small>{isWaiting(row) && <span className="lv-waiting"><span className="om-live" aria-hidden="true" /><WaitTimer since={row.submitted_at ?? row.created_at} /></span>}</td>
             <td data-label="Proposta"><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td data-label="Situação">{statusBadge(row)}
               {status === "approved" && daysLeft(row.id) !== null && <small className={daysLeft(row.id)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row.id) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row.id)} dia(s)`}</small>}
               {row.status === "sale_completed" && Number(entryByApp.get(row.id)?.entry_cents ?? 0) > 0 && <small className={entryByApp.get(row.id)?.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>{entryByApp.get(row.id)?.entry_charge_method === "store_pix" && entryByApp.get(row.id)?.entry_status !== "paid" ? "Entrada recebida na loja · repasse pendente" : `Entrada ${entryByApp.get(row.id)?.entry_status === "paid" ? "paga" : "pendente"}`}</small>}
               {row.status === "sale_completed" && contractOf(row.id) && contractOf(row.id) !== "cancelled" && <small className={contractOf(row.id) === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {contractOf(row.id) === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>
             <td data-label="Criada em" className="text-muted">{formatDateTime(row.created_at)}</td>
-            <td className="text-right"><div className="inline-actions"><Link href={previewHref(row.id)} scroll={false} className="button-secondary" data-preview-id={row.id} aria-label={`Prévia de ${result.customers.get(row.customer_id) ?? "cliente"}, ${row.protocol}`}><Eye size={16} aria-hidden /> Prévia</Link>{(row.discarded_at || !["Abrir", "Ver solicitação"].includes(action.label)) && <IntentLink href={row.discarded_at ? `/loja/solicitacoes/${row.id}` : action.href} className={action.label === "Concluir venda" && !row.discarded_at ? "button-primary" : "button-secondary"}>{row.discarded_at ? "Ver rascunho" : action.label}</IntentLink>}{canSell && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
+            <td className="text-right"><div className="inline-actions !flex-wrap">{row.discarded_at ? <IntentLink href={detailHref(row.id)} className="button-secondary">Ver rascunho</IntentLink> : !["Abrir", "Ver solicitação"].includes(action.label) && <IntentLink href={action.href} className={action.label === "Concluir venda" ? "button-primary" : "button-secondary"}>{action.label}</IntentLink>}<Link href={previewHref(row.id)} scroll={false} className="button-secondary" data-preview-id={row.id} aria-label={`Prévia de ${result.customers.get(row.customer_id) ?? "cliente"}, ${row.protocol}`}><Eye size={16} aria-hidden /> Prévia</Link>{canSell && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
           </tr>;
         })}</tbody>
       </table></div></PreviewRows>}
@@ -263,7 +286,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       </ul>
       <div className="lv-drawer-acts">
         {previewNext && <Link className="ob-btn is-dark" href={previewNext.href}>{previewNext.label}</Link>}
-        <Link className={previewNext ? "ob-btn" : "ob-btn is-dark"} href={`/loja/solicitacoes/${preview.id}`}>Abrir ficha</Link>
+        {previewNext?.label !== "Ver pendência" && <Link className={previewNext ? "ob-btn" : "ob-btn is-dark"} href={detailHref(preview.id)}>{preview.discarded_at ? "Ver rascunho" : "Abrir ficha"}</Link>}
         <Link className="ob-btn" href={`/loja/clientes/${preview.customer_id}`}>Ver cliente</Link>
       </div>
     </PreviewDrawer>}

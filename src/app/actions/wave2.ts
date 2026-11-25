@@ -77,7 +77,7 @@ export async function saveDelivery(formData: FormData) {
     checklist, notes: field(formData, "notes").slice(0, 1000) || null, updated_by: context.user.id, updated_at: new Date().toISOString(),
   });
   if (error) redirect(flag(back, "erro=entrega"));
-  revalidatePath(back);
+  revalidatePath(back.split("?")[0]);
   redirect(flag(back, "entrega=1"));
 }
 

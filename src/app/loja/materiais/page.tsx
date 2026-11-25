@@ -9,10 +9,12 @@ import { storeListPage, storeQueryText } from "@/lib/store/list-filters";
 import { publicStoreLink } from "@/lib/store/public-link";
 import { MATERIAL_GROUPS, materialCategory } from "@/lib/store/material-categories";
 import { StoreCrumb } from "@/components/store/store-crumb";
+import { storeCan } from "@/lib/store/permissions";
 
 type Params = { grupo?: string; q?: string; formato?: string; pagina?: string };
 export default async function StoreMaterialsPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const { client, storeId } = await requireStore();
+  const { client, storeId, membership } = await requireStore();
+  const canPrintLabels = storeCan(membership, "produtos");
   const params = await searchParams, q = storeQueryText(params.q), kind = Object.hasOwn(MATERIAL_KINDS, params.formato ?? "") ? params.formato! : "";
   const [{ data, error, count }, { data: store, error: storeError }] = await Promise.all([
     client.from("marketing_materials").select("id, title, description, kind, object_path, mime_type, caption, starts_on, ends_on, created_at", { count: "exact" }).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(300),
@@ -28,15 +30,15 @@ export default async function StoreMaterialsPage({ searchParams }: { searchParam
   const bucket = client.storage.from("marketing-materials"), link = storeError ? null : publicStoreLink("ficha", store?.slug);
   const href = (next: number) => `/loja/materiais?${new URLSearchParams({ q, grupo: group, formato: kind, pagina: String(next) })}`;
   return <div className="page-content store-list-page store-complete store-materials ob-page lm-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Divulgação" href="/loja/divulgacao">Materiais</StoreCrumb><h1>Materiais de divulgação</h1><p>Posts, banners e cartazes prontos: baixe a arte e copie a legenda com o link da sua ficha.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/etiquetas">Etiquetas de preço</Link><Link className="ob-btn is-dark" href="/loja/divulgacao">Link e QR da ficha</Link></div></header>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Divulgação" href="/loja/divulgacao">Materiais</StoreCrumb><h1>Materiais de divulgação</h1><p>Escolha uma arte para baixar. A legenda inclui o link da ficha quando disponível.</p></div><div className="ob-acts">{canPrintLabels && <Link className="ob-btn" href="/loja/etiquetas">Etiquetas de preço</Link>}<Link className="ob-btn" href="/loja/divulgacao">Link e cartaz da ficha</Link></div></header>
     <section className="panel om-rise"><form method="get" className="store-filter-grid complete-filters"><label className="store-filter-field">Buscar material<input name="q" type="search" maxLength={100} defaultValue={q} placeholder="Título ou descrição…" /></label><label className="store-filter-field">Grupo<select name="grupo" defaultValue={group}><option value="">Todos os grupos</option><option value="meu-ramo">Do meu ramo</option>{Object.entries(MATERIAL_GROUPS).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label><label className="store-filter-field">Formato<select name="formato" defaultValue={kind}><option value="">Todos os formatos</option>{Object.entries(MATERIAL_KINDS).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label><div className="inline-actions"><button className="button-secondary" type="submit">Aplicar filtros</button>{(q || group || kind) && <Link className="button-secondary" href="/loja/materiais">Limpar filtros</Link>}</div></form>{!error && <p className="store-result-summary" role="status">{filtered.length} material(is) no filtro, entre os {all.length} mais recentes carregados{(count ?? 0) > all.length ? ` de ${count} disponíveis` : ""}. Busca e filtros se aplicam a esta coleção de até 300 materiais.</p>}</section>
     {!link && <ErrorNote retry>O link da ficha e o ramo da loja não puderam ser confirmados. As legendas serão copiadas sem o link da loja; confira antes de publicar.</ErrorNote>}
     {error ? <ErrorNote retry>Não foi possível carregar os materiais de divulgação.</ErrorNote> : <>{!visible.length && <section className="ob-card">{q || group || kind
       ? <EmptyGuide title="Nenhum material neste filtro" text="Tente outra palavra, outro grupo ou outro formato." guide="materiais"><Link className="ob-btn is-dark" href="/loja/materiais">Limpar filtros</Link></EmptyGuide>
       : <EmptyGuide title="A biblioteca ainda está vazia" text="A CredMaisPay publica aqui posts, banners e cartazes para a sua loja. Enquanto isso, divulgue o link e o QR da ficha." guide="materiais" steps={[
         { label: "Divulgue o link da ficha online", hint: "QR code, WhatsApp e cartaz para imprimir", href: "/loja/divulgacao" },
-        { label: "Imprima etiquetas com a parcela", hint: "O preço no crediário na prateleira", href: "/loja/etiquetas" },
-        { label: "Peça um material para o seu ramo", hint: "Abra um chamado para a CredMaisPay", href: "/loja/suporte#novo" },
+        ...(canPrintLabels ? [{ label: "Imprima etiquetas com a parcela", hint: "O preço no crediário na prateleira", href: "/loja/etiquetas" }] : []),
+        { label: "Peça um material para o seu ramo", hint: "Abra um chamado para a CredMaisPay", href: "/loja/suporte?novo=1#novo" },
       ]} />}</section>}{sections.map(name => <section key={name} className="complete-card-list om-rise"><h2>{name}</h2><div className="material-grid om-stagger">{visible.filter(item => item.category.name === name).map(({ material }) => <MaterialCard key={material.id} material={material} share={link ? `Faça sua ficha: ${link}` : undefined} url={bucket.getPublicUrl(material.object_path).data.publicUrl} downloadUrl={bucket.getPublicUrl(material.object_path, { download: downloadName(material) }).data.publicUrl} />)}</div></section>)}<ListPagination page={page} count={filtered.length} pageSize={pageSize} href={href} label="Páginas de materiais" /></>}
   </div>;
 }

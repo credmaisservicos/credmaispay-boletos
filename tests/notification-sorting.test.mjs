@@ -159,7 +159,7 @@ test("dashboard pagination, search and period controls retain sorting", async ()
 });
 test("dashboard keeps its primary action visible and secondary actions in a menu", async () => {
   const tree = await reportPage("painel", {});
-  const nav = nodes(tree, node => node.type === "nav" && node.props["aria-label"] === "Período e ações rápidas")[0];
+  const nav = nodes(tree, node => node.type === "nav" && node.props["aria-label"] === "Atalhos do painel")[0];
   const menu = nodes(nav, node => node.type === "ActionMenu" && node.props.label === "Mais ações")[0];
   assert.ok(menu);
   assert.equal(menu.props.title, "Ações do painel");
