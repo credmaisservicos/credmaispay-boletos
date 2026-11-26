@@ -89,8 +89,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("application_decisions").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("action", "approved").gte("created_at", todayStart),
    ]),
    Promise.all([
-    // Reminders due: the inner join keeps only customers this user may see (notes are store-wide).
-    client.from("store_customer_notes").select("id, body, remind_on, customer_id, customers!inner(full_name)").eq("store_id", storeId).eq("done", false)
+    // Select the tenant-scoped foreign key explicitly because notes also reference customers by id alone.
+    client.from("store_customer_notes").select("id, body, remind_on, customer_id, customers!store_customer_notes_customer_same_store!inner(full_name)").eq("store_id", storeId).eq("done", false)
       .not("remind_on", "is", null).lte("remind_on", today).order("remind_on").limit(20),
     client.from("sales").select("id, created_at, entry_charge_method").eq("store_id", storeId).eq("status", "active").eq("entry_status", "pending").lt("created_at", twoDaysAgo).order("created_at").limit(20),
     client.from("sale_contracts").select("sale_id, created_at").eq("store_id", storeId).eq("status", "pending").lt("created_at", twoDaysAgo).order("created_at").limit(20),

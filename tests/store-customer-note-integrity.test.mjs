@@ -23,3 +23,8 @@ test("the migration chain validates legacy customer-note links before accepting 
   assert.match(migrations, /alter table public\.store_customer_notes\s+validate constraint store_customer_notes_customer_same_store/i);
   assert.match(readFileSync(new URL("../tests/db/store-customer-note-integrity.sql", import.meta.url), "utf8"), /convalidated/);
 });
+
+test("the store dashboard embeds reminder customers through the tenant-scoped relationship", () => {
+  const home = readFileSync(new URL("../src/app/loja/page.tsx", import.meta.url), "utf8");
+  assert.match(home, /from\("store_customer_notes"\)\.select\("[^"]*customers!store_customer_notes_customer_same_store!inner\(full_name\)"\)\.eq\("store_id", storeId\)/);
+});

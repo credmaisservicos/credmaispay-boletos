@@ -5696,6 +5696,12 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "store_customer_notes_customer_same_store"
+            columns: ["customer_id", "store_id"]
+            referencedRelation: "customers"
+            referencedColumns: ["id", "store_id"]
+          },
+          {
             foreignKeyName: "store_customer_notes_store_id_fkey"
             columns: ["store_id"]
             referencedRelation: "stores"
