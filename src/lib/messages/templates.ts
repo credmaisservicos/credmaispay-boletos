@@ -109,11 +109,32 @@ export function renderMessage(text: string, values: MessageValues) {
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+export function renderCustomerMessageBody(key: MessageKey, text: string, values: MessageValues) {
+  let body = renderMessage(text, values);
+  const append = (value: string | undefined, label = "") => {
+    if (value && !body.includes(value)) body = [body, `${label}${value}`].filter(Boolean).join("\n\n");
+  };
+
+  if (key.endsWith("_welcome")) {
+    append(values.link_cliente);
+  } else if (key.endsWith("_paid")) {
+    append(values.parcela, "Pagamento de ");
+    append(values.valor, "Valor recebido: ");
+  } else {
+    if (key.includes("_overdue")) append(values.valor_atualizado, "Valor atualizado hoje: ");
+    else append(values.valor, "Valor: ");
+    append(values.link);
+    append(values.link_pix, "Prefere Pix? Pague sem login: ");
+  }
+  append(values.protocolo, "Protocolo: ");
+  return body;
+}
+
 export function sampleValues(): MessageValues {
   return {
     nome: "Maria", valor: "R$ 150,00", vencimento: "10 de dezembro de 2026", valor_atualizado: "R$ 153,15",
     encargos: "Após o vencimento incidem multa de 2,00% e juros de 1,00% ao mês. Valor atualizado hoje: R$ 153,15.",
     link: "https://boleto.exemplo/123", linha_digitavel: "00190.00009 01234.567890 12345.678901 1 23450000015000", protocolo: "CMP-2026-000123",
-    parcela: "parcela 2/6", loja: "Ótica Central", link_cliente: "https://crediario.exemplo/c/abc", link_pix: "https://crediario.exemplo/pagar/abc",
+    parcela: "parcela 2/6", loja: "Ótica Central", link_cliente: "https://crediario.exemplo/c/abc", link_pix: "https://crediario.exemplo/pagar/abc", link_app: "https://crediario.exemplo/cliente",
   };
 }

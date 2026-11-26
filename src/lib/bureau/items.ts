@@ -1,6 +1,8 @@
 /** Catalog row as cached in bureau_items (provider price in cents). */
 export type BureauItem = { code: string; name: string; price_cents: number; documents: string[]; requires_cep: boolean; updated_at: string };
 
+export const MAX_BUREAU_REUSE_DAYS = 90;
+
 export const BUREAU_GROUPS = ["Cadastro e Receita", "Score", "Restrições SPC/Serasa/Boa Vista", "Protestos e outros", "Pacotes completos"] as const;
 const GROUP_OF: Record<string, (typeof BUREAU_GROUPS)[number]> = {
   cpf_receita: "Cadastro e Receita", renda_presumida: "Cadastro e Receita",

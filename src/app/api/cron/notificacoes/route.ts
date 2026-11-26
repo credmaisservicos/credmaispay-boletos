@@ -7,9 +7,9 @@ import { lateChargesCents, percentText, readCollectionPolicy, type CollectionPol
 import { logger } from "@/lib/logger";
 import { pushDueReminders } from "@/lib/push/send";
 import { deliverCustomerNotices } from "@/lib/customer/notices";
-import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
+import { DEFAULT_MESSAGES, renderCustomerMessageBody, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
 import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
-import { emailFromText } from "@/lib/email/layout";
+import { emailFromText, emailLayout } from "@/lib/email/layout";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { pushFeeBlockWarning } from "@/lib/push/send";
@@ -80,11 +80,6 @@ function linksFor(job: NotificationJob): PayLinks {
   return { boleto, pay };
 }
 
-/** Pix link line added when the text (default or custom) does not place {{link_pix}} itself. */
-function withPixLine(body: string, links: PayLinks) {
-  return links.boleto && links.pay && !body.includes(links.pay) ? `${body}\n\nPrefere Pix? Pague sem login: ${links.pay}` : body;
-}
-
 function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: PayLinks) {
   const key = templateKey(job, channel);
   const policy = readCollectionPolicy({ holidays }, job);
@@ -101,7 +96,7 @@ function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: 
     protocolo: job.protocol,
   };
   const template = templates[key];
-  return { subject: template.subject ? renderMessage(template.subject, values) : "", body: renderMessage(template.body, values) };
+  return { subject: template.subject ? renderMessage(template.subject, values) : "", body: renderCustomerMessageBody(key, template.body, values) };
 }
 
 /** Late reminders show the policy and the amount updated to today (fine + interest). */
@@ -118,12 +113,15 @@ async function deliverEmail(job: NotificationJob) {
   const message = messageFor(job, "email", links);
   const overdue = job.reminder_kind.startsWith("overdue");
   // The boleto stays the button when there is one; otherwise the Pix payment link is.
-  const link = links.boleto ? new URL(links.boleto).toString() : links.pay!;
-  const blocks = message.body.split(/\n{2,}/).filter((block) => block.trim() !== link && block.trim() !== links.pay);
-  const body = withPixLine(blocks.join("\n\n"), links);
-  const finalHtml = links.boleto
-    ? emailFromText(`${body}\n\n${link}`, { title: overdue ? "Parcela em aberto" : "Lembrete de pagamento", buttonLabel: "Abrir boleto", tone: overdue ? "warn" : "brand", note: "Pague somente pelo boleto enviado pela CredMaisPay. Se já pagou, desconsidere." })
-    : emailFromText(`${body}\n\n${link}`, { title: overdue ? "Parcela em aberto" : "Lembrete de pagamento", buttonLabel: "Pagar com Pix", tone: overdue ? "warn" : "brand", note: "Pague somente pelo link enviado pela CredMaisPay. O link vale por 7 dias. Se já pagou, desconsidere." });
+  const link = (links.boleto ?? links.pay)!;
+  const finalHtml = emailLayout({
+    title: overdue ? "Parcela em aberto" : "Lembrete de pagamento",
+    paragraphs: message.body.split(/\n{2,}/).filter((block) => block.trim() !== link),
+    button: { label: links.boleto ? "Abrir boleto" : "Pagar com Pix", url: link },
+    tone: overdue ? "warn" : "brand",
+    note: links.boleto ? "Pague somente pelo boleto enviado pela CredMaisPay. Se já pagou, desconsidere."
+      : "Pague somente pelo link enviado pela CredMaisPay. O link vale por 7 dias. Se já pagou, desconsidere.",
+  });
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(15_000),
@@ -144,7 +142,7 @@ async function deliverWhatsApp(job: NotificationJob) {
   const senders = await getEvolutionConfigs();
   if (!senders.length) throw new Error("evolution_not_configured");
   const links = linksFor(job);
-  const message = withPixLine(messageFor(job, "whatsapp", links).body, links);
+  const message = messageFor(job, "whatsapp", links).body;
   const number = toWhatsAppNumber(job.customer_phone);
   if (!number) throw new Error("whatsapp_invalid_number");
   const status = await sendTextWithFallback(number, message, senders);
@@ -332,13 +330,14 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
       nome: receipt.customer_name.split(" ")[0] || "cliente", valor: money(Number(receipt.paid_amount_cents ?? receipt.amount_cents)), vencimento: "", valor_atualizado: "",
       encargos: "", link: "", linha_digitavel: "", protocolo: receipt.protocol, parcela: receipt.label,
     };
-    const template = templates[`${receipt.channel}_paid` as MessageKey];
+    const key = `${receipt.channel}_paid` as const;
+    const template = templates[key];
+    const body = renderCustomerMessageBody(key, template.body, values);
     let errorCode: string | null = null;
     try {
       if (receipt.channel === "email") {
         const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
         if (!apiKey || !from || !receipt.customer_email) throw new Error("email_unavailable");
-        const body = renderMessage(template.body, values);
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST", signal: AbortSignal.timeout(15_000),
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-receipt-${receipt.receipt_id}` },
@@ -348,7 +347,7 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
         if (!response.ok) throw new Error(`resend_http_${response.status}`);
       } else {
         const number = toWhatsAppNumber(receipt.customer_phone);
-        if (!number || await sendTextWithFallback(number, renderMessage(template.body, values)) !== "accepted") throw new Error("whatsapp_unavailable");
+        if (!number || await sendTextWithFallback(number, body) !== "accepted") throw new Error("whatsapp_unavailable");
       }
       sent += 1;
     } catch (caught) {

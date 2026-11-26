@@ -5,7 +5,7 @@ import { Mail, RotateCcw, Save, Send } from "lucide-react";
 import { saveMessageTemplate } from "@/app/actions/operations";
 import { sendMessageTemplateTest, type MessageTestState } from "@/app/actions/message-test";
 import { PendingSubmit } from "@/components/pending-submit";
-import { MESSAGE_PLACEHOLDERS, renderMessage, sampleValues, type MessageKey } from "@/lib/messages/templates";
+import { MESSAGE_PLACEHOLDERS, renderCustomerMessageBody, renderMessage, sampleValues, type MessageKey } from "@/lib/messages/templates";
 
 /** One template: form on the left, the message as the customer sees it on the right, updated while typing. */
 export function MessageEditor({ messageKey, channel, hint, subject: initialSubject, body: initialBody, custom }: { messageKey: MessageKey; channel: "email" | "whatsapp"; hint: string; subject: string | null; body: string; custom: boolean }) {
@@ -14,6 +14,7 @@ export function MessageEditor({ messageKey, channel, hint, subject: initialSubje
   const area = useRef<HTMLTextAreaElement>(null);
   const [test, testAction, testing] = useActionState<MessageTestState, FormData>(sendMessageTemplateTest, {});
   const sample = sampleValues();
+  const preview = renderCustomerMessageBody(messageKey, body, sample);
   const insert = (field: string) => {
     const el = area.current;
     const start = el?.selectionStart ?? body.length, end = el?.selectionEnd ?? body.length;
@@ -38,8 +39,8 @@ export function MessageEditor({ messageKey, channel, hint, subject: initialSubje
     <div className="msg-preview" aria-live="polite">
       <p className="ob-quiet"><span className="ob-dot" aria-hidden="true" /> Como o cliente vê, com dados de exemplo</p>
       {channel === "whatsapp"
-        ? <div className="ob-phone"><p className="ob-bubble msg-bubble">{renderMessage(body, sample) || "O texto aparece aqui."}<small>10:00 ✓✓</small></p></div>
-        : <div className="msg-mail"><p className="msg-mail-from"><Mail size={14} aria-hidden="true" /> CredMaisPay</p><strong>{renderMessage(subject, sample) || "Assunto do e-mail"}</strong><div className="msg-mail-body">{renderMessage(body, sample) || "O texto aparece aqui."}</div><span className="msg-mail-button">Abrir boleto</span></div>}
+        ? <div className="ob-phone"><p className="ob-bubble msg-bubble">{preview}<small>10:00 ✓✓</small></p></div>
+        : <div className="msg-mail"><p className="msg-mail-from"><Mail size={14} aria-hidden="true" /> CredMaisPay</p><strong>{renderMessage(subject, sample) || "Assunto do e-mail"}</strong><div className="msg-mail-body">{preview}</div></div>}
     </div>
   </div>;
 }

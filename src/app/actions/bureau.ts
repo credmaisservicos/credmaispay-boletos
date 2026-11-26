@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { issueStoreCreditTopupCharge } from "@/lib/bank/store-credit-charge";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
+import { MAX_BUREAU_REUSE_DAYS } from "@/lib/bureau/items";
 import { refreshOwnConsultation, submitConsultation, syncBureauCatalog } from "@/lib/bureau/run";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
@@ -113,7 +114,7 @@ export async function saveBureauSettings(formData: FormData) {
   if (!Number.isInteger(markup) || markup < 0 || markup > 50000) redirect("/operador/configuracoes/consultas?erro=bureau");
   const days = Number(field(formData, "reuse_days"));
   const defaultItems = z.array(z.string().regex(/^[a-z0-9_]{2,60}$/)).max(15).safeParse(formData.getAll("items"));
-  if (!Number.isInteger(days) || days < 0 || days > 365 || !defaultItems.success) redirect("/operador/configuracoes/consultas?erro=bureau");
+  if (!Number.isInteger(days) || days < 0 || days > MAX_BUREAU_REUSE_DAYS || !defaultItems.success) redirect("/operador/configuracoes/consultas?erro=bureau");
   const { error } = await context.client.rpc("set_bureau_settings_full", {
     p_markup_bps: markup, p_store_enabled: formData.get("store_enabled") === "on", p_default_items: defaultItems.data, p_reuse_days: days,
   });

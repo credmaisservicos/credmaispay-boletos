@@ -52,7 +52,7 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
   const deepRequestNonce = randomUUID();
   const [catalog, { data: rowRefs, error: rowRefsError }, { data: application }, { data: settings }, { data: pendingSubmission, error: pendingSubmissionError }] = await Promise.all([
     loadBureauCatalog(client),
-    client.from("bureau_consultations").select("id, items, status, provider_cost_cents, created_at, provider_id, provider_ref, cached_at, error_code")
+    client.from("bureau_consultations").select("id, items, status, provider_cost_cents, created_at, finished_at, provider_id, provider_ref, cached_at, error_code")
       .eq("application_id", applicationId).order("created_at", { ascending: false }).limit(5),
     client.from("applications").select("customer_id").eq("id", applicationId).maybeSingle(),
     client.from("platform_settings").select("bureau_reuse_days").eq("singleton", true).maybeSingle(),
@@ -117,9 +117,10 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
     </form>}
     {rows.map((row) => {
       const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
+      const reportDate = row.cached_at ?? row.finished_at;
       return <div key={row.id} className="mt-3 grid gap-2">
         <p className="text-[12px]"><span className={`status-pill ${tone}`}>{label}</span> {formatDateTime(row.created_at)} · {row.items.map((code: string) => names[code] ?? code).join(", ")} · custo {formatCents(Number(row.provider_cost_cents))}
-          {row.cached_at && <> · <strong>resultado guardado de {formatDateTime(row.cached_at)}</strong></>}{row.status === "concluido" && (row.provider_id || row.provider_ref) && <> · <a className="table-link action-control" href={`/api/consultas/${row.id}/pdf`}>Baixar PDF</a></>}</p>
+          {row.status === "concluido" && reportDate && <> · <strong>Laudo de <time dateTime={reportDate}>{formatDateTime(reportDate)}</time>{row.cached_at && " (reaproveitado)"}</strong></>}{row.status === "concluido" && (row.provider_id || row.provider_ref) && <> · <a className="table-link action-control" href={`/api/consultas/${row.id}/pdf`}>Baixar PDF</a></>}</p>
         {row.status === "concluido" && <BureauResultView results={row.results} names={names} />}
       </div>;
     })}

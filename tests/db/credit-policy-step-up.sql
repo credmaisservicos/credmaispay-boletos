@@ -35,6 +35,22 @@ begin
   perform set_config('request.jwt.claims',jsonb_set(v_claims,'{amr,0,timestamp}',to_jsonb(floor(extract(epoch from now()))))::text,true);
   perform public.set_approval_validity(9);
   perform public.set_auto_approval(false,50000,3);
+  begin
+    perform public.set_auto_approval(true,-1,3);
+    raise exception 'negative automatic approval ceiling accepted';
+  exception when check_violation then null; end;
+  begin
+    perform public.set_auto_approval(true,10000001,3);
+    raise exception 'automatic approval ceiling above limit accepted';
+  exception when check_violation then null; end;
+  begin
+    perform public.set_auto_approval(true,50000,0);
+    raise exception 'minimum paid installments below one accepted';
+  exception when check_violation then null; end;
+  begin
+    perform public.set_auto_approval(true,50000,101);
+    raise exception 'minimum paid installments above one hundred accepted';
+  exception when check_violation then null; end;
   perform public.set_cpf_credit_limit(v_cpf,50000,'QA');
   reset role;
   if not exists(select 1 from public.platform_settings where singleton and approval_valid_days=9 and not auto_approve_enabled

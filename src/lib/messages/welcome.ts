@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
-import { DEFAULT_MESSAGES, renderMessage, type MessageKey, type MessageValues } from "@/lib/messages/templates";
+import { DEFAULT_MESSAGES, renderCustomerMessageBody, renderMessage, type MessageKey, type MessageValues } from "@/lib/messages/templates";
 import { sendCustomerMessageDelivery, type ChannelDelivery, type CustomerMessage } from "@/lib/messages/delivery";
 
 /** Sends a WhatsApp (if the instance is online) and an e-mail to the customer. Failures never throw. */
@@ -27,11 +27,10 @@ export async function sendSaleLinks(client: SupabaseClient, saleId: string, link
       protocolo: application?.protocol ?? "", loja: store?.name ?? "a loja", link_cliente: link, link_app: `${portalBase}/cliente`,
     };
     const email = template("email_welcome"), whatsapp = template("whatsapp_welcome");
-    const withLink = (text: string) => text.includes(link) ? text : `${text}\n\n${link}`;
     const result = await sendCustomerMessageDelivery({
       phone: channel === "whatsapp" ? customer.phone : null, email: channel === "email" ? customer.email : null,
       idempotencyKey: `credmaispay-sale-links-${saleId}-${channel}-${Date.now()}`,
-      whatsappText: withLink(renderMessage(whatsapp.body, values)), emailSubject: renderMessage(email.subject ?? "Seu contrato CredMaisPay", values), emailText: withLink(renderMessage(email.body, values)),
+      whatsappText: renderCustomerMessageBody("whatsapp_welcome", whatsapp.body, values), emailSubject: renderMessage(email.subject ?? "Seu contrato CredMaisPay", values), emailText: renderCustomerMessageBody("email_welcome", email.body, values),
       emailTitle: "Sua compra foi aprovada", emailButton: "Abrir contrato", emailTone: "good",
     });
     return result[channel];

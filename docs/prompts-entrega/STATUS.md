@@ -1,5 +1,7 @@
 # Status da execução
 
+## Registro de 25/11/2026
+
 Responsável real: Claude Code (Opus 5.5), sessão única, papéis executados em sequência. Sem agentes paralelos ativos salvo indicação.
 Branch `fullfocussdev/implementacao-auditoria-20261125`, HEAD `b1bd14f`. O trabalho está **fora do Git** (≈491 modificados, 208 novos, 2 removidos): não há artefato reproduzível por SHA.
 Backup do estado inicial: ref local `refs/backup/entrega-20261125-inicio` (`84173fb`), criada com índice temporário; working tree e índice intactos. Restaurar arquivo: `git checkout refs/backup/entrega-20261125-inicio -- <arquivo>`.
@@ -184,11 +186,16 @@ Retomada em `fullfocussdev/implementacao-auditoria-20261125`, HEAD inicial `13ab
 | F15-13 | Premissa do plano corrigida | `case_followup_aftersales` e `case_followup_history` também atendem o app do cliente por token em Compras e Pós-venda. O teste SQL `case-followup.sql` valida o acesso do titular e recusa o acesso indevido. A permissão do PostgREST foi preservada. |
 | F15-16 | Textos padrão corrigidos, integração pendente | A segunda etapa e as seguintes de e-mail e WhatsApp indicam Atendimento no app. Os textos personalizados precisam ser conferidos na homologação. O webhook que transforma respostas do WhatsApp em atendimento continua pendente. |
 | F15-18 | Feito nos textos padrão | A terceira etapa em diante informa a data e o valor atualizado sem anunciar um último aviso. O teste reproduziu a mensagem anterior e validou os textos e os rótulos do painel. |
+| F15-19 | Feito localmente | Lembretes, confirmações de pagamento e boas-vindas completam os campos essenciais omitidos em modelos antigos ou novos. Valores, protocolos e links vêm da própria operação. A prévia e o teste do editor usam a mesma regra. Os dois canais foram testados com dados fictícios. |
 | F15-24 | Feito localmente | A tela de tarifas usa R$ 129,00 como padrão da mensalidade no formulário, na prévia e em Restaurar padrão. A taxa de adesão continua em R$ 99,90. O teste reproduziu o padrão antigo e conferiu a preservação da mensalidade já cadastrada. Restaurar padrão preenche o formulário, que só é gravado após Salvar. |
+| F15-25 | Feito localmente | A migration `202611260338` limita a reutilização a 90 dias e reduz configurações legadas acima do teto. Mantém o histórico e a opção de consulta nova. A mesa de análise mostra a data original do laudo. O teste SQL confirmou 89 dias, recusou 91 e verificou que o valor 0 desliga o reaproveitamento. |
+| F15-28 | Já resolvido e revalidado | As restrições existentes de `platform_settings` são aplicadas pela RPC: teto de 0 a 10.000.000 centavos e mínimo de 1 a 100 parcelas. O teste com um administrador e código recente tentou ultrapassar os quatro limites e confirmou que o banco preserva a configuração. |
 
 Validação desta retomada (F15-02, F15-16, F15-18 e F16-08). Lint, tipos e build local passaram. A suíte Node passou em 1.245/1.245 e a suíte SQL em 115/115 após 315 migrations no Postgres descartável. Os provedores foram simulados. Nenhuma mudança aplicada à produção.
 
 Validação da aprovação dupla e dos ajustes do Pix Automático. Lint, tipos e build local passaram. A suíte Node passou em 1.249/1.249 e a suíte SQL em 118/118 após 318 migrations no Postgres descartável. As telas de configuração, repasses e aprovações responderam no Edge em 1.365 e 390 px, sem rolagem horizontal ou erro de JavaScript. Os testes usaram dados fictícios e provedores simulados.
+
+Validação mensalidade, mensagens e consultas. Lint, tipos, build e 1.252/1.252 testes Node passaram. A suíte SQL passou em 119/119 após 319 migrations no Postgres descartável, incluindo o teste dos limites de aprovação automática. Nenhuma chamada de envio foi feita a um cliente real.
 
 ### Fase 16 — Credenciamento e aceite das lojas
 

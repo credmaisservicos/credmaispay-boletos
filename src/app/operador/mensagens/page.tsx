@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/ui/labels";
 import { MessageEditor } from "./message-editor";
 import "./mensagens.css";
 
-const MOMENTS = [["Boas-vindas com o carnê", "welcome"], ["Lembrete de vencimento", "reminder"], ["1º atraso", "overdue"], ["2º atraso", "overdue_2"], ["Último atraso", "overdue_3"], ["Pagamento confirmado", "paid"]] as const;
+const MOMENTS = [["Boas-vindas com o carnê", "welcome"], ["Lembrete de vencimento", "reminder"], ["1º lembrete de atraso", "overdue"], ["2º lembrete de atraso", "overdue_2"], ["A partir do 3º lembrete de atraso", "overdue_3"], ["Pagamento confirmado", "paid"]] as const;
 
 /** Admin edits the reminder texts sent to customers. Saved texts replace the defaults key by key. */
 export default async function MessageTemplatesPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; texto?: string }> }) {
@@ -23,7 +23,7 @@ export default async function MessageTemplatesPage({ searchParams }: { searchPar
 
   return <div className="page-content ob-page">
     <header className="ob-hello"><div><p>Sistema</p><h1>Mensagens automáticas</h1></div></header>
-    <p className="ob-quiet">Lembretes de boleto por e-mail e WhatsApp. O botão “Abrir boleto” entra no e-mail sozinho. Linhas com campo vazio, como a linha digitável, não são enviadas.</p>
+    <p className="ob-quiet">Edite as mensagens automáticas por e-mail e WhatsApp. Se o modelo omitir dados essenciais, o sistema acrescenta os valores, os links disponíveis e o protocolo da compra conforme o tipo de mensagem.</p>
     {params.salvo && <div className="info-banner" role="status">Modelo salvo. Vale para os próximos envios.</div>}
     {params.erro && <div className="form-error" role="alert">{params.erro === "dados" ? "O texto precisa ter de 20 a 4000 caracteres, e o assunto do e-mail de 3 a 200." : "Não foi possível salvar o modelo. Atualize a página e tente de novo."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar os modelos salvos.</ErrorNote>}
