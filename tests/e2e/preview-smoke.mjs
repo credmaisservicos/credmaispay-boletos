@@ -25,7 +25,7 @@ const SKIP = new Map([
   ["/loja/tv", "tela de TV com código de pareamento"],
 ]);
 // Redirects that are part of the page's contract in preview.
-const EXPECTED_REDIRECTS = new Map([["/operador", "/operador/fila"], ["/cliente", "/cliente/inicio"],
+const EXPECTED_REDIRECTS = new Map([["/operador", "/operador/caixa"], ["/cliente", "/cliente/inicio"],
   ["/cliente/indique", "/cliente/mais"], // the demo has no customer session, so no referral program
   ["/loja/recebiveis", "/loja/repasses"], ["/operador/feriados", "/operador/configuracoes/feriados"], // saved-link aliases
 ]);
