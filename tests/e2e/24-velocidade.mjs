@@ -1,7 +1,7 @@
 // Response time guard: panel pages answer fast (server calls go over the internal network, one auth check per
 // request). Best of 5 loads per page (the shared VPS load swings single loads), generous limit. QA data only (cleanup.sql).
 import { randomBytes } from "node:crypto";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const LIMIT_MS = 450;
@@ -15,7 +15,7 @@ async function user(label, membership) {
   const c = await svc("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   await svc("POST", "/rest/v1/user_memberships", { user_id: c.id, active: true, ...membership }, { Prefer: "return=minimal" });
   const session = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
-  return membership.role === "operator" ? enrollQaOperatorMfa(call, session) : session;
+  return ["operator", "store_admin"].includes(membership.role) ? enrollQaMfa(call, session) : session;
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 async function best(url, s) {

@@ -134,7 +134,10 @@ test("an unscoped multi-unit download cannot reuse the browser cookie to read da
   }).outputText;
   for (const [explicit, units, denied] of [[false, 2, true], [false, 1, false], [true, 2, false]]) {
     const storeClient = {
-      auth: { getUser: async () => ({ data: { user: { id: "tester" } } }) },
+      auth: {
+        getUser: async () => ({ data: { user: { id: "tester", factors: [{ status: "verified" }] } } }),
+        mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: "aal2" } }) },
+      },
       from: () => ({
         select() { return this; }, eq() { return this; },
         maybeSingle: async () => ({ data: { active: true, role: "store_admin", store_id: unitId } }),

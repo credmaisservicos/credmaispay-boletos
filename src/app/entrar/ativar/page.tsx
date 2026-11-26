@@ -5,16 +5,24 @@ import { TwoFactorSettings } from "@/components/two-factor-settings";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AuthCard } from "../auth-card";
 
-export default async function EnrollOperatorSecondFactor() {
+export default async function EnrollRequiredSecondFactor() {
   const client = await createSupabaseServerClient();
   if (!client) redirect("/entrar");
   const { data: { user }, error } = await client.auth.getUser();
   if (error || !user) redirect("/entrar");
   const { data: membership } = await client.from("user_memberships").select("role,active").eq("user_id", user.id).maybeSingle();
-  if (!membership?.active || membership.role !== "operator") redirect("/inicio");
+  if (!membership?.active) redirect("/acesso-negado");
   if ((user.factors ?? []).some(factor => factor.status === "verified")) redirect("/inicio");
+  if (membership.role !== "operator") {
+    if (membership.role !== "store_admin" && membership.role !== "store_staff") redirect("/inicio");
+    const { data: required, error: policyError } = await client.rpc("store_owner_mfa_required");
+    if (policyError || typeof required !== "boolean") redirect("/entrar?erro=configuracao");
+    if (!required) redirect("/inicio");
+  }
 
-  return <AuthCard title="Ative a verificação em duas etapas" description="Confirme um método para abrir seu painel de operador.">
+  return <AuthCard title="Ative a verificação em duas etapas" description={membership.role === "operator"
+    ? "Confirme um método para abrir seu painel de operador."
+    : "Confirme um método para acessar o painel da loja como responsável."}>
     <div className="grid gap-3">
       <TwoFactorSettings initialFactor={null} />
       <MessageFactorSettings initialFactor={null} />

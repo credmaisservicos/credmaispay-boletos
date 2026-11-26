@@ -3,7 +3,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { manualWriteoff } from "./_manual-writeoff.mjs";
 import { freshCpf } from "./_ids.mjs";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
 const day = (o = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + o * 86400000));
@@ -25,7 +25,7 @@ export async function createQaCustomer(label) {
     const id = must(`usuário ${name}`, await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true })).id;
     if (membership) await service("POST", "/rest/v1/user_memberships", { user_id: id, active: true, ...membership }, { Prefer: "return=minimal" });
     const session = must(`login ${name}`, await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } }));
-    return { id, session: membership?.role === "operator" ? await enrollQaOperatorMfa(call, session) : session };
+    return { id, session: ["operator", "store_admin"].includes(membership?.role) ? await enrollQaMfa(call, session) : session };
   };
   const admin = await user("cli-admin", { role: "operator", operator_role: "admin" });
   const owner = await user("cli-dono");
@@ -33,6 +33,7 @@ export async function createQaCustomer(label) {
   const storeRes = await rpc(A, "create_store", { p_name: `Loja Teste QA Cliente ${tag}`, p_slug: `loja-teste-qa-cli-${tag}` });
   const storeId = must("loja", storeRes, typeof storeRes.data === "string");
   must("vínculo", await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" }));
+  owner.session = await enrollQaMfa(call, owner.session);
 
   const cpf = freshCpf(), name = `Cliente App QA ${tag}`;
   const phone = `119${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;

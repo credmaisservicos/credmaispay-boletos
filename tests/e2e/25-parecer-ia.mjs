@@ -2,7 +2,7 @@
 // itself is not made here (the opinion row is written as the worker would). QA data only (cleanup.sql).
 // The automatic approval switch is global: the test restores the original settings at the end.
 import { randomUUID, randomBytes } from "node:crypto";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -22,7 +22,7 @@ async function makeUser(label, membership) {
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   if (membership) await service("POST", "/rest/v1/user_memberships", { user_id: c.data.id, active: true, ...membership }, { Prefer: "return=minimal" });
   const { data: session } = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
-  return { id: c.data.id, session: membership?.role === "operator" ? await enrollQaOperatorMfa(call, session) : session };
+  return { id: c.data.id, session: ["operator", "store_admin"].includes(membership?.role) ? await enrollQaMfa(call, session) : session };
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 const page = async (path, s) => (await (await fetch(`${ADMIN_HOST}${path}`, { headers: { cookie: cookie(s) } })).text()).replace(/<!-- -->/g, "");
@@ -39,6 +39,7 @@ try {
   const storeId = (await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: `loja-teste-qa-ia-${tag}` })).data;
   const st = await makeUser("ia-loja");
   await rpc(A, "assign_store_membership", { p_user_id: st.id, p_store_id: storeId, p_role: "store_admin" });
+  st.session = await enrollQaMfa(call, st.session);
   const S = st.session;
 
   // Customer with a paid-on-time previous purchase (3 installments).

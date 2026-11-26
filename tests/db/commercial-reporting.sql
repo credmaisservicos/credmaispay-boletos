@@ -37,7 +37,7 @@ insert into public.operator_expenses(competence,category,description,amount_cent
 select '2026-01-01','comercial','Reporting expense '||n,101,'paid',current_setting('qa.cr.operator')::uuid,current_setting('qa.cr.operator')::uuid,'2026-01-01 12:00Z'::timestamptz+(n||' seconds')::interval from generate_series(1,205)n;
 insert into public.operator_prospects(name,contact,owner_id,stage,created_by,updated_by,created_at)
 select 'Reporting prospect '||n,'Synthetic contact',current_setting('qa.cr.operator')::uuid,'closed',current_setting('qa.cr.operator')::uuid,current_setting('qa.cr.operator')::uuid,'2026-01-01 12:00Z'::timestamptz+(n||' seconds')::interval from generate_series(1,205)n;
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.cr.user'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',current_setting('qa.cr.user'))::text,true);
 set local role authenticated;
 do $$declare r jsonb; f jsonb;begin
  r:=public.store_interests_page(11,'Reporting','', '2026-01-01','2026-01-31');
@@ -55,7 +55,7 @@ do $$declare r jsonb; f jsonb;begin
  if (select count(*)from(select id from public.store_aftersale_events where sale_id=current_setting('qa.cr.sale')::uuid order by created_at desc,id desc offset 1020 limit 20)p)<>5 then raise exception 'old history page missing';end if;
 end$$;
 reset role;
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.cr.other'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',current_setting('qa.cr.other'))::text,true);
 set local role authenticated;
 do $$begin
  if (public.store_interests_page()->>'total')::int<>0 or (public.store_quotations_page()->>'total')::int<>0 then raise exception 'foreign store rows leaked';end if;

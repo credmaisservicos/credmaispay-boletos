@@ -44,7 +44,7 @@ insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by) v
  (current_setting('qa.mu.cc')::uuid,current_setting('qa.mu.sc')::uuid,'Cliente de Outro Dono',pg_temp.qa_fresh_mu_cpf(),'','',current_setting('qa.mu.other')::uuid);
 
 -- 1. Owner, no header: first unit only (single-unit flow is preserved).
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
 select set_config('request.headers','{}',true);
 set local role authenticated;
 do $$begin
@@ -104,7 +104,7 @@ end$$;
 reset role;
 
 -- 5. Role and profile are per unit: vendedor in A (no financeiro), administrator in B.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.mixed'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.mixed'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.sa'))::text,true);
 set local role authenticated;
 do $$begin
@@ -119,7 +119,7 @@ end$$;
 reset role;
 
 -- 6. unit_role names the unit in the argument and ignores the header (storage paths).
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.sb'))::text,true);
 set local role authenticated;
 do $$begin
@@ -163,7 +163,7 @@ create function pg_temp.unit_data(p_cnpj text) returns jsonb language sql as $$
     'neighborhood','Centro','city','Sao Paulo','state','SP','cnpj_card_object_path','signup/forjado.pdf')
 $$;
 grant execute on function pg_temp.unit_data(text) to authenticated;
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.sb'))::text,true);
 set local role authenticated;
 do $$declare v_id uuid; v_again boolean:=false; v_data jsonb; begin
@@ -185,7 +185,7 @@ do $$declare r public.store_signup_requests; begin
 end$$;
 
 -- Another owner cannot request the same CNPJ while it is pending (no hijack by knowing a document).
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.other'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.other'),'role','authenticated')::text,true);
 select set_config('request.headers','{}',true);
 set local role authenticated;
 do $$declare blocked boolean:=false; begin
@@ -234,7 +234,7 @@ end$$;
 reset role;
 
 -- 11. The new unit is usable by the owner with the header, and blocking one unit does not block the other.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.new'))::text,true);
 set local role authenticated;
 do $$begin
@@ -266,7 +266,7 @@ do $$declare v_d uuid:=gen_random_uuid(); v_cust uuid:=gen_random_uuid(); v_app 
 end$$;
 
 -- 12c. Documents of an application of unit B can be attached while the request carries no header (storage requests).
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
 select set_config('request.headers','{}',true);
 set local role authenticated;
 do $$begin
@@ -294,7 +294,7 @@ reset role;
 
 -- 12d. Same company, second address: allowed after the first unit was approved by the queue; a formatted document of
 -- another owner stays refused; a unit request keeps its origin when reanalysed.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.new'))::text,true);
 set local role authenticated;
 do $$declare v_id uuid; begin
@@ -302,7 +302,7 @@ do $$declare v_id uuid; begin
   perform set_config('qa.mu.req2',v_id::text,true);
 end$$;
 reset role;
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.other'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.other'),'role','authenticated')::text,true);
 select set_config('request.headers','{}',true);
 set local role authenticated;
 do $$declare blocked boolean:=false; begin

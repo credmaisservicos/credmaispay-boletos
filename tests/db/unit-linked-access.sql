@@ -1,6 +1,6 @@
 -- requires: multiple-units.sql
 -- Team of an extra unit: people linked by store_branch_access appear for the unit's administrator only.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.sb'))::text,true);
 set local role authenticated;
 do $$declare ids uuid[]; begin

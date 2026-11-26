@@ -10,7 +10,7 @@ insert into public.user_memberships (user_id, role, store_id) values
   ('20000000-0000-4000-8000-000000000281', 'store_admin', '20000000-0000-4000-8000-000000000283'),
   ('20000000-0000-4000-8000-000000000282', 'store_staff', '20000000-0000-4000-8000-000000000283');
 
-select set_config('request.jwt.claims', '{"sub":"20000000-0000-4000-8000-000000000281","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"20000000-0000-4000-8000-000000000281","role":"authenticated","aal":"aal2"}', true);
 select set_config('request.headers', '{"x-active-store":"20000000-0000-4000-8000-000000000283"}', true);
 set local role authenticated;
 select public.update_store_billing_profile('Nome adulterado', '', '11900000001', 'TESTE@example.invalid',

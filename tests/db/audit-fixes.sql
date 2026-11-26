@@ -62,7 +62,7 @@ do $$declare denied boolean:=false; v_token text; begin
 end$$;
 reset role;
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.admin'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.fix.admin'),'role','authenticated')::text,true);
 set local role authenticated;
 do $$begin
   if (select count(*) from public.sale_contracts where store_id=current_setting('qa.fix.store')::uuid)<>3 then raise exception 'store admin lost contract visibility'; end if;
@@ -92,7 +92,7 @@ update public.stores set staff_sees_own_only=true where id=current_setting('qa.f
 update public.user_memberships set staff_profile=null where user_id=current_setting('qa.fix.ys')::uuid and store_id=current_setting('qa.fix.store')::uuid;
 
 -- 12. Product and variants are atomic: a bad variant leaves no product behind.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.admin'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.fix.admin'),'role','authenticated')::text,true);
 set local role authenticated;
 do $$declare r jsonb; failed boolean:=false; v_values jsonb; begin
   v_values:=jsonb_build_object('kind','product','niche',null,'category',null,'name','Produto QA Atomico','brand',null,'sku','QA-ATOMIC','barcode',null,'unit','un','description',null,

@@ -51,6 +51,11 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
   if (effective?.active && effective.role === "operator" && !mfaEnabled) redirect("/entrar/ativar");
   let unit = SINGLE_UNIT;
   if (effective?.active && (effective.role === "store_admin" || effective.role === "store_staff")) {
+    if (!mfaEnabled) {
+      const { data: required, error } = await client.rpc("store_owner_mfa_required");
+      if (error || typeof required !== "boolean") redirect("/entrar?erro=configuracao");
+      if (required) redirect("/entrar/ativar");
+    }
     // The database decides the unit of this request (the same rule its policies use) and the server mirrors it:
     // role, profile and permissions are the ones the user has in THAT unit.
     const { requested, explicit, download } = await requestUnitSelection();

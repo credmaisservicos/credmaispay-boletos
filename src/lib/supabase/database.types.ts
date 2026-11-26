@@ -8767,6 +8767,7 @@ export type Database = {
         }[]
       }
       operator_mfa_required: { Args: never; Returns: boolean }
+      store_owner_mfa_required: { Args: never; Returns: boolean }
       operator_monthly_series: {
         Args: { p_months?: number; p_store_id?: string }
         Returns: {

@@ -118,7 +118,7 @@ Validação da Fase 1: `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` (1
 
 | F2-05 | Feito localmente | As rotas de exportação registram autor, filtros permitidos, unidade e número de linhas antes do download. CSV mascara CPF por padrão. A opção de CPF completo nas listas de clientes exige MFA recente na rota e no banco. A exportação de vendas pagas exige permissão financeira. Testes conferiram cobertura das rotas e a migration `202611260307` validou os registros no banco descartável. |
 | F2-06 | Parcial | Confirmação nativa de MFA com prazo de 5 minutos funciona nas exportações de CPF completo, com a mesma exigência no banco. As demais ações sensíveis da lista ainda precisam da integração. |
-| F2-07 | Pendente de D2 | A exigência geral para responsáveis de loja depende da regra de produto. |
+| F2-07 / D2 | Feito localmente | Migration `202611260311` exige duas etapas para responsáveis diretos e administradores de filiais vinculadas. Funcionários comuns mantêm adesão opcional. A ativação usa o Auth nativo antes do painel. Os testes SQL e Node cobriram os dois tipos de responsabilidade e o acesso autorizado de funcionário. Fixtures de navegador passaram na checagem de sintaxe. Falta verificar o fluxo com Auth real em homologação. |
 | F2-08 | Feito localmente | Migration `202611260308` soma erros de códigos do cliente, bloqueia por 24 horas no 15º erro e dispara aviso ao contato cadastrado uma vez. SQL descartável confirmou o bloqueio entre códigos e o fim da janela. Teste de rota verificou que avisos posteriores não são enviados. |
 | F2-09 | Feito localmente | A rota pública de Pix rejeita JSON acima de 4 KiB antes de processar o pagamento. |
 | F2-10 | Feito localmente | A migration `202611260309` confere vínculo, versão e quantidade de anexos antes do Storage. O QR aplica o próprio limite antes de ler o arquivo. O banco revalida sob bloqueio de linha ao registrar anexos simultâneos. A migration `202611260310` reserva a geração do PDF entre os canais de aceite. Testes descartáveis confirmaram limites, reuso do aceite, recuperação após vencimento da reserva e preservação da evidência. |
@@ -132,5 +132,7 @@ Validação da Fase 1: `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` (1
 | F2-18 | Pendente | A verificação de acesso desta fase foi feita com testes defensivos, dados sintéticos e banco descartável. O relatório externo previsto para antes da abertura da API e dos apps segue pendente. |
 
 Validação parcial da Fase 2: lint, tipos, build e 1.187/1.187 testes Node. O Postgres descartável aplicou 291 migrations e executou 97/97 arquivos SQL, incluindo comissões, exportações, MFA, limite de códigos e anexos. O smoke local no Chromium usou dados fictícios.
+
+Decisões confirmadas pelo usuário nesta retomada: D3 pede código no aceite pelo app após 15 minutos de sessão. D4 mantém decisão humana acima do limite por CPF com justificativa obrigatória e impede aprovação automática acima do limite. D9 adota Turnstile na ficha pública e no login do cliente.
 
 Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Postgres descartável. A tela de comissões foi conferida no Chromium local em 1365 e 390 px com dados de prévia. As validações do Asaas foram simuladas até esta etapa.

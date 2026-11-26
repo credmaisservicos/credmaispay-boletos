@@ -1,7 +1,7 @@
 // Products and inventory: niche attributes, variants, stock movements, sale and cancellation, store isolation,
 // operator read and the store pages. QA data only (cleanup.sql).
 import { randomUUID, randomBytes } from "node:crypto";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`;
 const tag = Date.now().toString(36);
@@ -23,7 +23,7 @@ async function makeUser(label, membership) {
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   if (membership) await service("POST", "/rest/v1/user_memberships", { user_id: c.data.id, active: true, ...membership }, { Prefer: "return=minimal" });
   const { data: session } = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
-  return { id: c.data.id, session: membership?.role === "operator" ? await enrollQaOperatorMfa(call, session) : session };
+  return { id: c.data.id, session: ["operator", "store_admin"].includes(membership?.role) ? await enrollQaMfa(call, session) : session };
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 const page = async (path, s) => { const r = await fetch(`${STORE_HOST}${path}`, { headers: { cookie: cookie(s) }, redirect: "manual" }); return { status: r.status, text: (await r.text()).replace(/<!-- -->/g, "") }; };
@@ -39,9 +39,11 @@ try {
   const otherId = (await rpc(A, "create_store", { p_name: `Loja Teste QA Estoque 2 ${tag}`, p_slug: `loja-teste-qa-est2-${tag}` })).data;
   const owner = await makeUser("est-dono"), seller = await makeUser("est-vend"), cashier = await makeUser("est-caixa"), other = await makeUser("est-outra");
   await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
+  owner.session = await enrollQaMfa(call, owner.session);
   await rpc(A, "assign_store_membership", { p_user_id: seller.id, p_store_id: storeId, p_role: "store_staff" });
   await rpc(A, "assign_store_membership", { p_user_id: cashier.id, p_store_id: storeId, p_role: "store_staff" });
   await rpc(A, "assign_store_membership", { p_user_id: other.id, p_store_id: otherId, p_role: "store_admin" });
+  other.session = await enrollQaMfa(call, other.session);
   await service("PATCH", `/rest/v1/user_memberships?user_id=eq.${seller.id}`, { staff_profile: "vendedor" }, { Prefer: "return=minimal" });
   await service("PATCH", `/rest/v1/user_memberships?user_id=eq.${cashier.id}`, { staff_profile: "caixa" }, { Prefer: "return=minimal" });
   const S = owner.session;

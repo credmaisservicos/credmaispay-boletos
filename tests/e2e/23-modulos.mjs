@@ -1,7 +1,7 @@
 // Merged menu modules: related pages share one menu entry and a tab bar; every old URL still opens.
 // QA data only (loja-teste-qa-*, qa-*@example.com), removed by cleanup.sql.
 import { randomBytes } from "node:crypto";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -18,7 +18,7 @@ async function makeUser(label, membership) {
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   await service("POST", "/rest/v1/user_memberships", { user_id: c.data.id, active: true, ...membership }, { Prefer: "return=minimal" });
   const { data: session } = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
-  return membership.role === "operator" ? enrollQaOperatorMfa(call, session) : session;
+  return ["operator", "store_admin"].includes(membership.role) ? enrollQaMfa(call, session) : session;
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 // Count badges sit in Suspense boundaries. A late one streams as <template id="B:n"> plus a hidden <div id="S:m">

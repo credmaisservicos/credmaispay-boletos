@@ -1,7 +1,7 @@
 // Wave 6: marketing material for one store, similar customer records, counter signature table rules, pages.
 // QA data only (cleanup.sql and cleanup-storage.mjs).
 import { randomBytes, randomUUID } from "node:crypto";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const ADMIN_HOST = `https://${process.env.ADMIN_HOST}`, STORE_HOST = `https://${process.env.STORE_HOST}`;
 const tag = Date.now().toString(36);
@@ -25,7 +25,7 @@ async function makeUser(label) {
 async function makeOperator(label, role) {
   const u = await makeUser(label);
   await service("POST", "/rest/v1/user_memberships", { user_id: u.id, role: "operator", operator_role: role, active: true }, { Prefer: "return=minimal" });
-  u.session = await enrollQaOperatorMfa(call, u.session);
+  u.session = await enrollQaMfa(call, u.session);
   return u;
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
@@ -40,7 +40,9 @@ try {
   const otherId = (await rpc(A, "create_store", { p_name: `Loja Teste QA B ${tag}`, p_slug: `loja-teste-qa-b-${tag}` })).data;
   const owner = await makeUser("dono17"), other = await makeUser("outra17");
   await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
+  owner.session = await enrollQaMfa(call, owner.session);
   await rpc(A, "assign_store_membership", { p_user_id: other.id, p_store_id: otherId, p_role: "store_admin" });
+  other.session = await enrollQaMfa(call, other.session);
   const S = owner.session, O = other.session;
 
   // Material for one store

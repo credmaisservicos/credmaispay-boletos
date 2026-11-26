@@ -1,7 +1,7 @@
 // Operator flow fixes: one analyst per application, agreement proposal priced by the database, customer list
 // paged in the database, role-gated buttons and alerts. QA data only (cleanup.sql).
 import { randomUUID, randomBytes } from "node:crypto";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -20,7 +20,7 @@ async function makeUser(label, membership) {
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   if (membership) await service("POST", "/rest/v1/user_memberships", { user_id: c.data.id, active: true, ...membership }, { Prefer: "return=minimal" });
   const { data: session } = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
-  return { id: c.data.id, session: membership?.role === "operator" ? await enrollQaOperatorMfa(call, session) : session };
+  return { id: c.data.id, session: ["operator", "store_admin"].includes(membership?.role) ? await enrollQaMfa(call, session) : session };
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 const page = async (path, s) => (await (await fetch(`${ADMIN_HOST}${path}`, { headers: { cookie: cookie(s) } })).text()).replace(/<!-- -->/g, "");
@@ -37,6 +37,7 @@ try {
   const storeId = (await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: `loja-teste-qa-fx-${tag}` })).data;
   const st = await makeUser("fx-loja");
   await rpc(A, "assign_store_membership", { p_user_id: st.id, p_store_id: storeId, p_role: "store_admin" });
+  st.session = await enrollQaMfa(call, st.session);
   const name = `Cliente QA Fluxo ${tag}`;
   const customer = (await service("POST", "/rest/v1/customers", { store_id: storeId, created_by: st.id, full_name: name, cpf: cpf(), birth_date: "1990-01-10", phone: phone(), email: `c-fx-${tag}@teste.invalid` })).data[0];
   const application = (status) => service("POST", "/rest/v1/applications", { store_id: storeId, created_by: st.id, customer_id: customer.id, request_key: randomUUID(), status, proposed_sale_amount_cents: 60000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 22000, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString(), submitted_at: new Date().toISOString() }).then((r) => r.data?.[0]);

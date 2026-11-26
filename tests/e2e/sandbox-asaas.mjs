@@ -5,7 +5,7 @@
 // Run this file with _operator-mfa.mjs in the same directory, against the isolated Asaas sandbox app.
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
@@ -41,7 +41,7 @@ async function makeUser(label) {
 async function makeOperator(label, role) {
   const u = await makeUser(label);
   await service("POST", "/rest/v1/user_memberships", { user_id: u.id, role: "operator", operator_role: role, active: true }, { Prefer: "return=minimal" });
-  u.session = await enrollQaOperatorMfa(call, u.session);
+  u.session = await enrollQaMfa(call, u.session);
   return u;
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
@@ -92,6 +92,7 @@ try {
   check("cadastro completo da loja (CNPJ)", registration.ok, JSON.stringify(registration.data).slice(0, 160));
   const owner = await makeUser("loja");
   await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
+  owner.session = await enrollQaMfa(call, owner.session);
   const S = owner.session;
   // Fictitious recipient documented for successful Asaas sandbox transfers.
   const pixKey = "cliente-a00001@pix.bcb.gov.br";

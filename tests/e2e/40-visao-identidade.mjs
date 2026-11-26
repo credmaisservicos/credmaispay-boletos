@@ -4,7 +4,7 @@
 // Uso (dentro do contêiner do app, com as variáveis dele): QA_FIXTURES=/tmp/qa node - < 40-visao-identidade.mjs
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const BASE = process.env.QA_BASE ?? process.env.APP_URL, APP_BASE = process.env.APP_URL, CRON = process.env.CRON_SECRET, FIX = process.env.QA_FIXTURES ?? "/tmp/qa";
@@ -24,7 +24,7 @@ async function makeUser(label, membership) {
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   if (membership) await service("POST", "/rest/v1/user_memberships", { user_id: c.data.id, active: true, ...membership }, { Prefer: "return=minimal" });
   const { data: session } = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
-  return { id: c.data.id, session: membership?.role === "operator" ? await enrollQaOperatorMfa(call, session) : session };
+  return { id: c.data.id, session: ["operator", "store_admin"].includes(membership?.role) ? await enrollQaMfa(call, session) : session };
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 const page = async (path, s) => (await (await fetch(`${APP_BASE}${path}`, { headers: s ? { cookie: cookie(s) } : {} })).text()).replace(/<!-- -->/g, "");
@@ -58,8 +58,10 @@ try {
   const storeB = (await rpc(admin.session, "create_store", { p_name: `Loja Teste QA B ${tag}`, p_slug: `loja-teste-qa-vib-${tag}` })).data;
   const owner = await makeUser("vi-owner"), staff = await makeUser("vi-staff"), other = await makeUser("vi-other");
   await rpc(admin.session, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeA, p_role: "store_admin" });
+  owner.session = await enrollQaMfa(call, owner.session);
   await rpc(admin.session, "assign_store_membership", { p_user_id: staff.id, p_store_id: storeA, p_role: "store_staff" });
   await rpc(admin.session, "assign_store_membership", { p_user_id: other.id, p_store_id: storeB, p_role: "store_admin" });
+  other.session = await enrollQaMfa(call, other.session);
 
   const mkApp = async (store, creator, label) => {
     const customer = (await service("POST", "/rest/v1/customers", { store_id: store, created_by: creator.id, full_name: `Cliente QA ${label}`, cpf: cpf(), birth_date: "1988-03-10", phone: PHONE, email: `c-${label}-${tag}@teste.invalid`, occupation: "Vendedora", monthly_income_cents: 500000, city: "São Paulo", state: "SP" })).data[0];

@@ -29,7 +29,7 @@ insert into public.sale_deliveries(sale_id,store_id,updated_by)
 values(current_setting('qa.delivery.sale_a')::uuid,current_setting('qa.delivery.store_a')::uuid,current_setting('qa.delivery.user_a')::uuid);
 set constraints all immediate;
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.delivery.user_a'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.delivery.user_a'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.delivery.store_a'))::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false; begin

@@ -1,7 +1,7 @@
 // Report builder (CSV per base, operator only) and the store's counter signature upload rules. QA data only.
 import { randomBytes, randomUUID } from "node:crypto";
 import { freshCpf } from "./_ids.mjs";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -29,12 +29,13 @@ try {
   const admin = await makeUser("admin18");
   const membership = await service("POST", "/rest/v1/user_memberships", { user_id: admin.id, role: "operator", operator_role: "admin", active: true }, { Prefer: "return=minimal" });
   if (!membership.ok) throw new Error(`operator fixture: HTTP ${membership.status} ${JSON.stringify(membership.data).slice(0, 240)}`);
-  const A = await enrollQaOperatorMfa(call, admin.session);
+  const A = await enrollQaMfa(call, admin.session);
   const storeResult = await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: `loja-teste-qa-${tag}` });
   const storeId = storeResult.data;
   if (!storeResult.ok || typeof storeId !== "string") throw new Error(`store fixture: HTTP ${storeResult.status} ${JSON.stringify(storeResult.data).slice(0, 240)}`);
   const owner = await makeUser("dono18");
   const assignment = await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
+  owner.session = await enrollQaMfa(call, owner.session);
   if (!assignment.ok) throw new Error(`store owner fixture: HTTP ${assignment.status} ${JSON.stringify(assignment.data).slice(0, 240)}`);
   const S = owner.session;
   const customerResult = await service("POST", "/rest/v1/customers", { store_id: storeId, created_by: owner.id, full_name: `Cliente QA Assinatura ${tag}`, cpf: freshCpf(), birth_date: "1990-05-05", phone: "11999990000", email: `assinatura-${tag}@teste.invalid` }, { Prefer: "return=representation" });

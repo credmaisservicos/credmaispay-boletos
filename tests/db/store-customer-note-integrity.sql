@@ -20,7 +20,7 @@ insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by) v
 insert into public.store_customer_notes(id,store_id,customer_id,kind,body,created_by)
 values(current_setting('qa.note.note')::uuid,current_setting('qa.note.store_a')::uuid,current_setting('qa.note.customer_a')::uuid,'nota','Original',current_setting('qa.note.user_a')::uuid);
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.note.user_a'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.note.user_a'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.note.store_a'))::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false; begin

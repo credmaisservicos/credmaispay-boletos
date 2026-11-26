@@ -9,7 +9,7 @@ values(current_setting('qa.delivery.app_a2')::uuid,gen_random_uuid(),current_set
 insert into public.sales(id,store_id,application_id,sale_amount_cents,entry_cents,installment_count,installment_cents,total_installments_cents,created_by)
 values(current_setting('qa.delivery.sale_a2')::uuid,current_setting('qa.delivery.store_a')::uuid,current_setting('qa.delivery.app_a2')::uuid,10000,0,1,10000,10000,current_setting('qa.delivery.user_a')::uuid);
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.delivery.user_a'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.delivery.user_a'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.delivery.store_a'))::text,true);
 set local role authenticated;
 update public.sale_deliveries set delivered_on=current_date
@@ -59,7 +59,7 @@ reset role;
 reset role;
 update public.user_memberships set role='store_staff',staff_profile='caixa',staff_permissions='{}'::jsonb
 where user_id=current_setting('qa.delivery.user_a')::uuid and store_id=current_setting('qa.delivery.store_a')::uuid;
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.delivery.user_a'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.delivery.user_a'),'role','authenticated')::text,true);
 set local role authenticated;
 do $$declare rows_changed integer; denied boolean:=false; begin
   update public.sale_deliveries set notes='caixa sem permissão'

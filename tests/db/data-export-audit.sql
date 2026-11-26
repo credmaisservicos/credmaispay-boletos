@@ -1,5 +1,5 @@
 -- requires: field-goal-results.sql
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',(select id from qa_fg_ids where key='store_user'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',(select id from qa_fg_ids where key='store_user'))::text,true);
 set local role authenticated;
 do $$
 begin

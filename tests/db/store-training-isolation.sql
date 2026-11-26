@@ -17,7 +17,7 @@ insert into public.user_memberships(user_id,store_id,role) values
 insert into public.store_training(user_id,store_id,module,score)
 values(current_setting('qa.training.user_a')::uuid,current_setting('qa.training.store_a')::uuid,'ficha',50);
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.training.user_a'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.training.user_a'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.training.store_a'))::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false; begin

@@ -1,5 +1,6 @@
 // Realtime delivery: a store user subscribed to its notifications receives a new one within seconds.
 import { randomBytes } from "node:crypto";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const tag = Date.now().toString(36);
 const results = []; let failures = 0;
@@ -15,7 +16,10 @@ try {
   const email = `qa-loja-rt-${tag}@example.com`, password = randomBytes(18).toString("base64url");
   const user = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   await service("POST", "/rest/v1/user_memberships", { user_id: user.id, store_id: store.id, role: "store_admin", active: true }, { Prefer: "return=minimal" });
-  const session = await (await fetch(`${URL_}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })).json();
+  const signedIn = await (await fetch(`${URL_}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })).json();
+  const session = await enrollQaMfa(async (method, path, { token, body }) => (await fetch(`${URL_}${path}`, {
+    method, headers: { apikey: ANON, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  })).json(), signedIn);
 
   const ws = new WebSocket(`${URL_.replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${ANON}&vsn=1.0.0`);
   const opened = await new Promise((resolve) => { ws.onopen = () => resolve(true); ws.onerror = () => resolve(false); setTimeout(() => resolve(false), 8000); });

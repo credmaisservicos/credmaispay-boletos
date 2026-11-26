@@ -3,7 +3,7 @@
 import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { formatCpf, freshCpf } from "./_ids.mjs";
 import { createQaCustomer } from "./_qa-customer.mjs";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -29,7 +29,7 @@ async function makeUser(label) {
 async function makeOperator(label, role) {
   const u = await makeUser(label);
   await service("POST", "/rest/v1/user_memberships", { user_id: u.id, role: "operator", operator_role: role, active: true }, { Prefer: "return=minimal" });
-  u.session = await enrollQaOperatorMfa(call, u.session);
+  u.session = await enrollQaMfa(call, u.session);
   return u;
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
@@ -44,6 +44,7 @@ try {
   const storeId = (await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: slug })).data;
   const owner = await makeUser("dono14"), staff = await makeUser("func14");
   await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
+  owner.session = await enrollQaMfa(call, owner.session);
   await rpc(A, "assign_store_membership", { p_user_id: staff.id, p_store_id: storeId, p_role: "store_staff" });
   const S = owner.session, F = staff.session;
   await post(S, "store_products", { store_id: storeId, created_by: owner.id, name: "Óculos QA", price_cents: 100000, entry_cents: 0, installment_count: 5 });

@@ -1,7 +1,7 @@
 // Wave 5: customer reference contacts, customer announcements, contact preferences, invalid contacts,
 // store goals for the operator, pages. QA data only (cleanup.sql); the demo customer's preferences are restored.
 import { createHash, randomBytes } from "node:crypto";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -26,7 +26,7 @@ async function makeUser(label) {
 async function makeOperator(label, role) {
   const u = await makeUser(label);
   await service("POST", "/rest/v1/user_memberships", { user_id: u.id, role: "operator", operator_role: role, active: true }, { Prefer: "return=minimal" });
-  u.session = await enrollQaOperatorMfa(call, u.session);
+  u.session = await enrollQaMfa(call, u.session);
   return u;
 }
 const makeCpf = () => {
@@ -48,7 +48,9 @@ try {
   const otherId = (await rpc(A, "create_store", { p_name: `Loja Teste QA B ${tag}`, p_slug: `loja-teste-qa-b-${tag}` })).data;
   const owner = await makeUser("dono16"), other = await makeUser("outra16");
   await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
+  owner.session = await enrollQaMfa(call, owner.session);
   await rpc(A, "assign_store_membership", { p_user_id: other.id, p_store_id: otherId, p_role: "store_admin" });
+  other.session = await enrollQaMfa(call, other.session);
   const S = owner.session, O = other.session;
   const customer = (await post(S, "customers", { store_id: storeId, created_by: owner.id, full_name: "Cliente Onda Cinco QA", cpf: makeCpf(), birth_date: "1990-05-10", phone: "1199999000", email: `sem-email+${tag}@cliente.invalid` })).data?.[0];
   check("cliente de teste criado", Boolean(customer?.id));

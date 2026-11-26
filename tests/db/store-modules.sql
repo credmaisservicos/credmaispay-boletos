@@ -29,7 +29,7 @@ insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by) v
 insert into public.customer_sessions(cpf,token_hash) values
  ('19000000001',encode(extensions.digest(current_setting('qa.sm.token_a'),'sha256'),'hex')),
  ('19000000002',encode(extensions.digest(current_setting('qa.sm.token_b'),'sha256'),'hex'));
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.user_a'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',current_setting('qa.sm.user_a'))::text,true);
 set local role authenticated;
 do $$declare q uuid;a uuid;b uuid;denied boolean:=false;begin
  q:=public.store_save_quotation(null,gen_random_uuid(),current_setting('qa.sm.customer_a')::uuid,'Synthetic quotation',100001,1,3,'monthly',current_date+7,current_date+1,'open');
@@ -60,7 +60,7 @@ do $$declare a uuid;b uuid;k uuid:=gen_random_uuid();begin
  perform public.store_add_aftersale_event(current_setting('qa.sm.sale')::uuid,gen_random_uuid(),'return_requested',null,'Return requested, financial review required');
 end$$;
 reset role;
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.user_b'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',current_setting('qa.sm.user_b'))::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false;begin
  if exists(select 1 from public.store_quotations where id=current_setting('qa.sm.quote')::uuid) then raise exception 'foreign quotation visible through RLS';end if;
@@ -106,13 +106,13 @@ do $$declare a uuid;b uuid;k uuid:=gen_random_uuid();denied boolean:=false;begin
  if public.customer_save_interest(current_setting('qa.sm.token_a'),current_setting('qa.sm.store_a')::uuid,k,'Next synthetic purchase',120001,1,3,'monthly','Synthetic contact','11900000001',true)<>a then raise exception 'quota blocked an existing retry';end if;
 end$$;
 reset role;
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.user_b'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',current_setting('qa.sm.user_b'))::text,true);
 set local role authenticated;
 do $$begin
  if jsonb_array_length(public.store_interests_list())<>0 then raise exception 'other store read customer contacts';end if;
 end$$;
 reset role;
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.user_a'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',current_setting('qa.sm.user_a'))::text,true);
 set local role authenticated;
 do $$declare q uuid;begin
  if not exists(select 1 from jsonb_array_elements(public.store_interests_list()) x where x->>'id'=current_setting('qa.sm.interest') and x->>'customer_id'=current_setting('qa.sm.customer_a')) then raise exception 'own store did not receive native customer lead';end if;

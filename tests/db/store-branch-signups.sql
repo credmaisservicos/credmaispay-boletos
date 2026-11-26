@@ -82,7 +82,7 @@ reset role;
 insert into public.customers(store_id,full_name,cpf,phone,email,created_by) values
   (current_setting('qa.branch.parent')::uuid,'Cliente Matriz QA','11111111111','','',current_setting('qa.branch.parent')::uuid),
   (current_setting('qa.branch.store')::uuid,'Cliente Filial QA','22222222222','','',current_setting('qa.branch.customer')::uuid);
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.customer'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','sub',current_setting('qa.branch.customer'),'role','authenticated')::text,true);
 set local role authenticated;
 do $$begin
   if (select count(*) from public.customers)<>1 or not exists(select 1 from public.customers where full_name='Cliente Filial QA') then

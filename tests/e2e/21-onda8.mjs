@@ -3,7 +3,7 @@
 // QA data only (cleanup.sql). The platform discount cap is restored; alerts sent to real admins by this run are removed.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { manualWriteoff } from "./_manual-writeoff.mjs";
-import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
+import { enrollQaMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -28,7 +28,7 @@ async function makeUser(label) {
 async function makeOperator(label, role) {
   const user = await makeUser(label);
   await service("POST", "/rest/v1/user_memberships", { user_id: user.id, role: "operator", operator_role: role, active: true }, { Prefer: "return=minimal" });
-  user.session = await enrollQaOperatorMfa(call, user.session);
+  user.session = await enrollQaMfa(call, user.session);
   return user;
 }
 const makeCpf = () => {
@@ -51,8 +51,10 @@ try {
   const storeB = (await rpc(A, "create_store", { p_name: `Loja Teste QA B ${tag}`, p_slug: `loja-teste-qa-b-${tag}` })).data;
   const owner = await makeUser("dono21"), staff = await makeUser("func21"), ownerB = await makeUser("donob21");
   await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" });
+  owner.session = await enrollQaMfa(call, owner.session);
   await rpc(A, "assign_store_membership", { p_user_id: staff.id, p_store_id: storeId, p_role: "store_staff" });
   await rpc(A, "assign_store_membership", { p_user_id: ownerB.id, p_store_id: storeB, p_role: "store_admin" });
+  ownerB.session = await enrollQaMfa(call, ownerB.session);
   const S = owner.session;
 
   // Per-store fees

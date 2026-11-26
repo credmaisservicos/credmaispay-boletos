@@ -1,19 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
-import { enrollQaOperatorMfa } from "./e2e/_operator-mfa.mjs";
+import { enrollQaMfa } from "./e2e/_operator-mfa.mjs";
 
-function context({ role = "operator", operatorRole = "admin", factors = [], level = "aal1" } = {}) {
+function context({ role = "operator", operatorRole = "admin", factors = [], level = "aal1", owner = false } = {}) {
   const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: { role, operator_role: operatorRole, active: true } }) };
   const { getAccessContext } = loadTs("src/lib/auth/access.ts", {
     "next/navigation": { redirect: path => { throw Error(path); } },
     "next/server": { connection: async () => undefined },
     "@/lib/preview/client": { isPreviewMode: async () => false },
     "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
+    "@/lib/store/active-unit": { requestUnitSelection: async () => ({}) },
+    "@/lib/store/active-unit.mjs": { requireDownloadUnit: () => false, unitState: () => ({ selected: true }) },
     "@/lib/supabase/server": { createSupabaseServerClient: async () => ({
       auth: { getUser: async () => ({ data: { user: { id: "synthetic", factors } } }),
         mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: level } }) } },
       from: () => query,
+      async rpc(name) {
+        if (name === "store_owner_mfa_required") return { data: owner || role === "store_admin" };
+        assert.equal(name, "current_unit");
+        return { data: [{ store_id: "qa-store", role, units: 1 }] };
+      },
     }) },
   });
   return getAccessContext;
@@ -23,6 +30,12 @@ test("a first-time operator goes directly to enrollment before any panel or acti
   await assert.rejects(context()(), { message: "/entrar/ativar" });
 });
 
+test("owners of either unit must enroll while ordinary staff can keep their existing login", async () => {
+  await assert.rejects(context({ role: "store_admin" })(), { message: "/entrar/ativar" });
+  await assert.rejects(context({ role: "store_staff", owner: true })(), { message: "/entrar/ativar" });
+  assert.equal((await context({ role: "store_staff" })()).membership.store_id, "qa-store");
+  assert.equal((await context({ role: "store_admin", factors: [{ status: "verified" }], level: "aal2" })()).membership.store_id, "qa-store");
+});
 test("an enrolled operator needs a verified AAL2 session, and other roles still retain their own rules", async () => {
   const factors = [{ status: "verified" }];
   await assert.rejects(context({ factors })(), { message: "/entrar/verificar" });
@@ -50,9 +63,9 @@ test("the isolated browser suite enrolls the fixture through native Auth", async
     }
     return { data: { id: factor, totp: { secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" } } };
   };
-  const session = await enrollQaOperatorMfa(call, { user: { email: "qa-admin-fixture@example.com" }, access_token: "fixture-before" }, () => 59000);
+  const session = await enrollQaMfa(call, { user: { email: "qa-admin-fixture@example.com" }, access_token: "fixture-before" }, () => 59000);
   assert.equal(session.access_token, access_token);
   assert.equal(session.expires_at, 3659);
   assert.equal(paths.length, 3);
-  await assert.rejects(enrollQaOperatorMfa(call, { user: { email: "operator@example.invalid" }, access_token: "fixture" }));
+  await assert.rejects(enrollQaMfa(call, { user: { email: "operator@example.invalid" }, access_token: "fixture" }));
 });

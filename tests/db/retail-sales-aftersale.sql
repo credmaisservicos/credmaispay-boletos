@@ -25,7 +25,7 @@ values
 insert into public.product_variants(id,store_id,product_id,attributes,price_cents,stock_qty)
 values(current_setting('qa.retail.variant')::uuid,current_setting('qa.retail.store_a')::uuid,current_setting('qa.retail.variant_product')::uuid,'{"color":"azul"}',12000,3);
 
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.retail.user_a'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',current_setting('qa.retail.user_a'))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.retail.store_a'))::text,true);
 set local role authenticated;
 do $$declare v_sale_id uuid; retry_id uuid; case_id uuid; event_id uuid; update_key uuid:=gen_random_uuid(); denied boolean:=false; cash jsonb; begin
@@ -112,7 +112,7 @@ do $$declare foreign_sale uuid; denied boolean:=false;begin
 end$$;
 reset role;
 
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.retail.user_b'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',current_setting('qa.retail.user_b'))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.retail.store_b'))::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false;begin
@@ -135,7 +135,7 @@ update public.store_fees set status='open',due_on=current_date-365,created_at=no
 where store_id=current_setting('qa.retail.store_a')::uuid and kind='setup';
 reset role;
 
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.retail.user_a'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('aal','aal2','role','authenticated','sub',current_setting('qa.retail.user_a'))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.retail.store_a'))::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false; begin
