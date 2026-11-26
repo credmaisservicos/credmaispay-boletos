@@ -193,7 +193,8 @@ function validateTransferDestination(remote: Record<string, unknown>, op: Pick<O
   const bank = remote.bankAccount as Record<string, unknown> | undefined;
   const raw = expected.destinationType === "walletId" ? remote.walletId : bank?.pixAddressKey ?? remote.pixAddressKey;
   if (typeof raw !== "string") throw new BankError("asaas_transfer_destination_unverified", 0, true);
-  const normalized = ["CPF", "CNPJ", "PHONE"].includes(String(expected.destinationType)) ? raw.replace(/\D/g, "") : raw.trim();
+  const normalized = expected.destinationType === "CNPJ" ? normalizeCnpj(raw)
+    : ["CPF", "PHONE"].includes(String(expected.destinationType)) ? raw.replace(/\D/g, "") : raw.trim();
   if (hash(normalized) !== expected.destinationHash || amountToCents(remote.value, "reais") !== Number(op.amount_cents)) throw new BankError("asaas_transfer_destination_mismatch", 0, true);
 }
 export async function recoverTransfer(config: BankConfig, remote: Record<string, unknown>) {
@@ -278,7 +279,7 @@ export function createTransfer(config: BankConfig, input: TransferInput & { to: 
 export function createPixPayout(config: BankConfig, input: TransferInput & { pixKey: string; pixKeyType: string }) {
   const type = input.pixKeyType === "RANDOM" ? "EVP" : input.pixKeyType;
   if (!["CPF", "CNPJ", "EMAIL", "PHONE", "EVP"].includes(type)) throw new BankError("invalid_pix_key_type", 0, false);
-  const key = ["CPF", "CNPJ", "PHONE"].includes(type) ? input.pixKey.replace(/\D/g, "") : input.pixKey.trim();
-  if ((type === "CPF" && key.length !== 11) || (type === "CNPJ" && key.length !== 14) || (type === "PHONE" && key.length !== 11) || !key) throw new BankError("invalid_pix_key", 0, false);
+  const key = type === "CNPJ" ? normalizeCnpj(input.pixKey) : ["CPF", "PHONE"].includes(type) ? input.pixKey.replace(/\D/g, "") : input.pixKey.trim();
+  if ((type === "CPF" && key.length !== 11) || (type === "CNPJ" && !/^[A-Z0-9]{12}[0-9]{2}$/.test(key)) || (type === "PHONE" && key.length !== 11) || !key) throw new BankError("invalid_pix_key", 0, false);
   return transfer(config, input, { pixAddressKey: key, pixAddressKeyType: type });
 }

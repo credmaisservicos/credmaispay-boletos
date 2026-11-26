@@ -8,10 +8,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
+import { verifyExternalSignupPixOwner } from "@/lib/bank/store-signup-pix";
 import { storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
-import { AUTOMOTIVE_STORE_SEGMENTS, REGISTRATION_KEYS, STORE_SEGMENTS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
+import { AUTOMOTIVE_STORE_SEGMENTS, REGISTRATION_KEYS, STORE_SEGMENTS, signupPayoutMatchesDocument, signupPayoutOwnerDocuments, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getServerSupabaseConfig } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -326,7 +327,6 @@ export async function approveStoreSignup(formData: FormData) {
   const slug = String(formData.get("slug") ?? "").trim().toLowerCase();
   if (!id.success) redirect("/operador/lojas/cadastros?erro=aprovar");
   if (!SLUG.test(slug)) redirect("/operador/lojas/cadastros?erro=identificador");
-  const { data: request } = await context.client.from("store_signup_requests").select("data, origin").eq("id", id.data).maybeSingle();
   const { data: storeId, error } = await context.client.rpc("approve_store_signup", { p_request_id: id.data, p_slug: slug });
   if (error || typeof storeId !== "string") {
     const known = Object.entries(DB_MESSAGES).find(([key]) => error?.message?.includes(key));
@@ -336,13 +336,26 @@ export async function approveStoreSignup(formData: FormData) {
   revalidatePath("/operador/lojas");
   revalidatePath("/operador/lojas/cadastros");
 
-  // The payout Pix key the store informed was shown to the admin in the review; approving confirms it.
-  const signup = request?.data as { responsible_email?: string; payout_pix_key?: string; payout_pix_key_type?: string } | null;
-  const pix = validatePayoutPix({ payout_pix_key: signup?.payout_pix_key, payout_pix_key_type: signup?.payout_pix_key_type }).data;
+  const [{ data: request }, { data: store }] = await Promise.all([
+    context.client.from("store_signup_requests").select("data, origin").eq("id", id.data).maybeSingle(),
+    context.client.from("stores").select("parent_store_id, person_type, cnpj, owner_cpf, responsible_cpf").eq("id", storeId).maybeSingle(),
+  ]);
+  const signup = request?.data as (RegistrationValues & { cnpj_card_object_path?: string }) | null;
+  const pix = signup && validatePayoutPix(signup).data;
   let created = `/operador/lojas/${storeId}?criada=1`;
-  if (pix) {
-    const { error: pixError } = await context.client.rpc("set_store_payout_destination", { p_store_id: storeId, p_method: "pix", p_destination: pix.payout_pix_key, p_pix_key_type: pix.payout_pix_key_type });
-    created += pixError ? "&pix=erro" : "&pix=1";
+  if (signup && pix && store && !store.parent_store_id) {
+    const identity = { person_type: store.person_type ?? "", cnpj: store.cnpj ?? "",
+      owner_cpf: store.owner_cpf ?? "", responsible_cpf: store.responsible_cpf ?? "" };
+    const confirmedMeiOwner = formData.get("confirmed_mei_owner") === "yes" && Boolean(signup.cnpj_card_object_path);
+    const accepted = signupPayoutMatchesDocument(identity, pix, confirmedMeiOwner) || await verifyExternalSignupPixOwner(
+      pix.payout_pix_key, pix.payout_pix_key_type, signupPayoutOwnerDocuments(identity, confirmedMeiOwner),
+    );
+    if (accepted) {
+      const { error: pixError } = await context.client.rpc("set_store_payout_destination", { p_store_id: storeId, p_method: "pix", p_destination: pix.payout_pix_key, p_pix_key_type: pix.payout_pix_key_type });
+      created += pixError ? "&pix=erro" : "&pix=1";
+    } else {
+      created += "&pix=pendente";
+    }
   }
 
   // Extra unit of an owner who already has a login: the database linked the owner in the approval; nobody is invited.

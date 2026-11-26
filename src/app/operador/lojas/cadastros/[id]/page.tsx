@@ -77,8 +77,9 @@ export default async function StoreSignupReviewPage({ params }: { params: Promis
               <fieldset className="cd-review-list"><legend>Antes de aprovar, confirme</legend>
                 <label className="cancel-confirm"><input type="checkbox" required /> Conferi os dados da loja{showCard ? " e o cartão CNPJ" : ""}</label>
                 <label className="cancel-confirm"><input type="checkbox" required /> Conferi o responsável e o e-mail que recebe o acesso</label>
-                {hasPix && <label className="cancel-confirm"><input type="checkbox" required /> Conferi que a chave Pix é da loja ou do titular</label>}
+                {hasPix && showCard && <label className="cancel-confirm"><input type="checkbox" name="confirmed_mei_owner" value="yes" /> Conferi no CCMEI que a empresa é MEI e o CPF do responsável é o do titular</label>}
               </fieldset>
+              {hasPix && <p className="form-microcopy">A chave Pix só será ativada quando a titularidade for confirmada.</p>}
               <label className="form-field"><span>Identificador da loja</span><input name="slug" defaultValue={String(data.slug ?? "")} pattern="[a-z0-9-]{2,120}" required /></label>
               <SettingsSubmitButton className="button-primary">Aprovar e criar loja</SettingsSubmitButton>
             </form>

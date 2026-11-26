@@ -258,7 +258,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     </section>
 
     {selfService && !unit && personType === "pj" && <section className="detail-card" hidden={hiddenUnless("documento")}>
-      <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>Cartão CNPJ</h2><p>Anexe o comprovante para conferência pela CredMaisPay. O arquivo fica privado.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>Cartão CNPJ</h2><p>Anexe o comprovante para conferência pela CredMaisPay. Para cadastrar o Pix no CPF do titular do MEI, inclua o CCMEI no mesmo PDF. O arquivo fica privado.</p></div></div>
       <div className="form-field"><label htmlFor="reg-cnpj-card">Foto ou PDF do cartão CNPJ</label>
         <input id="reg-cnpj-card" name="cnpj_card" type="file" accept="image/jpeg,image/png,application/pdf" required aria-invalid={state.fieldErrors?.cnpj_card || clientErrors?.cnpj_card ? true : undefined} aria-describedby={state.fieldErrors?.cnpj_card || clientErrors?.cnpj_card ? "reg-cnpj-card-error" : undefined} />
         {(state.fieldErrors?.cnpj_card || clientErrors?.cnpj_card) && <small id="reg-cnpj-card-error" className="field-error">{state.fieldErrors?.cnpj_card ?? clientErrors?.cnpj_card}</small>}
@@ -289,7 +289,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
       </div>
     </section>
     {selfService && !sharedPayout && <section className="detail-card" hidden={hiddenUnless("recebimento")}>
-      <div className="form-panel-heading"><span className="form-step"><Landmark size={15} /></span><div><h2>Onde a loja recebe as antecipações</h2><p>Opcional. Informe a chave Pix da própria loja (ou do titular) para receber as entradas e as parcelas pagas. A CredMaisPay confere antes de liberar; se preferir, deixe em branco e combine depois.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><Landmark size={15} /></span><div><h2>Onde a loja recebe as antecipações</h2><p>Prefira a chave CNPJ da loja ou o CPF do titular, se for pessoa física ou MEI. Outras chaves precisam de conferência de titularidade antes da ativação. O preenchimento é opcional.</p></div></div>
       <div className="form-grid">
         <div className="form-field"><label htmlFor="reg-payout_pix_key_type">Tipo da chave Pix</label>
           <select id="reg-payout_pix_key_type" name="payout_pix_key_type" defaultValue={values.payout_pix_key_type ?? ""} aria-invalid={pixError("payout_pix_key_type") ? true : undefined} aria-describedby={pixError("payout_pix_key_type") ? "reg-payout_pix_key_type-error" : undefined}><option value="">Sem chave por enquanto</option>{Object.entries(PIX_KEY_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>

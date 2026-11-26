@@ -69,7 +69,8 @@ export async function asaasRequest(config: BankConfig, path: string, method: "GE
   if (!response.ok) {
     // Asaas explains a rejection in errors[].description; logged without ids or request data. A JSON line like the
     // app logger, written directly because this module is also loaded standalone by the tests.
-    const errors = Array.isArray(payload?.errors) ? payload.errors.map((item: { description?: unknown }) => String(item?.description ?? "").slice(0, 200)) : [];
+    const errors = !path.startsWith("/pix/addressKeys/external?") && Array.isArray(payload?.errors)
+      ? payload.errors.map((item: { description?: unknown }) => String(item?.description ?? "").slice(0, 200)) : [];
     console.warn(JSON.stringify({ level: 40, time: Date.now(), status: response.status, method, path: path.split("?")[0].replace(/(pay|cus|tra)_[A-Za-z0-9_-]+/g, "$1_*"), errors, msg: "Asaas request rejected" }));
     throw new BankError(`asaas_http_${response.status}`, response.status, ![400, 401, 403, 404, 405, 422].includes(response.status));
   }

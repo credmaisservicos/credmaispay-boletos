@@ -111,13 +111,28 @@ export function validatePayoutPix(values: PayoutPixValues) {
   const type = (values.payout_pix_key_type ?? "").trim();
   const errors: Partial<Record<keyof PayoutPixValues, string>> = {};
   if (!key && !type) return { errors, data: null };
-  if (!PIX_KEY_TYPES[type]) { errors.payout_pix_key_type = "Escolha o tipo da chave Pix."; return { errors, data: null }; }
-  const normalized = type === "EMAIL" ? key.toLowerCase() : type === "RANDOM" ? key.toLowerCase() : digits(key);
+  if (!Object.hasOwn(PIX_KEY_TYPES, type)) { errors.payout_pix_key_type = "Escolha o tipo da chave Pix."; return { errors, data: null }; }
+  const normalized = type === "CNPJ" ? normalizeCnpj(key) : ["EMAIL", "RANDOM"].includes(type) ? key.toLowerCase() : digits(key);
   const valid = type === "CNPJ" ? isValidCnpj(normalized) : type === "CPF" ? validCpf(normalized) : type === "EMAIL" ? EMAIL.test(normalized)
     // Same rule as the Asaas transfer (lib/bank/asaas.ts): mobile with DDD, 11 digits.
     : type === "PHONE" ? /^\d{11}$/.test(normalized) : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(normalized);
   if (!valid) { errors.payout_pix_key = `Chave Pix inválida para o tipo ${PIX_KEY_TYPES[type]}.`; return { errors, data: null }; }
   return { errors, data: { payout_pix_key: normalized, payout_pix_key_type: type } };
+}
+
+type SignupPayoutOwner = Partial<Record<"person_type" | "cnpj" | "owner_cpf" | "responsible_cpf", string>>;
+
+/** Either the store's document or the CPF of the entrepreneur identified on a reviewed CCMEI. */
+export function signupPayoutOwnerDocuments(store: SignupPayoutOwner, confirmedMeiOwner = false) {
+  if (store.person_type === "pf") return validCpf(store.owner_cpf ?? "") ? [digits(store.owner_cpf)] : [];
+  if (store.person_type !== "pj" || !isValidCnpj(store.cnpj ?? "")) return [];
+  const allowed = [normalizeCnpj(store.cnpj ?? "")];
+  if (confirmedMeiOwner && validCpf(store.responsible_cpf ?? "")) allowed.push(digits(store.responsible_cpf));
+  return allowed;
+}
+
+export function signupPayoutMatchesDocument(store: SignupPayoutOwner, pix: Required<PayoutPixValues>, confirmedMeiOwner = false) {
+  return ["CPF", "CNPJ"].includes(pix.payout_pix_key_type) && signupPayoutOwnerDocuments(store, confirmedMeiOwner).includes(pix.payout_pix_key);
 }
 
 /** Form values from a stored row (for editing). */
