@@ -14,7 +14,7 @@ const input = z.object({ event: z.string().uuid(), keys: z.array(z.string()).min
 export async function revertSettingsChange(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
-    || !operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
+    || !operatorCan(context.membership.operator_role, "admin")) redirect("/acesso-negado");
   // Only our own settings pages are valid places to come back to.
   const from = String(formData.get("from") ?? "");
   const back = SETTINGS_SECTIONS.map((section) => settingsHref(section.slug)).find((href) => href === from) ?? "/operador/configuracoes/historico";

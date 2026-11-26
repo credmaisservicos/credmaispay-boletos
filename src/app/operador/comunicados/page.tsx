@@ -25,7 +25,7 @@ const ERRORS: Record<string, string> = {
 /** Announcements to all stores, a segment or one store: panel notice + optional e-mail, with read count. */
 export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ enviado?: string; emails?: string; erro?: string; editado?: string; cancelado?: string; duplicado?: string }> }) {
   const { client, user, membership } = await requireOperator();
-  const canManage = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canManage = operatorCan(membership.operator_role, "admin");
   const params = await searchParams;
   const now = new Date().toISOString();
   const [{ data: announcements, error }, { data: storeRows, error: storesError }] = await Promise.all([

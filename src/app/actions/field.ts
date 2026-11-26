@@ -106,7 +106,7 @@ export async function submitFieldForm(_previous: FieldFormState, formData: FormD
 
 async function requireOperatorWith(permission: "admin" | "finance") {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, permission)) redirect("/acesso-negado");
   return context;
 }
 

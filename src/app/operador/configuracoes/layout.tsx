@@ -7,7 +7,7 @@ import "./settings.css";
 
 export default async function SettingsLayout({ children }: { children: ReactNode }) {
   const { membership, user } = await requireOperator();
-  const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canAdmin = operatorCan(membership.operator_role, "admin");
   return <div className="page-content settings-workspace">
     <SettingsNavigation canAdmin={canAdmin} />
     <SettingsFormsGuard owner={user.id}>{children}</SettingsFormsGuard>

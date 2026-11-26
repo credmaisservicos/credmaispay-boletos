@@ -18,7 +18,7 @@ const ids = (formData: FormData, key = "id") => z.array(z.uuid()).max(100).safeP
 async function creditOperator() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership.operator_role ?? "admin", "credit")) redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role, "credit")) redirect("/acesso-negado");
   return context;
 }
 type Client = Awaited<ReturnType<typeof creditOperator>>["client"];

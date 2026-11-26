@@ -9,7 +9,7 @@ import { createEvolutionInstance, deleteEvolutionInstance, getConnectionState, g
 async function requireOperatorAction() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role, "admin")) redirect("/acesso-negado");
   return context;
 }
 

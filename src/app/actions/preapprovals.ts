@@ -15,7 +15,7 @@ const back = (formData: FormData) => { const value = field(formData, "return_to"
 async function creditOperator() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership.operator_role ?? "admin", "credit")) redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role, "credit")) redirect("/acesso-negado");
   return context;
 }
 

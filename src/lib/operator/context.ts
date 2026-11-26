@@ -13,6 +13,6 @@ export const requireOperator = cache(() => requireRole(["operator"]));
 /** Operator page restricted to a permission (the database enforces the same rule on every action). */
 export async function requireOperatorPermission(permission: OperatorPermission) {
   const context = await requireOperator();
-  if (!operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/operador/fila?sem-permissao=1");
+  if (!operatorCan(context.membership.operator_role, permission)) redirect("/operador/fila?sem-permissao=1");
   return context;
 }

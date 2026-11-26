@@ -24,7 +24,7 @@ async function operatorContext() {
 
 async function financeContext() {
   const context = await operatorContext();
-  if (!operatorCan(context.membership?.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+  if (!operatorCan(context.membership?.operator_role, "finance")) redirect("/acesso-negado");
   return context;
 }
 
@@ -123,7 +123,7 @@ export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
 export type AnnouncementFormState = { message?: string; values?: Record<string, string> };
 export async function createAnnouncement(_previous: AnnouncementFormState, formData: FormData): Promise<AnnouncementFormState> {
   const context = await operatorContext();
-  if (!operatorCan(context.membership?.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
+  if (!operatorCan(context.membership?.operator_role, "admin")) redirect("/acesso-negado");
   const values = Object.fromEntries(["title", "body", "audience", "segment", "store_id", "visible_from", "email"].map(key => [key, String(formData.get(key) ?? "")]));
   const audience = field(formData, "audience");
   const title = field(formData, "title"), body = field(formData, "body");

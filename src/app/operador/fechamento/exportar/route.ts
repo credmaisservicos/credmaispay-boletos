@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const month = params.get("mes") ?? "";
   if (!operatorMonthRange(month)) return new Response("Mês inválido.", { status: 400 });
   if (params.get("tipo") === "conferencia") {
-    if (!operatorCan(context.membership.operator_role ?? "admin", "finance")) return new Response("Acesso negado.", { status: 403 });
+    if (!operatorCan(context.membership.operator_role, "finance")) return new Response("Acesso negado.", { status: 403 });
     if (month < "2020-01" || month > todayInBrazil().slice(0, 7)) return new Response("Mês inválido.", { status: 400 });
     return exportComparison(context.client, request, month);
   }

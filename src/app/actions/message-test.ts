@@ -18,7 +18,7 @@ const text = (formData: FormData, key: string) => String(formData.get(key) ?? ""
 export async function sendMessageTemplateTest(_previous: MessageTestState, formData: FormData): Promise<MessageTestState> {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
-    || !operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
+    || !operatorCan(context.membership.operator_role, "admin")) redirect("/acesso-negado");
   const key = z.enum(MESSAGE_KEYS.map((item) => item.key) as [string, ...string[]]).safeParse(text(formData, "key"));
   if (!key.success) return { tone: "error", message: "Modelo inválido. Atualize a página." };
   const email = key.data.startsWith("email_");

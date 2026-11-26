@@ -55,3 +55,9 @@ test("finance operator prepares the write-off and retains the database RPC check
   }]);
   assert.deepEqual(s.released, []);
 });
+test("operator without an assigned role cannot prepare or cancel charges", async () => {
+  const s = setup(null);
+  await assert.rejects(s.actions.markAgreementInstallmentPaid(s.form), error => error.path === "/acesso-negado");
+  assert.deepEqual(s.prepared, []);
+  assert.deepEqual(s.rpcCalls, []);
+});

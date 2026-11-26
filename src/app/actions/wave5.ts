@@ -55,7 +55,7 @@ export async function deleteCustomerReference(formData: FormData) {
 // ---- Operator: announcements shown in the customer app ------------------------------------------
 export async function createCustomerAnnouncement(formData: FormData) {
   const context = await operator();
-  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/operador/avisos-clientes?erro=permissao");
+  if (!operatorCan(context.membership!.operator_role, "admin")) redirect("/operador/avisos-clientes?erro=permissao");
   const title = field(formData, "title"), body = field(formData, "body");
   const tone = z.enum(["info", "aviso", "promo"]).safeParse(field(formData, "tone"));
   const from = field(formData, "visible_from"), until = field(formData, "visible_until");
@@ -71,7 +71,7 @@ export async function createCustomerAnnouncement(formData: FormData) {
 
 export async function deleteCustomerAnnouncement(formData: FormData) {
   const context = await operator();
-  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/operador/avisos-clientes?erro=permissao");
+  if (!operatorCan(context.membership!.operator_role, "admin")) redirect("/operador/avisos-clientes?erro=permissao");
   const id = z.uuid().safeParse(field(formData, "id"));
   if (!id.success) redirect("/operador/avisos-clientes?erro=remover");
   // RLS blocks silently (no error, no row): only a deleted row counts as removed.

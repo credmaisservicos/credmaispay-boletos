@@ -11,7 +11,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 export async function setApplicationPriorityOnSheet(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership.operator_role ?? "admin", "credit")) redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role, "credit")) redirect("/acesso-negado");
   const raw = formData.get("application_id");
   const id = z.uuid().safeParse(typeof raw === "string" ? raw.trim() : "");
   if (!id.success) redirect("/operador/fila");

@@ -19,7 +19,7 @@ async function reverse(formData: FormData, kind: "installment" | "entry") {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   const back = (flag: string) => operatorReturnTo(field(formData, "return_to"), "/operador/cobrancas", flag);
-  if (!operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect(back("erro=permissao").href);
+  if (!operatorCan(context.membership.operator_role, "finance")) redirect(back("erro=permissao").href);
   const id = z.uuid().safeParse(field(formData, kind === "installment" ? "installment_id" : "sale_id"));
   const reason = z.string().min(3).max(300).safeParse(field(formData, "reason"));
   if (!id.success || !reason.success) redirect(back("erro=desfazer-baixa").href);

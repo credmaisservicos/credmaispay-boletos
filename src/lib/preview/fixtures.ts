@@ -505,7 +505,7 @@ export const PREVIEW_TABLES: Record<string, Row[]> = {
     { user_id: uid(9, 4), store_id: STORE_ID, role: "store_staff", active: false, created_at: at(-60), staff_profile: "vendedor" },
     { user_id: uid(9, 5), store_id: OTHER_STORE_ID, role: "store_admin", active: true, created_at: at(-44) },
     { user_id: uid(9, 6), store_id: SUSPENDED_STORE_ID, role: "store_admin", active: false, created_at: at(-199) },
-    { user_id: PREVIEW_OPERATOR_ID, store_id: null, role: "operator", active: true, created_at: at(-300) },
+    { user_id: PREVIEW_OPERATOR_ID, store_id: null, role: "operator", operator_role: "admin", active: true, created_at: at(-300) },
   ],
   customers,
   applications,

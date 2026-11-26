@@ -30,7 +30,7 @@ export type ReconciliationLinkState = FinancialState & { approval?: LinkApproval
 async function financeContext() {
   if (await isPreviewMode()) return null;
   const context = await getAccessContext();
-  return context?.membership?.active && context.membership.role === "operator" && operatorCan(context.membership.operator_role ?? "admin", "finance") ? context : null;
+  return context?.membership?.active && context.membership.role === "operator" && operatorCan(context.membership.operator_role, "finance") ? context : null;
 }
 
 const CONFIRMED_WEBHOOK_OUTCOMES = new Set([
@@ -202,7 +202,7 @@ function refreshFinancialPages() {
 export async function resolveReconciliation(_previous: FinancialState, data: FormData): Promise<FinancialState> {
   if (await isPreviewMode()) return { error: "A prévia não grava alterações. Entre no ambiente conectado para concluir." };
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "finance")) return { error: "Seu perfil não permite resolver esta exceção." };
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "finance")) return { error: "Seu perfil não permite resolver esta exceção." };
   const parsed = schema.safeParse(Object.fromEntries(["ref", "kind", "outcome", "reason", "evidence", "confirm", "mode"].map((key) => [key, field(data, key)])));
   if (!parsed.success) return { error: "Informe o motivo, a evidência e marque a confirmação." };
   const item = parsed.data;

@@ -19,7 +19,7 @@ const withParam = (path: string, param: string) => `${path}${path.includes("?") 
 async function operator(permission: OperatorPermission | null = null) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (permission && !operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/acesso-negado");
+  if (permission && !operatorCan(context.membership.operator_role, permission)) redirect("/acesso-negado");
   return context;
 }
 

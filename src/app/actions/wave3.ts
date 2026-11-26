@@ -89,7 +89,7 @@ export async function saveOnboarding(formData: FormData) {
 
 export async function setOperationGoal(formData: FormData) {
   const context = await operator();
-  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/operador/fechamento?erro=permissao");
+  if (!operatorCan(context.membership!.operator_role, "admin")) redirect("/operador/fechamento?erro=permissao");
   const raw = field(formData, "goal");
   const cents = raw ? parseMoneyCents(raw) : 0;
   if (!Number.isSafeInteger(cents)) redirect("/operador/fechamento?erro=meta");

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Financeiro · CredMaisPay" };
 
 export default async function OperatorFinancePage() {
   const { client, membership, user } = await requireOperator();
-  const canManage = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canManage = operatorCan(membership.operator_role, "finance");
   const [reviews, payouts, recent] = await Promise.all([
     client.rpc("operator_reconciliation_summary"),
     client.rpc("payout_status_summary"),
@@ -51,7 +51,7 @@ export default async function OperatorFinancePage() {
         { label: "Conferir fechamento do mês", description: "Compare pagamentos, baixas e repasses do período.", href: "/operador/fechamento" },
         { label: "Consultar mensalidades", description: "Acompanhe a adesão e as cobranças das lojas.", href: "/operador/mensalidades" },
         { label: "Ver indicadores financeiros", description: "Compare os resultados e abra os registros do período.", href: "/operador/relatorios" },
-        ...(operatorCan(membership.operator_role ?? "admin", "admin") ? [{ label: "Histórico de alterações financeiras", description: "Confira a autoria e os dados das alterações registradas.", href: "/operador/auditoria?grupo=dinheiro" }] : []),
+        ...(operatorCan(membership.operator_role, "admin") ? [{ label: "Histórico de alterações financeiras", description: "Confira a autoria e os dados das alterações registradas.", href: "/operador/auditoria?grupo=dinheiro" }] : []),
       ]} />
     </div>
   </div>;

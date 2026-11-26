@@ -75,7 +75,7 @@ const COLUMNS = [{ key: "recente", title: "Até 2 dias" }, { key: "semana", titl
 export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string; historico?: string; pagina?: string; natureza?: string; situacao?: string; resolucao?: string; referencia?: string; ref?: string; de?: string; ate?: string; alerta?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
-  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canFinance = operatorCan(membership.operator_role, "finance");
   const kind = isReconciliationKind(params.tipo) ? params.tipo : null;
   const history = params.historico === "1";
   const historyFilters = {

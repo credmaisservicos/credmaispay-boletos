@@ -23,7 +23,7 @@ const percent = (part: number, whole: number) => whole ? Math.round(part / whole
 
 export default async function OperatorApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; loja?: string; pagina?: string; comparar?: string; taxa?: string; atribuidas?: string; erro?: string; salvo?: string; removido?: string; ref?: string }> }) {
   const { client, user, membership } = await requireOperator();
-  const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
+  const canCredit = operatorCan(membership.operator_role, "credit");
   const params = await searchParams;
   const { term: rawQuery, ref } = searchTerm(params);
   const storeFilter = typeof params.loja === "string" ? parseUnitId(params.loja) : null;

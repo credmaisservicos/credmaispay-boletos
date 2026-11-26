@@ -19,7 +19,7 @@ const field = (formData: FormData, key: string) => {
 
 export async function saveApprovalValidity(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || (context.membership.operator_role ?? "admin") !== "admin") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator" || context.membership.operator_role !== "admin") redirect("/acesso-negado");
   const days = Number(field(formData, "approval_valid_days"));
   const { error } = await context.client.rpc("set_approval_validity", { p_days: days });
   if (error) redirect("/operador/configuracoes/validade?erro=validade");
@@ -29,7 +29,7 @@ export async function saveApprovalValidity(formData: FormData) {
 
 export async function saveAutoApproval(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || (context.membership.operator_role ?? "admin") !== "admin") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator" || context.membership.operator_role !== "admin") redirect("/acesso-negado");
   const maxCents = parseMoneyCents(field(formData, "auto_max_reais"));
   const minPaid = Number(field(formData, "auto_min_paid"));
   if (!Number.isSafeInteger(maxCents) || maxCents > 10_000_000 || !Number.isInteger(minPaid) || minPaid < 1 || minPaid > 100) redirect("/operador/configuracoes/aprovacao-automatica?erro=automatica");

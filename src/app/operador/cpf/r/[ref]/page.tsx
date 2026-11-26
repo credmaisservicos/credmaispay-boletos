@@ -29,7 +29,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
   const cpf = openDocument(ref) ?? "";
   if (cpf.length !== 11) notFound();
   const { client, membership, user } = await requireOperator();
-  const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
+  const canCredit = operatorCan(membership.operator_role, "credit");
   const [{ data: customers }, { data: restriction }, { data: limit }, { data: preapproval }] = await Promise.all([
     client.from("customers").select("id, store_id, full_name, phone, email, city, state, created_at, archived_at").eq("cpf", cpf),
     client.from("cpf_restrictions").select("reason, created_at").eq("cpf", cpf).is("removed_at", null).maybeSingle(),
@@ -49,7 +49,7 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const name = customers?.[0]?.full_name ?? "CPF sem cadastro";
   const back = cpfHref(cpf);
-  const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canAdmin = operatorCan(membership.operator_role, "admin");
   const links = await loadCpfLinks(client, cpf);
 
   return <div className="page-content">

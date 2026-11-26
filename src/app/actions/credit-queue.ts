@@ -19,7 +19,7 @@ const withParam = (path: string, param: string) => `${path}${path.includes("?") 
 async function requireOperatorAction(permission: OperatorPermission | null) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (permission && !operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/acesso-negado");
+  if (permission && !operatorCan(context.membership.operator_role, permission)) redirect("/acesso-negado");
   // Columns and functions of the credit workflow migration are not in the generated types yet.
   return { ...context, raw: context.client as unknown as SupabaseClient };
 }

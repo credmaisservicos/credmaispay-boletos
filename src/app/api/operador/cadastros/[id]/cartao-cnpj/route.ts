@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
-    || !operatorCan(context.membership.operator_role ?? "admin", "admin")) {
+    || !operatorCan(context.membership.operator_role, "admin")) {
     return new Response("Acesso negado.", { status: 403 });
   }
 

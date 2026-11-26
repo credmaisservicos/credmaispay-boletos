@@ -61,7 +61,7 @@ export default async function OperatorBureauResultPage({ params, searchParams }:
     {row.status === "processando" && row.error_code === "provider_submission_uncertain" && !row.provider_id && <section className="ob-card" aria-labelledby="bureau-reconcile-title">
       <h2 id="bureau-reconcile-title">Reconciliação necessária</h2>
       <p className="ob-quiet">O provedor pode ter aceitado a solicitação sem devolver o protocolo. Não refaça a consulta. Confira o painel do provedor antes de escolher uma ação.</p>
-      {operatorCan(membership.operator_role ?? "admin", "admin") ? <div className="mt-3 grid gap-4">
+      {operatorCan(membership.operator_role, "admin") ? <div className="mt-3 grid gap-4">
         <form action={resolveBureauSubmission} className="grid gap-3">
           <input type="hidden" name="consultation_id" value={row.id} /><input type="hidden" name="resolution" value="provider_id" />
           <label className="form-field">Protocolo encontrado no provedor<input name="provider_id" autoComplete="off" maxLength={120} pattern="[A-Za-z0-9_-]{1,120}" required /></label>

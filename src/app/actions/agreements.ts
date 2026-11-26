@@ -85,7 +85,7 @@ export async function createAgreement(_previous: AgreementState, formData: FormD
 
 export async function markAgreementInstallmentPaid(formData: FormData) {
   const context = await requireOperatorAction();
-  if (!operatorCan(context.membership?.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+  if (!operatorCan(context.membership?.operator_role, "finance")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "agreement_installment_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   const paidOn = z.iso.date().safeParse(field(formData, "paid_on"));

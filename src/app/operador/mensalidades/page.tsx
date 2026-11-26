@@ -46,7 +46,7 @@ const MESSAGES: Record<string, string> = {
 /** Monthly fees CredMaisPay charges each store for using the system. */
 export default async function OperatorFeesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; loja?: string; pagina?: string; pagina_historico?: string; erro?: string; pix?: string; boleto?: string; baixa?: string; cancelado?: string; reaberta?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   const today = todayInBrazil();
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];

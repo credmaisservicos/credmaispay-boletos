@@ -35,8 +35,8 @@ const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Ame
 /** All consultations (store-paid and CredMaisPay-paid) with provider cost vs charged; admin adjusts store balances. */
 export default async function OperatorBureauPage({ searchParams }: { searchParams: Promise<{ mes?: string; loja?: string; origem?: string; erro?: string; ajuste?: string; catalogo?: string; documento?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
-  const isAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
-  const canConsult = operatorCan(membership.operator_role ?? "admin", "credit");
+  const isAdmin = operatorCan(membership.operator_role, "admin");
+  const canConsult = operatorCan(membership.operator_role, "credit");
   const params = await searchParams;
   const month = /^\d{4}-\d{2}$/.test(params.mes ?? "") ? params.mes! : new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
   const storeFilter = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.loja ?? "") ? params.loja! : "";

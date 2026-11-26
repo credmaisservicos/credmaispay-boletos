@@ -16,7 +16,7 @@ const field = (formData: FormData, key: string) => {
 async function requireOperatorAction(permission: OperatorPermission) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/acesso-negado");
+  if (!operatorCan(context.membership.operator_role, permission)) redirect("/acesso-negado");
   return context;
 }
 

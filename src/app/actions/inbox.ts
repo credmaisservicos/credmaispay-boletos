@@ -85,7 +85,7 @@ export async function takeInboxItem(formData: FormData) {
   const match = /^(a|r|t)-([0-9a-f-]{36})$/.exec(key);
   if (!match) back(formData, "erro=pegar");
   const [, kind, id] = match!;
-  const role = context.membership!.operator_role ?? "admin";
+  const role = context.membership!.operator_role;
   let error: unknown = null;
   if (kind === "a") {
     if (!operatorCan(role, "credit")) back(formData, "erro=pegar");

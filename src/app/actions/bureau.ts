@@ -26,7 +26,7 @@ async function storeContext() {
 async function operatorContext(permission: "credit" | "admin") {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/operador/fila?sem-permissao=1");
+  if (!operatorCan(context.membership.operator_role, permission)) redirect("/operador/fila?sem-permissao=1");
   return context;
 }
 

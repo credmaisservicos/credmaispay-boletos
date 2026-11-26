@@ -24,8 +24,8 @@ export async function createEntryCharge(formData: FormData) {
   const role = context?.membership?.role;
   if (!context?.membership?.active || !role) redirect("/acesso-negado");
   if (role === "operator") {
-    if (!operatorCan(context.membership!.operator_role ?? "admin", "credit")
-      && !operatorCan(context.membership!.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+    if (!operatorCan(context.membership!.operator_role, "credit")
+      && !operatorCan(context.membership!.operator_role, "finance")) redirect("/acesso-negado");
   } else if (!context.membership?.store_id || !["store_admin", "store_staff"].includes(role)
     || !storeCan(context.membership, "vendas_concluir")) redirect("/acesso-negado");
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
@@ -52,7 +52,7 @@ const destinationSchema = z.discriminatedUnion("method", [
 export async function setStorePayoutDestination(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
-    || !operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
+    || !operatorCan(context.membership.operator_role, "admin")) redirect("/acesso-negado");
   const storeId = z.uuid().safeParse(field(formData, "store_id"));
   if (!storeId.success) redirect("/operador/lojas");
   const voltar = storeDirectoryQuery(formData.get("voltar"));
@@ -74,7 +74,7 @@ export async function setStorePayoutDestination(formData: FormData) {
 export async function approveStoreAdvance(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
-    || !operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+    || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "payout_id"));
   if (!id.success) redirect("/operador/repasses?erro=antecipacao");
   const { error } = await context.client.rpc("approve_store_advance", { p_payout_id: id.data });
@@ -87,7 +87,7 @@ export async function approveStoreAdvance(formData: FormData) {
 export async function retryStorePayout(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
-    || !operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+    || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
   const fromReconciliation = field(formData, "return_to") === "conciliacao";
   const failed = fromReconciliation ? "/operador/conciliacao?erro=reconsulta" : "/operador/repasses?erro=1";
   const id = z.uuid().safeParse(field(formData, "payout_id"));
@@ -110,7 +110,7 @@ const manualPaymentSchema = z.object({
 export async function markInstallmentPaid(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
-    || !operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+    || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
   const requested = field(formData, "return_to");
   const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "installment_id"));
@@ -137,7 +137,7 @@ export async function markInstallmentPaid(formData: FormData) {
 export async function markEntryPaid(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
-    || !operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+    || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
   const requested = field(formData, "return_to");
   const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "sale_id"));

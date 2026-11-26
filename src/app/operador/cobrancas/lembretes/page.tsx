@@ -38,7 +38,7 @@ const CHANNELS = [{ key: "", label: "Todos os canais" }, { key: "email", label: 
 /** Automatic collection notices: failures first, then the queue of notices as cards, the delivery by channel and the reminder ladder. */
 export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; reagendado?: string; filtro?: string; canal?: string; q?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canFinance = operatorCan(membership.operator_role, "finance");
   const today = todayInBrazil();
   const params = await searchParams;
   // Status counts come from the database, so old history never hides new failures.
@@ -191,7 +191,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     </div>
     <FinanceTools title="Ferramentas dos avisos" items={[
       { label: "Régua de cobrança", description: "Consulte ou ajuste, conforme o seu papel, os dias de lembrete.", href: "/operador/configuracoes/cobranca" },
-      ...(operatorCan(membership.operator_role ?? "admin", "admin") ? [{ label: "Conexões do WhatsApp", description: "Confira a conexão dos remetentes e a contingência.", href: "/operador/whatsapp" }] : []),
+      ...(operatorCan(membership.operator_role, "admin") ? [{ label: "Conexões do WhatsApp", description: "Confira a conexão dos remetentes e a contingência.", href: "/operador/whatsapp" }] : []),
       { label: "Cobrança de hoje", description: "Use os canais disponíveis para contato na fila prioritária.", href: "/operador/cobranca-hoje" },
     ]} />
     <p className="ob-quiet">O envio só acontece com boleto emitido e link HTTPS. O cron do VPS faz as tentativas automáticas; resultados ambíguos não são repetidos para evitar mensagem duplicada.</p>

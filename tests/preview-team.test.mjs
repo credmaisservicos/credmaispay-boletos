@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const source = readFileSync(new URL("../src/lib/preview/rpc.ts", import.meta.url), "utf8");
 const compiled = { exports: {} };
 const fixtures = { user_memberships: [
-  { user_id: "operator", role: "operator", active: true, created_at: "2026-11-01" },
+  { user_id: "operator", role: "operator", operator_role: "admin", active: true, created_at: "2026-11-01" },
   { user_id: "analyst", role: "operator", operator_role: "analyst", active: false, created_at: "2026-11-02" },
   { user_id: "store", role: "store_admin", store_id: "store-a", active: true },
 ] };

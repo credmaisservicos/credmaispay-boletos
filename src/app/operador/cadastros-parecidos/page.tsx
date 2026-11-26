@@ -22,7 +22,7 @@ const ERRORS: Record<string, string> = {
 /** Records that look like the same person under different CPFs. The team marks them as the same person (CPF link) or as different people; nothing is merged. */
 export default async function SimilarCustomersPage({ searchParams }: { searchParams: Promise<{ separado?: string; devolvido?: string; vinculado?: string; erro?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
+  const canCredit = operatorCan(membership.operator_role, "credit");
   const params = await searchParams;
   const [{ data, error }, { data: dismissed }] = await Promise.all([
     client.rpc("operator_similar_customers"),

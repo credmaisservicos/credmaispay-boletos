@@ -15,6 +15,7 @@ import "./conta.css";
 /** Profile of the signed-in operator with a guided checklist for the two-step verification. */
 export default async function OperatorAccountPage() {
   const { user, membership } = await requireOperator();
+  const roleLabel = membership.operator_role ? OPERATOR_ROLE_LABELS[membership.operator_role] : "Operador";
   const email = user.email ?? "—";
   const factor = verifiedFactor(user.factors);
   const phoneFactor = verifiedFactor(user.factors, "phone");
@@ -29,7 +30,7 @@ export default async function OperatorAccountPage() {
     <div className="ob-grid ct-top">
       <section className="ob-card ob-dark ct-profile" aria-label="Perfil">
         <div className="ct-who"><span className="ob-ico" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</span>
-          <div><strong>{OPERATOR_ROLE_LABELS[membership.operator_role ?? "admin"] ?? "Operador"}</strong><small>Operador CredMaisPay{user.created_at ? ` · acesso desde ${formatDateTime(user.created_at)}` : ""}</small></div></div>
+          <div><strong>{roleLabel}</strong><small>Operador CredMaisPay{user.created_at ? ` · acesso desde ${formatDateTime(user.created_at)}` : ""}</small></div></div>
         <div className="ob-kpi"><div><strong className="ob-big"><CountUp value={protections} /> <span className="ob-label">de {steps.length}</span></strong><small>verificações em duas etapas ativas</small></div>
           <span className="ob-ticks" aria-hidden="true">{steps.map((step) => <i key={step.title} className={step.done ? "is-on" : undefined} />)}</span></div>
       </section>
@@ -53,7 +54,7 @@ export default async function OperatorAccountPage() {
           <div className="form-panel-heading"><span className="form-step"><UserRound size={15} aria-hidden="true" /></span><div><h2>Dados de acesso</h2><p>Para alterar o perfil, fale com um administrador.</p></div></div>
           <div className="detail-data-grid">
             <div className="data-item"><small>E-mail</small><strong>{email}</strong></div>
-            <div className="data-item"><small>Perfil</small><strong>{OPERATOR_ROLE_LABELS[membership.operator_role ?? "admin"] ?? "Operador"}</strong></div>
+            <div className="data-item"><small>Perfil</small><strong>{roleLabel}</strong></div>
           </div>
           <AccessEmailForm />
         </section>

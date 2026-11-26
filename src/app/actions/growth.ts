@@ -31,7 +31,7 @@ const goalNumber = z.coerce.number().int().min(0).max(100000);
 /** Admin sets the monthly goal of a field seller (visits, opportunities and conversions). */
 export async function setFieldGoal(formData: FormData) {
   const context = await operatorContext();
-  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/operador/rua?erro=meta");
+  if (!operatorCan(context.membership!.operator_role, "admin")) redirect("/operador/rua?erro=meta");
   const team = z.uuid().safeParse(field(formData, "team_id"));
   const seller = z.uuid().safeParse(field(formData, "seller_id"));
   const month = /^\d{4}-\d{2}$/.test(field(formData, "month")) ? `${field(formData, "month")}-01` : "";

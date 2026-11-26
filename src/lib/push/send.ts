@@ -82,7 +82,7 @@ export async function pushNewApplication(applicationId: string) {
   const { data: application } = await admin.from("applications").select("status, protocol, customer_waiting, stores(name)").eq("id", applicationId).maybeSingle();
   if (application?.status !== "submitted") return;
   const { data: operators } = await admin.from("user_memberships").select("user_id, operator_role").eq("role", "operator").eq("active", true);
-  const userIds = (operators ?? []).filter((row) => operatorCan(row.operator_role ?? "admin", "credit")).map((row) => row.user_id);
+  const userIds = (operators ?? []).filter((row) => operatorCan(row.operator_role, "credit")).map((row) => row.user_id);
   const store = (application.stores as unknown as { name: string } | null)?.name ?? "Loja";
   await sendPush({
     area: "operator", userIds, url: `/operador/solicitacoes/${applicationId}`,

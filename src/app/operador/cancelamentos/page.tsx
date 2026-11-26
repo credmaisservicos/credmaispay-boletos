@@ -20,7 +20,7 @@ const LANES = [{ key: "recente", title: "Até 2 dias", hint: "Chegaram agora" },
 /** Cancellation and return requests sent by stores, as an inbox: the oldest pending one in highlight, the rest by waiting time. Approving cancels the sale (finance permission). */
 export default async function OperatorCancellationRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; decidido?: string; erro?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   const filter = params.filtro === "todos" ? "todos" : "pendentes";
   let query = client.from("sale_cancellation_requests").select("id, store_id, sale_id, kind, reason, status, created_at, decided_at, decision_note").order("created_at", { ascending: false }).limit(200);

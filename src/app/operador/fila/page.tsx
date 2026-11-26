@@ -48,7 +48,7 @@ const digits = (value: string | null | undefined) => (value ?? "").replace(/\D/g
 export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; ordem?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string; salvo?: string; removido?: string; atribuida?: string; vazia?: string; ref?: string }> }) {
   const { client, user, membership } = await requireOperator();
   const raw = client as unknown as SupabaseClient;
-  const role = membership.operator_role ?? "admin";
+  const role = membership.operator_role;
   const canCredit = operatorCan(role, "credit");
   const isAdmin = operatorCan(role, "admin");
   const params = await searchParams;
@@ -78,7 +78,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const counts=result?.counts??{},openCounts=result?.open_counts??{};
   const autoAssign=Boolean((autoRow as {auto_assign_enabled?:boolean}|null)?.auto_assign_enabled);
   const operatorName=new Map((team??[]).map(member=>[member.user_id,member.display_name??`Operador ${member.user_id.slice(0,4)}`]));
-  const creditTeam=(team??[]).filter(member=>operatorCan(member.operator_role??"admin","credit"));
+  const creditTeam=(team??[]).filter(member=>operatorCan(member.operator_role,"credit"));
 
   // Second round: details of the rows on screen and of the "waiting for the store" lane.
   const lane=(waitingApps??[]) as {id:string;protocol:string;customer_id:string;store_id:string}[];

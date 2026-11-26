@@ -28,7 +28,7 @@ const dayStart = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date
 async function operatorAction(permission: OperatorPermission | null, back: string) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (permission && !operatorCan(context.membership.operator_role ?? "admin", permission)) redirect(withParam(back, "erro=permissao"));
+  if (permission && !operatorCan(context.membership.operator_role, permission)) redirect(withParam(back, "erro=permissao"));
   return context;
 }
 

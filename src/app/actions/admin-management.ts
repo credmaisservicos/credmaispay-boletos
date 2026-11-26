@@ -19,7 +19,7 @@ const date = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isN
 const instant = (value: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}:00-03:00`)) ? new Date(`${value}:00-03:00`).toISOString() : null;
 async function operator(admin = false) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || (admin && !operatorCan(context.membership.operator_role ?? "admin", "admin"))) redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator" || (admin && !operatorCan(context.membership.operator_role, "admin"))) redirect("/acesso-negado");
   return context;
 }
 function done(back: string, ok: boolean, key = "editado"): never {

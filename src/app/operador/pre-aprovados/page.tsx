@@ -34,7 +34,7 @@ const WHATSAPP = "Olá, {nome}! Aqui é da CredMaisPay. Você tem crédito pré-
 export default async function PreapprovalsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; preaprovado?: string; n?: string; erro?: string; sugeridos?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
-  const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
+  const canCredit = operatorCan(membership.operator_role, "credit");
   const { term: q, ref } = searchTerm(params, "q", 80);
   const filter: Filter = typeof params.filtro === "string" && Object.hasOwn(FILTERS, params.filtro) ? params.filtro as Filter : "active";
   const page = positivePage(params.pagina);

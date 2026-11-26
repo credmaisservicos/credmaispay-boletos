@@ -23,7 +23,7 @@ type StoreSignupClient = NonNullable<Awaited<ReturnType<typeof createSupabaseSer
 
 async function requireAdmin() {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "admin")) redirect("/acesso-negado");
   return context;
 }
 

@@ -16,7 +16,7 @@ const BACK = "/operador/cadastros-parecidos";
 async function requireCreditOperator() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership.operator_role ?? "admin", "credit")) redirect(`${BACK}?erro=permissao`);
+  if (!operatorCan(context.membership.operator_role, "credit")) redirect(`${BACK}?erro=permissao`);
   return context;
 }
 

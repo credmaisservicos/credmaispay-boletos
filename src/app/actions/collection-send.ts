@@ -79,7 +79,7 @@ async function operator() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   // Collection messages go to customers: finance or admin, checked before anything is sent.
-  if (!operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect("/operador/cobranca-hoje?cobranca=permissao");
+  if (!operatorCan(context.membership.operator_role, "finance")) redirect("/operador/cobranca-hoje?cobranca=permissao");
   return context;
 }
 

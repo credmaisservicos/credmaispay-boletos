@@ -55,7 +55,7 @@ function RetryPayout({ payout }: { payout: OperatorPayoutRow }) {
 /** Approvals, monitoring and searchable history for store payouts. */
 export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string; reenviados?: string; antecipacao?: string; loja?: string; pagina?: string; aprovar?: string; de?: string; ate?: string; q?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   // Sandbox Asaas moves no real money: approving is blocked until the production account is active.
   const sandbox = getBankConfig()?.environment === "sandbox";

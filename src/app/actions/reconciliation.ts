@@ -19,7 +19,7 @@ export async function reviewReconciliationItem(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   const back = (flag: string) => `/operador/conciliacao?${flag}`;
-  if (!operatorCan(context.membership.operator_role ?? "admin", "finance")) redirect(back("erro=permissao"));
+  if (!operatorCan(context.membership.operator_role, "finance")) redirect(back("erro=permissao"));
   const parsed = reviewSchema.safeParse({ kind: field(formData, "kind"), ref: field(formData, "ref"), note: field(formData, "note") });
   if (!parsed.success) redirect(back("erro=nota"));
   const { error } = await context.client.rpc("review_reconciliation_item", { p_kind: parsed.data.kind, p_ref: parsed.data.ref, p_note: parsed.data.note });

@@ -10,7 +10,7 @@ import { todayInBrazil } from "@/lib/ui/labels";
 export async function GET(request: Request) {
   const context = await getAccessContext();
   // Personal data of every store's customers: finance and admin only (the page hides the link for the others).
-  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "finance")) return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "finance")) return new Response("Acesso negado.", { status: 403 });
   const today = todayInBrazil();
   const [{ data, error }, { data: settings, error: policyError }] = await Promise.all([
     // Paged reads: one request returns at most 1000 rows.

@@ -130,7 +130,7 @@ const bundleItems = z.array(z.string().regex(/^[a-z0-9_]{2,60}$/)).max(15);
 export async function saveBureauBundles(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership.operator_role ?? "admin", "admin")) redirect("/operador/fila?sem-permissao=1");
+  if (!operatorCan(context.membership.operator_role, "admin")) redirect("/operador/fila?sem-permissao=1");
   const quick = bundleItems.safeParse(formData.getAll("quick"));
   const full = bundleItems.safeParse(formData.getAll("full"));
   if (!quick.success || !full.success) redirect("/operador/configuracoes/consultas?erro=bureau");

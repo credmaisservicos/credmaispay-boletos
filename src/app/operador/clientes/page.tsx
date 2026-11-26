@@ -17,7 +17,7 @@ const PAGE = 50;
 /** All customers of every store, one line per CPF, as a dense list with a side preview of the chosen customer. */
 export default async function OperatorCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; ver?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canExport = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canExport = operatorCan(membership.operator_role, "admin");
   const params = await searchParams;
   const { term, ref } = searchTerm(params);
   const raw = term.replace(/[%_,()]/g, " ").slice(0, 100);

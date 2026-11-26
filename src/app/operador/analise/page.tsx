@@ -48,8 +48,8 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const queueReturn = queueReturnHref(params.queue_return);
   const returnLabel = queueReturnLabel(queueReturn);
   const queueContext = `queue_return=${encodeURIComponent(queueReturn)}`;
-  const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
-  const isAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canCredit = operatorCan(membership.operator_role, "credit");
+  const isAdmin = operatorCan(membership.operator_role, "admin");
 
   // Queue order: my reviews in progress first, then manual priority, customers waiting in the store, then the oldest.
   // Applications another analyst took stay with them (they only open here by direct link).

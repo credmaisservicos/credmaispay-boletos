@@ -12,7 +12,7 @@ const field = (data: FormData, key: string) => { const value = data.get(key); re
 export async function manageDocumentRetention(_previous: FinancialState, data: FormData): Promise<FinancialState> {
   if (await isPreviewMode()) return { error: "A prévia não grava política nem autoriza remoções." };
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "admin")) return { error: "Só um administrador pode configurar ou aprovar retenção." };
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "admin")) return { error: "Só um administrador pode configurar ou aprovar retenção." };
   const version = Number(field(data, "version"));
   const reason = field(data, "reason");
   if (!Number.isSafeInteger(version) || version < 1 || reason.length < 3 || reason.length > 300 || field(data, "confirm") !== "yes") return { error: "Informe o motivo e marque a confirmação." };

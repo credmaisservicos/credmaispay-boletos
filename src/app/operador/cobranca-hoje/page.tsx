@@ -29,7 +29,7 @@ const RANGES = [[1, 15, "1 a 15 dias"], [16, 30, "16 a 30 dias"], [31, 60, "31 a
 /** Who to contact first today, with one-click collection by WhatsApp/e-mail and manual write-offs. */
 export default async function CollectionTodayPage({ searchParams }: { searchParams: Promise<{ cobranca?: string; via?: string; motivo?: string; enviadas?: string; total?: string; baixa?: string; erro?: string; acordo?: string; proposta?: string; contato?: string; razao?: string; loja?: string; q?: string; recorte?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canSend = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canSend = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   const today = todayInBrazil();
   const [{ data, error }, { data: policyRow, error: policyError }, { data: offerRows, count: offerCount, error: offersError }, { data: realized, error: realizedError }] = await Promise.all([

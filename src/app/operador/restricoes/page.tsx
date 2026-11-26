@@ -35,7 +35,7 @@ const clock = () => Date.now();
 export default async function CpfRestrictionsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; removido?: string; editado?: string; q?: string; f?: string; cat?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
-  const canEdit = operatorCan(membership.operator_role ?? "admin", "credit");
+  const canEdit = operatorCan(membership.operator_role, "credit");
   const { term, ref } = searchTerm(params);
   const q = term.replace(/\D/g, "").slice(0, 11);
   const filter = typeof params.f === "string" && Object.hasOwn(FILTERS, params.f) ? params.f as FilterKey : null;

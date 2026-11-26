@@ -20,7 +20,7 @@ const TONES: Record<string, string> = { info: "Informação", aviso: "Atenção"
 /** Announcements shown to every customer in the app (home banner and the Avisos screen). */
 export default async function CustomerAnnouncementsPage({ searchParams }: { searchParams: Promise<{ criado?: string; removido?: string; editado?: string; duplicado?: string; erro?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canEdit = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canEdit = operatorCan(membership.operator_role, "admin");
   const params = await searchParams;
   const { data, error } = await client.from("customer_announcements").select("id, title, body, tone, visible_from, visible_until, created_at").order("visible_from", { ascending: false }).limit(100);
   const now = new Date().toISOString();

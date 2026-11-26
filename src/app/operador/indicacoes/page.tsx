@@ -31,8 +31,8 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
   const page = Math.max(1, Number(params.pagina) || 1);
   const { data, error } = await client.rpc("operator_referrals", { p_status: filter === "todas" ? null : filter, p_page: page });
   const result = (data ?? { counts: {}, total: 0, rows: [] }) as Result;
-  const canGrant = operatorCan(membership.operator_role ?? "admin", "finance");
-  const canConfigure = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canGrant = operatorCan(membership.operator_role, "finance");
+  const canConfigure = operatorCan(membership.operator_role, "admin");
   const hrefFor = (next: { filtro?: string; pagina?: number }) => `/operador/indicacoes?filtro=${next.filtro ?? filter}${next.pagina && next.pagina > 1 ? `&pagina=${next.pagina}` : ""}`;
 
   const count = (key: string) => Number(result.counts[key] ?? 0);

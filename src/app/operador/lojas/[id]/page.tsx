@@ -38,8 +38,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { client, membership } = await requireOperator();
-  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
-  const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canFinance = operatorCan(membership.operator_role, "finance");
+  const canAdmin = operatorCan(membership.operator_role, "admin");
   const today = todayInBrazil();
   const [{ data: storeRow }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }, { data: openFee, error: openFeeError }, { data: payoutAccount, error: payoutAccountError }] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, segment, payout_method, commission_rate_bps, monthly_fee_cents, monthly_fee_since, setup_fee_cents, parent_store_id").eq("id", id).maybeSingle(),

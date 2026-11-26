@@ -119,8 +119,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const { data: contractRow } = sale
     ? await client.from("sale_contracts").select("status, template_version, body, body_sha256, accepted_pdf_sha256, accepted_channel, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
     : { data: null };
-  const canCredit = operatorCan(operatorMembership.operator_role ?? "admin", "credit");
-  const canFinance = operatorCan(operatorMembership.operator_role ?? "admin", "finance");
+  const canCredit = operatorCan(operatorMembership.operator_role, "credit");
+  const canFinance = operatorCan(operatorMembership.operator_role, "finance");
   const { data: agreementRows } = sale
     ? await client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
       .eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1)
@@ -233,7 +233,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const waitingStore = application.status === "needs_information";
   const pendingRequest = waitingStore ? (decisions ?? []).find((item) => item.action === "needs_information") : undefined;
   const requestedDocuments: string[] = pendingRequest?.requested_documents ?? [];
-  const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role ?? "admin", "admin"));
+  const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role, "admin"));
   const requestDocuments = canDecide && query.pedir === "documentos";
   const hasAny = (...keys: (keyof typeof query)[]) => keys.some((key) => Boolean(query[key]));
   const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || erro?.startsWith("entrada-") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "acordo-cobranca", "baixa", "boleto", "cancelamento", "cobranca", "nao-cancelavel"].includes(erro ?? "");

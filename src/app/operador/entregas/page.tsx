@@ -42,7 +42,7 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
   const storeNames = new Map(stores.map((row) => [row.id, row.name]));
   const promiseSales = new Map(contacts.map((row) => [row.id, row.sale_id]));
   const sales = await loadSaleContexts(client, visible.map((row) => row.kind === "contract" ? row.reference_id ?? "" : promiseSales.get(row.reference_id ?? "") ?? ""));
-  const canRecover = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canRecover = operatorCan(membership.operator_role, "admin");
   return <div className="page-content ob-page">
     <header className="ob-hello"><h1>Entregas e recuperação</h1>
       <div className="ob-acts">

@@ -54,7 +54,7 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
   const who = (id: string | null | undefined) => !id ? "Sistema / banco" : emailById.get(id) ?? `Usuário …${id.slice(-6)}`;
   const hrefFor = (key: string) => key ? `/operador/seguranca?tipo=${encodeURIComponent(key)}` : "/operador/seguranca";
 
-  const admin = operatorCan(membership.operator_role ?? "admin", "admin");
+  const admin = operatorCan(membership.operator_role, "admin");
   const members = (team ?? []) as TeamMember[];
   const active = members.filter((member) => member.active);
   active.sort((a, b) => Number(a.mfa_enabled) - Number(b.mfa_enabled) || (b.last_sign_in_at ?? "").localeCompare(a.last_sign_in_at ?? ""));

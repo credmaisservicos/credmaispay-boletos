@@ -9,7 +9,7 @@ const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 /** Operator administrators export customers with the same search and filters as the list. */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "admin")) return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "admin")) return new Response("Acesso negado.", { status: 403 });
   const params = new URL(request.url).searchParams;
   const raw = (openDocument(params.get("ref")) ?? params.get("q") ?? "").trim().replace(/[%_,()]/g, " ").slice(0, 100);
   const filter = params.get("filtro") ?? "";

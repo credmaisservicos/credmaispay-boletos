@@ -7,7 +7,7 @@ type Offer = { id: string; cpf: string; full_name: string; phone: string | null;
 
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "credit")) return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "credit")) return new Response("Acesso negado.", { status: 403 });
   const storeId = new URL(request.url).searchParams.get("loja");
   if (!storeId || !UUID.test(storeId)) return new Response("Loja inválida.", { status: 400 });
   const rows: Offer[] = [];

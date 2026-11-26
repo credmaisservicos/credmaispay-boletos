@@ -347,7 +347,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   if (name === "operator_team" && scope === null) {
     return { data: table("user_memberships").filter((row) => row.role === "operator").map((row, index) => ({
       ...row, email: index === 0 ? "administrador@exemplo.com.br" : `operador${index}@exemplo.com.br`,
-      operator_role: row.operator_role ?? "admin", last_sign_in_at: null, mfa_enabled: false,
+      last_sign_in_at: null, mfa_enabled: false,
     })) };
   }
 

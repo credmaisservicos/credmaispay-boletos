@@ -28,7 +28,7 @@ type Row = { id: string; cpf: string; kind: string; channel: string | null; note
 /** Data subject requests (LGPD art. 18) as an inbox by legal deadline: answer, remind, export and correct. */
 export default async function LgpdPage({ searchParams }: { searchParams: Promise<{ cpf?: string; ref?: string; filtro?: string; registrado?: string; resolvido?: string; erro?: string; anonimizacao?: string; reaberto?: string; corrigido?: string; lembrete?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canAdmin = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canAdmin = operatorCan(membership.operator_role, "admin");
   const today = todayInBrazil();
   const params = await searchParams;
   const cpf = (openDocument(params.ref) ?? params.cpf ?? "").replace(/\D/g, "");

@@ -11,7 +11,7 @@ export async function handleModuleExport(area: ExportArea, request: Request) {
   const context=await getAccessContext();
   const member=context?.membership;
   if(!context||!member?.active)return failure("Acesso negado.",403);
-  if(area==="operador"&&(member.role!=="operator"||!operatorCan(member.operator_role??"admin",moduleName==="prospeccao"?"admin":"finance")))return failure("Acesso negado.",403);
+  if(area==="operador"&&(member.role!=="operator"||!operatorCan(member.operator_role,moduleName==="prospeccao"?"admin":"finance")))return failure("Acesso negado.",403);
   if(area==="loja"){
     if(!["store_admin","store_staff"].includes(member.role)||!member.store_id||!storeCan(member,"vender"))return failure("Acesso negado.",403);
     const blocked=await context.client.rpc("store_billing_block",{p_store_id:member.store_id});

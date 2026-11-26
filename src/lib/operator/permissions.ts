@@ -12,6 +12,11 @@ export const OPERATOR_ROLE_LABELS: Record<OperatorRole, string> = {
   finance: "Financeiro",
 };
 
+export function operatorRoleOf(membership: { operator_role?: string | null } | null | undefined): OperatorRole | null {
+  const role = membership?.operator_role;
+  return role === "admin" || role === "analyst" || role === "finance" ? role : null;
+}
+
 export function operatorCan(role: string | null | undefined, permission: OperatorPermission) {
   if (role === "admin") return true;
   if (permission === "credit") return role === "analyst";

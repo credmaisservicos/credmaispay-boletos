@@ -18,7 +18,7 @@ const percentToBps = (value: string) => {
 /** Operator administrator only; the database checks the same rule again. */
 async function operatorAdmin() {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || (context.membership.operator_role ?? "admin") !== "admin") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator" || context.membership.operator_role !== "admin") redirect("/acesso-negado");
   return context;
 }
 

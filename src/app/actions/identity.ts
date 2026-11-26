@@ -16,7 +16,7 @@ export async function createIdentityLink(_previous: IdentityLinkState, formData:
   const context = await getAccessContext();
   if (!context?.membership?.active) return { message: "Sessão expirada. Entre novamente." };
   const { role, operator_role } = context.membership;
-  const allowed = role === "operator" ? operatorCan(operator_role ?? "admin", "credit")
+  const allowed = role === "operator" ? operatorCan(operator_role, "credit")
     : Boolean(context.membership.store_id) && storeCan(context.membership, "propostas_ler")
       && storeCan(context.membership, "documentos_ler") && storeCan(context.membership, "propostas_complementar");
   if (!allowed) return { message: "Você não tem permissão para gerar este link." };

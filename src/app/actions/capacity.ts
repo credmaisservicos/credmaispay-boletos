@@ -24,7 +24,7 @@ const schema = z.object({
 export async function adjustCapacity(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership.operator_role ?? "admin", "credit")) redirect("/operador/fila?sem-permissao=1");
+  if (!operatorCan(context.membership.operator_role, "credit")) redirect("/operador/fila?sem-permissao=1");
   const applicationId = z.uuid().safeParse(text(formData, "application_id"));
   if (!applicationId.success) redirect("/operador/fila");
   const back = text(formData, "back") === "analise" ? `/operador/analise?id=${applicationId.data}` : `/operador/solicitacoes/${applicationId.data}`;

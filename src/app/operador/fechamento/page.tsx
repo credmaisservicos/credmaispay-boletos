@@ -20,7 +20,7 @@ type StoreResult = { store_id: string; name: string; received_cents: number; pay
 /** Monthly closing for the accountant: what came in, what went to stores, fees and delinquency. A report with fixed period filters. */
 export default async function MonthlyClosingPage({ searchParams }: { searchParams: Promise<{ mes?: string; meta?: string; erro?: string; conferencia?: string; registros?: string; pagina_conferencia?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canFinance = operatorCan(membership.operator_role, "finance");
   const current = todayInBrazil().slice(0, 7);
   const query = await searchParams;
   const requested = query.mes;
@@ -101,7 +101,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
     {query.meta && <div className="info-banner" role="status">Meta mensal salva.</div>}
     {query.erro === "meta" && <ErrorNote>Não foi possível salvar a meta. Use um valor como 100.000,00.</ErrorNote>}
     {query.erro === "permissao" && <ErrorNote>Só administradores mudam a meta mensal.</ErrorNote>}
-    {operatorCan(membership.operator_role ?? "admin", "admin") && <details className="ob-card" open={Boolean(query.meta || query.erro === "meta")}>
+    {operatorCan(membership.operator_role, "admin") && <details className="ob-card" open={Boolean(query.meta || query.erro === "meta")}>
       <summary className="disclosure-button">Configurar meta mensal</summary>
       <form action={setOperationGoal} className="fc-goal mt-2">
       <label htmlFor="op-goal">Meta mensal de vendas da operação (R$)</label>

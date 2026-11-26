@@ -83,7 +83,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     ? reviewed.reduce((sum, row) => sum + Number(row.avg_review_minutes) * row.applications, 0) / reviewed.reduce((sum, row) => sum + row.applications, 0)
     : null;
   const consultedAt = new Date().toISOString();
-  const role = membership.operator_role ?? "admin";
+  const role = membership.operator_role;
   const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   // Sort before pagination; without a valid column the database order stays.

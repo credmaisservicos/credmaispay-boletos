@@ -28,7 +28,7 @@ test("only operator admins can publish store announcements", () => {
   }
   const actions = readFileSync(new URL("../src/app/actions/operator-tools.ts", import.meta.url), "utf8");
   const announcementAction = actions.slice(actions.indexOf("export async function createAnnouncement"), actions.indexOf("export async function createAnnouncement") + 600);
-  assert.match(announcementAction, /operatorCan\(context\.membership\?\.operator_role \?\? "admin", "admin"\)/);
+  assert.match(announcementAction, /operatorCan\(context\.membership\?\.operator_role, "admin"\)/);
   const page = readFileSync(new URL("../src/app/operador/comunicados/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /operatorCan\(membership\.operator_role \?\? "admin", "admin"\)/);
+  assert.match(page, /operatorCan\(membership\.operator_role, "admin"\)/);
 });

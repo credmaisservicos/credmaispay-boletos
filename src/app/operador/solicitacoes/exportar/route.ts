@@ -11,7 +11,7 @@ import { APPLICATION_STATUS_LABELS, formatCpf } from "@/lib/ui/labels";
 /** Credit operators and administrators: up to 5,000 requests under the same filters and RLS as the page. */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "credit")) return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "credit")) return new Response("Acesso negado.", { status: 403 });
 
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const { term } = searchTerm(params);

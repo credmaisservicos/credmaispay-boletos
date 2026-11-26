@@ -15,7 +15,7 @@ import { HolidayCalendar } from "../live-previews";
 /** Holidays: the store is warned when the first due date falls on one (or on a weekend). */
 export default async function HolidaysPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canEdit = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canEdit = operatorCan(membership.operator_role, "admin");
   const params = await searchParams;
   const { data, error: loadError } = await client.from("holidays").select("day, name").gte("day", todayInBrazil(-30)).order("day").limit(200);
   const { data: history } = await client.from("admin_management_history").select("id, entity_id, operation, reason, before_data, after_data, actor_id, created_at").eq("entity", "holiday").order("created_at", { ascending: false }).limit(100);

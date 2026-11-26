@@ -4,6 +4,7 @@ import { getPreviewAccessContext, isPreviewMode } from "@/lib/preview/client";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requestUnitSelection } from "@/lib/store/active-unit";
 import { requireDownloadUnit, unitState } from "@/lib/store/active-unit.mjs";
+import { operatorRoleOf } from "@/lib/operator/permissions";
 
 export type Membership = {
   role: "operator" | "store_admin" | "store_staff" | "field_agent";
@@ -46,6 +47,7 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
     .maybeSingle();
 
   let effective = membershipError || !membership ? null : membership as Membership;
+  if (effective?.role === "operator" && !operatorRoleOf(effective)) effective = null;
   if (effective?.active && effective.role === "operator" && !mfaEnabled) redirect("/entrar/ativar");
   let unit = SINGLE_UNIT;
   if (effective?.active && (effective.role === "store_admin" || effective.role === "store_staff")) {

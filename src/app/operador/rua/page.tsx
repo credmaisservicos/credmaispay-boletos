@@ -37,7 +37,7 @@ const pct = (bps: number) => (bps / 100).toLocaleString("pt-BR");
 /** Street team: coordinators and their sellers, month numbers and commissions. Admin edits, finance pays. */
 export default async function FieldTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; pago?: string; meta?: string; pagina?: string; q?: string; revisao?: string }> }) {
   const { client, membership } = await requireOperator();
-  const role = membership.operator_role ?? "admin";
+  const role = membership.operator_role;
   const canAdmin = operatorCan(role, "admin"), canPay = operatorCan(role, "finance");
   const monthKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date());
   const [{ data, error }, params, { data: goalRows }] = await Promise.all([client.rpc("operator_field_summary"), searchParams,

@@ -42,10 +42,10 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const storeFilter = typeof params.loja === "string" && /^[0-9a-f-]{36}$/.test(params.loja) ? params.loja : "";
   const atStore = params.naloja === "1";
   const showSnoozed = params.adiados === "1";
-  const canCommercial = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canCommercial = operatorCan(membership.operator_role, "admin");
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
-  const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canCredit = operatorCan(membership.operator_role, "credit");
+  const canFinance = operatorCan(membership.operator_role, "finance");
   const results = await Promise.all([
     client.from("support_tickets").select("id, store_id, subject, last_message_at, created_at, assignee_id").eq("status", "open").order("last_message_at", { ascending: true }).limit(100),
     client.from("customer_requests").select("id, customer_name, kind, message, created_at, assignee_id").eq("status", "open").order("created_at").limit(100),

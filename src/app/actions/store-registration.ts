@@ -21,7 +21,7 @@ function readValues(formData: FormData): RegistrationValues {
 
 async function requireAdmin() {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator" || (context.membership.operator_role ?? "admin") !== "admin") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator" || context.membership.operator_role !== "admin") redirect("/acesso-negado");
   return context;
 }
 

@@ -18,7 +18,7 @@ export default async function CaseRenegotiationPage({ params, searchParams }: { 
   const { data, error } = await client.rpc("case_followup_renegotiation", { p_request_id: id });
   const item = data as CaseRenegotiation | null;
   if (!error && !item) notFound();
-  const canDecide = operatorCan(membership.operator_role ?? "admin", "finance");
+  const canDecide = operatorCan(membership.operator_role, "finance");
   const changed = item && Number(item.total_cents) !== Number(item.current_balance_cents);
   const requestActive = item && ["open", "answered"].includes(item.request_status);
   // Money in cents: what the customer would pay (entry + parts) against the balance the server computes now.

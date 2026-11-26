@@ -18,7 +18,7 @@ const field = (formData: FormData, key: string) => {
 async function requireOperatorAction(permission: "finance" | "admin" = "finance") {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator"
-    || !operatorCan(context.membership.operator_role ?? "admin", permission)) redirect("/acesso-negado");
+    || !operatorCan(context.membership.operator_role, permission)) redirect("/acesso-negado");
   return context;
 }
 
@@ -28,7 +28,7 @@ export async function createStoreFeeCharge(formData: FormData) {
   const role = context?.membership?.role;
   if (!context?.membership?.active || !role) redirect("/acesso-negado");
   if (role === "operator") {
-    if (!operatorCan(context.membership!.operator_role ?? "admin", "finance")) redirect("/acesso-negado");
+    if (!operatorCan(context.membership!.operator_role, "finance")) redirect("/acesso-negado");
   } else if (!context.membership?.store_id || !["store_admin", "store_staff"].includes(role)
     || !storeCan(context.membership, "mensalidade_pagar")) redirect("/acesso-negado");
   const back = role === "operator" ? "/operador/mensalidades" : "/loja/mensalidade";
@@ -102,7 +102,7 @@ export async function savePlatformFees(formData: FormData) {
 export async function saveBeneficiaryContact(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
+  if (!operatorCan(context.membership!.operator_role, "admin")) redirect("/acesso-negado");
   const parsed = z.object({
     legalName: z.string().max(180),
     cnpj: z.string().transform(normalizeCnpj).refine((input) => input === "" || isValidCnpj(input)),
@@ -122,7 +122,7 @@ export async function saveBeneficiaryContact(formData: FormData) {
 export async function saveCollectionPolicy(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
-  if (!operatorCan(context.membership!.operator_role ?? "admin", "admin")) redirect("/acesso-negado");
+  if (!operatorCan(context.membership!.operator_role, "admin")) redirect("/acesso-negado");
   const toBps = (input: string) => {
     const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(input.trim());
     return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : Number.NaN;

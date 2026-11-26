@@ -27,7 +27,7 @@ const addressOf = (store: { address_line: string | null; address_number: string 
 /** Store network: dense list with a side preview (health, numbers and the next step) for the selected store. */
 export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string; q?: string; filtro?: string; ordem?: string; previa?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canReviewSignups = operatorCan(membership.operator_role ?? "admin", "admin");
+  const canReviewSignups = operatorCan(membership.operator_role, "admin");
   const today = todayInBrazil();
   const [{ data: stores, error }, signups, params] = await Promise.all([
     selectAllPages<DirectoryStore>((from, to) => client.from("stores")
