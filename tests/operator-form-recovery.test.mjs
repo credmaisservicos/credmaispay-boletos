@@ -30,6 +30,7 @@ function actions({ fail = false, preview = false, allowed = true, configured = t
     "@/lib/preview/client": { isPreviewMode: async () => preview }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-12" }, "@/lib/operator-modules": modules,
     "@/lib/commercial-reporting": { commercialParams: params => Object.fromEntries(Object.entries(params).filter(([, value]) => typeof value === "string")), commercialHiddenParams: commercial.commercialHiddenParams },
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: allowed ? "operator" : "store_admin", operator_role: operatorRole }, client }) },
+    "@/lib/auth/step-up": { requireFreshMfa: async () => {} },
     "@/lib/operator/permissions": { operatorCan: role => role === "admin" },
     "@/lib/bank/manual-writeoff": { prepareManualWriteoff: async () => null, releaseManualWriteoff: async () => {} },
     "@/lib/email/layout": { emailLayout: () => "" }, "@/lib/security/document-ref.mjs": { sealDocument: () => "ref" }, "@/lib/operator/task-date": { parseTaskDateTime }, "@/lib/operator/task-links": {}, "@/lib/operator/task-repeat": {},

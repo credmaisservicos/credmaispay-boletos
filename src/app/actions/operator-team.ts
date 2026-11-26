@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isPreviewMode } from "@/lib/preview/client";
@@ -31,6 +32,7 @@ export async function inviteOperator(_previous: OperatorInviteState, formData: F
   if (await isPreviewMode()) return { values, message: "Pré-visualização: convites não são enviados." };
   const { data: mfaRequired, error: mfaError } = await context.client.rpc("operator_mfa_required");
   if (mfaError || mfaRequired === true) return { values, message: "Ative a verificacao em duas etapas antes de convidar outra pessoa." };
+  await requireFreshMfa(context.client, "/operador/equipe");
   const admin = createSupabaseAdminClient();
   if (!admin) return { values, message: "Convites não estão disponíveis no momento. Os dados foram mantidos." };
   const invited = await findOrInviteUser(admin, email.data, "operator");
@@ -50,6 +52,7 @@ export async function setOperatorAccess(formData: FormData) {
   const userId = z.uuid().safeParse(field(formData, "user_id"));
   const role = roleSchema.safeParse(field(formData, "operator_role"));
   if (!userId.success || !role.success) redirect("/operador/equipe?erro=dados");
+  await requireFreshMfa(context.client, "/operador/equipe");
   const { error } = await context.client.rpc("set_operator_access", { p_user_id: userId.data, p_operator_role: role.data, p_active: field(formData, "active") === "true" });
   if (error) redirect(`/operador/equipe?erro=${error.code === "22023" ? "ultimo-admin" : "alterar"}`);
   revalidatePath("/operador/equipe");

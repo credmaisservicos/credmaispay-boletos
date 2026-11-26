@@ -15,6 +15,8 @@ declare
 begin
   insert into auth.users(id, email) values (v_operator, v_operator || '@example.invalid');
   insert into public.user_memberships(user_id, role, operator_role) values (v_operator, 'operator', 'admin');
+  insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
+  values (gen_random_uuid(),v_operator,'verified','totp',now(),now());
 
   foreach v_segment in array array['oficina', 'pneus'] loop
     v_token := replace(gen_random_uuid()::text, '-', '');
@@ -93,6 +95,8 @@ begin
     and status = 'awaiting_approval' and amount_cents = 95000 and gross_cents = 100000 and commission_cents = 5000;
   if not found then raise exception 'tire-store advance amount or initial state was incorrect'; end if;
 
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_operator,'role','authenticated','aal','aal2',
+    'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
   set local role authenticated;
   perform public.approve_store_advance(v_advance);
   reset role;

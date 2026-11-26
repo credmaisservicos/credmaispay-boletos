@@ -9,13 +9,16 @@ from unnest(array['op','parent','branch','customer']) k;
 insert into public.stores(id,name,slug,segment) values
   (current_setting('qa.branch.parent')::uuid,'Ótica principal QA','branch-parent-'||current_setting('qa.branch.parent'),'otica');
 insert into public.user_memberships(user_id,role,operator_role) values(current_setting('qa.branch.op')::uuid,'operator','admin');
+insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
+values(gen_random_uuid(),current_setting('qa.branch.op')::uuid,'verified','totp',now(),now());
 insert into public.user_memberships(user_id,store_id,role) values(current_setting('qa.branch.parent')::uuid,current_setting('qa.branch.parent')::uuid,'store_admin');
 select set_config('qa.branch.token', '12345678901234567890123456789012', true);
 select set_config('qa.branch.token_hash', private.signup_token_hash(current_setting('qa.branch.token')), true);
 select set_config('qa.branch.commerce_token', 'abcdefghijklmnopqrstuvwx12345678', true);
 select set_config('qa.branch.commerce_token_hash', private.signup_token_hash(current_setting('qa.branch.commerce_token')), true);
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated','aal','aal2',
+  'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 set local role authenticated;
 select public.set_store_payout_destination(current_setting('qa.branch.parent')::uuid,'pix','principal@example.invalid','EMAIL');
 select set_config('qa.branch.invite',public.create_targeted_store_signup_invite(
@@ -45,7 +48,8 @@ with request as (
       'address_line','Avenida QA','address_number','7353','neighborhood','Brasilândia','city','São Paulo','state','SP')) returning id
 ) select set_config('qa.branch.request',id::text,true) from request;
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated','aal','aal2',
+  'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 set local role authenticated;
 select set_config('qa.branch.store',public.approve_store_signup(current_setting('qa.branch.request')::uuid,'branch-taipas-qa')::text,true);
 select public.assign_store_membership(current_setting('qa.branch.customer')::uuid,current_setting('qa.branch.store')::uuid,'store_admin');

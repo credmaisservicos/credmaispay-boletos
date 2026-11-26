@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
 import { operatorStoreHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { storeCan } from "@/lib/store/permissions";
@@ -59,6 +60,7 @@ export async function setStorePayoutDestination(formData: FormData) {
   const accountError = operatorStoreHref(storeId.data, { erro: "repasse", voltar }, "#conta");
   const parsed = destinationSchema.safeParse({ method: field(formData, "payout_method"), destination: field(formData, "payout_destination"), keyType: field(formData, "payout_pix_key_type") });
   if (!parsed.success) redirect(accountError);
+  await requireFreshMfa(context.client, operatorStoreHref(storeId.data, { voltar }, "#conta"));
   const { error } = await context.client.rpc("set_store_payout_destination", {
     p_store_id: storeId.data,
     p_method: parsed.data.method,
@@ -77,6 +79,7 @@ export async function approveStoreAdvance(formData: FormData) {
     || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "payout_id"));
   if (!id.success) redirect("/operador/repasses?erro=antecipacao");
+  await requireFreshMfa(context.client, "/operador/repasses");
   const { error } = await context.client.rpc("approve_store_advance", { p_payout_id: id.data });
   if (error) redirect("/operador/repasses?erro=antecipacao");
   revalidatePath("/operador/repasses");
