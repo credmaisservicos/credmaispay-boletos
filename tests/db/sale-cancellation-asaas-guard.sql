@@ -1,3 +1,4 @@
+-- requires: payment-method-exclusivity.sql
 -- Effective trigger guards and claim/cancellation lock ordering for tracked Asaas charges.
 do $$
 declare
@@ -65,3 +66,45 @@ end;
 $$;
 
 select 'QA_SALE_CANCELLATION_ASAAS_GUARD_PASS';
+
+do $$
+declare
+  v_finance uuid:=gen_random_uuid();
+  v_store uuid:=current_setting('qa.payments.store')::uuid;
+  v_sale uuid:=current_setting('qa.payments.sale')::uuid;
+  v_installment uuid:=current_setting('qa.payments.installment2')::uuid;
+  v_charge uuid;
+begin
+  insert into auth.users(id,email) values(v_finance,v_finance||'@example.invalid');
+  insert into public.user_memberships(user_id,role,operator_role) values(v_finance,'operator','finance');
+  insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
+    values(gen_random_uuid(),v_finance,'verified','totp',now(),now());
+  update public.agreements set status='cancelled' where sale_id=v_sale;
+  insert into public.asaas_operations(store_id,environment,kind,operation_key,target_reference,request_hash,amount_cents,
+    billing_type,external_reference,remote_id,state)
+    values(v_store,'sandbox','charge','direct-cancel-qa','installment:'||v_installment,repeat('c',64),5000,
+      'BOLETO','cmp-direct-cancel-qa','pay_direct_cancel_qa','created') returning id into v_charge;
+  perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','aal','aal2','sub',v_finance,
+    'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
+  set local role authenticated;
+  perform public.reserve_sale_cancellation(v_sale,null);
+  begin
+    perform public.cancel_sale(v_sale,'Cancelamento simulado QA');
+    raise exception 'direct cancellation bypassed the provider charge';
+  exception when invalid_parameter_value then
+    if sqlerrm<>'sale_has_active_asaas_charge' then raise; end if;
+  end;
+  if (select status from public.sales where id=v_sale)<>'active'
+    or exists(select 1 from public.installments where sale_id=v_sale and status='cancelled') then
+    raise exception 'failed cancellation partially closed the sale';
+  end if;
+  reset role;
+  update public.asaas_operations set state='closed' where id=v_charge;
+  set local role authenticated;
+  perform public.cancel_sale(v_sale,'Cancelamento simulado QA');
+  if (select status from public.sales where id=v_sale)<>'cancelled' then
+    raise exception 'confirmed provider closure did not allow cancellation';
+  end if;
+  reset role;
+end;
+$$;

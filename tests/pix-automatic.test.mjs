@@ -4,12 +4,17 @@ import { loadTs } from "./_ts-module.mjs";
 
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-function setup({ authorizationCount = 1, authorizationReadError = false, authorizationStatus = "active", failureTable = null } = {}) {
+function setup({ authorizationCount = 1, authorizationReadError = false, authorizationStatus = "active", failureTable = null,
+  dueOn = "2026-11-26", holidays = [], calendarError = false } = {}) {
   const authorizations = Array.from({ length: authorizationCount }, (_, index) => ({
     id: uuid(index + 1), sale_id: `sale-${index + 1}`, remote_id: `auth-${index + 1}`, customer_id: "asaas-customer", status: authorizationStatus,
   }));
   const charges = [], providerCalls = [];
   const admin = {
+    async rpc(name) {
+      assert.equal(name, "collection_policy_calendar");
+      return calendarError ? { data: null, error: { code: "XX000" } } : { data: { holidays }, error: null };
+    },
     from(table) {
       const filters = {};
       let cursor = null, limit = null, single = false;
@@ -37,7 +42,7 @@ function setup({ authorizationCount = 1, authorizationReadError = false, authori
             }
           } else if (table === "installments") {
             result = { data: filters.sale_id === `sale-${authorizationCount}` ? [{
-              id: "installment-1", installment_number: 1, amount_cents: 12345, due_on: "2026-11-26", status: "open", provider_charge_id: null,
+              id: "installment-1", installment_number: 1, amount_cents: 12345, due_on: dueOn, status: "open", provider_charge_id: null,
             }] : [], error: null };
           } else if (table === "sales") result = { data: { store_id: "store-1", application_id: "app-1" }, error: null };
           else if (table === "applications") result = { data: { protocol: "CM-1", customer_id: "customer-1" }, error: null };
@@ -71,6 +76,20 @@ test("Pix Automático paginates active authorizations past the first 500", async
   assert.deepEqual(result, { created: 1, failed: 0 });
   assert.equal(s.charges.length, 1);
   assert.equal(s.charges[0].externalReference, "installment:installment-1");
+});
+
+test("Pix Automático observes a Friday holiday when deciding whether to issue", async () => {
+  const withoutHoliday = setup({ dueOn: "2026-11-24" });
+  assert.deepEqual(await withoutHoliday.module.issueAutomaticInstallments("2026-11-19"), { created: 1, failed: 0 });
+  const withHoliday = setup({ dueOn: "2026-11-24", holidays: ["2026-11-20"] });
+  assert.deepEqual(await withHoliday.module.issueAutomaticInstallments("2026-11-19"), { created: 0, failed: 0 });
+  assert.equal(withHoliday.charges.length, 0);
+});
+
+test("Pix Automático reports an unavailable calendar and issues no instruction", async () => {
+  const unavailable = setup({ calendarError: true });
+  assert.deepEqual(await unavailable.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1 });
+  assert.equal(unavailable.charges.length, 0);
 });
 
 test("a failed Pix authorization query is reported as a failed job", async () => {
@@ -110,7 +129,7 @@ test("a failed cancelled-sale authorization query is reported to the cron", asyn
 });
 
 function startSetup({ saleReadError = false, authorizationReadError = false, updateError = false, live = null, saleOverrides = {}, cancelEntryChargeResult = true,
-  reservationOverride = null, authorizationError = null, companyPayer = null, payerBlocked = false,
+  reservationOverride = null, authorizationError = null, companyPayer = null, payerBlocked = false, parcelAmounts = [10000],
   operationClaim = { id: "operation-1", creator: "creator-1", owner: true, external_reference: "CM01234567890123456789012345678901", created_at: new Date().toISOString() } } = {}) {
   const providerCalls = [];
   const customerCalls = [];
@@ -150,7 +169,7 @@ function startSetup({ saleReadError = false, authorizationReadError = false, upd
         return { data: authorizationReadError ? null : live, error: authorizationReadError ? { code: "XX000" } : null };
       }
       if (table === "applications") return { data: { customer_id: "customer-1", protocol: "CM-1" }, error: null };
-      if (table === "installments") return { data: [{ due_on: "2026-11-26" }], error: null };
+      if (table === "installments") return { data: parcelAmounts.map(amount_cents => ({ due_on: "2026-11-26", amount_cents })), error: null };
       if (table === "customers") return { data: { full_name: "Cliente teste", cpf: "12345678901" }, error: null };
       return { data: null, error: null };
     }
@@ -183,6 +202,14 @@ test("entry authorization stops when the sale read fails", async () => {
   const s = startSetup({ saleReadError: true });
   assert.equal(await s.module.startEntryAuthorization(s.client, "sale-1"), "failed");
   assert.equal(s.providerCalls.length, 0);
+});
+
+test("uneven contractual installments never start a fixed Pix authorization or cancel the existing entry charge", async () => {
+  const s = startSetup({ saleOverrides: { entry_charge_id: "asaas:sandbox:current-entry" }, parcelAmounts: [10000, 9999] });
+  assert.equal(await s.module.startEntryAuthorization(s.client, "sale-1"), "unsupported_amounts");
+  assert.deepEqual(s.providerCalls, []);
+  assert.deepEqual(s.cancelCalls, []);
+  assert.deepEqual(s.rpcCalls, []);
 });
 
 test("entry authorization stops when checking existing authorization fails", async () => {

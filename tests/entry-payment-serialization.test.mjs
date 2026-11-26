@@ -16,7 +16,7 @@ function load(path, imports) {
 const sale = { id: "sale-1", store_id: "store-1", application_id: "app-1", entry_cents: 5000, entry_status: "pending", entry_charge_id: null,
   entry_charge_expires_at: null, entry_charge_method: null, payment_frequency: "monthly", installment_cents: 10000 };
 const rows = { sales: sale, applications: { customer_id: "customer-1", protocol: "CM-1" },
-  installments: [{ due_on: "2026-11-26" }], customers: { full_name: "Cliente teste", cpf: "12345678901", email: "cliente@example.test" } };
+  installments: [{ due_on: "2026-11-26", amount_cents: 10000 }], customers: { full_name: "Cliente teste", cpf: "12345678901", email: "cliente@example.test" } };
 function clientFor(data = rows) {
   return { from(table) {
     const q = { select() { return q; }, eq() { return q; }, order() { return q; }, maybeSingle() { return Promise.resolve({ data: data[table] ?? null, error: null }); },

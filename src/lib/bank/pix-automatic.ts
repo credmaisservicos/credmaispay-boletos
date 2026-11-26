@@ -6,7 +6,7 @@ import { asaasRequest, BankError, getPixAutomaticAuthorization } from "@/lib/ban
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export type AutomaticResult = "created" | "active" | "uncertain" | "not_needed" | "unsupported_frequency" | "not_configured" | "failed";
+export type AutomaticResult = "created" | "active" | "uncertain" | "not_needed" | "unsupported_frequency" | "unsupported_amounts" | "not_configured" | "failed";
 const FREQUENCIES: Record<string, "MONTHLY" | "WEEKLY"> = { monthly: "MONTHLY", weekly: "WEEKLY" };
 
 /**
@@ -30,7 +30,7 @@ export async function startEntryAuthorization(client: SupabaseClient, saleId: st
   if (!frequency) return "unsupported_frequency";
   const [{ data: application, error: applicationError }, { data: installments, error: installmentsError }] = await Promise.all([
     client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle(),
-    client.from("installments").select("due_on").eq("sale_id", sale.id).order("installment_number"),
+    client.from("installments").select("due_on, amount_cents").eq("sale_id", sale.id).order("installment_number"),
   ]);
   if (applicationError || installmentsError) {
     logger.warn({ saleId, code: applicationError?.code ?? installmentsError?.code ?? "unknown" }, "Pix Automático sale details lookup failed");
@@ -42,6 +42,8 @@ export async function startEntryAuthorization(client: SupabaseClient, saleId: st
     return "failed";
   }
   if (!application || !customer || !installments?.length) return "failed";
+  // shortcut: use regular Pix for unequal installments until variable authorizations have their own consent flow.
+  if (installments.some(item => Number(item.amount_cents) !== Number(sale.installment_cents))) return "unsupported_amounts";
   const { data: reservationData, error: reservationError } = await admin.rpc("reserve_entry_payment", { p_sale_id: sale.id, p_method: "pix_auto" });
   if (reservationError) {
     logger.warn({ saleId, code: reservationError.code ?? "unknown" }, "Pix Automático entry reservation failed");
@@ -190,25 +192,31 @@ export async function cancelAuthorizationsOfCancelledSales() {
   return { cancelled, failed };
 }
 
-/** Business days from `from` to `to` (Monday to Friday; national holidays are left to the 2-day margin). */
-function businessDaysBetween(from: string, to: string) {
+/** Business days from `from` to `to` using the collection calendar. */
+function businessDaysBetween(from: string, to: string, holidays: ReadonlySet<string>) {
   let count = 0;
   for (let day = new Date(`${from}T12:00:00Z`); day.toISOString().slice(0, 10) < to; day.setUTCDate(day.getUTCDate() + 1)) {
     const weekday = day.getUTCDay();
-    if (weekday !== 0 && weekday !== 6) count++;
+    if (weekday !== 0 && weekday !== 6 && !holidays.has(day.toISOString().slice(0, 10))) count++;
   }
   return count;
 }
 
 /**
  * Daily: for each active authorization, creates the Pix Automático instruction of every open installment due in
- * 3 to 10 business days (Asaas accepts 2 to 10; one day of margin for holidays). Installments that already have a
+ * 3 to 10 business days (Asaas accepts 2 to 10; one day of operational margin). Installments that already have a
  * charge are skipped; the regular settlement pays them when the debit happens.
  */
 export async function issueAutomaticInstallments(today: string) {
   const config = getBankConfig();
   const admin = createSupabaseAdminClient();
   if (!config || !admin) return { created: 0, failed: 1 };
+  const { data: calendar, error: calendarError } = await admin.rpc("collection_policy_calendar");
+  if (calendarError || !Array.isArray(calendar?.holidays)) {
+    logger.warn({ code: calendarError?.code ?? "invalid_calendar" }, "Pix Automático collection calendar unavailable");
+    return { created: 0, failed: 1 };
+  }
+  const holidays = new Set<string>(calendar.holidays);
   let created = 0, failed = 0;
   let afterId = "";
   while (true) {
@@ -250,7 +258,7 @@ export async function issueAutomaticInstallments(today: string) {
         continue;
       }
       for (const item of installments) {
-        const days = businessDaysBetween(today, item.due_on);
+        const days = businessDaysBetween(today, item.due_on, holidays);
         if (days < 3 || days > 10) continue;
         const { data: existing, error: operationError } = await admin.from("asaas_operations").select("id").eq("environment", config.environment).eq("kind", "charge").eq("target_reference", `installment:${item.id}`).in("state", ["creating", "created", "uncertain"]).maybeSingle();
         if (operationError) {

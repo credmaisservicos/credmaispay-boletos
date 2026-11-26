@@ -31,6 +31,7 @@ const ENTRY_ERRORS: Record<string, string> = {
   "entrada-not_configured": "A integração com o Asaas ainda não está configurada no servidor.",
   "entrada-store_document": "Complete o CNPJ ou CPF da loja no cadastro para gerar o Pix de envio da entrada.",
   "entrada-unsupported_frequency": "Pix Automático vale só para vendas mensais ou semanais.",
+  "entrada-unsupported_amounts": "As parcelas têm valores diferentes. Use o Pix comum para pagar a entrada.",
   "entrada-failed": "O Asaas não gerou o Pix da entrada. Tente novamente em instantes.",
   "entrada-uncertain": "O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredMaisPay para conferir a autorização antes de continuar.",
   "entrada-not_needed": "Esta venda não tem entrada pendente.",

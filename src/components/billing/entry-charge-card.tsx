@@ -23,6 +23,7 @@ const ERRORS: Record<string, string> = {
   "entrada-not_needed": "Esta venda não tem entrada pendente.",
   "entrada-store_document": "Complete o CNPJ ou CPF da loja no cadastro para gerar o Pix pago pela loja.",
   "entrada-unsupported_frequency": "Pix Automático vale só para vendas mensais ou semanais.",
+  "entrada-unsupported_amounts": "As parcelas têm valores diferentes. Use o Pix comum para pagar a entrada.",
 };
 
 /** Entry charged by CredMaisPay via Pix: shows the code to pay, its status, or the payment date. */
