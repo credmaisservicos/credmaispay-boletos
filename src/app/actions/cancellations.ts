@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { cancelInstallmentCharges } from "@/lib/bank/installment-cancellation";
 import { cancelSaleCharges, releaseSaleCancellation } from "@/lib/bank/sale-cancellation";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
@@ -66,15 +67,22 @@ export async function cancelSale(formData: FormData) {
 /** Operator cancels one open installment. */
 export async function cancelInstallment(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
   const installmentId = z.uuid().safeParse(field(formData, "installment_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!installmentId.success || !applicationId.success) redirect("/operador/solicitacoes");
   const back = `/operador/solicitacoes/${applicationId.data}`;
   const reason = reasonSchema.safeParse(reasonOf(formData));
   if (!reason.success) redirect(`${back}?erro=cancelamento`);
-  const { error } = await context.client.rpc("cancel_installment", { p_installment_id: installmentId.data, p_reason: reason.data });
-  if (error) redirect(`${back}?erro=cancelamento`);
+  const reservationId = await cancelInstallmentCharges(context.client, installmentId.data).catch(() => null);
+  if (!reservationId) redirect(`${back}?erro=parcela-cobranca`);
+  try {
+    const { error } = await context.client.rpc("cancel_installment", { p_installment_id: installmentId.data, p_reason: reason.data, p_reservation_id: reservationId });
+    if (error) throw error;
+  } catch {
+    redirect(`${back}?erro=parcela-cobranca`);
+  }
   revalidatePath(back);
   redirect(`${back}?cancelado=1`);
 }

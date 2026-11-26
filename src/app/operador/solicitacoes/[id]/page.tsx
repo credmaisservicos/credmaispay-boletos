@@ -226,7 +226,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role, "admin"));
   const requestDocuments = canDecide && query.pedir === "documentos";
   const hasAny = (...keys: (keyof typeof query)[]) => keys.some((key) => Boolean(query[key]));
-  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || erro?.startsWith("entrada-") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "acordo-cobranca", "baixa", "boleto", "cancelamento", "cobranca", "nao-cancelavel"].includes(erro ?? "");
+  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || erro?.startsWith("entrada-") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "acordo-cobranca", "baixa", "boleto", "cancelamento", "cobranca", "parcela-cobranca", "nao-cancelavel"].includes(erro ?? "");
   const billingResult = hasAny("contato", "cobranca", "proposta", "promessa") || ["contato", "proposta", "promessa", "retirar"].includes(erro ?? "");
   const tabs: [string, string][] = [["analise", "Análise"], ...(sale ? [["venda", "Venda e parcelas"], ["cobranca", "Cobrança"]] as [string, string][] : []), ["conversa", "Conversa"], ["historico", "Linha do tempo"]];
   const wanted = query.aba ?? (query.mensagem || query.anexo || erro === "mensagem" ? "conversa" : saleResult ? "venda" : billingResult ? "cobranca" : "analise");
@@ -332,6 +332,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {cancelado && <div className="info-banner">Cancelamento registrado na auditoria. Boletos e cobranças abertas no Asaas foram cancelados automaticamente.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique o status atual.</div>}
     {erro === "cobranca" && <div className="form-error mb-4" role="alert">A venda continua ativa. Uma cobrança do Asaas não foi cancelada e confirmada; confira o financeiro antes de tentar novamente.</div>}
+    {erro === "parcela-cobranca" && <div className="form-error mb-4" role="alert">A parcela continua aberta. Confira se há uma cobrança aguardando confirmação, pagamento em conjunto, acordo ou Pix Automático ativo antes de tentar novamente.</div>}
     {erro === "nao-cancelavel" && <div className="form-error mb-4" role="alert">Esta venda não pode mais ser cancelada porque já foi entregue ou a antecipação foi enviada à loja.</div>}
     <ReversalNotice baixa={baixa} erro={erro} />
     {baixa && baixa !== "desfeita" && <div className="info-banner">Pagamento registrado manualmente. Os lembretes pendentes foram cancelados e o boleto aberto no Asaas é cancelado automaticamente.</div>}

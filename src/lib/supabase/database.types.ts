@@ -7449,7 +7449,7 @@ export type Database = {
         Returns: number
       }
       cancel_installment: {
-        Args: { p_installment_id: string; p_reason: string }
+        Args: { p_installment_id: string; p_reason: string; p_reservation_id?: string }
         Returns: undefined
       }
       cancel_sale: {
@@ -9415,6 +9415,10 @@ export type Database = {
         Args: { p_numbers: number[]; p_sale_id: string }
         Returns: Json
       }
+      reserve_installment_cancellation: {
+        Args: { p_installment_id: string }
+        Returns: Json
+      }
       reserve_installment_pix: {
         Args: { p_installment_id: string }
         Returns: Json
@@ -10434,6 +10438,10 @@ export type Database = {
           p_user_agent: string
         }
         Returns: string
+      }
+      verify_installment_cancellation: {
+        Args: { p_reservation_id: string; p_charge_ids: string[] }
+        Returns: undefined
       }
       vintage_report: {
         Args: { p_store_id?: string }
