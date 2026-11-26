@@ -48,6 +48,8 @@ Você é o responsável técnico pela conclusão do produto **CredMaisPay Boleto
 
 ## 4. Frente Contratos — documentos que a loja assina ao fechar com a CredMaisPay
 
+**Esta frente é executada pelo `docs/PROMPT-CODEX-CONTRATOS.md`, que substitui as seções 4.1 a 4.3 abaixo.** Os textos saem em versão final, sem etapa externa de revisão; as seções abaixo ficam só como histórico.
+
 ### 4.1 Contexto e conflito que você precisa respeitar
 
 - `docs/contratos/02-contrato-parceria-loja.md` descreve o **modelo antigo**: a loja é a credora, a CredMaisPay é mandatária e a loja recebe por parcela paga.
@@ -111,7 +113,7 @@ Ao terminar (ou ao ficar bloqueado por decisões), entregue:
 1. `docs/prompts-entrega/STATUS.md` atualizado, com cada ID do plano e da Frente Contratos em um destes estados: feito (com evidência), já resolvido, bloqueado (com a decisão ou dependência), não iniciado.
 2. Resultado de `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test`, testes SQL e `pnpm.cmd build` na versão final, com contagens.
 3. Lista das decisões `D1` a `D22` ainda sem resposta e o que cada uma bloqueia.
-4. Os documentos de `docs/contratos/lojas/` prontos para a revisão jurídica, com a lista de campos `[ ]` a preencher.
+4. Os documentos de `docs/contratos/lojas/` em versão final, conforme `docs/PROMPT-CODEX-CONTRATOS.md`.
 5. O que precisa ser feito em produção pelo usuário (migrations, configurações, consultas de remediação), sem executar nada disso.
 
 Nunca declare o produto "100% pronto" com base em testes parciais. Distinga sempre: aprovado, falhou, bloqueado e não testado.
