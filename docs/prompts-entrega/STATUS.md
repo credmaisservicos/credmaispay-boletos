@@ -204,3 +204,11 @@ Antes de habilitar o credenciamento em ambiente real, concluir as tarefas acima,
 A etapa de preparação que ainda falta em F16-02 deve conferir que os textos da proposta correspondem ao pacote versionado e que o Anexo I de cada unidade usa as regras vigentes. A versão e as ofertas ficam vinculadas na mesma transação após essa conferência. O PDF disponível para download é gerado a partir dos textos aceitos. A retenção da primeira emissão e o envio por e-mail permanecem em F16-08.
 
 Validação da rodada até `202611260331`: lint, tipos, build, 1.238/1.238 testes Node e 113/113 arquivos SQL após 312 migrations no Postgres descartável. As telas do operador e da loja abriram no Edge em 1.365 e 390 px, sem rolagem horizontal nem exceção de JavaScript. O pacote standalone contém os 13 arquivos Markdown. As duas entregas de código foram testadas com provedores simulados. A revisão independente confirmou e cobriu os ajustes de cancelamento de rascunho, escopo do PDF pela aba e prontidão de todas as unidades antes da publicação.
+
+### Comissão no preço ao cliente
+
+O simulador interno da loja permite comparar quem assume a comissão. Ela é calculada uma vez sobre o preço original. Para R$ 1.000 a 5%, a opção da loja mantém o preço de R$ 1.000 e estima R$ 950 de antecipação. A opção de incluir no preço mostra R$ 1.050 ao cliente e R$ 1.000 de antecipação. Os valores são anteriores aos juros do crediário. A escolha serve à comparação interna e não entra no link de solicitação ou no WhatsApp.
+
+O uso na venda depende da D16, da regra contratual da credora e da apresentação prévia de preço a prazo, total e CET quando aplicável. A implementação do uso real deve guardar a escolha e a comissão base na venda, manter o cálculo em centavos e conferir o aceite e a antecipação com esses valores. Referências [CDC, arts. 52 e 54-B](https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm), [Lei 13.455/2017](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13455.htm) e [Resolução CMN 4.935](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=4935&tipo=RESOLU%C3%87%C3%83O+CMN).
+
+Validação local: lint, tipos, build e 1.239/1.239 testes Node. O Edge conferiu as duas opções a 1.365 e 390 px, sem rolagem horizontal, e confirmou que o link para nova solicitação continua com os dados da simulação atual.

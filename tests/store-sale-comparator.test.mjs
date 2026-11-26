@@ -1,7 +1,24 @@
 ﻿import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { calculateSaleOutcome, parseComparisonRate, estimateSettlementDate } from "../src/app/loja/simulador/sale-comparison.mjs";
+import { calculateCommissionChoice, calculateSaleOutcome, parseComparisonRate, estimateSettlementDate } from "../src/app/loja/simulador/sale-comparison.mjs";
+
+test("the commission is charged once on the original price under either assumption", () => {
+  assert.deepEqual(calculateCommissionChoice(100_000, 500, false), {
+    commissionCents: 5_000, customerPriceCents: 100_000, storeAdvanceCents: 95_000,
+  });
+  assert.deepEqual(calculateCommissionChoice(100_000, 500, true), {
+    commissionCents: 5_000, customerPriceCents: 105_000, storeAdvanceCents: 100_000,
+  });
+  assert.deepEqual(calculateCommissionChoice(10, 500, true), {
+    commissionCents: 1, customerPriceCents: 11, storeAdvanceCents: 10,
+  });
+  assert.deepEqual(calculateCommissionChoice(100_000, 0, true), {
+    commissionCents: 0, customerPriceCents: 100_000, storeAdvanceCents: 100_000,
+  });
+  assert.equal(calculateCommissionChoice(null, 500, true), null);
+  assert.equal(calculateCommissionChoice(99_999_999_999, 500, true), null);
+});
 
 test("fees round once per sale in exact cents and the margin uses the selling price", () => {
   assert.deepEqual(calculateSaleOutcome({ saleCents: 10001, feeBps: 250, fixedFeeCents: 79, costCents: 7000 }), {
@@ -46,9 +63,10 @@ test("a settlement date requires an explicit calendar anchor and an exact number
 
 test("the existing proposal receives its explicit simulation terms without the private comparison inputs", () => {
   const source = readFileSync(new URL("../src/app/loja/simulador/simulator.tsx", import.meta.url), "utf8");
+  assert.match(source, /<StoreCommissionPreview saleCents=\{saleOk \? saleCents : null\} commissionRateBps=\{commissionRateBps\}/);
   assert.match(source, /<StoreSaleComparison[\s\S]*?commissionRateBps=\{commissionRateBps\}[\s\S]*?\/>/);
   const prefill = source.match(/const prefill =[^\n]+/)?.[0];
   assert.ok(prefill);
   for (const field of ["valor", "entrada", "parcelas", "frequencia", "origem"]) assert.ok(prefill.includes(field));
-  assert.doesNotMatch(prefill, /cost|fee|settle|margin|tarifa/i);
+  assert.doesNotMatch(prefill, /cost|fee|settle|margin|tarifa|commission|passToCustomer/i);
 });

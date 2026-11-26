@@ -128,7 +128,7 @@ test("valid simulation uses actual rates, fee and store limit", async () => {
   assert.equal(simulator.props.maxInstallments, 12);
 });
 for (const frequency of terms.PAYMENT_FREQUENCIES) test(`a store limited to 1 installment has a usable ${frequency} simulation`, () => {
-  const Simulator = load("../src/app/loja/simulador/simulator.tsx", { react: { useMemo: callback => callback(), useState: value => [value, () => {}] }, "./store-sale-comparison": { StoreSaleComparison: "StoreSaleComparison" } }).Simulator;
+  const Simulator = load("../src/app/loja/simulador/simulator.tsx", { react: { useMemo: callback => callback(), useState: value => [value, () => {}] }, "./store-sale-comparison": { StoreSaleComparison: "StoreSaleComparison", StoreCommissionPreview: "StoreCommissionPreview" } }).Simulator;
   const tree = Simulator({ rates: terms.DEFAULT_PAYMENT_RATES_BPS, commissionRateBps: 500, storeName: "Loja", products: [], maxInstallments: 1, initial: { amount: "1000,00", entry: "0", frequency } });
   assert.ok(nodes(tree, n => n.props?.href?.includes("parcelas=1")).length);
 });

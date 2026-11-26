@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { parseMoneyCents } from "@/lib/ui/money";
-import { StoreSaleComparison } from "./store-sale-comparison";
+import { StoreCommissionPreview, StoreSaleComparison } from "./store-sale-comparison";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const typed = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
@@ -122,6 +122,7 @@ Opção escolhida: ${describe(shown)} ${unit}, total a prazo ${money.format((sho
       </> : <Link className="ob-btn mt-3" href="/loja/solicitacoes/nova?origem=simulador">Nova solicitação</Link>}
     </section>
     </div>
+    <StoreCommissionPreview saleCents={saleOk ? saleCents : null} commissionRateBps={commissionRateBps} />
     <StoreSaleComparison saleCents={saleOk ? saleCents : null} commissionRateBps={commissionRateBps} financedCustomerTotal={shown ? shown.totalCents + entryCents : null} />
     {compare.length > 0 && <details className="ob-card">
       <summary className="disclosure-button">Comparar condições</summary>

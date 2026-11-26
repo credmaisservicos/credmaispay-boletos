@@ -33,6 +33,15 @@ export function calculateSaleOutcome({ saleCents, feeBps, fixedFeeCents, costCen
   return { feeCents, netCents, contributionCents, marginBps };
 }
 
+/** @param {number | null} priceCents @param {number} commissionRateBps @param {boolean} passToCustomer */
+export function calculateCommissionChoice(priceCents, commissionRateBps, passToCustomer) {
+  const outcome = calculateSaleOutcome({ saleCents: priceCents, feeBps: commissionRateBps, fixedFeeCents: 0, costCents: null });
+  if (!outcome || priceCents === null) return null;
+  const customerPriceCents = priceCents + (passToCustomer ? outcome.feeCents : 0);
+  if (!knownCents(customerPriceCents)) return null;
+  return { commissionCents: outcome.feeCents, customerPriceCents, storeAdvanceCents: customerPriceCents - outcome.feeCents };
+}
+
 /** Parses the percentage written by the user into basis points.
  * @param {string} value
  */

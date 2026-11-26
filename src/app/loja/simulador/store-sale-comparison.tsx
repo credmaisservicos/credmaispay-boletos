@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { parseMoneyCents } from "@/lib/ui/money";
-import { calculateSaleOutcome, estimateSettlementDate, parseComparisonRate } from "./sale-comparison.mjs";
+import { calculateCommissionChoice, calculateSaleOutcome, estimateSettlementDate, parseComparisonRate } from "./sale-comparison.mjs";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const percentage = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
@@ -55,6 +55,30 @@ function settlementText(date: string, value: string) {
 
 type Outcome = ReturnType<typeof calculateSaleOutcome>;
 type ComparisonRow = { method: string; customerTotal: number | null; outcome: Outcome; settlement: string };
+
+export function StoreCommissionPreview({ saleCents, commissionRateBps }: { saleCents: number | null; commissionRateBps: number }) {
+  const [passToCustomer, setPassToCustomer] = useState(false);
+  const result = calculateCommissionChoice(saleCents, commissionRateBps, passToCustomer);
+  return <section className="ob-card">
+    <fieldset className="min-w-0" aria-describedby="sim-commission-note">
+      <legend className="font-semibold">Quem assume a comissão?</legend>
+      <div className="my-2 grid gap-2 sm:grid-cols-2">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3">
+          <input type="radio" name="sim-commission" checked={!passToCustomer} onChange={() => setPassToCustomer(false)} />A loja assume
+        </label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3">
+          <input type="radio" name="sim-commission" checked={passToCustomer} onChange={() => setPassToCustomer(true)} />Incluir no preço ao cliente
+        </label>
+      </div>
+    </fieldset>
+    <div aria-live="polite">{result ? <dl className="detail-data-grid">
+      <div className="data-item"><dt className="ob-quiet">Comissão da credora</dt><dd><strong>{displayMoney(result.commissionCents)}</strong></dd></div>
+      <div className="data-item"><dt className="ob-quiet">Preço ao cliente antes dos juros</dt><dd><strong>{displayMoney(result.customerPriceCents)}</strong></dd></div>
+      <div className="data-item"><dt className="ob-quiet">Antecipação estimada à loja</dt><dd><strong>{displayMoney(result.storeAdvanceCents)}</strong></dd></div>
+    </dl> : <p className="ob-quiet">Informe um preço do produto dentro do limite para comparar a comissão.</p>}</div>
+    <p id="sim-commission-note" className="ob-quiet mt-2">Simulação interna. Esta escolha fica na tela. As parcelas e o envio da solicitação usam as condições atuais.</p>
+  </section>;
+}
 
 export function StoreSaleComparison({ saleCents, commissionRateBps, financedCustomerTotal }: {
   saleCents: number | null; commissionRateBps: number; financedCustomerTotal: number | null;

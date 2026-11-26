@@ -31,6 +31,8 @@ Para o segmento de pneus, o foco comercial é a venda para empresas compradoras 
 
 Acréscimo das parcelas, comissão sobre o produto, e setup + mensalidade de cada loja/unidade ativa (30 dias grátis; setup em atraso por mais de 7 dias bloqueia a loja).
 
+O simulador interno da loja compara quem assume a comissão em cada venda. A comissão é calculada uma vez sobre o preço original do produto. Em uma venda de R$ 1.000 com comissão de 5%, a loja pode comparar o preço de R$ 1.000 ao cliente com antecipação estimada de R$ 950 e o preço de R$ 1.050 com antecipação de R$ 1.000, antes dos juros do crediário. A aplicação na venda real depende da D16 e da definição da oferta, do CET e do contrato conforme o modelo da credora.
+
 ## Credenciamento de lojas no piloto
 
 - Em **Configurações › Contratos da loja**, um administrador registra a versão e a data de vigência. A publicação exige outro administrador, confirmação recente por código e liberação da versão para o piloto.
