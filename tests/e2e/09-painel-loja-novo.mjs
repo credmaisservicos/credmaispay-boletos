@@ -84,10 +84,10 @@ try {
 
   // 2 / 10. Public page and self-service form
   check("página pública da loja", (await call("POST", "/rest/v1/rpc/public_store_page", { body: { p_slug: slug } })).data?.name === `Loja Teste QA ${tag}`);
-  const form = await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Pedro Ficha QA", cpf: formatCpf(FICHA_CPF), phone: "(11) 98888-7777", product: "Lente", amount: "500,00", consent: true }) });
+  const form = await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { Origin: STORE_HOST, "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Pedro Ficha QA", cpf: formatCpf(FICHA_CPF), phone: "(11) 98888-7777", product: "Lente", amount: "500,00", consent: true }) });
   const formBody = await form.json().catch(() => ({}));
   check("cliente envia a ficha online", form.ok && /\/enviar\/[A-Za-z0-9_-]{43}$/.test(formBody.upload_url ?? ""), `HTTP ${form.status}`);
-  check("ficha sem autorização recusada", !(await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Pedro Ficha QA", cpf: formatCpf(FICHA_CPF), phone: "11988887777", consent: false }) })).ok);
+  check("ficha sem autorização recusada", !(await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { Origin: STORE_HOST, "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Pedro Ficha QA", cpf: formatCpf(FICHA_CPF), phone: "11988887777", consent: false }) })).ok);
   const anonForms = await call("GET", "/rest/v1/pre_applications?select=id");
   check("anônimo não lê as fichas", !anonForms.ok || empty(anonForms), `HTTP ${anonForms.status}`);
   const forms = (await get(S, "pre_applications?select=id,amount_cents,status")).data ?? [];

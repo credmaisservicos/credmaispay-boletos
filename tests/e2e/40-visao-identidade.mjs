@@ -43,7 +43,7 @@ const capture = (token, frames, { consent = "yes", extra = [] } = {}) => {
   for (const [k, v] of extra) form.set(k, v);
   const ip = `198.51.100.${captureIp++}`;
   captureIps.push(ip);
-  return fetch(`${BASE}/api/identidade/${token}`, { method: "POST", headers: { "cf-connecting-ip": ip }, body: form });
+  return fetch(`${BASE}/api/identidade/${token}`, { method: "POST", headers: { Origin: new URL(BASE).origin, "cf-connecting-ip": ip }, body: form });
 };
 const jpg = (n) => ["f.jpg", "image/jpeg", file(n)];
 

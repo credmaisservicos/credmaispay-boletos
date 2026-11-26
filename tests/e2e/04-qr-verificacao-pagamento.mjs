@@ -61,17 +61,17 @@ try {
   check("página do celular abre sem login", phonePage.status === 200 && phonePage.text.includes("Tirar foto") && phonePage.text.includes(`Loja Teste QA ${tag}`));
   const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, ...new Array(200).fill(7)]);
   const form = new FormData(); form.set("slot", "identity"); form.set("file", new Blob([jpeg], { type: "image/jpeg" }), "rg.jpg");
-  const sent = await fetch(`${STORE_HOST}/api/enviar/${token}`, { method: "POST", body: form });
+  const sent = await fetch(`${STORE_HOST}/api/enviar/${token}`, { method: "POST", headers: { Origin: STORE_HOST }, body: form });
   check("foto enviada pelo celular", sent.status === 200, `HTTP ${sent.status}`);
   const fake = new FormData(); fake.set("slot", "identity"); fake.set("file", new Blob([new Uint8Array([1, 2, 3, 4])], { type: "image/jpeg" }), "x.jpg");
-  check("arquivo que não é imagem/PDF é recusado", (await fetch(`${STORE_HOST}/api/enviar/${token}`, { method: "POST", body: fake })).status === 415);
+  check("arquivo que não é imagem/PDF é recusado", (await fetch(`${STORE_HOST}/api/enviar/${token}`, { method: "POST", headers: { Origin: STORE_HOST }, body: fake })).status === 415);
   const files = (await get(S, "upload_session_files?select=slot,object_path")).data ?? [];
   check("ficha da loja vê a foto recebida", files.length === 1 && files[0].slot === "identity" && files[0].object_path.startsWith(`${storeId}/sessions/`));
   check("outra loja não vê a foto", empty(await get(SB, "upload_session_files?select=slot")));
   check("loja notificada da foto", ((await get(S, "user_notifications?event_type=eq.upload.received&select=id")).data ?? []).length === 1);
   check("loja não registra arquivo direto", !(await rpc(S, "register_upload_session_file", { p_session_id: sessionRes.data.id, p_slot: "address", p_object_path: `${storeId}/sessions/${sessionRes.data.id}/x.jpg`, p_mime: "image/jpeg", p_size: 10 })).ok);
   await service("PATCH", `/rest/v1/upload_sessions?id=eq.${sessionRes.data.id}`, { expires_at: new Date(Date.now() - 60000).toISOString() }, { Prefer: "return=minimal" });
-  check("QR expirado não aceita fotos", (await fetch(`${STORE_HOST}/api/enviar/${token}`, { method: "POST", body: form })).status === 410);
+  check("QR expirado não aceita fotos", (await fetch(`${STORE_HOST}/api/enviar/${token}`, { method: "POST", headers: { Origin: STORE_HOST }, body: form })).status === 410);
 
   group("Solicitação, documentos pedidos e validade");
   const up = async (appId, type, month) => { const path = `${storeId}/${appId}/${randomUUID()}.png`; const r = await call("POST", `/storage/v1/object/application-documents/${path}`, { token: S.access_token, body: png, headers: { "Content-Type": "image/png" } }); if (!r.ok) throw new Error(`upload ${r.status} ${JSON.stringify(r.data)}`); return { document_type: type, file_name: `${type}.png`, mime_type: "image/png", file_size_bytes: png.length, object_path: path, statement_month: month }; };

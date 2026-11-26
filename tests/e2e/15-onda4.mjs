@@ -56,7 +56,7 @@ try {
 
   const token = randomBytes(32).toString("base64url");
   await service("POST", "/rest/v1/customer_sessions", { cpf: "39053344705", token_hash: createHash("sha256").update(token).digest("hex"), user_agent: "qa", expires_at: new Date(Date.now() + 3600_000).toISOString() }, { Prefer: "return=minimal" });
-  for (const path of ["/cliente/inicio", "/cliente/financas"]) check(`app do cliente ${path}`, await okPage(STORE_HOST, path, { cookie: `cmp_cliente=${token}` }));
+  for (const path of ["/cliente/inicio", "/cliente/financas"]) check(`app do cliente ${path}`, await okPage(STORE_HOST, path, { cookie: `__Host-cmp_cliente=${token}` }));
   await call("POST", "/rest/v1/rpc/customer_logout", { body: { p_token: token } });
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));

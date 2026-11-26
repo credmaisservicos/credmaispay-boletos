@@ -87,17 +87,17 @@ try {
   // Passkeys (endpoints; the browser ceremony itself needs a real authenticator)
   const loginOptions = await (await fetch(`${STORE_HOST}/api/cliente/biometria`, { cache: "no-store" })).json();
   check("opções de entrada com biometria", typeof loginOptions.challenge === "string" && loginOptions.rpId === process.env.STORE_HOST && loginOptions.userVerification === "required");
-  const fake = await fetch(`${STORE_HOST}/api/cliente/biometria`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response: { id: "AAAAAAAAAAAAAAAAAAAAAA", rawId: "AAAAAAAAAAAAAAAAAAAAAA", type: "public-key", response: { clientDataJSON: Buffer.from(JSON.stringify({ type: "webauthn.get", challenge: loginOptions.challenge, origin: STORE_HOST })).toString("base64url"), authenticatorData: "AA", signature: "AA" }, clientExtensionResults: {} } }) });
+  const fake = await fetch(`${STORE_HOST}/api/cliente/biometria`, { method: "POST", headers: { Origin: STORE_HOST, "Content-Type": "application/json" }, body: JSON.stringify({ response: { id: "AAAAAAAAAAAAAAAAAAAAAA", rawId: "AAAAAAAAAAAAAAAAAAAAAA", type: "public-key", response: { clientDataJSON: Buffer.from(JSON.stringify({ type: "webauthn.get", challenge: loginOptions.challenge, origin: STORE_HOST })).toString("base64url"), authenticatorData: "AA", signature: "AA" }, clientExtensionResults: {} } }) });
   check("credencial desconhecida não entra", fake.status === 401 && !fake.headers.get("set-cookie"));
   check("cadastro de biometria exige sessão", (await fetch(`${STORE_HOST}/api/cliente/biometria/registro`, { cache: "no-store" })).status === 401);
   check("anônimo não lê chaves", !(await call("POST", "/rest/v1/rpc/passkey_lookup", { body: { p_credential_id: "AAAAAAAAAAAAAAAAAAAAAA" } })).ok);
   check("anônimo não abre sessão por chave", !(await call("POST", "/rest/v1/rpc/passkey_login", { body: { p_credential_id: "x", p_challenge: "x", p_counter: 1, p_token_hash: "x", p_user_agent: "x" } })).ok);
   token = randomBytes(32).toString("base64url");
   await service("POST", "/rest/v1/customer_sessions", { cpf: "39053344705", token_hash: createHash("sha256").update(token).digest("hex"), user_agent: "qa", expires_at: new Date(Date.now() + 3600_000).toISOString() }, { Prefer: "return=minimal" });
-  const regOptions = await (await fetch(`${STORE_HOST}/api/cliente/biometria/registro`, { headers: { cookie: `cmp_cliente=${token}` }, cache: "no-store" })).json();
+  const regOptions = await (await fetch(`${STORE_HOST}/api/cliente/biometria/registro`, { headers: { cookie: `__Host-cmp_cliente=${token}` }, cache: "no-store" })).json();
   check("opções de cadastro de biometria", typeof regOptions.challenge === "string" && regOptions.authenticatorSelection?.residentKey === "required" && !String(regOptions.user?.name).includes("39053344705"));
   check("lista de aparelhos com biometria", Array.isArray((await call("POST", "/rest/v1/rpc/customer_passkeys_list", { body: { p_token: token } })).data));
-  check("tela de segurança do cliente", (await fetch(`${STORE_HOST}/cliente/seguranca`, { headers: { cookie: `cmp_cliente=${token}` }, redirect: "manual" })).status === 200);
+  check("tela de segurança do cliente", (await fetch(`${STORE_HOST}/cliente/seguranca`, { headers: { cookie: `__Host-cmp_cliente=${token}` }, redirect: "manual" })).status === 200);
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));
 } finally {

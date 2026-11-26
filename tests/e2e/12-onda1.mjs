@@ -66,7 +66,7 @@ try {
     // Session created directly by the service (the code login has an hourly limit; test 08 covers it).
     const token = randomBytes(32).toString("base64url");
     await service("POST", "/rest/v1/customer_sessions", { cpf: CPF, token_hash: createHash("sha256").update(token).digest("hex"), user_agent: "qa", expires_at: new Date(Date.now() + 3600_000).toISOString() }, { Prefer: "return=minimal" });
-    const headers = { cookie: `cmp_cliente=${token}` };
+    const headers = { cookie: `__Host-cmp_cliente=${token}` };
     for (const path of ["/cliente/mais", "/cliente/documentos", "/cliente/ajuda", "/cliente/financas", "/cliente/lojas", "/cliente/inicio"]) check(`app do cliente ${path}`, await okPage(STORE_HOST, path, headers));
     const ics = await fetch(`${STORE_HOST}/api/cliente/calendario`, { headers });
     check("calendário .ics", ics.ok && (await ics.text()).startsWith("BEGIN:VCALENDAR"));

@@ -154,7 +154,7 @@ try {
 
   // Pages
   check("operador: tela de segurança", (await page(ADMIN_HOST, "/operador/seguranca", A)).status === 200);
-  check("cliente: segurança com direitos LGPD", (await fetch(`${STORE_HOST}/cliente/seguranca`, { headers: { cookie: `cmp_cliente=${token}` } })).status === 200);
+  check("cliente: segurança com direitos LGPD", (await fetch(`${STORE_HOST}/cliente/seguranca`, { headers: { cookie: `__Host-cmp_cliente=${token}` } })).status === 200);
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));
 } finally {

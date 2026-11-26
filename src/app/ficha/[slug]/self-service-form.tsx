@@ -10,6 +10,7 @@ import { BuyerCompanyFields } from "@/components/buyer-company-fields";
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.",
   too_many: "Recebemos fichas demais deste CPF hoje. Fale com a loja.",
+  origin_too_many: "Recebemos muitas fichas desta conexão. Tente mais tarde ou fale com a loja.",
   submission_expired: "O link de envio expirou. Envie a ficha novamente para gerar um novo link.",
   submission_conflict: "Este envio já está ligado a uma ficha com outros dados. Fale com a loja antes de enviar outra.",
   store_not_found: "Esta loja não está disponível.",

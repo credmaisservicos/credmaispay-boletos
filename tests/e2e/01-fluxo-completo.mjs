@@ -21,7 +21,7 @@ const service = (m, p, b, h) => call(m, p, { key: SECRET, token: SECRET, body: b
 const rpc = (s, n, a) => call("POST", `/rest/v1/rpc/${n}`, { token: s.access_token, body: a });
 const get = (s, p) => call("GET", `/rest/v1/${p}`, { token: s.access_token });
 async function appPost(host, path, body) {
-  const r = await fetch(`${host}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(`${host}${path}`, { method: "POST", headers: { Origin: host, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return { status: r.status, data: await r.json() };
 }
 async function makeUser(label) {

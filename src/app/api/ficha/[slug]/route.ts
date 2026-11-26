@@ -7,6 +7,7 @@ import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
+import { checkCustomerRequestOrigin, checkFichaConfirmationPhone } from "@/lib/customer/request-origin";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -56,6 +57,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (invalidMoneyFields.length) return NextResponse.json({ error: "invalid_money", fields: invalidMoneyFields }, { status: 400 });
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  const limit = await checkCustomerRequestOrigin(admin, request, "ficha");
+  if (limit !== "ok") return limit === "too_many"
+    ? NextResponse.json({ error: "origin_too_many" }, { status: 429 })
+    : NextResponse.json({ error: "unavailable" }, { status: 503 });
   const data = parsed.data;
   const token = data.submission_token ?? randomBytes(32).toString("base64url");
   const { data: result, error } = await admin.rpc("submit_pre_application", {
@@ -81,6 +86,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const first = data.full_name.split(" ")[0];
   const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. Se ainda não mandou, envie as fotos dos documentos pelo link que apareceu na tela. CredMaisPay`;
   // Automated tests use names ending in "QA": never message them.
-  if (!/\bQA$/.test(data.full_name)) await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
+  if (!/\bQA$/.test(data.full_name) && await checkFichaConfirmationPhone(admin, data.phone) === "ok") {
+    await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
+  }
   return NextResponse.json({ ok: true, upload_url: `${publicOrigin(request)}/enviar/${token}${company.value ? "?empresa=1" : ""}` }, { headers: { "Cache-Control": "no-store" } });
 }

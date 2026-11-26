@@ -11,7 +11,7 @@ const body = (submission_token, overrides = {}) => ({
   submission_token, full_name: "Cliente QA", cpf: "529.982.247-25", phone: "11988887777", consent: true, ...overrides,
 });
 
-function setup() {
+function setup({ originResult = "ok", destinationResult = "ok" } = {}) {
   const rpcCalls = [];
   const saved = new Map();
   const fingerprints = new Map();
@@ -35,6 +35,10 @@ function setup() {
     "zod": zod,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
     "@/lib/public-origin": { publicOrigin: () => "https://loja.example.test" },
+    "@/lib/customer/request-origin": {
+      checkCustomerRequestOrigin: async () => originResult,
+      checkFichaConfirmationPhone: async () => destinationResult,
+    },
     "@/lib/messages/welcome": { sendCustomerMessage: async message => { messages.push(message); return {}; } },
     "@/lib/ui/money": { parseMoneyCents: () => 0 },
     "@/lib/http/bounded-body": { BodyTooLargeError: class extends Error {}, readBoundedJson: request => request.json() },
@@ -61,6 +65,23 @@ test("retrying a public ficha with the same browser token recovers the same uplo
   assert.equal(s.rpcCalls[1].args.p_token_hash, s.rpcCalls[0].args.p_token_hash);
 });
 
+test("public ficha stops before submission when its IP limit is reached", async () => {
+  const s = setup({ originResult: "too_many" });
+  assert.equal((await s.post(body(token))).status, 429);
+  assert.equal(s.rpcCalls.length, 0);
+  assert.equal(s.messages.length, 0);
+});
+
+test("a rate-limited destination still receives the submitted ficha link in the browser", async () => {
+  const s = setup({ destinationResult: "too_many" });
+  const input = body(token, { full_name: "Cliente de teste" });
+  assert.equal((await s.post(input)).status, 503);
+  const retried = await s.post(input);
+  assert.equal(retried.status, 200);
+  assert.equal((await retried.json()).upload_url, `https://loja.example.test/enviar/${token}`);
+  assert.equal(s.messages.length, 0);
+});
+
 test("the idempotency key is bounded to a 32-byte upload token", async () => {
   const s = setup();
   const response = await s.post(body("short"));
@@ -83,7 +104,7 @@ test("a changed public ficha payload conflicts before extras, referrals, or mess
 test("the public QA message guard contains no control character and skips QA names", async () => {
   const source = readFileSync(new URL("../src/app/api/ficha/[slug]/route.ts", import.meta.url), "utf8");
   assert.ok(!source.includes("\u0008"), "the QA word boundary must not contain U+0008");
-  assert.match(source, /if \(!\/\\bQA\$\/\.test\(data\.full_name\)\)/);
+  assert.match(source, /if \(!\/\\bQA\$\/\.test\(data\.full_name\) && await checkFichaConfirmationPhone/);
   const s = setup();
   assert.equal((await s.post(body(token))).status, 503);
   assert.equal((await s.post(body(token))).status, 200);

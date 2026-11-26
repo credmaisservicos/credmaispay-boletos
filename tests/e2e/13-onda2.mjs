@@ -106,7 +106,7 @@ try {
     check("propostas de acordo (lista)", Array.isArray((await anon("customer_agreement_proposals", { p_token: token })).data));
     check("avaliação de compra de outra pessoa recusada", (await anon("customer_rate_purchase", { p_token: token, p_sale_id: randomUUID(), p_store_stars: 5, p_service_stars: 5, p_comment: null })).data === "invalid");
     check("token inválido não lista aparelhos", (await anon("customer_sessions_list", { p_token: "x".repeat(43) })).data === null);
-    const headers = { cookie: `cmp_cliente=${token}` };
+    const headers = { cookie: `__Host-cmp_cliente=${token}` };
     for (const path of ["/cliente/seguranca", "/cliente/simular", "/cliente/inicio", "/cliente/pagamentos", "/cliente/atendimento"]) check(`app do cliente ${path}`, await okPage(STORE_HOST, path, headers));
     const mine = await fetch(`${STORE_HOST}/api/cliente/meus-dados`, { headers });
     check("baixar meus dados", mine.ok && (await mine.text()).includes("\"cadastro\""));

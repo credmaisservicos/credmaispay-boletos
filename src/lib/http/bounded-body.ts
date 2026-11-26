@@ -47,6 +47,8 @@ export async function readBoundedText(request: Request, maxBytes: number): Promi
 }
 
 export async function readBoundedJson<T = unknown>(request: Request, maxBytes: number): Promise<T> {
+  const mediaType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  if (mediaType !== "application/json") throw new TypeError("Expected application/json");
   return JSON.parse(await readBoundedText(request, maxBytes)) as T;
 }
 

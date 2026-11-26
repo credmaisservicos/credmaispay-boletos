@@ -28,7 +28,7 @@ const service = (m, p, b, h) => call(m, p, { key: SECRET, token: SECRET, body: b
 const rows = async (p) => (await service("GET", `/rest/v1/${p}`)).data ?? [];
 const rpc = (s, n, a) => call("POST", `/rest/v1/rpc/${n}`, { token: s.access_token, body: a });
 async function appPost(path, body) {
-  const r = await fetch(`${STORE_HOST}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(`${STORE_HOST}${path}`, { method: "POST", headers: { Origin: STORE_HOST, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return { status: r.status, data: await r.json() };
 }
 async function makeUser(label) {
@@ -123,7 +123,7 @@ try {
   const customerToken = randomBytes(32).toString("base64url");
   const login = await call("POST", "/rest/v1/rpc/verify_customer_login", { key: SECRET, token: SECRET, body: { p_cpf: cpf, p_code_hash: hash(code), p_token_hash: sha256(customerToken), p_user_agent: "qa-sandbox" } });
   check("sessão do cliente aberta", login.data === "ok", JSON.stringify(login.data));
-  const customerPost = (path, body) => fetch(`${STORE_HOST}${path}`, { method: "POST", headers: { cookie: `cmp_cliente=${customerToken}`, "Content-Type": "application/json", Origin: STORE_HOST }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json().catch(() => null) }));
+  const customerPost = (path, body) => fetch(`${STORE_HOST}${path}`, { method: "POST", headers: { cookie: `__Host-cmp_cliente=${customerToken}`, "Content-Type": "application/json", Origin: STORE_HOST }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json().catch(() => null) }));
 
   group("Emissão em cada método (app → Asaas sandbox)");
   const entry = await action(ADMIN_HOST, `/operador/solicitacoes/${saleA.app.id}`, FI, "createEntryCharge", { sale_id: saleA.saleId, application_id: saleA.app.id });

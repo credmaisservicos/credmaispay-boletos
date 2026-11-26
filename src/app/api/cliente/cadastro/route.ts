@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
-import { CUSTOMER_COOKIE, loginCodeHash, newSessionToken, sha256 } from "@/lib/customer/session";
+import { CUSTOMER_COOKIE, CUSTOMER_COOKIE_OPTIONS, LEGACY_CUSTOMER_COOKIE, loginCodeHash, newSessionToken, sha256 } from "@/lib/customer/session";
 import { CUSTOMER_DEMO_COOKIE } from "@/lib/customer/demo";
 import { REGISTRATION_COOKIE, REGISTRATION_COOKIE_OPTIONS } from "@/lib/customer/registration";
 import { checkCustomerRequestOrigin } from "@/lib/customer/request-origin";
@@ -41,7 +41,8 @@ export async function POST(request: Request) {
     if (data !== "ok") return failure(data ?? "wrong_code", 401);
     const response = NextResponse.json({ ok: true });
     response.cookies.set(REGISTRATION_COOKIE, token, { ...REGISTRATION_COOKIE_OPTIONS, maxAge: 30 * 86400 });
-    response.cookies.set(CUSTOMER_COOKIE, "", { ...REGISTRATION_COOKIE_OPTIONS, maxAge: 0 });
+    response.cookies.set(CUSTOMER_COOKIE, "", { ...CUSTOMER_COOKIE_OPTIONS, maxAge: 0 });
+    response.cookies.set(LEGACY_CUSTOMER_COOKIE, "", { ...CUSTOMER_COOKIE_OPTIONS, maxAge: 0 });
     response.cookies.set(CUSTOMER_DEMO_COOKIE, "", { ...REGISTRATION_COOKIE_OPTIONS, maxAge: 0 });
     return response;
   }

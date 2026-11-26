@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { NextRequest, NextResponse } from "next/server.js";
+import { loadTs } from "./_ts-module.mjs";
+
+const store = "https://store.example.test";
+const operator = "https://operator.example.test";
+function buildProxy(env = { NODE_ENV: "production", STORE_HOST: new URL(store).host, ADMIN_HOST: new URL(operator).host }) {
+  return loadTs("src/proxy.ts", {
+    "next/server": { NextResponse },
+    "@/lib/supabase/env": { getPublicSupabaseConfig: () => null },
+    "@/lib/preview/demo-link": { demoTokenSecondsLeft: () => 0, DEMO_PASS_COOKIE: "demo" },
+    "@/lib/preview/policy.mjs": { shouldUsePreview: () => false, PREVIEW_ROLE_COOKIE: "role", PREVIEW_BROWSER_COOKIE: "browser" },
+  }, env).proxy;
+}
+
+test("protected write routes accept only a trusted browser origin before opening a session", async () => {
+  const proxy = buildProxy();
+  for (const path of ["/api/cliente/sair", "/api/suporte/anexo", "/c/public/pix", "/pagar/public/pix"]) {
+    for (const origin of ["https://other.example.test", "null", undefined]) {
+      const request = new NextRequest(`${store}${path}`, { method: "POST", headers: origin ? { Origin: origin } : {} });
+      assert.equal((await proxy(request)).status, 403, `${path}: ${origin}`);
+    }
+    for (const origin of [store, operator]) {
+      const request = new NextRequest(`${store}${path}`, { method: "POST", headers: { Origin: origin } });
+      assert.equal((await proxy(request)).status, 200, `${path}: ${origin}`);
+    }
+  }
+});
+
+test("reads proceed without an origin, as do webhook and cron writes with their own authentication", async () => {
+  const proxy = buildProxy();
+  for (const [method, path] of [["GET", "/pagar/public"], ["POST", "/api/webhooks/asaas"], ["POST", "/api/cron/notificacoes"]]) {
+    assert.equal((await proxy(new NextRequest(`${store}${path}`, { method }))).status, 200);
+  }
+});
+
+test("development accepts only the exact loopback origin for local routes", async () => {
+  const proxy = buildProxy({ NODE_ENV: "development" });
+  const local = "http://127.0.0.1:3000";
+  for (const [origin, status] of [[local, 200], ["http://127.0.0.1:3001", 403], ["https://other.example.test", 403]]) {
+    assert.equal((await proxy(new NextRequest(`${local}/api/ficha/synthetic`, { method: "POST", headers: { Host: "127.0.0.1:3000", Origin: origin } }))).status, status);
+  }
+});
+
+test("JSON writes require the JSON media type and retain the byte limit", async () => {
+  const { readBoundedJson, BodyTooLargeError } = loadTs("src/lib/http/bounded-body.ts");
+  const request = (type) => new Request(`${store}/api/ficha/synthetic`, {
+    method: "POST", headers: { "Content-Type": type }, body: "{\"ok\":true}",
+  });
+  await assert.rejects(readBoundedJson(request("text/plain"), 50), TypeError);
+  await assert.rejects(readBoundedJson(request("application/json"), 5), BodyTooLargeError);
+  assert.deepEqual(await readBoundedJson(request("application/json; charset=UTF-8"), 50), { ok: true });
+});
+
+test("customer session prefers the host cookie and accepts the old name only during the release transition", async (t) => {
+  const now = Date.parse("2026-11-27T00:00:00Z");
+  t.mock.method(Date, "now", () => now);
+  const legacy = "L".repeat(43);
+  const current = "C".repeat(43);
+  const read = (data, cutoff) => loadTs("src/lib/customer/session.ts", {
+    react: { cache: fn => fn },
+    "next/headers": { cookies: async () => ({ get: name => data[name] && { value: data[name] } }) },
+  }, { CUSTOMER_LEGACY_COOKIE_UNTIL: cutoff }).customerToken();
+  assert.equal(await read({ cmp_cliente: legacy }, "2026-12-26T00:00:00Z"), legacy);
+  assert.equal(await read({ cmp_cliente: legacy, "__Host-cmp_cliente": current }, "2026-12-26T00:00:00Z"), current);
+  assert.equal(await read({ cmp_cliente: legacy }, "2026-11-26T00:00:00Z"), null);
+  assert.equal(await read({ cmp_cliente: legacy }, "2027-02-01T00:00:00Z"), null);
+  assert.equal(await read({ "__Host-cmp_cliente": current }), current);
+});

@@ -12,7 +12,9 @@ import type { CustomerNotice } from "@/lib/customer/notices";
 import { REGISTRATION_COOKIE, REGISTRATION_COOKIE_OPTIONS, registrationSessionRpc, registrationToken } from "./registration";
 
 /** Customer app session: random token in an httpOnly cookie; the database keeps only its SHA-256. */
-export const CUSTOMER_COOKIE = "cmp_cliente";
+export const CUSTOMER_COOKIE = "__Host-cmp_cliente";
+export const LEGACY_CUSTOMER_COOKIE = "cmp_cliente";
+export const CUSTOMER_COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
 export const CUSTOMER_SESSION_DAYS = 30;
 
 /**
@@ -24,7 +26,8 @@ export async function finishCustomerLogin(admin: SupabaseClient, token: string, 
   const { error } = await admin.rpc("customer_session_lifetime", { p_token_hash: sha256(token), p_remember: remember });
   if (error) logger.warn({ code: error.code }, "Failed to set customer session lifetime");
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(CUSTOMER_COOKIE, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", ...(remember ? { maxAge: CUSTOMER_SESSION_DAYS * 86400 } : {}) });
+  response.cookies.set(CUSTOMER_COOKIE, token, { ...CUSTOMER_COOKIE_OPTIONS, ...(remember ? { maxAge: CUSTOMER_SESSION_DAYS * 86400 } : {}) });
+  response.cookies.set(LEGACY_CUSTOMER_COOKIE, "", { ...CUSTOMER_COOKIE_OPTIONS, maxAge: 0 });
   response.cookies.set(REGISTRATION_COOKIE, "", { ...REGISTRATION_COOKIE_OPTIONS, maxAge: 0 });
   return response;
 }
@@ -39,7 +42,10 @@ export const loginCodeHash = (cpf: string, code: string) => {
 };
 
 export async function customerToken() {
-  const value = (await cookies()).get(CUSTOMER_COOKIE)?.value ?? "";
+  const jar = await cookies();
+  const transitionRemaining = Date.parse(process.env.CUSTOMER_LEGACY_COOKIE_UNTIL ?? "") - Date.now();
+  const legacyAllowed = transitionRemaining > 0 && transitionRemaining <= CUSTOMER_SESSION_DAYS * 86400_000;
+  const value = jar.get(CUSTOMER_COOKIE)?.value ?? (legacyAllowed ? jar.get(LEGACY_CUSTOMER_COOKIE)?.value : "") ?? "";
   return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
 }
 

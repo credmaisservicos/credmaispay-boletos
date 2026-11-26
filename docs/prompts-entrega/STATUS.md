@@ -107,4 +107,11 @@ Verificação Fase 0: `pnpm.cmd lint` e `pnpm.cmd typecheck` saíram com código
 
 Validação da Fase 1: `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` (1.156/1.156) e `node scripts/run-sql-tests-local.mjs` (91/91, 284 migrations). A homologação F1-13 permanece pendente.
 
+### Fase 2 — Segurança e privacidade
+
+| Tarefa | Estado | Evidência e próximos passos |
+| --- | --- | --- |
+| F2-01 | Feito localmente | `proxy.ts` confere `Origin` nas rotas de escrita. `bounded-body.ts` exige JSON nas rotas que esperam JSON. O cookie de sessão do cliente tem prefixo `__Host-` e aceita a versão antiga durante a janela de ativação configurada. Testes com `NextRequest` conferiram os hosts permitidos, outros subdomínios, origem ausente, cron, webhook e janela do cookie. A variável de transição consta no [roteiro de homologação](../release/homologacao.md). |
+| F2-02 | Limites feitos localmente, desafio pendente de D9 | Migration `202611260304`, até 40 pedidos válidos por origem por hora e 3 confirmações por telefone em 24 h. A ficha enviada conserva o link no navegador quando a mensagem atinge o limite. SQL conferiu 41ª ficha, 4ª confirmação, isolamento do login e reinício de janela. Testes da rota cobrem bloqueio antes de gravar e aviso por telefone limitado. |
+
 Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Postgres descartável. A tela de comissões foi conferida no Chromium local em 1365 e 390 px com dados de prévia. As validações do Asaas foram simuladas até esta etapa.

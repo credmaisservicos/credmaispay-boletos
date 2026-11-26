@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { CUSTOMER_COOKIE, customerRpc, customerToken } from "@/lib/customer/session";
+import { CUSTOMER_COOKIE, CUSTOMER_COOKIE_OPTIONS, LEGACY_CUSTOMER_COOKIE, customerRpc, customerToken } from "@/lib/customer/session";
 import { vapidPublicKey } from "@/lib/push/send";
 
 /** Changes push timing only; the database derives the CPF from the validated customer session. */
@@ -41,7 +41,9 @@ export async function revokeSession(formData: FormData) {
   const result = await customerRpc<string>("customer_session_revoke", { p_token: token, p_id: id.data });
   const gone = result === "ok" || result === "not_found";
   if (result === "invalid_session" || (gone && formData.get("current") === "1")) {
-    (await cookies()).delete(CUSTOMER_COOKIE);
+    const jar = await cookies();
+    jar.set(CUSTOMER_COOKIE, "", { ...CUSTOMER_COOKIE_OPTIONS, maxAge: 0 });
+    jar.set(LEGACY_CUSTOMER_COOKIE, "", { ...CUSTOMER_COOKIE_OPTIONS, maxAge: 0 });
     redirect("/cliente");
   }
   if (!gone) redirect("/cliente/seguranca?erro=1");

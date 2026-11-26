@@ -7,6 +7,7 @@ import { sealQuery } from "@/lib/security/document-ref.mjs";
 import { storeDownloadHeaders } from "@/lib/store/active-unit.mjs";
 
 export async function proxy(request: NextRequest) {
+  if (!allowsBrowserWrite(request)) return new NextResponse("Origem da solicitação inválida.", { status: 403 });
   const config = getPublicSupabaseConfig();
   const localSandbox = process.env.NODE_ENV === "development" && !config;
   const role = request.cookies.get(PREVIEW_ROLE_COOKIE)?.value ?? null;
@@ -77,6 +78,18 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`https://${process.env.STORE_HOST}/previa?link=${encodeURIComponent(demoLink)}`), 307);
   }
   return clearDemoCookies(response, clearDemoSessionCookies);
+}
+
+function allowsBrowserWrite(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (isSafeMethod(request.method) || /^\/api\/(webhooks|cron)(\/|$)/.test(path)
+    || !/^\/(api|c|pagar)(\/|$)/.test(path)) return true;
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  if ([process.env.STORE_HOST, process.env.ADMIN_HOST].some(host => host && origin === `https://${host.toLowerCase()}`)) return true;
+  const localHost = request.headers.get("host") ?? request.nextUrl.host;
+  return process.env.NODE_ENV !== "production" && /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(localHost)
+    && origin === `${request.nextUrl.protocol}//${localHost}`;
 }
 
 function isSafeMethod(method: string) {

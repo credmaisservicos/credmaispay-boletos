@@ -50,7 +50,7 @@ try {
   const fichaText = await fichaPage.text();
   check("ficha pública mostra a vitrine", fichaPage.ok && fichaText.includes("Óculos QA"));
   check("visita registrada com origem", ((await get(S, "store_page_visits?select=source,visits")).data ?? []).some((row) => row.source === "vitrine" && Number(row.visits) >= 1));
-  const form = await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Ana Origem QA", cpf: formatCpf(FICHA_CPF), phone: "11988887777", consent: true, source: "vitrine", preferred_visit: "Amanhã" }) });
+  const form = await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { Origin: STORE_HOST, "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Ana Origem QA", cpf: formatCpf(FICHA_CPF), phone: "11988887777", consent: true, source: "vitrine", preferred_visit: "Amanhã" }) });
   check("ficha enviada", form.ok, `HTTP ${form.status}`);
   const pre = (await get(S, "pre_applications?select=source,preferred_visit")).data?.[0];
   check("ficha guarda origem e dia da visita", pre?.source === "vitrine" && pre?.preferred_visit === "Amanhã", JSON.stringify(pre));
@@ -88,7 +88,7 @@ try {
     check("cliente abre pedido de atendimento pela RPC autenticada", requestCreated.ok && requestCreated.data === request?.id && request?.kind === "outro", `${requestCreated.status} ${JSON.stringify(requestCreated.data)}`);
     if (!request?.id) throw new Error("A RPC de atendimento não criou o pedido necessário para testar o anexo.");
     const body = new FormData(); body.set("request_id", request.id); body.set("file", new Blob([png], { type: "image/png" }), "comprovante.png");
-    const upload = await fetch(`${STORE_HOST}/api/cliente/anexo`, { method: "POST", body, headers: { cookie: `cmp_cliente=${token}` }, redirect: "manual" });
+    const upload = await fetch(`${STORE_HOST}/api/cliente/anexo`, { method: "POST", body, headers: { Origin: STORE_HOST, cookie: `__Host-cmp_cliente=${token}` }, redirect: "manual" });
     check("cliente anexa comprovante", upload.status === 303 && (upload.headers.get("location") ?? "").includes("anexo=1"), `${upload.status} ${upload.headers.get("location")}`);
     const attachment = (await get(A, `customer_request_attachments?select=id,object_path&request_id=eq.${request.id}`)).data?.[0];
     check("operador vê o anexo", Boolean(attachment?.id));
@@ -96,7 +96,7 @@ try {
     check("loja não vê anexos de clientes", ((await get(S, "customer_request_attachments?select=id")).data ?? []).length === 0);
     if (attachment?.object_path) await call("DELETE", "/storage/v1/object/customer-attachments", { key: SECRET, token: SECRET, body: { prefixes: [attachment.object_path] } });
     await service("DELETE", `/rest/v1/customer_requests?id=eq.${request.id}`);
-    const headers = { cookie: `cmp_cliente=${token}` };
+    const headers = { cookie: `__Host-cmp_cliente=${token}` };
     for (const path of [`/cliente/compras/${overview.purchases[0].sale_id}`, "/cliente/ajuda", "/cliente/atendimento", "/cliente/pagamentos"]) check(`app do cliente ${path}`, await okPage(STORE_HOST, path, headers));
   } else check("cliente QA com compra", false);
   await call("POST", "/rest/v1/rpc/customer_logout", { body: { p_token: token } });

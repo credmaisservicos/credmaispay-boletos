@@ -38,7 +38,7 @@ const months = [1, 2, 3].map((b) => { const d = new Date(); d.setUTCDate(1); d.s
 // Same multipart form as the chat "Anexar arquivo" form (application id in the query and in the body).
 const attach = async (host, s, appId, bytes, type, name) => {
   const form = new FormData(); form.set("application_id", appId); form.set("file", new Blob([bytes], { type }), name);
-  const r = await fetch(`${host}/api/solicitacoes/anexo?application_id=${appId}`, { method: "POST", body: form, headers: { cookie: cookie(s) }, redirect: "manual" });
+  const r = await fetch(`${host}/api/solicitacoes/anexo?application_id=${appId}`, { method: "POST", body: form, headers: { Origin: host, cookie: cookie(s) }, redirect: "manual" });
   await r.text();
   return { status: r.status, location: r.headers.get("location") ?? "" };
 };

@@ -92,7 +92,7 @@ try {
   await anonRpc("customer_set_contact_pref", { p_token: token, p_channel: "email", p_allowed: prefsBefore.email });
   check("preferência restaurada", (await anonRpc("customer_contact_prefs", { p_token: token })).data?.email === prefsBefore.email);
 
-  for (const path of ["/cliente/inicio", "/cliente/avisos", "/cliente/seguranca", "/cliente/mais"]) check(`app do cliente ${path}`, await okPage(STORE_HOST, path, { cookie: `cmp_cliente=${token}` }));
+  for (const path of ["/cliente/inicio", "/cliente/avisos", "/cliente/seguranca", "/cliente/mais"]) check(`app do cliente ${path}`, await okPage(STORE_HOST, path, { cookie: `__Host-cmp_cliente=${token}` }));
   check("página /loja/clientes/[id]", await okPage(STORE_HOST, `/loja/clientes/${customer.id}`, { cookie: cookie(S) }));
   for (const path of ["/operador/avisos-clientes", "/operador/contatos-invalidos", "/operador/saude-lojas", "/operador/respostas", "/operador/atendimentos", `/operador/cpf/${customer.cpf}`]) check(`página ${path.replace(customer.cpf, "[cpf]")}`, await okPage(ADMIN_HOST, path, { cookie: cookie(A) }));
   await call("DELETE", `/rest/v1/customer_announcements?id=eq.${ann.data?.[0]?.id}`, { token: A.access_token });
