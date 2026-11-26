@@ -6,6 +6,7 @@ import type { FinancialState } from "@/app/actions/financial-management";
 import { getAccessContext } from "@/lib/auth/access";
 import { amountToCents, findTransfer, getBankConfig, getPixCharge } from "@/lib/bank/asaas";
 import { reconcileUncertainCharge } from "@/lib/bank/asaas-charge-recovery";
+import { processAsaasWebhook } from "@/lib/bank/asaas-webhook";
 import { operatorCan } from "@/lib/operator/permissions";
 import { isPreviewMode } from "@/lib/preview/client";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -30,6 +31,41 @@ async function financeContext() {
   if (await isPreviewMode()) return null;
   const context = await getAccessContext();
   return context?.membership?.active && context.membership.role === "operator" && operatorCan(context.membership.operator_role ?? "admin", "finance") ? context : null;
+}
+
+const CONFIRMED_WEBHOOK_OUTCOMES = new Set([
+  "installment_paid", "entry_paid", "fee_paid", "topup_paid", "payoff_paid", "agreement_installment_paid", "bundle_paid",
+  "duplicate", "already_paid", "payout_completed", "payout_failed", "batch_completed", "batch_failed", "already_completed",
+  "authorization_active", "authorization_cancelled", "authorization_refused", "authorization_expired", "authorization_created",
+  "authorization_reconciled_cancelled", "observed",
+]);
+
+export async function retryAsaasWebhook(_previous: FinancialState, form: FormData): Promise<FinancialState> {
+  const context = await financeContext();
+  if (!context) return { error: "Seu perfil não permite reprocessar avisos do Asaas." };
+  const id = z.uuid().safeParse(field(form, "id"));
+  if (!id.success || field(form, "confirm") !== "yes") return { error: "Confirme o reprocessamento deste aviso." };
+  const config = getBankConfig();
+  const admin = createSupabaseAdminClient();
+  if (!config || !admin) return { error: "A consulta ao Asaas está indisponível." };
+  const { data: event, error } = await context.client.rpc("claim_asaas_webhook_retry", { p_id: id.data, p_environment: config.environment });
+  if (error || !event?.retry_id) return { error: "O aviso mudou, ainda está em processamento ou pertence a outro ambiente." };
+  let outcome = "provider_confirmation_unavailable";
+  try {
+    const response = await processAsaasWebhook({ config, admin, eventId: event.event_id,
+      type: event.event_type, remoteId: event.remote_id, logged: event, body: {}, reprocessing: true });
+    const result = await response.json();
+    outcome = typeof result.outcome === "string" && /^[a-z_]{1,80}$/.test(result.outcome) ? result.outcome : outcome;
+  } catch { /* The original event stays available for another attempt. */ }
+  const resolved = CONFIRMED_WEBHOOK_OUTCOMES.has(outcome);
+  const { data: saved, error: saveError } = await admin.rpc("finish_asaas_webhook_retry", {
+    p_id: id.data, p_retry: event.retry_id, p_outcome: outcome, p_resolved: resolved,
+  });
+  if (saveError || !saved) return { error: "Não foi possível registrar o resultado. Consulte a conciliação antes de repetir." };
+  revalidatePath("/operador/conciliacao");
+  revalidatePath("/operador/conciliacao/asaas");
+  return resolved ? { success: "Resultado confirmado pelo Asaas e registrado na auditoria." }
+    : { error: "O Asaas ainda não confirmou o resultado. O aviso continua em revisão." };
 }
 
 export async function recoverAsaasCharge(_previous: FinancialState, data: FormData): Promise<FinancialState> {

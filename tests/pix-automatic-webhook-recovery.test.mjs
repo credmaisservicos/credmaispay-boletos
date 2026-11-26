@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import ts from "typescript";
 import { readFileSync } from "node:fs";
+import { loadTs } from "./_ts-module.mjs";
 
 function setup({ remoteStatus = "CREATED", cancelError = null, operationState = "uncertain", operationAgeMs = 0, apiContractId } = {}) {
   const writes = [];
@@ -62,6 +63,7 @@ function setup({ remoteStatus = "CREATED", cancelError = null, operationState = 
     "@/lib/http/bounded-body": { readBoundedJson: request => request.json(), BodyTooLargeError: class extends Error {} },
     "@/lib/logger": { logger: { error() {}, warn() {} } },
   };
+  overrides["@/lib/bank/asaas-webhook"] = loadTs("src/lib/bank/asaas-webhook.ts", overrides);
   new Function("require", "module", "exports", "process", js)(name => overrides[name] ?? {}, module, module.exports, { env: { ASAAS_WEBHOOK_TOKEN: "x".repeat(40) } });
   const event = { id: "evt_1", event: "PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CREATED", authorization: { id: webhook.remote_id, contractId: operation.external_reference } };
   return { operation, providerCalls, writes, post: () => module.exports.POST(new Request("https://app.test/api/webhooks/asaas", {

@@ -13,8 +13,12 @@ function setup({ configured = true, valid = true, event = "PAYMENT_CONFIRMED", p
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   const overrides = { "next/server": { NextResponse: { json: Response.json } }, "@/lib/bank/asaas": { getBankConfig: () => configured ? { environment: "production", apiKey: "api" } : null, verifyAsaasWebhook: () => valid, internalChargeId: (id, environment) => `asaas:${environment}:${id}`, amountToCents: value => Math.round(Number(value) * 100) }, "@/lib/bank/asaas-api": { getPayment: async () => { if (!payment) throw Error("Unexpected provider call"); return payment; }, getTransfer: () => { throw transferError ?? new Error("Unexpected provider call"); } }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => { calls.push("admin"); return client; } }, "@/lib/http/bounded-body": { readBoundedJson: request => request.json(), BodyTooLargeError: class extends Error {} }, "@/lib/logger": { logger: { error: (fields, message) => logs.push({ fields, message }), warn: (fields, message) => logs.push({ fields, message }) } } };
+  const processor = loadTs("src/lib/bank/asaas-webhook.ts", overrides);
+  overrides["@/lib/bank/asaas-webhook"] = processor;
   new Function("require", "module", "exports", "process", js)(name => overrides[name] ?? {}, module, module.exports, { env: { ASAAS_WEBHOOK_TOKEN: "x".repeat(40) } });
-  return { calls, rows, writes, logs, post: body => module.exports.POST(new Request("https://app.test/api/webhooks/asaas", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } })) };
+  return { calls, rows, writes, logs, post: body => module.exports.POST(new Request("https://app.test/api/webhooks/asaas", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } })),
+    retry: logged => processor.processAsaasWebhook({ config: { environment: "production" }, admin: client,
+      eventId: "production:evt_1", type: logged.event_type, remoteId: logged.remote_id, logged, body: {}, reprocessing: true }) };
 }
 test("chargeback requests are mandatory in the Asaas webhook and monitored by health", () => {
   assert.ok(bankApi.REQUIRED_WEBHOOK_EVENTS.includes("PAYMENT_CHARGEBACK_REQUESTED"));
@@ -58,6 +62,20 @@ test("received webhook with a stale Asaas status is logged for operator reconcil
   assert.equal((await r.json()).outcome, "operator_review_status_pending");
   assert.ok(s.writes.some(({ table, data }) => table === "asaas_webhook_anomalies" && data.reason === "payment_received_status_pending"));
   assert.ok(!s.calls.includes("record_provider_payment"));
+});
+test("a processed receipt can be retried with the original identity after the provider confirms it", async () => {
+  const s = setup({ event: "PAYMENT_RECEIVED", payment: { id: "pay_1", customer: "cus_1", billingType: "PIX", value: 10, netValue: 9,
+    status: "RECEIVED", externalReference: "cmp_1", paymentDate: "2026-11-09" } });
+  s.rows.asaas_operations = { id: "op", external_reference: "cmp_1", customer_id: "cus_1", billing_type: "PIX", amount_cents: 1000, remote_id: "pay_1" };
+  s.rows.bank_charge_history = { charge_id: "asaas:production:pay_1" };
+  s.rows.asaas_webhook_log.processed_at = "2026-11-10T12:00:00Z";
+  const post = await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } });
+  assert.deepEqual(await post.json(), { outcome: "duplicate" });
+  const retried = await s.retry(s.rows.asaas_webhook_log);
+  assert.deepEqual(await retried.json(), { outcome: "installment_paid" });
+  const settlement = s.calls.find(item => item.rpc === "record_provider_payment");
+  assert.equal(settlement.args.p_event_id, "production:evt_1");
+  assert.equal(settlement.args.p_charge_id, "asaas:production:pay_1");
 });
 test("stale received event for a payment outside CredMaisPay does not create a provider-status anomaly", async () => {
   const s = setup({ event: "PAYMENT_RECEIVED", payment: { id: "pay_1", customer: "cus_1", billingType: "PIX", value: 10, status: "CONFIRMED", externalReference: "external", paymentDate: "2026-11-09" }, settlementOutcome: "unknown_charge" });
