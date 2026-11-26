@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
-import { contractPdfResponse, reconcileContractPdfAcceptance } from "@/lib/contracts/pdf";
+import { contractPdfResponse, reconcileContractPdfAcceptance, reserveContractPdf } from "@/lib/contracts/pdf";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
 
@@ -22,34 +22,43 @@ export async function POST(request: Request) {
   const accepted = async () => NextResponse.json({ result: "accepted", entry_charge: await issueEntryCharge(admin, current.sale_id, "customer_pix", true) });
   if (current.status === "accepted") return accepted();
   if (current.status !== "pending" || current.sha256 !== body.sha256) return NextResponse.json({ result: "text_changed" }, { status: 409 });
-  const acceptedAt = new Date().toISOString();
-  const acceptedName = String(body.full_name).trim().slice(0, 180);
-  const pdf = contractPdfResponse({ body: current.body, body_sha256: current.sha256, template_version: current.version, status: "accepted", accepted_at: acceptedAt, accepted_name: acceptedName }, "contrato.pdf");
-  const pdfBytes = new Uint8Array(await pdf.arrayBuffer());
-  const pdfSha256 = createHash("sha256").update(pdfBytes).digest("hex");
-  const pdfPath = `${current.sale_id}/${randomUUID()}.pdf`;
-  const { error: uploadError } = await admin.storage.from("sale-contracts").upload(pdfPath, pdfBytes, { contentType: "application/pdf", upsert: false, metadata: { sha256: pdfSha256 } });
-  if (uploadError) return NextResponse.json({ result: "unavailable" }, { status: 503 });
-  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
-  const accept = () => admin.rpc("portal_accept_contract_with_evidence", {
-    p_token: body.token, p_full_name: acceptedName, p_sha256: current.sha256, p_accepted: true, p_accepted_at: acceptedAt,
-    p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (request.headers.get("user-agent") ?? "").slice(0, 400),
-  });
-  const reconcile = () => reconcileContractPdfAcceptance(admin, current.sale_id, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]));
-  let result: Awaited<ReturnType<typeof accept>>;
-  try { result = await accept(); }
-  catch {
-    const committed = await reconcile();
-    return committed ? accepted() : NextResponse.json({ result: "unavailable" }, { status: 503 });
+  const reservation = await reserveContractPdf(admin, current.sale_id, current.sha256);
+  if (reservation.status === "accepted") return accepted();
+  if (reservation.status !== "ready") {
+    return NextResponse.json({ result: reservation.status }, { status: reservation.status === "unavailable" ? 503 : 409 });
   }
-  const { data, error } = result;
-  if (error) {
-    const committed = await reconcile();
-    if (committed) return accepted();
-    if (error.code === "P0I01") return NextResponse.json({ result: "identity_required" }, { status: 409 });
-    return NextResponse.json({ result: "unavailable" }, { status: 503 });
+  try {
+    const acceptedAt = new Date().toISOString();
+    const acceptedName = String(body.full_name).trim().slice(0, 180);
+    const pdf = contractPdfResponse({ body: current.body, body_sha256: current.sha256, template_version: current.version, status: "accepted", accepted_at: acceptedAt, accepted_name: acceptedName }, "contrato.pdf");
+    const pdfBytes = new Uint8Array(await pdf.arrayBuffer());
+    const pdfSha256 = createHash("sha256").update(pdfBytes).digest("hex");
+    const pdfPath = `${current.sale_id}/${randomUUID()}.pdf`;
+    const { error: uploadError } = await admin.storage.from("sale-contracts").upload(pdfPath, pdfBytes, { contentType: "application/pdf", upsert: false, metadata: { sha256: pdfSha256 } });
+    if (uploadError) return NextResponse.json({ result: "unavailable" }, { status: 503 });
+    const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+    const accept = () => admin.rpc("portal_accept_contract_with_evidence", {
+      p_token: body.token, p_full_name: acceptedName, p_sha256: current.sha256, p_accepted: true, p_accepted_at: acceptedAt,
+      p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (request.headers.get("user-agent") ?? "").slice(0, 400),
+    });
+    const reconcile = () => reconcileContractPdfAcceptance(admin, current.sale_id, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]));
+    let result: Awaited<ReturnType<typeof accept>>;
+    try { result = await accept(); }
+    catch {
+      const committed = await reconcile();
+      return committed ? accepted() : NextResponse.json({ result: "unavailable" }, { status: 503 });
+    }
+    const { data, error } = result;
+    if (error) {
+      const committed = await reconcile();
+      if (committed) return accepted();
+      if (error.code === "P0I01") return NextResponse.json({ result: "identity_required" }, { status: 409 });
+      return NextResponse.json({ result: "unavailable" }, { status: 503 });
+    }
+    if (data === "accepted") return accepted();
+    if (await reconcile() || data === "already_accepted") return accepted();
+    return NextResponse.json({ result: data ?? "error" });
+  } finally {
+    await reservation.release();
   }
-  if (data === "accepted") return accepted();
-  if (await reconcile() || data === "already_accepted") return accepted();
-  return NextResponse.json({ result: data ?? "error" });
 }

@@ -37,6 +37,7 @@ for (const [channel, readRpc, acceptRpc] of [
       "@/lib/http/bounded-body": { readBoundedJson: request => request.json() },
       "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
       "@/lib/contracts/pdf": {
+        reserveContractPdf: async () => ({ status: "ready", release: async () => {} }),
         contractPdfResponse: () => new Response("PDF fixture"),
         async reconcileContractPdfAcceptance(client, id, path, remove) {
           assert.equal(client, admin);

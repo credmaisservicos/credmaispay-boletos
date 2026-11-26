@@ -14,7 +14,7 @@ import { storeCan } from "@/lib/store/permissions";
 import { storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 import { sealDocument, sealQuery } from "@/lib/security/document-ref.mjs";
 import { bureauHistoryHref, readBureauHistoryFilters } from "@/lib/bureau/store-filters";
-import { contractPdfResponse, reconcileContractPdfAcceptance } from "@/lib/contracts/pdf";
+import { contractPdfResponse, reconcileContractPdfAcceptance, reserveContractPdf } from "@/lib/contracts/pdf";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { cancelSaleCharges, releaseSaleCancellation } from "@/lib/bank/sale-cancellation";
 import { issueEntryCharge, type EntryChargeResult } from "@/lib/bank/entry-charge";
@@ -192,6 +192,7 @@ export async function postApplicationMessage(formData: FormData) {
 export type CounterAcceptState = { ok?: boolean; message?: string; entryCharge?: EntryChargeResult };
 const COUNTER_ERRORS: Record<string, string> = {
   identity_required: "O cliente precisa confirmar a identidade antes de assinar o contrato.",
+  processing: "Estamos registrando o aceite. Aguarde alguns instantes e tente novamente.",
   consent_required: "O cliente precisa marcar que leu e concorda.",
   not_verified: "Confirme o código do cliente (enviado ao celular ou e-mail dele) antes do aceite no balcão.",
   name_mismatch: "O nome digitado não confere com o cadastro. O cliente deve digitar o nome completo.",
@@ -214,43 +215,50 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
   };
   if (contract.status === "accepted") return accepted();
   if (contract.status !== "pending" || field(formData, "sha256") !== contract.body_sha256) return { message: COUNTER_ERRORS.text_changed };
-  const acceptedAt = new Date().toISOString();
-  const acceptedName = field(formData, "full_name").slice(0, 180);
-  const pdf = contractPdfResponse({ ...contract, accepted_at: acceptedAt, accepted_name: acceptedName }, "contrato.pdf");
-  const pdfSha256 = pdf.headers.get("X-Contract-PDF-SHA256");
-  if (!pdfSha256) return { message: "Não foi possível conferir a integridade do PDF." };
   const admin = createSupabaseAdminClient();
   if (!admin) return { message: "Não foi possível salvar o PDF do contrato." };
-  const pdfBytes = new Uint8Array(await pdf.arrayBuffer());
-  const pdfPath = `${saleId.data}/${randomUUID()}.pdf`;
-  const { error: uploadError } = await admin.storage.from("sale-contracts").upload(pdfPath, pdfBytes, { contentType: "application/pdf", upsert: false, metadata: { sha256: pdfSha256 } });
-  if (uploadError) return { message: "Não foi possível salvar o PDF do contrato." };
-  const requestHeaders = await headers();
-  const ip = requestHeaders.get("cf-connecting-ip") ?? requestHeaders.get("x-real-ip") ?? requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
-  const accept = () => context.client.rpc("store_counter_accept_contract_with_evidence", {
-    p_sale_id: saleId.data, p_full_name: acceptedName, p_sha256: contract.body_sha256, p_accepted: true,
-    p_accepted_at: acceptedAt, p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (requestHeaders.get("user-agent") ?? "").slice(0, 400),
-  });
-  const reconcile = () => reconcileContractPdfAcceptance(admin, saleId.data, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]));
-  let result: Awaited<ReturnType<typeof accept>>;
-  try { result = await accept(); }
-  catch {
-    const committed = await reconcile();
-    if (committed) return accepted();
-    return { message: "Não foi possível registrar o aceite agora." };
+  const reservation = await reserveContractPdf(admin, saleId.data, contract.body_sha256);
+  if (reservation.status === "accepted") return accepted();
+  if (reservation.status !== "ready") return { message: COUNTER_ERRORS[reservation.status] ?? "Não foi possível salvar o PDF do contrato." };
+  try {
+    const acceptedAt = new Date().toISOString();
+    const acceptedName = field(formData, "full_name").slice(0, 180);
+    const pdf = contractPdfResponse({ ...contract, status: "accepted", accepted_at: acceptedAt, accepted_name: acceptedName }, "contrato.pdf");
+    const pdfSha256 = pdf.headers.get("X-Contract-PDF-SHA256");
+    if (!pdfSha256) return { message: "Não foi possível conferir a integridade do PDF." };
+    const pdfBytes = new Uint8Array(await pdf.arrayBuffer());
+    const pdfPath = `${saleId.data}/${randomUUID()}.pdf`;
+    const { error: uploadError } = await admin.storage.from("sale-contracts").upload(pdfPath, pdfBytes, { contentType: "application/pdf", upsert: false, metadata: { sha256: pdfSha256 } });
+    if (uploadError) return { message: "Não foi possível salvar o PDF do contrato." };
+    const requestHeaders = await headers();
+    const ip = requestHeaders.get("cf-connecting-ip") ?? requestHeaders.get("x-real-ip") ?? requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+    const accept = () => context.client.rpc("store_counter_accept_contract_with_evidence", {
+      p_sale_id: saleId.data, p_full_name: acceptedName, p_sha256: contract.body_sha256, p_accepted: true,
+      p_accepted_at: acceptedAt, p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (requestHeaders.get("user-agent") ?? "").slice(0, 400),
+    });
+    const reconcile = () => reconcileContractPdfAcceptance(admin, saleId.data, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]));
+    let result: Awaited<ReturnType<typeof accept>>;
+    try { result = await accept(); }
+    catch {
+      const committed = await reconcile();
+      if (committed) return accepted();
+      return { message: "Não foi possível registrar o aceite agora." };
+    }
+    const { data, error } = result;
+    if (error) {
+      const committed = await reconcile();
+      if (committed) return accepted();
+      if (error.code === "P0I01") return { message: COUNTER_ERRORS.identity_required };
+      return { message: "Não foi possível registrar o aceite agora." };
+    }
+    if (data !== "accepted") {
+      if (await reconcile() || data === "already_accepted") return accepted();
+      return { message: COUNTER_ERRORS[String(data)] ?? "Não foi possível registrar o aceite." };
+    }
+    return accepted();
+  } finally {
+    await reservation.release();
   }
-  const { data, error } = result;
-  if (error) {
-    const committed = await reconcile();
-    if (committed) return accepted();
-    if (error.code === "P0I01") return { message: COUNTER_ERRORS.identity_required };
-    return { message: "Não foi possível registrar o aceite agora." };
-  }
-  if (data !== "accepted") {
-    if (await reconcile() || data === "already_accepted") return accepted();
-    return { message: COUNTER_ERRORS[String(data)] ?? "Não foi possível registrar o aceite." };
-  }
-  return accepted();
 }
 
 // ---- Goals (store admin) ----------------------------------------------------------------------

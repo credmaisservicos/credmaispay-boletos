@@ -9270,13 +9270,21 @@ export type Database = {
         }
         Returns: string
       }
+      claim_contract_pdf: {
+        Args: { p_sale_id: string; p_body_sha256: string; p_claim_id: string }
+        Returns: string
+      }
+      release_contract_pdf: {
+        Args: { p_sale_id: string; p_claim_id: string }
+        Returns: undefined
+      }
       register_customer_attachment_version: {
         Args: {
-          p_mime: string
-          p_object_path: string
-          p_previous_id: string
+          p_mime: string | null
+          p_object_path: string | null
+          p_previous_id: string | null
           p_request_id: string
-          p_size: number
+          p_size: number | null
           p_token: string
         }
         Returns: string

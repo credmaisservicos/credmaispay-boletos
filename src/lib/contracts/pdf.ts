@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { textPdf } from "@/lib/pdf";
@@ -8,6 +8,26 @@ import { logger } from "@/lib/logger";
 type Contract = { body: string; body_sha256: string; template_version: number; status: string; accepted_at: string | null; accepted_name?: string | null; accepted_pdf_sha256?: string | null };
 
 const when = (value: string) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(value));
+
+type PdfReservation = { status: "ready"; release: () => Promise<void> } | { status: "accepted" | "processing" | "text_changed" | "unavailable" };
+
+export async function reserveContractPdf(admin: SupabaseClient, saleId: string, sha256: string): Promise<PdfReservation> {
+  const id = randomUUID();
+  try {
+    const { data, error } = await admin.rpc("claim_contract_pdf", { p_sale_id: saleId, p_body_sha256: sha256, p_claim_id: id });
+    if (error) return { status: "unavailable" };
+    if (data === "accepted" || data === "processing" || data === "text_changed") return { status: data };
+    if (data !== "ready") return { status: "unavailable" };
+    return { status: "ready", async release() {
+      try {
+        const { error: releaseError } = await admin.rpc("release_contract_pdf", { p_sale_id: saleId, p_claim_id: id });
+        if (releaseError) logger.warn({}, "Could not release contract PDF claim");
+      } catch {
+        logger.warn({}, "Could not release contract PDF claim");
+      }
+    } };
+  } catch { return { status: "unavailable" }; }
+}
 
 /** Best-effort removal for an uploaded PDF whose acceptance transaction did not commit. */
 export async function discardContractPdf(remove: () => Promise<{ error: unknown }>) {

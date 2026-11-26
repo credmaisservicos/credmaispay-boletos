@@ -30,6 +30,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const anon = createClient(config.url, config.publishableKey, { auth: { persistSession: false }, global: { fetch: serverFetch } });
   const { data: session } = await anon.rpc("upload_session_info", { p_token: token });
   if (!session?.session_id) return NextResponse.json({ error: "expired" }, { status: 410 });
+  if (Array.isArray(session.files) && session.files.length >= 20) return NextResponse.json({ error: "too_many" }, { status: 409 });
 
   let form: FormData;
   try { form = await readBoundedFormData(request, MAX_REQUEST); }

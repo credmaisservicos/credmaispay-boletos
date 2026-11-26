@@ -26,10 +26,11 @@ export async function attachCustomerFile(token: string, requestId: string, file:
   if (!kind) return "tipo";
   const admin = createSupabaseAdminClient();
   if (!admin) return "erro";
-  // The session check confirms the customer before upload; the object key contains no personal data.
-  const { data: overview } = await admin.rpc("customer_overview", { p_token: token });
-  const ownerCpf = (overview as { cpf?: string } | null)?.cpf;
-  if (!ownerCpf) return "erro";
+  const { data: permission, error: permissionError } = await admin.rpc("register_customer_attachment_version", {
+    p_token: token, p_request_id: requestId, p_previous_id: previousId || null,
+    p_object_path: null, p_mime: null, p_size: null,
+  });
+  if (permissionError || permission !== "ready") return permission === "too_many" ? "limite" : "erro";
   const path = `requests/${requestId}/${crypto.randomUUID()}.${kind.ext}`;
   try {
     const { error: uploadError } = await admin.storage.from("customer-attachments").upload(path, bytes, { contentType: kind.mime, upsert: false });

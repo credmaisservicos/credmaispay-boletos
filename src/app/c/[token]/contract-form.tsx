@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   consent_required: "Marque a caixa para confirmar que leu e concorda com o contrato.",
   name_mismatch: "O nome digitado não confere com o cadastro. Digite seu nome completo, como no documento.",
   text_changed: "O texto do contrato foi atualizado. Recarregue a página e leia a versão nova.",
+  processing: "Estamos registrando o aceite. Aguarde alguns instantes e tente novamente.",
   invalid_link: "Este link não está mais ativo.",
   no_contract: "Não há contrato pendente para esta compra.",
 };

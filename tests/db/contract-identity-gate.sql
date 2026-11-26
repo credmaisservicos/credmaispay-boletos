@@ -17,9 +17,15 @@ declare
   v_proof uuid;
   v_old_portal text;
   v_nonce bytea := extensions.gen_random_bytes(32);
+  v_pdf_claim uuid := gen_random_uuid();
+  v_later_claim uuid := gen_random_uuid();
   v_result text;
   v_channel text;
 begin
+  if has_function_privilege('anon','public.claim_contract_pdf(uuid,text,uuid)','execute')
+    or has_function_privilege('authenticated','public.release_contract_pdf(uuid,uuid)','execute') then
+    raise exception 'PDF claims must be server-only';
+  end if;
   if exists (
     select 1 from unnest(array['anon', 'authenticated', 'service_role']) as roles(role_name)
     where has_table_privilege(role_name, 'private.contract_identity_verifications', 'SELECT,INSERT,UPDATE,DELETE')
@@ -58,6 +64,27 @@ begin
     v_channel := (array['portal_link', 'customer_session', 'counter_verified', 'legacy'])[i];
     select application_id into strict v_app from public.sales where id = v_sale;
     select * into strict v_contract from public.sale_contracts where sale_id = v_sale;
+    if i=1 then
+      perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+      set local role service_role;
+      if public.claim_contract_pdf(v_sale,repeat('c',64),v_pdf_claim) is distinct from 'text_changed'
+        or public.claim_contract_pdf(v_sale,v_contract.body_sha256,v_pdf_claim) is distinct from 'ready'
+        or public.claim_contract_pdf(v_sale,v_contract.body_sha256,v_later_claim) is distinct from 'processing' then
+        raise exception 'only the first PDF claim on the current contract may succeed';
+      end if;
+      reset role;
+      update private.contract_pdf_claims set expires_at=now()-interval '1 second' where sale_id=v_sale;
+      set local role service_role;
+      if public.claim_contract_pdf(v_sale,v_contract.body_sha256,v_later_claim) is distinct from 'ready' then
+        raise exception 'PDF claim could not recover after expiration';
+      end if;
+      perform public.release_contract_pdf(v_sale,v_pdf_claim);
+      if public.claim_contract_pdf(v_sale,v_contract.body_sha256,v_pdf_claim) is distinct from 'processing' then
+        raise exception 'an expired claimant released the new claim';
+      end if;
+      perform public.release_contract_pdf(v_sale,v_later_claim);
+      reset role;
+    end if;
     if v_contract.identity_required then raise exception 'identity is enabled by default'; end if;
     v_pdf_path := v_sale || '/' || gen_random_uuid() || '.pdf';
     insert into storage.objects(bucket_id, name, user_metadata)
@@ -153,6 +180,14 @@ begin
         end if;
       end if;
     end loop;
+    if i=1 then
+      perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+      set local role service_role;
+      if public.claim_contract_pdf(v_sale,v_contract.body_sha256,v_later_claim) is distinct from 'accepted' then
+        raise exception 'accepted PDF must be reused';
+      end if;
+      reset role;
+    end if;
   end loop;
 end $$;
 
