@@ -10,7 +10,7 @@ Você vai redigir, em versão final e pronta para uso, todos os contratos e term
 
 1. `AGENTS.md` (regras do projeto, prevalecem sobre este prompt) e `PRODUCT.md` (modelo de negócio vigente).
 2. `docs/PLANO-MESTRE-CODEX.md` e `docs/prompts-entrega/STATUS.md`.
-3. `docs/contratos/` inteiro: as minutas antigas, `README.md` e `evidencias-aceite-eletronico.md`.
+3. `docs/contratos/` inteiro, incluindo o arquivo das minutas antigas, e `docs/legal/evidencias-aceite-eletronico.md`.
 4. O código que define cada regra citada nos contratos. **Todo número, prazo e regra do contrato deve sair do código ou do banco, não da memória.** Antes de escrever cada cláusula, localize a fonte:
    - tarifas, comissão, dias grátis, bloqueio por adesão: `generate_monthly_fees`, `private.store_is_blocked`, `src/app/actions/fees.ts`, `platform_settings`, colunas `commission_rate_bps`, `monthly_fee_cents`, `billing_start_on` de `stores`;
    - antecipação: `store_payouts`, `approve_store_advance`, `src/app/api/cron/repasses/route.ts`, regra de nascimento após aceite e entrada;
@@ -20,7 +20,7 @@ Você vai redigir, em versão final e pronta para uso, todos os contratos e term
    - matriz e filiais: `parent_store_id`, `store_branch_access`, `docs/multiple-units.md`;
    - venda B2B: `company_buyer`, `company_rep_verification`;
    - dados da empresa: `platform_settings.beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `beneficiary_contact`, `support_email`, `support_phone`;
-   - dados da loja: `store_signups` e `stores` (razão social, CNPJ ou CPF, endereço, responsável).
+   - dados da loja: `store_signup_requests` e `stores` (razão social, CNPJ ou CPF, endereço, responsável).
    Se uma regra necessária ao contrato não existir no código (por exemplo, prazo de envio da antecipação ou prazo de contestação), use o valor que o `PRODUCT.md` define; se nenhum dos dois definir, implemente a regra no sistema na mesma entrega (configurável pelo operador, com padrão documentado) e cite-a no contrato como "conforme configurado na plataforma e informado no Anexo I".
 
 ## 2. Regras de redação

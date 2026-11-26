@@ -22,7 +22,7 @@ Versão 1.0. Vigência e partes constam no documento emitido para cada unidade.
 | Variáveis | Origem |
 | --- | --- |
 | `empresa.razao_social`, `empresa.cnpj`, `empresa.endereco`, `empresa.email_suporte`, `empresa.telefone_suporte` | `platform_settings.beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `support_email` e `support_phone`. A identificação da credora depende da D16. |
-| `loja.razao_social`, `loja.documento`, `loja.endereco`, `responsavel.nome`, `responsavel.cpf_mascarado` | Cadastro aprovado em `store_signups` e `stores`, com poderes conferidos na F16-05. O CPF fica mascarado no documento final. |
+| `loja.razao_social`, `loja.documento`, `loja.endereco`, `responsavel.nome`, `responsavel.cpf_mascarado` | Cadastro aprovado em `store_signup_requests` e `stores`, com poderes conferidos na F16-05. O CPF fica mascarado no documento final. |
 | `unidade.nome`, `unidade.matriz`, `unidade.credenciamento_versao` | Unidade ativa, `stores.parent_store_id` e versão vigente aceita pelo titular ou pela Matriz. A conferência de vínculos segue `docs/multiple-units.md`. |
 | `anexo1.adesao`, `anexo1.mensalidade`, `anexo1.dias_gratis`, `anexo1.comissao`, `anexo1.prazo_bloqueio_adesao` | Condições da Unidade ou padrão da plataforma. Fontes atuais: `set_store_fees_with_setup`, `generate_monthly_fees`, `private.store_is_blocked`, `billing_start_on`, `trial_days` e `setup_block_days`. |
 | `anexo1.segmento`, `anexo1.b2b`, `anexo1.horario_analise`, `anexo1.validade_aprovacao` | `stores.segment`, fluxo de compradora em `buyer_company`, horário e validade em `platform_settings`. |
@@ -43,3 +43,10 @@ Versão 1.0. Vigência e partes constam no documento emitido para cada unidade.
 - As variáveis reconhecidas e o hash do texto são conferidos em `src/lib/contracts/store-terms.ts`. A suíte `tests/store-terms-rendering.test.mjs` valida as variáveis e verifica valores comerciais fixos.
 
 A D16 define quem pode aparecer como credora. A publicação e a operação de aceite dependem das tarefas F16, da confirmação da identidade da credora e do piloto da Unidade.
+
+## Dados que o operador precisa conferir para publicar
+
+- Em configurações da empresa, preencher e conferir `beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `beneficiary_contact`, `support_email` e `support_phone`. Usar os dados da credora definida na D16.
+- Em cada Unidade, conferir o documento, a razão social ou o nome do titular, o endereço e o nome, CPF, e-mail e celular do representante. Conferir os poderes de representação na documentação do credenciamento.
+- Em condições comerciais, conferir adesão, mensalidade, carência, comissão, aprovação e entrega da antecipação. Conferir a titularidade do Pix e, para Filiais, a origem do destino de recebimento.
+- Na publicação, conferir a comparação entre versões, a vigência e os avisos de alteração. A confirmação depende de dois operadores autorizados, conforme F16-03.
