@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { selectUnitForNavigation } from "@/app/actions/units";
+import type { NetworkUnit } from "@/app/unidades/network-overview";
 import { getAccessContext } from "@/lib/auth/access";
 import { requestUnitSelection } from "@/lib/store/active-unit";
 
@@ -13,7 +14,7 @@ export async function GET() {
   if (context.membership.role !== "store_admin" || (await requestUnitSelection()).explicit) redirect("/unidades");
 
   const { data, error } = await context.client.rpc("my_store_network");
-  const matrix = error ? undefined : data?.find((unit) => unit.is_head_office && unit.active);
+  const matrix = !error && Array.isArray(data) ? (data as NetworkUnit[]).find((unit) => unit.is_head_office && unit.active) : undefined;
   if (!matrix) redirect("/unidades");
 
   const selection = new FormData();

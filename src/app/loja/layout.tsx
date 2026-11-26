@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import type { NetworkUnit } from "@/app/unidades/network-overview";
 import "@/styles/loja-wave.css";
 import "@/styles/loja-mobile.css";
 import "@/styles/store-lists.css";
@@ -26,7 +27,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
     unit.multi ? client.rpc("my_units").then(({ data }) => data ?? []) : [],
     membership.role === "store_admin" ? client.rpc("my_store_network").then(({ data }) => data ?? []) : [],
   ]);
-  const networkAdmin = network.some((item) => item.store_id === storeId && item.active);
+  const networkAdmin = Array.isArray(network) && (network as NetworkUnit[]).some((item) => item.store_id === storeId && item.active);
   return <AppShell area="store" storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts} networkAdmin={networkAdmin} unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} networkAdmin={networkAdmin} /> : null}>
     {unit.multi && <UnitGuard unitId={storeId} />}
     <PreviewStrip area="store" />
