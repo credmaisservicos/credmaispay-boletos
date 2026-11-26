@@ -1,0 +1,48 @@
+do $$
+declare
+  v_admin uuid:=gen_random_uuid();
+  v_store uuid:=gen_random_uuid();
+  v_claims jsonb;
+  v_statement text;
+  v_updates text[];
+begin
+  insert into auth.users(id,email) values(v_admin,v_admin||'@example.invalid');
+  insert into public.user_memberships(user_id,role,operator_role) values(v_admin,'operator','admin');
+  insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
+  values(gen_random_uuid(),v_admin,'verified','totp',now(),now());
+  insert into public.stores(id,slug,name) values(v_store,'rate-mfa-'||v_store,'Loja QA');
+  v_updates:=array[
+    'select public.set_default_addon_rate(500)',
+    'select public.set_default_payment_rates(600,200,300)',
+    'select public.set_platform_fees(1000,12900,10000,7,15)',
+    'select public.set_collection_policy(200,100,3,array[2,5])',
+    format('select public.set_store_fees(%L,500,7900)',v_store),
+    format('select public.set_store_fees_with_setup(%L,600,8100,4500)',v_store),
+    'select public.set_agreement_max_discount(2500)',
+    'select public.set_installment_limits(12,''{}'')'
+  ];
+  v_claims:=jsonb_build_object('role','authenticated','aal','aal2','sub',v_admin,
+    'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now()))-301)));
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  set local role authenticated;
+  foreach v_statement in array v_updates loop
+    begin
+      execute v_statement;
+      raise exception 'expired confirmation changed settings: %',v_statement;
+    exception when invalid_authorization_specification then null;
+    end;
+  end loop;
+  perform set_config('request.jwt.claims',jsonb_set(v_claims,'{amr,0,timestamp}',to_jsonb(floor(extract(epoch from now()))))::text,true);
+  foreach v_statement in array v_updates loop
+    execute v_statement;
+  end loop;
+  reset role;
+  if not exists(select 1 from public.platform_settings where singleton and default_addon_rate_bps=600
+    and default_weekly_rate_bps=200 and default_fortnightly_rate_bps=300 and commission_rate_bps=1000
+    and monthly_fee_cents=12900 and late_fee_bps=200 and late_interest_monthly_bps=100
+    and agreement_max_discount_bps=2500 and max_installments=12)
+    or not exists(select 1 from public.stores where id=v_store and commission_rate_bps=600 and monthly_fee_cents=8100 and setup_fee_cents=4500) then
+    raise exception 'recent MFA did not allow changes to rates and installment policy';
+  end if;
+end;
+$$;

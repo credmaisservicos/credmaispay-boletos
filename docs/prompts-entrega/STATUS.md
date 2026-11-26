@@ -145,6 +145,8 @@ Validação da gestão de equipes e do teto de carteira: 297 migrations, 100/100
 
 Validação da rodada até a migration `202611260318`: 299 migrations e 102/102 testes SQL em Postgres descartável, 1.204/1.204 testes Node, lint, tipos e build de produção local. O teste no Edge a 390 px abriu 161 páginas estáticas de prévia dos quatro painéis sem falha. A TV e os links de demonstração assinados ficaram fora por dependerem de pareamento ou sessão. O login de reconfirmação respondeu localmente e mostrou somente a opção de código para voltar ao contrato. Turnstile e Auth reais seguem pendentes em homologação.
 
+F2-06, taxas e condições: a migration `202611260319` exige confirmação recente para taxas por frequência, tarifas gerais e por loja, juros e multa, desconto de acordo e limite de parcelas. O teste das ações passou em 10/10 casos e o Postgres descartável confirmou a proteção de oito RPCs, incluindo duas chamadas antigas.
+
 ### Fase 3 — Risco de crédito e controles do dono
 
 | Tarefa | Estado | Evidência |

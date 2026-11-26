@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 
@@ -36,6 +37,7 @@ export async function saveInstallmentLimits(formData: FormData) {
   }
   if (Object.values(overrides).some(value => !Number.isInteger(value) || value < 1 || value > 48)) redirect(`${back}?erro=carregar`);
 
+  await requireFreshMfa(client, back);
   const { error } = await client.rpc("set_installment_limits", { p_default: defaultLimit, p_by_segment: overrides });
   if (error) redirect(`${back}?erro=salvar`);
   revalidatePath("/operador/configuracoes", "layout");

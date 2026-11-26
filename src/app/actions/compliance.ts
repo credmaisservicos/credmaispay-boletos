@@ -44,6 +44,7 @@ export async function saveAgreementMaxDiscount(formData: FormData) {
   const context = await requireOperatorAction("admin");
   const bps = percentToBps(field(formData, "max_discount_percent"));
   if (!Number.isInteger(bps)) redirect("/operador/configuracoes/descontos?erro=desconto");
+  await requireFreshMfa(context.client, "/operador/configuracoes/descontos");
   const { error } = await context.client.rpc("set_agreement_max_discount", { p_bps: bps });
   if (error) redirect("/operador/configuracoes/descontos?erro=desconto");
   revalidatePath("/operador/configuracoes", "layout");
@@ -63,6 +64,7 @@ export async function saveStoreFees(formData: FormData) {
   const fee = feeText ? moneyToCents(feeText) : null;
   const setup = setupText ? moneyToCents(setupText) : null;
   if ((commission !== null && !Number.isInteger(commission)) || (fee !== null && !Number.isSafeInteger(fee)) || (setup !== null && !Number.isSafeInteger(setup))) redirect(`${back}?erro=condicoes#condicoes`);
+  await requireFreshMfa(context.client, `${back}#condicoes`);
   const { error } = await context.client.rpc("set_store_fees_with_setup", { p_store_id: storeId.data, p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup });
   if (error) redirect(`${back}?erro=condicoes#condicoes`);
   revalidatePath(back);

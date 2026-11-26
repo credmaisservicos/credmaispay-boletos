@@ -94,6 +94,7 @@ export async function savePlatformFees(formData: FormData) {
     || !Number.isInteger(blockDays) || blockDays < 0 || blockDays > 90) {
     redirect("/operador/configuracoes/tarifas?erro=tarifas");
   }
+  await requireFreshMfa(context.client, "/operador/configuracoes/tarifas");
   const { error } = await context.client.rpc("set_platform_fees", { p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup, p_trial_days: trialDays, p_setup_block_days: blockDays });
   if (error) redirect("/operador/configuracoes/tarifas?erro=tarifas");
   revalidatePath("/operador/configuracoes", "layout");
@@ -138,6 +139,7 @@ export async function saveCollectionPolicy(formData: FormData) {
     || after.length > 5 || after.some((days) => !Number.isInteger(days) || days < 1 || days > 60)) {
     redirect("/operador/configuracoes/cobranca?erro=cobranca");
   }
+  await requireFreshMfa(context.client, "/operador/configuracoes/cobranca");
   const { error } = await context.client.rpc("set_collection_policy", { p_late_fee_bps: fee, p_late_interest_monthly_bps: interest, p_reminder_days_before: before, p_overdue_reminder_days: after });
   if (error) redirect("/operador/configuracoes/cobranca?erro=cobranca");
   revalidatePath("/operador/configuracoes", "layout");

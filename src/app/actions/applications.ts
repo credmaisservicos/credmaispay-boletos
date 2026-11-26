@@ -7,6 +7,7 @@ import { z } from "zod";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { deleteStoreSignupDocument } from "@/lib/store/signup-document";
 import { pushDecision, pushNewApplication } from "@/lib/push/send";
@@ -543,6 +544,7 @@ export async function saveDefaultAddonRate(formData: FormData) {
   const weekly = rateSchema.safeParse(value(formData, "weekly_percent"));
   const fortnightly = rateSchema.safeParse(value(formData, "fortnightly_percent"));
   if (!monthly.success || !weekly.success || !fortnightly.success) redirect("/operador/configuracoes/taxas?erro=taxa");
+  await requireFreshMfa(context.client, "/operador/configuracoes/taxas");
   const { error } = await context.client.rpc("set_default_payment_rates", {
     p_monthly_rate_bps: monthly.data,
     p_weekly_rate_bps: weekly.data,
