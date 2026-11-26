@@ -46,7 +46,7 @@ A D16 define quem pode aparecer como credora. A publicação e a operação de a
 
 ## Dados que o operador precisa conferir para publicar
 
-- Em configurações da empresa, preencher e conferir `beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `beneficiary_contact`, `support_email` e `support_phone`. Usar os dados da credora definida na D16.
+- Em Configurações › Contato, preencher e conferir `beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `support_email` e `support_phone`. Usar os dados da credora definida na D16.
 - Em cada Unidade, conferir o documento, a razão social ou o nome do titular, o endereço e o nome, CPF, e-mail e celular do representante. Conferir os poderes de representação na documentação do credenciamento.
 - Em condições comerciais, conferir adesão, mensalidade, carência, comissão, aprovação e entrega da antecipação. Conferir a titularidade do Pix e, para Filiais, a origem do destino de recebimento.
 - Na publicação, conferir a comparação entre versões, a vigência e os avisos de alteração. A confirmação depende de dois operadores autorizados, conforme F16-03.

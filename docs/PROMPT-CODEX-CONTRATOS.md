@@ -19,7 +19,7 @@ Você vai redigir, em versão final e pronta para uso, todos os contratos e term
    - conferência no balcão: `counterAcceptContract` (`src/app/actions/store-tools.ts`), identidade (`/identidade/[token]`), autorização de análise;
    - matriz e filiais: `parent_store_id`, `store_branch_access`, `docs/multiple-units.md`;
    - venda B2B: `company_buyer`, `company_rep_verification`;
-   - dados da empresa: `platform_settings.beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `beneficiary_contact`, `support_email`, `support_phone`;
+   - dados da empresa: `platform_settings.beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `support_email` e `support_phone`, gravados por `set_beneficiary_contact`;
    - dados da loja: `store_signup_requests` e `stores` (razão social, CNPJ ou CPF, endereço, responsável).
    Se uma regra necessária ao contrato não existir no código (por exemplo, prazo de envio da antecipação ou prazo de contestação), use o valor que o `PRODUCT.md` define; se nenhum dos dois definir, implemente a regra no sistema na mesma entrega (configurável pelo operador, com padrão documentado) e cite-a no contrato como "conforme configurado na plataforma e informado no Anexo I".
 
