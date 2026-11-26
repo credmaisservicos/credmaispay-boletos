@@ -4067,6 +4067,7 @@ export type Database = {
           overdue_reminder_days: number[]
           payout_batch_min_cents: number
           payout_daily_batch: boolean
+          dual_approval_limit_cents: number | null
           queue_pause_message: string | null
           queue_paused_until: string | null
           referral_benefit_text: string | null
@@ -4127,6 +4128,7 @@ export type Database = {
           overdue_reminder_days?: number[]
           payout_batch_min_cents?: number
           payout_daily_batch?: boolean
+          dual_approval_limit_cents?: number | null
           queue_pause_message?: string | null
           queue_paused_until?: string | null
           referral_benefit_text?: string | null
@@ -4187,6 +4189,7 @@ export type Database = {
           overdue_reminder_days?: number[]
           payout_batch_min_cents?: number
           payout_daily_batch?: boolean
+          dual_approval_limit_cents?: number | null
           queue_pause_message?: string | null
           queue_paused_until?: string | null
           referral_benefit_text?: string | null
@@ -7201,6 +7204,14 @@ export type Database = {
       }
       approve_store_advance: {
         Args: { p_payout_id: string }
+        Returns: string
+      }
+      pending_advance_approvals: {
+        Args: { p_payout_ids: string[] }
+        Returns: { payout_id: string; requested_by: string }[]
+      }
+      set_dual_approval_limit: {
+        Args: { p_limit_cents: number | null }
         Returns: undefined
       }
       approve_store_signup: {

@@ -14,7 +14,7 @@ type PrivatePlatformSettings = {
     agreement_offer_max_overdue_days: number;
     agreement_offer_discount_bps: number;
   };
-  payouts: { payout_daily_batch: boolean; payout_batch_min_cents: number };
+  payouts: { payout_daily_batch: boolean; payout_batch_min_cents: number; dual_approval_limit_cents: number | null };
   privacy: { lgpd_retention_years: number };
 };
 
@@ -22,7 +22,7 @@ const columns: Record<keyof PrivatePlatformSettings, string> = {
   approval: "auto_approve_enabled, auto_approve_max_cents, auto_approve_min_paid",
   discounts: "agreement_max_discount_bps",
   offers: "agreement_offers_enabled, agreement_offer_max_installments, agreement_offer_min_part_cents, agreement_offer_max_overdue_days, agreement_offer_discount_bps",
-  payouts: "payout_daily_batch, payout_batch_min_cents",
+  payouts: "payout_daily_batch, payout_batch_min_cents, dual_approval_limit_cents",
   privacy: "lgpd_retention_years",
 };
 

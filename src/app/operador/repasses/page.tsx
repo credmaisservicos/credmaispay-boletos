@@ -54,13 +54,13 @@ function RetryPayout({ payout }: { payout: OperatorPayoutRow }) {
 
 /** Approvals, monitoring and searchable history for store payouts. */
 export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string; reenviados?: string; antecipacao?: string; loja?: string; pagina?: string; aprovar?: string; de?: string; ate?: string; q?: string }> }) {
-  const { client, membership } = await requireOperator();
+  const { client, membership, user } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   // Sandbox Asaas moves no real money: approving is blocked until the production account is active.
   const sandbox = getBankConfig()?.environment === "sandbox";
   // Private setting: read with the server key only after requireOperator confirmed the session.
-  const { data: batchSetting } = (await createSupabaseAdminClient()?.from("platform_settings").select("payout_daily_batch").eq("singleton", true).maybeSingle()) ?? { data: null };
+  const { data: batchSetting } = (await createSupabaseAdminClient()?.from("platform_settings").select("payout_daily_batch, dual_approval_limit_cents").eq("singleton", true).maybeSingle()) ?? { data: null };
   const dailyBatch = batchSetting?.payout_daily_batch === true;
   // Counts and amounts per status are summed in the database.
   const [{ data: summaryData, error: summaryError }, { data: monthly, error: monthlyError }] = await Promise.all([client.rpc("payout_status_summary"), client.rpc("payout_monthly", { p_months: 12 })]);
@@ -85,10 +85,16 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const pages = Math.max(1, Math.ceil(total / PAGE));
   // "A aprovar" shows six cards per server page: every advance stays reachable, even when the first ones lack a payout account.
   const { error: advanceError, page: advancePage, rows: advanceCards, count: advanceCount } = advanceQueue;
-  const [columns, destinations] = await Promise.all([
+  const [columns, destinations, pendingApprovals] = await Promise.all([
     columnsPromise,
     canFinance && !sandbox && advanceCards.length > 0 ? loadAdvanceDestinations(client, advanceCards) : new Map<string, string | null>(),
+    canFinance && advanceCards.length > 0
+      ? client.rpc("pending_advance_approvals", { p_payout_ids: advanceCards.map(row => row.id) })
+      : { data: [], error: null },
   ]);
+  const approvalRows = (pendingApprovals.data ?? []) as { payout_id: string; requested_by: string }[];
+  const requestedBy = new Map(approvalRows.map(row => [row.payout_id, row.requested_by]));
+  const approvalLimit = batchSetting?.dual_approval_limit_cents ?? null;
   const search = (extra: Record<string, string>) => { const result = new URLSearchParams({ filtro: filter.key }); for (const [key, value] of Object.entries({ loja: filters.store, de: filters.from, ate: filters.to, q: filters.q })) if (value) result.set(key, value); for (const [key, value] of Object.entries(extra)) { if (value) result.set(key, value); else result.delete(key); } return result; };
   const hrefFor = (extra: Record<string, string>) => `/operador/repasses?${search(extra)}`;
   const filtered = Boolean(filters.store || filters.from || filters.to || filters.q);
@@ -110,10 +116,13 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     {params.reenviados && <div className="info-banner" role="status">{params.reenviados} envio(s) voltaram para a fila.</div>}
     {params.erro === "lote" && <div className="form-error" role="alert">Não foi possível reenviar em lote. Seu papel precisa ser financeiro ou administrador.</div>}
     {params.reenviado && <div className="info-banner">Conferência solicitada. Acompanhe a atualização na fila de envio.</div>}
-    {params.erro && params.erro !== "lote" && params.erro !== "antecipacao" && <div className="form-error mb-4">Não foi possível recolocar o envio na fila.</div>}
+    {params.erro && !["lote", "antecipacao", "aprovar-propria", "antecipacao-alterada"].includes(params.erro) && <div className="form-error mb-4">Não foi possível recolocar o envio na fila.</div>}
     {summaryError && <ErrorNote retry>Não foi possível carregar o resumo das antecipações.</ErrorNote>}
     {sandbox && <div className="form-error" role="alert">Asaas em ambiente de teste: as antecipações aprovadas não movimentam dinheiro real.</div>}
     {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. {dailyBatch ? "O Pix sai no envio diário agrupado." : "O Pix sai na próxima rodada de envio, em poucos minutos."}</div>}
+    {params.antecipacao === "aguardando" && <div className="info-banner" role="status">Primeira aprovação registrada. Outro operador financeiro ou administrador precisa confirmar o envio.</div>}
+    {params.erro === "aprovar-propria" && <div className="form-error" role="alert">O segundo aval precisa ser dado por outro operador autorizado.</div>}
+    {params.erro === "antecipacao-alterada" && <div className="form-error" role="alert">Os dados da aprovação mudaram. Confira o valor e o destino antes de iniciar outra revisão.</div>}
     {params.erro === "antecipacao" && <div className="form-error" role="alert">Não foi possível aprovar. A antecipação pode já ter sido aprovada ou cancelada; atualize a página.</div>}
 
     <section aria-labelledby="board-title" className="rp-board">
@@ -122,21 +131,29 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         <header><h3 id="rp-approval-title">A aprovar</h3><span>{advanceError ? "—" : `${advanceCount} · ${formatCents(awaitingCents)}`}</span></header>
         <p className="rp-hint">Contrato aceito e entrada paga ou dispensada. Mais antigas primeiro.</p>
         {advanceError && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
+        {pendingApprovals.error && <ErrorNote retry>Não foi possível conferir as primeiras aprovações.</ErrorNote>}
         {!advanceError && advanceCount === 0 && <p className="ob-ghost">Nenhuma antecipação esperando aprovação. Quando uma venda for concluída, ela aparece aqui.</p>}
-        <ul className="rp-cards">{advanceCards.map((row) => { const application = row.application_id; const gross = Number(row.gross_cents) || 1; return <li key={row.id} className={`rp-card${now - Date.parse(row.created_at) > 20 * 3_600_000 ? " is-late" : ""}`}>
+        <ul className="rp-cards">{advanceCards.map((row) => {
+          const application = row.application_id;
+          const gross = Number(row.gross_cents) || 1;
+          const reviewer = requestedBy.get(row.id);
+          const needsSecond = approvalLimit !== null && Number(row.amount_cents) > approvalLimit;
+          const actionLabel = reviewer ? "Dar segunda aprovação" : needsSecond ? "Dar primeira aprovação" : "Aprovar e enviar Pix";
+          return <li key={row.id} className={`rp-card${now - Date.parse(row.created_at) > 20 * 3_600_000 ? " is-late" : ""}`}>
           <div className="rp-card-top"><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store_name ?? "Loja"}</Link><time dateTime={row.created_at}>há {stuckHours(row.created_at)} h</time></div>
           <strong className="rp-amount">{formatCents(Number(row.amount_cents))}</strong>
           <span className="rp-split" role="img" aria-label={`Venda ${formatCents(Number(row.gross_cents))}: loja ${formatCents(Number(row.amount_cents))}, comissão ${formatCents(Number(row.commission_cents))}`}><i style={{ width: `${Number(row.amount_cents) / gross * 100}%` }} /><b style={{ width: `${Number(row.commission_cents) / gross * 100}%` }} /></span>
           <small>Venda {application ? <Link className="row-subtle-link" href={`/operador/solicitacoes/${application}`}>{formatCents(Number(row.gross_cents))}</Link> : formatCents(Number(row.gross_cents))} · comissão {formatCents(Number(row.commission_cents))}</small>
           {!row.payout_method && <p className="rp-warn">A loja ainda não tem conta de recebimento. <Link className="font-bold underline" href={`/operador/lojas/${row.store_id}?aba=config#conta`}>Cadastrar conta</Link></p>}
-          {!canFinance ? <small className="text-muted">O financeiro aprova</small> : !row.payout_method || sandbox ? <button className="ob-btn is-dark" type="button" disabled>Aprovar e enviar Pix</button> : <ModalAction label="Aprovar e enviar Pix" title="Enviar antecipação por Pix" subtitle={`${row.store_name ?? "Loja"} recebe ${formatCents(Number(row.amount_cents))}`} triggerClassName="ob-btn is-dark">
+          {reviewer && <small className="rp-warn">Aguardando segunda aprovação{reviewer === user.id ? " de outro operador" : ""}</small>}
+          {!canFinance ? <small className="text-muted">O financeiro aprova</small> : reviewer === user.id || !row.payout_method || sandbox || pendingApprovals.error ? <button className="ob-btn is-dark" type="button" disabled>{actionLabel}</button> : <ModalAction label={actionLabel} title="Revisar antecipação" subtitle={`${row.store_name ?? "Loja"} recebe ${formatCents(Number(row.amount_cents))}`} triggerClassName="ob-btn is-dark">
             <form action={approveStoreAdvance} className="decision-form">
               <input type="hidden" name="payout_id" value={row.id} />
               <dl className="advance-facts"><div><dt>Loja recebe</dt><dd>{formatCents(Number(row.amount_cents))}</dd></div><div><dt>Venda</dt><dd>{formatCents(Number(row.gross_cents))}</dd></div><div><dt>Comissão</dt><dd>{formatCents(Number(row.commission_cents))}</dd></div></dl>
               <p className="form-microcopy !m-0">Destino cadastrado nesta consulta: {row.payout_method === "pix" ? "chave Pix" : "conta Asaas"} {destinations.get(row.store_id) ?? "com identificação indisponível"}. <Link href={`/operador/lojas/${row.store_id}?aba=config#conta`} target="_blank" rel="noopener">Conferir cadastro da loja em nova aba</Link>.</p>
-              <p className="form-microcopy !m-0">O envio é feito pela conta Asaas da CredMaisPay. Depois de enviado, não dá para desfazer.</p>
+              <p className="form-microcopy !m-0">{!reviewer && needsSecond ? "Depois deste aval, outro operador autorizado precisa confirmar o envio." : "O envio é feito pela conta Asaas da CredMaisPay. Depois de enviado, não dá para desfazer."}</p>
               <label className="cancel-confirm"><input type="checkbox" required /> Conferi a unidade, o valor líquido e o destino cadastrado</label>
-              <PendingSubmit className="button-primary" pendingLabel="Aprovando…">Aprovar {formatCents(Number(row.amount_cents))}</PendingSubmit>
+              <PendingSubmit className="button-primary" pendingLabel="Registrando…">{actionLabel}</PendingSubmit>
             </form>
           </ModalAction>}
         </li>; })}</ul>

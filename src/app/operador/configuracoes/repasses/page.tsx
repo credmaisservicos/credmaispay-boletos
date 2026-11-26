@@ -1,8 +1,8 @@
 import { FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { formatCents } from "@/lib/ui/labels";
-import { SettingsForm } from "@/components/operator/settings-form";
+import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
 import { Save, Banknote } from "lucide-react";
-import { savePayoutBatching } from "@/app/actions/ux-payments";
+import { saveDualApprovalLimit, savePayoutBatching } from "@/app/actions/ux-payments";
 import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 import { ImpactSubmit, RestoreDefaults } from "../settings-actions";
@@ -15,6 +15,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
     <SettingsPageHeading section="repasses" />
     {params.repasse && <div className="info-banner" role="status">Envio agrupado salvo. Vale a partir da próxima rodada de envios.</div>}
     {params.erro === "repasse" && <div className="form-error" role="alert">Informe um valor mínimo de R$ 0,00 a R$ 100.000,00.</div>}
+    {params.limite && <div className="info-banner" role="status">Limite de segunda aprovação salvo.</div>}
+    {params.erro === "limite-aprovacao" && <div className="form-error" role="alert">Não foi possível salvar o limite. Confira o valor e a confirmação de segurança.</div>}
     <FinanceSummary label="Configuração salva de antecipações" metrics={[
       { label: "Modo de envio", value: settings.payout_daily_batch ? "Diário agrupado" : "Por antecipação" },
       { label: "Mínimo por loja", value: settings.payout_daily_batch ? formatCents(Number(settings.payout_batch_min_cents)) : "Inativo", detail: "Aplicado quando o agrupamento está ligado" },
@@ -29,6 +31,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
       </SettingsForm>
     </section>
     <details className="detail-card"><summary className="disclosure-button">Simular agrupamento</summary><PayoutPreview initial={{ enabled: settings?.payout_daily_batch ?? false, min: (Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",") }} /></details>
+    <section className="detail-card">
+      <h2>Segunda aprovação de antecipações</h2>
+      <SettingsForm formKey="dualApprovalLimit" action={saveDualApprovalLimit} className="decision-form">
+        <div className="form-field">
+          <label htmlFor="approval-limit">Exigir segunda aprovação acima de (R$)</label>
+          <input id="approval-limit" name="approval_limit" inputMode="decimal" maxLength={18} aria-describedby="approval-limit-help"
+            defaultValue={settings.dual_approval_limit_cents == null ? "" : (settings.dual_approval_limit_cents / 100).toFixed(2).replace(".", ",")} />
+          <small className="form-microcopy" id="approval-limit-help">R$ 0,00 exige segunda aprovação em todas as antecipações. Em branco, a regra fica desativada para novos pedidos.</small>
+        </div>
+        <div><SettingsSubmitButton className="button-primary">Salvar limite</SettingsSubmitButton></div>
+      </SettingsForm>
+    </section>
     </div>
     <FinanceTools title="Acompanhamento" items={[
       { label: "Antecipações", description: "Confira aprovações, fila de envio e Pix confirmados.", href: "/operador/repasses" },

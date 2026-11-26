@@ -80,9 +80,13 @@ export async function approveStoreAdvance(formData: FormData) {
   const id = z.uuid().safeParse(field(formData, "payout_id"));
   if (!id.success) redirect("/operador/repasses?erro=antecipacao");
   await requireFreshMfa(context.client, "/operador/repasses");
-  const { error } = await context.client.rpc("approve_store_advance", { p_payout_id: id.data });
+  const { data, error } = await context.client.rpc("approve_store_advance", { p_payout_id: id.data });
   if (error) redirect("/operador/repasses?erro=antecipacao");
   revalidatePath("/operador/repasses");
+  if (data === "awaiting_second") redirect("/operador/repasses?antecipacao=aguardando");
+  if (data === "own_request") redirect("/operador/repasses?erro=aprovar-propria");
+  if (data === "changed") redirect("/operador/repasses?erro=antecipacao-alterada");
+  if (data !== "approved") redirect("/operador/repasses?erro=antecipacao");
   redirect("/operador/repasses?antecipacao=aprovada");
 }
 

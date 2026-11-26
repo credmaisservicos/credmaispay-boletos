@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { parseMoneyCents } from "@/lib/ui/money";
 
@@ -31,6 +32,22 @@ export async function savePayoutBatching(formData: FormData) {
   if (error) redirect("/operador/configuracoes/repasses?erro=repasse");
   revalidatePath("/operador/configuracoes", "layout");
   redirect("/operador/configuracoes/repasses?repasse=1");
+}
+
+export async function saveDualApprovalLimit(formData: FormData) {
+  const { client } = await operatorAdmin();
+  const path = "/operador/configuracoes/repasses";
+  const value = field(formData, "approval_limit");
+  const cents = value ? parseMoneyCents(value) : null;
+  if (cents !== null && (!Number.isSafeInteger(cents) || cents < 0 || cents > 99_999_999_999)) {
+    redirect(`${path}?erro=limite-aprovacao`);
+  }
+  await requireFreshMfa(client, path);
+  const { error } = await client.rpc("set_dual_approval_limit", { p_limit_cents: cents });
+  if (error) redirect(`${path}?erro=limite-aprovacao`);
+  revalidatePath(path);
+  revalidatePath("/operador/repasses");
+  redirect(`${path}?limite=1`);
 }
 
 /** Admin sets the fixed rules of the agreement offers shown in the customer app. */
