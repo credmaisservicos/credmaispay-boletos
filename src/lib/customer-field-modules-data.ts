@@ -12,5 +12,5 @@ export async function loadFieldModules(requestedMonth?:string, params:Record<str
  const month=validMonth(requestedMonth??"")?requestedMonth!:current;
  const filters=fieldFilters(params);
  const [{data,error},{data:stores,error:storeError}]=await Promise.all([client.rpc("field_commercial_page",{p_month:`${month}-01`,p_page:filters.page,p_query:filters.q,p_stage:filters.stage,p_owner:filters.owner,p_notice:filters.notice,p_until:filters.until||null,p_agenda:agenda,p_focus:filters.focus||null,p_history_page:filters.historyPage}),client.rpc("field_store_list")]);
- return {month,filters,panel:!error&&data?data as FieldModulePanel:null,stores:!storeError&&Array.isArray(stores)?stores as {slug:string;name:string}[]:null};
+ return {month,filters,panel:!error&&data?data as FieldModulePanel:null,stores:!storeError&&Array.isArray(stores)?stores as {slug:string;name:string;segment?:string|null}[]:null};
 }

@@ -26,6 +26,14 @@ Origem por documento e página em `application_document_pages` (fonte, motor, n�
 3. Estados separados: **comparação** (compatível/divergente/inconclusiva, cosseno SFace; ≥ 0,363 compatível, < 0,25 divergente), **qualidade** (rosto único, detecção, tamanho, nitidez, luz; qualidade ruim nunca vira “divergente”) e **sinal anti-spoofing** (MiniFASNet, mediana dos quadros; ≥ 0,70 sem sinal, ≤ 0,30 suspeito). `verified` exige os três favoráveis; falta de evidência é `inconclusive`. Isto **não é prova de vida homologada**: é um sinal auxiliar contra foto/tela estática, não testado contra impressão, tela, replay, injeção de câmera virtual ou deepfake.
 4. Retenção: os quadros da câmera **não são gravados** (nem no bucket). Fica só o resultado numérico em `application_identity_checks.result`, legível apenas pelo operador com permissão de crédito. Biometria nunca vai à IA financeira nem ao parecer. O resultado não decide crédito, não recusa e não bloqueia.
 
+## Evidência de identidade no aceite
+
+A migration `202611260281_contract_identity_gate` prepara o vínculo da prova de RG ou CNH e selfie com a venda, o CPF do signatário e a versão exata do contrato. Para venda de empresa, usa o CPF do representante congelado na venda. A aceitação vincula a evidência em uma única transação, tanto pelo link quanto pela área do cliente ou pelo balcão. O registro privado guarda a versão e o horário do consentimento e os hashes das capturas. O resultado anterior da ficha continua independente.
+
+A exigência começa desligada. A aplicação ainda não grava provas de aceite. O roteiro `tests/db/contract-identity-gate.sql` usa dados fictícios em banco descartável e reverte a transação. Para retirar a exigência de um piloto, volte `identity_required` para `false` enquanto o contrato estiver pendente. Preserve a evidência dos aceites já assinados.
+
+Antes de ativar, homologue o envio de RG ou CNH e selfie, a revisão humana, o OCR com OpenAI e os pesos UniFace no worker privado. Valide o consentimento, a retenção e a proteção contra reapresentação. Reemitir um link revoga o anterior. Uma prova ainda corresponde à mesma venda, signatário, versão e texto depois dessa troca. A captura real deve ser vinculada ao desafio do link ou da sessão em uso e testada após reemissões e trocas de sessão.
+
 ## Configuração
 `vision.env` (0600, em `/opt/crediario-vision`): `VISION_TOKEN=<segredo longo>`. No `app.env` do app: `VISION_URL=http://crediario-vision:8080` e o mesmo `VISION_TOKEN`; o app entra também na rede `crediario_vision`. Subir: `VISION_TAG=<sha> docker compose up -d --no-build` com a imagem carregada do artefato da CI. Sem `VISION_URL`/`VISION_TOKEN` o OCR fica “não configurado” (leitura por imagem como antes) e a captura devolve indisponível: nada é simulado.
 

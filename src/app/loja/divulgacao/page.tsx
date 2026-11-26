@@ -1,6 +1,9 @@
 import Image from "next/image";
 import QRCode from "qrcode";
-import { ChevronDown, Download, MessageCircle } from "lucide-react";
+import { ChevronDown, Download, ImageIcon, MessageCircle } from "lucide-react";
+import { ConfirmAction } from "@/components/confirm-action";
+import { PendingSubmit } from "@/components/pending-submit";
+import { removeStoreLogo, saveStoreLogo } from "@/app/actions/store-edits";
 import { CopyButton } from "@/components/copy-button";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { requireStore } from "@/lib/store/context";
@@ -14,9 +17,12 @@ import { publicStoreLink } from "@/lib/store/public-link";
 import { storeCan } from "@/lib/store/permissions";
 
 /** Store link and printable poster: customers scan, fill the form at home and the store receives it. */
-export default async function StorePromotionPage() {
+export default async function StorePromotionPage({ searchParams }: { searchParams: Promise<{ logo?: string; erro?: string }> }) {
   const { client, storeId, storeName, membership } = await requireStore();
-  const { data: store, error } = await client.from("stores").select("slug, city, state").eq("id", storeId).maybeSingle();
+  const [{ data: store, error }, query] = await Promise.all([
+    client.from("stores").select("slug, city, state, logo_path").eq("id", storeId).maybeSingle(),
+    searchParams,
+  ]);
   const link = publicStoreLink("ficha", store?.slug);
   if (error || !link) return <div className="page-content store-list-page store-complete"><h1>Link e cartaz da loja</h1><ErrorNote retry>{error ? "Não foi possível carregar os dados da loja." : "O endereço público da loja ainda não está disponível. Fale com o suporte antes de divulgar."}</ErrorNote><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com o suporte</Link></div>;
   const qr = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
@@ -59,6 +65,17 @@ export default async function StorePromotionPage() {
         <Link className="button-secondary" href="/loja/materiais">Ver materiais de divulgação</Link>
       </div>
     </details>
+
+    {membership.role === "store_admin" && <section className="ob-card no-print" id="logo" aria-labelledby="promotion-logo">
+      <div className="form-panel-heading"><span className="form-step"><ImageIcon size={15} aria-hidden /></span><div><h2 id="promotion-logo">Logo da ficha online</h2><p>A imagem aparece no cabeçalho da ficha que os clientes recebem.</p></div></div>
+      {query.logo && <p className="info-banner" role="status">{query.logo === "removido" ? "Logo removido da ficha online." : "Logo salvo na ficha online."}</p>}
+      {query.erro?.startsWith("logo") && <p className="form-error" role="alert">{query.erro === "logo-tamanho" ? "Envie uma imagem de até 2 MB." : query.erro === "logo-tipo" ? "Envie uma imagem PNG, JPG ou WebP." : "Não foi possível salvar o logo. Tente novamente."}</p>}
+      <form action={saveStoreLogo} className="store-profile-actions">
+        <div className="form-field"><label htmlFor="store-logo">Imagem PNG, JPG ou WebP, até 2 MB</label><input id="store-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" required /></div>
+        <PendingSubmit className="button-secondary" pendingLabel="Enviando…">{store?.logo_path ? "Trocar logo" : "Enviar logo"}</PendingSubmit>
+      </form>
+      {store?.logo_path && <div className="inline-actions"><ConfirmAction action={removeStoreLogo} hidden={{}} label="Remover logo" warning="A ficha online volta a mostrar as iniciais da loja." confirmLabel="Quero remover o logo" /></div>}
+    </section>}
 
     <article className="promo-poster" aria-label="Cartaz para imprimir">
       <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="promo-logo" />

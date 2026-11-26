@@ -9,19 +9,19 @@ import "@/styles/loja-wave.css";
 
 export const metadata: Metadata = { title: "Enviar documentos · CredMaisPay", robots: { index: false, follow: false } };
 
-type SessionInfo = { session_id: string; store_name: string; expires_at: string; files: { slot: string; created_at: string }[] };
+type SessionInfo = { session_id: string; store_name: string; expires_at: string; files: { slot: string; created_at: string }[]; company?: boolean | null };
 
 /** Page opened on the phone from the QR code: take photos of the customer's documents. */
 export default async function PhoneUploadPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ pedidos?: string | string[]; empresa?: string | string[] }> }) {
   await connection();
   const { token } = await params;
   const query = await searchParams;
-  const company = query.empresa === "1";
-  const only = requestedPhoneSlots(query.pedidos, company);
-  const result = only && /^[A-Za-z0-9_-]{40,60}$/.test(token)
+  const result = /^[A-Za-z0-9_-]{40,60}$/.test(token)
     ? await readPublicRpc<SessionInfo>("upload_session_info", { p_token: token })
     : null;
   const info = result?.status === "ok" ? result.data : null;
+  const company = info?.company ?? (query.empresa === "1");
+  const only = requestedPhoneSlots(query.pedidos, company);
   return <main className="portal-page">
     <section className="portal-card">
       <h1>Enviar documentos</h1>

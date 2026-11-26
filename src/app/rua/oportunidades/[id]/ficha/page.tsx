@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { ArrowLeft, Phone } from "lucide-react";
-import { PendingSubmit } from "@/components/pending-submit";
-import { submitOpportunityForm } from "@/app/actions/customer-field-modules";
 import { loadFieldModules, FIELD_STAGES } from "@/lib/customer-field-modules-data";
 import { formatDateTime } from "@/lib/ui/labels";
 import { fieldFilters, fieldHref } from "@/lib/commercial-alerts.mjs";
+import { OpportunityForm } from "./opportunity-form";
 
 const KINDS: Record<string, string> = { call: "Ligação", message: "Mensagem", visit: "Visita", email: "E-mail" };
 
@@ -15,6 +14,7 @@ export default async function OpportunityFicha({params,searchParams}:{params:Pro
  const back = fieldHref("/rua/oportunidades", fieldFilters(query));
  const item=panel?.focused?.owner_id===panel?.me.id?panel?.focused:null;
  if(!item)return <section className="capp-card"><p role="alert">Oportunidade indisponível para seu acesso.</p><Link href={back} className="capp-button is-secondary">Voltar às oportunidades</Link></section>;
+ const store = stores?.find((candidate) => candidate.slug === item.store_slug);
  return <div className="ob-page">
  <Link href={back} className="rua-link"><ArrowLeft size={16} aria-hidden /> Voltar às oportunidades</Link>
  {query.erro&&<p className="capp-toast is-bad" role="alert">{query.erro==="enviada"?"A ficha já foi enviada. Consulte as fichas no painel.":"Não foi possível enviar. Confira o CPF e a autorização e tente novamente."}</p>}
@@ -23,7 +23,7 @@ export default async function OpportunityFicha({params,searchParams}:{params:Pro
   <div className="ob-chips"><span className="rua-pill is-good">{FIELD_STAGES[item.stage]}</span>{item.return_on&&<span className="rua-pill">Retorno {item.return_on.split("-").reverse().join("/")}</span>}{item.pre_application_id&&<span className="rua-pill">Ficha enviada</span>}</div>
  </section>
  <section className="ob-card" aria-labelledby="ficha-dados"><h2 id="ficha-dados">Dados do contato</h2>
-  <dl className="rua-summary"><div><dt>Telefone</dt><dd>{item.phone}</dd></div><div><dt>Loja</dt><dd>{stores?.find((store) => store.slug === item.store_slug)?.name ?? item.store_slug}</dd></div></dl>
+  <dl className="rua-summary"><div><dt>Telefone</dt><dd>{item.phone}</dd></div><div><dt>Loja</dt><dd>{store?.name ?? item.store_slug}</dd></div></dl>
   {item.notes&&<p className="rua-empty">{item.notes}</p>}
   <p className="rua-empty">O cadastro comercial será usado na ficha nativa. A loja completa a proposta e a equipe analisa o crédito.</p>
  </section>
@@ -32,7 +32,9 @@ export default async function OpportunityFicha({params,searchParams}:{params:Pro
   :<ol className="rua-timeline">{item.contacts.slice(0,5).map(contact=><li key={contact.id}><strong>{KINDS[contact.kind]??"Contato"}</strong><small>{formatDateTime(contact.created_at)}</small>{contact.result&&<span>{contact.result}</span>}</li>)}</ol>}
  </section>
  <section className="ob-card" aria-labelledby="ficha-envio"><h2 id="ficha-envio">Ficha de crédito</h2>
-  {item.pre_application_id?<p className="capp-toast" role="status">Ficha enviada. <Link href={`/rua#ficha-${item.pre_application_id}`} className="rua-link">Acompanhar protocolo {item.pre_application_id.slice(0, 8).toUpperCase()}</Link></p>:<form action={submitOpportunityForm} className="capp-form"><input type="hidden" name="id" value={item.id}/><label htmlFor="op-cpf">CPF do cliente</label><input id="op-cpf" name="cpf" required inputMode="numeric" maxLength={14}/><label className="capp-check"><input name="consent" type="checkbox" value="yes" required/> O cliente autorizou a loja e a CredMaisPay a usar seus dados para analisar o crédito.</label><p className="capp-muted">O CPF será enviado somente à ficha nativa, fora do registro de oportunidade. A próxima tela permite enviar os documentos pelo fluxo protegido existente.</p><PendingSubmit className="capp-button">Enviar ficha à loja</PendingSubmit></form>}
+  {item.pre_application_id
+    ? <p className="capp-toast" role="status">Ficha enviada. <Link href={`/rua#ficha-${item.pre_application_id}`} className="rua-link">Acompanhar protocolo {item.pre_application_id.slice(0, 8).toUpperCase()}</Link></p>
+    : <OpportunityForm id={item.id} allowCompany={store?.segment === "pneus"} />}
  </section>
  <div className="rua-sticky"><a className="ob-btn is-dark" href={`tel:${item.phone}`}><Phone size={16} aria-hidden /> Ligar</a><Link className="ob-btn" href={`/rua/agenda?foco=${item.id}`}>Registrar contato</Link></div>
  </div>;

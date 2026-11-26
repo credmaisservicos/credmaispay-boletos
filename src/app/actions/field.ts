@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
+import { buyerCompanyFieldsFromForm, parseBuyerCompany } from "@/lib/billing/buyer-company";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
 import { fieldReceiptCookie } from "@/lib/security/field-receipt.mjs";
@@ -50,7 +51,7 @@ const submissionResultSchema = z.object({
 export type FieldFormState = { error?: string; values?: Record<string, string> };
 
 export async function submitFieldForm(_previous: FieldFormState, formData: FormData): Promise<FieldFormState> {
-  const values = Object.fromEntries([...formData.entries()].filter(([key, item]) => typeof item === "string" && !key.startsWith("$")).map(([key, item]) => [key, String(item).slice(0, 200)]));
+  const values = Object.fromEntries([...formData.entries()].filter(([key, item]) => typeof item === "string" && !key.startsWith("$")).map(([key, item]) => [key, String(item).slice(0, key === "buyer_address" ? 300 : key === "email" ? 254 : 200)]));
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "field_agent") redirect("/entrar");
   const parsed = formSchema.safeParse({
@@ -61,7 +62,10 @@ export async function submitFieldForm(_previous: FieldFormState, formData: FormD
   if (field(formData, "consent") !== "yes") return { error: "consent", values };
   const token = field(formData, "submission_token");
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return { error: "submission_token", values };
-  const income = cents(field(formData, "monthly_income")), amount = cents(field(formData, "amount"));
+  const company = parseBuyerCompany(buyerCompanyFieldsFromForm(formData));
+  if (!company.ok) return { error: company.field, values };
+  const income = company.value ? "" : cents(field(formData, "monthly_income"));
+  const amount = cents(field(formData, "amount"));
   if (income === null) return { error: "monthly_income", values };
   if (amount === null) return { error: "amount", values };
   const data = parsed.data;
@@ -76,8 +80,9 @@ export async function submitFieldForm(_previous: FieldFormState, formData: FormD
         address_number: field(formData, "address_number").slice(0, 30), address_complement: field(formData, "address_complement").slice(0, 100),
         neighborhood: field(formData, "neighborhood").slice(0, 100), city: field(formData, "city").slice(0, 100),
         state: /^[A-Za-z]{2}$/.test(field(formData, "state")) ? field(formData, "state").toUpperCase() : "",
-        occupation: field(formData, "occupation").slice(0, 120), monthly_income_cents: income,
+        occupation: company.value ? "" : field(formData, "occupation").slice(0, 120), monthly_income_cents: income,
         product: field(formData, "product").slice(0, 200), amount_cents: amount,
+        ...(company.value ? { buyer_company: company.value } : {}),
       },
     });
     if (response.error) return { error: "envio", values };

@@ -1,0 +1,159 @@
+-- Exercise the production RPCs with synthetic identities. Run with the SQL suite's rollback.
+do $$
+declare
+  v_owner uuid := gen_random_uuid();
+  v_store uuid := gen_random_uuid();
+  v_customer uuid := gen_random_uuid();
+  v_app uuid;
+  v_sale uuid;
+  v_sale_ids uuid[] := '{}';
+  v_contract public.sale_contracts;
+  v_portal text;
+  v_session text := translate(rtrim(encode(extensions.gen_random_bytes(32), 'base64'), '='), '+/', '-_');
+  v_pdf_path text;
+  v_pdf_sha256 text := repeat('a', 64);
+  v_cpf text := '52998224725';
+  v_name text := 'Cliente Identidade QA';
+  v_proof uuid;
+  v_old_portal text;
+  v_nonce bytea := extensions.gen_random_bytes(32);
+  v_result text;
+  v_channel text;
+begin
+  if exists (
+    select 1 from unnest(array['anon', 'authenticated', 'service_role']) as roles(role_name)
+    where has_table_privilege(role_name, 'private.contract_identity_verifications', 'SELECT,INSERT,UPDATE,DELETE')
+  ) then
+    raise exception 'an app role can access the proof registry';
+  end if;
+
+  insert into auth.users(id, email) values (v_owner, v_owner || '@example.invalid');
+  insert into public.stores(id, name, slug, billing_start_on)
+    values (v_store, 'Identidade QA', 'identidade-' || v_store, current_date + 30);
+  insert into public.user_memberships(user_id, store_id, role) values (v_owner, v_store, 'store_admin');
+  insert into public.customers(id, store_id, full_name, cpf, phone, email, created_by)
+    values (v_customer, v_store, v_name, v_cpf, '', '', v_owner);
+  insert into public.customer_sessions(cpf, token_hash)
+    values (v_cpf, encode(extensions.digest(v_session, 'sha256'), 'hex'));
+
+  set constraints sales_create_contract, sales_zz_require_contract deferred;
+  foreach v_channel in array array['portal_link', 'customer_session', 'counter_verified', 'legacy'] loop
+    v_app := gen_random_uuid();
+    v_sale := gen_random_uuid();
+    insert into public.applications(id, request_key, store_id, customer_id, proposed_sale_amount_cents,
+      proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_first_due_on,
+      created_by, consent_at)
+    values (v_app, gen_random_uuid(), v_store, v_customer, 15000, 0, 1, 15000, current_date + 30, v_owner, now());
+    insert into public.sales(id, store_id, application_id, sale_amount_cents, entry_cents,
+      installment_count, installment_cents, total_installments_cents, created_by, commission_rate_bps, commission_cents)
+    values (v_sale, v_store, v_app, 15000, 0, 1, 15000, 15000, v_owner, 500, 750);
+    insert into public.installments(store_id, sale_id, installment_number, due_on, amount_cents)
+    values (v_store, v_sale, 1, current_date + 30, 15000);
+    v_sale_ids := array_append(v_sale_ids, v_sale);
+  end loop;
+  set constraints sales_create_contract, sales_zz_require_contract immediate;
+
+  for i in 1..4 loop
+    v_sale := v_sale_ids[i];
+    v_channel := (array['portal_link', 'customer_session', 'counter_verified', 'legacy'])[i];
+    select application_id into strict v_app from public.sales where id = v_sale;
+    select * into strict v_contract from public.sale_contracts where sale_id = v_sale;
+    if v_contract.identity_required then raise exception 'identity is enabled by default'; end if;
+    v_pdf_path := v_sale || '/' || gen_random_uuid() || '.pdf';
+    insert into storage.objects(bucket_id, name, user_metadata)
+    values ('sale-contracts', v_pdf_path, jsonb_build_object('sha256', v_pdf_sha256));
+    v_portal := translate(rtrim(encode(extensions.gen_random_bytes(32), 'base64'), '='), '+/', '-_');
+    insert into public.customer_portal_links(store_id, sale_id, token_hash, created_by, expires_at)
+    values (v_store, v_sale, encode(extensions.digest(v_portal, 'sha256'), 'hex'), v_owner, now() + interval '1 day');
+    insert into public.customer_verifications(application_id, store_id, channel, destination_hint, code_hash, created_by, verified_at)
+    values (v_app, v_store, 'email', 'qa@example.invalid', repeat('b', 64), v_owner, now());
+
+    if v_channel <> 'legacy' then
+      update public.sale_contracts set identity_required = true where id = v_contract.id;
+      -- Neither an older version (even with the same text), a different body nor a different signer suffices.
+      insert into private.contract_identity_verifications(sale_id, template_version, body_sha256, signer_id,
+        signer_nonce, signer_binding, document_type, document_sha256, selfie_sha256, consent_version, consented_at, verified_at)
+      values
+        (v_sale, v_contract.template_version + 1, v_contract.body_sha256, v_customer, v_nonce,
+          extensions.hmac(convert_to(v_cpf, 'UTF8'), v_nonce, 'sha256'), 'rg', repeat('a', 64), repeat('b', 64), 1, now(), now()),
+        (v_sale, v_contract.template_version, repeat('c', 64), v_customer, v_nonce,
+          extensions.hmac(convert_to(v_cpf, 'UTF8'), v_nonce, 'sha256'), 'rg', repeat('a', 64), repeat('b', 64), 1, now(), now()),
+        (v_sale, v_contract.template_version, v_contract.body_sha256, v_customer, v_nonce,
+          extensions.hmac(convert_to('11144477735', 'UTF8'), v_nonce, 'sha256'), 'cnh', repeat('a', 64), repeat('b', 64), 1, now(), now()),
+        (v_sale, v_contract.template_version, v_contract.body_sha256, v_customer, v_nonce,
+          extensions.hmac(convert_to(v_cpf, 'UTF8'), v_nonce, 'sha256'), 'cnh', repeat('a', 64), repeat('b', 64), 1,
+          v_contract.created_at - interval '1 second', v_contract.created_at),
+        (v_sale_ids[4], v_contract.template_version, v_contract.body_sha256, v_customer, v_nonce,
+          extensions.hmac(convert_to(v_cpf, 'UTF8'), v_nonce, 'sha256'), 'cnh', repeat('a', 64), repeat('b', 64), 1, now(), now());
+    else
+      -- Roll back the requirement for a pending pilot contract without changing the purchase.
+      update public.sale_contracts set identity_required = true where id = v_contract.id;
+      update public.sale_contracts set identity_required = false where id = v_contract.id;
+    end if;
+
+    for attempt in 1..(case when v_channel = 'legacy' then 1 else 2 end) loop
+      v_result := null;
+      begin
+        if v_channel = 'counter_verified' then
+          perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+          perform set_config('request.headers', jsonb_build_object('x-active-store', v_store)::text, true);
+          set local role authenticated;
+          v_result := public.store_counter_accept_contract_with_evidence(v_sale, v_name, v_contract.body_sha256, true, now(), v_pdf_sha256, v_pdf_path, '', '');
+        else
+          perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+          set local role service_role;
+          if v_channel = 'customer_session' then
+            v_result := public.customer_accept_contract_with_evidence(v_session, v_sale, v_name, v_contract.body_sha256, '', '', true, now(), v_pdf_sha256, v_pdf_path);
+          else
+            v_result := public.portal_accept_contract_with_evidence(v_portal, v_name, v_contract.body_sha256, true, now(), v_pdf_sha256, v_pdf_path, '', '');
+          end if;
+        end if;
+        reset role;
+      exception when sqlstate 'P0I01' then
+        reset role;
+        v_result := 'identity_required';
+      end;
+
+      if v_channel = 'legacy' or attempt = 2 then
+        if v_result is distinct from 'accepted' or not exists (
+          select 1 from public.sale_contracts where id = v_contract.id and status = 'accepted'
+            and identity_verification_id is not distinct from (case when v_channel = 'legacy' then null else v_proof end)
+        ) then
+          raise exception 'expected acceptance with the correct immutable evidence on %, got %', v_channel, v_result;
+        end if;
+        if not exists (select 1 from public.store_payouts where sale_id = v_sale and source = 'advance' and amount_cents = 14250) then
+          raise exception 'standard advance was not created after acceptance on %', v_channel;
+        end if;
+      else
+        if v_result is distinct from 'identity_required' or not exists (
+          select 1 from public.sale_contracts where id = v_contract.id and status = 'pending' and identity_verification_id is null
+        ) or exists (select 1 from public.store_payouts where sale_id = v_sale) then
+          raise exception 'identity requirement bypassed on %, got %', v_channel, v_result;
+        end if;
+        insert into private.contract_identity_verifications(sale_id, template_version, body_sha256, signer_id,
+          signer_nonce, signer_binding, document_type, document_sha256, selfie_sha256, consent_version, consented_at, verified_at)
+        values (v_sale, v_contract.template_version, v_contract.body_sha256, v_customer, v_nonce,
+          extensions.hmac(convert_to(v_cpf, 'UTF8'), v_nonce, 'sha256'), 'rg', repeat('a', 64), repeat('b', 64), 1, now(), now())
+        returning id into v_proof;
+        if v_channel = 'portal_link' then
+          v_old_portal := v_portal;
+          update public.customer_portal_links
+          set created_at = now() - interval '2 minutes'
+          where token_hash = encode(extensions.digest(v_old_portal, 'sha256'), 'hex');
+          perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+          perform set_config('request.headers', jsonb_build_object('x-active-store', v_store)::text, true);
+          set local role authenticated;
+          v_portal := public.create_portal_link(v_sale);
+          reset role;
+          perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+          set local role service_role;
+          v_result := public.portal_accept_contract_with_evidence(v_old_portal, v_name, v_contract.body_sha256, true, now(), v_pdf_sha256, v_pdf_path, '', '');
+          reset role;
+          if v_result is distinct from 'invalid_link' then raise exception 'replaced portal link signed the contract'; end if;
+        end if;
+      end if;
+    end loop;
+  end loop;
+end $$;
+
+select 'QA_CONTRACT_IDENTITY_GATE_PASS';

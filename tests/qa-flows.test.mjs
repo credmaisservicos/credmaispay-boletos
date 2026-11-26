@@ -360,13 +360,11 @@ test("street intake drops the old query credentials and keeps valid receipts on 
     assert.deepEqual(denied.calls, []);
     const valid = fieldReceipt.issueFieldReceipt("agent-qa", reference, token);
     const created = "2026-11-25T15:30:00+00:00";
-    const { tree, calls } = await streetIntakePage({ data: [
-      { id: reference, created_at: created, store: "Loja QA" },
-      { id: "00000000-0000-4000-8000-000000000002", created_at: "2026-11-25T17:30:00+00:00", store: "Outra loja" },
-    ], error: null }, { referencia: reference }, "foreign.example.invalid", valid);
-    assert.deepEqual(calls, ["field_forms_page"]);
+    const { tree, calls } = await streetIntakePage({ data: { created_at: created, store_name: "Loja QA", company: true }, error: null },
+      { referencia: reference }, "foreign.example.invalid", valid);
+    assert.deepEqual(calls, ["upload_session_info"]);
     assert.deepEqual(nodes(tree, n => n.type === "time").map(n => n.props.dateTime), [created]);
-    assert.equal(nodes(tree, n => n.type === "p" && Array.isArray(n.props.children) && n.props.children.includes("Outra loja")).length, 0);
+    assert.ok(nodes(tree, n => n.type === "p" && typeof n.props.children === "string" && n.props.children.includes("contrato social")).length);
     const photo = nodes(tree, n => n.type === "a" && n.props.href.includes("/enviar/"))[0];
     assert.equal(photo.props.href, `https://crediario.example.invalid/enviar/${token}`);
     const heading = nodes(tree, n => n.type === "h1")[0];
@@ -435,6 +433,7 @@ async function streetFormState(error) {
     react: { useActionState: () => [{ error, values: { cpf: "529.982.247-25", full_name: "Cliente Teste" } }, () => {}, false], useRef: initial => ({ current: initial }), useEffect() {}, useState: initial => [initial, () => {}] },
     "@/app/actions/field": { submitFieldForm: () => {} },
     "@/lib/ui/cep": {}, "@/lib/ui/masks": { maskCpf: String },
+    "../buyer-company-form": { FieldBuyerCompany: "FieldBuyerCompany" },
   }).FieldForm({ stores: [{ slug: "loja-qa", name: "Loja QA", city: null, state: null }] });
 }
 

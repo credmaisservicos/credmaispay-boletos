@@ -6,6 +6,7 @@ import { fieldReceiptCookie } from "@/lib/security/field-receipt.mjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/access";
+import { buyerCompanyFieldsFromForm, parseBuyerCompany } from "@/lib/billing/buyer-company";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { boundedInteger, validMonth } from "@/lib/customer-field-modules.mjs";
@@ -68,15 +69,38 @@ export async function saveFieldGoal(_previous: FieldFormState, form: FormData): 
  } catch { return { message: "Não foi possível salvar agora. Suas metas foram mantidas; tente novamente.", values }; }
  revalidatePath("/rua/metas");redirect(`/rua/metas?mes=${month}&salvo=1`);
 }
-export async function submitOpportunityForm(form: FormData) {
- const { client, user } = await requireRole(["field_agent"]);
- const id=text(form,"id"),cpf=text(form,"cpf").replace(/\D/g,""),consent=text(form,"consent")==="yes";
- if(!uuid(id)) redirect("/rua/oportunidades?erro=dados");
- if(!/^\d{11}$/.test(cpf)||!consent) redirect(`/rua/oportunidades/${id}/ficha?erro=dados`);
- const token=randomBytes(32).toString("base64url");
- const {data,error}=await client.rpc("field_opportunity_submit",{p_id:id,p_cpf:cpf,p_consent:consent,p_hash:createHash("sha256").update(token).digest("hex")});
- if (error || !data?.id || !uuid(data.id)) redirect(`/rua/oportunidades/${id}/ficha?erro=${data?.error === "already_sent" ? "enviada" : "salvar"}`);
- (await cookies()).set(fieldReceiptCookie(user.id, data.id, token));
- revalidatePath("/rua");revalidatePath("/rua/oportunidades");
- redirect(`/rua/nova?referencia=${data.id}`);
+export async function submitOpportunityForm(_previous: FieldFormState, form: FormData): Promise<FieldFormState> {
+  const { client, user } = await requireRole(["field_agent"]);
+  const id = text(form, "id");
+  if (!uuid(id)) redirect("/rua/oportunidades?erro=dados");
+  const buyerFields = buyerCompanyFieldsFromForm(form);
+  const values = {
+    cpf: text(form, "cpf").slice(0, 14), consent: text(form, "consent").slice(0, 3),
+    buyer_type: buyerFields.buyer_type.slice(0, 16), buyer_cnpj: buyerFields.buyer_cnpj.slice(0, 18),
+    buyer_legal_name: buyerFields.buyer_legal_name.slice(0, 180), buyer_address: buyerFields.buyer_address.slice(0, 300),
+  };
+  const cpf = text(form, "cpf").replace(/\D/g, "");
+  if (!/^\d{11}$/.test(cpf) || values.consent !== "yes") return { message: "Confira o CPF e confirme a autorização para enviar.", values };
+  const company = parseBuyerCompany(buyerFields);
+  if (!company.ok) return { message: company.message, values };
+  const token = randomBytes(32).toString("base64url");
+  const unavailable = "Não foi possível confirmar o envio. Confira as fichas enviadas antes de tentar novamente.";
+  let reference: string;
+  try {
+    const { data, error } = await client.rpc("field_opportunity_submit", {
+      p_id: id, p_cpf: cpf, p_consent: true, p_hash: createHash("sha256").update(token).digest("hex"),
+      ...(company.value ? { p_buyer_company: company.value } : {}),
+    });
+    if (data?.error === "already_sent") return { message: "A ficha já foi enviada. Consulte as fichas no painel.", values };
+    if (data?.error === "invalid_cpf") return { message: "CPF inválido. Confira os números com o cliente.", values };
+    if (data?.error === "invalid_buyer_company") return { message: "A ficha para empresa está disponível em lojas de pneus. Confira a loja da oportunidade.", values };
+    if (error || !data?.id || !uuid(data.id)) return { message: unavailable, values };
+    reference = data.id;
+  } catch {
+    return { message: unavailable, values };
+  }
+  (await cookies()).set(fieldReceiptCookie(user.id, reference, token));
+  revalidatePath("/rua");
+  revalidatePath("/rua/oportunidades");
+  redirect(`/rua/nova?referencia=${reference}`);
 }

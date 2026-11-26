@@ -16,7 +16,6 @@ import { todayInBrazil } from "@/lib/ui/labels";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { queueReturnHref } from "@/app/operador/queue-context";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
-import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { validCpf } from "@/lib/validation/cpf";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 
@@ -486,75 +485,31 @@ export async function registerInstallmentBoleto(formData: FormData) {
   redirect(back("boleto=1").href);
 }
 
-export type StoreProfileState = { message?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> };
+export type StoreContactState = { message?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> };
 
 const PROFILE_FIELD_MESSAGES: Record<string, string> = {
-  legal_name: "Até 180 caracteres.",
-  cnpj: "Informe um CNPJ válido com 14 dígitos.",
   phone: "Até 30 caracteres.",
   email: "Informe um e-mail válido.",
-  postal_code: "Até 12 caracteres.",
-  address_line: "Até 180 caracteres.",
-  address_number: "Até 30 caracteres.",
-  address_complement: "Até 100 caracteres.",
-  neighborhood: "Até 100 caracteres.",
-  city: "Até 100 caracteres.",
-  state: "Use a sigla com 2 letras (ex.: SP).",
 };
 
-/** Store admin saves the data printed on the carnet. Errors keep what was typed and point to the field. */
-export async function saveStoreBillingProfile(_previous: StoreProfileState, formData: FormData): Promise<StoreProfileState> {
+export async function saveStoreContacts(_previous: StoreContactState, formData: FormData): Promise<StoreContactState> {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "store_admin" || !context.membership.store_id) redirect("/acesso-negado");
-  const values = Object.fromEntries(Object.keys(PROFILE_FIELD_MESSAGES).map((key) => [key, value(formData, key)]));
-
-  const storeId = context.membership.store_id;
-  const cnpj = normalizeCnpj(value(formData, "cnpj"));
-  const email = value(formData, "email").trim().toLowerCase();
-  const state = value(formData, "state").trim().toUpperCase();
-  const profile = z.object({
-    legal_name: z.string().trim().max(180),
-    cnpj: z.string().refine((input) => input === "" || isValidCnpj(input)),
+  const values = { phone: value(formData, "phone"), email: value(formData, "email").trim().toLowerCase() };
+  const contact = z.object({
     phone: z.string().trim().max(30),
-    email: z.union([z.email(), z.literal("")]),
-    postal_code: z.string().trim().max(12),
-    address_line: z.string().trim().max(180),
-    address_number: z.string().trim().max(30),
-    address_complement: z.string().trim().max(100),
-    neighborhood: z.string().trim().max(100),
-    city: z.string().trim().max(100),
-    state: z.string().refine((input) => input === "" || /^[A-Z]{2}$/.test(input)),
-  }).safeParse({
-    legal_name: value(formData, "legal_name"), cnpj, phone: value(formData, "phone"), email,
-    postal_code: value(formData, "postal_code"), address_line: value(formData, "address_line"),
-    address_number: value(formData, "address_number"), address_complement: value(formData, "address_complement"),
-    neighborhood: value(formData, "neighborhood"), city: value(formData, "city"), state,
-  });
-  if (!profile.success) {
-    const fieldErrors = Object.fromEntries(profile.error.issues.map((issue) => [String(issue.path[0]), PROFILE_FIELD_MESSAGES[String(issue.path[0])] ?? "Confira este campo."]));
+    email: z.union([z.email().max(254), z.literal("")]),
+  }).safeParse(values);
+  if (!contact.success) {
+    const fieldErrors = Object.fromEntries(contact.error.issues.map((issue) => [String(issue.path[0]), PROFILE_FIELD_MESSAGES[String(issue.path[0])] ?? "Confira este campo."]));
     return { message: "Confira os campos destacados.", fieldErrors, values };
   }
 
-  const { data: currentStore, error: currentError } = await context.client.from("stores")
-    .select("logo_path").eq("id", storeId).maybeSingle();
-  if (currentError || !currentStore) return { message: "Não foi possível salvar os dados da loja. Tente novamente.", values };
-
-  // The carnet is CredMaisPay's document: the store no longer sends a logo; the stored path is kept as is.
-  const { error } = await context.client.rpc("update_store_billing_profile", {
-    p_legal_name: profile.data.legal_name,
-    p_cnpj: profile.data.cnpj,
-    p_phone: profile.data.phone,
-    p_email: profile.data.email,
-    p_postal_code: profile.data.postal_code,
-    p_address_line: profile.data.address_line,
-    p_address_number: profile.data.address_number,
-    p_address_complement: profile.data.address_complement,
-    p_neighborhood: profile.data.neighborhood,
-    p_city: profile.data.city,
-    p_state: profile.data.state,
-    p_logo_path: currentStore.logo_path,
+  const { error } = await context.client.rpc("update_store_contacts", {
+    p_phone: contact.data.phone,
+    p_email: contact.data.email,
   });
-  if (error) return { message: "Não foi possível salvar os dados da loja. Tente novamente.", values };
+  if (error) return { message: "Não foi possível salvar os contatos. Tente novamente.", values };
 
   revalidatePath("/loja/perfil");
   revalidatePath("/crediario/carnes/[saleId]", "page");

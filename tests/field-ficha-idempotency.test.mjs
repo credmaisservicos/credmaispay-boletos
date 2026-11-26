@@ -32,6 +32,9 @@ test("street ficha retries reuse the same upload token and recover the committed
       return { data: { id: "123e4567-e89b-12d3-a456-426614174000", store_name: "Ótica QA" }, error: null };
     } } }) },
     "@/lib/auth/invite": {},
+    "@/lib/billing/buyer-company": {
+      buyerCompanyFieldsFromForm: () => ({}), parseBuyerCompany: () => ({ ok: true, value: null }),
+    },
     "@/lib/messages/welcome": { sendCustomerMessage: async () => ({}) },
     "@/lib/operator/permissions": {},
     "@/lib/supabase/admin": {},

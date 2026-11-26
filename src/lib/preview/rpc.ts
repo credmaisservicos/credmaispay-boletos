@@ -930,7 +930,7 @@ function fieldData(name: string, args: Record<string, unknown>): unknown {
   const factor = month === day.slice(0, 7) ? 1 : 0.8;
 
   switch (name) {
-    case "field_store_list": return stores.map((row) => ({ slug: row.slug, name: row.name, city: row.city, state: row.state }));
+    case "field_store_list": return stores.map((row) => ({ slug: row.slug, name: row.name, city: row.city, state: row.state, segment: row.segment }));
     case "field_commercial_page": {
       const query = lower(args.p_query), stage = String(args.p_stage ?? ""), owner = String(args.p_owner ?? ""), notice = String(args.p_notice ?? ""), until = args.p_until ? String(args.p_until) : "";
       const rows = all.filter((item) => (!args.p_agenda || (open(item) && item.return_on)) && (!query || lower(item.full_name).includes(query) || lower(item.interest).includes(query)) && (!stage || item.stage === stage) && (!owner || item.owner_id === owner)

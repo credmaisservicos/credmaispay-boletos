@@ -27,6 +27,7 @@ function harness({ denied = false, rpcError = null, rpcThrows = false } = {}) {
     'next/navigation': { redirect: path => { throw new Error(`REDIRECT ${path}`); } },
     '@/lib/auth/access': { requireRole: async allowed => { roles.push([...allowed]); if (denied) throw new Error('access denied'); return { user: { id: ID }, client: { rpc: async (name, args) => { calls.push({ name, args }); if (rpcThrows) throw new Error('network unavailable'); return { error: rpcError }; } } }; } },
     '@/lib/customer/session': {}, '@/lib/ui/money': {},
+    '@/lib/billing/buyer-company': {},
     '@/lib/customer-field-modules.mjs': fieldRules,
     '@/lib/commercial-alerts.mjs': filters,
   };

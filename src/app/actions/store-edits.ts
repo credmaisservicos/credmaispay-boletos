@@ -171,22 +171,23 @@ export async function saveStoreLogo(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "store_admin" || !context.membership.store_id) redirect("/acesso-negado");
   const file = formData.get("logo");
-  if (!(file instanceof File) || file.size < 1) redirect("/loja/perfil?erro=logo#logo");
-  if (file.size > MAX_STORE_LOGO_BYTES) redirect("/loja/perfil?erro=logo-tamanho#logo");
+  if (!(file instanceof File) || file.size < 1) redirect("/loja/divulgacao?erro=logo#logo");
+  if (file.size > MAX_STORE_LOGO_BYTES) redirect("/loja/divulgacao?erro=logo-tamanho#logo");
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = sniffStoreLogo(bytes);
-  if (!kind) redirect("/loja/perfil?erro=logo-tipo#logo");
+  if (!kind) redirect("/loja/divulgacao?erro=logo-tipo#logo");
 
   const path = `${context.membership.store_id}/logo-${Date.now()}.${kind.ext}`;
   const bucket = context.client.storage.from("store-logos");
   const { error: uploadError } = await bucket.upload(path, bytes, { contentType: kind.mime, upsert: false, cacheControl: "31536000" });
-  if (uploadError) redirect("/loja/perfil?erro=logo#logo");
+  if (uploadError) redirect("/loja/divulgacao?erro=logo#logo");
   const { data: previous, error } = await context.client.rpc("set_store_logo", { p_path: path });
-  if (error) { await bucket.remove([path]); redirect("/loja/perfil?erro=logo#logo"); }
+  if (error) { await bucket.remove([path]); redirect("/loja/divulgacao?erro=logo#logo"); }
   if (previous && previous !== path) await bucket.remove([previous]);
 
   revalidatePath("/loja/perfil");
-  redirect("/loja/perfil?logo=1#logo");
+  revalidatePath("/loja/divulgacao");
+  redirect("/loja/divulgacao?logo=1#logo");
 }
 
 /** Ends every other session of the signed-in store member (other phones and computers); this one stays signed in. */
@@ -200,9 +201,10 @@ export async function removeStoreLogo() {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "store_admin" || !context.membership.store_id) redirect("/acesso-negado");
   const { data: previous, error } = await context.client.rpc("set_store_logo", { p_path: null });
-  if (error) redirect("/loja/perfil?erro=logo#logo");
+  if (error) redirect("/loja/divulgacao?erro=logo#logo");
   if (previous) await context.client.storage.from("store-logos").remove([previous]);
 
   revalidatePath("/loja/perfil");
-  redirect("/loja/perfil?logo=removido#logo");
+  revalidatePath("/loja/divulgacao");
+  redirect("/loja/divulgacao?logo=removido#logo");
 }

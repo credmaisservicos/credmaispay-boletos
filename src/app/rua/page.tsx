@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth/access";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime } from "@/lib/ui/labels";
 
-type Form = { id: string; created_at: string; name: string; store: string; agent: string; amount_cents: number | null; pre_status: string; application_status: string | null; sale_cents: number | null; sale_status: string | null };
+type Form = { id: string; created_at: string; name: string; buyer_name?: string | null; store: string; agent: string; amount_cents: number | null; pre_status: string; application_status: string | null; sale_cents: number | null; sale_status: string | null };
 type Member = { id: string; name: string; phone: string | null; active: boolean; rate_bps: number; forms_month: number; sales_month: number; sales_month_cents: number };
 type Late = { customer: string; phone: string; store: string; agent: string; days: number; count: number; amount_cents: number };
 type Panel = {
@@ -63,7 +63,8 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
         : <div className="rua-list">{forms.map((form) => {
           const current = stage(form);
           return <div key={form.id} className="rua-row" id={`ficha-${form.id}`}>
-            <span className="rua-main"><strong>{form.name}</strong>
+            <span className="rua-main"><strong>{form.buyer_name ?? form.name}</strong>
+              {form.buyer_name && <small>Representante: {form.name}</small>}
               <small>{form.store} · {formatDateTime(form.created_at)}{coordinator ? ` · ${form.agent}` : ""} · Ref. {form.id.slice(0, 8).toUpperCase()}</small></span>
             <span className={`rua-pill ${current.tone}`}>{current.label}</span>
           </div>;

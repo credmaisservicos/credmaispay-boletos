@@ -45,7 +45,9 @@ export async function POST(request: Request) {
   const { data, error } = result;
   if (error) {
     const committed = await reconcile();
-    return committed ? accepted() : NextResponse.json({ result: "unavailable" }, { status: 503 });
+    if (committed) return accepted();
+    if (error.code === "P0I01") return NextResponse.json({ result: "identity_required" }, { status: 409 });
+    return NextResponse.json({ result: "unavailable" }, { status: 503 });
   }
   if (data === "accepted") return accepted();
   if (await reconcile() || data === "already_accepted") return accepted();

@@ -4739,6 +4739,8 @@ export type Database = {
           body_sha256: string
           created_at: string
           id: string
+          identity_required: boolean
+          identity_verification_id: string | null
           sale_id: string
           status: string
           store_id: string
@@ -4757,6 +4759,8 @@ export type Database = {
           body_sha256: string
           created_at?: string
           id?: string
+          identity_required?: boolean
+          identity_verification_id?: string | null
           sale_id: string
           status?: string
           store_id: string
@@ -4775,6 +4779,8 @@ export type Database = {
           body_sha256?: string
           created_at?: string
           id?: string
+          identity_required?: boolean
+          identity_verification_id?: string | null
           sale_id?: string
           status?: string
           store_id?: string
@@ -8332,6 +8338,7 @@ export type Database = {
       field_modules_panel: { Args: { p_month: string }; Returns: Json }
       field_opportunity_submit: {
         Args: {
+          p_buyer_company?: Json
           p_consent: boolean
           p_cpf: string
           p_hash: string
@@ -10289,6 +10296,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_store_contacts: { Args: { p_phone: string; p_email: string }; Returns: undefined }
       update_store_billing_profile: {
         Args: {
           p_address_complement: string

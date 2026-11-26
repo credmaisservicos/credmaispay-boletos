@@ -191,6 +191,7 @@ export async function postApplicationMessage(formData: FormData) {
 // ---- 4. Contract accepted at the counter ------------------------------------------------------
 export type CounterAcceptState = { ok?: boolean; message?: string; entryCharge?: EntryChargeResult };
 const COUNTER_ERRORS: Record<string, string> = {
+  identity_required: "O cliente precisa confirmar a identidade antes de assinar o contrato.",
   consent_required: "O cliente precisa marcar que leu e concorda.",
   not_verified: "Confirme o código do cliente (enviado ao celular ou e-mail dele) antes do aceite no balcão.",
   name_mismatch: "O nome digitado não confere com o cadastro. O cliente deve digitar o nome completo.",
@@ -242,6 +243,7 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
   if (error) {
     const committed = await reconcile();
     if (committed) return accepted();
+    if (error.code === "P0I01") return { message: COUNTER_ERRORS.identity_required };
     return { message: "Não foi possível registrar o aceite agora." };
   }
   if (data !== "accepted") {

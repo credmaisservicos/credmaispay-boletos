@@ -2,6 +2,17 @@ import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 
 export type BuyerCompany = { cnpj: string; legal_name: string; address: string };
 
+export function buyerCompanyFieldsFromForm(form: FormData) {
+  const read = (name: string) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  return {
+    buyer_type: read("buyer_type"), buyer_cnpj: read("buyer_cnpj"),
+    buyer_legal_name: read("buyer_legal_name"), buyer_address: read("buyer_address"),
+  };
+}
+
 const normalizedText = (value: string) => value.trim().replace(/\s+/g, " ");
 
 export function parseBuyerCompany(fields: {
