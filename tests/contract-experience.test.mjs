@@ -31,7 +31,7 @@ function nodes(node, predicate) {
 }
 const facts = { saleCents: 1500, entryCents: 500, count: 2, totalInstallmentsCents: 1000, firstDue: "2026-11-15", lastDue: "2026-12-15", frequency: "Mensal" };
 function brief() {
-  return load("../src/app/cliente/(app)/contract-flow.tsx", { "@/components/copy-button": {}, "@/components/billing/pix-qr": {}, "./pix-poll": {}, "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "./format": { money: n => `R$ ${(n / 100).toFixed(2)}`, dayLong: String } });
+  return load("../src/app/cliente/(app)/contract-flow.tsx", { "@/components/copy-button": {}, "@/components/billing/pix-qr": {}, "./pix-poll": {}, "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "@/lib/billing/payment-terms": load("../src/lib/billing/payment-terms.ts"), "./format": { money: n => `R$ ${(n / 100).toFixed(2)}`, dayLong: String } });
 }
 function saleLinksPanel(initialUrl, hasActiveLink, { hasPhone = true, hasEmail = false, phoneHint, emailHint } = {}) {
   return load("../src/components/store/sale-links-panel.tsx", {
@@ -45,6 +45,10 @@ test("contract summary does not prescribe Pix or today for an entry whose method
   const body = text(brief().ContractBrief({ facts }));
   assert.ok(body.includes("R$ 5.00"));
   assert.ok(!/no Pix|hoje/.test(body));
+});
+test("contract summary shows exactly how uneven cents are distributed", () => {
+  const body = text(brief().ContractBrief({ facts: { ...facts, count: 3, totalInstallmentsCents: 1001, installmentCents: 334 } }));
+  assert.match(body, /2 primeiras de R\$ 3\.34 e 1 de R\$ 3\.33/);
 });
 test("sale link panel shows the current QR and requires confirmation before replacing it", () => {
   const current = saleLinksPanel("https://example.test/c/current", true);
@@ -162,9 +166,9 @@ test("QR and channel selection reuse the active token and require confirmation b
   assert.deepEqual(recorded, [["email"]]);
   assert.equal(sent.length, 1);
 });
-test("contract summary warns when installment amounts can vary by rounding", () => {
+test("contract summary shows a single first installment when one cent remains", () => {
   const body = text(brief().ContractBrief({ facts: { ...facts, count: 3, installmentCents: 334, totalInstallmentsCents: 1000 } }));
-  assert.match(body, /até|arredondamento|varia/i);
+  assert.match(body, /1ª de R\$ 3\.34 e 2 de R\$ 3\.33/);
 });
 test("public acceptance reports a network failure rather than claiming success", async () => {
   const states = [];

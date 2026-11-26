@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Check, MessageSquareWarning, X } from "lucide-react";
 import { reviewApplication } from "@/app/actions/applications";
-import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays } from "@/lib/ui/dates";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { COMPANY_DOCUMENT_REQUESTS, COMPANY_REPRESENTATION_LABEL, CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
@@ -92,7 +92,7 @@ export function DecisionForm({ applicationId, company, proposedAmount, proposedE
         <div className="quote-card is-compact" aria-live="polite">
           <small>Condições que a loja vai receber{changed ? " · ajustadas" : ""}</small>
           {quote ? <>
-            <strong>{count} × {brl(quote.installmentCents)}</strong>
+            <strong>{formatInstallmentBreakdown(Number(count), quote.totalCents, brl)}</strong>
             <dl>
               <div><dt>Saldo parcelado</dt><dd>{brl(saleCents - entryCents)}</dd></div>
               <div><dt>Acréscimo por parcela</dt><dd>{brl(quote.surchargePerInstallmentCents)}</dd></div>

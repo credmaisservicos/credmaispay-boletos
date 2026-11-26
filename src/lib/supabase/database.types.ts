@@ -8663,6 +8663,7 @@ export type Database = {
       notify_broken_promises: { Args: never; Returns: number }
       notify_due_tasks: { Args: never; Returns: number }
       notify_expiring_approvals: { Args: never; Returns: number }
+      expire_application_approvals: { Args: { p_limit?: number }; Returns: number }
       notify_expiring_preapprovals: { Args: never; Returns: number }
       notify_lgpd_due: { Args: never; Returns: number }
       notify_scheduled_announcements: { Args: never; Returns: number }

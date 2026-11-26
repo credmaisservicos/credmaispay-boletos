@@ -17,6 +17,14 @@ import * as cnpj from "../src/lib/validation/cnpj.ts";
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
 
+test("installment wording matches cent allocation across first and remaining installments", () => {
+  const show = (count, total) => terms.formatInstallmentBreakdown(count, total, String);
+  assert.equal(show(3, 1002), "3x de 334");
+  assert.equal(show(3, 1001), "2 primeiras de 334 e 1 de 333");
+  assert.equal(show(3, 1000), "1ª de 334 e 2 de 333");
+  assert.equal(show(1, 1000), "1x de 1000");
+});
+
 test("a entrada automática escolhe somente a matriz ativa retornada para a sessão e preserva a escolha da aba", async () => {
   const matrix = "00000000-0000-4000-8000-000000000011";
   const branch = "00000000-0000-4000-8000-000000000012";
@@ -513,10 +521,15 @@ test("switching the loaded application changes form identity and cannot retain t
 
 async function receivedForms(source = "equipe_rua", origin) {
   const sourceFilters = [];
+  const visitDates = [];
   const row = { id: "form-1", status: "new", full_name: "Cliente Teste", cpf: "52998224725", phone: "", product: null, amount_cents: null, created_at: "2026-11-08T12:00:00Z", upload_session_id: null, source, preferred_visit: null };
   const client = { rpc: async () => ({ data: [], error: null }), from(table) {
     const response = { data: table === "pre_applications" ? [row] : [], error: null, count: table === "pre_applications" ? 1 : 0 };
-    const query = new Proxy({}, { get: (_, name) => name === "then" ? (resolve, reject) => Promise.resolve(response).then(resolve, reject) : (...args) => { if (table === "pre_applications" && name === "eq" && args[0] === "source") sourceFilters.push(args[1]); return query; } });
+    const query = new Proxy({}, { get: (_, name) => name === "then" ? (resolve, reject) => Promise.resolve(response).then(resolve, reject) : (...args) => {
+      if (table === "pre_applications" && name === "eq" && args[0] === "source") sourceFilters.push(args[1]);
+      if (table === "store_page_visits" && name === "gte" && args[0] === "day") visitDates.push(args[1]);
+      return query;
+    } });
     return query;
   } };
   const { queryText } = await import("../src/lib/ui/search-params.mjs");
@@ -531,10 +544,15 @@ async function receivedForms(source = "equipe_rua", origin) {
       assert.equal(capability, "propostas_ler");
       return { client, storeId: "store-a", storeName: "Loja QA", membership: { role: "store_admin" } };
     } },
-    "@/lib/ui/labels": { formatCents: String, formatCpf: String, formatDateTime: String },
+    "@/lib/ui/labels": load("../src/lib/ui/labels.ts"),
   }).default;
-  return { tree: await Page({ searchParams: Promise.resolve({ origem: origin }) }), sourceFilters };
+  return { tree: await Page({ searchParams: Promise.resolve({ origem: origin }) }), sourceFilters, visitDates };
 }
+
+test("the store forms visit window uses the Brazilian date after 21:00", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2026-11-26T23:30:00-03:00"));
+  assert.deepEqual((await receivedForms()).visitDates, ["2026-10-27"]);
+});
 
 test("received forms ignore repeated origin filters and retain valid exact sources", async () => {
   for (const origin of [["whatsapp"], ["whatsapp", "instagram"]]) {

@@ -19,13 +19,12 @@ import { StoreToast } from "@/components/store/store-toast";
 import { RankBars } from "@/components/charts";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStoreCan } from "@/lib/store/context";
-import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
+import { formatCents, formatCpf, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
 
 type PreApplication = { id: string; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null; source: string | null; preferred_visit: string | null; assigned_staff_id: string | null };
 
 /** Day N days ago (YYYY-MM-DD). */
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
 /** Where the form came from, in plain words (the link's ?ref= is free text chosen by the store). */
 const SOURCE_LABELS: Record<string, string> = { equipe_rua: "equipe de rua", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", qr: "cartaz (QR code)", cartaz: "cartaz" };
@@ -67,7 +66,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   };
   const waiting = (status: string) => client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", status);
   const [initial, { data: visitRows, error: visitsError }, { count: newCount }, { count: openedCount }] = await Promise.all([
-    buildQuery(page), client.from("store_page_visits").select("source, visits").eq("store_id", storeId).gte("day", daysAgo(30)),
+    buildQuery(page), client.from("store_page_visits").select("source, visits").eq("store_id", storeId).gte("day", todayInBrazil(-30)),
     waiting("new"), waiting("opened"),
   ]);
   let { data, error, count } = initial;

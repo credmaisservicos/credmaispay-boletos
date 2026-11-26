@@ -11,8 +11,8 @@ export type NotificationItem = {
 
 /** Explicit event groups shared by list queries and action return paths. */
 export const NOTIFICATION_TYPES = [
-  { key: "credito", label: "Crédito", events: ["application.submitted", "application.approved", "application.rejected", "application.needs_information", "application.transferred", "pre_application.received", "approval.expiring", "preapproval.expiring", "document.flagged", "upload.received", "contract.accepted"] },
-  { key: "financeiro", label: "Financeiro", events: ["payout.created", "payout.completed", "payout.failed", "payment.review", "fee.created", "fee.block_warning", "agreement.created", "agreement.offer_requested", "agreement.proposal_accepted", "collection.promise_broken", "credit.low_balance"] },
+  { key: "credito", label: "Crédito", events: ["application.submitted", "application.approved", "application.rejected", "application.needs_information", "application.transferred", "pre_application.received", "approval.expiring", "approval.expired", "preapproval.expiring", "document.flagged", "upload.received", "contract.accepted"] },
+  { key: "financeiro", label: "Financeiro", events: ["payout.created", "payout.completed", "payout.failed", "payment.review", "fee.created", "fee.block_warning", "agreement.created", "agreement.offer_requested", "agreement.proposal_accepted", "collection.promise_broken", "credit.low_balance", "entry.pix_expired"] },
   { key: "vendas", label: "Vendas", events: ["sale.completed", "sale.cancelled", "sale.cancellation_requested", "sale.cancellation_decided"] },
   { key: "atendimento", label: "Atendimento", events: ["application.message", "support.message", "customer.request", "customer.rating", "customer.unrecognized"] },
   { key: "gestao", label: "Gestão e avisos", events: ["store.signup_submitted", "store.payout_changed", "sensitive.action", "lgpd.request", "lgpd.due", "task.due", "material.new", "announcement.new"] },
@@ -63,6 +63,8 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "customer.rating": return `Nova avaliação de cliente: ${"★".repeat(Number(details.stars) || 0)}.`;
     case "preapproval.expiring": return "Pré-aprovado de cliente vence em até 7 dias.";
     case "approval.expiring": return `Aprovação${typeof details.protocol === "string" ? ` ${details.protocol}` : ""} vence ${details.valid_until ? `em ${String(details.valid_until).split("-").reverse().join("/")}` : "em breve"}. Conclua a venda antes disso.`;
+    case "approval.expired": return `A aprovação${typeof details.protocol === "string" ? ` ${details.protocol}` : ""} expirou. Abra uma nova solicitação se o cliente quiser continuar.`;
+    case "entry.pix_expired": return `O Pix da entrada${typeof details.protocol === "string" ? ` ${details.protocol}` : ""} venceu. Abra a venda para gerar um novo código.`;
     case "material.new": return `Novo material de divulgação: ${typeof details.title === "string" ? details.title : "banner ou promoção"}. Baixe em Materiais de divulgação.`;
     case "announcement.new": return `Comunicado da CredMaisPay: ${typeof details.title === "string" ? details.title : "novo aviso"}.`;
     case "task.due": return `Lembrete: ${typeof details.title === "string" ? details.title : "você tem uma tarefa agora"}.`;
@@ -103,6 +105,8 @@ export function notificationHref(item: Pick<NotificationItem, "event_type" | "hr
     case "application.transferred": return storedHref ?? applicationHref ?? (operator ? "/operador/fila" : "/loja/solicitacoes");
     case "application.approved":
     case "approval.expiring": return applicationHref && !operator ? `${applicationHref}#concluir` : storedHref ?? applicationHref ?? `${prefix}/solicitacoes`;
+    case "approval.expired": return applicationHref ?? storedHref ?? `${prefix}/solicitacoes`;
+    case "entry.pix_expired": return applicationHref ? `${applicationHref}${operator ? "?aba=venda" : ""}#entrada` : storedHref ?? `${prefix}/solicitacoes`;
     case "application.rejected": return storedHref ?? applicationHref ?? `${prefix}/solicitacoes`;
     case "application.needs_information": return applicationHref ? `${applicationHref}${operator ? "?aba=analise" : ""}#pendencia` : storedHref ?? `${prefix}/solicitacoes`;
     case "application.message": return applicationHref ? `${applicationHref}${operator ? "?aba=conversa" : ""}#conversa` : storedHref ?? `${prefix}/solicitacoes`;

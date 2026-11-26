@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { reviewApplication } from "@/app/actions/applications";
-import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays } from "@/lib/ui/dates";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { DECISION_HOLD_EVENT, REQUEST_DOCUMENT_EVENT } from "@/components/operator/credit-viewer";
@@ -141,7 +141,7 @@ export function CreditDecision({ applicationId, company, customerName, proposedA
         {saleTooHigh && <p className="cd-error" role="alert">O valor aprovado precisa caber no valor solicitado.</p>}
         <div className="cd-sim" aria-live="polite">
           <span>Simulador · a loja propôs {proposedInstallmentCount}× {brl(proposedInstallmentCents)} ({PAYMENT_FREQUENCY_LABELS[paymentFrequency].toLowerCase()})</span>
-          <strong>{quote ? `${count}× ${brl(quote.installmentCents)}` : "Confira os valores"}</strong>
+          <strong>{quote ? formatInstallmentBreakdown(Number(count), quote.totalCents, brl) : "Confira os valores"}</strong>
           {quote && <small>Total parcelado {brl(quote.totalCents)}{commitment !== null ? ` · comprometimento ${commitment}% da renda` : ""}</small>}
           <div className="cd-counts" role="group" aria-label="Simular outra quantidade de parcelas">{[3, 6, 9, 12, 18, 24].filter((value) => value <= maxInstallments).map((value) => <button key={value} type="button" aria-pressed={Number(count) === value} onClick={() => setCount(String(value))}>{value}×</button>)}</div>
         </div>

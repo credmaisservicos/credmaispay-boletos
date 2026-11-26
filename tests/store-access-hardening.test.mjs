@@ -82,7 +82,6 @@ test("every direct store billing check fails closed when its result is unknown",
     "../src/app/loja/caixa/exportar/route.ts",
     "../src/app/loja/recebiveis/exportar/route.ts",
     "../src/app/loja/repasses/exportar/route.ts",
-    "../src/app/actions/cancellations.ts",
     "../src/app/actions/payments.ts",
     "../src/app/actions/ux-wave.ts",
   ];

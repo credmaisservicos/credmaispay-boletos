@@ -38,7 +38,7 @@ import { flagDocument } from "@/app/actions/improvements";
 import { selectByIds } from "@/lib/queries/batch";
 import { CollectionContactForm, CollectionHistory, type CollectionContact } from "@/components/billing/collection-contact";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
-import { frequencyLabel, storeMaxInstallments } from "@/lib/billing/payment-terms";
+import { formatInstallmentBreakdown, frequencyLabel, storeMaxInstallments } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { contactLinks } from "@/lib/operator/service-rules.mjs";
 import { CountUp } from "@/components/operator/count-up";
@@ -236,7 +236,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role ?? "admin", "admin"));
   const requestDocuments = canDecide && query.pedir === "documentos";
   const hasAny = (...keys: (keyof typeof query)[]) => keys.some((key) => Boolean(query[key]));
-  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "acordo-cobranca", "baixa", "boleto", "cancelamento", "cobranca", "nao-cancelavel"].includes(erro ?? "");
+  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || erro?.startsWith("entrada-") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "acordo-cobranca", "baixa", "boleto", "cancelamento", "cobranca", "nao-cancelavel"].includes(erro ?? "");
   const billingResult = hasAny("contato", "cobranca", "proposta", "promessa") || ["contato", "proposta", "promessa", "retirar"].includes(erro ?? "");
   const tabs: [string, string][] = [["analise", "Análise"], ...(sale ? [["venda", "Venda e parcelas"], ["cobranca", "Cobrança"]] as [string, string][] : []), ["conversa", "Conversa"], ["historico", "Linha do tempo"]];
   const wanted = query.aba ?? (query.mensagem || query.anexo || erro === "mensagem" ? "conversa" : saleResult ? "venda" : billingResult ? "cobranca" : "analise");
@@ -445,7 +445,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <Data label="Entrada aprovada" value={Number(decision.approved_entry_cents) > 0 ? formatCents(decision.approved_entry_cents) : "Sem entrada"} />
             <Data label="Frequência" value={frequencyLabel(decision.approved_payment_frequency ?? application.proposed_payment_frequency)} />
             <Data label="Acréscimo por parcela" value={`${(decision.approved_addon_rate_bps / 100).toFixed(2).replace(".", ",")}%`} />
-            <Data label="Parcelamento" value={`${decision.approved_installment_count} × até ${formatCents(decision.approved_installment_cents)}`} />
+            <Data label="Parcelamento" value={formatInstallmentBreakdown(decision.approved_installment_count, decision.approved_total_installments_cents, formatCents)} />
             <Data label="Total das parcelas" value={formatCents(decision.approved_total_installments_cents)} />
             <Data label="Validade" value={formatDay(decision.valid_until)} />
           </div>}
@@ -512,7 +512,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             {advance?.provider_transfer_id && <Link className="button-secondary" href={`/operador/conciliacao?${new URLSearchParams({ historico: "1", tipo: "payout_event", ref: advance.provider_transfer_id })}`}>Buscar conferências da transferência</Link>}
           </div>
         </section>}
-        {sale && <EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today, canReverse: canFinance && sale.status !== "cancelled" }} automatic={automatic} />}
+        {sale && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today, canReverse: canFinance && sale.status !== "cancelled" }} automatic={automatic} /></div>}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />}
         {sale && <SignatureCard client={client} saleId={sale.id} storeId={application.store_id} customerName={customer.full_name} canSign={false} />}

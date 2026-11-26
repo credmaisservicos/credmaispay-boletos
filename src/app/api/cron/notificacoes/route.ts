@@ -222,6 +222,10 @@ export async function POST(request: Request) {
   const customerQueueFailures = duePush.failed + duePush.unknown + customerNotices.failed + customerNotices.unknown;
   const { error: approvalError } = await admin.rpc("notify_expiring_approvals");
   routine("expiring_approvals", approvalError); if (approvalError) logger.warn({ code: approvalError.code }, "Failed to notify expiring approvals");
+  const { error: approvalExpiryError } = await admin.rpc("expire_application_approvals");
+  routine("expired_approvals", approvalExpiryError); if (approvalExpiryError) logger.warn({ code: approvalExpiryError.code }, "Failed to expire approvals");
+  const { error: entryExpiryError } = await admin.rpc("notify_expired_entry_pix");
+  routine("expired_entry_pix", entryExpiryError); if (entryExpiryError) logger.warn({ code: entryExpiryError.code }, "Failed to notify expired entry Pix");
   const { error: taskError } = await admin.rpc("notify_due_tasks");
   routine("due_tasks", taskError); if (taskError) logger.warn({ code: taskError.code }, "Failed to notify due tasks");
   const { error: restrictionError } = await admin.rpc("expire_cpf_restrictions");

@@ -16,7 +16,7 @@ import { SaleNextAction } from "@/components/store/next-step-card";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ErrorNote } from "@/components/ui";
-import { frequencyLabel } from "@/lib/billing/payment-terms";
+import { formatInstallmentBreakdown, frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { applicationListHref, applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
@@ -146,7 +146,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       <dl className="lv-facts">
         <div><dt>Valor aprovado</dt><dd>{formatCents(decision.approved_sale_amount_cents)}</dd></div>
         <div><dt>Entrada</dt><dd>{decision.approved_entry_cents > 0 ? formatCents(decision.approved_entry_cents) : "Sem entrada"}</dd></div>
-        <div><dt>Parcelamento</dt><dd>{decision.approved_installment_count} × até {formatCents(decision.approved_installment_cents)} · {frequencyLabel(decision.approved_payment_frequency ?? "monthly")}</dd></div>
+        <div><dt>Parcelamento</dt><dd>{formatInstallmentBreakdown(decision.approved_installment_count, decision.approved_total_installments_cents, formatCents)} · {frequencyLabel(decision.approved_payment_frequency ?? "monthly")}</dd></div>
         <div><dt>Total parcelado</dt><dd>{formatCents(decision.approved_total_installments_cents)}</dd></div>
         {reuseDue && <div><dt>Primeiro vencimento</dt><dd>{formatDay(proposedDue)}</dd></div>}
       </dl>

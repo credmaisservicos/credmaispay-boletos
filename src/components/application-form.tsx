@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, ArrowRight, Camera, CheckCircle2, Clock3, FileText, LoaderCircle, ReceiptText, ShieldCheck, UploadCloud } from "lucide-react";
 import { createDraftApplication, submitDraftApplication } from "@/app/actions/applications";
-import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays, monthBefore } from "@/lib/ui/dates";
 import { formatBytes, maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { validCpf } from "@/lib/validation/cpf";
@@ -70,6 +70,7 @@ const maxFileSize = 20 * 1024 * 1024;
 const maxIdentityFileSize = 15 * 1024 * 1024;
 const bucket = "application-documents";
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const formatQuoteMoney = (cents: number) => currency.format(cents / 100);
 const FILE_LABELS: Record<string, string> = {
   identity: "RG ou CNH",
   address: "comprovante de endereço",
@@ -723,7 +724,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
           <aside className="quote-card" aria-live="polite">
             <small>Estimativa da proposta</small>
             {quote ? <>
-              <strong>{count} × {currency.format(quote.installmentCents / 100)}</strong>
+              <strong>{formatInstallmentBreakdown(count, quote.totalCents, formatQuoteMoney)}</strong>
               {commissionRateBps > 0 && <dl>
                 <div><dt>Loja recebe (venda − comissão de {(commissionRateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format((saleAmountCents - Math.round(saleAmountCents * commissionRateBps / 10000)) / 100)}</dd></div>
               </dl>}
@@ -733,7 +734,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
                 <div><dt>Total parcelado</dt><dd>{currency.format(quote.totalCents / 100)}</dd></div>
               </dl></details>
               <div className="quote-compare" aria-label="Comparar parcelamentos">{[...new Set([Math.max(1, count - 3), count, Math.min(maxInstallments, count + 3)])].map((option) => {
-                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} aria-pressed={option === count} onClick={() => { setInstallmentCount(String(option)); markChanged(); }}><strong>{option}x</strong> {currency.format(alt.installmentCents / 100)}</button>; } catch { return null; }
+                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} aria-pressed={option === count} onClick={() => { setInstallmentCount(String(option)); markChanged(); }}>{formatInstallmentBreakdown(option, alt.totalCents, formatQuoteMoney)}</button>; } catch { return null; }
               })}</div>
               {entryForIncome !== null && <p>{entryForIncome <= entryAmountCents
                 ? "A parcela cabe em até 30% da renda informada."
@@ -799,8 +800,8 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
           {company && <dl><div><dt>Empresa e CNPJ</dt><dd>{formValues.buyer_legal_name} · {formValues.buyer_cnpj}</dd></div><div><dt>Endereço da empresa</dt><dd>{formValues.buyer_address}</dd></div></dl>}
           <dl><div><dt>{company ? "Nome e CPF do representante" : "Nome e CPF"}</dt><dd>{formValues.full_name} · {formValues.cpf}</dd></div><div><dt>Nascimento</dt><dd>{formValues.birth_date ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.birth_date}T12:00:00Z`)) : "—"}</dd></div><div><dt>Contato</dt><dd>{formValues.phone} · {formValues.email}</dd></div><div><dt>Endereço</dt><dd>{[formValues.address_line, formValues.address_number, formValues.address_complement, formValues.neighborhood, formValues.city, formValues.state, formValues.postal_code].filter(Boolean).join(", ")}</dd></div>{!company && <div><dt>Profissão / renda mensal</dt><dd>{formValues.occupation || "Não informada"} · {formValues.monthly_income ? currency.format(parseMoneyCents(formValues.monthly_income) / 100) : "Renda não informada"}</dd></div>}</dl>
           <div className="application-review-heading"><h3>Proposta</h3><button type="button" className="button-secondary" onClick={() => openStep(1)}>Editar proposta</button></div>
-          <dl><div><dt>Produto</dt><dd>{formValues.sale_description || "Não informado"}</dd></div><div><dt>Venda / entrada</dt><dd>{currency.format(saleAmountCents / 100)} / {entryAmountCents > 0 ? currency.format(entryAmountCents / 100) : "sem entrada"}</dd></div><div><dt>Parcelamento estimado</dt><dd>{count} × {quote ? currency.format(quote.installmentCents / 100) : "—"} · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</dd></div><div><dt>Primeiro vencimento</dt><dd>{formValues.proposed_first_due_on ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.proposed_first_due_on}T12:00:00Z`)) : "—"}</dd></div><div><dt>Total das parcelas</dt><dd>{quote ? currency.format(quote.totalCents / 100) : "—"}</dd></div></dl>
-          <p className="lv-receipt-total"><span>Parcela estimada</span><strong>{quote ? `${count} × ${currency.format(quote.installmentCents / 100)}` : "—"}</strong></p>
+          <dl><div><dt>Produto</dt><dd>{formValues.sale_description || "Não informado"}</dd></div><div><dt>Venda / entrada</dt><dd>{currency.format(saleAmountCents / 100)} / {entryAmountCents > 0 ? currency.format(entryAmountCents / 100) : "sem entrada"}</dd></div><div><dt>Parcelamento estimado</dt><dd>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatQuoteMoney) : "—"} · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</dd></div><div><dt>Primeiro vencimento</dt><dd>{formValues.proposed_first_due_on ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.proposed_first_due_on}T12:00:00Z`)) : "—"}</dd></div><div><dt>Total das parcelas</dt><dd>{quote ? currency.format(quote.totalCents / 100) : "—"}</dd></div></dl>
+          <p className="lv-receipt-total"><span>Parcela estimada</span><strong>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatQuoteMoney) : "—"}</strong></p>
           <div className="application-review-heading"><h3>Documentos</h3><button type="button" className="button-secondary" onClick={() => openStep(2)}>Conferir documentos</button></div>
           <DocumentChecklist items={documentItems} />
           <label className="consent-check"><input name="consent" type="checkbox" value="yes" required={reviewReady} /><span>O cliente apresentou documento original com foto e autorizou o envio dos dados e documentos à CredMaisPay para análise, contrato e cobrança desta compra, e o contato por WhatsApp, SMS, e-mail e telefone (<a href="/privacidade" target="_blank" rel="noreferrer" className="underline">Política de privacidade</a>).</span></label>
@@ -827,7 +828,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
         <dl className="lv-wizard-sum">
           <div><dt>Cliente</dt><dd>{formValues.full_name || "A preencher"}{formValues.cpf ? <small>{formValues.cpf}</small> : null}</dd></div>
           <div><dt>Venda</dt><dd>{saleAmountCents > 0 ? currency.format(saleAmountCents / 100) : "—"}<small>{entryAmountCents > 0 ? `Entrada de ${currency.format(entryAmountCents / 100)}` : "Sem entrada"}</small></dd></div>
-          <div><dt>Parcelas estimadas</dt><dd>{quote ? `${count} × ${currency.format(quote.installmentCents / 100)}` : "—"}<small>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</small></dd></div>
+          <div><dt>Parcelas estimadas</dt><dd>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatQuoteMoney) : "—"}<small>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</small></dd></div>
           <div><dt>Documentos</dt><dd>{documentItems.filter((item) => item.done).length} de {documentItems.length} grupos<small>{documentsComplete ? "Prontos para revisar" : "Anexe aqui ou pelo celular"}</small></dd></div>
         </dl>
       </section>

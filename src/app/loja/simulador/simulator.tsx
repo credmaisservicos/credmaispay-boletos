@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, MessageCircle } from "lucide-react";
-import { calculateInstallmentTerms, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { StoreSaleComparison } from "./store-sale-comparison";
 
@@ -57,23 +57,24 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
 
   const shown = table.find((row) => row.count === pick) ?? table[Math.min(table.length - 1, 2)];
   // WhatsApp summary of the option on screen (wa.me without a number lets the store pick the contact).
+  const describe = (option: { count: number; totalCents: number }) => formatInstallmentBreakdown(option.count, option.totalCents, cents => money.format(cents / 100));
   const whatsapp = valid && shown ? `Olá! Simulação do crediário na ${storeName}${product ? ` para ${products.find((item) => item.id === product)?.name}` : ""}:
 Valor: ${money.format(saleCents / 100)}${entryCents ? ` (entrada de ${money.format(entryCents / 100)})` : ""}
-Opção escolhida: ${shown.count}x de ${money.format(shown.installmentCents / 100)} ${unit}, total a prazo ${money.format((shown.totalCents + entryCents) / 100)}.
+Opção escolhida: ${describe(shown)} ${unit}, total a prazo ${money.format((shown.totalCents + entryCents) / 100)}.
 É só uma simulação: as condições finais saem depois da análise de crédito.` : "";
   // Same count with the other entry choice: no entry when the customer gives one, otherwise a 20% entry as reference.
   const altEntryCents = entryCents > 0 ? 0 : Math.round(saleCents * 0.2);
   const alt = valid && shown && altEntryCents < saleCents ? calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents: altEntryCents, count: shown.count, rateBps: rates[frequency] }) : null;
   const compare = shown && alt ? [
-    { label: entryCents > 0 ? `Entrada de ${money.format(entryCents / 100)}` : "Sem entrada", installment: shown.installmentCents, total: shown.totalCents + entryCents, current: true },
-    { label: altEntryCents > 0 ? `Entrada de ${money.format(altEntryCents / 100)} (20%)` : "Sem entrada", installment: alt.installmentCents, total: alt.totalCents + altEntryCents, current: false },
+    { label: entryCents > 0 ? `Entrada de ${money.format(entryCents / 100)}` : "Sem entrada", installment: shown.installmentCents, breakdown: describe(shown), total: shown.totalCents + entryCents, current: true },
+    { label: altEntryCents > 0 ? `Entrada de ${money.format(altEntryCents / 100)} (20%)` : "Sem entrada", installment: alt.installmentCents, breakdown: describe({ count: shown.count, ...alt }), total: alt.totalCents + altEntryCents, current: false },
   ] : [];
   // Two installment options side by side: the one on screen and the longest one, until the seller picks others.
   const optionA = table.find((row) => row.count === pairA) ?? shown;
   const optionB = table.find((row) => row.count === pairB) ?? table[table.length - 1];
   const pairColumn = (id: string, label: string, row: (typeof table)[number], choose: (count: number) => void) => <div className="lv-pair-col">
-    <div className="form-field !m-0"><label htmlFor={id}>{label}</label><select id={id} value={row.count} onChange={(event) => choose(Number(event.target.value))}>{table.map((item) => <option key={item.count} value={item.count}>{item.count}x de {money.format(item.installmentCents / 100)}</option>)}</select></div>
-    <strong>{money.format(row.installmentCents / 100)}</strong>
+    <div className="form-field !m-0"><label htmlFor={id}>{label}</label><select id={id} value={row.count} onChange={(event) => choose(Number(event.target.value))}>{table.map((item) => <option key={item.count} value={item.count}>{describe(item)}</option>)}</select></div>
+    <strong>{describe(row)}</strong>
     <small>{row.count}x {unit}</small>
     <small>Total a prazo {money.format((row.totalCents + entryCents) / 100)}</small>
   </div>;
@@ -100,7 +101,7 @@ Opção escolhida: ${shown.count}x de ${money.format(shown.installmentCents / 10
     <section className="ob-card ob-dark" aria-labelledby="sim-result-title">
       <div className="ob-head"><div><h2 id="sim-result-title">Parcelas possíveis</h2><p>As condições finais dependem da análise de crédito.</p></div></div>
       <div aria-live="polite">
-        {shown ? <div className="lv-result"><span className="ob-label">{shown.count}x de</span><strong className="lv-big">{money.format(shown.installmentCents / 100)}</strong><small className="ob-quiet">{unit} · total a prazo {money.format((shown.totalCents + entryCents) / 100)}</small><small className="ob-quiet">{entryCents ? `Entrada de ${money.format(entryCents / 100)}` : "Sem entrada"} · primeiro vencimento definido na solicitação.</small></div>
+        {shown ? <div className="lv-result"><span className="ob-label">Parcelamento</span><strong className="lv-big">{describe(shown)}</strong><small className="ob-quiet">{unit} · total a prazo {money.format((shown.totalCents + entryCents) / 100)}</small><small className="ob-quiet">{entryCents ? `Entrada de ${money.format(entryCents / 100)}` : "Sem entrada"} · primeiro vencimento definido na solicitação.</small></div>
           : <p className="ob-quiet">Corrija o <a className="row-subtle-link" href={saleOk ? "#sim-entry" : "#sim-amount"}>{saleOk ? "valor da entrada" : "valor da venda"}</a> para ver as parcelas. Os campos preenchidos ficam nesta tela.</p>}
       </div>
       {shown ? <>
@@ -109,7 +110,7 @@ Opção escolhida: ${shown.count}x de ${money.format(shown.installmentCents / 10
           <div className="grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))]">
             {table.map((row) => <label key={row.count} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] p-2 text-sm has-checked:border-[var(--ink)] has-checked:bg-[var(--surface)]">
               <input type="radio" className="shrink-0 accent-[var(--ink)]" name="sim-count" checked={shown.count === row.count} onChange={() => setPick(row.count)} />
-              <span><strong>{row.count}x</strong> de {money.format(row.installmentCents / 100)}</span>
+              <span>{describe(row)}</span>
             </label>)}
           </div>
         </fieldset>
@@ -126,18 +127,18 @@ Opção escolhida: ${shown.count}x de ${money.format(shown.installmentCents / 10
       <summary className="disclosure-button">Comparar condições</summary>
       <section className="mt-3" aria-live="polite">
       <div className="ob-head"><div><h2>Com entrada ou sem entrada</h2><p>Em {shown!.count}x, {unit}. A entrada baixa a parcela e o total.</p></div></div>
-      <ul className="lv-compare">{compare.map((row) => <li key={row.label} className={row.current ? "is-on" : undefined}><span className="ob-label">{row.label}{row.current ? " · simulado" : ""}</span><strong>{money.format(row.installment / 100)}</strong><small>Total a prazo {money.format(row.total / 100)}</small><i className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${Math.round(row.installment / Math.max(1, compare[0].installment, compare[1].installment) * 100)}%` }} /></i></li>)}</ul>
+      <ul className="lv-compare">{compare.map((row) => <li key={row.label} className={row.current ? "is-on" : undefined}><span className="ob-label">{row.label}{row.current ? " · simulado" : ""}</span><strong>{row.breakdown}</strong><small>Total a prazo {money.format(row.total / 100)}</small><i className="lv-meter" aria-hidden="true"><i className="om-grow" style={{ width: `${Math.round(row.installment / Math.max(1, compare[0].installment, compare[1].installment) * 100)}%` }} /></i></li>)}</ul>
       </section>
       {table.length > 1 && optionA && optionB && <section className="mt-4" aria-labelledby="sim-pair-title">
       <div className="ob-head"><div><h2 id="sim-pair-title">Comparar duas opções</h2><p>Escolha dois parcelamentos e mostre ao cliente lado a lado.</p></div></div>
       <div className="lv-pair">{pairColumn("sim-pair-a", "Opção 1", optionA, setPairA)}{pairColumn("sim-pair-b", "Opção 2", optionB, setPairB)}</div>
-      <p className="ob-quiet" aria-live="polite">{optionA.count === optionB.count ? "Escolha parcelamentos diferentes para comparar." : `A diferença é de ${money.format(Math.abs(optionA.installmentCents - optionB.installmentCents) / 100)} por parcela e de ${money.format(Math.abs(optionA.totalCents - optionB.totalCents) / 100)} no total a prazo.`}</p>
+      <p className="ob-quiet" aria-live="polite">{optionA.count === optionB.count ? "Escolha parcelamentos diferentes para comparar." : `A diferença é de ${money.format(Math.abs(optionA.installmentCents - optionB.installmentCents) / 100)} entre as maiores parcelas e de ${money.format(Math.abs(optionA.totalCents - optionB.totalCents) / 100)} no total a prazo.`}</p>
       </section>}
     </details>}
     <details className="ob-card">
       <summary className="disclosure-button">Como explicar ao cliente</summary>
       <ol className="lv-script">
-        <li>{shown ? `“Fica em ${shown.count}x de ${money.format(shown.installmentCents / 100)} ${unit}, pelo crediário da loja.”` : "“Me diga o valor e eu mostro as parcelas.”"}</li>
+        <li>{shown ? `“Fica em ${describe(shown)} ${unit}, pelo crediário da loja.”` : "“Me diga o valor e eu mostro as parcelas.”"}</li>
         <li>“Os boletos ficam no app do cliente, e dá para pagar adiantado.”</li>
         <li>“É uma simulação: com seus documentos, a análise de crédito confirma as condições finais.”</li>
       </ol>

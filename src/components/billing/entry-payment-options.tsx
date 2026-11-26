@@ -20,6 +20,8 @@ export function EntryPaymentOptions({ sale, applicationId, action, returnQuery, 
   const autoLive = automatic?.status === "created" && Boolean(automatic.copy_paste) && isFutureInstant(automatic.expires_at);
   const method: EntryMethod = autoLive ? "pix_auto" : (sale.entry_charge_method ?? "customer_pix") as EntryMethod;
   const active = autoLive || (Boolean(sale.entry_charge_id && sale.entry_pix_copy_paste) && isFutureInstant(sale.entry_charge_expires_at));
+  const expiredPix = !active && Boolean(sale.entry_charge_id && sale.entry_charge_expires_at)
+    && !isFutureInstant(sale.entry_charge_expires_at) && (method === "customer_pix" || method === "store_pix");
   const code = autoLive ? automatic!.copy_paste! : sale.entry_pix_copy_paste ?? "";
   const expires = autoLive ? automatic!.expires_at! : sale.entry_charge_expires_at;
   const methods = METHODS.filter(({ key }) => key !== "pix_auto" || automaticAvailable);
@@ -46,8 +48,8 @@ export function EntryPaymentOptions({ sale, applicationId, action, returnQuery, 
       </div>
     </div>}
     {!active && <div className="entry-payment-choose">
-      <p className="form-microcopy">Como o cliente vai pagar a entrada?</p>
-      {methods.map(({ key, label }) => form(key, label, key === "customer_pix"))}
+      <p className="form-microcopy">{expiredPix ? "O Pix da entrada venceu. Gere um novo código para receber o pagamento." : "Como o cliente vai pagar a entrada?"}</p>
+      {methods.map(({ key, label }) => form(key, expiredPix && key === method ? "Gerar novo Pix da entrada" : label, key === (expiredPix ? method : "customer_pix")))}
     </div>}
     {active && <div className="entry-payment-switch">
       <span className="form-microcopy">Trocar forma de pagamento:</span>

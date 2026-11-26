@@ -26,6 +26,7 @@ function boardHarness({ denied = false, error = null, network = false, changed =
     "@/lib/customer/session": {}, "@/lib/messages/welcome": {}, "@/lib/operator/permissions": {}, "@/lib/store/permissions": {}, "@/lib/store/performance-filters": {},
     "@/lib/store/form-state": helpers, "@/lib/store/customer-tags": {}, "@/lib/store/store-logo": {}, "@/lib/security/document-ref.mjs": {},
     "@/lib/store/note-undo": { noteUndoRemaining },
+    "@/lib/bank/agreement-boletos": {},
   };
   return { ...load("../src/app/actions/wave2.ts", imports), ...load("../src/app/actions/store-edits.ts", imports), writes, filters, redirects, invalidated };
 }

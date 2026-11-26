@@ -6,6 +6,7 @@ import { PixQr } from "@/components/billing/pix-qr";
 import { PixPoll } from "./pix-poll";
 import { dayLong, money } from "./format";
 import { entryCardLink, entryIssueMessage } from "@/lib/billing/entry-payment";
+import { formatInstallmentBreakdown } from "@/lib/billing/payment-terms";
 
 export type ContractFacts = {
   saleCents: number; entryCents: number; count: number; totalInstallmentsCents: number; installmentCents?: number;
@@ -15,14 +16,12 @@ const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximu
 
 /** Plain-language summary of what the customer is accepting: amount, installments, due dates, late charges. */
 export function ContractBrief({ facts, accepted = false }: { facts: ContractFacts; accepted?: boolean }) {
-  // Same rounding as calculatePaymentTerms when the real installments are not given.
-  const each = facts.installmentCents || Math.ceil(facts.totalInstallmentsCents / Math.max(1, facts.count));
-  const varies = each * facts.count !== facts.totalInstallmentsCents;
+  const standardSchedule = !facts.installmentCents || facts.installmentCents === Math.ceil(facts.totalInstallmentsCents / facts.count);
   const extra = Math.max(0, facts.totalInstallmentsCents - (facts.saleCents - facts.entryCents));
   return <section className="acc-brief" aria-labelledby="acc-brief-title">
     <h3 id="acc-brief-title">{accepted ? "Resumo do contrato" : "O que você está aceitando"}</h3>
     <p className="acc-headline">
-      <strong className="sensitive-value">{facts.count}x de {varies ? "até " : ""}{money(each)}</strong>
+      <strong className="sensitive-value">{standardSchedule ? formatInstallmentBreakdown(facts.count, facts.totalInstallmentsCents, money) : `${facts.count} parcelas`}</strong>
       <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span>.</> : "Sem entrada."}</span>
     </p>
     <dl className="acc-facts">
@@ -35,7 +34,7 @@ export function ContractBrief({ facts, accepted = false }: { facts: ContractFact
       {extra > 0 && <div><dt>Acréscimo do parcelamento</dt><dd className="sensitive-value">{money(extra)}</dd></div>}
       {facts.feeBps !== undefined && <div><dt>Se atrasar</dt><dd>multa de {percent(facts.feeBps)} + juros de {percent(facts.interestBps ?? 0)} ao mês</dd></div>}
     </dl>
-    {varies && <p className="acc-note">O arredondamento pode alterar o valor da última parcela. Confira os valores e as datas no termo completo.</p>}
+    {!standardSchedule && <p className="acc-note">Confira o valor e a data de cada parcela no termo completo.</p>}
     <p className="acc-note">Confira no termo as taxas, o custo do parcelamento e as condições de pagamento antecipado.</p>
   </section>;
 }

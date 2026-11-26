@@ -40,7 +40,7 @@ import { IdentityLinkForm } from "@/components/identity-link-form";
 import type { SaleCancellationPreview } from "@/components/cancel-form";
 import { storeCan } from "@/lib/store/permissions";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
-import { frequencyLabel } from "@/lib/billing/payment-terms";
+import { formatInstallmentBreakdown, frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
@@ -171,7 +171,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const chatHref = chatReturn ? `${detailPath}?${chatReturn}` : detailPath;
   const saleHref = contextualQuery ? `${detailPath}/venda?${contextualQuery}` : `${detailPath}/venda`;
   const summaryHref = contextualQuery ? `${detailPath}/resumo?${contextualQuery}` : `${detailPath}/resumo`;
-  const canRedo = canCreate && !application.discarded_at && (["rejected", "cancelled"].includes(application.status) || (application.status === "approved" && approvalExpired));
+  const expiredApproval = application.status === "expired" || (application.status === "approved" && approvalExpired);
+  const canRedo = canCreate && !application.discarded_at && (["rejected", "cancelled"].includes(application.status) || expiredApproval);
   const newForCustomer = `/loja/solicitacoes/nova?cliente=${application.customer_id}`;
   const resumeHref = canCreate && !application.discarded_at && (application.status === "draft" || canSell && application.status === "needs_information")
     ? `/loja/solicitacoes/nova?retomar=${application.id}${chatReturn ? `&${chatReturn}` : ""}` : undefined;
@@ -218,7 +219,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
   // Vertical timeline (sent, review, decision, sale): same progress rule as the status steps, times from the records.
   const eventAt = (type: string) => (events ?? []).find((event) => event.event_type === type)?.created_at ?? null;
-  const closed = application.status === "rejected" || application.status === "cancelled";
+  const closed = application.status === "rejected" || application.status === "cancelled" || expiredApproval;
   const reached = application.status === "sale_completed" ? 4 : application.status === "approved" ? 3 : closed ? 2
     : ["submitted", "in_review", "needs_information"].includes(application.status) ? 1 : 0;
   const finalDecision = (decisions ?? []).find((item) => item.action === "approved" || item.action === "rejected");
@@ -226,7 +227,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const timeline = [
     { label: "Enviada para análise", at: application.submitted_at ?? eventAt("application.submitted"), wait: "Ainda não enviada" },
     { label: application.status === "needs_information" ? "Falta informação: sua vez" : "Em análise", at: askedAt ?? eventAt("application.review_started"), wait: "Na fila da análise" },
-    { label: application.status === "rejected" ? "Recusada" : application.status === "cancelled" ? "Cancelada" : application.status === "approved" && approvalExpired ? "Aprovação expirada" : finalDecision?.action === "approved" ? "Aprovada" : "Decisão", at: application.status === "cancelled" ? null : finalDecision?.created_at ?? null, wait: "Aguardando a decisão" },
+    { label: application.status === "rejected" ? "Recusada" : application.status === "cancelled" ? "Cancelada" : expiredApproval ? "Aprovação expirada" : finalDecision?.action === "approved" ? "Aprovada" : "Decisão", at: expiredApproval ? eventAt("application.expired") : application.status === "cancelled" ? null : finalDecision?.created_at ?? null, wait: "Aguardando a decisão" },
     { label: application.status === "approved" && approvalValid ? "Concluir venda: sua vez" : "Venda concluída", at: eventAt("sale.completed"), wait: application.status === "approved" && approvalValid ? `Aprovação vale até ${formatDay(decision!.valid_until)}` : "Depois da aprovação" },
   ].map((step, index) => ({ ...step, state: closed && index === 2 ? "failed" : index < reached ? "done" : index === reached && !closed ? (application.status === "needs_information" && index === 1 ? "turn" : "current") : "todo" }));
   const documentState = (id: string) => flagByDocument.has(id) ? <StoreStatusPill tone="bad" icon={RotateCcw}>Reenviar</StoreStatusPill>
@@ -266,7 +267,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       <div>
         {!justSent && <p className="flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyProtocol value={application.protocol} className="ob-chip no-print" /></p>}
         <h1 className="break-words">{customer.full_name}</h1>
-        <p className="flex flex-wrap items-center gap-2"><StoreApplicationStatus status={application.status === "approved" && approvalExpired ? "expired" : application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
+        <p className="flex flex-wrap items-center gap-2"><StoreApplicationStatus status={expiredApproval ? "expired" : application.status} /><span>Criada em {formatDateTime(application.created_at)}</span>{application.customer_waiting && ["submitted", "in_review"].includes(application.status) && <WaitTimer since={application.submitted_at ?? application.created_at} />}</p>
       </div>
       <div className="inline-actions ob-acts no-print">
         {canReadAdvance && !delivery?.delivered_on && <a className="button-secondary" href="#antecipacao">Ver antecipação</a>}
@@ -349,11 +350,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
               <Data label="Entrada aprovada" value={formatCents(decision.approved_entry_cents)} />
               <Data label="Frequência aprovada" value={frequencyLabel(decision.approved_payment_frequency ?? application.proposed_payment_frequency)} />
               <Data label="Acréscimo por parcela" value={`${(decision.approved_addon_rate_bps / 100).toFixed(2).replace(".", ",")}%`} />
-              <Data label="Parcelamento" value={`${decision.approved_installment_count} × até ${formatCents(decision.approved_installment_cents)}`} />
+              <Data label="Parcelamento" value={formatInstallmentBreakdown(decision.approved_installment_count, decision.approved_total_installments_cents, formatCents)} />
               <Data label="Total das parcelas" value={formatCents(decision.approved_total_installments_cents)} />
             </div>}
             {decision.reason && <p className="decision-reason mt-3">{decision.reason}</p>}
-            {approvalExpired && application.status === "approved" && <p className="decision-reason mt-3">A validade da aprovação terminou. Envie uma nova solicitação para este cliente se ele quiser continuar com a compra.</p>}
+            {expiredApproval && <p className="decision-reason mt-3">A validade da aprovação terminou. Envie uma nova solicitação para este cliente se ele quiser continuar com a compra.</p>}
           </div>}
         </section>
 

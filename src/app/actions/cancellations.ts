@@ -30,11 +30,6 @@ export async function cancelApplication(formData: FormData) {
   const back = role === "operator" ? `/operador/solicitacoes/${id.data}` : `/loja/solicitacoes/${id.data}`;
   const reason = reasonSchema.safeParse(reasonOf(formData));
   if (!reason.success || field(formData, "confirm") !== "yes") redirect(`${back}?erro=cancelamento`);
-  if (role !== "operator") {
-    const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: null });
-    if (blockedError || typeof blocked !== "boolean") redirect("/loja/mensalidade?erro=verificacao");
-    if (blocked === true) redirect("/loja/mensalidade?bloqueado=1");
-  }
   const { error } = await context.client.rpc("cancel_application", { p_application_id: id.data, p_reason: reason.data });
   if (error) redirect(`${back}?erro=cancelamento`);
   revalidatePath(back);

@@ -23,6 +23,16 @@ export function isPaymentFrequency(value: unknown): value is PaymentFrequency {
   return typeof value === "string" && PAYMENT_FREQUENCIES.includes(value as PaymentFrequency);
 }
 
+export function formatInstallmentBreakdown(count: number | null | undefined, totalCents: number | null | undefined, money: (cents: number) => string) {
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 1
+    || typeof totalCents !== "number" || !Number.isSafeInteger(totalCents) || totalCents < count) return "—";
+  const base = Math.floor(totalCents / count);
+  const extra = totalCents % count;
+  if (!extra) return `${count}x de ${money(base)}`;
+  const first = extra === 1 ? "1ª" : `${extra} primeiras`;
+  return `${first} de ${money(base + 1)} e ${count - extra} de ${money(base)}`;
+}
+
 export function calculateInstallmentTerms({
   saleAmountCents,
   entryCents,
