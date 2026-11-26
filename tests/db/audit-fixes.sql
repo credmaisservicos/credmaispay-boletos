@@ -25,6 +25,7 @@ begin
   insert into public.installments(store_id,sale_id,installment_number,due_on,amount_cents)
   values(current_setting('qa.fix.store')::uuid,p_sale,1,p_due,p_installment);
 end $$;
+grant execute on function pg_temp.mk_sale(uuid,uuid,uuid,bigint,bigint,date) to service_role;
 select pg_temp.mk_sale(current_setting('qa.fix.salex')::uuid,current_setting('qa.fix.appx')::uuid,current_setting('qa.fix.xs')::uuid,500,1000,current_date+30);
 select pg_temp.mk_sale(current_setting('qa.fix.saley')::uuid,current_setting('qa.fix.appy')::uuid,current_setting('qa.fix.ys')::uuid,0,1000,current_date+30);
 select pg_temp.mk_sale(current_setting('qa.fix.cet')::uuid,current_setting('qa.fix.appc')::uuid,current_setting('qa.fix.admin')::uuid,500,1100,(now() at time zone 'America/Sao_Paulo')::date+365);
@@ -124,7 +125,7 @@ where sale_id in (current_setting('qa.fix.adv1')::uuid,current_setting('qa.fix.a
 do $$begin
   if (select count(*) from public.store_payouts where source='advance' and status='awaiting_approval' and sale_id in (current_setting('qa.fix.adv1')::uuid,current_setting('qa.fix.adv2')::uuid))<>2 then raise exception 'advances not created'; end if;
 end$$;
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.op'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false; begin
   perform public.reverse_manual_entry_payment(current_setting('qa.fix.adv1')::uuid,'entrada desfeita no teste');
@@ -133,7 +134,7 @@ do $$declare denied boolean:=false; begin
 end$$;
 reset role;
 update public.store_payouts set status='processing',attempts=1,provider_transfer_id='qa-transfer' where sale_id=current_setting('qa.fix.adv2')::uuid and source='advance';
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.op'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false; begin
   begin perform public.reverse_manual_entry_payment(current_setting('qa.fix.adv2')::uuid,'entrada desfeita no teste'); exception when invalid_parameter_value then denied:=true; end;
@@ -143,7 +144,7 @@ reset role;
 
 -- 10. Cash balance subtracts completed advances in the period.
 update public.store_payouts set status='completed',completed_at=now() where sale_id=current_setting('qa.fix.adv2')::uuid and source='advance';
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.op'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.fix.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 do $$declare r record; v_adv bigint; begin
   select amount_cents into v_adv from public.store_payouts where sale_id=current_setting('qa.fix.adv2')::uuid and source='advance';

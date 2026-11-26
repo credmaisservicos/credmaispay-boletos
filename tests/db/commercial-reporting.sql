@@ -72,7 +72,7 @@ do $$declare denied boolean:=false;f jsonb;begin
  if not denied then raise exception 'seller requested another author';end if;
 end$$;
 reset role;
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.cr.analyst'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','aal','aal2','sub',current_setting('qa.cr.analyst'))::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false;begin
  begin perform public.commercial_funnel('2026-01-01','2026-01-31');exception when insufficient_privilege then denied:=true;end;
@@ -86,7 +86,7 @@ do $$declare denied boolean:=false;begin
  if not denied then raise exception 'cashier accessed sales funnel';end if;
 end$$;
 reset role;
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.cr.operator'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','aal','aal2','sub',current_setting('qa.cr.operator'))::text,true);
 set local role authenticated;
 do $$begin
  if (public.commercial_funnel('2026-01-01','2026-01-31',current_setting('qa.cr.store')::uuid)->>'sales_cents')::bigint<>100001 then raise exception 'authorized operator sales aggregate incorrect';end if;

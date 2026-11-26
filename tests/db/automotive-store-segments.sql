@@ -19,7 +19,7 @@ begin
   foreach v_segment in array array['oficina', 'pneus'] loop
     v_token := replace(gen_random_uuid()::text, '-', '');
     v_cpf := case v_segment when 'oficina' then '52998224725' else '11144477735' end;
-    perform set_config('request.jwt.claims', jsonb_build_object('sub', v_operator, 'role', 'authenticated')::text, true);
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', v_operator, 'role', 'authenticated','aal','aal2')::text, true);
     set local role authenticated;
     v_invite := public.create_targeted_store_signup_invite(
       encode(extensions.digest(v_token, 'sha256'), 'hex'), v_segment, 7, null, v_segment, null, null, null, null, null
@@ -40,7 +40,7 @@ begin
     ));
 
     reset role;
-    perform set_config('request.jwt.claims', jsonb_build_object('sub', v_operator, 'role', 'authenticated')::text, true);
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', v_operator, 'role', 'authenticated','aal','aal2')::text, true);
     set local role authenticated;
     v_store := public.approve_store_signup(v_request, v_segment || '-qa-' || v_operator);
     reset role;

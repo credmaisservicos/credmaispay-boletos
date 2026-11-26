@@ -2,9 +2,10 @@
 // payment simulated in the sandbox, the webhook back to the app, then the payouts. Runs only with
 // ASAAS_ENV=sandbox. The store (loja-sandbox-asaas-*) and its financial records are kept and the store is
 // deactivated at the end: financial operations are never deleted. Not part of run-tests.sh.
-//   docker exec -i crediario-boletos-app node --input-type=module - < tests/e2e/sandbox-asaas.mjs
+// Run this file with _operator-mfa.mjs in the same directory, against the isolated Asaas sandbox app.
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
@@ -40,6 +41,7 @@ async function makeUser(label) {
 async function makeOperator(label, role) {
   const u = await makeUser(label);
   await service("POST", "/rest/v1/user_memberships", { user_id: u.id, role: "operator", operator_role: role, active: true }, { Prefer: "return=minimal" });
+  u.session = await enrollQaOperatorMfa(call, u.session);
   return u;
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };

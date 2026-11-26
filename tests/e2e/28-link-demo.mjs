@@ -1,6 +1,7 @@
 // Demo link: a signed link opens the store panel with fictitious, read-only data in that browser only.
 // No QA data is created except one operator (cleanup.sql).
 import { createHmac, randomBytes } from "node:crypto";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const ADMIN_HOST = `https://${process.env.ADMIN_HOST}`, STORE_HOST = `https://${process.env.STORE_HOST}`;
 const tag = Date.now().toString(36);
@@ -42,7 +43,8 @@ try {
   const call = (method, path, body, auth = SECRET) => fetch(`${URL_}${path}`, { method, headers: { apikey: auth === SECRET ? SECRET : ANON, Authorization: `Bearer ${auth}`, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(body) }).then((r) => r.json());
   const user = await call("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   await call("POST", "/rest/v1/user_memberships", { user_id: user.id, role: "operator", operator_role: "analyst", active: true });
-  const session = await fetch(`${URL_}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) }).then((r) => r.json());
+  const loginSession = await fetch(`${URL_}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) }).then((r) => r.json());
+  const session = await enrollQaOperatorMfa((method,path,{body,token}) => call(method,path,body,token), loginSession);
   const name = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`;
   const value = `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`;
   const authCookie = value.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${name}=${x}` : `${name}.${i}=${x}`).join("; ");

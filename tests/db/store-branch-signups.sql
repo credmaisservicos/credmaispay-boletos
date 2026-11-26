@@ -15,7 +15,7 @@ select set_config('qa.branch.token_hash', private.signup_token_hash(current_sett
 select set_config('qa.branch.commerce_token', 'abcdefghijklmnopqrstuvwx12345678', true);
 select set_config('qa.branch.commerce_token_hash', private.signup_token_hash(current_setting('qa.branch.commerce_token')), true);
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 select public.set_store_payout_destination(current_setting('qa.branch.parent')::uuid,'pix','principal@example.invalid','EMAIL');
 select set_config('qa.branch.invite',public.create_targeted_store_signup_invite(
@@ -45,7 +45,7 @@ with request as (
       'address_line','Avenida QA','address_number','7353','neighborhood','Brasilândia','city','São Paulo','state','SP')) returning id
 ) select set_config('qa.branch.request',id::text,true) from request;
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 select set_config('qa.branch.store',public.approve_store_signup(current_setting('qa.branch.request')::uuid,'branch-taipas-qa')::text,true);
 select public.assign_store_membership(current_setting('qa.branch.customer')::uuid,current_setting('qa.branch.store')::uuid,'store_admin');
@@ -93,7 +93,7 @@ end$$;
 reset role;
 
 -- The general commerce invitation pins the chosen segment and zeros merchant commission/monthly fee as part of approval.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 select set_config('qa.branch.commerce_invite',public.create_targeted_store_signup_invite(
   current_setting('qa.branch.commerce_token_hash'),'Loja Eduardo',7,
@@ -107,7 +107,7 @@ with request as (
       'responsible_email','eduardo@example.invalid','phone','1133330000','email','eduardo@example.invalid','postal_code','01001000',
       'address_line','Rua QA','address_number','1','neighborhood','Centro','city','São Paulo','state','SP')) returning id
 ) select set_config('qa.branch.commerce_request',id::text,true) from request;
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.branch.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 select set_config('qa.branch.commerce_store',public.approve_store_signup(current_setting('qa.branch.commerce_request')::uuid,'commerce-eduardo-qa')::text,true);
 reset role;

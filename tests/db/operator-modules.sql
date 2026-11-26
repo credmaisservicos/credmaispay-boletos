@@ -22,7 +22,7 @@ do $$declare v_at timestamptz; begin
  if not exists(select 1 from public.asaas_operations where id='99000000-0000-4000-8000-000000000020' and transfer_fee_cents=7 and transfer_fee_recorded_at=v_at) then raise exception 'transfer replay changed frozen fee'; end if;
 end $$;
 set local role authenticated;
-select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}',true);
+select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}',true);
 do $$declare v uuid; n integer; begin
  v:=public.save_operator_expense(null,'2026-11-01','administrativo','QA synthetic expense',101,'paid');
  perform public.save_operator_expense(v,'2026-11-01','administrativo','QA synthetic edited',102,'paid');
@@ -46,7 +46,7 @@ do $$declare v uuid; n integer; begin
  perform public.operator_treasury_summary('2026-11-01');
  if (public.operator_treasury_summary(date_trunc('month',now() at time zone 'America/Sao_Paulo')::date)->>'transfer_fees_cents')::bigint<>current_setting('qa.operator.transfer_baseline')::bigint+7 then raise exception 'transfer summary double counted, omitted production fee or included sandbox'; end if;
 end $$;
-select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}',true);
+select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal2"}',true);
 do $$ begin
  if exists(select 1 from public.operator_prospects) then raise exception 'finance read commercial data'; end if;
  perform public.operator_treasury_summary('2026-11-01');
@@ -55,7 +55,7 @@ do $$ begin
   raise exception 'finance changed prospects';
  exception when insufficient_privilege then null; end;
 end $$;
-select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}',true);
+select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2"}',true);
 do $$ begin
  if exists(select 1 from public.operator_expenses) then raise exception 'analyst read finance data'; end if;
  begin

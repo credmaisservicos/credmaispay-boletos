@@ -162,6 +162,7 @@ create function pg_temp.unit_data(p_cnpj text) returns jsonb language sql as $$
     'phone','1133330000','email','nova@example.invalid','postal_code','01001000','address_line','Rua QA','address_number','10',
     'neighborhood','Centro','city','Sao Paulo','state','SP','cnpj_card_object_path','signup/forjado.pdf')
 $$;
+grant execute on function pg_temp.unit_data(text) to authenticated;
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.owner'),'role','authenticated')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.sb'))::text,true);
 set local role authenticated;
@@ -194,7 +195,7 @@ end$$;
 reset role;
 
 -- 9. Approval by the operator: store created, owner linked as administrator, audited, no invite/login created.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.op'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 do $$declare v_store uuid; begin
   v_store:=public.approve_store_signup(current_setting('qa.mu.req')::uuid,'unidade-nova-qa-'||left(current_setting('qa.mu.req'),8));
@@ -210,7 +211,7 @@ do $$declare v_new uuid:=current_setting('qa.mu.new')::uuid; begin
   if (select billing_start_on from public.stores where id=v_new)<=current_date and (select trial_days from public.platform_settings where singleton)>0 then raise exception 'new unit billing starts before the trial ends'; end if;
 end$$;
 -- A second approval of the same request is refused.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.op'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 do $$declare failed boolean:=false; begin
   begin perform public.approve_store_signup(current_setting('qa.mu.req')::uuid,'outro-slug-qa'); exception when invalid_parameter_value then failed:=true; end;

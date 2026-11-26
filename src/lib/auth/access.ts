@@ -46,6 +46,7 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
     .maybeSingle();
 
   let effective = membershipError || !membership ? null : membership as Membership;
+  if (effective?.active && effective.role === "operator" && !mfaEnabled) redirect("/entrar/ativar");
   let unit = SINGLE_UNIT;
   if (effective?.active && (effective.role === "store_admin" || effective.role === "store_staff")) {
     // The database decides the unit of this request (the same rule its policies use) and the server mirrors it:

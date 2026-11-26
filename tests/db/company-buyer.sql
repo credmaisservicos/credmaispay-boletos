@@ -28,7 +28,7 @@ begin
   exception when object_not_in_prerequisite_state then v_denied:=true; end;
   if not v_denied then raise exception 'submitted company changed'; end if;
 
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_operator,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_operator,'role','authenticated','aal','aal2')::text,true);
   set local role authenticated;
   v_denied := false;
   begin perform public.review_application(v_application,'approved',null,100000,0,2,0,current_date+7,'{}'::text[]);

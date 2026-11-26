@@ -3,6 +3,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { manualWriteoff } from "./_manual-writeoff.mjs";
 import { freshCpf } from "./_ids.mjs";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
 const day = (o = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + o * 86400000));
@@ -23,7 +24,8 @@ export async function createQaCustomer(label) {
     const email = `qa-${name}-${tag}@example.com`, password = randomBytes(18).toString("base64url");
     const id = must(`usuário ${name}`, await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true })).id;
     if (membership) await service("POST", "/rest/v1/user_memberships", { user_id: id, active: true, ...membership }, { Prefer: "return=minimal" });
-    return { id, session: must(`login ${name}`, await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } })) };
+    const session = must(`login ${name}`, await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } }));
+    return { id, session: membership?.role === "operator" ? await enrollQaOperatorMfa(call, session) : session };
   };
   const admin = await user("cli-admin", { role: "operator", operator_role: "admin" });
   const owner = await user("cli-dono");

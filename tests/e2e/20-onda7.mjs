@@ -2,6 +2,7 @@
 // support report, provision estimate, segment comparison; customer calendar, paid-off section, help, nada consta.
 // QA data only (cleanup.sql). The demo customer's session is created directly and logged out at the end.
 import { createHash, randomBytes } from "node:crypto";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -34,7 +35,9 @@ let token = null;
 try {
   const admin = await makeUser("admin20"), analyst = await makeUser("analista20");
   await service("POST", "/rest/v1/user_memberships", { user_id: admin.id, role: "operator", operator_role: "admin", active: true }, { Prefer: "return=minimal" });
+  admin.session = await enrollQaOperatorMfa(call, admin.session);
   await service("POST", "/rest/v1/user_memberships", { user_id: analyst.id, role: "operator", operator_role: "analyst", active: true }, { Prefer: "return=minimal" });
+  analyst.session = await enrollQaOperatorMfa(call, analyst.session);
   const A = admin.session;
   const storeId = (await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: `loja-teste-qa-${tag}` })).data;
   const owner = await makeUser("dono20");

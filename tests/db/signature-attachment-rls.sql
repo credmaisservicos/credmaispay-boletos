@@ -212,7 +212,7 @@ end$$;
 reset role;
 update public.stores set staff_sees_own_only=true where id=current_setting('qa.sig.store_b')::uuid;
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.sig.operator'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.sig.operator'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 -- authorized operator can read counter signatures across stores
 do $$begin

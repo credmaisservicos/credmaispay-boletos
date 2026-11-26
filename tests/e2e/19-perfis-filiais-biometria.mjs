@@ -1,6 +1,7 @@
 // Staff profiles (vendedor, caixa), branches (switch between linked stores) and customer passkey endpoints.
 // QA data only (cleanup.sql). The demo customer's session is created directly and logged out at the end.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -38,6 +39,7 @@ let token = null;
 try {
   const admin = await makeUser("admin19");
   await service("POST", "/rest/v1/user_memberships", { user_id: admin.id, role: "operator", operator_role: "admin", active: true }, { Prefer: "return=minimal" });
+  admin.session = await enrollQaOperatorMfa(call, admin.session);
   const A = admin.session;
   const storeId = (await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: `loja-teste-qa-${tag}` })).data;
   const branchId = (await rpc(A, "create_store", { p_name: `Loja Teste QA Filial ${tag}`, p_slug: `loja-teste-qa-f-${tag}` })).data;

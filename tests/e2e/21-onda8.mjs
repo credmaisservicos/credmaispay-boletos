@@ -3,6 +3,7 @@
 // QA data only (cleanup.sql). The platform discount cap is restored; alerts sent to real admins by this run are removed.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { manualWriteoff } from "./_manual-writeoff.mjs";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -27,6 +28,7 @@ async function makeUser(label) {
 async function makeOperator(label, role) {
   const user = await makeUser(label);
   await service("POST", "/rest/v1/user_memberships", { user_id: user.id, role: "operator", operator_role: role, active: true }, { Prefer: "return=minimal" });
+  user.session = await enrollQaOperatorMfa(call, user.session);
   return user;
 }
 const makeCpf = () => {

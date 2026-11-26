@@ -1,6 +1,7 @@
 // Installment limit by store segment: ótica up to 6, other segments up to 12, enforced by the database on
 // applications, approvals, sales and products. QA data only (cleanup.sql).
 import { randomUUID, randomBytes } from "node:crypto";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`;
 const tag = Date.now().toString(36);
@@ -18,7 +19,8 @@ async function makeUser(label, membership) {
   const email = `qa-${label}-${tag}@example.com`, password = randomBytes(18).toString("base64url");
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   if (membership) await service("POST", "/rest/v1/user_memberships", { user_id: c.data.id, active: true, ...membership }, { Prefer: "return=minimal" });
-  return { id: c.data.id, session: (await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } })).data };
+  const { data: session } = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
+  return { id: c.data.id, session: membership?.role === "operator" ? await enrollQaOperatorMfa(call, session) : session };
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 const cpf = () => { const d = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)); for (const n of [9, 10]) { const s = d.reduce((a, x, i) => a + x * (n + 1 - i), 0); d.push((s * 10) % 11 % 10); } return d.join(""); };

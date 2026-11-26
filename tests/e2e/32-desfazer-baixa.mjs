@@ -2,6 +2,7 @@
 // payments and payouts already sent, role check, and a new payout after paying again. QA data only (cleanup.sql).
 import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { manualWriteoff } from "./_manual-writeoff.mjs";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const ADMIN_HOST = `https://${process.env.ADMIN_HOST}`, STORE_HOST = `https://${process.env.STORE_HOST}`;
 const tag = Date.now().toString(36);
@@ -42,7 +43,8 @@ async function makeUser(label, membership) {
   const email = `qa-${label}-${tag}@example.com`, password = randomBytes(18).toString("base64url");
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
   if (membership) await service("POST", "/rest/v1/user_memberships", { user_id: c.data.id, active: true, ...membership }, { Prefer: "return=minimal" });
-  return { id: c.data.id, session: (await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } })).data };
+  const { data: session } = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
+  return { id: c.data.id, session: membership?.role === "operator" ? await enrollQaOperatorMfa(call, session) : session };
 }
 const cookie = (s) => { const n = `sb-${new URL(URL_).hostname.split(".")[0]}-auth-token`; const v = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`; return v.match(/.{1,3180}/g).map((x, i, a) => a.length === 1 ? `${n}=${x}` : `${n}.${i}=${x}`).join("; "); };
 const page = async (host, path, s) => (await (await fetch(`${host}${path}`, { headers: { cookie: cookie(s) } })).text()).replace(/<!-- -->/g, "");

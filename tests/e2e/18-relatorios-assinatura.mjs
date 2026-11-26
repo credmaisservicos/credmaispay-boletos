@@ -1,6 +1,7 @@
 // Report builder (CSV per base, operator only) and the store's counter signature upload rules. QA data only.
 import { randomBytes, randomUUID } from "node:crypto";
 import { freshCpf } from "./_ids.mjs";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -28,7 +29,7 @@ try {
   const admin = await makeUser("admin18");
   const membership = await service("POST", "/rest/v1/user_memberships", { user_id: admin.id, role: "operator", operator_role: "admin", active: true }, { Prefer: "return=minimal" });
   if (!membership.ok) throw new Error(`operator fixture: HTTP ${membership.status} ${JSON.stringify(membership.data).slice(0, 240)}`);
-  const A = admin.session;
+  const A = await enrollQaOperatorMfa(call, admin.session);
   const storeResult = await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: `loja-teste-qa-${tag}` });
   const storeId = storeResult.data;
   if (!storeResult.ok || typeof storeId !== "string") throw new Error(`store fixture: HTTP ${storeResult.status} ${JSON.stringify(storeResult.data).slice(0, 240)}`);

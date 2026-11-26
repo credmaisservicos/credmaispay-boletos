@@ -23,7 +23,7 @@ do $$declare c public.sale_contracts; denied boolean:=false; begin
   if c.body not like '%TOTAL A PAGAR, INCLUINDO A ENTRADA: R$ 15,00%' or c.body not like '%CET): 0,00%%' then raise exception 'financial terms changed'; end if;
   if c.body not like E'%1ª parcela:%\n2ª parcela:%' then raise exception 'schedule is not separated'; end if;
   if c.body_sha256 <> encode(extensions.digest(c.body,'sha256'),'hex') or c.status <> 'pending' then raise exception 'invalid contract evidence'; end if;
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.contract.owner'),'role','authenticated')::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.contract.owner'),'role','authenticated','aal','aal2')::text,true);
   perform public.regenerate_sale_contract(c.sale_id);
   if not exists(select 1 from public.sale_contracts where id=c.id and body_sha256=c.body_sha256 and status='pending') then raise exception 'regeneration changed identity or financial text'; end if;
   update public.sale_contracts set status='accepted',accepted_at=now(),accepted_name='Cliente Contrato QA',accepted_sha256=body_sha256 where id=c.id;

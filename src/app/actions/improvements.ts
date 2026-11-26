@@ -48,7 +48,7 @@ export async function saveServiceHours(formData: FormData) {
   const context = await operator("admin");
   const start = Number(field(formData, "hours_start")), end = Number(field(formData, "hours_end"));
   const days = formData.getAll("hours_days").map(Number).filter((value) => Number.isInteger(value) && value >= 0 && value <= 6);
-  const { error } = await context.client.rpc("set_service_hours", { p_start: start, p_end: end, p_days: days, p_require_mfa: field(formData, "require_mfa") === "1" });
+  const { error } = await context.client.rpc("set_service_hours", { p_start: start, p_end: end, p_days: days, p_require_mfa: true });
   if (error) redirect("/operador/configuracoes/atendimento?erro=horario");
   revalidatePath("/operador", "layout");
   redirect("/operador/configuracoes/atendimento?horario=1");

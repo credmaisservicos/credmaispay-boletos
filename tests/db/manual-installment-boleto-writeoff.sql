@@ -93,7 +93,7 @@ do $$declare r jsonb; denied boolean; v_claim uuid; v_item uuid:=current_setting
 end$$;
 reset role;
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.manual_boleto.operator'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.manual_boleto.operator'),'role','authenticated','aal','aal2')::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.manual_boleto.store'))::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false; begin
@@ -111,7 +111,7 @@ do $$begin
 end$$;
 reset role;
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.manual_boleto.operator'),'role','authenticated')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.manual_boleto.operator'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 select public.register_installment_boleto(current_setting('qa.manual_boleto.installment')::uuid,'https://example.invalid/manual-registered-boleto','00190000000000000000000000000000000000000000');
 reset role;

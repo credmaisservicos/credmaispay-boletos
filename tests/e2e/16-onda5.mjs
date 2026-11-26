@@ -1,6 +1,7 @@
 // Wave 5: customer reference contacts, customer announcements, contact preferences, invalid contacts,
 // store goals for the operator, pages. QA data only (cleanup.sql); the demo customer's preferences are restored.
 import { createHash, randomBytes } from "node:crypto";
+import { enrollQaOperatorMfa } from "./_operator-mfa.mjs";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
 const STORE_HOST = `https://${process.env.STORE_HOST}`, ADMIN_HOST = `https://${process.env.ADMIN_HOST}`;
 const tag = Date.now().toString(36);
@@ -25,6 +26,7 @@ async function makeUser(label) {
 async function makeOperator(label, role) {
   const u = await makeUser(label);
   await service("POST", "/rest/v1/user_memberships", { user_id: u.id, role: "operator", operator_role: role, active: true }, { Prefer: "return=minimal" });
+  u.session = await enrollQaOperatorMfa(call, u.session);
   return u;
 }
 const makeCpf = () => {

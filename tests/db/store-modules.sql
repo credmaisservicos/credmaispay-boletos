@@ -143,7 +143,7 @@ do $$declare v_export jsonb;begin
  if public.customer_self_export(current_setting('qa.sm.token_x')) is not null then raise exception 'invalid token exported data';end if;
 end$$;
 reset role;
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.operator'))::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','aal','aal2','sub',current_setting('qa.sm.operator'))::text,true);
 set local role authenticated;
 do $$begin
  if public.anonymize_customer('19000000002',null)<>'ok' then raise exception 'native anonymization failed';end if;
