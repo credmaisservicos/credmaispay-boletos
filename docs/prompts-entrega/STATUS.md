@@ -143,7 +143,7 @@ Validação desta retomada da Fase 2: Postgres descartável aplicou 294 migratio
 
 Validação da gestão de equipes e do teto de carteira: 297 migrations, 100/100 arquivos SQL, lint, tipos e 1.198/1.198 testes Node.
 
-Validação da confirmação de políticas de crédito: 298 migrations, 101/101 arquivos SQL, 1.202/1.202 testes Node, lint, tipos e build. Na rodada de registro de perda e mensalidade manual, lint, tipos e 1.204/1.204 testes Node passaram. O novo teste SQL também passou com 299 migrations.
+Validação da rodada até a migration `202611260318`: 299 migrations e 102/102 testes SQL em Postgres descartável, 1.204/1.204 testes Node, lint, tipos e build de produção local. O teste no Edge a 390 px abriu 161 páginas estáticas de prévia dos quatro painéis sem falha. A TV e os links de demonstração assinados ficaram fora por dependerem de pareamento ou sessão. O login de reconfirmação respondeu localmente e mostrou somente a opção de código para voltar ao contrato. Turnstile e Auth reais seguem pendentes em homologação.
 
 ### Fase 3 — Risco de crédito e controles do dono
 
