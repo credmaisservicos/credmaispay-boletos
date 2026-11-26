@@ -6,12 +6,13 @@ html:root .page-content.pk-page .pk-filters {
   gap: 12px;
   padding: 16px;
 }
-html:root .page-content.pk-page .pk-filters > .form-field { flex: 1 1 156px; min-width: 0; }
-html:root .page-content.pk-page .pk-filters > .pk-search { flex: 3 1 280px; }
+html:root .page-content.pk-page .pk-filters > .form-field { flex: 1 1 110px; min-width: 0; }
+html:root .page-content.pk-page .pk-filters > .pk-search { flex: 3 1 220px; }
 html:root .page-content.pk-page .pk-filters > .form-field > :is(input[type="search"], select) { width: 100%; }
-html:root .page-content.pk-page .pk-filters :is(.form-field > input[type="search"], .form-field > select, .ob-acts > button) {
-  height: var(--control-height);
-  min-height: var(--control-height);
+/* The shared desktop styles size fields and buttons separately. */
+.pk-filters :is(.form-field > input[type="search"], .form-field > select, .ob-acts > button) {
+  height: var(--control-height) !important;
+  min-height: var(--control-height) !important;
 }
 .pk-filters > .ob-acts { flex: 0 0 auto; }
 .pk-page .ob-chips .ob-chip { min-height: 44px; }
@@ -61,7 +62,8 @@ html:root .page-content.pk-page .pk-filters :is(.form-field > input[type="search
 @media (max-width: 720px) {
   html:root .page-content.pk-page .pk-filters > .form-field { flex-basis: calc(50% - 6px); }
   html:root .page-content.pk-page .pk-filters > .pk-search { flex-basis: 100%; }
-  .pk-filters > .ob-acts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .pk-filters > .ob-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .pk-filters > .ob-acts > button { min-width: 0; padding-inline: 8px; }
   .pk-page .pk-card { grid-template-columns: 56px minmax(0, 1fr); }
   .pk-frame { grid-row: auto; }
   .pk-values, .pk-actions { grid-column: 1 / -1; }
