@@ -184,6 +184,7 @@ Retomada em `fullfocussdev/implementacao-auditoria-20261125`, HEAD inicial `13ab
 | F15-13 | Premissa do plano corrigida | `case_followup_aftersales` e `case_followup_history` também atendem o app do cliente por token em Compras e Pós-venda. O teste SQL `case-followup.sql` valida o acesso do titular e recusa o acesso indevido. A permissão do PostgREST foi preservada. |
 | F15-16 | Textos padrão corrigidos, integração pendente | A segunda etapa e as seguintes de e-mail e WhatsApp indicam Atendimento no app. Os textos personalizados precisam ser conferidos na homologação. O webhook que transforma respostas do WhatsApp em atendimento continua pendente. |
 | F15-18 | Feito nos textos padrão | A terceira etapa em diante informa a data e o valor atualizado sem anunciar um último aviso. O teste reproduziu a mensagem anterior e validou os textos e os rótulos do painel. |
+| F15-24 | Feito localmente | A tela de tarifas usa R$ 129,00 como padrão da mensalidade no formulário, na prévia e em Restaurar padrão. A taxa de adesão continua em R$ 99,90. O teste reproduziu o padrão antigo e conferiu a preservação da mensalidade já cadastrada. Restaurar padrão preenche o formulário, que só é gravado após Salvar. |
 
 Validação desta retomada (F15-02, F15-16, F15-18 e F16-08). Lint, tipos e build local passaram. A suíte Node passou em 1.245/1.245 e a suíte SQL em 115/115 após 315 migrations no Postgres descartável. Os provedores foram simulados. Nenhuma mudança aplicada à produção.
 

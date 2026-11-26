@@ -6,7 +6,7 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 function load(path, imports = {}) {
-  const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { fileName: path, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports);
   return module.exports;
@@ -19,6 +19,38 @@ const preview = load("../src/lib/operator/settings-preview.ts", {
 });
 const labels = load("../src/lib/operator/setting-labels.ts", { "@/lib/ui/labels": { formatCents: cents => String(cents) } });
 const history = load("../src/lib/operator/settings-history.ts", { "@/lib/operator/setting-labels": labels });
+
+test("the fees page restores the commercial default without replacing a stored monthly fee", async () => {
+  const named = () => null;
+  const settings = { monthly_fee_cents: 14990 };
+  const { default: FeesPage } = load("../src/app/operador/configuracoes/tarifas/page.tsx", {
+    "@/components/finance-workspace": { FinanceTools: named },
+    "@/components/operator/settings-form": { SettingsForm: named },
+    "@/app/actions/fees": { savePlatformFees: named },
+    "@/lib/operator/context": { requireOperatorPermission: async () => ({ client: {
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: settings }) }) }) }),
+    } }) },
+    "../settings-page-heading": { SettingsPageHeading: named },
+    "../settings-actions": { ImpactSubmit: named, RestoreDefaults() {} },
+    "../live-previews": { FeesPreview() {} },
+    "@/lib/ui/labels": { formatCents: String },
+  });
+  function elements(node) {
+    if (Array.isArray(node)) return node.flatMap(elements);
+    if (!node?.props) return [];
+    return [node, ...elements(node.props.children)];
+  }
+  const page = elements(await FeesPage({ searchParams: Promise.resolve({}) }));
+  assert.equal(page.find(node => node.props.name === "monthly_fee").props.defaultValue, "149,90");
+  const restore = page.find(node => node.type.name === "RestoreDefaults").props.values;
+  assert.equal(restore.monthly_fee, "129,00");
+  assert.equal(restore.setup_fee, "99,90");
+
+  delete settings.monthly_fee_cents;
+  const fallback = elements(await FeesPage({ searchParams: Promise.resolve({}) }));
+  assert.equal(fallback.find(node => node.props.name === "monthly_fee").props.defaultValue, restore.monthly_fee);
+  assert.equal(fallback.find(node => node.type.name === "FeesPreview").props.initial.monthly, restore.monthly_fee);
+});
 
 test("percent fields accept up to two decimals between 0% and 100%", () => {
   assert.equal(preview.parseBps("12,99"), 1299);
