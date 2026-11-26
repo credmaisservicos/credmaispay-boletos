@@ -147,6 +147,8 @@ Validação da rodada até a migration `202611260318`: 299 migrations e 102/102 
 
 F2-06, taxas e condições: a migration `202611260319` exige confirmação recente para taxas por frequência, tarifas gerais e por loja, juros e multa, desconto de acordo e limite de parcelas. O teste das ações passou em 10/10 casos e o Postgres descartável confirmou a proteção de oito RPCs, incluindo duas chamadas antigas.
 
+F2-06, conciliação: a migration `202611260320` exige confirmação recente para reprocessar avisos, vincular pagamentos e antecipações, registrar tratamento externo ou reabrir conferência. As ações barram a sessão vencida antes da consulta ou gravação no Asaas. O teste SQL confirmou a proteção nas RPCs e conferiu o registro e a reabertura com código válido. A consulta de cobrança que apenas mostra o resultado continua disponível ao financeiro.
+
 ### Fase 3 — Risco de crédito e controles do dono
 
 | Tarefa | Estado | Evidência |

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { FinancialState } from "@/app/actions/financial-management";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { amountToCents, findTransfer, getBankConfig, getPixCharge } from "@/lib/bank/asaas";
 import { reconcileUncertainCharge } from "@/lib/bank/asaas-charge-recovery";
 import { processAsaasWebhook } from "@/lib/bank/asaas-webhook";
@@ -45,6 +46,7 @@ export async function retryAsaasWebhook(_previous: FinancialState, form: FormDat
   if (!context) return { error: "Seu perfil não permite reprocessar avisos do Asaas." };
   const id = z.uuid().safeParse(field(form, "id"));
   if (!id.success || field(form, "confirm") !== "yes") return { error: "Confirme o reprocessamento deste aviso." };
+  await requireFreshMfa(context.client, "/operador/conciliacao/asaas");
   const config = getBankConfig();
   const admin = createSupabaseAdminClient();
   if (!config || !admin) return { error: "A consulta ao Asaas está indisponível." };
@@ -74,6 +76,7 @@ export async function recoverAsaasCharge(_previous: FinancialState, data: FormDa
   const id = z.uuid().safeParse(field(data, "operation_id"));
   const mode = z.enum(["inspect", "link", "confirm_absent"]).safeParse(field(data, "mode"));
   if (!id.success || !mode.success) return { error: "Conferência inválida. Atualize a página." };
+  if (mode.data !== "inspect") await requireFreshMfa(context.client, "/operador/conciliacao?tipo=asaas_operation_uncertain");
   const { data: operation, error } = await context.client.rpc("inspect_uncertain_asaas_charge", { p_id: id.data });
   if (error || !operation) return { error: "A ocorrência mudou ou seu acesso foi revogado. Atualize a página." };
   const config = getBankConfig();
@@ -103,6 +106,7 @@ export async function recoverStuckPayout(_previous: FinancialState, data: FormDa
   }).safeParse(Object.fromEntries(["payout_id", "mode", "reason", "confirm"].map(key => [key, field(data, key)])));
   if (!parsed.success) return { error: "Informe o motivo da conferência e marque a confirmação." };
   const { payout_id: id, mode, reason } = parsed.data;
+  await requireFreshMfa(context.client, "/operador/conciliacao?tipo=payout_stuck");
   const { data: payout, error } = await context.client.rpc("inspect_stuck_asaas_payout", { p_payout_id: id });
   if (error || !payout) return { error: "A antecipação mudou ou ainda está dentro do prazo de retorno. Atualize a página." };
   const config = getBankConfig();
@@ -141,6 +145,7 @@ export async function prepareReconciliationLink(_previous: ReconciliationLinkSta
   const parsed = z.object({ ref: z.uuid(), reason: z.string().min(3).max(300), evidence: z.string().min(3).max(500), confirm: z.literal("yes") })
     .safeParse(Object.fromEntries(["ref", "reason", "evidence", "confirm"].map((key) => [key, field(data, key)])));
   if (!parsed.success) return { error: "Informe o motivo, a evidência e confirme a conferência da origem." };
+  await requireFreshMfa(context.client, "/operador/conciliacao?tipo=unknown_charge");
   const config = getBankConfig();
   if (!config) return { error: "A consulta bancária não está configurada. Mantenha o item em aberto até comprovar a cobrança no banco." };
   const { data: event, error } = await context.client.rpc("inspect_reconciliation_payment", { p_id: parsed.data.ref });
@@ -170,6 +175,7 @@ export async function confirmReconciliationLink(_previous: FinancialState, data:
   if (!context) return { error: "Seu perfil não permite confirmar esta conciliação." };
   const requestId = z.uuid().safeParse(field(data, "request_id"));
   if (!requestId.success || field(data, "confirm") !== "yes") return { error: "Confirme a dívida e o valor exibidos antes de dar baixa." };
+  await requireFreshMfa(context.client, "/operador/conciliacao?tipo=unknown_charge");
   const { data: approval, error } = await context.client.rpc("inspect_reconciliation_link", { p_request: requestId.data });
   if (error || !approval) return { error: "A conferência venceu ou o item mudou. Consulte o banco novamente para preparar outra confirmação." };
   const request = approval as LinkApproval;
@@ -206,6 +212,7 @@ export async function resolveReconciliation(_previous: FinancialState, data: For
   const parsed = schema.safeParse(Object.fromEntries(["ref", "kind", "outcome", "reason", "evidence", "confirm", "mode"].map((key) => [key, field(data, key)])));
   if (!parsed.success) return { error: "Informe o motivo, a evidência e marque a confirmação." };
   const item = parsed.data;
+  await requireFreshMfa(context.client, `/operador/conciliacao?tipo=${item.kind}`);
   if (item.mode === "reprocess") {
     if (item.kind === "payout_event" || !z.uuid().safeParse(item.ref).success) return failure;
     const { error } = await context.client.rpc("reprocess_reconciliation_payment", { p_id: item.ref, p_expected_outcome: item.outcome, p_reason: item.reason, p_evidence: item.evidence });

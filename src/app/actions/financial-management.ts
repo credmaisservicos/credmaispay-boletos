@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
 import { isPreviewMode } from "@/lib/preview/client";
 import { parseMoneyCents } from "@/lib/ui/money";
@@ -12,11 +13,12 @@ const field = (data: FormData, key: string) => { const value = data.get(key); re
 const uuid = z.uuid();
 const reasonSchema = z.string().min(3).max(300);
 
-async function run(data: FormData, permission: "finance" | "admin", rpc: string, args: Record<string, unknown>, valid = true): Promise<FinancialState> {
+async function run(data: FormData, permission: "finance" | "admin", rpc: string, args: Record<string, unknown>, valid = true, confirmOn?: string): Promise<FinancialState> {
   if (await isPreviewMode()) return { error: "A prévia não grava alterações. Entre no ambiente conectado para concluir." };
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, permission)) return { error: "Seu perfil não permite esta alteração." };
   if (!valid || !reasonSchema.safeParse(field(data, "reason")).success || field(data, "confirm") !== "yes") return { error: "Confira os dados, informe o motivo e marque a confirmação." };
+  if (confirmOn) await requireFreshMfa(context.client, confirmOn);
   const { error } = await context.client.rpc(rpc, { ...args, p_reason: field(data, "reason") });
   if (error) return { error: error.message.includes("bank payment evidence") ? "Há Pix emitido ou evidência de pagamento bancário para esta parcela. Confira a liquidação com o financeiro: esta correção local não pode reabrir uma dívida possivelmente paga."
     : error.message.includes("receipt delivery") ? "O aviso de pagamento está sendo enviado ou tem resultado desconhecido. Confira o envio com o responsável antes de corrigir a baixa."
@@ -55,7 +57,7 @@ export async function manageScheduledNotification(_previous: FinancialState, dat
 }
 
 export async function reopenReconciliation(_previous: FinancialState, data: FormData): Promise<FinancialState> {
-  return run(data, "finance", "reopen_reconciliation_review", { p_id: field(data, "id") }, uuid.safeParse(field(data, "id")).success);
+  return run(data, "finance", "reopen_reconciliation_review", { p_id: field(data, "id") }, uuid.safeParse(field(data, "id")).success, "/operador/conciliacao?historico=1");
 }
 
 export async function correctOpenFee(_previous: FinancialState, data: FormData): Promise<FinancialState> {

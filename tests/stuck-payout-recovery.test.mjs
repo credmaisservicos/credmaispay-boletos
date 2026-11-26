@@ -18,6 +18,7 @@ function setup({ transfer = null, role = "finance" } = {}) {
       client: { rpc: async () => ({ data: payout }) },
     }) },
     "@/lib/operator/permissions": { operatorCan: (role, permission) => role === "finance" && permission === "finance" },
+    "@/lib/auth/step-up": { requireFreshMfa: async () => {} },
     "@/lib/preview/client": { isPreviewMode: async () => false },
     "@/lib/bank/asaas": { getBankConfig: () => ({ environment: "sandbox" }), findTransfer: async () => transfer },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },

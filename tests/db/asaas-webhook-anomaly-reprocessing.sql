@@ -5,7 +5,10 @@ insert into public.asaas_webhook_anomalies(event_id,recorded_event_type,recorded
 values ('sandbox:evt_retry_qa','PAYMENT_RECEIVED','pay_retry_qa','PAYMENT_RECEIVED','pay_other_qa','event_id_payload_mismatch');
 select set_config('qa.webhook.anomaly',(select id::text from public.asaas_webhook_anomalies where event_id='sandbox:evt_retry_qa'),true);
 
-select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','aal','aal2','sub',current_setting('qa.asaas.finance'))::text,true);
+insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
+values(gen_random_uuid(),current_setting('qa.asaas.finance')::uuid,'verified','totp',now(),now());
+select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','aal','aal2','sub',current_setting('qa.asaas.finance'),
+  'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 set local role authenticated;
 do $$
 declare v_id uuid:=current_setting('qa.webhook.anomaly')::uuid; v_claim jsonb;

@@ -95,7 +95,10 @@ do $$ declare denied boolean:=false; begin
 end $$;
 reset role;
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.contract_payment.finance'),'role','authenticated','aal','aal2')::text,true);
+insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
+values(gen_random_uuid(),current_setting('qa.contract_payment.finance')::uuid,'verified','totp',now(),now());
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.contract_payment.finance'),'role','authenticated','aal','aal2',
+  'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 set local role authenticated;
 do $$declare v_outcome text; begin
   v_outcome:=public.reprocess_reconciliation_payment(current_setting('qa.contract_payment.event')::uuid,
