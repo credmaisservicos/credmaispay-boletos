@@ -3,6 +3,8 @@ import webpush, { type WebPushError } from "web-push";
 import { operatorCan } from "@/lib/operator/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { notificationHref } from "@/lib/ui/notifications";
+import { installmentActivityHref } from "@/app/cliente/(app)/navigation.mjs";
 
 /** VAPID public key for the browser, or null when Web Push is not configured (the feature is then hidden). */
 export function vapidPublicKey() {
@@ -100,7 +102,7 @@ export async function pushDecision(applicationId: string, action: string) {
   const ownOnly = (application.stores as unknown as { staff_sees_own_only: boolean } | null)?.staff_sees_own_only ?? false;
   const userIds = await storeUserIds(admin, application.store_id, ownOnly ? application.created_by : null);
   await sendPush({
-    area: "store", storeId: application.store_id, userIds, url: `/loja/solicitacoes/${applicationId}`,
+    area: "store", storeId: application.store_id, userIds, url: notificationHref({ event_type: `application.${action}`, application_id: applicationId, href: null, details: null }, "store"),
     title: DECISION_TITLES[action] ?? "Solicitação analisada", body: `Protocolo ${application.protocol}. Toque para ver.`,
   });
 }
@@ -121,7 +123,7 @@ export async function pushPayoutNotices(admin: Admin) {
   for (const row of (data ?? []) as { store_id: string; amount_cents: number; payout_count: number }[]) {
     const userIds = await storeUserIds(admin, row.store_id, null);
     const result = await sendPush({
-      area: "store", storeId: row.store_id, userIds, url: "/loja/repasses",
+      area: "store", storeId: row.store_id, userIds, url: "/loja/repasses?filtro=concluidos#extrato",
       title: "Repasse enviado", body: `${money(row.amount_cents)} enviados para a conta da loja${Number(row.payout_count) > 1 ? ` (${row.payout_count} repasses)` : ""}.`,
     });
     sent += result.sent;
@@ -152,11 +154,15 @@ export async function pushDueReminders(admin: Admin) {
   if (!vapidPublicKey() || hour < 8 || hour >= 20) return empty;
   const { data, error } = await admin.rpc("claim_push_due_reminder_jobs", { p_limit: DUE_REMINDER_BATCH_SIZE });
   if (error) { logger.warn({ code: error.code }, "Failed to claim push due reminders"); return { ...empty, failed: 1 }; }
+  const claimed = (data ?? []) as { installment_id: string; cpf: string; kind: string; amount_cents: number; store_name: string }[];
+  const lookup = claimed.length ? await admin.from("installments").select("id, sale_id, installment_number").in("id", claimed.map((row) => row.installment_id)) : null;
+  const installments = new Map((lookup?.data ?? []).map((row) => [row.id, row]));
   const stats = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
-  for (const row of (data ?? []) as { installment_id: string; cpf: string; kind: string; amount_cents: number; store_name: string }[]) {
+  for (const row of claimed) {
     stats.claimed += 1;
+    const installment = installments.get(row.installment_id);
     const result = await sendPush({
-      area: "customer", customerCpf: row.cpf, url: "/cliente/inicio",
+      area: "customer", customerCpf: row.cpf, url: installment ? installmentActivityHref(installment.sale_id, installment.installment_number) : "/cliente/pagamentos",
       title: DUE_REMINDER_TITLES[row.kind] ?? "Sua parcela está perto de vencer",
       body: `${money(row.amount_cents)} · ${row.store_name}. Pague pelo app.`,
     });

@@ -27,12 +27,12 @@ export function AdvanceCard({ sale, contract, payout, protocol, hasPayoutAccount
       <div><dt>Comissão aplicada</dt><dd>{formatCents(Number(sale.commission_cents))}</dd></div>
       {!cancelled && <div><dt>{payout?.status === "completed" ? "Valor enviado" : "Valor previsto"}</dt><dd><strong>{formatCents(value)}</strong><small className="block text-muted">{payout ? status : "Valor da venda menos a comissão; só vira antecipação depois do aceite e da entrada."}</small></dd></div>}
       {difference !== 0 && <div><dt>Líquido previsto pela venda</dt><dd>{formatCents(expected)}</dd></div>}
-      {payout && <div><dt>Referência do repasse</dt><dd className="break-all"><code>{payout.id}</code></dd></div>}
+      {payout && <div><dt>Referência da antecipação</dt><dd className="break-all"><code>{payout.id}</code></dd></div>}
       <div><dt>Próximo passo</dt><dd>{progress.next}</dd></div>
       <div><dt>{payout?.status === "completed" ? "Envio" : "Por que está assim"}</dt><dd>{payout?.status === "completed" && payout.completed_at ? `Transferência concluída em ${formatDateTime(payout.completed_at)}.` : progress.why}</dd></div>
     </dl>
     {difference !== 0 && <p className="info-banner" role="status">Diferença de {formatCents(Math.abs(difference))} {difference < 0 ? "a menos" : "a mais"} em relação ao líquido da venda. Confira o registro no extrato.</p>}
-    {payout && <p><Link className="table-link" href={historyHref}>Ver repasse no extrato</Link></p>}
+    {payout && <p><Link className="table-link" href={historyHref}>Ver antecipação no extrato</Link></p>}
     <ol className="ps-steps" aria-label="Andamento da antecipação">{steps.map((step, index) => <li key={step.key} className={step.done ? "is-done" : step.key === "transfer" && (payout?.status === "cancelled" || sale.status === "cancelled") ? "is-bad" : index === current ? "is-now" : undefined}><i aria-hidden /><span>{step.label}</span><small>{step.done ? "feito" : index === current ? "aguardando" : ""}</small></li>)}</ol>
     <p className="status-explainer">{INSTALLMENTS_NOTE}</p>
   </section>;

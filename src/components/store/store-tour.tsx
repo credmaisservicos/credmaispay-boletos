@@ -8,10 +8,10 @@ type Step = { title: string; text: string; targets: string[]; sell?: boolean };
 
 const STEPS: Step[] = [
   { title: "Conheça o painel da loja", text: "Veja onde ficam as tarefas do dia a dia. Você pode fechar o tour e voltar pela Ajuda quando precisar.", targets: [] },
-  { title: "Encontre as tarefas da loja", text: "Balcão, Vendas e Clientes são os atalhos principais. No celular, toque em Mais para abrir as outras áreas.", targets: ['.sidebar-nav a[href="/loja/solicitacoes"]', ".mobile-tabbar"] },
-  { title: "Nova solicitação", text: "Comece em Início ou Solicitações. Preencha os dados do cliente, anexe os documentos e envie para análise.", targets: ['.store-home .ob-acts a[href="/loja/solicitacoes/nova"]', ".store-topbar-cta", ".sidebar-cta"], sell: true },
-  { title: "Simular parcelas", text: "Mostre as parcelas ao cliente antes de preencher a ficha. Abra o menu e procure Simular parcelas no Balcão.", targets: ['.sidebar-nav a[href="/loja/simulador"]'] },
-  { title: "Central de ajuda", text: "O botão Ajuda reúne o guia da tela em que você estava, o tutorial, o treinamento e o suporte. Você também pode reiniciar este tour pela Ajuda.", targets: [".store-help-fab", '.ls-help a[href="/loja/tutorial"]'] },
+  { title: "Encontre as tarefas da loja", text: "Use o menu para abrir as áreas disponíveis para seu acesso. No celular, toque em Mais para abrir o menu completo.", targets: ['.sidebar-nav a[href="/loja"]', ".mobile-tabbar", ".mobile-menu-button"] },
+  { title: "Nova solicitação", text: "Use este atalho para preencher os dados do cliente, anexar documentos e solicitar a análise.", targets: ['.ls-help-shortcuts a[href="/loja/solicitacoes/nova"]', ".store-topbar-cta", ".sidebar-cta"], sell: true },
+  { title: "Simular parcelas", text: "Confira as parcelas com o cliente antes de abrir uma solicitação.", targets: ['.ls-help-shortcuts a[href="/loja/simulador"]', '.sidebar-nav a[href="/loja/simulador"]'], sell: true },
+  { title: "Central de ajuda", text: "Quando tiver uma dúvida, procure um guia da tela, abra o tutorial, o treinamento ou o suporte.", targets: ["#help-search", ".store-help-fab"] },
 ];
 
 /** Opens the optional tour from the help page. */
@@ -34,7 +34,7 @@ function findTarget(selectors: string[]) {
  * Guided tour from Help, with focus kept in a dialog and a ring around the highlighted control.
  */
 export function StoreTour({ canSell }: { canSell: boolean }) {
-  const steps = STEPS.filter((step) => !step.sell || canSell);
+  const [steps, setSteps] = useState<Step[]>([]);
   const [index, setIndex] = useState<number | null>(null);
   const [box, setBox] = useState<DOMRect | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -42,18 +42,24 @@ export function StoreTour({ canSell }: { canSell: boolean }) {
   const next = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const start = () => { returnFocus.current = document.activeElement as HTMLElement | null; setIndex(0); };
+    const start = () => {
+      returnFocus.current = document.activeElement as HTMLElement | null;
+      setSteps(STEPS.filter((step) => (!step.sell || canSell) && (step.targets.length === 0 || findTarget(step.targets))));
+      setIndex(0);
+    };
     window.addEventListener(START_EVENT, start);
     return () => window.removeEventListener(START_EVENT, start);
-  }, []);
+  }, [canSell]);
 
   const step = index === null ? null : steps[Math.min(index, steps.length - 1)];
   useEffect(() => {
     if (!step) return;
     if (dialog.current && !dialog.current.open) { dialog.current.showModal(); next.current?.focus(); }
-    const target = findTarget(step.targets);
-    target?.scrollIntoView({ block: "nearest" });
-    const place = () => setBox(target ? target.getBoundingClientRect() : null);
+    findTarget(step.targets)?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    const place = () => {
+      const bounds = findTarget(step.targets)?.getBoundingClientRect();
+      setBox(bounds && bounds.bottom > 0 && bounds.top < window.innerHeight ? bounds : null);
+    };
     const frame = requestAnimationFrame(place);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);

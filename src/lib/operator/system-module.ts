@@ -43,7 +43,7 @@ export function groupByDay<T>(rows: T[], at: (row: T) => string) {
   return groups;
 }
 
-export const SEARCH_TYPES = ["clientes", "solicitacoes", "lojas"] as const;
+export const SEARCH_TYPES = ["clientes", "solicitacoes", "lojas", "vendas", "boletos", "antecipacoes"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 export const searchType = (value: unknown): SearchType | "" => SEARCH_TYPES.find((item) => item === value) ?? "";
 

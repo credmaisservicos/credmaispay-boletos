@@ -9,7 +9,8 @@ import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIE
 import { addDays, monthBefore } from "@/lib/ui/dates";
 import { formatBytes, maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { validCpf } from "@/lib/validation/cpf";
-import { fillAddressFromCep, validPhone } from "@/lib/ui/cep";
+import { fillAddressFromCep, UFS, validPhone } from "@/lib/ui/cep";
+import { parseMoneyCents } from "@/lib/ui/money";
 import { customerFieldError, type CheckedField } from "@/lib/ui/field-checks";
 import { compressImage, photoQualityWarning } from "@/lib/ui/image";
 import { PhoneUploadPanel, type PhoneFile } from "@/components/phone-upload-panel";
@@ -233,7 +234,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   const [saleAmount, setSaleAmount] = useState(initialValues.proposed_sale_amount ?? "");
   const [entryAmount, setEntryAmount] = useState(initialValues.proposed_entry ?? "0");
   // Not every sale has an entry: "Sem entrada" sends 0 and the sale goes straight to the carnet after the contract.
-  const [hasEntry, setHasEntry] = useState(Number(initialValues.proposed_entry ?? 0) > 0);
+  const [hasEntry, setHasEntry] = useState(parseMoneyCents(initialValues.proposed_entry ?? "0") > 0);
   const [installmentCount, setInstallmentCount] = useState(allowedInstallmentCount(initialValues.proposed_installment_count, maxInstallments));
   // Product sold (stock goes down when the sale is completed); only products of the store are listed.
   const [productId, setProductId] = useState(products.some((item) => item.id === initialValues.product_id) ? initialValues.product_id! : "");
@@ -242,18 +243,18 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   const [paymentFrequency, setPaymentFrequency] = useState<PaymentFrequency>(
     PAYMENT_FREQUENCIES.find((frequency) => frequency === initialValues.proposed_payment_frequency) ?? "monthly",
   );
-  const saleAmountCents = Math.round(Number(saleAmount) * 100);
-  const entryAmountCents = Math.round(Number(entryAmount || "0") * 100);
+  const saleAmountCents = parseMoneyCents(saleAmount);
+  const entryAmountCents = parseMoneyCents(entryAmount || "0");
   const count = Number(installmentCount);
   const rateBps = defaultPaymentRatesBps[paymentFrequency];
   let quote: ReturnType<typeof calculateInstallmentTerms> | null = null;
   try {
     quote = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count, rateBps });
   } catch { /* Inputs are incomplete while the store fills the form. */ }
-  const entryTooHigh = saleAmountCents > 0 && entryAmountCents >= saleAmountCents; const entryMissing = hasEntry && entryAmountCents <= 0;
+  const entryTooHigh = saleAmountCents > 0 && entryAmountCents >= saleAmountCents; const entryMissing = hasEntry && !(entryAmountCents > 0);
   // Informative only: entry that keeps the installment (as a monthly amount) within 30% of the declared income.
   const [income, setIncome] = useState(initialValues.monthly_income ?? "");
-  const incomeCents = Math.round(Number(income || "0") * 100);
+  const incomeCents = parseMoneyCents(income || "0");
   const perMonth = { monthly: 1, fortnightly: 26 / 12, weekly: 52 / 12 }[paymentFrequency];
   const maxInstallmentCents = Math.floor(incomeCents * 0.3 / perMonth);
   // installment = ceil((sale - entry + surcharge × n) / n) <= max  <=>  entry >= sale + surcharge × n - max × n
@@ -343,7 +344,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
         else if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) { element.value = value; element.setCustomValidity(""); }
       }
       if (saved.values.proposed_sale_amount) setSaleAmount(saved.values.proposed_sale_amount);
-      if (saved.values.proposed_entry) { setEntryAmount(saved.values.proposed_entry); setHasEntry(Number(saved.values.proposed_entry) > 0); }
+      if (saved.values.proposed_entry) { setEntryAmount(saved.values.proposed_entry); setHasEntry(parseMoneyCents(saved.values.proposed_entry) > 0); }
       if (saved.values.proposed_installment_count) setInstallmentCount(allowedInstallmentCount(saved.values.proposed_installment_count, maxInstallments));
       setPaymentFrequency(PAYMENT_FREQUENCIES.find((frequency) => frequency === saved.values.proposed_payment_frequency) ?? "monthly");
       if (saved.values.product_id !== undefined) setProductId(products.some((item) => item.id === saved.values.product_id) ? saved.values.product_id : "");
@@ -631,14 +632,14 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
           <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" onBlur={(event) => setEmailHint(emailSuggestion(event.currentTarget.value))} />{emailHint && <small className="field-warning">Quis dizer <button type="button" className="table-link" onClick={() => { const input = formRef.current?.elements.namedItem("email"); if (input instanceof HTMLInputElement) input.value = emailHint; setEmailHint(""); markChanged(); }}>{emailHint}</button>?</small>}</div>
           {!company && <>
             <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
-            <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="number" step="0.01" min="0" defaultValue={v("monthly_income")} onChange={(event) => setIncome(event.target.value)} inputMode="decimal" /></div>
+            <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="text" placeholder="1.500,00" defaultValue={v("monthly_income")} onChange={(event) => setIncome(event.target.value)} inputMode="decimal" /></div>
           </>}
         </div>
         {!company && <details className="form-field" open={Object.keys(initialValues).some((key) => key.startsWith("exp_"))}>
           <summary>Despesas mensais do cliente (opcional)</summary>
           <p className="status-explainer">O que o cliente declara pagar por mês. A análise usa o maior valor entre o declarado e o que aparece nos extratos de cada categoria, sem somar os dois. Deixe em branco o que não existe.</p>
           <div className="form-grid">
-            {EXPENSE_FIELDS.map(([key, label]) => <div className="form-field" key={key}><label htmlFor={`exp_${key}`}>{label} (R$)</label><input id={`exp_${key}`} name={`exp_${key}`} type="number" step="0.01" min="0" max="1000000" inputMode="decimal" defaultValue={initialValues[`exp_${key}`] ?? ""} /></div>)}
+            {EXPENSE_FIELDS.map(([key, label]) => <div className="form-field" key={key}><label htmlFor={`exp_${key}`}>{label} (R$)</label><input id={`exp_${key}`} name={`exp_${key}`} type="text" inputMode="decimal" defaultValue={initialValues[`exp_${key}`] ?? ""} /></div>)}
           </div>
         </details>}
       </section>
@@ -703,14 +704,14 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
               {storeSegment === "otica" && <small id="sale_description-hint">Descreva a armação, o tipo de lente e os tratamentos vendidos. Mantenha a receita, o grau e as medidas do cliente fora da proposta.</small>}
               {storeSegment === "pneus" && <small id="sale_description-hint">Informe quantidade, medida, índice de carga e velocidade e os serviços incluídos. A compra empresarial fica vinculada ao CNPJ da compradora.</small>}
             </div>
-            <div className="form-field"><label htmlFor="proposed_sale_amount">Valor da venda (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="number" step="0.01" min="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
+            <div className="form-field"><label htmlFor="proposed_sale_amount">Valor da venda (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
             <div className="form-field"><label htmlFor="entry-none">Entrada</label>
               <div className="chip-row !px-0" role="group" aria-label="Entrada">
                 <button id="entry-none" type="button" className="filter-chip" aria-pressed={!hasEntry} onClick={() => { setHasEntry(false); setEntryAmount("0"); }}>Sem entrada</button>
-                <button type="button" className="filter-chip" aria-pressed={hasEntry} onClick={() => { setHasEntry(true); if (!Number(entryAmount)) setEntryAmount(""); }}>Com entrada</button>
+                <button type="button" className="filter-chip" aria-pressed={hasEntry} onClick={() => { setHasEntry(true); if (!(entryAmountCents > 0)) setEntryAmount(""); }}>Com entrada</button>
               </div>
               {hasEntry
-                ? <><label htmlFor="proposed_entry" className="mt-2">Valor da entrada (R$)</label><input id="proposed_entry" name="proposed_entry" type="number" step="0.01" min="0.01" value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} inputMode="decimal" required aria-invalid={entryTooHigh || undefined} /></>
+                ? <><label htmlFor="proposed_entry" className="mt-2">Valor da entrada (R$)</label><input id="proposed_entry" name="proposed_entry" type="text" value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} inputMode="decimal" required aria-invalid={entryTooHigh || undefined} /></>
                 : <input type="hidden" name="proposed_entry" value="0" />}
               {entryTooHigh && <small className="field-error">A entrada precisa ser menor que o valor da venda.</small>}</div>
             <div className="form-field"><label htmlFor="proposed_installment_count">Quantidade de parcelas</label><select id="proposed_installment_count" name="proposed_installment_count" value={installmentCount} onChange={(event) => setInstallmentCount(event.target.value)} required>{Array.from({ length: maxInstallments }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}x</option>)}</select></div>
@@ -796,7 +797,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
           <div className="lv-receipt-head"><ReceiptText size={20} aria-hidden /><h2>Confira com o cliente</h2><p>Esta é a proposta enviada à análise. A CredMaisPay confirma as condições finais.</p></div>
           <div className="application-review-heading"><h3>{company ? "Empresa e representante" : "Cliente"}</h3><button type="button" className="button-secondary" onClick={() => openStep(0)}>{company ? "Conferir dados" : "Editar cliente"}</button></div>
           {company && <dl><div><dt>Empresa e CNPJ</dt><dd>{formValues.buyer_legal_name} · {formValues.buyer_cnpj}</dd></div><div><dt>Endereço da empresa</dt><dd>{formValues.buyer_address}</dd></div></dl>}
-          <dl><div><dt>{company ? "Nome e CPF do representante" : "Nome e CPF"}</dt><dd>{formValues.full_name} · {formValues.cpf}</dd></div><div><dt>Nascimento</dt><dd>{formValues.birth_date ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.birth_date}T12:00:00Z`)) : "—"}</dd></div><div><dt>Contato</dt><dd>{formValues.phone} · {formValues.email}</dd></div><div><dt>Endereço</dt><dd>{[formValues.address_line, formValues.address_number, formValues.address_complement, formValues.neighborhood, formValues.city, formValues.state, formValues.postal_code].filter(Boolean).join(", ")}</dd></div>{!company && <div><dt>Profissão / renda mensal</dt><dd>{formValues.occupation || "Não informada"} · {formValues.monthly_income ? currency.format(Number(formValues.monthly_income)) : "Renda não informada"}</dd></div>}</dl>
+          <dl><div><dt>{company ? "Nome e CPF do representante" : "Nome e CPF"}</dt><dd>{formValues.full_name} · {formValues.cpf}</dd></div><div><dt>Nascimento</dt><dd>{formValues.birth_date ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.birth_date}T12:00:00Z`)) : "—"}</dd></div><div><dt>Contato</dt><dd>{formValues.phone} · {formValues.email}</dd></div><div><dt>Endereço</dt><dd>{[formValues.address_line, formValues.address_number, formValues.address_complement, formValues.neighborhood, formValues.city, formValues.state, formValues.postal_code].filter(Boolean).join(", ")}</dd></div>{!company && <div><dt>Profissão / renda mensal</dt><dd>{formValues.occupation || "Não informada"} · {formValues.monthly_income ? currency.format(parseMoneyCents(formValues.monthly_income) / 100) : "Renda não informada"}</dd></div>}</dl>
           <div className="application-review-heading"><h3>Proposta</h3><button type="button" className="button-secondary" onClick={() => openStep(1)}>Editar proposta</button></div>
           <dl><div><dt>Produto</dt><dd>{formValues.sale_description || "Não informado"}</dd></div><div><dt>Venda / entrada</dt><dd>{currency.format(saleAmountCents / 100)} / {entryAmountCents > 0 ? currency.format(entryAmountCents / 100) : "sem entrada"}</dd></div><div><dt>Parcelamento estimado</dt><dd>{count} × {quote ? currency.format(quote.installmentCents / 100) : "—"} · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</dd></div><div><dt>Primeiro vencimento</dt><dd>{formValues.proposed_first_due_on ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.proposed_first_due_on}T12:00:00Z`)) : "—"}</dd></div><div><dt>Total das parcelas</dt><dd>{quote ? currency.format(quote.totalCents / 100) : "—"}</dd></div></dl>
           <p className="lv-receipt-total"><span>Parcela estimada</span><strong>{quote ? `${count} × ${currency.format(quote.installmentCents / 100)}` : "—"}</strong></p>
@@ -847,7 +848,6 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   </form>;
 }
 
-const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
 
 const OCCUPATIONS = ["Assalariado(a) CLT", "Autônomo(a)", "Aposentado(a)", "Pensionista", "Servidor(a) público(a)", "Empresário(a)", "MEI", "Comerciante", "Vendedor(a)", "Motorista", "Professor(a)", "Enfermeiro(a)", "Pedreiro", "Eletricista", "Diarista", "Cozinheiro(a)", "Estudante", "Do lar"];
 const EMAIL_DOMAINS = ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com.br", "yahoo.com", "icloud.com", "live.com", "bol.com.br", "uol.com.br"];

@@ -57,8 +57,8 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
   const initialDocument = /^[0-9A-Z]{11,14}$/.test(opened) ? opened : "";
 
   return <div className="page-content store-list-page store-bureau ob-page lv-page">
-    <header className="ob-hello task-workspace"><div><StoreCrumb parent="Loja" href="/loja">Consultas de crédito</StoreCrumb><h1>Consultas de crédito</h1><p>Serviço pago de birô para CPF ou CNPJ. Confira os itens e o custo antes de usar o saldo da loja.</p></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link><Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link><Link className="ob-btn" href="/loja/consulta">Consulta CPF gratuita</Link></div>
+    <header className="ob-hello task-workspace"><div><StoreCrumb parent="Loja" href="/loja">Consulta de crédito (bureau)</StoreCrumb><h1>Consulta de crédito (bureau)</h1><p>Serviço pago para consultar dados externos de CPF ou CNPJ. Confira os itens e o custo antes de usar o saldo da loja.</p></div>
+      <div className="ob-acts"><Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link><Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link>{storeCan(membership, "clientes_ler") && storeCan(membership, "propostas_criar") && <Link className="ob-btn" href="/loja/consulta">Buscar cliente pelo CPF</Link>}</div>
     </header>
     <StoreToast message={params.alerta ? "Alerta de saldo baixo salvo." : null} />
     <section className={`ob-card task-workspace ${styles.balance}`} aria-labelledby="saldo-consultas"><div className="flex flex-wrap items-center justify-between gap-3">

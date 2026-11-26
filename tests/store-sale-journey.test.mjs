@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { storeSaleStep } from "../src/lib/workflow/store-sale.ts";
+import { storeApplicationStep, storeSaleStep } from "../src/lib/workflow/store-sale.ts";
 import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery, fichasReturnParam } from "../src/lib/store/application-list-return.ts";
 
 const activeSale = { status: "active", entry_cents: 0, entry_status: "not_required", entry_charge_method: null };
@@ -10,6 +10,19 @@ const input = {
   detailHref, saleHref, approved: false, sale: activeSale, contractStatus: "accepted",
   contractUnavailable: false, canAccept: true, canComplete: true, canEditDelivery: true, delivery: null, deliveryUnavailable: false,
 };
+
+test("cada situação anterior à venda identifica quem precisa agir", () => {
+  const resumeHref = "/loja/solicitacoes/nova?retomar=id";
+  const context = { detailHref, resumeHref, approvalUntil: "2026-11-24" };
+  for (const [status, owner] of [["draft", "Loja"], ["submitted", "CredMaisPay"], ["in_review", "CredMaisPay"], ["needs_information", "Loja"], ["approved", "Loja"], ["rejected", null], ["cancelled", null], ["sale_completed", "CredMaisPay"]]) {
+    const step = storeApplicationStep({ ...context, status });
+    assert.equal(step.owner, owner, status);
+  }
+  assert.equal(storeApplicationStep({ ...context, status: "draft" }).action.href, resumeHref);
+  assert.equal(storeApplicationStep({ detailHref, status: "draft" }).action, undefined);
+  assert.equal(storeApplicationStep({ ...context, status: "needs_information" }).action.href, `${detailHref}#pendencia`);
+  assert.equal(storeApplicationStep({ ...context, status: "draft", discarded: true }).action, undefined);
+});
 
 test("a loja entra pela confirmação da venda somente enquanto a aprovação é válida", () => {
   assert.equal(storeSaleStep({ ...input, sale: null, approved: false }), null);
@@ -29,12 +42,22 @@ test("o contrato pendente aponta para o link e o aceite, mesmo se houver entrada
   assert.equal(restricted?.action, undefined);
 });
 
-test("entrada recebida na loja vai para repasse e venda cancelada não oferece ação", () => {
+test("entrada recebida na loja vai para o envio e venda cancelada não oferece ação", () => {
   const sale = { ...activeSale, entry_cents: 10000, entry_status: "pending", entry_charge_method: "store_pix" };
   const step = storeSaleStep({ ...input, sale });
-  assert.equal(step?.title, "Repasse da entrada pendente");
+  assert.equal(step?.title, "Envio da entrada pendente");
   assert.equal(step?.action?.href, `${saleHref}#pagamento-entrada`);
-  assert.equal(storeSaleStep({ ...input, sale: { ...sale, status: "cancelled" } }), null);
+  assert.equal(storeSaleStep({ ...input, sale: { ...sale, status: "cancelled" } })?.owner, null);
+});
+
+test("depois da entrega a antecipação aponta para o valor e o responsável atual", () => {
+  const delivery = { scheduled_on: null, delivered_on: "2026-11-23" };
+  const pending = storeSaleStep({ ...input, delivery, advance: { status: "pending" } });
+  assert.equal(pending.action.href, `${detailHref}#antecipacao`);
+  assert.equal(pending.owner, "CredMaisPay");
+  assert.equal(storeSaleStep({ ...input, delivery, advance: { status: "awaiting_approval", missingAccount: true } }).owner, "Loja");
+  assert.equal(storeSaleStep({ ...input, delivery, advance: { status: "completed" } }).owner, null);
+  assert.equal(storeSaleStep({ ...input, advance: { status: "pending" } }).action.href, `${detailHref}#entrega`);
 });
 
 test("entrega agendada e registrada levam ao destino correspondente", () => {

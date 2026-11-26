@@ -199,8 +199,9 @@ async function customer() {
 export async function answerProposal(formData: FormData) {
   const token = await customer();
   const id = z.uuid().safeParse(field(formData, "id"));
-  if (!id.success) redirect("/cliente/inicio");
-  const result = await customerRpc<string>("customer_answer_agreement_proposal", { p_token: token, p_id: id.data, p_accept: field(formData, "accept") === "true" });
+  const choice = field(formData, "accept");
+  if (!id.success || (choice !== "true" && choice !== "false")) redirect("/cliente/inicio?acordo=erro");
+  const result = await customerRpc<string>("customer_answer_agreement_proposal", { p_token: token, p_id: id.data, p_accept: choice === "true" });
   revalidatePath("/cliente/inicio");
   redirect(`/cliente/inicio?acordo=${result ?? "erro"}`);
 }

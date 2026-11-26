@@ -41,9 +41,9 @@ export default async function StoreFinancePage({ searchParams }: { searchParams?
       {canCompareUnits && <Link className="button-secondary" href={`/unidades/resumo?${new URLSearchParams({ unidade: storeId, de: day, ate: day })}`}>Resumo das unidades neste dia</Link>}
     </FinanceHeading>
     {canReadPayouts && <section className="store-report-section" aria-labelledby="finance-payout-title">
-      <div className="ob-head"><div><h2 id="finance-payout-title">Repasses da unidade</h2><p>Posição atual dos envios e total creditado no histórico.</p></div></div>
-      {!payoutRows && <ErrorNote retry>Não foi possível consultar os repasses.</ErrorNote>}
-      <FinanceSummary label="Repasses da unidade" metrics={[
+      <div className="ob-head"><div><h2 id="finance-payout-title">Antecipações da unidade</h2><p>Posição atual dos envios e total creditado no histórico.</p></div></div>
+      {!payoutRows && <ErrorNote retry>Não foi possível consultar as antecipações.</ErrorNote>}
+      <FinanceSummary label="Antecipações da unidade" metrics={[
         { label: "Em aprovação", value: payoutAmount(amount("awaiting_approval")), detail: "A CredMaisPay está conferindo a venda.", href: payoutHref("aprovacao") },
         { label: "Liberados ou em envio", value: payoutAmount(amount("pending") + amount("processing")), detail: "A transferência ainda aguarda confirmação.", href: payoutHref("receber") },
         { label: "Envios em revisão", value: payoutAmount(amount("failed")), detail: "A CredMaisPay está verificando o envio.", href: payoutHref("revisao") },
@@ -56,14 +56,14 @@ export default async function StoreFinancePage({ searchParams }: { searchParams?
       {(!cash?.sales || !cash.retail_sales || (canReadPayouts && !cash.payouts_completed) || !paidToCredMais) && <ErrorNote retry>Parte dos valores do movimento está indisponível.</ErrorNote>}
       <FinanceSummary label="Movimento do dia consultado" metrics={[
         { label: "Recebido no balcão", value: cashAmount(cash?.retail_sales?.amount_cents), detail: "Vendas pagas diretamente à loja.", href: `${cashHref}#vendas-loja` },
-        ...(canReadPayouts ? [{ label: "Repasses creditados no dia", value: cashAmount(cash?.payouts_completed?.amount_cents), detail: "Pela data em que o envio foi concluído.", href: creditsHref }] : []),
+        ...(canReadPayouts ? [{ label: "Antecipações creditadas no dia", value: cashAmount(cash?.payouts_completed?.amount_cents), detail: "Pela data em que o envio foi concluído.", href: creditsHref }] : []),
         { label: "Pago à CredMaisPay", value: cashAmount(paidToCredMais?.amount_cents), detail: "Entradas e parcelas pagas pelos clientes.", href: `${cashHref}#recebimentos` },
         { label: "Vendas no crediário", value: cashAmount(cash?.sales?.amount_cents), detail: "Valor bruto das vendas concluídas no dia.", href: `${cashHref}#conferencia` },
       ]} />
     </section>}
     <FinanceTools title="Ferramentas financeiras" items={[
-      ...(canReadPayouts ? [{ label: "Planejar caixa", description: "Veja por dia ou semana os repasses em aprovação, liberados e confirmados.", href: `/loja/repasses?mes=${day.slice(0, 7)}#calendario` }] : []),
-      ...(storeCan(membership, "propostas_ler") ? [{ label: "Conferir minhas vendas", description: "Abra uma venda concluída para conferir o valor, a comissão e o repasse.", href: "/loja/solicitacoes?filtro=vendidas" }] : []),
+      ...(canReadPayouts ? [{ label: "Planejar caixa", description: "Veja por dia ou semana as antecipações em aprovação, liberadas e confirmadas.", href: `/loja/repasses?mes=${day.slice(0, 7)}#calendario` }] : []),
+      ...(storeCan(membership, "propostas_ler") ? [{ label: "Conferir minhas vendas", description: "Abra uma venda concluída para conferir o valor, a comissão e a antecipação.", href: "/loja/solicitacoes?filtro=vendidas" }] : []),
       ...(storeCan(membership, "propostas_criar") ? [{ label: "Simular margem e pagamentos", description: "Confira condições de crediário, Pix e cartão para uma venda.", href: "/loja/simulador#comparar-recebimentos" }] : []),
       ...(storeCan(membership, "mensalidade_ler") ? [{ label: "Consultar mensalidade e adesão", description: "Veja cobranças e o histórico de pagamentos.", href: "/loja/mensalidade" }] : []),
       ...(canReadReports ? [{ label: "Desempenho da loja", description: "Compare vendas, conversão e ticket médio por período.", href: "/loja/relatorios#resultados" },

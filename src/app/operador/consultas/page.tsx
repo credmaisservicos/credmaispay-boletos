@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ErrorNote } from "@/components/ui";
 import { ModalAction } from "@/components/modal-action";
@@ -98,7 +99,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
       <div className="ob-acts">
         <a className="ob-btn" href="#cs-historico">Histórico de consultas</a>
         {isAdmin && <Link className="ob-btn" href="/operador/configuracoes/consultas">Preços e pacotes</Link>}
-        {isAdmin && <form action={refreshBureauCatalog}><button className="ob-btn" type="submit"><RefreshCw size={14} aria-hidden="true" /> Atualizar catálogo</button></form>}
+        {isAdmin && <form action={refreshBureauCatalog}><PendingSubmit className="ob-btn"><RefreshCw size={14} aria-hidden="true" /> Atualizar catálogo</PendingSubmit></form>}
       </div>
     </header>
     {params.catalogo && <div className="info-banner task-workspace" role="status">{CATALOG[params.catalogo] ?? CATALOG.failed}</div>}
@@ -152,7 +153,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
                     <form action={adjustStoreCredit} className="boleto-form"><input type="hidden" name="store_id" value={store.id} />
                       <label>Valor (R$; negativo para tirar)<input name="amount" required placeholder="50,00 ou -50,00" /></label>
                       <label>Motivo<input name="reason" required minLength={3} maxLength={300} /></label>
-                      <button className="button-primary" type="submit">Registrar ajuste</button></form></ModalAction>}
+                      <PendingSubmit className="button-primary">Registrar ajuste</PendingSubmit></form></ModalAction>}
                   <ModalAction label="Extrato" title={`Extrato · ${store.name}`} triggerClassName="ob-chip">
                     {ledgerError ? <ErrorNote retry>Não foi possível carregar o extrato.</ErrorNote> : statement.length ? <ul className="cs-statement">{statement.map((row, index) => <li key={`${row.created_at}-${index}`}><span>{LEDGER_KIND[row.kind] ?? row.kind}{row.reason ? ` · ${row.reason}` : ""}<small>{formatDateTime(row.created_at)}</small></span><b>{formatCents(Number(row.amount_cents))}</b><small>saldo {formatCents(Number(row.balance_after_cents))}</small></li>)}</ul>
                       : <p className="form-microcopy">Nenhuma movimentação recente.</p>}</ModalAction>

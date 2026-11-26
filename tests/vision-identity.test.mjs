@@ -40,6 +40,7 @@ function setup({ claim, claimError = null, info = { state: "open" }, originLimit
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/http/bounded-body": { readBoundedFormData: async request => { calls.push({ bodyRead: true }); return request.formData(); }, BodyTooLargeError: class extends Error {} },
     "@/lib/logger": { logger: { warn: (...args) => warnings.push(args) } },
+    "@/lib/identity/continuation": { identityContractHref: async () => null },
     "@/lib/identity/capture": capture,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
     "@/lib/customer/request-origin": { checkCustomerRequestOrigin: async (_admin, _request, scope) => { calls.push({ origin: scope }); return originLimit; } },
@@ -88,6 +89,48 @@ test("página ocupada oferece atualizar o mesmo link e só mostra a captura quan
   const closed = await renderCapturePage(info);
   assert.match(closed, /Peça outro/);
   assert.doesNotMatch(closed, /Autorizar captura|Atualizar situação/);
+});
+
+test("a captura avisa antes de cada foto e libera a câmera antes de enviar", async () => {
+  const filename = new URL("../src/app/identidade/[token]/capture-form.tsx", import.meta.url);
+  const { outputText } = ts.transpileModule(readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+  });
+  const module = { exports: {} };
+  const states = [true, true, "camera", 0, null, ""];
+  const refs = [];
+  const steps = [];
+  let stateIndex = 0;
+  let sendPhotos;
+  const jsx = (type, props) => {
+    if (type === "button" && props.children === "Tirar e enviar 3 fotos") sendPhotos = props.onClick;
+    return { type, props };
+  };
+  const react = {
+    useRef(current) { const ref = { current }; refs.push(ref); return ref; },
+    useEffect(mount) { mount(); },
+    useState() { const index = stateIndex++; return [states[index], (value) => { states[index] = value; }]; },
+  };
+  const browser = { speechSynthesis: { cancel() {}, speak(prompt) { steps.push(prompt.text); } } };
+  const document = { createElement: () => ({ getContext: () => ({ drawImage: () => steps.push("captura") }), toBlob: (done) => done(new Blob([JPEG], { type: "image/jpeg" })) }) };
+  const send = async (_url, { body }) => {
+    assert.equal(body.getAll("frame").length, 3);
+    steps.push("envio");
+    return Response.json({ ok: true });
+  };
+  new Function("require", "module", "exports", "window", "document", "setTimeout", "fetch", "SpeechSynthesisUtterance", outputText)(
+    name => name === "react" ? react : name === "react/jsx-runtime" ? { jsx, jsxs: jsx } : {}, module, module.exports,
+    browser, document, (done) => done(), send, class { constructor(text) { this.text = text; } },
+  );
+  module.exports.CaptureForm({ token });
+  refs[0].current = { videoWidth: 640, videoHeight: 480 };
+  refs[1].current = { getTracks: () => [{ stop: () => steps.push("câmera desligada") }] };
+  await sendPhotos();
+  assert.deepEqual(steps, [
+    "Vamos tirar três fotos. Olhe para a câmera.", "Foto 1 de 3.", "captura", "Foto 2 de 3.", "captura",
+    "Foto 3 de 3.", "captura", "câmera desligada", "Enviando as fotos.", "envio", "Fotos recebidas.",
+  ]);
+  assert.equal(states[2], "done");
 });
 
 test("a captura abre uma única câmera e termina o stream recebido depois de sair da página", async () => {

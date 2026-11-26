@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { noteUndoRemaining } from "../src/lib/store/note-undo.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
@@ -27,4 +28,14 @@ test("the migration chain validates legacy customer-note links before accepting 
 test("the store dashboard embeds reminder customers through the tenant-scoped relationship", () => {
   const home = readFileSync(new URL("../src/app/loja/page.tsx", import.meta.url), "utf8");
   assert.match(home, /from\("store_customer_notes"\)\.select\("[^"]*customers!store_customer_notes_customer_same_store!inner\(full_name\)"\)\.eq\("store_id", storeId\)/);
+});
+
+test("undo expires as soon as the 30 second window closes", () => {
+  const version = "2026-11-26T12:30:00.000000+00:00";
+  const timestamp = Date.parse(version);
+  assert.equal(noteUndoRemaining(version, timestamp), 30_000);
+  assert.equal(noteUndoRemaining(version, timestamp + 29_999), 1);
+  assert.equal(noteUndoRemaining(version, timestamp + 30_000), 0);
+  assert.equal(noteUndoRemaining(version, timestamp - 1), 0);
+  assert.equal(noteUndoRemaining("bad-time", timestamp), 0);
 });

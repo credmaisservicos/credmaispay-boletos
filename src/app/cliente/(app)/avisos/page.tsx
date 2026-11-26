@@ -9,7 +9,7 @@ import { customerRpc } from "@/lib/customer/session";
 import { ActionMenu } from "@/components/action-menu";
 import { manageCustomerActivity } from "@/app/actions/personal-organization";
 import { BackToAccount } from "../back-to-account";
-import { requestThreadHref } from "../navigation.mjs";
+import { installmentActivityHref, requestThreadHref } from "../navigation.mjs";
 
 type Event = { key: string; at: string; icon: typeof Bell; title: string; text: string; href: string };
 type Preference = { event_key: string; event_at: string; read_at: string | null; archived_at: string | null };
@@ -42,8 +42,8 @@ export default async function CustomerNoticesPage({ searchParams }: { searchPara
   const notices = noticeRows ?? [];
   const events: Event[] = [
     ...overview.purchases.map((purchase) => ({ key: `c-${purchase.sale_id}`, at: purchase.created_at, icon: ShoppingBag, title: "Compra registrada", text: `${purchase.product} · ${purchase.store}`, href: `/cliente/compras/${purchase.sale_id}` })),
-    ...overview.purchases.filter((purchase) => purchase.contract?.accepted_at).map((purchase) => ({ key: `k-${purchase.sale_id}`, at: purchase.contract!.accepted_at!, icon: FileSignature, title: "Contrato aceito", text: purchase.product, href: `/cliente/compras/${purchase.sale_id}` })),
-    ...overview.purchases.flatMap((purchase) => purchase.installments.filter((item) => item.paid_at).map((item) => ({ key: `p-${purchase.sale_id}-${item.number}`, at: item.paid_at!, icon: CheckCircle2, title: `Parcela ${item.number} paga`, text: `${money(Number(item.paid_amount_cents ?? item.amount_cents))} · ${purchase.product}`, href: `/cliente/compras/${purchase.sale_id}` }))),
+    ...overview.purchases.filter((purchase) => purchase.contract?.accepted_at).map((purchase) => ({ key: `k-${purchase.sale_id}`, at: purchase.contract!.accepted_at!, icon: FileSignature, title: "Contrato aceito", text: purchase.product, href: `/cliente/compras/${purchase.sale_id}#contrato` })),
+    ...overview.purchases.flatMap((purchase) => purchase.installments.filter((item) => item.paid_at).map((item) => ({ key: `p-${purchase.sale_id}-${item.number}`, at: item.paid_at!, icon: CheckCircle2, title: `Parcela ${item.number} paga`, text: `${money(Number(item.paid_amount_cents ?? item.amount_cents))} · ${purchase.product}`, href: installmentActivityHref(purchase.sale_id, item.number) }))),
     ...notices.map((notice) => {
       const text = noticeText(notice.kind, notice.details);
       return { key: `n-${notice.id}`, at: notice.created_at, icon: notice.kind === "preapproval" ? BadgeCheck : Gift, title: text.title, text: text.body, href: text.url };

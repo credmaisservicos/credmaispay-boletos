@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import Link from "next/link";
 import { Suspense } from "react";
 import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
@@ -104,7 +105,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
       <summary className="disclosure-button">Configurar meta mensal</summary>
       <form action={setOperationGoal} className="fc-goal mt-2">
       <label htmlFor="op-goal">Meta mensal de vendas da operação (R$)</label>
-      <div><input id="op-goal" name="goal" inputMode="decimal" defaultValue={goalRow?.operation_goal_cents ? (Number(goalRow.operation_goal_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="ex.: 100.000,00" /><button className="ob-btn is-dark" type="submit">Salvar meta</button></div>
+      <div><input id="op-goal" name="goal" inputMode="decimal" defaultValue={goalRow?.operation_goal_cents ? (Number(goalRow.operation_goal_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="ex.: 100.000,00" /><PendingSubmit className="ob-btn is-dark">Salvar meta</PendingSubmit></div>
       <small className="ob-label">Aparece em Indicadores para acompanhar o mês. Deixe vazio para não usar meta.</small>
     </form></details>}
     <FinanceTools title="Ferramentas do fechamento" items={[

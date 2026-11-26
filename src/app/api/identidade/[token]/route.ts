@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
 import { logger } from "@/lib/logger";
 import { CAPTURE_LIMITS, CAPTURE_TOKEN_PATTERN, hashCaptureToken, isCaptureImage } from "@/lib/identity/capture";
+import { identityContractHref } from "@/lib/identity/continuation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { checkCustomerRequestOrigin } from "@/lib/customer/request-origin";
 import { VISION_COMPARE_TIMEOUT_MS, visionCompare } from "@/lib/vision/client";
@@ -133,5 +134,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     logger.warn({ code: error.code }, "identity capture finalization failed");
     return release(503, "unavailable");
   }
-  return NextResponse.json({ ok: true }, { headers: noStore });
+  const continueTo = await identityContractHref(admin, claimed.application_id).catch(() => null);
+  return NextResponse.json(continueTo ? { ok: true, continueTo } : { ok: true }, { headers: noStore });
 }

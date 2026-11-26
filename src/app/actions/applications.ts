@@ -14,18 +14,13 @@ import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/pa
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { addDays } from "@/lib/ui/dates";
 import { todayInBrazil } from "@/lib/ui/labels";
+import { parseMoneyCents as moneyToCents } from "@/lib/ui/money";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { queueReturnHref } from "@/app/operador/queue-context";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { validCpf } from "@/lib/validation/cpf";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 import { shareSaleLinks } from "./ux-wave";
-
-const moneyToCents = (value: string) => {
-  const match = /^(\d{1,9})(?:[.,](\d{1,2}))?$/.exec(value.trim());
-  if (!match) return Number.NaN;
-  return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-};
 
 const percentToBps = (value: string) => {
   const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value.trim());
@@ -76,7 +71,7 @@ async function saveDeclaredExpenses(client: NonNullable<Awaited<ReturnType<typeo
     const raw = formData ? value(formData, `exp_${category}`).trim() : "";
     if (!raw) continue;
     const cents = moneyToCents(raw);
-    if (!Number.isFinite(cents) || cents < 0) return "Confira os valores das despesas mensais.";
+    if (!Number.isFinite(cents) || cents < 0 || cents > 100_000_000) return "Confira os valores das despesas mensais.";
     if (cents > 0) items.push({ category, monthly_cents: cents });
   }
   const { error } = await client.rpc("save_declared_expenses", { p_application_id: applicationId, p_items: items });

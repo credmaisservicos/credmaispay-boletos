@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { FileSignature } from "lucide-react";
 import { regenerateSaleContract } from "@/app/actions/contracts";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -12,7 +13,7 @@ export function ContractCard({ contract, area, saleId, applicationId, canManage 
   contract: SaleContract | null; area: "operator" | "store"; saleId: string; applicationId: string; canManage: boolean;
 }) {
   const regenerate = canManage && area === "operator" && contract?.status !== "accepted"
-    ? <form action={regenerateSaleContract} className="mt-2"><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="application_id" value={applicationId} /><button className="button-secondary" type="submit">{contract ? "Gerar de novo com o modelo atual" : "Gerar contrato"}</button></form>
+    ? <form action={regenerateSaleContract} className="mt-2"><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="application_id" value={applicationId} /><PendingSubmit className="button-secondary">{contract ? "Gerar de novo com o modelo atual" : "Gerar contrato"}</PendingSubmit></form>
     : null;
   return <section className="detail-card">
     <h2><FileSignature size={15} className="mr-1 inline" />Contrato do cliente</h2>

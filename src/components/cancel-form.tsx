@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { ModalAction } from "@/components/modal-action";
 import type { ReactNode } from "react";
 import { XCircle } from "lucide-react";
@@ -37,7 +38,7 @@ export function CancelForm({ action, hidden, summary, warning, button, confirm =
       </> : <label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label>}
       {preview}
       {confirm && <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Confirmo o cancelamento</label>}
-      <button className="button-secondary button-danger !min-h-9" type="submit"><XCircle size={13} /> {button}</button>
+      <PendingSubmit className="button-secondary button-danger !min-h-9"><XCircle size={13} /> {button}</PendingSubmit>
     </form>
   </ModalAction>;
 }

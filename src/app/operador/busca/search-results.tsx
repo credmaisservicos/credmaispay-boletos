@@ -5,6 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Search } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
 import { selectByIds } from "@/lib/queries/batch";
+import { COMMERCE_LABELS, searchCommerce, type CommerceKind } from "@/lib/queries/search-commerce";
+import { CommerceSearchHits } from "@/components/commerce-search-hits";
 import { searchType, type SearchType } from "@/lib/operator/system-module";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
@@ -14,7 +16,7 @@ import "./busca.css";
 type Customer = { id: string; store_id: string; full_name: string; cpf: string; phone: string };
 type Application = { id: string; store_id: string; customer_id: string; protocol: string; status: string; proposed_sale_amount_cents: number; created_at: string };
 
-const TYPE_LABELS: Record<SearchType, string> = { clientes: "Clientes", solicitacoes: "Solicitações", lojas: "Lojas" };
+const TYPE_LABELS: Record<SearchType, string> = { clientes: "Clientes", solicitacoes: "Solicitações", lojas: "Lojas", ...COMMERCE_LABELS };
 
 /** Operator global search: results grouped by type, a filter per type and keyboard walk-through. RLS still applies. */
 export async function OperatorSearchResults({ client, query, sealedRef = "", type: typeParam }: { client: SupabaseClient; query: string; sealedRef?: string; type?: string }) {
@@ -41,8 +43,11 @@ export async function OperatorSearchResults({ client, query, sealedRef = "", typ
   lookupError ||= Boolean(customerAppsError || namesError || storeRowsError);
   const customerName = new Map(names.map((row) => [row.id, row.full_name]));
   const storeName = new Map(storeRows.map((row) => [row.id, row.name]));
-  const counts: Record<SearchType, number> = { clientes: customers.length, solicitacoes: all.length, lojas: stores.length };
-  const total = counts.clientes + counts.solicitacoes + counts.lojas;
+  const financial = term.length >= 2 ? await searchCommerce(client, q, all.map((item) => ({ ...item, customerName: customerName.get(item.customer_id) })), "operator") : null;
+  lookupError ||= Boolean(financial?.error);
+  const counts: Record<SearchType, number> = { clientes: customers.length, solicitacoes: all.length, lojas: stores.length,
+    vendas: financial?.vendas.length ?? 0, boletos: financial?.boletos.length ?? 0, antecipacoes: financial?.antecipacoes.length ?? 0 };
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const show = (kind: SearchType) => !only || only === kind;
   const typeHref = (kind: SearchType | "") => `/operador/busca?${new URLSearchParams({ ...(sealedRef ? { ref: sealedRef } : { q }), ...(kind ? { tipo: kind } : {}) })}`;
 
@@ -51,7 +56,7 @@ export async function OperatorSearchResults({ client, query, sealedRef = "", typ
     <header className="ob-hello"><div><p>Busca</p><h1>{q ? `Resultados para “${q}”` : "Buscar"}</h1></div></header>
     <SearchForm to="/operador/busca" role="search" className="bs-form">
       <label className="ob-search"><Search size={16} aria-hidden="true" /><span className="screen-reader-only">Buscar</span>
-        <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} placeholder="Nome, CPF, telefone, protocolo ou loja" />
+        <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} placeholder="Nome, CPF, protocolo ou referência do boleto" />
         {only && <input type="hidden" name="tipo" value={only} />}
         <button className="ob-btn is-dark" type="submit">Buscar</button></label>
       {digits.length === 11 && <Link className="ob-btn" href={cpfHref(digits)}>Visão completa do CPF</Link>}
@@ -62,8 +67,8 @@ export async function OperatorSearchResults({ client, query, sealedRef = "", typ
       {(Object.keys(TYPE_LABELS) as SearchType[]).map((kind) => <Link key={kind} className="ob-chip" href={typeHref(kind)} aria-current={only === kind ? "true" : undefined}>{TYPE_LABELS[kind]} {lookupError ? "" : counts[kind]}</Link>)}
     </nav>}
     {lookupError && <ErrorNote retry>Alguns resultados não puderam ser carregados. Confira a conexão e tente novamente; a busca pode estar incompleta.</ErrorNote>}
-    {q.length < 2 && <p className="ob-ghost">Digite pelo menos 2 letras. Procuramos clientes (nome, CPF ou telefone), solicitações (protocolo) e lojas.</p>}
-    {!lookupError && q.length >= 2 && total === 0 && <p className="ob-ghost">Nada encontrado. Confira a grafia ou busque por parte do nome, CPF ou protocolo.</p>}
+    {q.length < 2 && <p className="ob-ghost">Busque clientes, solicitações, lojas, vendas, boletos ou antecipações. Digite pelo menos dois caracteres.</p>}
+    {!lookupError && q.length >= 2 && total === 0 && <p className="ob-ghost">Nada encontrado. Confira o nome, CPF, protocolo ou referência do boleto.</p>}
     {total > 0 && <div className="bs-groups">
       {show("clientes") && <section className="ob-card" aria-labelledby="bs-clientes"><div className="ob-head"><h2 id="bs-clientes">Clientes</h2><span className="ob-label">{customers.length}</span></div>
         {customers.length === 0 ? <p className="ob-ghost">Nenhum cliente.</p> : <ul className="ob-list">{customers.map((row) => <li key={row.id}><Link data-search-hit href={cpfHref(row.cpf)}>
@@ -74,6 +79,7 @@ export async function OperatorSearchResults({ client, query, sealedRef = "", typ
       {show("lojas") && <section className="ob-card" aria-labelledby="bs-lojas"><div className="ob-head"><h2 id="bs-lojas">Lojas</h2><span className="ob-label">{stores.length}</span></div>
         {stores.length === 0 ? <p className="ob-ghost">Nenhuma loja.</p> : <ul className="ob-list">{stores.map((row) => <li key={row.id}><Link data-search-hit href={`/operador/lojas/${row.id}`}>
           <span className="ob-txt"><strong>{row.name}</strong><small>{row.slug}</small></span><span className="ob-arrow" aria-hidden="true">→</span></Link></li>)}</ul>}</section>}
+      {financial && (Object.keys(COMMERCE_LABELS) as CommerceKind[]).filter((kind) => show(kind) && (only || financial[kind].length > 0)).map((kind) => <CommerceSearchHits key={kind} kind={kind} hits={financial[kind]} />)}
     </div>}
   </div>;
 }

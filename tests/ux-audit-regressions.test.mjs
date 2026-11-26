@@ -149,8 +149,11 @@ test("bureau and identity flows explain their current step while waiting", () =>
   assert.match(bureau, /purposeReady/);
   assert.match(bureau, /Pronto para consultar/);
   assert.match(identity, /Etapas da conferência de identidade/);
-  assert.match(identity, /Enviando 3 fotos/);
-  assert.match(identity, /aria-busy=\{step === "opening" \|\| step === "sending"\}/);
+  assert.match(identity, /Enviando as três fotos/);
+  assert.match(identity, /Preparando as três fotos/);
+  assert.match(identity, /Foto \$\{frame\} de \$\{FRAMES\}/);
+  assert.match(identity, /role="status" aria-live="polite" aria-atomic="true"/);
+  assert.match(identity, /disabled=\{busy\}/);
 });
 
 test("mobile demo exposes selected details and gives the store a direct new-proposal action", () => {

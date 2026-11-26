@@ -13,6 +13,16 @@ export function PageLoading() {
   </div>;
 }
 
+export function PublicRouteError({ retry }: { retry: () => void }) {
+  return <main className="portal-page">
+    <section className="portal-card" role="alert">
+      <h1>Não foi possível carregar esta página</h1>
+      <p>Confira a conexão e tente abrir este mesmo link novamente.</p>
+      <button type="button" className="button-primary" onClick={retry}><RotateCcw size={16} aria-hidden /> Tentar novamente</button>
+    </section>
+  </main>;
+}
+
 export function RouteError({ error, retry, homeHref, homeLabel, variant = "panel" }: { error: unknown; retry: () => void; homeHref: string; homeLabel: string; variant?: "panel" | "customer" }) {
   useEffect(() => {
     console.error(error);

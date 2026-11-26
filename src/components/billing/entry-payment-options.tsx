@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { CopyButton } from "@/components/copy-button";
 import { PixQr } from "@/components/billing/pix-qr";
 import { formatDateTime, isFutureInstant } from "@/lib/ui/labels";
@@ -10,7 +11,7 @@ const METHODS: { key: EntryMethod; label: string }[] = [
   { key: "customer_pix", label: "Pix do cliente" },
   { key: "pix_auto", label: "Pix Automático (entrada + parcelas)" },
   { key: "card", label: "Cartão de crédito" },
-  { key: "store_pix", label: "Dinheiro na loja" },
+  { key: "store_pix", label: "Recebi em dinheiro · enviar entrada" },
 ];
 
 /** The entry always goes to CredMaisPay: shows the open charge for its method and lets the seller switch method.
@@ -25,7 +26,7 @@ export function EntryPaymentOptions({ sale, applicationId, action, returnQuery, 
   const form = (key: EntryMethod, label: string, primary: boolean) => <form action={action} key={key}>
     <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="application_id" value={applicationId} /><input type="hidden" name="method" value={key} />
     {returnQuery && <input type="hidden" name="voltar" value={returnQuery} />}
-    <button className={primary ? "button-primary w-full" : "button-secondary"} type="submit">{label}</button>
+    <PendingSubmit className={primary ? "button-primary w-full" : "button-secondary"}>{label}</PendingSubmit>
   </form>;
 
   return <div className="entry-payment">
@@ -36,10 +37,10 @@ export function EntryPaymentOptions({ sale, applicationId, action, returnQuery, 
         : method === "card"
           ? <small className="text-muted">O cliente aponta a câmera do celular e paga com o cartão na página segura do Asaas.</small>
           : method === "store_pix"
-            ? <small className="text-muted">Cliente pagou em dinheiro. Este Pix é da loja para a CredMaisPay; não o envie ao cliente.</small>
+            ? <small className="text-muted">O cliente pagou em dinheiro. Use este Pix para enviar a entrada da loja à CredMaisPay.</small>
             : <small className="text-muted">O cliente aponta o app do banco para pagar aqui no balcão.</small>}
       <div className="inline-actions">
-        <CopyButton value={code} label={method === "card" ? "Copiar link do cartão" : method === "store_pix" ? "Copiar Pix de repasse" : "Copiar código Pix"} />
+        <CopyButton value={code} label={method === "card" ? "Copiar link do cartão" : method === "store_pix" ? "Copiar Pix para envio da entrada" : "Copiar código Pix"} />
         {method === "card" && <a className="row-subtle-link" href={code} target="_blank" rel="noreferrer">Abrir página de pagamento</a>}
         {expires && <small className="text-muted">Válido até {formatDateTime(expires)}</small>}
       </div>

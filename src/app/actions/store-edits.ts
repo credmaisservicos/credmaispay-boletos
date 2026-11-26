@@ -7,6 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
 import { storeFormReturnHref, storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 import { MAX_STORE_LOGO_BYTES, sniffStoreLogo } from "@/lib/store/store-logo";
+import { noteUndoRemaining } from "@/lib/store/note-undo";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const flag = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
@@ -47,11 +48,29 @@ export async function updateStoreCustomerNote(formData: FormData) {
 export async function setStoreCustomerNoteDone(formData: FormData) {
   const context = await store();
   const { id, customerId, back } = noteTarget(formData);
-  const { data, error } = await context.client.from("store_customer_notes").update({ done: field(formData, "done") !== "no" }).eq("id", id).eq("customer_id", customerId).select("id");
-  if (error || !data?.length) redirect(flag(back, "erro=nota-permissao"));
+  const done = field(formData, "done") !== "no";
+  const { data, error } = await context.client.from("store_customer_notes").update({ done }).eq("store_id", context.membership!.store_id!)
+    .eq("id", id).eq("customer_id", customerId).eq("done", !done).select("done_changed_at").maybeSingle();
+  if (error || !data) redirect(flag(back, "aba=contatos&erro=nota-permissao"));
   revalidatePath(back);
   revalidatePath("/loja");
-  redirect(flag(back, "nota=1"));
+  const params = new URLSearchParams({ aba: "contatos", nota: done ? "feito" : "reaberto" });
+  if (done && data.done_changed_at) { params.set("desfazer", id); params.set("versao", data.done_changed_at); }
+  redirect(flag(back, params.toString()));
+}
+
+export async function undoStoreCustomerNoteDone(formData: FormData) {
+  const context = await store();
+  const { id, customerId, back } = noteTarget(formData);
+  const version = field(formData, "versao");
+  const errorHref = flag(back, "aba=contatos&erro=nota-desfazer");
+  if (!noteUndoRemaining(version)) redirect(errorHref);
+  const { data, error } = await context.client.from("store_customer_notes").update({ done: false }).eq("store_id", context.membership!.store_id!)
+    .eq("id", id).eq("customer_id", customerId).eq("done", true).eq("done_changed_at", version).select("id");
+  if (error || !data?.length) redirect(errorHref);
+  revalidatePath(back);
+  revalidatePath("/loja");
+  redirect(flag(back, "aba=contatos&nota=desfeito"));
 }
 
 export async function deleteStoreCustomerNote(formData: FormData) {

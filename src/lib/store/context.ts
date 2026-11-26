@@ -36,6 +36,14 @@ export async function requireStore(allowWhenBlocked = false) {
   return context;
 }
 
+/** The menu and directory share the same check for the active unit. */
+export const loadStoreNetworkAdmin = cache(async () => {
+  const { client, storeId, membership } = await loadStore();
+  if (membership.role !== "store_admin") return false;
+  const { data } = await client.rpc("my_store_network");
+  return Array.isArray(data) && (data as { store_id: string; active: boolean }[]).some((unit) => unit.store_id === storeId && unit.active);
+});
+
 /** Store context for pages limited by the staff profile (the database applies the same rule to sales and payouts). Several capabilities: all are required. */
 export async function requireStoreCan(capability: StoreCapability | StoreCapability[], allowWhenBlocked = false) {
   const context = await requireStore(allowWhenBlocked);

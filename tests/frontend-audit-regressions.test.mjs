@@ -61,6 +61,30 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 const CPF = "11144477735";
 const CNPJ = "12.ABC.345/01DE-35";
 
+test("the help tour uses visible controls and skips steps without a reachable target", () => {
+  const window = fakeWindow();
+  window.innerWidth = 390;
+  window.innerHeight = 844;
+  const box = { width: 250, height: 42, top: 20, bottom: 62, left: 10, right: 260 };
+  const target = (inert = false) => ({ getBoundingClientRect: () => box, closest: () => inert ? {} : null });
+  const targets = {
+    '.sidebar-nav a[href="/loja"]': [target(true)],
+    ".mobile-tabbar": [target()],
+    '.ls-help-shortcuts a[href="/loja/solicitacoes/nova"]': [target()],
+    '.sidebar-nav a[href="/loja/simulador"]': [target(true)],
+    "#help-search": [target()],
+  };
+  const document = { querySelectorAll: selector => targets[selector] ?? [] };
+  const view = mount("components/store/store-tour.tsx", "StoreTour", { canSell: true }, {}, { window, document });
+  view.render();
+  window.dispatchEvent(new Event("cmp-store-tour-start"));
+  for (const title of ["Conheça o painel da loja", "Encontre as tarefas da loja", "Nova solicitação", "Central de ajuda"]) {
+    assert.equal(view.render().find(node => node.type === "h2").props.children, title);
+    view.buttons().find(button => ["Próximo", "Concluir"].includes(view.label(button))).props.onClick();
+  }
+  assert.equal(view.render().length, 0);
+});
+
 // 1 — checklist of the phone upload follows the proposal rules
 test("phone checklist: three statements and a separate proof of income are required", async () => {
   const { phoneChecklist } = await import("../src/lib/uploads/phone-checklist.ts");
@@ -224,7 +248,9 @@ test("customer registration returns the typed values on error", async () => {
   assert.equal(invalid.error, "Informe um CPF válido.");
   assert.equal(invalid.values.full_name, "Maria Souza");
   assert.equal(calls.length, 1, "the invalid CPF never reaches the database");
-  assert.match(readFileSync(src("components/customer-registration-form.tsx"), "utf8"), /defaultValue=\{state\.values\?\.\[name\]/);
+  const registrationFormSource = readFileSync(src("components/customer-registration-form.tsx"), "utf8");
+  assert.match(registrationFormSource, /const value = String\(state\.values\?\.\[name\] \?\? customer\?\.\[name\]/);
+  assert.match(registrationFormSource, /defaultValue=\{mask \? mask\(value\) : value\}/);
 });
 
 // 7 — a temporary failure keeps the valid login link

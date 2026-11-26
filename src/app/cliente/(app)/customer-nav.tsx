@@ -9,7 +9,7 @@ const ITEMS = [
   { href: "/cliente/inicio", label: "Início", icon: Home, related: [] },
   { href: "/cliente/pagamentos", label: "Pagamentos", icon: ReceiptText, related: ["/cliente/negociar"] },
   { href: "/cliente/compras", label: "Compras", icon: ShoppingBag, related: ["/cliente/pos-venda"] },
-  { href: "/cliente/mais", label: "Conta", icon: UserRound, related: ["/cliente/atendimento", "/cliente/documentos", "/cliente/ajuda", "/cliente/financas", "/cliente/lojas", "/cliente/simular", "/cliente/seguranca", "/cliente/avisos", "/cliente/indique", "/cliente/historico", "/cliente/oportunidades"] },
+  { href: "/cliente/mais", label: "Mais", icon: UserRound, related: ["/cliente/atendimento", "/cliente/documentos", "/cliente/ajuda", "/cliente/financas", "/cliente/lojas", "/cliente/simular", "/cliente/seguranca", "/cliente/avisos", "/cliente/indique", "/cliente/historico", "/cliente/oportunidades"] },
 ];
 
 const isWithin = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);

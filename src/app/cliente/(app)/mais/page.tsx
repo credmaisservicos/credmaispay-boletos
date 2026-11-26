@@ -16,7 +16,7 @@ export default async function CustomerMorePage({ searchParams }: { searchParams:
     token ? customerRpc<string>("public_referral_program", {}) : Promise.resolve(null), cookies(), searchParams,
   ]);
   if (overview.registration) return <>
-    <div className="capp-page-heading"><h1 className="capp-title">Sua conta</h1></div>
+    <div className="capp-page-heading"><h1 className="capp-title">Mais</h1></div>
     <section className="capp-account-profile" aria-label="Seus dados">
       <span className="capp-avatar"><UserRound size={26} aria-hidden /></span>
       <div><strong>{overview.name}</strong><p>Cadastro na {overview.registration.store}</p></div>
@@ -26,17 +26,17 @@ export default async function CustomerMorePage({ searchParams }: { searchParams:
     <form action="/api/cliente/sair" method="post"><button type="submit" className="capp-button is-secondary capp-logout"><LogOut size={18} aria-hidden /> Sair da conta</button></form>
   </>;
   const groups = [
-    { title: "Encontrar documentos e ajuda", items: [
+    { title: "Minha conta", items: [
+      { href: "/cliente/seguranca", icon: KeyRound, title: "Segurança e privacidade", text: "Contatos, biometria, aparelhos e dados pessoais" },
       { href: "/cliente/documentos", icon: FolderOpen, title: "Meus documentos", text: "Contratos, recibos e declarações" },
-      { href: "/cliente/atendimento", icon: Headset, title: "Atendimento", text: "Abra ou acompanhe um pedido" },
       { href: "/cliente/avisos", icon: Bell, title: "Avisos", text: "Comunicados e respostas recentes" },
       { href: "/cliente/historico", icon: History, title: "Meu histórico", text: "Interesses, atendimentos e pós-venda" },
+    ] },
+    { title: "Ajuda", items: [
+      { href: "/cliente/atendimento", icon: Headset, title: "Atendimento", text: "Abra ou acompanhe um pedido" },
       { href: "/cliente/ajuda", icon: ShieldAlert, title: "Ajuda e proteção", text: "Confira boletos e links oficiais" },
     ] },
-    { title: "Cuidar do acesso", items: [
-      { href: "/cliente/seguranca", icon: KeyRound, title: "Segurança e privacidade", text: "Contatos, biometria, aparelhos e dados pessoais" },
-    ] },
-    { title: "Próxima compra", items: [
+    { title: "Ofertas e indicações", items: [
       { href: "/cliente/lojas", icon: Store, title: "Lojas parceiras", text: "Encontre onde comprar com a CredMaisPay" },
       { href: "/cliente/oportunidades", icon: Store, title: "Minha próxima compra", text: "Salve intenções de compra e acompanhe o contato da loja" },
       { href: "/cliente/simular", icon: Calculator, title: "Simular uma compra", text: "Veja como as parcelas cabem no seu orçamento" },
@@ -45,7 +45,7 @@ export default async function CustomerMorePage({ searchParams }: { searchParams:
     ] },
   ];
   return <>
-    <div className="capp-page-heading"><h1 className="capp-title">Sua conta</h1></div>
+    <div className="capp-page-heading"><h1 className="capp-title">Mais</h1></div>
     {params.indicacao === "indisponivel" && <p className="capp-toast is-info" role="status">O programa de indicações está indisponível agora.</p>}
     <section className="capp-account-profile" aria-label="Seus dados">
       <span className="capp-avatar"><UserRound size={26} aria-hidden /></span>

@@ -66,8 +66,8 @@ test("antecipação: cada situação vem dos registros e nunca de parcelas pagas
   assert.equal(keyOf({ sale, contract: { status: "pending" } }), "awaiting-accept");
   assert.equal(keyOf({ sale, contract: { status: "accepted" } }), "entry-pending");
   const storeRemittance = advanceProgress({ sale: { ...sale, entry_charge_method: "store_pix" }, contract: { status: "accepted" } });
-  assert.equal(storeRemittance.situation, "Aguardando o repasse da loja");
-  assert.equal(storeRemittance.next, "Conclua o Pix de repasse à CredMaisPay.");
+  assert.equal(storeRemittance.situation, "Aguardando o envio da entrada");
+  assert.equal(storeRemittance.next, "Envie a entrada à CredMaisPay por Pix.");
   assert.equal(keyOf({ sale: { ...sale, entry_cents: 0, entry_status: "not_required" }, contract: { status: "accepted" } }), "ready");
   assert.equal(keyOf({ sale: { ...sale, entry_status: "paid" }, contract: { status: "accepted" } }), "ready");
   assert.equal(keyOf({ payout: { status: "awaiting_approval" } }), "approval");
@@ -87,20 +87,20 @@ test("linha do tempo da venda: só mostra entrada quando existe e não promete s
   const withEntry = advanceSteps({ sale: { status: "active", entry_cents: 100, entry_status: "paid" }, contract: { status: "accepted" }, payout: { status: "pending", approved_at: "2026-11-01T00:00:00Z" } });
   assert.deepEqual(withEntry.map((step) => [step.key, step.done]), [["contract", true], ["entry", true], ["approval", true], ["transfer", false]]);
   const storeEntry = advanceSteps({ sale: { status: "active", entry_cents: 100, entry_status: "pending", entry_charge_method: "store_pix" }, contract: { status: "accepted" }, payout: null });
-  assert.equal(storeEntry.find((step) => step.key === "entry").label, "Repasse à CredMaisPay");
+  assert.equal(storeEntry.find((step) => step.key === "entry").label, "Envio da entrada à CredMaisPay");
   const noEntry = advanceSteps({ sale: { status: "active", entry_cents: 0, entry_status: "not_required" }, contract: { status: "pending" }, payout: null });
   assert.deepEqual(noEntry.map((step) => step.key), ["contract", "approval", "transfer"]);
   assert.equal(advanceSteps({ sale: { status: "cancelled", entry_cents: 0 }, contract: null, payout: { status: "cancelled" } }).at(-1).label, "Cancelada");
 });
 
-test("repasse de entrada da loja não vira cobrança ou lembrete para o cliente", () => {
+test("envio da entrada da loja não vira cobrança ou lembrete para o cliente", () => {
   const detail = read("src/app/loja/solicitacoes/[id]/page.tsx");
   assert.match(detail, /sale\.entry_charge_method !== "store_pix"/);
   assert.match(detail, /storeSaleStep\(/);
-  assert.match(read("src/lib/workflow/store-sale.ts"), /Repasse da entrada pendente/);
+  assert.match(read("src/lib/workflow/store-sale.ts"), /Envio da entrada pendente/);
   assert.match(detail, /Este código é da loja para a CredMaisPay; não o envie ao cliente/);
   const tutorial = read("src/lib/store/tutorial.ts");
-  assert.match(tutorial, /acompanhe o repasse sem cobrar de novo/);
+  assert.match(tutorial, /já pagou em dinheiro à loja, acompanhe o envio da entrada à CredMaisPay/);
 });
 
 test("migration: funções novas com search_path vazio, anônimo sem execução, autorização explícita e sem tocar user_memberships.active", () => {

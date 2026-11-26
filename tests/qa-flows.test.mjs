@@ -156,6 +156,7 @@ test("public links require a complete, safe origin and an encoded store slug", t
 test("global search rejects a repeated URL query without crashing", async () => {
   const SearchResults = load("../src/components/search-results.tsx", {
     "@/lib/queries/batch": { selectByIds: async () => ({ data: [], error: null }) },
+    "@/lib/queries/search-commerce": { COMMERCE_LABELS: {} },
     "@/lib/ui/search-params.mjs": { queryText: storeQueryText },
   }).SearchResults;
   const tree = await SearchResults({ client: {}, area: "store", query: ["um", "dois"] });
@@ -165,6 +166,7 @@ test("global search read failure never claims no results", async () => {
   const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve({ data: null, error: { message: "offline" } }) : () => query });
   const SearchResults = load("../src/components/search-results.tsx", {
     "@/lib/queries/batch": { selectByIds: async () => ({ data: [], error: null }) },
+    "@/lib/queries/search-commerce": { COMMERCE_LABELS: {}, searchCommerce: async () => null },
     "@/lib/ui/search-params.mjs": { queryText: storeQueryText },
   }).SearchResults;
   const tree = await SearchResults({ client: { from: () => query }, area: "store", query: "Maria" });

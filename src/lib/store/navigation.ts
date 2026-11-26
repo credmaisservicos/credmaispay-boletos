@@ -1,6 +1,6 @@
 import {
   Bell, Building2, Calculator, CalendarClock, FileText, History, Home, Inbox, LifeBuoy,
-  Megaphone, Monitor, Package, Receipt, Search, SearchCheck, ShoppingBag, UserRound, Users, Wallet,
+  LineChart, Megaphone, Monitor, Package, Receipt, Search, SearchCheck, ShoppingBag, UserRound, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { storeCan, type StaffPermissions } from "./permissions";
@@ -8,7 +8,7 @@ import { storeCan, type StaffPermissions } from "./permissions";
 type StoreMember = { role: string; staff_profile?: string | null; staff_permissions?: StaffPermissions | Record<string, unknown> | null };
 export type StoreDestination = { href: string; label: string; description: string };
 export type StoreModule = { href: string; label: string; icon: LucideIcon; tabs: StoreDestination[] };
-export type StoreNavGroup = { label: string; items: StoreModule[] };
+export type StoreNavGroup = { label: string; items: StoreModule[]; tools?: true };
 
 const destination = (path: string, label: string, description: string): StoreDestination => ({ href: `/loja${path}`, label, description });
 const navModule = (label: string, icon: LucideIcon, ...tabs: StoreDestination[]): StoreModule => ({ href: tabs[0].href, label, icon, tabs });
@@ -34,31 +34,28 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
   const products = [
     ...(can("produtos_ler") ? [destination("/produtos", "Catálogo", "Consulte produtos, preços e variações cadastradas.")] : []),
     ...(can("estoque_ler") ? [destination("/produtos/estoque", "Estoque", "Confira o saldo das variações e os movimentos.")] : []),
-    ...(can("etiquetas_gerar") ? [destination("/etiquetas", "Etiquetas", "Prepare etiquetas e cartazes de preço para os produtos.")] : []),
   ];
   const money = [
     ...(finance ? [destination("/financeiro", "Visão geral", "Acompanhe os indicadores financeiros da unidade.")] : []),
-    ...(can("repasses_ler") ? [destination("/repasses", "Recebimentos", "Confira antecipações, valores previstos e transferências concluídas.")] : []),
+    ...(can("repasses_ler") ? [destination("/repasses", "Antecipações", "Confira o que a loja tem a receber e as transferências concluídas.")] : []),
     ...(can("caixa_ler") ? [destination("/caixa", "Movimento do dia", "Confira entradas da loja e os registros do dia escolhido.")] : []),
     ...(can("mensalidade_ler") ? [monthly] : []),
     ...(can("financeiro_ler") ? [destination("/relatorios", "Saúde da carteira", "Veja vendas, aprovações e atrasos no período escolhido."),
       destination("/cobrancas", "Clientes em atraso", "Acompanhe parcelas em atraso. A cobrança é da CredMaisPay.")] : []),
   ];
 
-  return [
+  const groups: StoreNavGroup[] = [
     { label: "Balcão", items: [
       page(Home, "", "Início", "Veja o que precisa de atenção no balcão desta unidade."),
       ...(sell ? [page(Inbox, "/fichas", "Fichas online", "Confira o que chegou pelo link da loja.")] : []),
       ...(can("propostas_criar") ? [page(Calculator, "/simulador", "Simular parcelas", "Confira as condições de parcelamento para o cliente.")] : []),
-      ...(sell ? [page(Monitor, "/tv", "Tela do balcão", "Acompanhe o andamento das propostas em uma tela de atendimento.")] : []),
     ] },
     { label: "Vendas", items: [
       ...(sell ? [page(FileText, "/solicitacoes", "Solicitações", "Acompanhe propostas e vendas.")] : []),
       ...(can("agenda_ler") ? [
         navModule("Orçamentos e contatos", CalendarClock,
           destination("/orcamentos", "Orçamentos", "Prepare propostas comerciais e combine o retorno com o cliente."),
-          destination("/agenda", "Agenda da loja", "Veja os contatos e retornos que precisam de acompanhamento."),
-          ...(sell ? [destination("/funil-comercial", "Funil comercial", "Identifique em que etapa cada oportunidade está.")] : [])),
+          destination("/agenda", "Agenda da loja", "Veja os contatos e retornos que precisam de acompanhamento.")),
       ] : []),
       ...(sell || can("caixa_lancar") ? [page(ShoppingBag, "/vendas-pagas", "Vendas pagas", "Registre ou consulte vendas pagas na loja.")] : []),
       ...(can("pos_venda_ler") ? [page(ShoppingBag, "/pos-venda", "Pós-venda", "Acompanhe laboratório, retirada, entrega, troca ou devolução.")] : []),
@@ -67,18 +64,15 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
     { label: "Clientes", items: [
       ...(can("clientes_ler") ? [navModule("Clientes", UserRound,
         destination("/clientes", "Clientes", "Encontre o cadastro, o histórico da compra e as formas de contato."),
-        ...(sell ? [destination("/recompra", "Prontos para nova compra", "Veja clientes com histórico para oferecer uma nova compra.")] : []),
-        destination("/avaliacoes", "Avaliações", "Leia as avaliações que clientes fizeram das compras.")),
-        ...(can("propostas_criar") ? [page(Search, "/consulta", "Ver cadastro pelo CPF", "Localize o cliente no balcão e confira os próximos passos.")] : [])] : []),
-      ...(consultations.length ? [navModule("Consultas de crédito", SearchCheck, ...consultations)] : []),
+        ...(sell ? [destination("/recompra", "Prontos para nova compra", "Veja clientes com histórico para oferecer uma nova compra.")] : [])),
+        ...(can("propostas_criar") ? [page(Search, "/consulta", "Buscar cliente pelo CPF", "Localize o cadastro interno do cliente e confira os próximos passos.")] : [])] : []),
+      ...(consultations.length ? [navModule("Consulta de crédito (bureau)", SearchCheck, ...consultations)] : []),
     ] },
     ...(money.length ? [{ label: "Dinheiro", items: [navModule(finance ? "Financeiro" : monthly.label, Wallet, ...money)] }] : []),
     { label: "Minha loja", items: [
       page(Building2, "/perfil", "Dados da loja", "Confira os contatos, o endereço e a apresentação da unidade."),
       page(UserRound, "/conta", "Minha conta", "Atualize sua senha, confira seus acessos e gerencie a verificação em duas etapas."),
-      navModule("Divulgação", Megaphone,
-        destination("/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
-        destination("/materiais", "Materiais", "Baixe peças da CredMaisPay para divulgar o crediário.")),
+      page(Megaphone, "/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
       ...(admin && networkAdmin ? [navModule("Matriz e filiais", Building2, { href: "/unidades", label: "Matriz e filiais", description: "Acompanhe a rede, escolha uma unidade ou gerencie as equipes." })]
         : admin && multiUnit ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),
       ...(admin && multiUnit ? [
@@ -88,5 +82,15 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
         destination("/comunicados", "Comunicados", "Leia os avisos enviados pela CredMaisPay.")),
       page(History, "/historico", "Atividades da loja", "Consulte o histórico da operação desta unidade."),
     ] },
-  ].filter((group) => group.items.length);
+    { label: "Mais ferramentas", tools: true, items: [
+      ...(sell ? [page(Monitor, "/tv", "Tela do balcão", "Acompanhe o andamento das propostas em uma tela de atendimento.")] : []),
+      ...(sell && can("agenda_ler") ? [page(LineChart, "/funil-comercial", "Funil comercial", "Identifique em que etapa cada oportunidade está.")] : []),
+      ...(can("etiquetas_gerar") ? [page(Package, "/etiquetas", "Etiquetas", "Prepare etiquetas e cartazes de preço para os produtos.")] : []),
+      page(Megaphone, "/materiais", "Materiais", "Baixe peças da CredMaisPay para divulgar o crediário."),
+      ...(can("clientes_ler") ? [page(UserRound, "/avaliacoes", "Avaliações", "Leia as avaliações que clientes fizeram das compras.")] : []),
+      page(Users, "/mural", "Mural da equipe", "Leia e publique recados da equipe da loja."),
+      ...(admin ? [page(LineChart, "/desempenho", "Metas e ranking", "Acompanhe a meta mensal e as vendas da equipe.")] : []),
+    ] },
+  ];
+  return groups.filter((group) => group.items.length);
 }

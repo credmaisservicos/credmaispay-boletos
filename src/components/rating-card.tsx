@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { Star } from "lucide-react";
 import { rateApplication } from "@/app/actions/improvements";
 
@@ -12,7 +13,7 @@ export function RatingCard({ applicationId, rating }: { applicationId: string; r
         <fieldset className="rating-stars"><legend className="screen-reader-only">Nota de 1 a 5</legend>
           {[1, 2, 3, 4, 5].map((value) => <label key={value}><input type="radio" name="rating" value={value} required /> <span>{value}</span></label>)}</fieldset>
         <div className="form-field"><label htmlFor="rating-comment">Comentário (opcional)</label><input id="rating-comment" name="comment" maxLength={500} /></div>
-        <div><button className="button-secondary" type="submit">Enviar avaliação</button></div>
+        <div><PendingSubmit className="button-secondary">Enviar avaliação</PendingSubmit></div>
       </form>}
   </section>;
 }

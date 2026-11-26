@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Camera, CheckCircle2, LoaderCircle } from "lucide-react";
-import { fillAddressFromCep } from "@/lib/ui/cep";
-import { maskCpf } from "@/lib/ui/masks";
+import { fillAddressFromCep, UFS } from "@/lib/ui/cep";
+import { customerFieldError } from "@/lib/ui/field-checks";
+import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { BuyerCompanyFields } from "@/components/buyer-company-fields";
 
 const ERRORS: Record<string, string> = {
@@ -32,6 +33,8 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
   const [cpf, setCpf] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [invalidFields, setInvalidFields] = useState<string[]>([]);
+  const [cpfError, setCpfError] = useState("");
   const [uploadUrl, setUploadUrl] = useState<string | null>(null);
   const submissionToken = useRef<string | null>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
@@ -39,7 +42,9 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    if (busy) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const data = Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)]));
     const storageKey = `credmaispay:ficha:${slug}`;
     let token = submissionToken.current;
@@ -52,7 +57,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
       submissionToken.current = token;
       try { sessionStorage.setItem(storageKey, token); } catch { /* The in-memory token still protects retries in this page. */ }
     }
-    setBusy(true); setMessage("");
+    setBusy(true); setMessage(""); setInvalidFields([]);
     let result: { ok?: boolean; upload_url?: string; error?: string; fields?: string[] };
     try {
       const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, referral, submission_token: token, consent: data.consent === "yes" }) });
@@ -66,8 +71,12 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
         submissionToken.current = null;
         try { sessionStorage.removeItem(storageKey); } catch { /* Continue without browser storage. */ }
       }
-      const fields = (result.fields ?? []).map((key) => LABELS[key] ?? key).join(", ");
+      const invalid = result.fields ?? (result.error === "invalid_cpf" ? ["cpf"] : []);
+      setInvalidFields(invalid);
+      const fields = invalid.map((key) => LABELS[key] ?? key).join(", ");
       setMessage(`${ERRORS[result.error ?? ""] ?? "Não foi possível enviar agora. Confira a internet e tente de novo, ou fale com a loja no WhatsApp abaixo."}${fields ? ` (${fields})` : ""}`);
+      const firstField = formElement.elements.namedItem(invalid[0] ?? "");
+      if (firstField instanceof HTMLElement) firstField.focus();
       return;
     }
     try { sessionStorage.removeItem(storageKey); } catch { /* The successful upload link is already visible. */ }
@@ -82,7 +91,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
     <p className="capp-muted">O link das fotos vale por 3 dias. A loja entra em contato com você.</p>
   </section>;
 
-  return <form onSubmit={submit} className="capp-card capp-form">
+  return <form onSubmit={submit} className="capp-card capp-form" aria-busy={busy}>
     {allowCompanyBuyer && <>
       <label htmlFor="f-buyer-type">Tipo de comprador</label>
       <select id="f-buyer-type" name="buyer_type" value={buyerType} disabled={busy} onChange={event => setBuyerType(event.currentTarget.value)}>
@@ -93,30 +102,33 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
     <h2 className="capp-form-title">{company ? "Dados do representante" : "Seus dados"}</h2>
     <p className="capp-muted">{company ? "Informe o CPF e o contato de quem representa a empresa. A proposta de compra será feita no CNPJ informado." : "Tenha em mãos seu CPF e número de celular. Prepare também os documentos de identidade, endereço e renda para enviar após a ficha."}</p>
     <label htmlFor="f-name">{company ? "Nome completo do representante" : "Nome completo"}</label>
-    <input id="f-name" name="full_name" autoComplete="name" required minLength={5} maxLength={180} />
+    <input id="f-name" name="full_name" autoComplete="name" required minLength={5} maxLength={180} aria-invalid={invalidFields.includes("full_name") || undefined} />
     <label htmlFor="f-cpf">{company ? "CPF do representante" : "CPF"}</label>
-    <input id="f-cpf" name="cpf" inputMode="numeric" value={cpf} onChange={(event) => setCpf(maskCpf(event.target.value))} placeholder="000.000.000-00" required minLength={14} maxLength={14} />
+    <input id="f-cpf" name="cpf" inputMode="numeric" value={cpf} onChange={(event) => { event.currentTarget.setCustomValidity(""); setCpfError(""); setCpf(maskCpf(event.target.value)); }}
+      onBlur={(event) => { const error = customerFieldError("cpf", event.currentTarget.value); event.currentTarget.setCustomValidity(error); setCpfError(error); }}
+      placeholder="000.000.000-00" required minLength={14} maxLength={14} aria-invalid={Boolean(cpfError) || invalidFields.includes("cpf") || undefined} aria-describedby={cpfError ? "public-cpf-error" : undefined} />
+    {cpfError && <p id="public-cpf-error" className="field-error" role="alert">{cpfError}</p>}
     <div className="capp-form-row">
-      <div><label htmlFor="f-birth">Nascimento (opcional)</label><input id="f-birth" name="birth_date" type="date" /></div>
-      <div><label htmlFor="f-phone">Celular (WhatsApp)</label><input id="f-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" required /></div>
+      <div><label htmlFor="f-birth">Nascimento (opcional)</label><input id="f-birth" name="birth_date" type="date" autoComplete="bday" aria-invalid={invalidFields.includes("birth_date") || undefined} /></div>
+      <div><label htmlFor="f-phone">Celular (WhatsApp)</label><input id="f-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(11) 99999-9999" required aria-invalid={invalidFields.includes("phone") || undefined} onChange={(event) => { event.currentTarget.value = maskPhone(event.currentTarget.value); }} /></div>
     </div>
     <label htmlFor="f-email">E-mail (opcional)</label>
-    <input id="f-email" name="email" type="email" autoComplete="email" />
+    <input id="f-email" name="email" type="email" autoComplete="email" aria-invalid={invalidFields.includes("email") || undefined} />
 
     <h2 className="capp-form-title">{company ? "Endereço do representante (opcional)" : "Endereço (opcional)"}</h2>
     <div className="capp-form-row">
-      <div><label htmlFor="f-cep">CEP</label><input id="f-cep" name="postal_code" inputMode="numeric" maxLength={9} autoComplete="postal-code" onChange={(event) => void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" })} /></div>
+      <div><label htmlFor="f-cep">CEP</label><input id="f-cep" name="postal_code" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" onChange={(event) => { event.currentTarget.value = maskCep(event.currentTarget.value); void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }); }} /></div>
       <div><label htmlFor="f-number">Número</label><input id="f-number" name="address_number" maxLength={30} /></div>
     </div>
     <label htmlFor="f-street">Rua</label>
     <input id="f-street" name="address_line" maxLength={180} autoComplete="address-line1" />
     <label htmlFor="f-complement">Complemento</label>
-    <input id="f-complement" name="address_complement" maxLength={100} />
+    <input id="f-complement" name="address_complement" maxLength={100} autoComplete="address-line2" />
     <label htmlFor="f-neighborhood">Bairro</label>
     <input id="f-neighborhood" name="neighborhood" maxLength={100} />
     <div className="capp-form-row">
-      <div><label htmlFor="f-city">Cidade</label><input id="f-city" name="city" maxLength={100} /></div>
-      <div><label htmlFor="f-state">UF</label><input id="f-state" name="state" maxLength={2} placeholder="SP" /></div>
+      <div><label htmlFor="f-city">Cidade</label><input id="f-city" name="city" maxLength={100} autoComplete="address-level2" /></div>
+      <div><label htmlFor="f-state">UF</label><select id="f-state" name="state" autoComplete="address-level1" defaultValue="" aria-invalid={invalidFields.includes("state") || undefined}><option value="">Selecione</option>{UFS.map((uf) => <option key={uf}>{uf}</option>)}</select></div>
     </div>
 
     <h2 className="capp-form-title">{company ? "Compra (opcional)" : "Renda e compra (opcional)"}</h2>
@@ -133,6 +145,6 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
     <select id="f-visit" name="preferred_visit" defaultValue=""><option value="">Tanto faz</option><option>Hoje</option><option>Amanhã</option><option>Esta semana, de manhã</option><option>Esta semana, à tarde</option><option>No fim de semana</option><option>Prefiro que a loja me chame</option></select>
     <label className="capp-check"><input type="checkbox" name="consent" value="yes" required /> {company ? `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar a proposta de crédito da empresa que represento.` : `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar meu crédito.`}</label>
     {message && <p className="capp-toast is-bad" role="alert">{message}</p>}
-    <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null} Enviar ficha</button>
+    <button className="capp-button" type="submit" disabled={busy}>{busy ? <><LoaderCircle size={18} className="spin" aria-hidden /> Enviando…</> : "Enviar ficha"}</button>
   </form>;
 }

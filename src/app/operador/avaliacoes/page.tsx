@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
 import { Search } from "lucide-react";
@@ -88,7 +89,7 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
           <ModalAction label={row.reply ? "Editar resposta" : "Responder"} title="Responder à avaliação" subtitle={storeName.get(row.store_id) ?? "Loja"} triggerClassName="ob-chip">
             <form action={replyCustomerRating} className="decision-form"><input type="hidden" name="id" value={row.id} />
               <label htmlFor={`reply-${row.id}`}>Resposta para o cliente</label><textarea id={`reply-${row.id}`} name="reply" required minLength={2} maxLength={1000} rows={4} defaultValue={row.reply ?? ""} />
-              <button className="ob-btn is-dark" type="submit">Enviar resposta</button></form>
+              <PendingSubmit pendingLabel="Enviando?" className="ob-btn is-dark">Enviar resposta</PendingSubmit></form>
           </ModalAction></div>
       </li>)}</ul>}
     </section>}

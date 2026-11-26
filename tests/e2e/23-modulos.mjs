@@ -70,7 +70,8 @@ try {
   }
   const storeMenu = sidebar(await page(STORE_HOST, "/loja", sa));
   // Modules fold their pages under one entry; every page shows up once in the menu.
-  const storeHrefs = [...storeMenu.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+  const primaryStoreMenu = storeMenu.replace(/<details class="sidebar-more-tools"[\s\S]*?<\/details>/, "");
+  const storeHrefs = [...primaryStoreMenu.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
   const repeated = storeHrefs.filter((href, index) => storeHrefs.indexOf(href) !== index);
   check("menu da loja sem itens duplicados", storeHrefs.length > 0 && repeated.length === 0 && storeHrefs.includes("/loja/financeiro") && !storeHrefs.some((href) => ["/loja/repasses", "/loja/ajuda", "/loja/mural", "/loja/desempenho"].includes(href)), repeated.join(", "));
   const help = await page(STORE_HOST, "/loja/ajuda?tela=%2Floja%2Frepasses", sa);

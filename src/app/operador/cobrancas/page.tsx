@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ModalAction } from "@/components/modal-action";
 import { queryText } from "@/lib/ui/search-params.mjs";
@@ -171,7 +172,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td className="cb-amount"><span className="cb-mobile-label" aria-hidden>Valor</span>{formatCents(item.amount_cents)}</td>
             <td><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
             <td className="cb-acts"><div className="ob-acts">
-              {href ? <a href={href} target="_blank" rel="noreferrer" className="ob-chip">2ª via do boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={pageHref(page)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></ModalAction> : null}
+              {href ? <a href={href} target="_blank" rel="noreferrer" className="ob-chip">2ª via do boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={pageHref(page)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><PendingSubmit className="button-primary !min-h-9">Salvar boleto</PendingSubmit></form></ModalAction> : null}
               <ActionMenu label="Mais ações" title="Opções da parcela">
                 <Link className="button-secondary" href={'/crediario/carnes/' + item.sale_id}>Abrir carnê</Link>
                 {canFinance && href && !["paid", "cancelled"].includes(item.status) && <BoletoCorrection kind="installment" id={item.id} url={href} line={item.digitable_line} />}

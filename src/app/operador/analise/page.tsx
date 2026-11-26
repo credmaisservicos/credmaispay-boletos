@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { cpfHref, sealDocument } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -214,12 +215,12 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
         <div className="form-field"><label htmlFor="restriction-reason">Motivo (de 5 a 500 caracteres)</label><textarea id="restriction-reason" name="reason" rows={3} minLength={5} maxLength={500} required /></div>
         <div className="form-field"><label htmlFor="restriction-until">Validade (opcional)</label><input id="restriction-until" name="expires_on" type="date" min={todayInBrazil(1)} /></div>
         <p className="form-microcopy">Depois de salvar, você continua nesta ficha.</p>
-        <div><button className="button-primary" type="submit">Incluir restrição</button></div></form></ModalAction>
+        <div><PendingSubmit className="button-primary">Incluir restrição</PendingSubmit></div></form></ModalAction>
         <ModalAction label="Definir limite do CPF" title="Limite de crédito do CPF" triggerClassName="aw-btn"><form action={setCreditLimit} className="decision-form">
         <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} />
         <div className="form-field"><label htmlFor="limit">Limite (R$)</label><input id="limit" name="limit" inputMode="decimal" defaultValue={creditLimit ? (Number(creditLimit.limit_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="Ex.: 2.000,00" /></div>
         <div className="form-field"><label htmlFor="limit-reason">Motivo (opcional)</label><input id="limit-reason" name="reason" maxLength={300} defaultValue={creditLimit?.reason ?? ""} /></div>
-        <div className="inline-actions"><button className="button-primary" type="submit">Salvar limite</button></div></form>
+        <div className="inline-actions"><PendingSubmit className="button-primary">Salvar limite</PendingSubmit></div></form>
         {creditLimit && <div className="mt-2"><ConfirmAction action={setCreditLimit} hidden={{ cpf: customer.cpf, return_to: back, remove: "1" }} label="Remover limite" warning="O CPF fica sem limite manual: a análise deixa de avisar quando a proposta passa do valor." confirmLabel="Confirmo a remoção do limite" /></div>}</ModalAction>
         <ModalAction label="Conceder pré-aprovado" title="Pré-aprovação" subtitle="Uma oferta: cada compra ainda passa pela análise." triggerClassName="aw-btn" wide><form action={grantPreapproval} className="decision-form">
         <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} />
@@ -227,7 +228,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
         <div className="form-field"><label htmlFor="pre-installments">Máximo de parcelas (opcional)</label><input id="pre-installments" name="max_installments" type="number" min={1} max={24} /></div>
         <div className="form-field"><label htmlFor="pre-until">Válido até</label><input id="pre-until" name="valid_until" type="date" required min={today} max={todayInBrazil(366)} /></div>
         <div className="form-field"><label htmlFor="pre-note">Observação interna (opcional)</label><input id="pre-note" name="note" maxLength={300} /></div>
-        <div><button className="button-primary" type="submit">Conceder pré-aprovação</button></div></form></ModalAction>
+        <div><PendingSubmit className="button-primary">Conceder pré-aprovação</PendingSubmit></div></form></ModalAction>
         </div>
       </details>}
       <span className="aw-sep" aria-hidden="true" />
@@ -279,7 +280,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           {(noteRows ?? []).length > 0 && <ol className="aw-timeline">{((noteRows ?? []) as { id: string; body: string; created_at: string; author_id: string }[]).map((note) => <li key={note.id}><b>{note.author_id === user.id ? "Você" : operatorName.get(note.author_id) ?? "Operador"} · {formatDateTime(note.created_at)}</b> {note.body}</li>)}</ol>}
           <form action={addApplicationInternalNote} className="aw-note"><input type="hidden" name="application_id" value={application.id} />
             <label className="screen-reader-only" htmlFor="note-body">Nova nota</label><textarea id="note-body" name="body" rows={2} maxLength={2000} required placeholder="Ex.: liguei para a loja, cliente confirmou a renda." />
-            <button className="ob-btn" type="submit">Adicionar nota</button></form></section>
+            <PendingSubmit className="ob-btn">Adicionar nota</PendingSubmit></form></section>
       </div>
 
       <aside className="ob-card ob-dark om-rise aw-decide" aria-label="Decisão">
@@ -293,7 +294,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           <CreditDecision key={application.id} company={company} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} proposedInstallmentCents={application.proposed_installment_cents} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={company ? null : aiRequest} />
           <form action={saveChecklistInSequence} className="aw-check"><input type="hidden" name="application_id" value={application.id} />
             <fieldset><legend>Checklist de apoio à decisão</legend>{checklistItems.map((item) => <label key={item.key}><input type="checkbox" name="items" value={item.key} defaultChecked={checked.has(item.key)} /> {item.label}</label>)}</fieldset>
-            <button className="ob-white-btn" type="submit">Salvar checklist</button></form>
+            <PendingSubmit className="ob-white-btn">Salvar checklist</PendingSubmit></form>
         </>}
         {application.status === "submitted" && !takenByOther && !canCredit && <p>A análise de crédito é feita por analistas ou administradores.</p>}
         {canDecide && application.status === "submitted" && <p>Ao registrar a decisão, a solicitação fica com você.</p>}

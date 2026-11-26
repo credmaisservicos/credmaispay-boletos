@@ -5670,6 +5670,7 @@ export type Database = {
           created_by: string
           customer_id: string
           done: boolean
+          done_changed_at: string | null
           id: string
           kind: string
           remind_on: string | null

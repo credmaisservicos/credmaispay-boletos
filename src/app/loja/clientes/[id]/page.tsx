@@ -9,9 +9,11 @@ import { notFound } from "next/navigation";
 import { Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Sparkles, Star, UserRound, X } from "lucide-react";
 import "./ficha.css";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
-import { deleteStoreCustomerNote, setStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
+import { deleteStoreCustomerNote, setStoreCustomerNoteDone, undoStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
 import { addStoreCustomerNote, updateStoreCustomerTag } from "@/app/actions/wave2";
 import { MAX_CUSTOMER_TAGS } from "@/lib/store/customer-tags";
+import { noteUndoRemaining } from "@/lib/store/note-undo";
+import { PendingSubmit } from "@/components/pending-submit";
 import { CustomerFile } from "@/components/customer-file";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { sealQuery } from "@/lib/security/document-ref.mjs";
@@ -29,7 +31,7 @@ const TABS = [["resumo", "Resumo"], ["compras", "Compras"], ["contatos", "Contat
 const NOTE_KINDS: Record<string, string> = { nota: "Nota", ligacao: "Ligação", whatsapp: "WhatsApp", visita: "Visita à loja", retorno: "Retornar contato" };
 
 /** Customer file for the store: registration, financial summary, purchases and history (this store only). */
-export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; nota?: string; etiquetas?: string; referencia?: string; cadastro?: string; erro?: string; voltar?: string; origem?: string; pagina?: string }> }) {
+export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; nota?: string; etiquetas?: string; referencia?: string; cadastro?: string; erro?: string; voltar?: string; origem?: string; pagina?: string; desfazer?: string; versao?: string }> }) {
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -64,10 +66,13 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   </div>;
   if (!customer) notFound();
   const [{ data: notes, error: notesError }, { data: tagRow, error: tagsError }, { data: references, error: referencesError }] = await Promise.all([
-    client.from("store_customer_notes").select("id, kind, body, remind_on, done, created_by, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(100),
+    client.from("store_customer_notes").select("id, kind, body, remind_on, done, created_by, created_at, done_changed_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(100),
     client.from("store_customer_tags").select("tags, favorite").eq("customer_id", id).maybeSingle(),
     client.from("customer_references").select("id, name, phone, relation").eq("customer_id", id).order("created_at"),
   ]);
+  const undoNote = query.nota === "feito" ? notes?.find((note) => note.id === query.desfazer && note.done && note.done_changed_at === query.versao
+    && (note.created_by === user.id || membership.role === "store_admin")) : null;
+  const undoMs = undoNote && typeof query.versao === "string" ? noteUndoRemaining(query.versao) : 0;
   const phone = customer.phone.replace(/\D/g, "");
   const tags: string[] = tagRow?.tags ?? [];
 
@@ -92,10 +97,15 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         {canManage && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
       </div></header>
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
-    <StoreToast message={query.cadastro ? "Cadastro atualizado." : query.nota || query.etiquetas || query.referencia ? "Cliente atualizado." : null} />
+    <StoreToast message={query.nota === "feito" ? "Lembrete marcado como feito." : query.nota === "desfeito" ? "Lembrete restaurado." : query.nota === "reaberto" ? "Lembrete reaberto." : query.cadastro ? "Cadastro atualizado." : query.nota || query.etiquetas || query.referencia ? "Cliente atualizado." : null}
+      durationMs={undoMs || undefined} action={undoNote && undoMs > 0 && <form action={undoStoreCustomerNoteDone}>
+        <input type="hidden" name="id" value={undoNote.id} /><input type="hidden" name="customer_id" value={customer.id} />
+        <input type="hidden" name="versao" value={undoNote.done_changed_at ?? ""} />
+        <PendingSubmit className="button-secondary" pendingLabel="Desfazendo…">Desfazer</PendingSubmit>
+      </form>} />
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
     <nav className="ob-chips cf-tabs" aria-label="Seções da ficha">{TABS.map(([key, label]) => <Link key={key} className="ob-chip" href={detailHref(key)} aria-current={tab === key ? "page" : undefined} scroll={false}>{label}</Link>)}</nav>
-    {query.erro && query.erro !== "gestao" && <div className="form-error mb-3" role="alert">{query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : query.erro === "etiquetas" ? `Não foi possível salvar a etiqueta. Use de 1 a 24 caracteres, até ${MAX_CUSTOMER_TAGS} por cliente.` : query.erro === "etiquetas-permissao" ? "Seu perfil não permite alterar etiquetas. Fale com o responsável da loja." : "Não foi possível salvar. Confira o texto."}</div>}
+    {query.erro && query.erro !== "gestao" && <div className="form-error mb-3" role="alert">{query.erro === "nota-desfazer" ? "O prazo para desfazer passou ou o lembrete já mudou. Confira a situação atual." : query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : query.erro === "etiquetas" ? `Não foi possível salvar a etiqueta. Use de 1 a 24 caracteres, até ${MAX_CUSTOMER_TAGS} por cliente.` : query.erro === "etiquetas-permissao" ? "Seu perfil não permite alterar etiquetas. Fale com o responsável da loja." : "Não foi possível salvar. Confira o texto."}</div>}
     {(tab === "resumo" || tab === "contatos") && <section className="ob-card cf-contact" aria-labelledby="customer-contact">
       <div><h2 id="customer-contact">Falar com {firstName}</h2>{hasPhone ? <strong className="cf-contact-number">{maskPhone(phone)}</strong> : <p className="ob-quiet">Sem celular válido no cadastro. {canManage ? "Use Ações para editar o cadastro." : "Peça a atualização à pessoa responsável pelos cadastros."}</p>}</div>
       {hasPhone && <div className="cf-contact-acts">
@@ -119,7 +129,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
       </div>
     </details>
     {tagsError ? <ErrorNote retry>Não foi possível carregar as etiquetas.</ErrorNote> : <section className="ob-card" id="etiquetas">
-        <div className="ob-head"><h2>Etiquetas</h2>{canManage && <form action={updateStoreCustomerTag}><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value={tagRow?.favorite ? "unfavorite" : "favorite"} /><button className="ob-chip" type="submit" aria-pressed={Boolean(tagRow?.favorite)}><Star size={14} aria-hidden className={tagRow?.favorite ? "fill-[#f5b301] text-[#f5b301]" : undefined} /> {tagRow?.favorite ? "Favorito" : "Marcar favorito"}</button></form>}</div>
+        <div className="ob-head"><h2>Etiquetas</h2>{canManage && <form action={updateStoreCustomerTag}><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value={tagRow?.favorite ? "unfavorite" : "favorite"} /><PendingSubmit className="ob-chip" aria-pressed={Boolean(tagRow?.favorite)}><Star size={14} aria-hidden className={tagRow?.favorite ? "fill-[#f5b301] text-[#f5b301]" : undefined} /> {tagRow?.favorite ? "Favorito" : "Marcar favorito"}</PendingSubmit></form>}</div>
         <p>Agrupe seus clientes (ex.: vip, indicação, ótica infantil). Cada etiqueta vira um filtro na lista de clientes. Até {MAX_CUSTOMER_TAGS} por cliente.</p>
         {tags.length > 0 ? <ul className="cf-tag-list" aria-label="Etiquetas do cliente">{tags.map((tag: string) => <li key={tag} className="cf-tag">
           <Link href={`/loja/clientes?etiqueta=${encodeURIComponent(tag)}`} aria-label={`Ver clientes com a etiqueta ${tag}`}>{tag}</Link>
@@ -128,7 +138,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         {canManage && tags.length < MAX_CUSTOMER_TAGS && <form action={updateStoreCustomerTag} className="target-form mt-2">
           <input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value="add" />
           <label className="store-filter-field" htmlFor="store-tag-new">Nova etiqueta<input id="store-tag-new" name="tag" required maxLength={24} placeholder="Ex.: indicação" autoComplete="off" /></label>
-          <button className="button-secondary" type="submit">Adicionar</button>
+          <PendingSubmit className="button-secondary">Adicionar</PendingSubmit>
         </form>}
     </section>}
     </>}
@@ -144,34 +154,34 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
             <div className="form-field"><label htmlFor="note-remind">Lembrar em (opcional)</label><input id="note-remind" name="remind_on" type="date" /></div></div>
           <label htmlFor="customer-note-body">Nota sobre o cliente</label>
           <textarea id="customer-note-body" name="body" rows={2} required maxLength={1000} placeholder="Ex.: cliente pediu para ligar depois das 18h" />
-          <button className="button-secondary" type="submit">Salvar</button>
+          <PendingSubmit className="button-secondary">Salvar</PendingSubmit>
         </form></ModalAction>
         {notesError ? <ErrorNote retry>Não foi possível carregar as notas e lembretes.</ErrorNote> : !notes?.length && <p className="ob-quiet">Use “Escrever nota ou lembrete” para registrar o primeiro contato.</p>}
         {(notes ?? []).length > 0 && <ol className="timeline mt-2">{(notes ?? []).map((note) => <li key={note.id} className={note.done ? "opacity-60" : ""}><strong>{NOTE_KINDS[note.kind] ?? note.kind}</strong><small>{formatDateTime(note.created_at)}{note.remind_on ? ` · lembrar em ${formatDay(note.remind_on)}` : ""}{note.done ? " · feito" : ""}</small><span>{note.body}</span>
           {(note.created_by === user.id || membership.role === "store_admin") && <div className="inline-actions">
-            {note.remind_on && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="done" value={note.done ? "no" : "yes"} /><button className="table-link whitespace-nowrap" type="submit">{note.done ? "Reabrir" : "Marcar como feito"}</button></form>}
+            {note.remind_on && <form action={setStoreCustomerNoteDone}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="done" value={note.done ? "no" : "yes"} /><PendingSubmit className="table-link whitespace-nowrap">{note.done ? "Reabrir" : "Marcar como feito"}</PendingSubmit></form>}
             <ModalAction label="Editar" title="Editar nota">
               <form action={updateStoreCustomerNote} className="decision-form mt-1">
                 <input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} />
                 <div className="form-grid"><div className="form-field"><label htmlFor={`kind-${note.id}`}>Tipo</label><select id={`kind-${note.id}`} name="kind" defaultValue={note.kind}>{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
                   <div className="form-field"><label htmlFor={`remind-${note.id}`}>Lembrar em (opcional)</label><input id={`remind-${note.id}`} name="remind_on" type="date" defaultValue={note.remind_on ?? ""} /></div></div>
                 <label htmlFor={`body-${note.id}`}>Texto da nota</label><textarea id={`body-${note.id}`} name="body" rows={2} required maxLength={1000} defaultValue={note.body} />
-                <button className="button-secondary" type="submit">Salvar</button>
+                <PendingSubmit className="button-secondary">Salvar</PendingSubmit>
               </form></ModalAction>
-            <ModalAction label="Excluir" title="Excluir nota" tone="danger"><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar exclusão</button></form></ModalAction>
+            <ModalAction label="Excluir" title="Excluir nota" tone="danger"><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><PendingSubmit className="table-link">Confirmar exclusão</PendingSubmit></form></ModalAction>
           </div>}</li>)}</ol>}
       </section>
     <section className="ob-card mb-3">
       <h2><Contact size={15} className="mr-1 inline" />Contatos de referência</h2><p>Pessoas que conhecem o cliente, para quando o telefone dele não atender. Peça autorização ao cliente antes de anotar.</p>
       {referencesError ? <ErrorNote retry>Não foi possível carregar os contatos de referência.</ErrorNote> : !references?.length && <p className="ob-quiet">Nenhum contato de referência no cadastro.</p>}
       <ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
-        {canManage && <ActionMenu title="Ações da referência"><details><summary className="table-link cursor-pointer disclosure-button">Editar referência</summary><form action={updateCustomerReference} className="decision-form"><input type="hidden" name="id" value={ref.id}/><input type="hidden" name="customer_id" value={customer.id}/><label>Nome<input name="name" defaultValue={ref.name} required minLength={2} maxLength={120}/></label><label>Telefone com DDD<input name="phone" defaultValue={ref.phone} required maxLength={18} type="tel"/></label><label>Relação<select name="relation" defaultValue={ref.relation}>{Object.entries(RELATIONS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><button className="button-primary" type="submit">Salvar referência</button></form></details><details><summary className="table-link cursor-pointer disclosure-button">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><button className="table-link" type="submit">Confirmar remoção</button></form></details></ActionMenu>}</li>)}</ul>
+        {canManage && <ActionMenu title="Ações da referência"><details><summary className="table-link cursor-pointer disclosure-button">Editar referência</summary><form action={updateCustomerReference} className="decision-form"><input type="hidden" name="id" value={ref.id}/><input type="hidden" name="customer_id" value={customer.id}/><label>Nome<input name="name" defaultValue={ref.name} required minLength={2} maxLength={120}/></label><label>Telefone com DDD<input name="phone" defaultValue={ref.phone} required maxLength={18} type="tel"/></label><label>Relação<select name="relation" defaultValue={ref.relation}>{Object.entries(RELATIONS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><PendingSubmit className="button-primary">Salvar referência</PendingSubmit></form></details><details><summary className="table-link cursor-pointer disclosure-button">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><PendingSubmit className="table-link">Confirmar remoção</PendingSubmit></form></details></ActionMenu>}</li>)}</ul>
       {canManage && (references ?? []).length < 5 && <form action={addCustomerReference} className="target-form mt-2">
         <input type="hidden" name="customer_id" value={customer.id} />
         <label className="store-filter-field">Nome<input name="name" required minLength={2} maxLength={120} /></label>
         <label className="store-filter-field">Telefone com DDD<input name="phone" required type="tel" maxLength={16} /></label>
         <label className="store-filter-field">Relação<select name="relation" defaultValue="familiar">{Object.entries(RELATIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <button className="button-secondary" type="submit">Adicionar referência</button>
+        <PendingSubmit className="button-secondary">Adicionar referência</PendingSubmit>
       </form>}
     </section>
     </>}

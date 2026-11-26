@@ -27,6 +27,11 @@ export function requestThreadHref(id) {
   return id ? `/cliente/atendimento#pedido-${encodeURIComponent(id)}` : "/cliente/atendimento#pedidos";
 }
 
+/** @param {string} saleId @param {number} installment */
+export function installmentActivityHref(saleId, installment) {
+  return `/cliente/compras/${encodeURIComponent(saleId)}?parcela=${installment}#parcela-${installment}`;
+}
+
 /** @typedef {{status: string, period?: string, purchase?: string}} PaymentFilters */
 /** @param {PaymentFilters} filters */
 export function paymentListHref(filters) {

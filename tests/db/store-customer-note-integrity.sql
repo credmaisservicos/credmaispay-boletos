@@ -57,6 +57,25 @@ do $$declare denied boolean:=false; begin
     raise exception 'valid customer note update failed';
   end if;
 end$$;
+
+do $$
+declare
+  v_id uuid := current_setting('qa.note.note')::uuid;
+  v_old timestamptz;
+  v_new timestamptz;
+begin
+  select done_changed_at into v_old from public.store_customer_notes where id = v_id;
+  if v_old is null then raise exception 'note completion has no revision'; end if;
+  if has_column_privilege('authenticated', 'public.store_customer_notes', 'done_changed_at', 'update') then
+    raise exception 'note revision is writable by the client';
+  end if;
+  update public.store_customer_notes set done = false where id = v_id and done and done_changed_at = v_old;
+  if not found then raise exception 'valid undo was rejected'; end if;
+  update public.store_customer_notes set done = true where id = v_id returning done_changed_at into v_new;
+  if v_new is null or v_new = v_old then raise exception 'second completion reused revision'; end if;
+  update public.store_customer_notes set done = false where id = v_id and done and done_changed_at = v_old;
+  if found then raise exception 'stale undo reopened another completion'; end if;
+end $$;
 reset role;
 
 do $$begin

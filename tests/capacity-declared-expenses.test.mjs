@@ -6,6 +6,7 @@ import ts from "typescript";
 import * as terms from "../src/lib/billing/payment-terms.ts";
 import * as storePermissions from "../src/lib/store/permissions.ts";
 import * as cnpj from "../src/lib/validation/cnpj.ts";
+import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { loadTs } from "./_ts-module.mjs";
 
 const require = createRequire(import.meta.url);
@@ -30,6 +31,7 @@ function setup({ segment = "pneus", permissions = {} } = {}) {
     "@/lib/store/permissions": storePermissions,
     "@/lib/billing/payment-terms": terms, "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-14" },
     "@/lib/billing/buyer-company": buyerCompany,
+    "@/lib/ui/money": { parseMoneyCents },
   };
   const source = readFileSync(new URL("../src/app/actions/applications.ts", import.meta.url), "utf8");
   const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -46,9 +48,10 @@ function setup({ segment = "pneus", permissions = {} } = {}) {
 }
 
 test("despesas declaradas viram centavos e vão ao banco junto com a proposta", async () => {
-  const { create, rpcs } = setup();
-  const result = await create({ exp_moradia: "1200,50", exp_alimentacao: "800", exp_pensao: "" });
+  const { create, rpcs, rows } = setup();
+  const result = await create({ proposed_sale_amount: "1.500,00", exp_moradia: "1.200,50", exp_alimentacao: "800", exp_pensao: "" });
   assert.equal(result.ok, true);
+  assert.equal(rows.find((row) => row.table === "applications").data.proposed_sale_amount_cents, 150_000);
   assert.deepEqual(rpcs.find((call) => call.name === "save_declared_expenses").args.p_items, [{ category: "moradia", monthly_cents: 120050 }, { category: "alimentacao", monthly_cents: 80000 }]);
 });
 

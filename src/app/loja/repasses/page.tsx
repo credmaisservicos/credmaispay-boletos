@@ -181,14 +181,14 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     </li>;
   };
   return <div className="page-content store-list-page store-payouts ob-page rp-page">
-    <FinanceHeading title="Recebimentos" backHref={financeDay ? `/loja/financeiro?dia=${financeDay}` : "/loja/financeiro"} description={`${storeName} · Acompanhe o valor das vendas que chega à sua conta.`}>
+    <FinanceHeading title="Antecipações" backHref={financeDay ? `/loja/financeiro?dia=${financeDay}` : "/loja/financeiro"} description={`${storeName} · Acompanhe os valores que a CredMaisPay envia à conta da loja.`}>
       <Link className="ob-btn is-dark" href="#extrato">Consultar extrato</Link>
     </FinanceHeading>
     <PullRefresh />
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Cadastre a conta de recebimento para liberar os envios.</strong> <Link className="font-bold underline" href="/loja/suporte?novo=1#novo">Enviar chave Pix pelo suporte</Link></div>}
     {summaryUnavailable && <ErrorNote retry>Não foi possível carregar os totais por situação.</ErrorNote>}
-    <section id="resumo" aria-label="Situação dos recebimentos">
-      <FinanceSummary label="Situação dos recebimentos" metrics={[
+    <section id="resumo" aria-label="Situação das antecipações">
+      <FinanceSummary label="Situação das antecipações" metrics={[
         { label: "Previsto · em aprovação", value: summaryUnavailable ? "—" : formatCents(total(["awaiting_approval"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["awaiting_approval"])} aguardando conferência da CredMaisPay`, href: statusHref("aprovacao") },
         { label: "Liberado · a enviar", value: summaryUnavailable ? "—" : formatCents(total(["pending", "processing"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["pending", "processing"])} com envio pendente ou em andamento`, href: statusHref("receber") },
         { label: "Envio em revisão", value: summaryUnavailable ? "—" : formatCents(total(["failed"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["failed"])} aguardando confirmação da CredMaisPay`, href: statusHref("revisao") },
@@ -265,7 +265,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <div><dt>Valor líquido da loja</dt><dd>{formatCents(payout.amount_cents)}</dd></div>
             <div><dt>Concluído em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não concluído"}</dd></div>
           </dl></details>
-          <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}<Link className="button-secondary" href={"/loja/suporte?novo=1&repasse=" + payout.id + "#novo"}>Pedir ajuda com o repasse</Link></div>
+          <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}<Link className="button-secondary" href={"/loja/suporte?novo=1&repasse=" + payout.id + "#novo"}>Pedir ajuda com a antecipação</Link></div>
         </li>;
       })}</ul>}
       {payouts.length > 0 && <div className="store-financial-table overflow-x-auto"><table className="data-table min-w-[720px]">
@@ -349,7 +349,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         { label: "Liberados com data de referência", value: formatCents(expectedTotal), detail: "Prazo de referência no mês, a partir da aprovação." },
         { label: "Confirmados na conta", value: formatCents(landedTotal), detail: "Pela data em que o envio foi concluído." },
       ]} />
-      <p className="ob-quiet">Em aprovação, a data indica quando o repasse foi gerado. Para os liberados, a referência indica o fim da janela de 24 horas após a aprovação. A confirmação do crédito depende da conclusão do envio.</p>
+      <p className="ob-quiet">Em aprovação, a data indica quando a antecipação foi gerada. Para as liberadas, a referência indica o fim da janela de 24 horas após a aprovação. A confirmação do crédito depende da conclusão do envio.</p>
       {undatedCents > 0 && <p className="info-banner"><strong>{formatCents(undatedCents)} liberados sem data de referência.</strong> Gerados neste mês, sem data de aprovação registrada. <Link className="row-subtle-link" href={`${link({ q: "", origem: "", filtro: "receber", de: `${month}-01`, ate: lastDay, pagina: "" })}#extrato`}>Consultar liberados no extrato</Link></p>}
       {!weekly && <><table className="rp-cal-grid"><caption className="screen-reader-only">Recebimentos de {monthLabel} por dia</caption>
         <thead><tr>{["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>

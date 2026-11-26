@@ -2,6 +2,8 @@
 import { useActionState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { saveCustomerRegistration, type CustomerRegistrationState } from "@/app/actions/customer-management";
+import { fillAddressFromCep, UFS } from "@/lib/ui/cep";
+import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 
 export type CustomerRegistration = {
   id:string; store_id:string; full_name:string; cpf:string; phone:string; email:string; birth_date:string|null; postal_code:string|null;
@@ -10,6 +12,9 @@ export type CustomerRegistration = {
 };
 /** Phone keyboards: digits for CPF and CEP, dialer for the phone, e-mail keys for the e-mail. */
 const INPUT_MODES: Partial<Record<keyof CustomerRegistration, "numeric" | "tel" | "email">> = { cpf: "numeric", postal_code: "numeric", phone: "tel", email: "email" };
+const MASKS: Partial<Record<keyof CustomerRegistration, (value: string) => string>> = { cpf: maskCpf, phone: maskPhone, postal_code: maskCep };
+const AUTOCOMPLETE: Partial<Record<keyof CustomerRegistration, string>> = { full_name: "name", cpf: "off", birth_date: "bday", phone: "tel-national", email: "email", postal_code: "postal-code", address_line: "address-line1", address_complement: "address-line2", city: "address-level2" };
+const reais = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function CustomerRegistrationForm({ customer, contactsLocked = false, recoveryHref, prefill }: {
   customer?: CustomerRegistration;
   contactsLocked?: boolean;
@@ -25,15 +30,22 @@ export function CustomerRegistrationForm({ customer, contactsLocked = false, rec
   const input = (name: keyof CustomerRegistration, label: string, maxLength: number, type = "text") => {
     const required = ["full_name", "cpf", "phone", "email"].includes(name);
     const lockedContact = contactsLocked && (name === "phone" || name === "email");
+    const mask = MASKS[name];
+    const value = String(state.values?.[name] ?? customer?.[name] ?? prefill?.[name as "full_name" | "phone"] ?? "");
     return <div className="form-field">
       <label htmlFor={`registration-${name}`}>{label}{required && !lockedContact ? " (obrigatório)" : ""}</label>
-      <input id={`registration-${name}`} name={name} type={type} inputMode={INPUT_MODES[name]} maxLength={maxLength}
-        defaultValue={state.values?.[name] ?? customer?.[name] ?? prefill?.[name as "full_name" | "phone"] ?? ""}
+      <input id={`registration-${name}`} name={name} type={type} inputMode={INPUT_MODES[name]} maxLength={mask ? undefined : maxLength}
+        autoComplete={AUTOCOMPLETE[name]} defaultValue={mask ? mask(value) : value}
+        onChange={mask && !lockedContact ? (event) => {
+          event.currentTarget.value = mask(event.currentTarget.value);
+          if (name === "postal_code") void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" });
+        } : undefined}
         required={required} readOnly={lockedContact} aria-describedby={lockedContact ? "registration-contact-help" : undefined} />
     </div>;
   };
 
-  return <form action={action} className="decision-form">
+  const uf = state.values?.state ?? customer?.state ?? "";
+  return <form action={action} className="decision-form" aria-busy={pending}>
     {customer && <>
       <input type="hidden" name="id" value={customer.id} />
       <input type="hidden" name="store_id" value={customer.store_id} />
@@ -59,9 +71,11 @@ export function CustomerRegistrationForm({ customer, contactsLocked = false, rec
         {input("address_complement", "Complemento", 100)}
         {input("neighborhood", "Bairro", 100)}
         {input("city", "Cidade", 100)}
-        {input("state", "UF", 2)}
+        <div className="form-field"><label htmlFor="registration-state">UF</label><select id="registration-state" name="state" autoComplete="address-level1" defaultValue={uf}><option value="">Selecione</option>{UFS.map((item) => <option key={item}>{item}</option>)}
+          {uf && !UFS.some((item) => item === uf) && <option value={uf} hidden>{uf}</option>}
+        </select></div>
         {input("occupation", "Profissão", 120)}
-        <div className="form-field"><label htmlFor="registration-income">Renda mensal (R$)</label><input id="registration-income" name="monthly_income" inputMode="decimal" defaultValue={state.values?.monthly_income ?? (customer?.monthly_income_cents == null ? "" : (Number(customer.monthly_income_cents) / 100).toFixed(2))} /></div>
+        <div className="form-field"><label htmlFor="registration-income">Renda mensal (R$)</label><input id="registration-income" name="monthly_income" inputMode="decimal" placeholder="1.500,00" defaultValue={state.values?.monthly_income ?? (customer?.monthly_income_cents == null ? "" : reais.format(customer.monthly_income_cents / 100))} /></div>
       </div>
     </details>
     {state.error && <p ref={errorRef} className="form-error" role="alert" tabIndex={-1}>{state.error}</p>}

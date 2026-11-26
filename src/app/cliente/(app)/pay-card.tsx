@@ -11,6 +11,7 @@ import { entryCardLink } from "@/lib/billing/entry-payment";
 import { supportHref } from "./navigation.mjs";
 
 export type PayCardProps = {
+  id?: string;
   title: string;
   subtitle?: string;
   due_on: string;
@@ -50,7 +51,7 @@ const PILL: Record<PayCardProps["state"], [string, string]> = {
 };
 
 /** One payable item: amount, due date, status and the ways to pay it (boleto, digitable line, Pix). */
-export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, has_boleto_charge, pix, paidText, highlight, today, pixFor, saleId, proofPending, proofHref, paymentUpdatePending, receiptHref, justPaid, lateCharges }: PayCardProps) {
+export function PayCard({ id, title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, has_boleto_charge, pix, paidText, highlight, today, pixFor, saleId, proofPending, proofHref, paymentUpdatePending, receiptHref, justPaid, lateCharges }: PayCardProps) {
   const daysLeft = today && state === "open" ? Math.round((Date.parse(`${due_on}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : null;
   const [pill, tone] = PILL[state];
   const payable = state === "open" || state === "late";
@@ -75,7 +76,7 @@ export function PayCard({ title, subtitle, due_on, amount_cents, state, lateDays
     <ShareBoleto title={`${title} · ${money(amount_cents)}`} line={digitable_line} url={boleto} />
     <p className="capp-pay-hint"><QrCode size={13} /> Pague no app do banco, internet banking ou lotérica — inclusive antes do vencimento.</p>
   </> : null;
-  return <article className={`capp-pay is-${state}${highlight || justPaid ? " is-highlight" : ""}`}>
+  return <article id={id} className={`capp-pay is-${state}${id ? " capp-finance-anchor" : ""}${highlight || justPaid ? " is-highlight" : ""}`}>
     <div className="capp-pay-top">
       <div className="capp-pay-title"><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</div>
       <span className={`capp-pill ${payable && paymentsPaused ? "is-info" : tone}`}>{payable && proofPending ? "Em conferência" : payable && paymentUpdatePending ? "Em atualização" : state === "late" && lateDays ? `${lateDays} dia${lateDays === 1 ? "" : "s"} em atraso` : pill}</span>

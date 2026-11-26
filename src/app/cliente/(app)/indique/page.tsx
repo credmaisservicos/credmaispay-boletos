@@ -49,7 +49,7 @@ export default async function CustomerReferralPage({ searchParams }: { searchPar
       <div><strong>{bought}</strong><small>{bought === 1 ? "amigo comprou" : "amigos compraram"}</small></div>
       <div><strong>{granted}</strong><small>benefício{granted === 1 ? "" : "s"} concedido{granted === 1 ? "" : "s"}</small></div>
     </section>}
-    <section className="capp-section">
+    <section id="minhas-indicacoes" className="capp-section capp-finance-anchor">
       <div className="capp-section-head"><h2>Minhas indicações</h2></div>
       {referrals.length === 0 && <div className="capp-empty"><strong>Nenhuma indicação ainda</strong><small>Envie o link acima a um amigo. Quando ele fizer a ficha, o andamento aparece aqui.</small></div>}
       {referrals.map((item, index) => {

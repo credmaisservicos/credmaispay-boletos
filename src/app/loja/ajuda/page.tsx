@@ -26,21 +26,22 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
   const monthly = ready ? Number(storeFees?.monthly_fee_cents ?? settings!.monthly_fee_cents) : null;
   const sections: HelpSection[] = [
     { title: "Venda no crediário", items: [
-      { q: "1. Simule", a: "Mostre as parcelas ao cliente antes de preencher a ficha. Simulação não é aprovação.", href: "/loja/simulador", link: "Simular parcelas" },
-      { q: "2. Envie a ficha", a: "Confira os dados, RG/CNH, endereço, extratos de três meses e comprovante de renda. Você pode reunir meses no mesmo PDF.", href: "/loja/solicitacoes/nova", link: "Nova solicitação" },
+      { q: "1. Simule", a: "Mostre as parcelas ao cliente antes de preencher a solicitação. A aprovação depende da análise.", href: "/loja/simulador", link: "Simular parcelas" },
+      { q: "2. Envie a solicitação", a: "Confira os dados, RG/CNH, endereço, extratos de três meses e comprovante de renda. Você pode reunir meses no mesmo PDF.", href: "/loja/solicitacoes/nova", link: "Nova solicitação" },
       { q: "3. Aguarde a análise", a: `A equipe CredMaisPay toma a decisão. ${settings && !settingsError ? `Atendimento informado: das ${settings.hours_start}h às ${settings.hours_end}h.` : "Confira os horários no suporte."} Marque cliente aguardando somente quando ele estiver na loja.` },
-      { q: "4. Conclua a venda", a: "Respeite a validade da aprovação, confirme o vencimento e siga o aceite do contrato antes de entregar o produto.", href: "/loja/solicitacoes", link: "Acompanhar solicitações" },
+      { q: "4. Conclua a venda", a: "Respeite a validade da aprovação e envie o link do contrato. Depois do aceite, registre a entrega e acompanhe a antecipação.", href: "/loja/solicitacoes", link: "Acompanhar solicitações" },
     ] },
     { title: "Dinheiro e condições da loja", items: [
       { q: "Quem cobra o cliente?", a: "A CredMaisPay cobra as parcelas. A loja não recebe parcelas no caixa nem emite boletos por conta própria." },
-      { q: "Quanto a loja recebe?", a: commission ? `Após o aceite do contrato e a confirmação da entrada, quando houver, o valor da venda menos a comissão de ${commission} entra como antecipação para aprovação do financeiro da CredMaisPay.` : "Não foi possível conferir sua comissão. Consulte o suporte antes de considerar um valor de repasse.", href: "/loja/repasses", link: "Consultar repasses" },
+      { q: "Quanto a loja recebe?", a: commission ? `Após o aceite do contrato e a confirmação da entrada, quando houver, o valor da venda menos a comissão de ${commission} entra como antecipação para aprovação do financeiro da CredMaisPay.` : "Não foi possível conferir sua comissão. Consulte o suporte antes de considerar um valor de antecipação.", href: "/loja/repasses", link: "Consultar antecipações" },
+      { q: "Como faço o envio da entrada?", a: "Se o cliente pagou em dinheiro na loja, use o Pix de envio da entrada para transferir o valor à CredMaisPay.", href: "/loja/solicitacoes", link: "Ver venda" },
       { q: "Adesão e mensalidade", a: ready && monthly !== null ? `Período inicial: ${settings!.trial_days} dias. Adesão: ${formatCents(Number(settings!.setup_fee_cents))}. ${monthly > 0 ? `Mensalidade: ${formatCents(monthly)}.` : "Sem mensalidade."} Confira vencimentos e cobranças na tela de mensalidade.` : "As condições financeiras não puderam ser carregadas. Abra Mensalidade ou confirme com o suporte; nenhum valor padrão foi presumido.", href: "/loja/mensalidade", link: "Ver mensalidade" },
       { q: "Integração bancária", a: "Disponibilidade de Pix e confirmação automática depende da configuração do Asaas. O sistema deve informar indisponibilidade; não considere pagamento confirmado somente por um comprovante enviado." },
     ] },
     { title: "Vender mais", items: [
       { q: "Ficha pelo link", a: "O cliente envia os dados e as fotos. Revise a ficha recebida e abra a solicitação para análise; cadastro pelo link não significa crédito aprovado.", href: "/loja/fichas", link: "Revisar fichas online" },
       { q: "Divulgação", a: "Use o link exclusivo e o QR da loja. Links com origem ajudam a identificar vendedor ou rede social.", href: "/loja/divulgacao", link: "Link e cartaz" },
-      { q: "Nova compra", a: "A lista usa histórico de pagamentos. O convite é comercial e a nova proposta passa pela análise normal.", href: "/loja/recompra", link: "Clientes para nova compra" },
+      { q: "Nova compra", a: "A lista usa histórico de pagamentos. O convite é comercial e a nova solicitação passa pela análise normal.", href: "/loja/recompra", link: "Clientes para nova compra" },
     ] },
     { title: "Equipe, segurança e suporte", items: [
       { q: "Treinamento", a: "Leia os três módulos e responda os quizzes. A conclusão só aparece após o resultado ser salvo.", href: "/loja/treinamento", link: "Abrir treinamento" },
@@ -57,11 +58,11 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
   const needle = term.toLocaleLowerCase("pt-BR");
   const found = needle ? visible.map(section => ({ ...section, items: section.items.filter(item => `${item.q} ${item.a}`.toLocaleLowerCase("pt-BR").includes(needle)) })).filter(section => section.items.length > 0) : visible;
   const desk = [
-    { href: "/loja/consulta", label: "Ver cadastro pelo CPF", Icon: ScanSearch, need: "vender" as const },
-    { href: "/loja/solicitacoes/nova", label: "Nova solicitação", Icon: FileText, need: "vender" as const },
-    { href: "/loja/simulador", label: "Simular parcelas", Icon: Calculator, need: "vender" as const },
-    { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, need: null },
-  ].filter(item => !item.need || storeCan(membership, item.need));
+    { href: "/loja/consulta", label: "Buscar cliente pelo CPF", Icon: ScanSearch, visible: storeCan(membership, "clientes_ler") && storeCan(membership, "propostas_criar") },
+    { href: "/loja/solicitacoes/nova", label: "Nova solicitação", Icon: FileText, visible: storeCan(membership, "propostas_criar") },
+    { href: "/loja/simulador", label: "Simular parcelas", Icon: Calculator, visible: storeCan(membership, "propostas_criar") },
+    { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, visible: true },
+  ].filter(item => item.visible);
   return <div className="page-content ob-page ls-help">
     <header className="ob-hello om-rise"><div><h1>Central de ajuda</h1><p>Busque uma dúvida ou comece pelos guias.</p></div><div className="ob-acts"><RestartTourButton /><Link className="ob-btn" href="/loja/tutorial">Tutorial</Link><Link className="ob-btn" href="/loja/treinamento">Treinamento</Link>{canReadSupport && <Link className="ob-btn is-dark" href="/loja/suporte">Suporte</Link>}</div></header>
     {guide && <div className="info-banner"><strong>Guia da tela anterior</strong> <Link className="table-link" href={`/loja/tutorial/${guide.slug}`}>{guide.title}</Link></div>}
@@ -70,10 +71,10 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
         <h2>Qual é a sua dúvida?</h2>
         <form role="search" className="ls-help-search" action="/loja/ajuda">
           <label htmlFor="help-search" className="screen-reader-only">Buscar na ajuda</label>
-          <input id="help-search" name="q" type="search" defaultValue={term} maxLength={80} placeholder="Ex.: repasse, ficha, mensalidade" />
+          <input id="help-search" name="q" type="search" defaultValue={term} maxLength={80} placeholder="Antecipação, solicitação, mensalidade…" />
           <button className="ob-btn is-dark" type="submit"><Search size={16} aria-hidden="true" /> Buscar</button>
         </form>
-        <div className="ob-chips">{["repasse", "ficha", "mensalidade", "cancelar", "duas etapas"].map(word => <Link key={word} className="ob-chip" href={`/loja/ajuda?q=${encodeURIComponent(word)}`} aria-current={term === word ? "true" : undefined}>{word}</Link>)}</div>
+        <div className="ob-chips">{["antecipação", "solicitação", "mensalidade", "cancelar", "duas etapas"].map(word => <Link key={word} className="ob-chip" href={`/loja/ajuda?q=${encodeURIComponent(word)}`} aria-current={term === word ? "true" : undefined}>{word}</Link>)}</div>
         <h3>Atalhos do balcão</h3>
         <div className="ls-help-shortcuts om-stagger">{desk.map(({ href, label, Icon }) => <Link key={href} href={href} className="ls-help-shortcut om-lift"><Icon size={18} aria-hidden="true" />{label}</Link>)}</div>
       </section>

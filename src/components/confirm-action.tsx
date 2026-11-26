@@ -20,7 +20,7 @@ export function ConfirmAction({ action, hidden, label, warning, confirmLabel, ch
       <p className="form-microcopy !m-0">{warning}</p>
       {children}
       <label className="cancel-confirm"><input type="checkbox" required /> {confirmLabel}</label>
-      <PendingSubmit className="button-secondary button-danger !min-h-9" pendingLabel="Confirmando…">{label}</PendingSubmit>
+      <PendingSubmit className="button-secondary button-danger" pendingLabel="Confirmando…">{label}</PendingSubmit>
     </form>
   </ModalAction>;
 }

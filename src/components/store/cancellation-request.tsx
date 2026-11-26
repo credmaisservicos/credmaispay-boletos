@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { ModalAction } from "@/components/modal-action";
 import { Undo2 } from "lucide-react";
 import { withdrawSaleCancellation } from "@/app/actions/store-edits";
@@ -17,7 +18,7 @@ export function CancellationRequestCard({ saleId, requests, back, saleActive, bl
       <strong>{KIND[request.kind] ?? request.kind}</strong> pedido em {formatDateTime(request.created_at)}: {request.reason}<br />
       {request.status === "pending" ? "Aguardando a CredMaisPay." : request.status === "approved" ? `Aprovado em ${formatDateTime(request.decided_at!)}.` : request.status === "withdrawn" ? `Retirado pela loja em ${formatDateTime(request.decided_at!)}.` : `Recusado em ${formatDateTime(request.decided_at!)}.`}{request.decision_note ? ` ${request.decision_note}` : ""}
       {request.status === "pending" && <ModalAction label="Desistir do pedido" title="Desistir do pedido de cancelamento">
-        <form action={withdrawSaleCancellation} className="mt-1"><input type="hidden" name="id" value={request.id} /><input type="hidden" name="back" value={back} /><button className="button-secondary" type="submit">Confirmar: retirar o pedido</button></form>
+        <form action={withdrawSaleCancellation} className="mt-1"><input type="hidden" name="id" value={request.id} /><input type="hidden" name="back" value={back} /><PendingSubmit className="button-secondary">Confirmar: retirar o pedido</PendingSubmit></form>
       </ModalAction>}
     </div>)}
     {saleActive && blocked && <p className="status-explainer">{CANCEL_BLOCKED[blocked] ?? "Esta venda não pode mais ser cancelada."}</p>}
@@ -30,7 +31,7 @@ export function CancellationRequestCard({ saleId, requests, back, saleActive, bl
         <div className="form-field"><label htmlFor={`reason-${saleId}`}>Motivo</label><select id={`reason-${saleId}`} name="reason_choice" required defaultValue=""><option value="" disabled>Escolha o motivo</option>{SALE_CANCEL_REASONS.map((reason) => <option key={reason} value={reason}>{reason}</option>)}</select></div>
         <div className="form-field"><label htmlFor={`note-${saleId}`}>Detalhes (opcional)</label><textarea id={`note-${saleId}`} name="reason_note" rows={2} maxLength={200} placeholder="Ex.: cliente desistiu antes de retirar o produto." /></div>
         <SaleCancellationEffect preview={preview} />
-        <button className="button-primary" type="submit">Enviar pedido</button>
+        <PendingSubmit className="button-primary">Enviar pedido</PendingSubmit>
       </form>
     </ModalAction>}
   </section>;

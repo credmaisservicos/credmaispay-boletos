@@ -79,9 +79,75 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
   }
 }
 
-/** Only relative paths of the user's own panel are followed. */
-export function notificationHref(item: Pick<NotificationItem, "href" | "application_id">, area: "operator" | "store") {
+const uuid = (value: unknown) => typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value : null;
+
+/** Known events have a destination even when an older notification has no link. */
+export function notificationHref(item: Pick<NotificationItem, "event_type" | "href" | "application_id" | "details">, area: "operator" | "store") {
   const prefix = area === "operator" ? "/operador" : "/loja";
-  if (item.href && item.href.startsWith(`${prefix}/`) && !item.href.startsWith("//")) return item.href;
-  return item.application_id ? `${prefix}/solicitacoes/${item.application_id}` : `${prefix}/notificacoes`;
+  const operator = area === "operator";
+  const application = uuid(item.application_id);
+  const details = item.details ?? {};
+  const applicationHref = application ? `${prefix}/solicitacoes/${application}` : null;
+  const inbox = `${prefix}/notificacoes`;
+  let stored: URL | null = null;
+  if (item.href?.startsWith(`${prefix}/`) && !/\\|%2f|%5c/i.test(item.href)) {
+    try {
+      const url = new URL(item.href, "https://panel.invalid");
+      if (url.pathname.startsWith(`${prefix}/`) && url.pathname !== inbox) stored = url;
+    } catch { /* Fall back to the event destination. */ }
+  }
+  const storedHref = stored ? `${stored.pathname}${stored.search}${stored.hash}` : null;
+  const history = operator ? "/operador/repasses#historico" : "/loja/repasses#extrato";
+  switch (item.event_type) {
+    case "application.submitted":
+    case "application.transferred": return storedHref ?? applicationHref ?? (operator ? "/operador/fila" : "/loja/solicitacoes");
+    case "application.approved":
+    case "approval.expiring": return applicationHref && !operator ? `${applicationHref}#concluir` : storedHref ?? applicationHref ?? `${prefix}/solicitacoes`;
+    case "application.rejected": return storedHref ?? applicationHref ?? `${prefix}/solicitacoes`;
+    case "application.needs_information": return applicationHref ? `${applicationHref}${operator ? "?aba=analise" : ""}#pendencia` : storedHref ?? `${prefix}/solicitacoes`;
+    case "application.message": return applicationHref ? `${applicationHref}${operator ? "?aba=conversa" : ""}#conversa` : storedHref ?? `${prefix}/solicitacoes`;
+    case "document.flagged":
+    case "upload.received": return applicationHref ? `${applicationHref}${operator ? "?aba=analise" : ""}#documentos` : storedHref ?? `${prefix}/solicitacoes`;
+    case "pre_application.received": return storedHref ?? (operator ? "/operador/solicitacoes" : "/loja/fichas");
+    case "preapproval.expiring": return storedHref ?? (operator ? "/operador/pre-aprovados?filtro=expiring" : "/loja/clientes");
+    case "sale.completed":
+    case "sale.cancelled":
+    case "sale.cancellation_decided": return applicationHref ? `${applicationHref}${operator ? "?aba=venda#venda" : "/venda"}` : storedHref ?? (operator ? "/operador/vendas" : "/loja/pos-venda");
+    case "sale.cancellation_requested": return storedHref ?? (operator ? "/operador/cancelamentos" : applicationHref ?? "/loja/pos-venda");
+    case "contract.accepted": return applicationHref ? `${applicationHref}${operator ? "?aba=venda#venda" : "#contrato-status"}` : storedHref ?? `${prefix}/solicitacoes`;
+    case "payout.created": return stored?.search ? storedHref! : history;
+    case "payout.completed": return stored?.search ? storedHref! : `${prefix}/repasses?filtro=concluidos${operator ? "#historico" : "#extrato"}`;
+    case "payout.failed": return stored?.search ? storedHref! : `${prefix}/repasses?filtro=falhas${operator ? "#historico" : "#extrato"}`;
+    case "payment.review": return storedHref ?? (operator ? "/operador/auditoria?grupo=dinheiro" : "/loja/cobrancas");
+    case "fee.created":
+    case "fee.block_warning": return storedHref ?? (operator ? "/operador/mensalidades" : "/loja/mensalidade");
+    case "agreement.offer_requested":
+    case "agreement.proposal_accepted":
+    case "agreement.created": return operator && applicationHref ? `${applicationHref}?aba=venda#acordo` : storedHref ?? (operator ? "/operador/cobranca-hoje" : "/loja/cobrancas");
+    case "collection.promise_broken": return operator && applicationHref ? `${applicationHref}?aba=cobranca#cobranca` : storedHref ?? (operator ? "/operador/cobranca-hoje" : "/loja/cobrancas");
+    case "customer.request":
+    case "customer.unrecognized": {
+      const request = uuid(details.request_id);
+      if (operator && request) return `/operador/atendimentos?pedido=${request}#detalhe`;
+      if (operator && item.event_type === "customer.unrecognized" && !stored?.search) return "/operador/atendimentos?filtro=nao-reconhece";
+      return storedHref ?? (operator ? "/operador/atendimentos" : "/loja/suporte");
+    }
+    case "customer.rating": return storedHref ?? `${prefix}/avaliacoes`;
+    case "support.message": return storedHref ?? `${prefix}/suporte`;
+    case "lgpd.request":
+    case "lgpd.due": return storedHref ?? (operator ? "/operador/lgpd" : "/loja/conta");
+    case "store.signup_submitted": {
+      const request = uuid(details.request_id);
+      return operator && request ? `/operador/lojas/cadastros/${request}` : storedHref ?? (operator ? "/operador/lojas/cadastros" : "/loja/conta");
+    }
+    case "store.payout_changed": return operator && stored?.pathname.startsWith("/operador/lojas/") && !stored.search
+      ? `${stored.pathname}?aba=config#conta` : storedHref ?? (operator ? "/operador/lojas" : history);
+    case "credit.low_balance": return operator ? storedHref ?? "/operador/consultas" : "/loja/consultas/recarga";
+    case "sensitive.action": return storedHref ?? (operator ? "/operador/seguranca" : "/loja/conta");
+    case "task.due": return storedHref ?? (operator ? "/operador/tarefas" : "/loja/suporte");
+    case "material.new": return storedHref ?? `${prefix}/materiais`;
+    case "announcement.new":
+    case "board.post": return storedHref ?? `${prefix}/comunicados`;
+    default: return storedHref ?? applicationHref ?? inbox;
+  }
 }

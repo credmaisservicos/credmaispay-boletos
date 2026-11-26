@@ -67,7 +67,7 @@ export async function ApplicationChat({ applicationId, messages, side, back, err
       <label className="screen-reader-only" htmlFor={`chat-${applicationId}`}>Mensagem</label>
       {side === "operator" && <QuickReplies target={`chat-${applicationId}`} replies={replies} vars={replyVars} />}
       <textarea id={`chat-${applicationId}`} name="body" rows={2} required maxLength={2000} placeholder="Escreva uma mensagem…" />
-      <button className="button-primary" type="submit">Enviar</button>
+      <PendingSubmit pendingLabel="Enviando?" className="button-primary">Enviar</PendingSubmit>
     </form>
     <Suspense><ApplicationChatNotice messages={UPLOAD_MESSAGES} /></Suspense>
     {/* The id also goes in the URL so an oversized upload (body not read) still returns to the same application. */}

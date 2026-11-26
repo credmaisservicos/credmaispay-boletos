@@ -1,0 +1,24 @@
+.identity-camera {
+  position: relative;
+  width: min(100%, 420px);
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.identity-camera video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  transform: scaleX(-1);
+}
+
+.identity-face-guide {
+  position: absolute;
+  inset: 9% 26%;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 85%);
+  pointer-events: none;
+}

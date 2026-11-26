@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { ModalAction } from "@/components/modal-action";
 import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
 import { CheckCircle2, Handshake } from "lucide-react";
@@ -52,14 +53,14 @@ export function AgreementCard({ agreement, area, applicationId, today, policy, c
               <label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label>
               <label>Valor recebido (R$, opcional)<input name="received" inputMode="decimal" pattern="\d{1,9}([.,]\d{1,2})?" placeholder={((updated ?? item.amount_cents) / 100).toFixed(2).replace(".", ",")} /></label>
               <label>Observação<input name="note" maxLength={300} /></label>
-              <button className="button-primary !min-h-9" type="submit">Confirmar pagamento</button>
+              <PendingSubmit className="button-primary !min-h-9">Confirmar pagamento</PendingSubmit>
             </form></ModalAction>
             {href && <AsaasBoletoForm kind="agreement_installment" id={item.id} reissue />}
             {!href && <><AsaasBoletoForm kind="agreement_installment" id={item.id} /><ModalAction label="Registrar boleto" title="Registrar boleto do acordo"><form action={registerAgreementBoleto} className="boleto-form">
               <input type="hidden" name="agreement_installment_id" value={item.id} /><input type="hidden" name="application_id" value={applicationId} />
               <label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" required /></label>
               <label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label>
-              <button className="button-primary !min-h-9" type="submit">Salvar boleto</button>
+              <PendingSubmit className="button-primary !min-h-9">Salvar boleto</PendingSubmit>
             </form></ModalAction></>}
           </div>}{canManage && (item.status === "open" && agreement.status === "active" && href || item.status === "paid" && item.paid_method === "manual" && item.paid_at) && <ActionMenu>
             {item.status === "open" && href && <BoletoCorrection kind="agreement" id={item.id} url={href} line={item.digitable_line} />}

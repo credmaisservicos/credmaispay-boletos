@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { maskCnpj } from "@/lib/validation/cnpj";
-import { maskCpf } from "@/lib/ui/masks";
+import { maskCpf, maskPhone } from "@/lib/ui/masks";
 
 const errors: Record<string, string> = {
   invalid: "Confira o nome, o celular com DDD e o e-mail.",
@@ -72,7 +72,7 @@ export function RegistrationForm({ slug }: { slug?: string }) {
       <input id="registration-email" name="email" type="email" autoComplete="email" maxLength={254} defaultValue={draft.email} required />
       {slug && <>
         <label htmlFor="registration-phone">Celular com DDD</label>
-        <input id="registration-phone" name="phone" type="tel" autoComplete="tel" maxLength={22} defaultValue={draft.phone} required />
+        <input id="registration-phone" name="phone" type="tel" autoComplete="tel-national" defaultValue={draft.phone} placeholder="(11) 99999-9999" onChange={(event) => { event.currentTarget.value = maskPhone(event.currentTarget.value); }} required />
         <p className="capp-footnote">A loja que enviou o link recebe seu cadastro e pode falar com você sobre crédito. <Link href="/privacidade">Política de privacidade</Link></p>
       </>}
     </>}

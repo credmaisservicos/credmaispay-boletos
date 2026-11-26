@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, type FormEvent } from "rea
 import { reviewApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays } from "@/lib/ui/dates";
+import { parseMoneyCents } from "@/lib/ui/money";
 import { DECISION_HOLD_EVENT, REQUEST_DOCUMENT_EVENT } from "@/components/operator/credit-viewer";
 import { COMPANY_DOCUMENT_REQUESTS, COMPANY_REPRESENTATION_LABEL, CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
 
@@ -70,12 +71,13 @@ export function CreditDecision({ applicationId, company, customerName, proposedA
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confirmed = useRef(false);
   const waitingRef = useRef(false);
-  const saleCents = Math.round(Number(saleAmount) * 100), entryCents = Math.round(Number(entry) * 100), rateBps = Math.round(Number(rate) * 100);
+  const saleCents = parseMoneyCents(saleAmount), entryCents = parseMoneyCents(entry), rateBps = Math.round(Number(rate) * 100);
   let quote: ReturnType<typeof calculateInstallmentTerms> | null = null;
   try { quote = calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count: Number(count), rateBps }); } catch { /* The analyst is still editing incomplete terms. */ }
   const entryTooHigh = saleCents > 0 && entryCents >= saleCents;
+  const saleTooHigh = saleCents > proposedAmount;
   const commitment = quote && incomeCents && paymentFrequency === "monthly" ? Math.round(quote.installmentCents / incomeCents * 100) : null;
-  const invalid = (action === "approved" && (!quote || entryTooHigh)) || (action === "needs_information" && docs.length === 0) || (action !== "approved" && reason.trim().length < 3);
+  const invalid = (action === "approved" && (!quote || saleTooHigh || entryTooHigh)) || (action === "needs_information" && docs.length === 0) || (action !== "approved" && reason.trim().length < 3);
 
   // "Pedir novo envio" in the viewer and the keys A/J/R only prepare this panel; nothing is submitted.
   useEffect(() => {
@@ -130,12 +132,13 @@ export function CreditDecision({ applicationId, company, customerName, proposedA
       {action === "approved" && <>
         {company && <CompanyApproval company={company} />}
         <div className="cd-grid">
-          <div><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="number" min="0.01" max={(proposedAmount / 100).toFixed(2)} step="0.01" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
-          <div><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="number" min="0" step="0.01" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /></div>
+          <div><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /></div>
+          <div><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /></div>
           <div><label htmlFor="approved_installment_count">Parcelas (máx. {maxInstallments})</label><input id="approved_installment_count" name="approved_installment_count" type="number" min="1" max={maxInstallments} value={count} onChange={(event) => setCount(event.target.value)} required /></div>
           <div><label htmlFor="approved_addon_percent">Acréscimo (%)</label><input id="approved_addon_percent" name="approved_addon_percent" type="number" min="0" max="100" step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} required inputMode="decimal" /></div>
         </div>
         {entryTooHigh && <p className="cd-error" role="alert">A entrada precisa ser menor que o valor aprovado.</p>}
+        {saleTooHigh && <p className="cd-error" role="alert">O valor aprovado precisa caber no valor solicitado.</p>}
         <div className="cd-sim" aria-live="polite">
           <span>Simulador · a loja propôs {proposedInstallmentCount}× {brl(proposedInstallmentCents)} ({PAYMENT_FREQUENCY_LABELS[paymentFrequency].toLowerCase()})</span>
           <strong>{quote ? `${count}× ${brl(quote.installmentCents)}` : "Confira os valores"}</strong>

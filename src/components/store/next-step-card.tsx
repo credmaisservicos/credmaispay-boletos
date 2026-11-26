@@ -4,9 +4,9 @@ import type { StoreSaleStep } from "@/lib/workflow/store-sale";
 import { formatDay } from "@/lib/ui/labels";
 
 export function SaleNextAction({ step }: { step: StoreSaleStep }) {
-  return <section className="detail-card next-step-card" aria-label="Situação da venda">
+  return <section className="detail-card next-step-card" aria-label="Próxima ação">
     <h2>{step.title}</h2>
-    <p><strong>Quem precisa agir:</strong> {step.owner}{step.deadline && <> · <strong>Prazo:</strong> <time dateTime={step.deadline}>{formatDay(step.deadline)}</time></>}</p>
+    <p>{step.owner ? <><strong>Quem precisa agir:</strong> {step.owner}</> : <strong>Nenhuma ação pendente</strong>}{step.deadline && <> · <strong>Prazo:</strong> <time dateTime={step.deadline}>{formatDay(step.deadline)}</time></>}</p>
     <p>{step.description}</p>
     {step.action && <Link className="button-primary" href={step.action.href}>{step.action.label}</Link>}
   </section>;

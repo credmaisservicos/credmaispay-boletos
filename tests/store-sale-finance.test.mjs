@@ -36,7 +36,7 @@ test("the sale breakdown shows gross, commission and the net estimate before a p
   assert.match(html, /Valor bruto da venda<\/dt><dd>BRL 10000/);
   assert.match(html, /Comissão aplicada<\/dt><dd>BRL 500/);
   assert.match(html, /Valor previsto<\/dt><dd><strong>BRL 9500/);
-  assert.doesNotMatch(html, /Referência do repasse/);
+  assert.doesNotMatch(html, /Referência da antecipação/);
 });
 
 test("the sale compares recorded net to expected net and links to its payout history", () => {
@@ -45,7 +45,7 @@ test("the sale compares recorded net to expected net and links to its payout his
   assert.match(html, /Valor enviado<\/dt><dd><strong>BRL 9400/);
   assert.match(html, /Líquido previsto pela venda<\/dt><dd>BRL 9500/);
   assert.match(html, /Diferença de BRL 100/);
-  assert.match(html, /Referência do repasse.*payout-qa/);
+  assert.match(html, /Referência da antecipação.*payout-qa/);
   assert.match(html, /\/loja\/repasses\?origem=antecipacao&amp;q=CP-12345678#extrato/);
 });
 

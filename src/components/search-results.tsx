@@ -6,13 +6,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Search } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
 import { selectByIds } from "@/lib/queries/batch";
+import { COMMERCE_LABELS, searchCommerce, type CommerceKind } from "@/lib/queries/search-commerce";
+import { CommerceSearchHits } from "@/components/commerce-search-hits";
 import { formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
 
 type Customer = { id: string; store_id: string; full_name: string; cpf: string; phone: string };
 type Application = { id: string; store_id: string; customer_id: string; protocol: string; status: string; proposed_sale_amount_cents: number; created_at: string };
 
 /** Global search for either panel; RLS limits a store to its own rows. */
-export async function SearchResults({ client, area, query }: { client: SupabaseClient; area: "operator" | "store"; query: string }) {
+export async function SearchResults({ client, area, query, allowed = { sales: true, payouts: true, customers: true } }: { client: SupabaseClient; area: "operator" | "store"; query: string; allowed?: { sales: boolean; payouts: boolean; customers: boolean } }) {
   const q = queryText(query);
   const digits = q.replace(/\D/g, "");
   const prefix = area === "operator" ? "/operador" : "/loja";
@@ -22,24 +24,27 @@ export async function SearchResults({ client, area, query }: { client: SupabaseC
   if (term.length >= 2) {
     const customerFilter = digits.length >= 3 ? `full_name.ilike.%${term}%,cpf.like.%${digits}%,phone.like.%${digits}%` : `full_name.ilike.%${term}%`;
     const [{ data: c, error: customerError }, { data: a, error: applicationError }, { data: s, error: storeError }] = await Promise.all([
-      client.from("customers").select("id, store_id, full_name, cpf, phone").or(customerFilter).order("full_name").limit(30),
-      client.from("applications").select("id, store_id, customer_id, protocol, status, proposed_sale_amount_cents, created_at").ilike("protocol", `%${term}%`).order("created_at", { ascending: false }).limit(20),
+      allowed.customers ? client.from("customers").select("id, store_id, full_name, cpf, phone").or(customerFilter).order("full_name").limit(30) : { data: [], error: null },
+      allowed.sales ? client.from("applications").select("id, store_id, customer_id, protocol, status, proposed_sale_amount_cents, created_at").ilike("protocol", `%${term}%`).order("created_at", { ascending: false }).limit(20) : { data: [], error: null },
       area === "operator" ? client.from("stores").select("id, name, slug").or(`name.ilike.%${term}%,slug.ilike.%${term}%`).order("name").limit(10) : Promise.resolve({ data: [], error: null }),
     ]);
     customers = (c ?? []) as Customer[]; applications = (a ?? []) as Application[]; stores = (s ?? []) as typeof stores;
     lookupError = Boolean(customerError || applicationError || storeError);
   }
-  const { data: customerApps, error: customerAppsError } = await selectByIds<Application>(client, "applications", "id, store_id, customer_id, protocol, status, proposed_sale_amount_cents, created_at", customers.map((row) => row.id), "customer_id");
+  const { data: customerApps, error: customerAppsError } = allowed.sales ? await selectByIds<Application>(client, "applications", "id, store_id, customer_id, protocol, status, proposed_sale_amount_cents, created_at", customers.map((row) => row.id), "customer_id") : { data: [], error: null };
   const all = [...applications, ...customerApps.filter((row) => !applications.some((item) => item.id === row.id))];
   const { data: names, error: namesError } = await selectByIds<{ id: string; full_name: string }>(client, "customers", "id, full_name", all.map((row) => row.customer_id));
   const { data: storeRows, error: storeRowsError } = area === "operator" ? await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", [...all.map((row) => row.store_id), ...customers.map((row) => row.store_id)]) : { data: [], error: null };
   lookupError ||= Boolean(customerAppsError || namesError || storeRowsError);
   const customerName = new Map(names.map((row) => [row.id, row.full_name]));
   const storeName = new Map(storeRows.map((row) => [row.id, row.name]));
-  const total = customers.length + all.length + stores.length;
+  const financial = term.length >= 2 ? await searchCommerce(client, q, all.map((item) => ({ ...item, customerName: customerName.get(item.customer_id) })), area, allowed) : null;
+  lookupError ||= Boolean(financial?.error);
+  const commerceKinds = Object.keys(COMMERCE_LABELS) as CommerceKind[];
+  const total = customers.length + all.length + stores.length + commerceKinds.reduce((sum, kind) => sum + (financial?.[kind].length ?? 0), 0);
 
   return <div className="page-content">
-    <div className="page-heading"><div><p className="eyebrow">Busca</p><h1>{q ? `Resultados para “${q}”` : "Buscar"}</h1><p>Cliente (nome, CPF ou telefone), protocolo{area === "operator" ? " ou loja" : ""}. Atalho: tecla /.</p></div></div>
+    <div className="page-heading"><div><h1>{q ? `Resultados para “${q}”` : "Buscar"}</h1><p>Use nome, CPF, telefone, protocolo ou referência do boleto.</p></div></div>
     <SearchForm role="search" className="search-form !px-0" to={`${prefix}/busca`}>
       <label className="screen-reader-only" htmlFor="search-page">Buscar</label>
       <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} />
@@ -57,7 +62,7 @@ export async function SearchResults({ client, area, query }: { client: SupabaseC
             <td><Link className="row-title" href={`${prefix}/solicitacoes/${row.id}`}>{customerName.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}</small></td>
             {area === "operator" && <td>{storeName.get(row.store_id) ?? "—"}</td>}
             <td>{formatCents(Number(row.proposed_sale_amount_cents))}</td>
-            <td><ApplicationStatus status={row.status} /></td>
+            <td><ApplicationStatus status={row.status} store={area === "store"} /></td>
             <td>{formatDateTime(row.created_at)}</td>
           </tr>)}</tbody>
         </table></div>}
@@ -78,5 +83,8 @@ export async function SearchResults({ client, area, query }: { client: SupabaseC
         </section>}
       </aside>
     </div>
+    {financial && commerceKinds.some((kind) => financial[kind].length > 0) && <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {commerceKinds.filter((kind) => financial[kind].length > 0).map((kind) => <CommerceSearchHits key={kind} kind={kind} hits={financial[kind]} />)}
+    </div>}
   </div>;
 }

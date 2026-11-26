@@ -32,7 +32,7 @@ const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximu
 const addMonths = (day: string, months: number) => { const date = new Date(`${day}T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + months); return date.toISOString().slice(0, 10); };
 
 /** One purchase: summary, entry, installments (pay any of them), agreement and contract. */
-export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string; oferta?: string; aceito?: string; entrada?: string; q?: string | string[]; status?: string | string[]; periodo?: string | string[] }> }) {
+export default async function CustomerPurchasePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ avaliacao?: string; naoreconheco?: string; oferta?: string; aceito?: string; entrada?: string; parcela?: string; q?: string | string[]; status?: string | string[]; periodo?: string | string[] }> }) {
   const { saleId } = await params;
   const query = await searchParams;
   const { avaliacao: rated, naoreconheco: unrecognized, oferta: offerResult, aceito: accepted, entrada: entryIssue } = query;
@@ -46,6 +46,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const open = openItems(overview).filter((item) => item.purchase.sale_id === saleId);
   const openCents = purchaseOutstandingCents(purchase);
   const originalHistory = purchase.installments.filter((item) => purchase.status === "cancelled" || item.status === "paid" || item.status === "cancelled" || item.renegotiated);
+  const installmentFocus = typeof query.parcela === "string" && /^[1-9]\d?$/.test(query.parcela) ? Number(query.parcela) : null;
   const agreementHistory = (purchase.agreement?.installments ?? []).filter((item) => purchase.status === "cancelled" || item.status !== "open");
   const token = await customerToken();
   const contractAllowsPayments = customerPaymentsAllowed(purchase);
@@ -123,7 +124,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         </>}
       </div></details>;
 
-  const pendingCards = prioritized.map((item, index) => <PayCard key={item.key} title={item.label}
+  const pendingCards = prioritized.map((item, index) => <PayCard key={item.key} id={item.number === undefined ? undefined : `parcela-${item.number}`} title={item.label}
         due_on={item.due_on} amount_cents={item.amount_cents} state={item.late ? "late" : "open"} highlight={index === 0}
         today={overview.today} lateDays={item.late ? daysLate(item.due_on, overview.today) : undefined}
         boleto_url={item.boleto_url} digitable_line={item.digitable_line} has_boleto_charge={item.has_boleto_charge} pix={item.pix}
@@ -167,7 +168,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
 
     {!contractPending && contractBlock}
 
-    {pendingCards.length > 1 && <details className="capp-card capp-fold">
+    {pendingCards.length > 1 && <details className="capp-card capp-fold" open={prioritized.slice(1).some((item) => item.number === installmentFocus)}>
       <summary>Outros pagamentos em aberto ({pendingCards.length - 1}) <ChevronRight size={17} aria-hidden /></summary>
       <div className="capp-fold-body">{pendingCards.slice(1)}</div>
     </details>}
@@ -215,12 +216,12 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <a href={receipt("entrada=1")} className="capp-button is-secondary"><ReceiptText size={16} aria-hidden /> Baixar recibo da entrada</a>
     </section>}
 
-    {originalHistory.length > 0 && <details className="capp-card capp-fold">
+    {originalHistory.length > 0 && <details className="capp-card capp-fold" open={originalHistory.some((item) => item.number === installmentFocus)}>
       <summary>Histórico das parcelas originais <ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
       {agreementCurrent && <p className="capp-muted">As parcelas marcadas como “No acordo” foram substituídas. Consulte as cobranças vigentes acima.</p>}
       {originalHistory.map((item) => {
         const state = item.status === "paid" ? "paid" : purchase.status !== "cancelled" && item.renegotiated ? "agreement" : "cancelled";
-        return <PayCard key={item.number} title={`Parcela ${item.number} de ${purchase.installment_count}`} due_on={item.due_on}
+        return <PayCard key={item.number} id={`parcela-${item.number}`} title={`Parcela ${item.number} de ${purchase.installment_count}`} due_on={item.due_on}
           amount_cents={item.status === "paid" ? item.paid_amount_cents ?? item.amount_cents : item.amount_cents}
           justPaid={item.status === "paid" && justPaid.has(`Parcela ${item.number}/${purchase.installment_count}`)} receiptHref={item.status === "paid" ? receipt(`parcela=${item.number}`) : undefined}
           state={state} paidText={item.paid_at ? `Paga em ${dayLong(localDay(item.paid_at))}` : "Paga"} />;

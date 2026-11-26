@@ -55,9 +55,11 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
   const { token } = await params;
   const query = await searchParams;
   const accepted = query?.aceito === "1";
-  const lookup = /^[A-Za-z0-9_-]{43}$/.test(token) ? await readPublicRpc<PortalData>("portal_view", { p_token: token }) : null;
+  const [lookup, contractLookup] = /^[A-Za-z0-9_-]{43}$/.test(token) ? await Promise.all([
+    readPublicRpc<PortalData>("portal_view", { p_token: token }),
+    readPublicRpc<PortalContract>("portal_contract", { p_token: token }),
+  ]) : [null, null];
   const data = lookup?.status === "ok" ? lookup.data : null;
-  const contractLookup = data ? await readPublicRpc<PortalContract>("portal_contract", { p_token: token }) : null;
   const contract = contractLookup?.status === "ok" ? contractLookup.data : null;
 
   if (!data) return <main className="portal-page">

@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import * as terms from "../src/lib/billing/payment-terms.ts";
+import { parseMoneyCents } from "../src/lib/ui/money.ts";
+import { UFS } from "../src/lib/ui/cep.ts";
 
 const require = createRequire(import.meta.url);
 const LEGACY = "credmaispay-ficha-rascunho";
@@ -31,7 +33,7 @@ function applicationHarness(entries = [], { unavailable = false } = {}) {
     "@/app/actions/applications": {}, "@/lib/billing/payment-terms": terms,
     "@/lib/ui/dates": { addDays: value => value, monthBefore: () => "2026-10" },
     "@/lib/ui/masks": { formatBytes: String, maskCep: String, maskCpf: String, maskPhone: String },
-    "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": {}, "@/lib/ui/field-checks": { customerFieldError: () => "" }, "@/lib/ui/image": {},
+    "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": { UFS }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/ui/field-checks": { customerFieldError: () => "" }, "@/lib/ui/image": {},
     "@/components/phone-upload-panel": { PhoneUploadPanel: "phone-upload" },
     "@/components/buyer-company-fields": { BuyerCompanyFields: "buyer-company-fields" },
     "@/lib/billing/buyer-company": { parseBuyerCompany: () => ({ ok: true, value: null }) },
@@ -69,6 +71,16 @@ test("a new proposal opens as an individual and a saved company remains selected
   const key = scope("store-a", "user-a");
   assert.equal(type(applicationHarness().mount(key, { allowCompanyBuyer: true })), "individual");
   assert.equal(type(applicationHarness().mount(key, { allowCompanyBuyer: true, initialValues: { buyer_type: "company" } })), "company");
+});
+
+test("proposal previews Brazilian money without losing decimal cents", () => {
+  const tree = applicationHarness().mount(scope("store-a", "user-a"), { initialValues: {
+    proposed_sale_amount: "1.500,50", proposed_entry: "250,25", proposed_installment_count: "5",
+  } });
+  const amount = tree.find((node) => node.props?.name === "proposed_sale_amount");
+  assert.equal(amount.props.type, "text");
+  assert.equal(amount.props.inputMode, "decimal");
+  assert.ok(tree.some((node) => node.type === "dd" && String(node.props.children).includes("1.250,25")));
 });
 
 test("combined statements show one PDF field and prepare the same slot for phone upload", () => {

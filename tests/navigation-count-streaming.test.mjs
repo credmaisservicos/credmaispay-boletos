@@ -21,7 +21,9 @@ function loadComponent(relative, pathname = "/loja") {
     if (name === "@/lib/store/permissions" || (name === "./permissions" && relative === "lib/store/navigation.ts")) return loadComponent("lib/store/permissions.ts");
     if (name === "@/lib/store/navigation") return loadComponent("lib/store/navigation.ts");
     if (name === "@/lib/operator/permissions") return loadComponent("lib/operator/permissions.ts");
+    if (name === "./permissions" && relative === "lib/operator/navigation.ts") return loadComponent("lib/operator/permissions.ts");
     if (name === "@/lib/operator/navigation") return loadComponent("lib/operator/navigation.ts");
+    if (name === "@/lib/ui/navigation-preferences.mjs") return nativeRequire("../src/lib/ui/navigation-preferences.mjs");
     if (name === "@/app/actions/auth") return { signOut: "/sair" };
     if (name === "@/components/shell/navigation-count") return loadComponent("components/shell/navigation-count.tsx");
     if (name.startsWith("@/")) return new Proxy({}, { get: () => () => null });
@@ -104,16 +106,22 @@ test("Dinheiro reúne somente os destinos autorizados e mantém a mensalidade is
   assert.equal(money({ role: "store_staff", staff_profile: "vendedor" }), undefined);
 });
 
-test("a loja abre a ajuda contextual pelo atalho único e mantém mural e metas fora do diretório", () => {
+test("a loja abre a ajuda contextual e mantém mural e metas em Mais ferramentas", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/repasses");
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const member = { role: "store_admin" };
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", ...member }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
-  const paths = storeNavigation(member).flatMap(({ items }) => items.flatMap(({ tabs }) => tabs.map(({ href }) => href)));
+  const paths = storeNavigation(member).filter((group) => !group.tools).flatMap(({ items }) => items.flatMap(({ tabs }) => tabs.map(({ href }) => href)));
   assert.match(html, /href="\/loja\/ajuda\?tela=%2Floja%2Frepasses"/);
   assert.doesNotMatch(sidebar, /href="\/loja\/(ajuda|tutorial|treinamento|suporte|novidades)"/);
   for (const path of ["/loja/mural", "/loja/desempenho"]) assert.ok(!paths.includes(path), path);
+  const tools = sidebar.match(/<details class="sidebar-more-tools">(.*?)<\/details>/s)?.[1] ?? "";
+  for (const path of ["/loja/mural", "/loja/desempenho"]) assert.ok(tools.includes(`href="${path}"`), path);
+  const { AppShell: HelpShell } = loadComponent("components/app-shell.tsx", "/loja/ajuda");
+  const help = renderToStaticMarkup(React.createElement(HelpShell, { area: "store", ...member }));
+  const helpTabs = help.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  for (const path of ["ajuda", "tutorial", "treinamento", "novidades", "suporte"]) assert.ok(helpTabs.includes(`href="/loja/${path}"`), path);
 });
 
 test("Cobrança concentra os envios e Financeiro mantém abas compatíveis com cada papel", () => {
@@ -139,7 +147,7 @@ test("Balcão e Vendas têm atalhos próprios sem perder a ficha aberta", () => 
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const member = { role: "store_admin" };
   const groups = storeNavigation(member);
-  assert.deepEqual(groups.map(({ label }) => label), ["Balcão", "Vendas", "Clientes", "Dinheiro", "Minha loja"]);
+  assert.deepEqual(groups.filter((group) => !group.tools).map(({ label }) => label), ["Balcão", "Vendas", "Clientes", "Dinheiro", "Minha loja"]);
   assert.ok(groups[0].items.some(({ href }) => href === "/loja/fichas"));
   assert.ok(groups[1].items.some(({ href }) => href === "/loja/solicitacoes"));
   assert.ok(groups[1].items.some(({ href }) => href === "/loja/produtos"));
@@ -151,13 +159,13 @@ test("Balcão e Vendas têm atalhos próprios sem perder a ficha aberta", () => 
   assert.doesNotMatch(mobile, /<button[^>]*aria-current="location"/);
 });
 
-test("operador tem sete grupos sempre visíveis e o menu mantém o destino secundário ativo", () => {
+test("operador tem sete grupos principais e abre Mais ferramentas quando uma delas está ativa", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/rua");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole: "admin" }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   const groups = [...sidebar.matchAll(/<span class="sidebar-group-label">([^<]+)</g)].map((match) => match[1]);
   assert.deepEqual(groups, ["Hoje", "Crédito", "Cobrança", "Financeiro", "Rede e vendas", "Resultados", "Ajustes"]);
-  assert.doesNotMatch(sidebar, /<details|<summary/);
+  assert.match(sidebar, /<details class="sidebar-more-tools" open=""/);
   assert.match(sidebar, /<a(?=[^>]*href="\/operador\/rua")(?=[^>]*aria-current="page")/);
 });
 
@@ -165,13 +173,25 @@ test("loja exibe todos os grupos e as abas de consultas sem expansão", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/consultas");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", role: "store_admin" }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
-  assert.doesNotMatch(sidebar, /<details|<summary/);
+  assert.match(sidebar, /<details class="sidebar-more-tools">/);
   assert.match(sidebar, /href="\/loja\/perfil"/);
   const tabs = html.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const consultations = storeNavigation({ role: "store_admin" }).flatMap(group => group.items).find(item => item.href === "/loja/consultas");
   for (const tab of consultations.tabs) assert.ok(tabs.includes(`href="${tab.href}"`), tab.href);
   assert.doesNotMatch(tabs, /<details|<summary/);
+});
+
+test("seções irmãs do operador têm descrição e o papel define a primeira área", () => {
+  const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
+  for (const [role, first] of [["admin", "Hoje"], ["finance", "Financeiro"], ["analyst", "Crédito"]]) {
+    const groups = operatorNavigation(role);
+    assert.equal(groups[0].label, first);
+    assert.ok(groups.flatMap(group => group.items.flatMap(item => item.tabs)).every(tab => tab.description), role);
+  }
+  const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/conciliacao");
+  const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole: "admin" }));
+  assert.match(html, /class="module-purpose">Resolva divergências/);
 });
 
 test("o último relatório do operador aparece diretamente na barra de abas", () => {

@@ -29,7 +29,7 @@ import { hideEmail, hidePhone } from "@/lib/ui/masks";
 const ENTRY_ERRORS: Record<string, string> = {
   vencimento: "Confira o primeiro vencimento. Escolha uma data entre hoje e os próximos 90 dias.",
   "entrada-not_configured": "A integração com o Asaas ainda não está configurada no servidor.",
-  "entrada-store_document": "Complete o CNPJ ou CPF da loja no cadastro para gerar o Pix pago pela loja.",
+  "entrada-store_document": "Complete o CNPJ ou CPF da loja no cadastro para gerar o Pix de envio da entrada.",
   "entrada-unsupported_frequency": "Pix Automático vale só para vendas mensais ou semanais.",
   "entrada-failed": "O Asaas não gerou o Pix da entrada. Tente novamente em instantes.",
   "entrada-uncertain": "O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredMaisPay para conferir a autorização antes de continuar.",
@@ -42,7 +42,7 @@ const ENTRY_ERRORS: Record<string, string> = {
 export default async function SaleScreenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; venda?: string; voltar?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, storeName, membership } = await requireStoreCan("propostas_ler");
+  const { client, storeId, storeName, membership } = await requireStoreCan("propostas_ler");
   const canSensitive = storeCan(membership, "vendas_concluir");
   const canReadContract = storeCan(membership, "documentos_ler");
   const canAccept = canReadContract && storeCan(membership, "propostas_aceite");
@@ -58,7 +58,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     client.from("applications").select("id, protocol, status, customer_id, proposed_first_due_on, buyer_company").eq("id", id).maybeSingle(),
     client.from("application_decisions").select("action, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_total_installments_cents, valid_until")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    client.from("sales").select("id, status, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_issue_status, installment_count, installment_cents, payment_frequency")
+    client.from("sales").select("id, status, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_issue_status, installment_count, installment_cents, payment_frequency, payout_model")
       .eq("application_id", id).maybeSingle(),
   ]);
   if (!application) notFound();
@@ -85,11 +85,14 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   </div>;
   if (!customer) notFound();
   const company = application.buyer_company as BuyerCompany | null;
-  const [{ data: automatic }, portalCookie, { data: activePortalLink }, { data: lastLinkAttempt }] = await Promise.all([
+  const canReadAdvance = sale?.status === "active" && sale.payout_model === "advance" && Boolean(delivery?.delivered_on) && storeCan(membership, "repasses_ler");
+  const [{ data: automatic }, portalCookie, { data: activePortalLink }, { data: lastLinkAttempt }, { data: advance, error: advanceError }, { data: payoutStore, error: payoutStoreError }] = await Promise.all([
     sale ? client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
     cookies(),
     sale && canAccept ? client.from("customer_portal_links").select("token_hash, expires_at").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
     sale && canAccept ? client.from("audit_events").select("created_at").eq("application_id", id).eq("event_type", "sale.links_sent").order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
+    sale && canReadAdvance ? client.from("store_payouts").select("status").eq("store_id", storeId).eq("sale_id", sale.id).eq("source", "advance").order("created_at", { ascending: false }).order("id").limit(1).maybeSingle() : { data: null, error: null },
+    canReadAdvance ? client.from("stores").select("payout_method").eq("id", storeId).maybeSingle() : { data: null, error: null },
   ]);
   const portalToken = canAccept ? portalCookie.get(portalLinkCookieName(id))?.value : undefined;
   const tokenHash = portalLinkTokenHash(portalToken);
@@ -108,15 +111,18 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     detailHref, saleHref, approved: approvalValid, approvalUntil: decision?.valid_until, sale, contractStatus: contract?.status,
     contractUnavailable: Boolean(contractError), contractRestricted: !canReadContract, canAccept, canComplete: canSensitive, canEditDelivery,
     delivery, deliveryUnavailable: Boolean(deliveryError),
+    advance: canReadAdvance ? { status: advance?.status, missingAccount: !payoutStore?.payout_method, unavailable: Boolean(advanceError || payoutStoreError) } : undefined,
   });
 
   const entryDone = !entryNeeded || entryPaid;
   const steps: SaleProgressStep[] = [
     { label: "Venda confirmada", status: sale?.status === "cancelled" ? "cancelled" : sale ? "done" : "pending" },
-    { label: !entryNeeded ? "Sem entrada" : sale?.entry_charge_method === "store_pix" && sale.entry_status !== "cancelled" ? "Repasse da entrada à CredMaisPay" : "Entrada recebida", status: !sale ? "unavailable" : entryDone ? "done" : sale.entry_status === "cancelled" ? "cancelled" : "pending" },
+    { label: !entryNeeded ? "Sem entrada" : sale?.entry_charge_method === "store_pix" && sale.entry_status !== "cancelled" ? "Envio da entrada à CredMaisPay" : "Entrada recebida", status: !sale ? "unavailable" : entryDone ? "done" : sale.entry_status === "cancelled" ? "cancelled" : "pending" },
     { label: "Aceite do contrato", status: accepted ? "done" : contract?.status === "cancelled" ? "cancelled" : sale && canReadContract && !contractError ? "pending" : "unavailable" },
     { label: "Carnê disponível ao cliente", status: sale?.status !== "active" || !canReadContract || contractError || contract?.status === "cancelled" ? "unavailable" : accepted ? "done" : "pending" },
     { label: automatic?.status === "active" ? "Pix Automático ativo" : "Primeiro boleto emitido", status: sale?.status !== "active" || firstInstallmentError || !firstInstallment || firstInstallment.status === "cancelled" ? "unavailable" : automatic?.status === "active" || firstBoletoReady ? "done" : firstInstallment.status === "paid" ? "unavailable" : "pending" },
+    { label: "Entrega registrada", status: sale?.status !== "active" || deliveryError ? "unavailable" : delivery?.delivered_on ? "done" : "pending" },
+    ...(canReadAdvance ? [{ label: "Antecipação", status: advanceError ? "unavailable" : advance?.status === "completed" ? "done" : advance?.status === "cancelled" ? "cancelled" : "pending" } satisfies SaleProgressStep] : []),
   ];
   return <div className="page-content ob-page lv-page">
     {(waiting || boletoPending) && <AutoRefresh seconds={waiting ? 5 : 20} />}
@@ -128,7 +134,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       Venda concluída. {accepted ? "Contrato aceito. O cliente já pode ver os vencimentos no app." : contract?.status === "pending" ? "Envie o link de aceite ao cliente abaixo." : "Confira o status do contrato abaixo."}
     </div>}
     {query.erro && Object.hasOwn(ENTRY_ERRORS, query.erro) && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
-    {sale && <p className="screen-reader-only" role="status">{sale.status === "cancelled" ? "Venda cancelada." : !canReadContract ? "Contrato com acesso restrito." : contractError ? "Status do contrato indisponível." : accepted ? "Contrato aceito." : contract?.status === "pending" ? "Aguardando aceite do contrato." : contract?.status === "cancelled" ? "Contrato cancelado." : "Contrato ainda não gerado."}{entryNeeded && ` ${entryPaid ? "Entrada paga." : sale.entry_status === "cancelled" ? "Entrada cancelada." : sale.entry_charge_method === "store_pix" ? "Repasse da entrada pendente." : "Entrada pendente."}`}</p>}
+    {sale && <p className="screen-reader-only" role="status">{sale.status === "cancelled" ? "Venda cancelada." : !canReadContract ? "Contrato com acesso restrito." : contractError ? "Status do contrato indisponível." : accepted ? "Contrato aceito." : contract?.status === "pending" ? "Aguardando aceite do contrato." : contract?.status === "cancelled" ? "Contrato cancelado." : "Contrato ainda não gerado."}{entryNeeded && ` ${entryPaid ? "Entrada paga." : sale.entry_status === "cancelled" ? "Entrada cancelada." : sale.entry_charge_method === "store_pix" ? "Envio da entrada pendente." : "Entrada pendente."}`}</p>}
     {nextSaleStep && <SaleNextAction step={nextSaleStep} />}
     <div className="lv-split">
     <div className="lv-stack">
@@ -174,7 +180,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         <div className="ob-head"><h2 id="accepted-title"><svg className="lv-check-anim" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle className="om-draw" pathLength={1000} cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" /><path className="om-draw lv-check-tick" pathLength={1000} d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>Contrato aceito</h2></div>
         <p>Aceito em {formatDateTime(contract!.accepted_at!)} por <strong>{contract!.accepted_name}</strong>.</p>
         {entryNeeded && !entryPaid && sale.entry_status !== "cancelled"
-          ? <div className="lv-next" id="pagamento-entrada" tabIndex={-1}><h3>{sale.entry_charge_method === "store_pix" ? "Repasse da entrada à CredMaisPay" : `Entrada de ${formatCents(sale.entry_cents)}`}</h3>
+          ? <div className="lv-next" id="pagamento-entrada" tabIndex={-1}><h3>{sale.entry_charge_method === "store_pix" ? "Envio da entrada à CredMaisPay" : `Entrada de ${formatCents(sale.entry_cents)}`}</h3>
             {entryIssue && <p className="status-explainer" role="status">{entryIssue}</p>}
             {canSensitive ? <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} returnQuery={listQuery} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} /> : <p className="status-explainer">Seu acesso não permite cobrar a entrada. Fale com o responsável da loja.</p>}</div>
           : <div className="lv-next" id="carne" tabIndex={-1}><h3>Carnê e resumo da compra</h3>
@@ -196,7 +202,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         <dl className="lv-facts lv-facts-col">
             <div><dt>Parcelas</dt><dd>{sale.installment_count} × {formatCents(sale.installment_cents)}</dd></div>
             <div><dt>Frequência</dt><dd>{frequencyLabel(sale.payment_frequency)}</dd></div>
-            <div><dt>Entrada</dt><dd>{sale.entry_cents > 0 ? `${formatCents(sale.entry_cents)} · ${entryPaid ? "paga" : sale.entry_status === "cancelled" ? "cancelada" : sale.entry_charge_method === "store_pix" ? "recebida na loja; repasse pendente" : "pendente"}` : "Sem entrada"}</dd></div>
+            <div><dt>Entrada</dt><dd>{sale.entry_cents > 0 ? `${formatCents(sale.entry_cents)} · ${entryPaid ? "paga" : sale.entry_status === "cancelled" ? "cancelada" : sale.entry_charge_method === "store_pix" ? "recebida na loja, envio pendente" : "pendente"}` : "Sem entrada"}</dd></div>
             {delivery?.delivered_on && <div><dt>Entrega registrada</dt><dd>{formatDay(delivery.delivered_on)}</dd></div>}
         </dl>
       </section>}

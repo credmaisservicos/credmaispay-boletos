@@ -10,7 +10,7 @@ export default async function StoreCpfLookupPage() {
   const canConsult = storeCan(membership, "consultas_fazer");
   return <div className={`page-content store-list-page store-complete store-cpf ob-page lv-page ${styles.page}`}>
     <header className="ob-hello">
-      <div><StoreCrumb parent="Clientes" href="/loja/clientes">Consulta CPF</StoreCrumb><h1>Consulta CPF</h1><p>Consulte gratuitamente o histórico de um CPF no crediário da CredMaisPay.</p></div>
+      <div><StoreCrumb parent="Clientes" href="/loja/clientes">Buscar cliente pelo CPF</StoreCrumb><h1>Buscar cliente pelo CPF</h1><p>Busca gratuita no crediário da CredMaisPay. Confira o cadastro e o histórico do cliente.</p></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link><Link className="ob-btn" href="/loja/suporte?novo=1#novo">Pedir ajuda</Link></div>
     </header>
     <div className="lv-split">
@@ -22,9 +22,9 @@ export default async function StoreCpfLookupPage() {
           <div className="ob-acts"><Link className="ob-btn" href="/loja/solicitacoes">Ver solicitações</Link></div>
         </section>
         <section className="ob-card" aria-labelledby="cpf-bureau-title">
-          <div className="ob-head"><h2 id="cpf-bureau-title">Consultas de crédito</h2></div>
-          <p className="ob-quiet">Serviço pago de birô para CPF ou CNPJ. O valor dos itens consultados sai do saldo da loja.</p>
-          {canConsult && <div className={`ob-acts ${styles.paidEntry}`}><Link className="ob-btn" href="/loja/consultas">Abrir consultas pagas</Link></div>}
+          <div className="ob-head"><h2 id="cpf-bureau-title">Consulta de crédito (bureau)</h2></div>
+          <p className="ob-quiet">Consulte dados externos de CPF ou CNPJ. O valor dos itens consultados sai do saldo da loja.</p>
+          {canConsult && <div className={`ob-acts ${styles.paidEntry}`}><Link className="ob-btn" href="/loja/consultas">Abrir consulta de crédito</Link></div>}
         </section>
       </div>
     </div>

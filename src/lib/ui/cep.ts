@@ -4,6 +4,8 @@
  * never overwritten. Fails silently: the user can always type the address.
  * Returns null when no lookup ran (incomplete or repeated CEP), otherwise whether the CEP was found.
  */
+export const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"] as const;
+
 const filledByLookup = new WeakMap<HTMLInputElement, Map<string, string>>();
 
 export async function fillAddressFromCep(input: HTMLInputElement, fields: { street: string; neighborhood: string; city: string; state: string }) {

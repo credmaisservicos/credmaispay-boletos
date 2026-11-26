@@ -1,4 +1,5 @@
 "use client";
+import { PendingSubmit } from "@/components/pending-submit";
 
 import { useId, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
@@ -53,7 +54,7 @@ export function ManualPaymentForm({ kind, id, returnTo, today, label = "Dar baix
           <label>Comprovante ou observação (opcional)<input name="note" maxLength={260} placeholder="Ex.: Pix ID E1234…, recibo nº 52, pago no caixa da CredMaisPay" /></label>
           <p className="form-microcopy !m-0">{kind === "installment" ? "Encargos ficam com a CredMaisPay; a antecipação da loja não muda. " : ""}A baixa cancela os lembretes pendentes e o boleto aberto no Asaas. Fica registrada na auditoria com a forma de pagamento.</p>
           <label className="cancel-confirm"><input type="checkbox" required /> Confirmo que o valor entrou na conta</label>
-          <div className="inline-actions"><button className="button-primary" type="submit"><CheckCircle2 size={14} aria-hidden="true" /> Confirmar pagamento</button><button className="button-secondary" type="button" onClick={() => dialog.current?.close()}>Cancelar</button></div>
+          <div className="inline-actions"><PendingSubmit className="button-primary"><CheckCircle2 size={14} aria-hidden="true" /> Confirmar pagamento</PendingSubmit><button className="button-secondary" type="button" onClick={() => dialog.current?.close()}>Cancelar</button></div>
         </form>
       </div>
     </dialog>

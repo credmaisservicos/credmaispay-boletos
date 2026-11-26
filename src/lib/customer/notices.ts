@@ -20,9 +20,9 @@ export function noticeText(kind: CustomerNotice["kind"], details: Record<string,
   };
   if (kind === "referral_qualified") return {
     title: `${friend} comprou com a sua indicação`,
-    body: "A CredMaisPay vai entrar em contato para dar o seu benefício.", url: "/cliente/indique",
+    body: "A CredMaisPay vai entrar em contato para dar o seu benefício.", url: "/cliente/indique#minhas-indicacoes",
   };
-  return { title: "Benefício da indicação concedido", body: `Obrigado por indicar ${friend}! O seu benefício foi registrado.`, url: "/cliente/indique" };
+  return { title: "Benefício da indicação concedido", body: `Obrigado por indicar ${friend}! O seu benefício foi registrado.`, url: "/cliente/indique#minhas-indicacoes" };
 }
 
 /**

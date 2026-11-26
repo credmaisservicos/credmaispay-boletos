@@ -10,6 +10,10 @@ test("push reminder cron claims a bounded batch that fits its execution window",
   try {
     const calls = [];
     const admin = {
+      from(table) {
+        assert.equal(table, "installments");
+        return { select() { return this; }, in: async (_, ids) => { calls.push({ name: "installments", ids }); return { data: [] }; } };
+      },
       async rpc(name, args) {
         calls.push({ name, args });
         if (name === "claim_push_due_reminder_jobs") return {
@@ -30,6 +34,7 @@ test("push reminder cron claims a bounded batch that fits its execution window",
     const result = await module.pushDueReminders(admin);
     const claim = calls.find((call) => call.name === "claim_push_due_reminder_jobs");
     assert.equal(claim?.args.p_limit, 10);
+    assert.equal(calls.find((call) => call.name === "installments").ids.length, 10);
     assert.equal(calls.filter((call) => call.name === "finish_push_due_reminder").length, 10);
     assert.equal(result.claimed, 10);
   } finally {

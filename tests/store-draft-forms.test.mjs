@@ -5,6 +5,7 @@ import test from "node:test";
 import ts from "typescript";
 import * as commercial from "../src/lib/commercial-reporting.ts";
 import * as rules from "../src/lib/store-modules.ts";
+import { noteUndoRemaining } from "../src/lib/store/note-undo.ts";
 const require = createRequire(import.meta.url);
 const ID = "11111111-1111-4111-8111-111111111111";
 function load(path, imports = {}) {
@@ -24,6 +25,7 @@ function boardHarness({ denied = false, error = null, network = false, changed =
     "@/lib/auth/access": { getAccessContext: async () => denied ? null : ({ client: { from: () => query }, membership: { active: true, store_id: "own-store", role: admin ? "store_admin" : "store_staff" }, user: { id: "own-user" } }) },
     "@/lib/customer/session": {}, "@/lib/messages/welcome": {}, "@/lib/operator/permissions": {}, "@/lib/store/permissions": {}, "@/lib/store/performance-filters": {},
     "@/lib/store/form-state": helpers, "@/lib/store/customer-tags": {}, "@/lib/store/store-logo": {}, "@/lib/security/document-ref.mjs": {},
+    "@/lib/store/note-undo": { noteUndoRemaining },
   };
   return { ...load("../src/app/actions/wave2.ts", imports), ...load("../src/app/actions/store-edits.ts", imports), writes, filters, redirects, invalidated };
 }

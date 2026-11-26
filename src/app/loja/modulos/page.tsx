@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { requireStore } from "@/lib/store/context";
+import { loadStoreNetworkAdmin, requireStore } from "@/lib/store/context";
 import { storeNavigation } from "@/lib/store/navigation";
 import "./modules.css";
 
 export default async function StoreModulesPage() {
-  const { membership, unit } = await requireStore();
-  const areas = storeNavigation(membership, { multiUnit: unit.multi });
+  const [{ membership, unit }, networkAdmin] = await Promise.all([requireStore(), loadStoreNetworkAdmin()]);
+  const areas = storeNavigation(membership, { multiUnit: unit.multi, networkAdmin });
 
   return <div className="page-content ob-page store-module-directory">
     <header className="ob-hello">

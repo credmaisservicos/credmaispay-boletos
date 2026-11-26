@@ -26,8 +26,9 @@ export default async function IdentityCapturePage({ params }: { params: Promise<
         <AutoRefresh seconds={5} forSeconds={30} />
         <p role="status">Seu envio está em processamento. A página tenta verificar por até 30 segundos. Se precisar, atualize manualmente.</p>
         <RetryButton label="Atualizar situação" />
-      </> : info?.state !== "open" ? <p>Este link já foi usado, venceu ou não é válido. Peça outro a quem te atendeu.</p> : <>
+      </> : info?.state !== "open" ? <p>Este link já foi usado, venceu ou não é válido. Peça outro link à loja se ainda não enviou as fotos. Se já enviou, acompanhe o próximo passo com a loja.</p> : <>
         <p>A loja <strong>{info.store_name}</strong> pediu que você tire uma selfie para conferirmos se o rosto é o mesmo do documento enviado. Fique num lugar claro, sem óculos escuros ou boné, com o rosto inteiro na tela.</p>
+        <p className="form-microcopy">Esta etapa é a conferência de identidade. Quando o contrato estiver disponível, você poderá ler as condições e decidir se quer aceitar.</p>
         <CaptureForm token={token} />
       </>}
     </section>

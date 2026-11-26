@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowRight, Command, Search } from "lucide-react";
+import { ArrowRight, Command, Pin, Search } from "lucide-react";
 import { sealSearchTerm } from "@/app/actions/search";
 import { termForUrl } from "@/lib/ui/search-seal";
 
@@ -15,7 +15,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, ""
  * The native modal <dialog> traps focus, makes the page inert and closes on Esc; the list follows the
  * combobox pattern (arrow keys move the active option, Enter opens it).
  */
-export function CommandPalette({ entries, area }: { entries: PaletteEntry[]; area: "store" | "operator" }) {
+export function CommandPalette({ entries, area, pinned = [], recent = [], onTogglePin }: { entries: PaletteEntry[]; area: "store" | "operator"; pinned?: PaletteEntry[]; recent?: PaletteEntry[]; onTogglePin?: (href: string) => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -36,11 +36,20 @@ export function CommandPalette({ entries, area }: { entries: PaletteEntry[]; are
   const term = query.trim();
   const needle = normalize(term);
   const searchPath = area === "operator" ? "/operador/busca" : "/loja/busca";
-  const searchLabel = area === "operator" ? "cliente, loja ou protocolo" : "cliente ou protocolo";
+  const searchLabel = area === "operator" ? "cliente, loja, protocolo ou venda" : "cliente, protocolo ou venda";
   const matches = entries.filter((entry) => normalize(`${entry.label} ${entry.group} ${entry.moduleLabel ?? ""} ${entry.description ?? ""}`).includes(needle));
+  const featured = new Set(pinned.map((entry) => entry.href));
+  const seen = new Set([...featured, ...recent.map((entry) => entry.href)]);
+  const items = term ? matches.map((entry) => ({ ...entry, section: "" })) : [
+    ...pinned.map((entry) => ({ ...entry, section: "Fixados" })),
+    ...recent.map((entry) => ({ ...entry, section: "Recentes" })),
+    ...matches.filter((entry) => !seen.has(entry.href)).map((entry) => ({ ...entry, section: "Telas" })),
+  ];
   // The search entry is always last; it needs two characters, the same minimum as the search page.
-  const options = [...matches.map((entry) => ({ ...entry, key: entry.href })), ...(term.length >= 2 ? [{ key: "busca", href: `${searchPath}?q=${encodeURIComponent(term)}`, label: `Buscar ${searchLabel}: "${term}"`, group: "Busca" }] : [])];
+  const options = [...items.map((entry) => ({ ...entry, key: `${entry.section}:${entry.href}` })), ...(term.length >= 2 ? [{ key: "busca", href: `${searchPath}?q=${encodeURIComponent(term)}`, label: `Buscar registros por “${term}”`, group: "Busca", section: "", description: "Veja clientes, propostas, vendas, boletos e antecipações disponíveis para seu perfil." }] : [])];
   const current = Math.min(active, Math.max(0, options.length - 1));
+  const selected = entries.find((entry) => entry.href === options[current]?.href);
+  const isPinned = selected ? featured.has(selected.href) : false;
 
   // A typed CPF/CNPJ goes to the search page sealed; the demo refuses the action and keeps the plain term (fictitious data).
   // A document that cannot be sealed keeps the palette open with an error; it never reaches the URL as text.
@@ -77,12 +86,16 @@ export function CommandPalette({ entries, area }: { entries: PaletteEntry[]; are
           <kbd aria-hidden>Esc</kbd>
         </div>
         <ul id={listId} role="listbox" aria-label="Resultados" className="command-palette-list">
-          {options.map((option, index) => <li key={option.key} id={`${listId}-${index}`} role="option" aria-selected={index === current} onMouseMove={() => setActive(index)} onClick={() => choose(option)}>
-            <span><strong>{option.label}</strong><small>{option.group}</small></span><ArrowRight size={16} aria-hidden />
-          </li>)}
+          {options.flatMap((option, index) => [
+            ...(option.section && option.section !== options[index - 1]?.section ? [<li key={option.section} role="presentation" className="palette-section-label">{option.section}</li>] : []),
+            <li key={option.key} id={`${listId}-${index}`} role="option" aria-selected={index === current} onMouseMove={() => setActive(index)} onClick={() => choose(option)}>
+              <span><strong>{option.label}</strong><small>{option.description ?? option.group}</small></span><ArrowRight size={16} aria-hidden />
+            </li>,
+          ])}
         </ul>
+        {onTogglePin && selected && <div className="command-palette-footer"><button type="button" className="button-secondary" aria-pressed={isPinned} onClick={() => onTogglePin(selected.href)}><Pin size={15} aria-hidden /> {isPinned ? "Desafixar" : "Fixar"} {selected.label}</button></div>}
         {sealFailed && <p className="command-palette-empty field-error" role="alert">Não foi possível proteger o documento na busca. Tente de novo.</p>}
-        {!options.length && <p className="command-palette-empty" role="status">Nenhuma tela com esse nome. Digite ao menos 2 letras para buscar cliente ou protocolo.</p>}
+        {!options.length && <p className="command-palette-empty" role="status">Nenhuma tela com esse nome. Digite pelo menos dois caracteres para buscar registros.</p>}
       </div>
     </dialog>
   </>;

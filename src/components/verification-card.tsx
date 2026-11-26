@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { ShieldCheck } from "lucide-react";
 import { confirmVerificationCode, sendVerificationCode } from "@/app/actions/flow";
 import { formatDateTime, isFutureInstant } from "@/lib/ui/labels";
@@ -29,7 +30,7 @@ export function VerificationCard({ applicationId, rows, canSend, query }: { appl
         <input type="hidden" name="application_id" value={applicationId} />
         <label className="screen-reader-only" htmlFor="verify-code">Código</label>
         <input id="verify-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required placeholder="000000" className="verify-code" />
-        <button className="button-primary" type="submit">Confirmar código</button>
+        <PendingSubmit className="button-primary">Confirmar código</PendingSubmit>
       </form>}
       <form action={sendVerificationCode}><input type="hidden" name="application_id" value={applicationId} /><button className="button-secondary" type="submit">{pending ? "Enviar outro código" : "Enviar código ao cliente"}</button></form>
       {pending && <p className="form-microcopy">Enviado para {pending.destination_hint} · vale até {formatDateTime(pending.expires_at)}.</p>}
