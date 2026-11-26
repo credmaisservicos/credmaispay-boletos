@@ -74,6 +74,8 @@ const REVIEW_LABELS: Record<string, string> = {
   "asaas:PAYMENT_DELETED": "Cobrança removida",
   "asaas:PAYMENT_RECEIVED_IN_CASH_UNDONE": "Baixa revertida pelo Asaas",
   "asaas:PAYMENT_CHARGEBACK_REQUESTED": "Contestação solicitada",
+  "asaas:PAYMENT_CHARGEBACK_DISPUTE": "Contestação em disputa",
+  "asaas:PAYMENT_AWAITING_CHARGEBACK_REVERSAL": "Disputa ganha, aguardando repasse da adquirente",
 };
 
 function productionReference(value: string) {

@@ -47,7 +47,9 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
   if (logged.processed_at && !reprocessing) return json({ outcome: "duplicate" });
   try {
     if (type.startsWith("PAYMENT_")) {
-      if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED"].includes(type)) return done("observed");
+      if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS",
+        "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE",
+        "PAYMENT_AWAITING_CHARGEBACK_REVERSAL"].includes(type)) return done("observed");
       const chargeId = internalChargeId(remoteId, config.environment);
       // A charge the app never created (made by hand in the Asaas panel, for example) has no effect here; a
       // failure on it would block the sequential queue for every later event.

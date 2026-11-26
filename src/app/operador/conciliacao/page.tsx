@@ -29,6 +29,8 @@ const BANK_ALERT_LABELS: Record<string, string> = {
   "asaas:PAYMENT_PARTIALLY_REFUNDED": "Estorno parcial informado",
   "asaas:PAYMENT_REFUND_IN_PROGRESS": "Estorno em andamento",
   "asaas:PAYMENT_CHARGEBACK_REQUESTED": "Contestação de pagamento",
+  "asaas:PAYMENT_CHARGEBACK_DISPUTE": "Contestação em disputa",
+  "asaas:PAYMENT_AWAITING_CHARGEBACK_REVERSAL": "Disputa ganha, aguardando repasse da adquirente",
   "asaas:PAYMENT_DELETED": "Cobrança excluída no Asaas",
   "asaas:PAYMENT_RECEIVED_IN_CASH_UNDONE": "Baixa em dinheiro desfeita no Asaas",
 };

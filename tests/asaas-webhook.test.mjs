@@ -118,6 +118,18 @@ test("an old tracked chargeback creates a reconciliation event without invoking 
   });
   assert.ok(!s.calls.includes("record_provider_payment"));
 });
+
+test("tracked disputes and won disputes are recorded for review without settling", async () => {
+  for (const event of ["PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_AWAITING_CHARGEBACK_REVERSAL"]) {
+    const scenario = setup({ event, payment: { id: "pay_1", billingType: "CREDIT_CARD", value: 37, externalReference: "cmp_1" } });
+    scenario.rows.bank_charge_history = { charge_id: "asaas:production:pay_1" };
+    const response = await scenario.post({ id: "evt_1", event, payment: { id: "pay_1" } });
+    assert.deepEqual(await response.json(), { outcome: "operator_review" });
+    assert.equal(scenario.calls.find(call => call.rpc === "record_asaas_payment_review")?.args.p_outcome, `asaas:${event}`);
+    assert.ok(!scenario.calls.includes("record_provider_payment"));
+    assert.ok(bankApi.REQUIRED_WEBHOOK_EVENTS.includes(event));
+  }
+});
 test("an approved credit card settles on confirmation", async () => {
   const card = { id: "pay_1", customer: "cus_1", billingType: "CREDIT_CARD", value: 407.91, netValue: 395, status: "CONFIRMED", externalReference: "cmp_1", confirmedDate: "2026-11-09" };
   const s = setup({ event: "PAYMENT_CONFIRMED", payment: card });

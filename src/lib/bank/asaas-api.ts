@@ -6,7 +6,7 @@ export const BANK_PROVIDER = "asaas";
 export type BankConfig = { baseUrl: string; apiKey: string; environment: "sandbox" | "production" };
 /** Events the webhook handler acts on; the health check alerts when Asaas stops sending one of them. */
 export const REQUIRED_WEBHOOK_EVENTS = ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS", "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED",
-  "TRANSFER_DONE", "TRANSFER_FAILED", "TRANSFER_CANCELLED"] as const;
+  "PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_AWAITING_CHARGEBACK_REVERSAL", "TRANSFER_DONE", "TRANSFER_FAILED", "TRANSFER_CANCELLED"] as const;
 export function missingRequiredWebhookEvents(hooks: readonly { events?: unknown }[]) {
   // Keep compatibility with older API responses that omit the field, but treat an explicit [] as no subscriptions.
   if (!hooks.some((hook) => Array.isArray(hook.events))) return [];

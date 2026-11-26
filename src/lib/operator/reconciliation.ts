@@ -40,6 +40,8 @@ const OUTCOME_LABELS: Record<string, string> = {
   "asaas:PAYMENT_DELETED": "Cobrança excluída no Asaas",
   "asaas:PAYMENT_RECEIVED_IN_CASH_UNDONE": "Asaas desfez a baixa em dinheiro",
   "asaas:PAYMENT_CHARGEBACK_REQUESTED": "Contestação de pagamento no Asaas",
+  "asaas:PAYMENT_CHARGEBACK_DISPUTE": "Contestação em disputa no Asaas",
+  "asaas:PAYMENT_AWAITING_CHARGEBACK_REVERSAL": "Disputa ganha, aguardando repasse da adquirente",
   payout_completed: "Banco confirmou a transferência",
   payout_failed: "Banco informou falha",
   asaas_creation_pending_reconciliation: "O Asaas ainda não confirmou a emissão",

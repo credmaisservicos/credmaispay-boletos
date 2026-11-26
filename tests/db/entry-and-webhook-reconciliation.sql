@@ -46,6 +46,8 @@ begin
   end if;
   perform public.record_asaas_payment_review(v_event, v_charge, 'asaas:PAYMENT_CHARGEBACK_REQUESTED', 5000);
   perform public.record_asaas_payment_review(v_event, v_charge, 'asaas:PAYMENT_CHARGEBACK_REQUESTED', 5000);
+  perform public.record_asaas_payment_review(v_event || '-dispute', v_charge, 'asaas:PAYMENT_CHARGEBACK_DISPUTE', 5000);
+  perform public.record_asaas_payment_review(v_event || '-reversal', v_charge, 'asaas:PAYMENT_AWAITING_CHARGEBACK_REVERSAL', 5000);
   perform public.record_asaas_payment_review(v_event || '-long', 'asaas:production:' || repeat('a', 120), 'asaas:PAYMENT_REFUNDED', 5000);
   if not exists (select 1 from public.provider_webhook_events where event_id = v_event || '-long'
     and charge_id = 'asaas:production:' || repeat('a', 120)) then
@@ -89,6 +91,11 @@ begin
     raise exception 'chargeback disappeared after its current charge link was cleared';
   end if;
   if v_amount is not null then raise exception 'the original receipt amount was counted as a chargeback amount'; end if;
+  if (select count(*) from private.reconciliation_items() r join public.provider_webhook_events e on r.ref=e.id::text
+    where e.event_id in (current_setting('qa.entry_recovery.review_event') || '-dispute', current_setting('qa.entry_recovery.review_event') || '-reversal')
+      and r.store_id=v_store and r.outcome=e.outcome and r.amount_cents is null) <> 2 then
+    raise exception 'the dispute updates did not appear in reconciliation';
+  end if;
   if (select count(*) from public.audit_events where event_type = 'payment.needs_review'
     and details->>'charge_id' = v_charge and details->>'outcome' = 'asaas:PAYMENT_CHARGEBACK_REQUESTED') <> 1 then
     raise exception 'review event was not logged exactly once';
