@@ -4,7 +4,7 @@ export const RECONCILIATION_KINDS = {
   duplicate_payment: { label: "Pago em duplicidade", help: "O item já estava pago quando este pagamento chegou. Devolva ao cliente ou combine o crédito." },
   payment_problem: { label: "Pagamento em revisão", help: "Pode ser um pagamento recebido antes do aceite do contrato, valor abaixo do devido, item cancelado/fechado, estorno ou contestação. Confira o contrato e o extrato antes de baixar manualmente; o tratamento depende do evento informado pelo banco." },
   payout_event: { label: "Confirmação de antecipação sem par", help: "O banco confirmou uma transferência que não está nas antecipações há mais de 1 h." },
-  payout_stuck: { label: "Antecipação parada", help: "Em processamento há mais de 1 h. Confira o extrato e use Reconsultar (o banco não paga duas vezes)." },
+  payout_stuck: { label: "Antecipação parada", help: "Em processamento há mais de 1 h. Confira o extrato e valide a transferência ou a ausência no Asaas." },
   asaas_operation_uncertain: { label: "Emissão sem confirmação do Asaas", help: "Consulte a cobrança pelo Financeiro. O vínculo requer confirmação do Asaas e a ausência requer duas consultas vazias." },
 } as const;
 

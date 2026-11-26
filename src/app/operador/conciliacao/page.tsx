@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { FinanceSummary } from "@/components/finance-workspace";
-import { ModalAction } from "@/components/modal-action";
-import { PendingSubmit } from "@/components/pending-submit";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
 import { ReconciliationActions, RESOLUTION_LABELS } from "@/components/billing/reconciliation-actions";
 import { UncertainChargeActions } from "@/components/billing/uncertain-charge-actions";
 import { reopenReconciliation } from "@/app/actions/financial-management";
 import { CheckCircle2, Download } from "lucide-react";
-import { retryStorePayout } from "@/app/actions/payments";
+import { recoverStuckPayout } from "@/app/actions/reconciliation-resolution";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { reconciliationAge } from "@/lib/operator/finance-view";
@@ -163,8 +161,15 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     <small>Equipe indicada · Financeiro</small>
     {row === selected && comparison}
     <div className="cc-acts">{row === selected ? <Link className="ob-btn" href={`${pageHref(page)}#cc-inbox-title`}>Voltar ao recorte</Link> : <Link className="ob-btn" href={alertHref(row)} prefetch={false} aria-label={`${canFinance ? "Abrir conferência" : "Ver ocorrência"} de ${row.ref}`}>{canFinance ? "Abrir conferência" : "Ver ocorrência"}</Link>}
-      {row.kind === "payout_stuck" && canFinance
-      ? <ModalAction label="Solicitar nova conferência" title="Conferir transferência" subtitle={row.store_name ?? "Loja não identificada"} triggerClassName="ob-btn"><form action={retryStorePayout} className="decision-form"><input type="hidden" name="payout_id" value={row.ref} /><input type="hidden" name="return_to" value="conciliacao" /><p>Compare o extrato do Asaas com a referência <code>{row.charge_id ?? row.ref}</code> antes de recolocar a ocorrência na fila.</p><label className="cancel-confirm"><input type="checkbox" required /> Conferi a transferência no extrato</label><PendingSubmit className="button-primary" pendingLabel="Atualizando a fila…">Solicitar conferência</PendingSubmit></form></ModalAction>
+      {row.kind === "payout_stuck"
+      ? canFinance && row === selected && <>
+        <FinancialForm action={recoverStuckPayout} hidden={{ payout_id: row.ref, mode: "link" }}
+          label="Confirmar transferência encontrada" warning="O sistema vai conferir a referência, o valor, o destino e o estado no Asaas."
+          confirmLabel="Conferi a transferência no extrato" />
+        <FinancialForm action={recoverStuckPayout} hidden={{ payout_id: row.ref, mode: "confirm_absent" }}
+          label="Confirmar que não houve transferência" warning="Uma consulta completa ao Asaas precisa confirmar a ausência. Esta ação só libera uma tentativa futura."
+          confirmLabel="Conferi o extrato e não encontrei esta transferência" />
+      </>
       : row.kind === "asaas_operation_uncertain"
         ? canFinance && row === selected && <UncertainChargeActions operationId={row.ref} />
         : canFinance

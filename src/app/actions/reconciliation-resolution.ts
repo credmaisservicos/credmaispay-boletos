@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { FinancialState } from "@/app/actions/financial-management";
 import { getAccessContext } from "@/lib/auth/access";
-import { amountToCents, getBankConfig, getPixCharge } from "@/lib/bank/asaas";
+import { amountToCents, findTransfer, getBankConfig, getPixCharge } from "@/lib/bank/asaas";
 import { reconcileUncertainCharge } from "@/lib/bank/asaas-charge-recovery";
 import { operatorCan } from "@/lib/operator/permissions";
 import { isPreviewMode } from "@/lib/preview/client";
@@ -56,6 +56,45 @@ export async function recoverAsaasCharge(_previous: FinancialState, data: FormDa
       refreshFinancialPages();
       return { success: result.status === "linked" ? "Vínculo com a cobrança confirmado. A conciliação registrou a evidência."
         : "Ausência confirmada. A tentativa foi encerrada e a ocorrência ficou na auditoria." };
+  }
+}
+
+export async function recoverStuckPayout(_previous: FinancialState, data: FormData): Promise<FinancialState> {
+  const context = await financeContext();
+  if (!context?.membership?.operator_role) return { error: "Seu perfil não permite conferir esta antecipação." };
+  const parsed = z.object({ payout_id: z.uuid(), mode: z.enum(["link", "confirm_absent"]),
+    reason: z.string().min(3).max(300), confirm: z.literal("yes"),
+  }).safeParse(Object.fromEntries(["payout_id", "mode", "reason", "confirm"].map(key => [key, field(data, key)])));
+  if (!parsed.success) return { error: "Informe o motivo da conferência e marque a confirmação." };
+  const { payout_id: id, mode, reason } = parsed.data;
+  const { data: payout, error } = await context.client.rpc("inspect_stuck_asaas_payout", { p_payout_id: id });
+  if (error || !payout) return { error: "A antecipação mudou ou ainda está dentro do prazo de retorno. Atualize a página." };
+  const config = getBankConfig();
+  const admin = createSupabaseAdminClient();
+  if (!config || !admin) return { error: "A consulta ao Asaas está indisponível." };
+  try {
+    const { data: op, error: operationError } = await admin.from("asaas_operations")
+      .select("id,creator,created_at,external_reference,remote_id,amount_cents,result")
+      .eq("environment", config.environment).eq("kind", "transfer").eq("target_reference", payout.reference)
+      .eq("store_id", payout.store_id).eq("amount_cents", payout.amount_cents).in("state", ["created", "uncertain"]).maybeSingle();
+    if (operationError || !op) return { error: "O sistema não localizou uma tentativa rastreável no ambiente atual." };
+    const transfer = await findTransfer(config, op);
+    if (mode === "confirm_absent" && transfer) return { error: "O Asaas localizou a transferência. Use Confirmar transferência encontrada." };
+    if (mode === "link" && !transfer) return { error: "A consulta completa não encontrou a transferência. Confira o extrato e use a opção para confirmar a ausência." };
+    const outcome = !transfer ? "absent" : transfer.status === "DONE" ? "completed"
+      : transfer.status === "FAILED" || transfer.status === "CANCELLED" ? "failed" : "processing";
+    const { data: state, error: finishError } = await admin.rpc("reconcile_stuck_asaas_payout", {
+      p_payout_id: id, p_operation: op.id, p_creator: op.creator, p_started_at: payout.started_at,
+      p_environment: config.environment, p_remote_id: transfer?.id ?? null, p_outcome: outcome, p_actor: context.user.id, p_note: reason,
+    });
+    if (finishError || state === "changed") return { error: "A tentativa mudou ou ainda tem confirmação pendente. Atualize a página e confira novamente." };
+    refreshFinancialPages();
+    return { success: state === "absent" ? "Ausência registrada. O financeiro já pode solicitar um novo envio na tela de Antecipações."
+      : state === "completed" ? "Transferência vinculada e concluída conforme a confirmação do Asaas."
+      : state === "failed" ? "Transferência vinculada. O Asaas confirmou a falha."
+      : "Transferência vinculada. O envio continua em acompanhamento no Asaas." };
+  } catch {
+    return { error: "O Asaas não confirmou todos os dados da transferência. A ocorrência continua em revisão." };
   }
 }
 

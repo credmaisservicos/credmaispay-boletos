@@ -187,7 +187,7 @@ export async function getPixCharge(config: BankConfig, chargeId: string): Promis
 }
 export type BankTransfer = { id: string; status: string };
 type TransferInput = { amountCents: number; description: string; idempotencyKey: string; storeId: string };
-function validateTransferDestination(remote: Record<string, unknown>, op: Operation) {
+function validateTransferDestination(remote: Record<string, unknown>, op: Pick<Operation, "result" | "amount_cents">) {
   const expected = op.result;
   if (!expected?.destinationHash || !expected.destinationType) throw new BankError("asaas_transfer_destination_unverified", 0, true);
   const bank = remote.bankAccount as Record<string, unknown> | undefined;
@@ -208,25 +208,55 @@ export async function recoverTransfer(config: BankConfig, remote: Record<string,
   await update(admin, op, { remote_id: remote.id, state: "created" });
   return { ...op, remote_id: remote.id };
 }
-async function findTransfer(config: BankConfig, op: Operation) {
-  const since = op.created_at?.slice(0, 10);
-  if (!since) throw new BankError("asaas_transfer_pending_reconciliation", 0, true);
-  for (let offset = 0; offset < 200; offset += 100) {
+type TransferLookup = Pick<Operation, "created_at" | "external_reference" | "remote_id" | "result" | "amount_cents">;
+
+export async function findTransfer(config: BankConfig, op: TransferLookup) {
+  if (op.remote_id) {
+    const remote = await getTransfer(config, op.remote_id);
+    if (remote.externalReference !== op.external_reference) throw new BankError("asaas_transfer_reference_mismatch", 0, true);
+    validateTransferDestination(remote, op);
+    return remote;
+  }
+  const created = Date.parse(op.created_at ?? "");
+  if (!Number.isFinite(created)) throw new BankError("asaas_transfer_pending_reconciliation", 0, true);
+  const since = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(created);
+  const seen = new Set<string>();
+  let match: string | null = null;
+  let total: number | undefined;
+  for (let offset = 0;;) {
     const list = await asaasRequest(config, `/transfers?dateCreated%5Bge%5D=${since}&limit=100&offset=${offset}`);
-    if (!Array.isArray(list.data)) throw new BankError("asaas_invalid_transfer_list", 0, true);
-    const matches = list.data.filter((row: Record<string, unknown>) => row.externalReference === op.external_reference);
-    if (matches.length > 1) throw new BankError("asaas_multiple_transfers", 0, true);
-    if (matches.length === 1) { const remote = await getTransfer(config, matches[0].id); validateTransferDestination(remote, op); return remote; }
+    const pageTotal = list.totalCount;
+    if (!Array.isArray(list.data) || list.data.length > 100 || typeof list.hasMore !== "boolean" || (list.hasMore && !list.data.length)
+      || (pageTotal !== undefined && (typeof pageTotal !== "number" || !Number.isSafeInteger(pageTotal) || pageTotal < 0
+        || (total !== undefined && pageTotal !== total)))) throw new BankError("asaas_invalid_transfer_list", 0, true);
+    total ??= pageTotal;
+    for (const row of list.data) {
+      if (typeof row?.id !== "string" || !row.id || seen.has(row.id)) throw new BankError("asaas_invalid_transfer_list", 0, true);
+      seen.add(row.id);
+      if (row.externalReference !== op.external_reference) continue;
+      if (match) throw new BankError("asaas_multiple_transfers", 0, true);
+      match = row.id;
+    }
+    offset += list.data.length;
     if (!list.hasMore) break;
   }
-  throw new BankError("asaas_transfer_pending_reconciliation", 0, true);
+  if (total !== undefined && seen.size !== total) throw new BankError("asaas_invalid_transfer_list", 0, true);
+  if (!match) return null;
+  const remote = await getTransfer(config, match);
+  if (remote.externalReference !== op.external_reference) throw new BankError("asaas_transfer_reference_mismatch", 0, true);
+  validateTransferDestination(remote, op);
+  return remote;
 }
 async function transfer(config: BankConfig, input: TransferInput, destination: Record<string, string>): Promise<BankTransfer> {
   const admin = adminClient(), op = await claim(admin, config, "transfer", input.idempotencyKey, input.idempotencyKey, input.amountCents, input.storeId, null, { amount: input.amountCents, destination });
   let result: Record<string, unknown>;
   try {
     if (op.remote_id) result = await getTransfer(config, op.remote_id);
-    else if (!op.owner) result = await findTransfer(config, op);
+    else if (!op.owner) {
+      const found = await findTransfer(config, op);
+      if (!found) throw new BankError("asaas_transfer_pending_reconciliation", 0, true);
+      result = found;
+    }
     else {
       const destinationType = destination.walletId ? "walletId" : destination.pixAddressKeyType;
       const destinationHash = hash(destination.walletId ?? destination.pixAddressKey);
