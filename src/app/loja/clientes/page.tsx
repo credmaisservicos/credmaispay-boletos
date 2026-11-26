@@ -95,6 +95,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     <header className="ob-hello om-rise">
       <div><h1>Clientes</h1><p>Encontre um cadastro para consultar compras, falar com o cliente ou abrir uma solicitação.</p></div>
       <div className="ob-acts">
+        {storeCan(membership, "propostas_unidade") && <Link className="ob-btn" href="/loja/clientes/cadastros">Cadastro de clientes</Link>}
         {canManage && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}
         <ActionMenu label="Mais opções" title="Clientes">
           {canManage && <Link className="button-secondary" href="/loja/clientes/importar"><FileUp size={16} aria-hidden /> Importar planilha</Link>}

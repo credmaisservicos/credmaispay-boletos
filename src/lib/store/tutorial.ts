@@ -465,17 +465,18 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       {
         slug: "cadastrar-cliente",
         title: "Cadastrar ou importar clientes",
-        summary: "Salve o cadastro sem abrir proposta, ou traga a carteira de uma planilha.",
+        summary: "Compartilhe o cadastro da unidade, cadastre no balcão ou importe a carteira de uma planilha.",
         access: "vender",
-        keywords: "cadastrar cliente importar planilha csv modelo",
+        keywords: "cadastrar cliente link cadastro importar planilha csv modelo",
         steps: [
+          "Para o cliente se cadastrar sozinho, abra Clientes, entre em Cadastro de clientes e compartilhe o link da unidade. O cadastro aparece nessa tela depois que ele confirma o e-mail.",
           "Em Clientes, toque em Cadastrar cliente, preencha nome, CPF, telefone e e-mail e toque em Salvar cadastro.",
           "Para importar, toque em Importar planilha e em Baixar modelo.",
           "Preencha nome, cpf e telefone (email e nascimento são opcionais) e salve como .csv.",
           "Escolha a planilha, confira a prévia e toque em Importar.",
         ],
         notes: ["Até 500 clientes por vez. CPFs que já existem na loja são ignorados.", "Cadastrar não abre proposta de crédito."],
-        links: [{ href: "/loja/clientes/novo", label: "Cadastrar cliente" }, { href: "/loja/clientes/importar", label: "Importar clientes" }],
+        links: [{ href: "/loja/clientes/cadastros", label: "Cadastro de clientes pelo link" }, { href: "/loja/clientes/novo", label: "Cadastrar cliente" }, { href: "/loja/clientes/importar", label: "Importar clientes" }],
         related: ["ficha-do-cliente", "nova-solicitacao"],
       },
       {

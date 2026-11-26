@@ -15,6 +15,16 @@ export default async function CustomerMorePage({ searchParams }: { searchParams:
   const [benefit, jar, params] = await Promise.all([
     token ? customerRpc<string>("public_referral_program", {}) : Promise.resolve(null), cookies(), searchParams,
   ]);
+  if (overview.registration) return <>
+    <div className="capp-page-heading"><h1 className="capp-title">Sua conta</h1></div>
+    <section className="capp-account-profile" aria-label="Seus dados">
+      <span className="capp-avatar"><UserRound size={26} aria-hidden /></span>
+      <div><strong>{overview.name}</strong><p>Cadastro na {overview.registration.store}</p></div>
+    </section>
+    <p className="capp-muted">Já comprou no crediário? Saia e entre com o CPF usado na compra para acessar seus contratos e parcelas.</p>
+    <InstallApp />
+    <form action="/api/cliente/sair" method="post"><button type="submit" className="capp-button is-secondary capp-logout"><LogOut size={18} aria-hidden /> Sair da conta</button></form>
+  </>;
   const groups = [
     { title: "Encontrar documentos e ajuda", items: [
       { href: "/cliente/documentos", icon: FolderOpen, title: "Meus documentos", text: "Contratos, recibos e declarações" },

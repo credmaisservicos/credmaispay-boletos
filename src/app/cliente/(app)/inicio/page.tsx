@@ -18,6 +18,18 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const [overview, token, { acordo: answered, oferta: offerResult }] = await Promise.all([
     requireCustomerOverview(), customerToken(), searchParams,
   ]);
+  if (overview.registration) {
+    const { store, slug, active } = overview.registration;
+    return <div className="customer-dashboard">
+      <header className="capp-home-heading"><h1>Olá, {overview.name.split(/\s+/)[0]}.</h1><p className="capp-muted">Seu cadastro está vinculado à {store}.</p></header>
+      <section className="capp-home-hero is-clear" aria-labelledby="customer-registration-next">
+        <ShoppingBag size={28} aria-hidden />
+        <h2 id="customer-registration-next">Seu app está pronto</h2>
+        <p className="capp-home-hero-detail">Você ainda está sem compras neste cadastro. Consulte a loja para conhecer as condições de crédito.</p>
+        {active && <NextLink href={`/ficha/${encodeURIComponent(slug)}`} className="capp-home-hero-cta">Preencher ficha de crédito <ChevronRight size={17} aria-hidden /></NextLink>}
+      </section>
+    </div>;
+  }
   const consultedAt = new Date();
   const consultedLabel = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(consultedAt);
   const items = openItems(overview);

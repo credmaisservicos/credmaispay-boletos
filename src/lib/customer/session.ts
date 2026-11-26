@@ -9,6 +9,7 @@ import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { logger } from "@/lib/logger";
 import { CUSTOMER_DEMO_COOKIE, customerDemoEnabled, demoCustomerOverview } from "@/lib/customer/demo";
 import type { CustomerNotice } from "@/lib/customer/notices";
+import { REGISTRATION_COOKIE, REGISTRATION_COOKIE_OPTIONS, registrationSessionRpc, registrationToken } from "./registration";
 
 /** Customer app session: random token in an httpOnly cookie; the database keeps only its SHA-256. */
 export const CUSTOMER_COOKIE = "cmp_cliente";
@@ -24,6 +25,7 @@ export async function finishCustomerLogin(admin: SupabaseClient, token: string, 
   if (error) logger.warn({ code: error.code }, "Failed to set customer session lifetime");
   const response = NextResponse.json({ ok: true });
   response.cookies.set(CUSTOMER_COOKIE, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", ...(remember ? { maxAge: CUSTOMER_SESSION_DAYS * 86400 } : {}) });
+  response.cookies.set(REGISTRATION_COOKIE, "", { ...REGISTRATION_COOKIE_OPTIONS, maxAge: 0 });
   return response;
 }
 
@@ -88,6 +90,7 @@ export type CustomerRequest = { id: string; kind: string; message: string; statu
 export type CustomerOverview = {
   cpf: string; name: string; today: string; late_fee_bps?: number; late_interest_monthly_bps?: number; support: { phone: string | null; email: string | null; legal_name: string | null } | null;
   purchases: CustomerPurchase[]; requests: CustomerRequest[];
+  registration?: { store: string; slug: string; active: boolean };
 };
 
 /**
@@ -96,9 +99,19 @@ export type CustomerOverview = {
  */
 export const loadCustomerOverviewResult = cache(async (): Promise<CustomerOverview | null | "unavailable"> => {
   const token = await customerToken();
-  if (!token) return customerDemoEnabled() && (await cookies()).get(CUSTOMER_DEMO_COOKIE)?.value === "1" ? demoCustomerOverview() : null;
-  const result = await customerRpcResult<CustomerOverview>("customer_overview", { p_token: token });
-  return result.ok ? result.data : "unavailable";
+  if (token) {
+    const result = await customerRpcResult<CustomerOverview>("customer_overview", { p_token: token });
+    return result.ok ? result.data : "unavailable";
+  }
+  const signup = await registrationToken();
+  if (signup) {
+    const result = await registrationSessionRpc("customer_registration_session", sha256(signup));
+    if (!result || result.error) return "unavailable";
+    const profile = result.data as { name: string; store: string; slug: string; today: string; active: boolean } | null;
+    if (profile) return { name: profile.name, cpf: "", today: profile.today, support: null, purchases: [], requests: [],
+      registration: { store: profile.store, slug: profile.slug, active: profile.active } };
+  }
+  return customerDemoEnabled() && (await cookies()).get(CUSTOMER_DEMO_COOKIE)?.value === "1" ? demoCustomerOverview() : null;
 });
 
 /** Overview of the signed-in customer, or null without a valid session or when the database is unavailable. */
