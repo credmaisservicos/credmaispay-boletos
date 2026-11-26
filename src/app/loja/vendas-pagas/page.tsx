@@ -22,8 +22,7 @@ type SaleRow = { id: string; paid_at: string; payment_method: string; total_cent
 export default async function RetailSalesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { client, storeId, membership } = await requireStoreAny(["propostas_ler", "vendas_concluir", "caixa_lancar"]);
   const canRegister = storeCan(membership, "vendas_concluir") || storeCan(membership, "caixa_lancar");
-  const exportOverride = "staff_permissions" in membership ? membership.staff_permissions?.financeiro_exportar : undefined;
-  const canExport = exportOverride ?? storeCan(membership, "propostas_exportar");
+  const canExport = storeCan(membership, "financeiro_exportar");
   const params = await searchParams;
   const filters = normalizeRetailSalesFilters(params);
   const pageSize = 25;

@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import test from "node:test";
+import { loadTs } from "./_ts-module.mjs";
+
+const { auditedCsvResponse } = loadTs("src/lib/csv.ts");
+const url = new URL("https://test.invalid/loja/clientes/exportar");
+url.searchParams.set("q", "nome sintético");
+url.searchParams.set("filtro", "arquivados");
+
+test("export masks every CPF column and only sends filter names and counts to the audit", async () => {
+  const calls = [];
+  const client = { rpc: async (name, args) => { calls.push({ name, args }); return { data: true, error: null }; } };
+  const response = await auditedCsvResponse(client, new Request(url), "loja/clientes", "clientes.csv",
+    ["Nome", "CPF", "CPF"], [["Cliente QA", "123.456.789-09", "12345678909"]]);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Cliente QA;\*\*\*\.\*\*\*\.\*\*\*-09;\*\*\*\.\*\*\*\.\*\*\*-09/);
+  assert.deepEqual(calls, [{ name: "record_data_export", args: { p_scope: "loja/clientes", p_filters: ["filtro", "q"], p_row_count: 1,
+    p_full_document: false, p_period: {}, p_operator_store: null } }]);
+});
+
+test("a missing audit acknowledgement blocks the export", async () => {
+  const response = await auditedCsvResponse({ rpc: async () => ({ data: false }) }, new Request(url), "loja/clientes", "clientes.csv", ["Nome"], [["Cliente QA"]]);
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("content-disposition"), null);
+  assert.doesNotMatch(await response.text(), /Cliente QA/);
+});
+
+test("the complete CPF option requires a fresh confirmation and a database audit", async () => {
+  let confirmed = false;
+  const { auditedCsvResponse: download } = loadTs("src/lib/csv.ts", {
+    "@/lib/auth/step-up": { requireFreshMfa: async (_client, path) => {
+      assert.match(path, /cpf_completo=1/);
+      if (!confirmed) throw new Error("confirmation required");
+    } },
+  });
+  const client = { rpc: async (_name, args) => {
+    assert.equal(args.p_full_document, true);
+    return { data: true, error: null };
+  } };
+  const request = new Request(`${url}&cpf_completo=1`);
+  const use = () => download(client, request, "loja/clientes", "clientes.csv", ["CPF"], [["123.456.789-09"]]);
+  await assert.rejects(use(), /confirmation required/);
+  confirmed = true;
+  assert.match(await (await use()).text(), /123\.456\.789-09/);
+});
+
+test("every panel export route registers the download or calls the audited LGPD function", () => {
+  const app = new URL("../src/app/", import.meta.url);
+  const files = readdirSync(app, { recursive: true }).map(name =>name.replaceAll("\\", "/"));
+  for (const route of files.filter(name => /\/(exportar|exportar-modulos)\/route\.ts$/.test(name))) {
+    const source = readFileSync(new URL(route, app), "utf8");
+    assert.match(source, /auditDataExport\(|auditedCsvResponse\(|handleModuleExport\(|rpc\("customer_data_export"/, route);
+  }
+});

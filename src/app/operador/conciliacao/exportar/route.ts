@@ -1,5 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
-import { csvDateTime, csvMoney, csvResponse } from "@/lib/csv";
+import { csvDateTime, csvMoney, auditedCsvResponse } from "@/lib/csv";
 import { RECONCILIATION_KINDS, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
 
 const MAX_ROWS = 1000;
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
   }
 
   if (new Set(rows.map((row) => `${row.kind}:${row.ref}`)).size !== rows.length) return changed();
-  return csvResponse("conciliacao.csv", ["Tipo", "Quando", "Loja", "Cobrança / referência", "Valor (R$)", "Situação"],
+  return auditedCsvResponse(context.client, request, "operador/conciliacao", "conciliacao.csv", ["Tipo", "Quando", "Loja", "Cobrança / referência", "Valor (R$)", "Situação"],
     rows.map((row) => [
       RECONCILIATION_KINDS[row.kind]?.label ?? row.kind, csvDateTime(row.happened_at), row.store_name ?? "", row.charge_id ?? row.ref,
       row.amount_cents == null ? "" : csvMoney(row.amount_cents), row.kind === "payout_stuck" ? row.outcome ?? "aguardando o banco" : outcomeLabel(row.outcome),

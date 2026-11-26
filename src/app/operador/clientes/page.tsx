@@ -1,3 +1,4 @@
+import { fullCpfExportHref } from "@/lib/auth/step-up-target";
 import { cpfHref, openDocument, sealDocument, searchTerm } from "@/lib/security/document-ref.mjs";
 import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
@@ -26,11 +27,12 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
   const link = (extra: Record<string, string>, base = "/operador/clientes") => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (raw) search.set("q", raw); if (filter) search.set("filtro", filter); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const text = search.toString(); return text ? `${base}?${text}` : base; };
   const chosenCpf = openDocument(params.ver) ?? params.ver;
   const chosen = rows.find((row) => row.cpf === chosenCpf);
+  const exportHref = link({ pagina: "" }, "/operador/clientes/csv");
 
   return <div className="page-content ob-page cl-page">
     <header className="ob-hello">
       <h1>Clientes</h1>
-      <div className="ob-acts">{canExport && <a className="ob-btn" href={link({ pagina: "" }, "/operador/clientes/csv")}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}</div>
+      <div className="ob-acts">{canExport && <><a className="ob-btn" href={exportHref}><Download size={14} aria-hidden="true" /> Exportar CSV</a><a className="ob-btn" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></>}</div>
     </header>
 
     <section className="ob-card" aria-labelledby="operator-customers-list">

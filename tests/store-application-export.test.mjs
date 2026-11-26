@@ -27,6 +27,7 @@ function storeExport({ role = "store_staff", memberResult = { data: [], error: n
     membership: { active: true, role, store_id: "store-1" },
     user: { id: "user-1" },
     client: { rpc: async (name, args) => {
+      if (name === "record_data_export") return { data: true, error: null };
       calls.push(name);
       if (name === "store_member_emails") return memberResult;
       assert.equal(name, "application_request_list");

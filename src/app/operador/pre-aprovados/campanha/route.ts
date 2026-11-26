@@ -1,5 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
-import { csvDay, csvMoney, csvResponse } from "@/lib/csv";
+import { csvDay, csvMoney, auditedCsvResponse } from "@/lib/csv";
 import { operatorCan } from "@/lib/operator/permissions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,6 +19,6 @@ export async function GET(request: Request) {
     rows.push(...page);
     cursor = page.length === 1000 ? page.at(-1)?.id ?? null : null;
   } while (cursor);
-  return csvResponse("pre-aprovados.csv", ["Nome", "CPF", "Telefone", "Valor (R$)", "Parcelas", "Válida até"],
+  return auditedCsvResponse(context.client, request, "operador/pre-aprovados/campanha", "pre-aprovados.csv", ["Nome", "CPF", "Telefone", "Valor (R$)", "Parcelas", "Válida até"],
     rows.map((row) => [row.full_name, row.cpf, row.phone, csvMoney(row.amount_cents), row.max_installments, csvDay(row.valid_until)]));
 }

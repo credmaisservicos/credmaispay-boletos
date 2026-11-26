@@ -1,12 +1,11 @@
 import { getAccessContext } from "@/lib/auth/access";
-import { csvDateTime, csvResponse } from "@/lib/csv";
+import { csvDateTime, auditedCsvResponse } from "@/lib/csv";
 import { selectByIds } from "@/lib/queries/batch";
-import { formatCpf } from "@/lib/ui/labels";
 import { storeCan } from "@/lib/store/permissions";
 import { normalizeCustomerTag } from "@/lib/store/customer-tags";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 
-/** The store's customers as CSV (session + RLS). Full CPF and contacts: owner or manager only (sells and sees finance). */
+/** Export customers within the active store and the caller's RLS scope. */
 export async function GET(request: Request) {
   const context = await getAccessContext();
   const storeId = context?.membership?.store_id;
@@ -33,12 +32,9 @@ export async function GET(request: Request) {
     }
     const { data: rows, error: rowsError } = await selectByIds<Row>(context.client, "customers", columns, ids);
     if (rowsError) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
-    return customersCsv([...rows].sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR")));
+    rows.sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR"));
+    return auditedCsvResponse(context.client, request, "loja/clientes", "clientes.csv", ["Nome", "CPF", "Nascimento", "Telefone", "E-mail", "Cidade", "UF", "Cadastrado em"],
+      rows.map((row) => [row.full_name, row.cpf, row.birth_date ?? "", row.phone, row.email, row.city ?? "", row.state ?? "", csvDateTime(row.created_at)]));
   }
 
-}
-
-function customersCsv(rows: { full_name: string; cpf: string; birth_date: string | null; phone: string; email: string; city: string | null; state: string | null; created_at: string }[]) {
-  return csvResponse("clientes.csv", ["Nome", "CPF", "Nascimento", "Telefone", "E-mail", "Cidade", "UF", "Cadastrado em"],
-    rows.map((row) => [row.full_name, formatCpf(row.cpf), row.birth_date ?? "", row.phone, row.email, row.city ?? "", row.state ?? "", csvDateTime(row.created_at)]));
 }

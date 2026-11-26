@@ -1,3 +1,4 @@
+import { fullCpfExportHref } from "@/lib/auth/step-up-target";
 import { sealQuery, searchTerm } from "@/lib/security/document-ref.mjs";
 import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
@@ -87,6 +88,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   ];
   const storeTags = [...new Set([...((tagRows ?? []) as { tags: string[] }[]).flatMap((row) => row.tags), ...(tag ? [tag] : [])])].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const filtered = Boolean(rawQuery || filter || bairro || minSpentCents !== null || tag);
+  const exportHref = `/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`;
   /** Avatar tone by situation: late (red), bought before (ink), no purchase yet (grey). */
   const situation = (customer: CustomerRow) => customer.is_late ? { key: "late", label: "parcela em atraso" } : Number(customer.purchase_count) > 0 ? { key: "ok", label: "em dia" } : { key: "new", label: "sem compras" };
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
@@ -99,7 +101,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
         {canManage && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}
         <ActionMenu label="Mais opções" title="Clientes">
           {canManage && <Link className="button-secondary" href="/loja/clientes/importar"><FileUp size={16} aria-hidden /> Importar planilha</Link>}
-          {canExport && <a className="button-secondary" href={`/loja/clientes/exportar${link({ pagina: "" }).replace("/loja/clientes", "")}`}><Download size={16} aria-hidden /> Exportar CSV com os filtros aplicados</a>}
+          {canExport && <><a className="button-secondary" href={exportHref}><Download size={16} aria-hidden /> Exportar CSV com os filtros aplicados</a><a className="button-secondary" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></>}
           {canManage && <a className="button-secondary" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={16} aria-hidden /> Baixar modelo de importação</a>}
           {canSell && <Link className="button-secondary" href="/loja/recompra">Ver oportunidades de recompra</Link>}
           <Link className="button-secondary" href="/loja/avaliacoes">Ver avaliações da loja</Link>

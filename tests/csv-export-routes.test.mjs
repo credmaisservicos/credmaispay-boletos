@@ -28,7 +28,7 @@ function load(file, imports = {}) {
 
 const csv = load("../src/lib/csv.ts", { "server-only": {} });
 const membership = { active: true, role: "store_admin", store_id: "store-1" };
-const access = { getAccessContext: async () => ({ membership, client: { rpc: async (name) => ({ data: name === "store_billing_block" ? false : cash, error: null }) } }) };
+const access = { getAccessContext: async () => ({ membership, client: { rpc: async (name) => ({ data: name === "record_data_export" ? true : name === "store_billing_block" ? false : cash, error: null }) } }) };
 const cash = {
   sales: { count: 0, amount_cents: 0, entry_cents: 0 },
   entries: [],
@@ -48,7 +48,8 @@ test("daily cash CSV treats formula text after whitespace as plain text", async 
     "@/lib/store/permissions": { storeCan: () => true },
     "@/lib/csv": csv,
   }).GET;
-  const response = await GET({ nextUrl: new URL("https://example.test/loja/caixa/exportar") });
+  const url = "https://example.test/loja/caixa/exportar";
+  const response = await GET({ url, nextUrl: new URL(url) });
   assert.equal(response.status, 200);
   assert.match(await response.text(), /;'  =1\+1;/);
 });

@@ -76,7 +76,7 @@ for(const [area,role,operator_role,staff_profile,module] of [
 function financeExport(result) {
   const calls=[],r=rules();
   const {handleModuleExport}=load('../src/lib/module-export-handler.ts',{
-    '@/lib/auth/access':{getAccessContext:async()=>({user:{id:'own'},membership:{active:true,role:'operator',operator_role:'finance'},client:{rpc:async(name,args)=>{calls.push({name,args});return result;}}})},
+    '@/lib/auth/access':{getAccessContext:async()=>({user:{id:'own'},membership:{active:true,role:'operator',operator_role:'finance'},client:{rpc:async(name,args)=>{calls.push({name,args});return name==='record_data_export'?{data:true,error:null}:result;}}})},
     '@/lib/operator/permissions':{operatorCan:(role,p)=>role==='finance'&&p==='finance'},
     '@/lib/store/permissions':{storeCan:()=>false},'@/lib/module-exports':r,'@/lib/csv':load('../src/lib/csv.ts',{'server-only':{}}),
   });
@@ -86,6 +86,7 @@ test('authorized CSV uses native client filters and refuses incomplete results',
   const h=financeExport({data:{rows:[{id:'1',description:'Café; pão',amount_cents:'101',status:'planned'}],count:1},error:null});
   const response=await h.run();assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
   assert.equal(h.calls[0].name,'module_export');assert.equal(h.calls[0].args.p_filters.month,'2099-11-01');assert.equal(h.calls[0].args.p_filters.stage,'planned');assert.equal(h.calls[0].args.p_filters.pagina,undefined);
+  assert.equal(h.calls[1].name,'record_data_export');assert.equal(h.calls[1].args.p_row_count,1);
   assert.ok((await response.text()).includes('1,01'));
   assert.equal((await financeExport({data:{rows:[],count:1},error:null}).run()).status,500);
 });

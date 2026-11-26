@@ -1,5 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
-import { csvDateTime, csvResponse } from "@/lib/csv";
+import { csvDateTime, auditedCsvResponse } from "@/lib/csv";
 import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { AUDIT_EVENT_LABELS } from "@/lib/ui/labels";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
@@ -39,6 +39,6 @@ export async function GET(request: Request) {
   ]);
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const protocol = new Map(apps.map((row) => [row.id, row.protocol]));
-  return csvResponse(financial ? "historico-financeiro.csv" : "auditoria.csv", ["Data", "Evento", "Código", "Loja", "Protocolo", "Usuário (ID)", "Detalhes"],
+  return auditedCsvResponse(context.client, request, "operador/auditoria", financial ? "historico-financeiro.csv" : "auditoria.csv", ["Data", "Evento", "Código", "Loja", "Protocolo", "Usuário (ID)", "Detalhes"],
     rows.map((row) => [csvDateTime(row.created_at), AUDIT_EVENT_LABELS[row.event_type] ?? row.event_type, row.event_type, row.store_id ? storeName.get(row.store_id) ?? "" : "CredMaisPay", row.application_id ? protocol.get(row.application_id) ?? "" : "", row.actor_id ?? "sistema", JSON.stringify(row.details ?? {})]));
 }

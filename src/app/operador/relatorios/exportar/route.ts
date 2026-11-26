@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { auditDataExport } from "@/lib/csv";
 import { numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
 
 const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
     ["Loja", "A vencer (R$)", "1-30 dias (R$)", "31-60 dias (R$)", "61-90 dias (R$)", "Mais de 90 (R$)", "Parcelas vencidas"].join(";"),
     ...aging.map((row) => [row.store_name, money(row.current_cents), money(row.d1_30_cents), money(row.d31_60_cents), money(row.d61_90_cents), money(row.d90_plus_cents), String(row.overdue_count)].map(cell).join(";")),
   ];
-  return new Response(`﻿${lines.join("\r\n")}\r\n`, {
+  return (await auditDataExport(context.client, request, "operador/relatorios", months.length + aging.length)) ?? new Response(`﻿${lines.join("\r\n")}\r\n`, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="relatorio-financeiro-${from}-a-${to}.csv"`,

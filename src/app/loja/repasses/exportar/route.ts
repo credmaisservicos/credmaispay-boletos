@@ -2,7 +2,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { storeCan } from "@/lib/store/permissions";
 import { loadStorePayouts, readPayoutFilters } from "@/lib/queries/payouts";
 import { PAYOUT_STATUS, payoutSourceLabel } from "@/lib/ui/labels";
-import { csvResponse } from "@/lib/csv";
+import { auditedCsvResponse } from "@/lib/csv";
 
 const brazilDateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
@@ -40,5 +40,5 @@ export async function GET(request: Request) {
     ];
   });
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-  return csvResponse(`repasses-${today}.csv`, header, lines);
+  return auditedCsvResponse(context.client, request, "loja/repasses", `repasses-${today}.csv`, header, lines);
 }

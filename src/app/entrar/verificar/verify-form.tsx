@@ -10,7 +10,7 @@ type Method = "app" | "whatsapp" | "email";
 const METHOD_LABELS: Record<Method, string> = { app: "Aplicativo autenticador", whatsapp: "WhatsApp", email: "E-mail" };
 
 /** Second step of the login: a code from the authenticator app, or sent by WhatsApp or e-mail, upgrades the session to aal2. */
-export function VerifyForm({ totpId, phoneId, emailHint, phoneHint }: { totpId: string | null; phoneId: string | null; emailHint?: string | null; phoneHint?: string | null }) {
+export function VerifyForm({ totpId, phoneId, emailHint, phoneHint, returnTo }: { totpId: string | null; phoneId: string | null; emailHint?: string | null; phoneHint?: string | null; returnTo?: string | null }) {
   const router = useRouter();
   const methods = [...(totpId ? ["app" as const] : []), ...(phoneId ? ["whatsapp" as const] : []), ...(phoneId && emailHint ? ["email" as const] : [])];
   const [method, setMethod] = useState<Method>(methods[0] ?? "app");
@@ -55,6 +55,7 @@ export function VerifyForm({ totpId, phoneId, emailHint, phoneHint }: { totpId: 
       : client.auth.mfa.verify({ factorId: phoneId!, challengeId: challengeId!, code })).catch(() => ({ error: new Error("network") }));
     setPending(null);
     if (error) { setMessage(method === "app" ? "Código inválido ou expirado. Use o código atual do aplicativo." : "Código inválido ou expirado. Peça um novo código."); return; }
+    if (returnTo) { window.location.assign(returnTo); return; }
     router.replace("/inicio");
     router.refresh();
   }
@@ -87,7 +88,7 @@ export function VerifyForm({ totpId, phoneId, emailHint, phoneHint }: { totpId: 
           }
         }} />
       </div>
-      <button className="button-primary auth-submit" type="submit" disabled={busy}><ShieldCheck size={15} /> {pending === "verifying" ? "Verificando…" : "Verificar e entrar"} <ArrowRight size={15} /></button>
+      <button className="button-primary auth-submit" type="submit" disabled={busy}><ShieldCheck size={15} /> {pending === "verifying" ? "Verificando…" : returnTo ? "Confirmar e continuar" : "Verificar e entrar"} <ArrowRight size={15} /></button>
       {method !== "app" && <button className="button-secondary mt-3 w-full" type="button" onClick={send} disabled={busy}>{pending === "sending" ? "Reenviando…" : "Enviar novo código"}</button>}
     </> : <button className="button-primary auth-submit" type="button" onClick={send} disabled={busy}>{pending === "sending" ? "Enviando…" : "Enviar código"} <ArrowRight size={15} /></button>}
     {message && <p className="auth-message" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>}

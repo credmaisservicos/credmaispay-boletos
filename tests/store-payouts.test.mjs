@@ -94,7 +94,7 @@ test("destinations for the approval page deduplicate units and keep only the mas
 function storeExport(result, canFinance = true, blockedError = null) {
   const calls = [];
   const { GET } = load("../src/app/loja/repasses/exportar/route.ts", {
-    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "store_admin", store_id: "native-store" }, client: { async rpc(name) { calls.push(name); return { data: false, error: blockedError }; } } }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "store_admin", store_id: "native-store" }, client: { async rpc(name) { calls.push(name); return { data: name === "record_data_export", error: blockedError }; } } }) },
     "@/lib/store/permissions": { storeCan: () => canFinance },
     "@/lib/queries/payouts": { ...payouts, loadStorePayouts: async (_client, _filters, q) => { calls.push(q); return result; } },
     "@/lib/ui/labels": { payoutSourceLabel: load("../src/lib/ui/labels.ts").payoutSourceLabel, PAYOUT_STATUS: { completed: { label: "Concluído" } } },
@@ -161,7 +161,7 @@ test("operator CSV retains read access, native context columns and rejects overs
   const row = { store_name: "Loja A", customer_name: "Maria", protocol: "CP-1", source: "entry", amount_cents: 9500, status: "completed", attempts: 2, last_error_code: null, provider_transfer_id: "native-transfer", created_at: "2026-11-10T12:00:00Z", completed_at: "2026-11-10T13:00:00Z" };
   let denied = false, oversized = false, loaded = 0;
   const { GET } = load("../src/app/operador/repasses/exportar/route.ts", {
-    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: denied ? "store_admin" : "operator", operator_role: "analyst" }, client: {} }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: denied ? "store_admin" : "operator", operator_role: "analyst" }, client: { rpc: async () => ({ data: true, error: null }) } }) },
     "@/lib/operator/payouts": { ...operator, loadOperatorPayoutPage: async (_client, filters, page, exportMode) => {
       loaded++; assert.equal(exportMode, true); assert.equal(page, 1); assert.equal(filters.q, "Maria");
       return oversized ? { rows: [], error: { code: "54000" } } : { rows: [row], error: null };

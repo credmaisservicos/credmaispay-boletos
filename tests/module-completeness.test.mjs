@@ -98,7 +98,7 @@ test("financial audit CSV applies the exact reference and rejects unsupported fo
   });
   const { GET } = load("../src/app/operador/auditoria/exportar/route.ts", {
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "operator" }, client: { from: () => query } }) },
-    "@/lib/csv": { csvResponse: name => new Response(name), csvDateTime: String },
+    "@/lib/csv": { auditedCsvResponse: (_client, _request, _scope, name) => new Response(name), csvDateTime: String },
     "@/lib/queries/batch": { selectAllPages: getPage => getPage(0, 999), selectByIds: async () => ({ data: [] }) },
     "@/lib/ui/labels": { AUDIT_EVENT_LABELS: eventLabels },
     "@/lib/operator/audit-groups": groups,

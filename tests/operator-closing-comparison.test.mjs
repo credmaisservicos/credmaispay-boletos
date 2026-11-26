@@ -86,7 +86,7 @@ test("the server checks finance access and preview before obtaining a privileged
 test("the comparison CSV uses the requested month and publishes blanks for unpaired values", async () => {
   const calls = [];
   const { GET } = loadTs("src/app/operador/fechamento/exportar/route.ts", {
-    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { role: "operator", operator_role: "finance", active: true } }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { role: "operator", operator_role: "finance", active: true }, client: { rpc: async () => ({ data: true, error: null }) } }) },
     "@/lib/operator-modules": { operatorMonthRange: (m) => m === "2026-10" },
     "@/lib/operator/permissions": { operatorCan: (role) => role === "finance" },
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-25" },

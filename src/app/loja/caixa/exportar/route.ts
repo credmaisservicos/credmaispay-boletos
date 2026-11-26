@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { getAccessContext } from "@/lib/auth/access";
 import { cashDay, PAID_METHOD_LABELS, RETAIL_METHOD_LABELS, sellerName, type DailyCash } from "@/lib/store/daily-cash";
 import { storeCan } from "@/lib/store/permissions";
-import { csvResponse } from "@/lib/csv";
+import { auditedCsvResponse } from "@/lib/csv";
 
 const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
@@ -37,5 +37,5 @@ export async function GET(request: NextRequest) {
     ...(canReadPayouts ? [line("Repasses", "Gerados no dia", cash.payouts_created.count, cash.payouts_created.amount_cents),
       line("Repasses", "Concluídos no dia", cash.payouts_completed.count, cash.payouts_completed.amount_cents)] : []),
     ...cash.sellers.map((row) => line("Vendas por vendedor", sellerName(row.name), row.count, row.amount_cents))];
-  return csvResponse(`caixa-${day}.csv`, lines[0], lines.slice(1));
+  return auditedCsvResponse(context.client, request, "loja/caixa", `caixa-${day}.csv`, lines[0], lines.slice(1));
 }

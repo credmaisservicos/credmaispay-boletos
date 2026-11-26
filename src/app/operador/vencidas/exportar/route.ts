@@ -1,13 +1,13 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
-import { csvDay, csvMoney, csvResponse } from "@/lib/csv";
+import { csvDay, csvMoney, auditedCsvResponse } from "@/lib/csv";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { todayInBrazil } from "@/lib/ui/labels";
 
 /** Overdue installments of every store as CSV, with the amount updated to today (operator session). */
-export async function GET() {
+export async function GET(request: Request) {
   const context = await getAccessContext();
   // Personal data of every store's customers: finance and admin only (the page hides the link for the others).
   if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "finance")) return new Response("Acesso negado.", { status: 403 });
@@ -30,7 +30,7 @@ export async function GET() {
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const customer = new Map(customers.map((row) => [row.id, row]));
   const days = (due: string) => Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${due}T12:00:00Z`)) / 86_400_000);
-  return csvResponse("parcelas-vencidas.csv", ["Cliente", "CPF", "Telefone", "E-mail", "Protocolo", "Loja", "Parcela", "Vencimento", "Dias de atraso", "Valor (R$)", "Atualizado hoje (R$)", "Boleto"],
+  return auditedCsvResponse(context.client, request, "operador/vencidas", "parcelas-vencidas.csv", ["Cliente", "CPF", "Telefone", "E-mail", "Protocolo", "Loja", "Parcela", "Vencimento", "Dias de atraso", "Valor (R$)", "Atualizado hoje (R$)", "Boleto"],
     rows.map((row) => {
       const sale = sales.get(row.sale_id);
       const person = customer.get(sale?.customerId ?? "");

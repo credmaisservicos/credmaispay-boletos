@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { auditDataExport } from "@/lib/csv";
 import { storeCan } from "@/lib/store/permissions";
 import { filterReceivables, readReceivableFilters, type ReceivableRow } from "@/lib/store/receivable-filters";
 import { todayInBrazil } from "@/lib/ui/labels";
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
   const rows = filterReceivables((data ?? []) as ReceivableRow[], filters, todayInBrazil());
   const lines = [["Mês", "Situação", "Parcelas", "Valor líquido (R$)"].join(";"),
     ...rows.map((row) => [monthLabel(row.month), row.late ? "Em atraso" : "A vencer", String(row.items), money(Number(row.cents))].join(";"))];
-  return new Response(`﻿${lines.join("\r\n")}\r\n`, {
+  return (await auditDataExport(context.client, request, "loja/recebiveis", rows.length)) ?? new Response(`﻿${lines.join("\r\n")}\r\n`, {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=\"recebiveis.csv\"", "Cache-Control": "no-store" },
   });
 }

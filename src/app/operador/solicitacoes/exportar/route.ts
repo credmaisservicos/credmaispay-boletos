@@ -1,6 +1,6 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
-import { csvDateTime, csvMoney, csvResponse } from "@/lib/csv";
+import { csvDateTime, csvMoney, auditedCsvResponse } from "@/lib/csv";
 import { operatorApplicationGroup } from "@/lib/operator/application-list";
 import { operatorCan } from "@/lib/operator/permissions";
 import { loadApplicationRequestList } from "@/lib/queries/applications";
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   if (result.error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   if (result.count > result.items.length) return new Response("Refine os filtros para exportar até 5.000 solicitações.", { status: 422 });
 
-  return csvResponse(`solicitacoes-${group.key}.csv`,
+  return auditedCsvResponse(context.client, request, "operador/solicitacoes", `solicitacoes-${group.key}.csv`,
     ["Protocolo", "Cliente", "CPF", "Loja", "Valor (R$)", "Condição", "Situação", "Analista", "Enviada em"],
     result.items.map(row => [
       row.protocol, row.customer_name ?? "Cliente", row.cpf ? formatCpf(row.cpf) : "", row.store_name ?? "Loja", csvMoney(row.proposed_sale_amount_cents),

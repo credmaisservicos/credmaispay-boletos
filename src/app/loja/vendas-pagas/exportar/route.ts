@@ -1,14 +1,13 @@
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
-import { csvDateTime, csvMoney, csvResponse } from "@/lib/csv";
+import { csvDateTime, csvMoney, auditedCsvResponse } from "@/lib/csv";
 import { RETAIL_METHOD_LABELS, shiftDay } from "@/lib/store/daily-cash";
 import { normalizeRetailSalesFilters } from "@/lib/store/retail-sales.mjs";
 
 /** Export the active store's paid retail sales using the same filters as its history page. */
 export async function GET(request: Request) {
   const { client, storeId, membership } = await requireStoreCan("propostas_ler");
-  const override = "staff_permissions" in membership ? membership.staff_permissions?.financeiro_exportar : undefined;
-  if (!(override ?? storeCan(membership, "propostas_exportar"))) {
+  if (!storeCan(membership, "financeiro_exportar")) {
     return new Response("Acesso negado.", { status: 403 });
   }
 
@@ -28,6 +27,6 @@ export async function GET(request: Request) {
   if (error || count == null) return new Response("Não foi possível gerar o arquivo.", { status: 503 });
   if (count > 5000) return new Response("O filtro encontrou mais de 5.000 vendas. Reduza o período ou a busca; nenhum arquivo parcial foi gerado.", { status: 413 });
 
-  return csvResponse("vendas-pagas.csv", ["Venda", "Data", "Forma de pagamento", "Cliente", "Telefone", "Total (R$)"],
+  return auditedCsvResponse(client, request, "loja/vendas-pagas", "vendas-pagas.csv", ["Venda", "Data", "Forma de pagamento", "Cliente", "Telefone", "Total (R$)"],
     (data ?? []).map((sale) => [sale.id, csvDateTime(sale.paid_at), RETAIL_METHOD_LABELS[sale.payment_method as keyof typeof RETAIL_METHOD_LABELS] ?? sale.payment_method, sale.customer_name, sale.customer_phone, csvMoney(sale.total_cents)]));
 }

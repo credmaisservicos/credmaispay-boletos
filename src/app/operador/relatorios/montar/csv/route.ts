@@ -1,5 +1,6 @@
 import { getAccessContext } from "@/lib/auth/access";
-import { csvCell, DATASETS } from "@/lib/operator/report-builder";
+import { DATASETS } from "@/lib/operator/report-builder";
+import { auditedCsvResponse } from "@/lib/csv";
 import { selectAllPages } from "@/lib/queries/batch";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -10,9 +11,10 @@ export async function GET(request: Request) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
   const params = new URL(request.url).searchParams;
-  const dataset = DATASETS[params.get("base") ?? ""];
+  const base = params.get("base") ?? "";
+  const dataset = Object.hasOwn(DATASETS, base) ? DATASETS[base] : null;
   if (!dataset) return new Response("Escolha a base do relatório.", { status: 400 });
-  const columns = params.getAll("c").filter((key) => key in dataset.columns);
+  const columns = [...new Set(params.getAll("c"))].filter(key => Object.hasOwn(dataset.columns, key));
   const keys = columns.length ? columns : Object.keys(dataset.columns);
   const from = params.get("de") ?? "", to = params.get("ate") ?? "", store = params.get("loja") ?? "", status = params.get("status") ?? "";
 
@@ -22,18 +24,12 @@ export async function GET(request: Request) {
     if (DAY.test(from)) query = query.gte(dataset.date, from);
     if (DAY.test(to)) query = query.lt(dataset.date, new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10));
     if (UUID.test(store)) query = query.eq("store_id", store);
-    if (status in dataset.statuses) query = query.eq("status", status);
+    if (Object.hasOwn(dataset.statuses, status)) query = query.eq("status", status);
     return query.order(dataset.date, { ascending: true }).order("id").range(start, end);
   }, 10_000);
   if (error) return new Response("Não foi possível gerar o relatório.", { status: 500 });
 
   const rows = (data ?? []) as unknown as Parameters<(typeof dataset.columns)[string][1]>[0][];
-  const lines = [keys.map((key) => csvCell(dataset.columns[key][0])).join(";"), ...rows.map((row) => keys.map((key) => csvCell(dataset.columns[key][1](row))).join(";"))];
-  return new Response(`﻿${lines.join("\r\n")}\r\n`, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="relatorio-${params.get("base")}.csv"`,
-      "Cache-Control": "no-store, private",
-    },
-  });
+  return auditedCsvResponse(context.client, request, "operador/relatorios/montar", `relatorio-${base}.csv`,
+    keys.map(key => dataset.columns[key][0]), rows.map(row => keys.map(key => dataset.columns[key][1](row))));
 }

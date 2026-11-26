@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { auditDataExport } from "@/lib/csv";
 import { storeCan } from "@/lib/store/permissions";
 import { loadStorePayouts, readPayoutFilters } from "@/lib/queries/payouts";
 import { payoutSourceLabel } from "@/lib/ui/labels";
@@ -7,7 +8,7 @@ const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:T]/g, "")
 const escape = (text: string) => text.replace(/[<>&]/g, " ");
 
 /** Completed payouts of the store as an OFX statement (imports into banks and accounting software). */
-export async function GET() {
+export async function GET(request: Request) {
   const context = await getAccessContext();
   if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "repasses_ler") || !storeCan(context.membership, "financeiro_exportar")) return new Response("Acesso negado.", { status: 403 });
   const result = await loadStorePayouts(context.client, readPayoutFilters({ filtro: "concluidos" }));
@@ -19,5 +20,5 @@ export async function GET() {
   const first = rows[0]?.creditedAt ?? new Date().toISOString(), last = rows.at(-1)?.creditedAt ?? new Date().toISOString();
   const transactions = rows.map((row) => `<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>${stamp(row.creditedAt)}<TRNAMT>${(Number(row.amount_cents) / 100).toFixed(2)}<FITID>${row.id}<MEMO>${escape(`Repasse CredMaisPay - ${payoutSourceLabel(row.source, row.installment_number)}`)}</STMTTRN>`).join("\n");
   const body = `OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nSECURITY:NONE\nENCODING:UTF-8\nCHARSET:NONE\nCOMPRESSION:NONE\nOLDFILEUID:NONE\nNEWFILEUID:NONE\n\n<OFX><SIGNONMSGSRSV1><SONRS><STATUS><CODE>0<SEVERITY>INFO</STATUS><DTSERVER>${stamp(new Date().toISOString())}<LANGUAGE>POR</SONRS></SIGNONMSGSRSV1>\n<BANKMSGSRSV1><STMTTRNRS><TRNUID>1<STATUS><CODE>0<SEVERITY>INFO</STATUS><STMTRS><CURDEF>BRL<BANKACCTFROM><BANKID>CREDMAISPAY<ACCTID>REPASSES<ACCTTYPE>CHECKING</BANKACCTFROM>\n<BANKTRANLIST><DTSTART>${stamp(first)}<DTEND>${stamp(last)}\n${transactions}\n</BANKTRANLIST><LEDGERBAL><BALAMT>0.00<DTASOF>${stamp(new Date().toISOString())}</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n`;
-  return new Response(body, { headers: { "Content-Type": "application/x-ofx; charset=utf-8", "Content-Disposition": "attachment; filename=\"repasses-credmaispay.ofx\"", "Cache-Control": "no-store" } });
+  return (await auditDataExport(context.client, request, "loja/repasses/ofx", rows.length)) ?? new Response(body, { headers: { "Content-Type": "application/x-ofx; charset=utf-8", "Content-Disposition": "attachment; filename=\"repasses-credmaispay.ofx\"", "Cache-Control": "no-store" } });
 }

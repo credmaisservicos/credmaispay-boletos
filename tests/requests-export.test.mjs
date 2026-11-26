@@ -25,6 +25,7 @@ const queries = load('../src/lib/queries/applications.ts', { 'server-only': {}, 
 
 function route(role, rows, asked, result) {
   const client = { rpc: async (name, args) => {
+    if (name === 'record_data_export') return { data: true, error: null };
     assert.equal(name, 'application_request_list');
     asked.push(args);
     const items = rows.filter(row => !args.p_statuses || args.p_statuses.includes(row.status)).map(row => ({

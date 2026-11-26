@@ -91,7 +91,7 @@ test("reconciliation CSV walks every page and keeps a known zero amount", async 
         return { data: { count, page: args.p_page, page_size: 100, items }, error: null };
       } },
     }) },
-    "@/lib/csv": { csvDateTime: String, csvMoney: String, csvResponse: (_name, _columns, rows) => { csvRows = rows; return new Response("ok"); } },
+    "@/lib/csv": { csvDateTime: String, csvMoney: String, auditedCsvResponse: (_client, _request, _scope, _name, _columns, rows) => { csvRows = rows; return new Response("ok"); } },
     "@/lib/operator/reconciliation": reconciliation,
   });
   const result = await GET(new Request("https://test/operador/conciliacao/exportar?tipo=unknown_charge"));

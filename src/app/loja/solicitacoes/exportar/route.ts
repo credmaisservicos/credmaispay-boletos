@@ -1,5 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
-import { csvDateTime, csvMoney, csvResponse } from "@/lib/csv";
+import { csvDateTime, csvMoney, auditedCsvResponse } from "@/lib/csv";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { loadApplicationRequestList } from "@/lib/queries/applications";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
@@ -8,7 +8,7 @@ import { storeApplicationAuthor, storeApplicationFilters, type StoreApplicationM
 import { storeCan } from "@/lib/store/permissions";
 import { APPLICATION_STATUS_LABELS, formatCpf } from "@/lib/ui/labels";
 
-/** Selling profiles only: the CSV contains full CPFs. The same filters and RLS apply as on the page. */
+/** The same filters and RLS apply to the CSV as on the page. */
 export async function GET(request: Request) {
   const context = await getAccessContext();
   const storeId = context?.membership?.store_id;
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   if (result.error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   if (result.count > result.items.length) return new Response("Refine os filtros para exportar até 5.000 solicitações.", { status: 422 });
 
-  return csvResponse("solicitacoes.csv", ["Criada em", "Protocolo", "Cliente", "CPF", "Valor da venda (R$)", "Parcelas", "Valor da parcela (R$)", "Frequência", "Status"],
+  return auditedCsvResponse(context.client, request, "loja/solicitacoes", "solicitacoes.csv", ["Criada em", "Protocolo", "Cliente", "CPF", "Valor da venda (R$)", "Parcelas", "Valor da parcela (R$)", "Frequência", "Status"],
     result.items.map(row => [
       csvDateTime(row.created_at), row.protocol, row.customer_name ?? "", row.cpf ? formatCpf(row.cpf) : "",
       csvMoney(row.proposed_sale_amount_cents), row.proposed_installment_count, csvMoney(row.proposed_installment_cents),
