@@ -129,8 +129,8 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
           </label>)}
         </div>
       </fieldset>
-      <div className="form-grid mt-2">
-        <div className="form-field form-field-wide"><label htmlFor="p-name">Nome {isService ? "do serviço" : "do produto"}</label><input id="p-name" name="name" required minLength={2} maxLength={120} value={nameValue} onChange={(event) => setNameValue(event.target.value)} placeholder={isService ? "Ex.: limpeza e clareamento" : opticalStore ? "Ex.: armação acetato" : "Ex.: tênis de corrida"} /></div>
+      <div className="form-grid">
+        <div className="form-field form-field-wide"><label htmlFor="p-name">Nome {isService ? "do serviço" : "do produto"}</label><input id="p-name" name="name" required minLength={2} maxLength={120} value={nameValue} onChange={(event) => setNameValue(event.target.value)} placeholder={isService ? "Ex.: instalação" : opticalStore ? "Ex.: armação de acetato" : niche === "pneus" ? "Ex.: pneu 205/55 R16" : undefined} /></div>
         <div className="form-field"><label htmlFor="p-niche">Nicho</label>{opticalStore ? <><input id="p-niche" value="Ótica" readOnly /><input type="hidden" name="niche" value="otica" /></> : <select id="p-niche" name="niche" value={niche ?? ""} onChange={(event) => changeNiche(event.target.value)}>
           <option value="">Sem nicho (campos básicos)</option>{NICHE_KEYS.map((key) => <option key={key} value={key}>{NICHES[key].label}</option>)}</select>}</div>
         <div className="form-field"><label htmlFor="p-category">Categoria</label>{definition
@@ -138,24 +138,34 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
           : <input id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={80} placeholder="Ex.: acessórios" />}</div>
         {!isService && <div className="form-field"><label htmlFor="p-brand">Marca</label><input id="p-brand" name="brand" list="p-brands" maxLength={80} defaultValue={product?.brand ?? ""} />{definition?.brands && <datalist id="p-brands">{definition.brands.map((brand) => <option key={brand} value={brand} />)}</datalist>}</div>}
         <div className="form-field"><label htmlFor="p-unit">Unidade</label><select id="p-unit" name="unit" value={unit} onChange={(event) => setUnit(event.target.value)}>{UNIT_KEYS.map((key) => <option key={key} value={key}>{PRODUCT_UNITS[key]}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="p-sku">Código interno (SKU)</label><input id="p-sku" name="sku" maxLength={60} defaultValue={product?.sku ?? ""} /></div>
-        {!isService && <div className="form-field"><label htmlFor="p-barcode">Código de barras</label><input id="p-barcode" name="barcode" inputMode="numeric" maxLength={40} pattern="[0-9A-Za-z\-]{4,40}" defaultValue={product?.barcode ?? ""} /><BarcodeScanButton target="p-barcode" className="ob-btn pf-scan" /></div>}
+        <div className="pf-identifiers form-field-wide">
+          <div className="form-field"><label htmlFor="p-sku">Código interno (SKU)</label><input id="p-sku" name="sku" maxLength={60} defaultValue={product?.sku ?? ""} /></div>
+          {!isService && <div className="form-field">
+            <label htmlFor="p-barcode">Código de barras</label>
+            <div className="pf-code">
+              <input id="p-barcode" name="barcode" inputMode="numeric" maxLength={40} pattern="[0-9A-Za-z\-]{4,40}" defaultValue={product?.barcode ?? ""} />
+              <BarcodeScanButton target="p-barcode" className="button-secondary pf-scan" />
+            </div>
+          </div>}
+        </div>
         <div className="form-field form-field-wide"><label htmlFor="p-description">Descrição (opcional)</label><textarea id="p-description" name="description" rows={3} maxLength={2000} defaultValue={product?.description ?? ""} /></div>
       </div>
     </section>
 
     <section className="ob-card">
-      <h2>Preço e plano no carnê</h2>
+      <h2>Preço e parcelamento</h2>
       <div className="form-grid">
         <div className="form-field"><label htmlFor="p-price">Preço (R$)</label><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" value={priceValue} onChange={(event) => setPriceValue(event.target.value)} /></div>
         <div className="form-field"><label htmlFor="p-cost">Custo (R$, só o responsável vê)</label><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></div>
-        <div className="form-field"><label htmlFor="p-entry">Entrada sugerida (R$)</label><input id="p-entry" name="entry" inputMode="decimal" value={entryValue} onChange={(event) => setEntryValue(event.target.value)} /></div>
-        <div className="form-field"><label htmlFor="p-count">Parcelas</label><select id="p-count" name="installment_count" value={countValue} onChange={(event) => setCountValue(event.target.value)}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></div>
-        <div className="form-field"><label htmlFor="p-freq">Frequência</label><select id="p-freq" name="payment_frequency" defaultValue={product?.payment_frequency ?? "monthly"}>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}</select></div>
+        <div className="pf-terms form-field-wide">
+          <div className="form-field"><label htmlFor="p-entry">Entrada sugerida (R$)</label><input id="p-entry" name="entry" inputMode="decimal" value={entryValue} onChange={(event) => setEntryValue(event.target.value)} /></div>
+          <div className="form-field"><label htmlFor="p-count">Parcelas</label><select id="p-count" name="installment_count" value={countValue} onChange={(event) => setCountValue(event.target.value)}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></div>
+          <div className="form-field"><label htmlFor="p-freq">Frequência</label><select id="p-freq" name="payment_frequency" defaultValue={product?.payment_frequency ?? "monthly"}>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}</select></div>
+        </div>
       </div>
     </section>
 
-    {definition && definition.fields.length > 0 && <details className="ob-card" open={Boolean(product || category) || undefined}>
+    {definition && definition.fields.length > 0 && <details className="ob-card pf-specs" open={Boolean(product || category || opticalStore || niche === "pneus") || undefined}>
       <summary className="disclosure-button">Características ({definition.label})</summary>
       <div className="form-grid">{definition.fields.map((item) => {
         const id = `p-attr-${item.key}`;
@@ -172,7 +182,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
     {!isService && <section className="ob-card">
       <h2>Estoque e variações</h2>
       <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="track_stock" value="yes" checked={trackStock} onChange={(event) => setTrackStock(event.target.checked)} /> Controlar estoque deste produto</label>
-      {trackStock && <div className="form-grid mt-2">
+      {trackStock && <div className="form-grid">
         {!product && !rows.length && <div className="form-field"><label htmlFor="p-initial">Estoque inicial</label><input id="p-initial" name="initial_stock" type="number" min={0} max={100000} defaultValue="0" inputMode="numeric" /></div>}
         <div className="form-field"><label htmlFor="p-min">Estoque mínimo</label><input id="p-min" name="min_stock" type="number" min={0} max={1000000} defaultValue={String(product?.min_stock ?? 0)} inputMode="numeric" /></div>
         {product && !rows.some((row) => row.id) && <p className="form-field text-muted">Estoque atual: {product.stock_qty}. Para mudar, use Movimentar estoque.</p>}
@@ -212,7 +222,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
           <button type="button" className="table-link" onClick={() => removePhoto(path)}>Remover</button>
         </div>
       </li>)}</ul>}
-      {photos.length < 6 && <div className="inline-actions mt-2">
+      {photos.length < 6 && <div className="pf-photo-actions">
         <label className="button-secondary pf-file"><Camera size={16} aria-hidden /> Tirar foto<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
         <label className="button-secondary pf-file"><ImagePlus size={16} aria-hidden /> Escolher fotos<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} /></label>
         {uploading && <span className="text-muted text-xs" role="status"><LoaderCircle size={14} className="spin" aria-hidden /> Enviando fotos…</span>}

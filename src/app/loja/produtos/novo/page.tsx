@@ -17,7 +17,7 @@ export default async function NewProductPage() {
   const limit = Number(maxInstallments);
   const ready = !storeError && store && !limitError && Number.isInteger(limit) && limit >= 1 && limit <= 48;
   return <div className="page-content ob-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Cadastro</StoreCrumb><h1>Novo item</h1><p>Cadastre um produto ou serviço e confira o preço e o plano no resumo.</p></div></header>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Cadastro</StoreCrumb><h1>Novo produto ou serviço</h1></div></header>
     {ready ? <ProductForm maxInstallments={limit} storeId={storeId} defaultNiche={isNicheKey(store.segment) ? store.segment : null} />
       : <ErrorNote retry>Não foi possível confirmar o segmento da loja ou o limite de parcelas. Atualize antes de cadastrar um item.</ErrorNote>}
   </div>;
