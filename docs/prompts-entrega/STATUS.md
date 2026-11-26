@@ -136,9 +136,15 @@ Validação parcial da Fase 2: lint, tipos, build e 1.187/1.187 testes Node. O P
 Decisões confirmadas pelo usuário nesta retomada:
 
 - D3 implementada com a migration `202611260312`. Sessão com mais de 15 minutos precisa de novo código antes de assinar pelo app. A tela volta ao contrato após a confirmação. SQL bloqueou a sessão vencida, confirmou que o código gera sessão apta e preservou aceite já registrado. Teste da rota confirmou que a exigência vem antes do PDF e de qualquer cobrança.
-- D4 mantém decisão humana acima do limite por CPF com justificativa obrigatória e impede aprovação automática acima do limite. Implementação na fase 3.
+- D4 mantém decisão humana acima do limite por CPF com justificativa obrigatória e impede aprovação automática acima do limite. Implementada em F3-01.
 - D9 adota Turnstile na ficha pública e no login do cliente. A [homologação](../release/homologacao.md) descreve a configuração do widget.
 
 Validação desta retomada da Fase 2: Postgres descartável aplicou 294 migrations e executou 99/99 arquivos SQL. O teste de confirmação recente recusa credencial antiga nas quatro RPCs de operador. Testes positivos de antecipação, alteração do destino e função de equipe passaram com fator verificado.
+
+### Fase 3 — Risco de crédito e controles do dono
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| F3-01 / D4 | Feito localmente | Migration `202611260314` calcula o principal em aberto nas lojas e reserva aprovações válidas. Decisões para o mesmo CPF são serializadas no banco. Os dois formulários mostram limite, saldo em aberto e esta compra. A aprovação acima do limite exige justificativa registrada. SQL sintético com duas lojas confirmou exposição de R$ 70,00, recusa da automação e aprovação humana auditada. Lint, tipos e 1.196/1.196 testes Node passaram. |
 
 Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Postgres descartável. A tela de comissões foi conferida no Chromium local em 1365 e 390 px com dados de prévia. As validações do Asaas foram simuladas até esta etapa.

@@ -7,6 +7,7 @@ import { addDays } from "@/lib/ui/dates";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { DECISION_HOLD_EVENT, REQUEST_DOCUMENT_EVENT } from "@/components/operator/credit-viewer";
 import { COMPANY_DOCUMENT_REQUESTS, COMPANY_REPRESENTATION_LABEL, CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
+import { CreditLimitSummary, type CreditExposure } from "@/components/operator/credit-limit-summary";
 
 type Action = "approved" | "needs_information" | "rejected";
 const SEGMENTS: { value: Action; label: string }[] = [
@@ -38,6 +39,7 @@ const UNDO_MS = 8000;
 export type CreditDecisionProps = {
   applicationId: string;
   company?: ApprovalCompany | null;
+  exposure?: CreditExposure;
   customerName: string;
   proposedAmount: number;
   proposedEntry: number;
@@ -57,7 +59,7 @@ export type CreditDecisionProps = {
  * Decision panel of the sequence screen. Choosing Aprovar/Ajuste/Recusar (button or key A/J/R) never sends anything:
  * "Registrar" starts an 8 s countdown with "Desfazer" and only then submits the form. The AI is not consulted here.
  */
-export function CreditDecision({ applicationId, company, customerName, proposedAmount, proposedEntry, proposedInstallmentCount, proposedInstallmentCents, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest }: CreditDecisionProps) {
+export function CreditDecision({ applicationId, company, exposure, customerName, proposedAmount, proposedEntry, proposedInstallmentCount, proposedInstallmentCents, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest }: CreditDecisionProps) {
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [action, setAction] = useState<Action>("approved");
   const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
@@ -77,7 +79,9 @@ export function CreditDecision({ applicationId, company, customerName, proposedA
   const entryTooHigh = saleCents > 0 && entryCents >= saleCents;
   const saleTooHigh = saleCents > proposedAmount;
   const commitment = quote && incomeCents && paymentFrequency === "monthly" ? Math.round(quote.installmentCents / incomeCents * 100) : null;
-  const invalid = (action === "approved" && (!quote || saleTooHigh || entryTooHigh)) || (action === "needs_information" && docs.length === 0) || (action !== "approved" && reason.trim().length < 3);
+  const overLimit = Boolean(quote && exposure && exposure.open_cents + saleCents - entryCents > exposure.limit_cents);
+  const reasonRequired = action !== "approved" || overLimit;
+  const invalid = (action === "approved" && (!quote || saleTooHigh || entryTooHigh)) || (action === "needs_information" && docs.length === 0) || (reasonRequired && reason.trim().length < 3);
 
   // "Pedir novo envio" in the viewer and the keys A/J/R only prepare this panel; nothing is submitted.
   useEffect(() => {
@@ -131,6 +135,7 @@ export function CreditDecision({ applicationId, company, customerName, proposedA
 
       {action === "approved" && <>
         {company && <CompanyApproval company={company} />}
+        {exposure && quote && <CreditLimitSummary exposure={exposure} newCents={saleCents - entryCents} />}
         <div className="cd-grid">
           <div><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /></div>
           <div><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /></div>
@@ -148,8 +153,8 @@ export function CreditDecision({ applicationId, company, customerName, proposedA
         <div><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, validDays)} required /></div>
       </>}
 
-      <div><label htmlFor="decision-reason">{action === "approved" ? "Observação para a loja (opcional)" : action === "rejected" ? "Motivo da recusa" : "Mensagem para a loja"}</label>
-        <textarea id="decision-reason" name="reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} required={action !== "approved"} placeholder={action === "needs_information" ? "Ex.: extrato do mês mais recente legível." : action === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
+      <div><label htmlFor="decision-reason">{action === "approved" ? overLimit ? "Justificativa para exceder o limite (visível para a loja)" : "Observação para a loja (opcional)" : action === "rejected" ? "Motivo da recusa" : "Mensagem para a loja"}</label>
+        <textarea id="decision-reason" name="reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} minLength={reasonRequired ? 3 : undefined} maxLength={500} required={reasonRequired} placeholder={action === "needs_information" ? "Ex.: extrato do mês mais recente legível." : reasonRequired ? "A loja verá este motivo." : "Opcional."} /></div>
       {action !== "approved" && (!company || action === "needs_information") && <div className="cd-chips" aria-label="Mensagens prontas">{(company ? COMPANY_DOCUMENT_REQUESTS : TEMPLATES[action]).map((template) => <button key={template.label} type="button" onClick={() => { setReason(template.text); if (template.docs) setDocs(template.docs); }}>{template.label}</button>)}</div>}
       {action === "needs_information" && <fieldset className="cd-docs"><legend>Documentos que a loja deve reenviar</legend>
         {DOC_GROUPS.map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={docs.includes(value)} onChange={(event) => setDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {company && value === "income" ? COMPANY_REPRESENTATION_LABEL : label}</label>)}</fieldset>}

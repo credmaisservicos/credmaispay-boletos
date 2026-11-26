@@ -7,10 +7,12 @@ import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENC
 import { addDays } from "@/lib/ui/dates";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { COMPANY_DOCUMENT_REQUESTS, COMPANY_REPRESENTATION_LABEL, CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
+import { CreditLimitSummary, type CreditExposure } from "@/components/operator/credit-limit-summary";
 
 type Props = {
   applicationId: string;
   company?: ApprovalCompany | null;
+  exposure?: CreditExposure;
   proposedAmount: number;
   proposedEntry: number;
   proposedInstallmentCount: number;
@@ -47,7 +49,7 @@ const REASON_TEMPLATES: Record<"rejected" | "needs_information", string[]> = {
 };
 
 /** `aiRequest`: draft of "Pedir informação" built from the AI document findings (the analyst edits and sends). */
-export function DecisionForm({ applicationId, company, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays = 7, mode, aiRequest, queueReturn, requestDocuments = false }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string; requestDocuments?: boolean }) {
+export function DecisionForm({ applicationId, company, exposure, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays = 7, mode, aiRequest, queueReturn, requestDocuments = false }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string; requestDocuments?: boolean }) {
   const [requestedDocs, setRequestedDocs] = useState<string[]>([]);
   const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>(requestDocuments ? "needs_information" : "approved");
   const [state, formAction, pending] = useActionState(reviewApplication, {});
@@ -66,6 +68,8 @@ export function DecisionForm({ applicationId, company, proposedAmount, proposedE
   } catch { /* The operator is still editing incomplete terms. */ }
   const entryTooHigh = saleCents > 0 && entryCents >= saleCents;
   const saleTooHigh = saleCents > proposedAmount;
+  const overLimit = Boolean(quote && exposure && exposure.open_cents + saleCents - entryCents > exposure.limit_cents);
+  const reasonRequired = actionType !== "approved" || overLimit;
   const changed = saleCents !== proposedAmount || entryCents !== proposedEntry || Number(count) !== proposedInstallmentCount || rateBps !== defaultAddonRateBps;
 
   return <section className="decision-dark-card detail-card" id="analise" tabIndex={-1} aria-labelledby="decision-title">
@@ -83,6 +87,7 @@ export function DecisionForm({ applicationId, company, proposedAmount, proposedE
 
       {actionType === "approved" && <>
         {company && <CompanyApproval company={company} />}
+        {exposure && quote && <CreditLimitSummary exposure={exposure} newCents={saleCents - entryCents} />}
         <div className="form-grid">
           <div className="form-field"><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /><small className={saleTooHigh ? "field-error" : "form-microcopy"}>{saleTooHigh ? `O valor aprovado pode ser de até ${brl(proposedAmount)}.` : `Proposto: ${brl(proposedAmount)} (máximo)`}</small></div>
           <div className="form-field"><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /><small className={entryTooHigh ? "field-error" : "form-microcopy"}>{entryTooHigh ? "A entrada precisa ser menor que o valor aprovado." : `Proposta: ${brl(proposedEntry)}`}</small></div>
@@ -110,7 +115,7 @@ export function DecisionForm({ applicationId, company, proposedAmount, proposedE
           {[["identity", "RG ou CNH"], ["address", "Comprovante de endereço"], ["bank_statement", "Extratos bancários"], ["income", company ? COMPANY_REPRESENTATION_LABEL : "Comprovante de renda"], ["other", "Outro documento"]].map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={requestedDocs.includes(value)} onChange={(event) => setRequestedDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {label}</label>)}
         </fieldset>
       </>}
-      <div className="form-field"><label htmlFor="decision-reason">{actionType === "approved" ? "Observação para a loja (opcional)" : actionType === "rejected" ? "Motivo da recusa" : "Instruções para a loja"}</label><textarea id="decision-reason" name="reason" value={reasons[actionType]} onChange={(event) => setReason(event.target.value)} minLength={actionType === "approved" ? undefined : 3} maxLength={500} required={actionType !== "approved"} placeholder={actionType === "needs_information" ? "Ex.: envie o extrato do último mês, completo e legível." : actionType === "rejected" ? "A loja verá este motivo." : "Opcional."} /></div>
+      <div className="form-field"><label htmlFor="decision-reason">{actionType === "approved" ? overLimit ? "Justificativa para exceder o limite (visível para a loja)" : "Observação para a loja (opcional)" : actionType === "rejected" ? "Motivo da recusa" : "Instruções para a loja"}</label><textarea id="decision-reason" name="reason" value={reasons[actionType]} onChange={(event) => setReason(event.target.value)} minLength={reasonRequired ? 3 : undefined} maxLength={500} required={reasonRequired} placeholder={actionType === "needs_information" ? "Ex.: envie o extrato do último mês, completo e legível." : reasonRequired ? "A loja verá este motivo." : "Opcional."} /></div>
       {aiRequest && <button type="button" className="button-secondary ai-request-button" onClick={() => { setActionType("needs_information"); setReasons((current) => ({ ...current, needs_information: aiRequest.text })); setRequestedDocs(aiRequest.documents); }}><MessageSquareWarning size={14} aria-hidden /> Pedir o que a IA apontou</button>}
       {actionType !== "approved" && (!company || actionType === "needs_information") && <details className="decision-templates"><summary className="disclosure-button">Modelos de motivo</summary><div className="reason-templates">{company ? COMPANY_DOCUMENT_REQUESTS.map(({ label, text, docs }) => <button key={label} type="button" className="filter-chip" onClick={() => { setReason(text); setRequestedDocs(docs); }}>{label}</button>) : REASON_TEMPLATES[actionType].map((text) => <button key={text} type="button" className="filter-chip" onClick={() => setReason(text)}>{text}</button>)}</div></details>}
       {state.message && <p className="decision-error" role="alert">{state.message}</p>}

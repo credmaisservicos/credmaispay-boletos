@@ -407,6 +407,7 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
   });
   if (error) return { message: error.message.includes("company authority document required") ? "Peça à loja o documento que autoriza o representante a assinar pela empresa."
     : error.message.includes("company representative must be verified") ? "Confirme os poderes do representante antes de aprovar esta empresa."
+    : error.code === "P0L01" ? "O valor ultrapassa o limite do CPF. Informe a justificativa no campo de observação e tente novamente."
     : error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila."
     : error.message.includes("assigned to another operator") ? "Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir."
     : error.message.includes("parcelas_acima_do_limite") ? `Parcelas acima do limite desta loja (${/no máximo (\d+)/.exec(error.message)?.[1] ?? ""}x). Diminua a quantidade.` : "Não foi possível salvar a decisão." };

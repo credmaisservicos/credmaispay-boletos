@@ -139,12 +139,13 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   ]);
   const operatorName = new Map((team ?? []).map((member) => [member.user_id, member.display_name ?? "Operador"]));
   const personalRef = !company && customer ? sealDocument(customer.cpf) : null;
-  const [linkedLate, { data: restriction }, { data: creditLimit }, { data: sameCpf }] = customer && !company ? await Promise.all([
+  const [linkedLate, { data: restriction }, { data: creditLimit }, { data: sameCpf }, { data: creditExposure }] = customer && !company ? await Promise.all([
     loadCpfLinks(client, customer.cpf).then((links) => links.filter((link) => link.overdue > 0)),
     client.from("cpf_restrictions").select("reason").eq("cpf", customer.cpf).is("removed_at", null).maybeSingle(),
     client.from("cpf_credit_limits").select("limit_cents, reason").eq("cpf", customer.cpf).maybeSingle(),
     client.from("customers").select("id").eq("cpf", customer.cpf).limit(50),
-  ]) : [[], { data: null }, { data: null }, { data: null }];
+    canCredit ? client.rpc("cpf_credit_exposure", { p_application_id: application.id }) : { data: null },
+  ]) : [[], { data: null }, { data: null }, { data: null }, { data: null }];
   const { data: earlierRows } = await selectByIds<{ id: string; protocol: string; status: string; store_id: string; proposed_sale_amount_cents: number; created_at: string }>(client, "applications", "id, protocol, status, store_id, proposed_sale_amount_cents, created_at", (sameCpf ?? []).map((row) => row.id), "customer_id");
   const earlier = earlierRows.filter((row) => row.id !== application.id).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 20);
   const { data: earlierStores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", earlier.map((row) => row.store_id));
@@ -291,7 +292,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
             {currentStep >= 0 && <small>Falta conferir: {checklistItems[currentStep].label}</small>}
             <small>{nextHref ? "Há outra ficha na sequência." : "Última ficha disponível na sequência."} <Link className="table-link" href={queueReturn}>{returnLabel}</Link></small>
           </section>
-          <CreditDecision key={application.id} company={company} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} proposedInstallmentCents={application.proposed_installment_cents} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={company ? null : aiRequest} />
+          <CreditDecision key={application.id} company={company} exposure={creditExposure?.[0]} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} proposedInstallmentCents={application.proposed_installment_cents} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={company ? null : aiRequest} />
           <form action={saveChecklistInSequence} className="aw-check"><input type="hidden" name="application_id" value={application.id} />
             <fieldset><legend>Checklist de apoio à decisão</legend>{checklistItems.map((item) => <label key={item.key}><input type="checkbox" name="items" value={item.key} defaultChecked={checked.has(item.key)} /> {item.label}</label>)}</fieldset>
             <PendingSubmit className="ob-white-btn">Salvar checklist</PendingSubmit></form>

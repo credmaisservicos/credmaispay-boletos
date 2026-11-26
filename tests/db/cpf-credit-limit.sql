@@ -1,0 +1,73 @@
+do $$
+declare
+  v_analyst uuid:=gen_random_uuid();
+  v_store_a uuid:=gen_random_uuid();
+  v_store_b uuid:=gen_random_uuid();
+  v_customer_a uuid:=gen_random_uuid();
+  v_customer_b uuid:=gen_random_uuid();
+  v_cpf text:='19100000227';
+  v_active uuid:=gen_random_uuid();
+  v_reserved uuid:=gen_random_uuid();
+  v_new uuid:=gen_random_uuid();
+  v_sale uuid:=gen_random_uuid();
+  v_today date:=(now() at time zone 'America/Sao_Paulo')::date;
+  v_result text;
+begin
+  insert into auth.users(id,email) values(v_analyst,v_analyst||'@example.invalid');
+  insert into public.user_memberships(user_id,role,operator_role) values(v_analyst,'operator','analyst');
+  insert into public.stores(id,slug,name) values
+    (v_store_a,'credito-qa-'||v_store_a,'Loja A QA'),(v_store_b,'credito-qa-'||v_store_b,'Loja B QA');
+  insert into public.customers(id,store_id,created_by,cpf,full_name,phone,email) values
+    (v_customer_a,v_store_a,v_analyst,v_cpf,'Cliente QA','11900000000',''),
+    (v_customer_b,v_store_b,v_analyst,v_cpf,'Cliente QA','11900000000','');
+  insert into public.applications(id,request_key,store_id,customer_id,created_by,consent_at,status,
+    proposed_sale_amount_cents,proposed_entry_cents,proposed_installment_count,proposed_installment_cents,proposed_first_due_on)
+  values
+    (v_active,gen_random_uuid(),v_store_a,v_customer_a,v_analyst,now(),'approved',10000,0,2,6000,v_today+30),
+    (v_reserved,gen_random_uuid(),v_store_a,v_customer_a,v_analyst,now(),'submitted',2000,0,1,2000,v_today+30),
+    (v_new,gen_random_uuid(),v_store_b,v_customer_b,v_analyst,now(),'submitted',10000,2000,2,4000,v_today+30);
+  perform private.apply_decision(v_reserved,'approved',null,2000,0,1,0,v_today+7,v_analyst,false);
+
+  insert into public.sales(id,store_id,application_id,created_by,sale_amount_cents,entry_cents,
+    installment_count,installment_cents,total_installments_cents,commission_rate_bps,commission_cents)
+  values(v_sale,v_store_a,v_active,v_analyst,10000,0,2,6000,12000,500,500);
+  insert into public.installments(store_id,sale_id,installment_number,due_on,amount_cents,status,paid_at,paid_amount_cents)
+  values(v_store_a,v_sale,1,v_today+30,6000,'paid',now(),6000),
+    (v_store_a,v_sale,2,v_today+60,6000,'scheduled',null,null);
+  set constraints sales_create_contract,sales_zz_require_contract immediate;
+  insert into public.cpf_credit_limits(cpf,limit_cents,reason,set_by) values(v_cpf,14000,'Limite QA',v_analyst);
+
+  insert into public.application_documents(store_id,application_id,document_type,file_name,mime_type,file_size_bytes,object_path,statement_month,uploaded_by)
+  select v_store_b,v_new,doc,tipo,'application/pdf',100,v_store_b||'/'||v_new||'/'||tipo,mes,v_analyst
+  from (values
+    ('identity','identity.pdf',null::date),('address','address.pdf',null::date),('payslip','income.pdf',null::date),
+    ('bank_statement','month1.pdf',(date_trunc('month',now())-interval '1 month')::date),
+    ('bank_statement','month2.pdf',(date_trunc('month',now())-interval '2 months')::date),
+    ('bank_statement','month3.pdf',(date_trunc('month',now())-interval '3 months')::date)
+  ) docs(doc,tipo,mes);
+  insert into public.application_ai_reviews(application_id,store_id,recommendation,summary,model,documents_ok,documents_read_complete)
+  values(v_new,v_store_b,'approve','Evidências sintéticas QA','qa',true,true);
+  update public.platform_settings set auto_approve_enabled=true,auto_approve_max_cents=1000000,auto_approve_min_paid=1 where singleton;
+
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  set local role service_role;
+  v_result:=public.auto_approve_application(v_new);
+  reset role;
+  if v_result is distinct from 'limite_cpf' or (select status from public.applications where id=v_new)<>'submitted' then
+    raise exception 'automatic decision did not keep an over-limit proposal in the queue: %',v_result;
+  end if;
+
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_analyst,'role','authenticated','aal','aal2')::text,true);
+  set local role authenticated;
+  begin
+    perform public.review_application(v_new,'approved',null,10000,2000,2,0,v_today+7,'{}');
+    raise exception 'a manual over-limit decision did not require a justification';
+  exception when sqlstate 'P0L01' then null; end;
+  perform public.review_application(v_new,'approved','Exceção revisada no caso QA.',10000,2000,2,0,v_today+7,'{}');
+  reset role;
+  if not exists(select from public.audit_events where application_id=v_new and event_type='application.approved'
+    and details->'cpf_limit' @> '{"limit_cents":14000,"open_cents":7000,"new_cents":8000,"reason":"Exceção revisada no caso QA."}'::jsonb) then
+    raise exception 'missing limit, open balance, new principal and justification in approval audit';
+  end if;
+end;
+$$;

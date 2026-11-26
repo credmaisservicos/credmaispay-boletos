@@ -9636,6 +9636,10 @@ export type Database = {
         Args: { p_cpf: string; p_limit_cents: number; p_reason: string }
         Returns: undefined
       }
+      cpf_credit_exposure: {
+        Args: { p_application_id: string }
+        Returns: { limit_cents: number; open_cents: number }[]
+      }
       set_default_addon_rate: {
         Args: { p_rate_bps: number }
         Returns: undefined

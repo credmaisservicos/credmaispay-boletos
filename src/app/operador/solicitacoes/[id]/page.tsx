@@ -35,7 +35,6 @@ import { isPreviewMode } from "@/lib/preview/client";
 import { IdentityLinkForm } from "@/components/identity-link-form";
 import { VerificationCard, type VerificationRow } from "@/components/verification-card";
 import { flagDocument } from "@/app/actions/improvements";
-import { selectByIds } from "@/lib/queries/batch";
 import { CollectionContactForm, CollectionHistory, type CollectionContact } from "@/components/billing/collection-contact";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
 import { formatInstallmentBreakdown, frequencyLabel, storeMaxInstallments } from "@/lib/billing/payment-terms";
@@ -153,14 +152,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.rpc("application_document_access", { p_application_id: id }),
   ]);
   // Analysis aids: assignment, checklist, internal notes, document flags, CPF credit limit, next in queue.
-  const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditLimit }, { data: nextRows }, { data: sameCpf }, { data: aiReview }] = await Promise.all([
+  const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditExposure }, { data: nextRows }, { data: aiReview }] = await Promise.all([
     client.from("application_assignments").select("user_id, assigned_at").eq("application_id", id).maybeSingle(),
     client.from("application_checklists").select("items, updated_at").eq("application_id", id).maybeSingle(),
     client.from("application_notes").select("id, author_id, body, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(50),
     client.from("document_reviews").select("document_id, issue, flagged_at").eq("application_id", id),
-    company ? { data: null } : client.from("cpf_credit_limits").select("limit_cents, reason").eq("cpf", customer.cpf).maybeSingle(),
+    !company && !sale && canCredit ? client.rpc("cpf_credit_exposure", { p_application_id: id }) : { data: null },
     client.from("applications").select("id").eq("status", "submitted").neq("id", id).order("customer_waiting", { ascending: false }).order("submitted_at", { ascending: true }).limit(1),
-    company ? { data: null } : client.from("customers").select("id").eq("cpf", customer.cpf),
     client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at, documents_ok, document_findings").eq("application_id", id).maybeSingle(),
   ]);
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row]));
@@ -170,15 +168,6 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   ]);
   const { data: cancelBlocker } = sale && sale.status === "active" ? await client.rpc("sale_cancel_blocker", { p_sale_id: sale.id }) : { data: null };
   const precheckOf = new Map(((precheckRows ?? []) as DocumentPrecheck[]).map((row) => [row.document_id, row]));
-  let exposureCents = 0;
-  if (creditLimit) {
-    const { data: cpfApps } = await selectByIds<{ id: string }>(client, "applications", "id", (sameCpf ?? []).map((row) => row.id), "customer_id");
-    const { data: cpfSales } = await selectByIds<{ id: string; status: string }>(client, "sales", "id, status", cpfApps.map((row) => row.id), "application_id");
-    const { data: cpfOpen } = await selectByIds<{ amount_cents: number; status: string }>(client, "installments", "amount_cents, status", cpfSales.filter((row) => row.status === "active").map((row) => row.id), "sale_id");
-    exposureCents = cpfOpen.filter((row) => row.status !== "paid" && row.status !== "cancelled").reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  }
-  const proposedFinanced = Number(application.proposed_sale_amount_cents) - Number(application.proposed_entry_cents);
-  const overLimit = Boolean(creditLimit) && !sale && exposureCents + proposedFinanced > Number(creditLimit?.limit_cents ?? 0);
   const nextId = nextRows?.[0]?.id;
   const { data: verifications } = await client.from("customer_verifications").select("channel, destination_hint, created_at, expires_at, verified_at, attempts").eq("application_id", id).order("created_at", { ascending: false }).limit(10);
   // Re-sent documents: an active file that replaced an older version of the same type (and month).
@@ -320,7 +309,6 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {erro === "promessa" && <div className="form-error mb-4" role="alert">Não foi possível atualizar a promessa. No cancelamento, informe o motivo.</div>}
     {erro === "retirar" && <div className="form-error mb-4" role="alert">Não foi possível retirar a proposta. Informe o motivo e confira se ela ainda aguarda o cliente.</div>}
     {erro === "permissao" && <div className="form-error mb-4" role="alert">Só o financeiro ou um administrador faz esta ação.</div>}
-    {overLimit && <div className="form-error" role="alert">Acima do limite manual do CPF: saldo em aberto {formatCents(exposureCents)} + valor financiado proposto {formatCents(proposedFinanced)} passam de {formatCents(Number(creditLimit?.limit_cents ?? 0))}{creditLimit?.reason ? ` (${creditLimit.reason})` : ""}. É um aviso; a decisão é sua.</div>}
     {query.tarefa && <div className="info-banner" role="status">Lembrete salvo. Ele aparece em <Link className="table-link" href="/operador/tarefas">Tarefas</Link> no horário marcado.</div>}
     {erro === "tarefa" && <div className="form-error" role="alert">Não foi possível salvar o lembrete. Confira o título e a data e tente de novo.</div>}
     {query.atribuida && <div className="info-banner" role="status">Atribuição atualizada.</div>}
@@ -404,7 +392,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} company={Boolean(company)} />
       </div>
       <div className="sd-col">
-        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
+        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} exposure={creditExposure?.[0]} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
         {inReview && !canDecide && <section className="detail-card" id="analise" tabIndex={-1}>
           <h2>Decisão de crédito</h2>
           <p>{canCredit ? "A solicitação está com outro analista. Somente ele ou um administrador pode registrar a decisão." : "A análise de crédito é feita por analistas e administradores."}</p>
