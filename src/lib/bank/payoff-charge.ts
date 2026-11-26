@@ -1,5 +1,6 @@
 import "server-only";
 import { cancelOpenCharge, createPixCharge, getBankConfig } from "@/lib/bank/asaas";
+import { cancelReservedBoletos } from "@/lib/bank/reserved-boletos";
 import { customerRpc } from "@/lib/customer/session";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -11,7 +12,7 @@ export type SalePayoff = {
   last_charge_id: string | null; pix_copy_paste: string | null; pix_expires_at: string | null;
 };
 export type PayoffPix = { copyPaste: string; expiresAt: string; amountCents: number };
-export type PayoffPixResult = { ok: true; pix: PayoffPix } | { ok: false; reason: "not_found" | "not_configured" | "failed" };
+export type PayoffPixResult = { ok: true; pix: PayoffPix } | { ok: false; reason: "not_found" | "not_configured" | "failed" | "boleto_replacement_failed" };
 
 /** Today's payoff of the customer's sale (session and ownership checked by the database), or null. */
 export async function loadSalePayoff(token: string, saleId: string) {
@@ -71,6 +72,10 @@ export async function issuePayoffPix(token: string, saleId: string): Promise<Pay
       await releaseReservation().catch(() => undefined);
       return { ok: false, reason: "failed" };
     }
+  }
+  if (reservation.boleto_charge_ids != null && !await cancelReservedBoletos(admin, config, reservationId, reservation.boleto_charge_ids)) {
+    await releaseReservation().catch(() => undefined);
+    return { ok: false, reason: "boleto_replacement_failed" };
   }
   try {
     const charge = await createPixCharge(config, {

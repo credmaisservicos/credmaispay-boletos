@@ -7,6 +7,11 @@ import { SensitiveText } from "./sensitive-text";
 
 type Item = { number: number; label: string; detail: string };
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+const errors: Record<string, string> = {
+  not_found: "Alguma parcela escolhida mudou ou ainda está vinculada a outra cobrança. Atualize a página.",
+  session: "Entre com seu CPF para gerar o Pix.",
+  boleto_replacement_failed: "O Pix não foi gerado porque não foi possível confirmar o cancelamento dos boletos. Atualize a página antes de pagar.",
+};
 
 /** "Pagar vencidas juntas": the customer picks overdue installments and gets one Pix for all of them. The total,
  * with fine and interest, comes from the server (computed by the database), never added up here. */
@@ -29,7 +34,7 @@ function BundleCharge({ items, saleId, endpoint = "/api/cliente/pix-lote", poll 
     if (response?.ok && body?.copyPaste && body.expiresAt && Date.parse(body.expiresAt) > Date.now() && typeof body.amountCents === "number") {
       setState({ status: "ready", copyPaste: body.copyPaste, expiresAt: body.expiresAt, amountCents: body.amountCents, count: body.count ?? chosen.length });
     } else {
-      setState({ status: "error", message: body?.error === "not_found" ? "Alguma parcela escolhida mudou (paga, em acordo ou ainda não vencida). Atualize a página." : body?.error === "session" ? "Entre com seu CPF para gerar o Pix." : "Não foi possível gerar o Pix agora. Tente de novo em instantes." });
+      setState({ status: "error", message: errors[body?.error ?? ""] ?? "Não foi possível gerar o Pix agora. Tente de novo em instantes." });
     }
   };
   if (state.status === "ready") {

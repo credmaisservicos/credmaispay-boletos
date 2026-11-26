@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { cancelOpenCharge, createPixCharge, getBankConfig } from "@/lib/bank/asaas";
+import { cancelReservedBoletos } from "@/lib/bank/reserved-boletos";
 import { customerRpc } from "@/lib/customer/session";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -10,7 +11,7 @@ type BundleQuote = {
   items: { installment_number: number; pay_cents: number }[]; amount_cents: number;
 };
 export type BundlePix = { copyPaste: string; expiresAt: string; amountCents: number; count: number };
-export type BundlePixResult = { ok: true; pix: BundlePix } | { ok: false; reason: "not_found" | "not_configured" | "failed" };
+export type BundlePixResult = { ok: true; pix: BundlePix } | { ok: false; reason: "not_found" | "not_configured" | "failed" | "boleto_replacement_failed" };
 
 /**
  * One Pix for several overdue installments of a purchase. The database checks the caller (app session or payment
@@ -53,7 +54,11 @@ export async function issueBundlePix(source: { token: string; saleId: string } |
   // Key per sale, installments, amount and previous charge: repeated taps reuse the charge; a new day gets a new one.
   const previousChargeId = typeof reservation.previous_charge_id === "string" ? reservation.previous_charge_id : null;
   const previous = previousChargeId ? previousChargeId.replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
-  const releaseReservation = () => admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId });
+  const releaseReservation = async () => { await admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId }); };
+  if (reservation.boleto_charge_ids != null && !await cancelReservedBoletos(admin, config, reservationId, reservation.boleto_charge_ids)) {
+    await releaseReservation().catch(() => undefined);
+    return { ok: false, reason: "boleto_replacement_failed" };
+  }
   let chargeId: string | null = null;
   let attachmentAttempted = false;
   const cancelUnattached = async () => {

@@ -7,6 +7,7 @@ import { PixCode } from "./pix-code";
 const ERRORS: Record<string, string> = {
   session: "Entre com seu CPF para gerar o Pix.",
   has_boleto: "Esta parcela já tem boleto. Use o código do boleto abaixo.",
+  boleto_replacement_failed: "O Pix não foi gerado porque não foi possível confirmar o cancelamento dos boletos. Atualize a compra antes de pagar.",
   not_found: "Esta parcela não pode ser paga por Pix agora.",
 };
 
