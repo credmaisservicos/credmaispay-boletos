@@ -113,16 +113,22 @@ function workflowStep(source, marker) {
   return source.slice(start, end === -1 ? source.length : end);
 }
 
+test("GitHub Actions workflows stay outside the active workflow directory", () => {
+  const workflows = new URL("../.github/workflows/", import.meta.url);
+  const active = existsSync(workflows) ? readdirSync(workflows) : [];
+  assert.deepEqual(active.filter(name => /\.ya?ml$/i.test(name)), []);
+});
+
 for (const workflow of ["docker", "vision"]) {
   test(`${workflow} reports GHCR failure after uploading its deployment artifact`, () => {
-    const source = readFileSync(new URL(`../.github/workflows/${workflow}.yml`, import.meta.url), "utf8");
+    const source = readFileSync(new URL(`../deploy/legacy-workflows/${workflow}.yml`, import.meta.url), "utf8");
     const publish = workflowStep(source, "name: Publish registry copy");
     assert.ok(source.indexOf("uses: actions/upload-artifact@v4") < source.indexOf("name: Publish registry copy"));
     assert.doesNotMatch(publish, /continue-on-error:\s*true/);
   });
 
   test(`${workflow} keeps deployment image artifact retention at one day`, () => {
-    const source = readFileSync(new URL(`../.github/workflows/${workflow}.yml`, import.meta.url), "utf8");
+    const source = readFileSync(new URL(`../deploy/legacy-workflows/${workflow}.yml`, import.meta.url), "utf8");
     const artifact = workflowStep(source, "uses: actions/upload-artifact@v4");
     assert.match(artifact, /retention-days:\s*1\b/);
   });
@@ -156,7 +162,7 @@ test("backup retention runs after a complete local snapshot and before fallible 
 
 for (const workflow of ["docker", "vision"]) {
   test(`${workflow} cannot publish registry tags from a manual non-main ref`, () => {
-    const source = readFileSync(new URL(`../.github/workflows/${workflow}.yml`, import.meta.url), "utf8");
+    const source = readFileSync(new URL(`../deploy/legacy-workflows/${workflow}.yml`, import.meta.url), "utf8");
     const publish = workflowStep(source, "name: Publish registry copy");
     assert.match(publish, /if:\s*github\.ref == 'refs\/heads\/main'/);
   });

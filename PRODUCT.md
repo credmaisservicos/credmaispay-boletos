@@ -59,7 +59,7 @@ Acréscimo das parcelas, comissão sobre o produto, e setup + mensalidade de cad
 
 ## Decisões técnicas
 
-Next.js 16 + Supabase auto-hospedado em VPS (Easypanel), imagem Docker gerada pelo GitHub Actions. Integrações: Anthropic/OpenAI (parecer), ecredpro (bureau), Resend (e-mail), Evolution API (WhatsApp), Asaas (boletos, Pix, webhook e antecipações), Web Push e WebAuthn. Detalhes de execução e produção em `AGENTS.md`.
+Next.js 16 com Supabase auto-hospedado em VPS (Easypanel). O app é compilado localmente e empacotado em uma imagem Docker a partir do build validado. Integrações: Anthropic/OpenAI (parecer), ecredpro (bureau), Resend (e-mail), Evolution API (WhatsApp), Asaas (boletos, Pix, webhook e antecipações), Web Push e WebAuthn. Detalhes de execução e produção em `AGENTS.md`.
 
 ## Pendências e decisões em aberto
 

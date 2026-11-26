@@ -57,7 +57,7 @@ test("privileged invites check the server MFA gate before creating an admin clie
 });
 
 test("CI build jobs do not grant repository content write access or fallback releases", () => {
-  for (const path of [".github/workflows/docker.yml", ".github/workflows/vision.yml"]) {
+  for (const path of ["deploy/legacy-workflows/docker.yml", "deploy/legacy-workflows/vision.yml"]) {
     const source = read(path);
     assert.match(source, /contents:\s*read/);
     assert.doesNotMatch(source, /contents:\s*write/);
@@ -66,7 +66,7 @@ test("CI build jobs do not grant repository content write access or fallback rel
 });
 
 test("image release requires the exact deployment artifact and reports registry failure", () => {
-  for (const path of [".github/workflows/docker.yml", ".github/workflows/vision.yml"]) {
+  for (const path of ["deploy/legacy-workflows/docker.yml", "deploy/legacy-workflows/vision.yml"]) {
     const source = read(path);
     const artifact = source.match(/- uses: actions\/upload-artifact@v4[\s\S]*?(?=\n\s*- name: Publish registry copy)/)?.[0];
     assert.ok(artifact, `${path} must upload an exact deployment artifact`);
@@ -81,7 +81,7 @@ test("image release requires the exact deployment artifact and reports registry 
 });
 
 test("the app image build rejects missing public Supabase configuration", () => {
-  const workflow = read(".github/workflows/docker.yml");
+  const workflow = read("deploy/legacy-workflows/docker.yml");
   assert.match(workflow, /NEXT_PUBLIC_SUPABASE_URL/);
   assert.match(workflow, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
   assert.match(workflow, /Validate public Supabase build configuration/);
@@ -90,7 +90,7 @@ test("the app image build rejects missing public Supabase configuration", () => 
 });
 
 test("vision release cannot skip real-face fixtures and publish an untested model", () => {
-  const workflow = read(".github/workflows/vision.yml");
+  const workflow = read("deploy/legacy-workflows/vision.yml");
   const fixtures = workflow.match(/- name: Face fixtures \(public domain\)[\s\S]*?(?=\n\s*- name: Worker tests)/)?.[0];
   assert.ok(fixtures, "the real-face fixture step must precede worker tests");
   assert.doesNotMatch(fixtures, /continue-on-error:\s*true/);

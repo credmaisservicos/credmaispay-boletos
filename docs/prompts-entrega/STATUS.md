@@ -72,3 +72,15 @@ Investigação em produção **somente leitura** (autorizada pelo usuário): log
 
 ## Próximo passo
 Rebuild → recapturar `/operador`, `/loja/solicitacoes`, celular 390 e escuro → seguir revisão visual por família (02) e jornadas por papel (03–05).
+
+## Execução do plano mestre (26/11/2026)
+
+Base `c0418e0`, release validado anteriormente em produção e staging. Os registros acima são históricos. A execução atual usa o checkout local e o banco descartável, conforme a regra 0.1 do plano.
+
+| ID | Situação | Evidência |
+| --- | --- | --- |
+| F0-01 | Já resolvido | `git merge-base --is-ancestor 35b74bf HEAD` retornou 0. O merge `234547c` une `616b587` e `35b74bf`. O HEAD contém a Central de Suporte (264), convites e as migrations da auditoria renumeradas (267–269). A validação publicada em `c0418e0` passou lint, tipos, build, 1.130 testes Node e 81 arquivos SQL. |
+| F0-02 | Inventário local pronto; conferência remota bloqueada | [Inventário e comandos](../release/migrations-pendentes.md). A confirmação integral requer a lista do responsável pelo banco ou os manifestos de aplicação. |
+| F0-03 | Procedimento preparado | [Homologação](../release/homologacao.md) documenta o staging existente, o isolamento esperado, o sandbox e o runner `deploy/run-tests.sh`. A ativação e a prova ponta a ponta no Asaas sandbox seguem abertas em F1-13. |
+| F0-04 | Em validação local | `deploy/release/prepare.py` e `Dockerfile.copy` preparam a imagem de cópia e o manifesto do checkout validado. |
+| F0-05 | Em validação local | Três workflows movidos para `deploy/legacy-workflows/` e comandos locais documentados. As verificações de contratos de operação continuam na suíte. |

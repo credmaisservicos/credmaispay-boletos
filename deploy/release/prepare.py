@@ -1,0 +1,101 @@
+"""Build and package an exact checkout locally. The command never connects to the VPS."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tarfile
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+
+def sha256(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def package(archive_path):
+    build = ROOT / ".next"
+    server = build / "standalone"
+    with tarfile.open(archive_path, "w:gz", compresslevel=3, dereference=True) as archive:
+        for source, name in (
+            (server / "server.js", "app/server.js"),
+            (server / "package.json", "app/package.json"),
+            (server / ".next", "app/.next"),
+            (build / "static", "app/.next/static"),
+            (ROOT / "public", "app/public"),
+        ):
+            archive.add(source, arcname=name)
+    with tarfile.open(archive_path) as archive:
+        members = archive.getmembers()
+        if any(m.issym() or m.islnk() or Path(m.name).suffix.lower() in {".node", ".exe", ".dll", ".pyd"} for m in members):
+            raise SystemExit("O pacote contém link ou binário nativo da máquina de build.")
+        build_id = archive.extractfile("app/.next/BUILD_ID").read().decode("ascii").strip()
+        if build_id != (build / "BUILD_ID").read_text(encoding="ascii").strip():
+            raise SystemExit("BUILD_ID do pacote não corresponde ao build local.")
+    return build_id
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", required=True, help="commit correspondente à imagem de base na VPS")
+    parser.add_argument("--output", type=Path, required=True, help="diretório novo para o manifesto e pacote")
+    parser.add_argument("--dry-run", action="store_true", help="somente manifesto e Dockerfile, sem build")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[0-9a-f]{7,40}", args.base):
+        parser.error("--base precisa ser um SHA Git")
+    base = git("rev-parse", "--verify", args.base + "^{commit}")
+    commit = git("rev-parse", "HEAD")
+    subprocess.run(["git", "merge-base", "--is-ancestor", base, commit], cwd=ROOT, check=True)
+    if git("diff", "--name-only", base, commit, "--", "pnpm-lock.yaml"):
+        raise SystemExit("O lockfile mudou. O node_modules da imagem de base não pode ser reaproveitado.")
+    dirty = git("status", "--porcelain", "--untracked-files=no")
+    untracked = git("ls-files", "--others", "--exclude-standard", "--", "src", "public", "supabase/migrations")
+    if dirty or untracked:
+        raise SystemExit("Valide e use um checkout com código, assets e migrations no commit.")
+
+    migration_changes = git("diff", "--name-status", "--no-renames", base, commit, "--", "supabase/migrations")
+    migrations = []
+    for line in migration_changes.splitlines():
+        kind, path = line.split("\t", 1)
+        if kind != "A" or not re.fullmatch(r"supabase/migrations/\d+_[a-z0-9_]+\.sql", path):
+            raise SystemExit(f"Revise alterações no histórico de migrations: {path}")
+        migrations.append({"path": path, "sha256": sha256(ROOT / path)})
+
+    dockerfile = (ROOT / "deploy/release/Dockerfile.copy").read_text(encoding="utf-8")
+    args.output.mkdir(parents=True, exist_ok=False)
+    (args.output / "Dockerfile").write_text(dockerfile.replace("__BASE__", base[:12]), encoding="utf-8", newline="\n")
+    manifest = {
+        "base": base,
+        "commit": commit,
+        "image": f"crediario-boletos:release-{commit[:12]}",
+        "lockfileSha256": sha256(ROOT / "pnpm-lock.yaml"),
+        "migrations": migrations,
+        "dryRun": args.dry_run,
+    }
+    if not args.dry_run:
+        if not all(os.environ.get(key) for key in ("NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")):
+            raise SystemExit("Configure só as duas variáveis públicas do Supabase para o build.")
+        subprocess.run(["pnpm.cmd" if os.name == "nt" else "pnpm", "build"], cwd=ROOT, check=True)
+        if git("rev-parse", "HEAD") != commit or git("status", "--porcelain", "--untracked-files=no"):
+            raise SystemExit("O checkout mudou durante o build.")
+        path = args.output / "app.tar.gz"
+        manifest["buildId"] = package(path)
+        checksum = sha256(path)
+        manifest["artifactSha256"] = checksum
+        (args.output / "app.sha256").write_text(f"{checksum}  {path.name}\n", encoding="ascii", newline="\n")
+
+    (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(args.output / "manifest.json")
+
+
+if __name__ == "__main__":
+    main()
