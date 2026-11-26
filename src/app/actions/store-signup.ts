@@ -9,6 +9,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { verifyExternalSignupPixOwner } from "@/lib/bank/store-signup-pix";
+import { logger } from "@/lib/logger";
 import { storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -73,16 +74,19 @@ async function releaseDocumentReservation(admin: SignupAdminClient, reservationI
 }
 
 /** E-mail to the store's responsible person after the response is sent; a failure never affects the signup or the review. */
-function emailResponsible(email: string, storeName: string, outcome: { received: true; trackingLink: string | null } | { rejectedReason: string }) {
+function emailResponsible(email: string, storeName: string, outcome: { received: true; trackingLink: string | null } | { rejectedReason: string; requestId: string }) {
   const received = "received" in outcome;
-  after(() => sendCustomerMessage({
-    email, whatsappText: "", idempotencyKey: `credmaispay-signup-${received ? "received" : "rejected"}-${randomUUID()}`,
-    emailSubject: received ? "Recebemos o cadastro da sua loja" : "Cadastro da loja não aprovado",
-    emailTone: received ? "good" : "warn",
-    emailText: received
-      ? `Recebemos o cadastro da loja ${storeName}.\n\nA equipe da CredMaisPay vai conferir os dados. Se estiver tudo certo, você recebe neste e-mail o convite para criar a sua senha e acessar o painel.${outcome.trackingLink ? `\n\nAcompanhe a análise por este link: ${outcome.trackingLink}` : ""}\n\nNão precisa enviar o cadastro de novo.`
-      : `O cadastro da loja ${storeName} não foi aprovado.\n\nMotivo informado pela equipe: ${outcome.rejectedReason}\n\nSe quiser corrigir e tentar de novo, faça um novo cadastro ou fale com a CredMaisPay.`,
-  }));
+  after(async () => {
+    const result = await sendCustomerMessage({
+      email, whatsappText: "", idempotencyKey: received ? `credmaispay-signup-received-${randomUUID()}` : `credmaispay-signup-rejected-${outcome.requestId}`,
+      emailSubject: received ? "Recebemos o cadastro da sua loja" : "Cadastro da loja não aprovado",
+      emailTone: received ? "good" : "warn",
+      emailText: received
+        ? `Recebemos o cadastro da loja ${storeName}.\n\nA equipe da CredMaisPay vai conferir os dados. Se estiver tudo certo, você recebe neste e-mail o convite para criar a sua senha e acessar o painel.${outcome.trackingLink ? `\n\nAcompanhe a análise por este link: ${outcome.trackingLink}` : ""}\n\nNão precisa enviar o cadastro de novo.`
+        : `O cadastro da loja ${storeName} não foi aprovado.\n\nMotivo informado pela equipe: ${outcome.rejectedReason}\n\nSe quiser corrigir e tentar de novo, faça um novo cadastro ou fale com a CredMaisPay.`,
+    });
+    if (!received && !result.email) logger.warn({ requestId: outcome.requestId }, "Store signup rejection email was not confirmed");
+  });
 }
 
 /** Host of the public signup pages (store panel host). */
@@ -388,7 +392,7 @@ export async function rejectStoreSignup(formData: FormData) {
   if (error) redirect("/operador/lojas/cadastros?erro=recusar");
   revalidatePath("/operador/lojas/cadastros");
   const to = z.email().safeParse(String(requestData?.responsible_email ?? "").trim().toLowerCase());
-  if (to.success) emailResponsible(to.data, String(requestData?.name ?? "").slice(0, 120), { rejectedReason: reason });
+  if (to.success) emailResponsible(to.data, String(requestData?.name ?? "").slice(0, 120), { rejectedReason: reason, requestId: id.data });
   if (requestError) redirect("/operador/lojas/cadastros?erro=exclusao");
   if (typeof objectPath === "string" && !(await deleteSignupDocumentAndClearReference(context.client, id.data, objectPath))) {
     redirect("/operador/lojas/cadastros?erro=exclusao");

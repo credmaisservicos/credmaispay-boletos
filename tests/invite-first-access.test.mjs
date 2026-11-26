@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import * as zod from "zod";
+import { loadTs } from "./_ts-module.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -95,4 +97,43 @@ test("a targeted branch invite tells the recipient to use the invited e-mail as 
   const signup = read("src/app/actions/store-signup.ts");
   assert.match(signup, /informe \$\{targetEmail\} como e-mail do responsável/);
   assert.match(signup, /use o mesmo endereço que recebeu este convite/);
+});
+
+test("store invitation explains a single login for linked units and offers recovery for expired links", () => {
+  const email = read("public/email-templates/invite.html");
+  assert.match(email, /unidades vinculadas/);
+  assert.doesNotMatch(email, /próprio login|boletos/);
+  assert.match(read("src/app/entrar/page.tsx"), /convite: .*use “Esqueci minha senha”/);
+  const expired = read("src/app/auth/erro/page.tsx");
+  assert.match(expired, /href="\/recuperar-senha"/);
+  assert.match(expired, /e-mail que recebeu o convite/);
+});
+
+test("a rejected signup logs an unconfirmed email after the administrative decision", async () => {
+  const requestId = "22222222-2222-4222-8222-222222222222";
+  const jobs = [], warnings = [], deliveries = [];
+  const settings = { data: { data: { responsible_email: "loja@example.invalid", name: "Loja Exemplo" } }, error: null };
+  const query = { select: () => query, eq: () => query, maybeSingle: async () => settings };
+  const { rejectStoreSignup } = loadTs("src/app/actions/store-signup.ts", {
+    zod,
+    "next/cache": { revalidatePath() {} },
+    "next/server": { after: task => jobs.push(task) },
+    "next/navigation": { redirect: href => { throw Error(href); } },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "operator", operator_role: "admin" },
+      client: { from: () => query, rpc: async () => ({ error: null }) } }) },
+    "@/lib/operator/permissions": { operatorCan: () => true },
+    "@/lib/logger": { logger: { warn: details => warnings.push(details) } },
+    "@/lib/messages/welcome": { sendCustomerMessage: async message => {
+      deliveries.push(message);
+      return { email: false, whatsapp: false };
+    } },
+  });
+  const form = new FormData();
+  form.set("request_id", requestId);
+  form.set("reason", "Cadastro precisa de nova conferência.");
+  await assert.rejects(rejectStoreSignup(form), /recusado=1/);
+  assert.equal(jobs.length, 1);
+  await jobs[0]();
+  assert.equal(deliveries[0].idempotencyKey, `credmaispay-signup-rejected-${requestId}`);
+  assert.deepEqual(warnings, [{ requestId }]);
 });

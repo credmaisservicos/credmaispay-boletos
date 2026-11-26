@@ -4,7 +4,7 @@ import { LoginForm } from "./login-form";
 import { AuthCard } from "./auth-card";
 
 const NOTICES: Record<string, string> = {
-  convite: "O link não está mais disponível. Entre se já tiver senha. Se ainda não recebeu acesso, peça um novo convite ao responsável pela conta.",
+  convite: "O link de convite está indisponível. Se já criou a senha, entre normalmente. Para definir uma senha, use “Esqueci minha senha” com o e-mail que recebeu o convite. Se o link não chegar, fale com a CredMaisPay.",
   sessao: "Sua sessão terminou. Entre novamente para continuar.",
   configuracao: "Não foi possível conectar ao serviço de acesso. Atualize a página e, se o problema continuar, fale com a equipe CredMaisPay.",
 };
