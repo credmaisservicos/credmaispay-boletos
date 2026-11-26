@@ -19,6 +19,7 @@ function setup(operatorRole) {
     zod: require("zod"),
     "@/app/actions/wave2": { notifyProposal: async () => {} },
     "@/lib/auth/access": { getAccessContext: async () => context },
+    "@/lib/auth/step-up": { requireFreshMfa: async () => {} },
     "@/lib/operator/permissions": { operatorCan: (role, permission) => role === "admin" || (role === "finance" && permission === "finance") },
     "@/lib/bank/manual-writeoff": {
       prepareManualWriteoff: async (...args) => { prepared.push(args); return "reservation-1"; },
@@ -29,7 +30,7 @@ function setup(operatorRole) {
   form.set("agreement_installment_id", installmentId);
   form.set("application_id", applicationId);
   form.set("paid_on", "2026-11-22");
-  return { actions, form, prepared, released, rpcCalls, revalidated };
+  return { actions, form, prepared, released, rpcCalls, revalidated, client: context.client };
 }
 
 test("operator without finance permission is denied before preparing or cancelling charges", async () => {
@@ -42,7 +43,7 @@ test("operator without finance permission is denied before preparing or cancelli
 test("finance operator prepares the write-off and retains the database RPC check", async () => {
   const s = setup("finance");
   await assert.rejects(s.actions.markAgreementInstallmentPaid(s.form), error => error.path === `/operador/solicitacoes/${applicationId}?baixa=1`);
-  assert.deepEqual(s.prepared, [["agreement_installment", installmentId, "2026-11-22", null]]);
+  assert.deepEqual(s.prepared, [["agreement_installment", installmentId, "2026-11-22", null, s.client]]);
   assert.deepEqual(s.rpcCalls, [{
     name: "mark_agreement_installment_paid",
     args: {

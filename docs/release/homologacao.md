@@ -14,4 +14,6 @@ Na primeira ativação da migração de sessão do cliente, configure `CUSTOMER_
 
 Para emitir e validar links de demonstração, configure `DEMO_LINK_SECRET` próprio no servidor. Links que eram assinados com a chave do Supabase precisam ser gerados de novo após a troca.
 
+No release da migration `202611260321`, pause o app anterior e deixe terminar as baixas manuais em andamento antes de atualizar o banco. A migration troca a RPC interna que inicia a baixa. A imagem anterior ficará impedida de iniciar novas baixas manuais se for restaurada com essa migration aplicada. Na homologação, confirme uma baixa com Asaas sandbox, incluindo a expiração do código antes do pedido e o cancelamento de uma cobrança ativa após a autorização.
+
 Antes de liberar a proteção Turnstile, configure `TURNSTILE_REQUIRED=true`, `TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY` para um widget que aceite o host de homologação. A API confere o host de `STORE_HOST` ou `APP_URL` e a ação `ficha` ou `customer_login`. No navegador, verifique o envio de ficha, o código e o link de acesso. Verifique também o reenvio após expirar o desafio e a mensagem quando o serviço não responder. Na publicação, configure outro widget para o host de produção. [Validação do Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)

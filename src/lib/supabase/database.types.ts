@@ -7407,6 +7407,10 @@ export type Database = {
           installment_count: number
         }[]
       }
+      authorize_manual_payment_writeoff: {
+        Args: { p_reservation_id: string; p_paid_on: string; p_received_cents: number | null }
+        Returns: undefined
+      }
       branch_links_for_store: {
         Args: { p_store_id: string }
         Returns: {
@@ -9409,7 +9413,7 @@ export type Database = {
       }
       reserve_entry_payment: { Args: { p_method: string; p_sale_id: string }; Returns: Json }
       reserve_customer_payment_proof: { Args: { p_sale_id: string; p_token: string }; Returns: Json }
-      reserve_manual_payment_writeoff: { Args: { p_id: string; p_kind: string; p_paid_on: string; p_received_cents: number | null }; Returns: Json }
+      reserve_manual_writeoff_for_confirmation: { Args: { p_id: string; p_kind: string; p_paid_on: string; p_received_cents: number | null }; Returns: Json }
       reserve_sale_cancellation: {
         Args: { p_request_id?: string | null; p_sale_id: string }
         Returns: string

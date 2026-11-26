@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { asaasRequest } from "@/lib/bank/asaas-api";
 import { cancelOpenCharge, getBankConfig } from "@/lib/bank/asaas";
 import { logger } from "@/lib/logger";
@@ -11,13 +12,13 @@ const authorizationPattern = /^[A-Za-z0-9_-]{1,120}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Claim the sale, cancel attached Asaas charges/authorizations, then hide their codes before manual receipt. */
-export async function prepareManualWriteoff(kind: "installment" | "entry" | "agreement_installment", id: string, paidOn: string, receivedCents: number | null) {
+export async function prepareManualWriteoff(kind: "installment" | "entry" | "agreement_installment", id: string, paidOn: string, receivedCents: number | null, client: SupabaseClient) {
   const admin = createSupabaseAdminClient();
   if (!admin) return null;
   let data: unknown;
   let error: { code?: string } | null;
   try {
-    ({ data, error } = await admin.rpc("reserve_manual_payment_writeoff", { p_kind: kind, p_id: id, p_paid_on: paidOn, p_received_cents: receivedCents }));
+    ({ data, error } = await admin.rpc("reserve_manual_writeoff_for_confirmation", { p_kind: kind, p_id: id, p_paid_on: paidOn, p_received_cents: receivedCents }));
   } catch {
     return null;
   }
@@ -45,6 +46,10 @@ export async function prepareManualWriteoff(kind: "installment" | "entry" | "agr
     }
   };
   try {
+    const { error: authorizationError } = await client.rpc("authorize_manual_payment_writeoff", {
+      p_reservation_id: reservationId, p_paid_on: paidOn, p_received_cents: receivedCents,
+    });
+    if (authorizationError) return null;
     const chargeIds = reservation.charge_ids ?? [];
     const authorizations = reservation.authorizations ?? [];
     if (!Array.isArray(chargeIds) || !Array.isArray(authorizations)) return null;

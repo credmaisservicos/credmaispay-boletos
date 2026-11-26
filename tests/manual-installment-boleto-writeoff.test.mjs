@@ -7,6 +7,7 @@ import ts from "typescript";
 const root = new URL("../", import.meta.url);
 const read = path => readFileSync(new URL(path, root), "utf8");
 const require = createRequire(import.meta.url);
+const verifiedClient = { rpc: async () => ({ error: null }) };
 
 function loadWriteoff(imports) {
   const source = read("src/lib/bank/manual-writeoff.ts");
@@ -21,7 +22,7 @@ function writeoffHarness({ config, reservation, cancel }) {
   const admin = {
     rpc: async (name, args) => {
       calls.push({ kind: "rpc", name, args });
-      if (name === "reserve_manual_payment_writeoff") return { data: reservation, error: null };
+      if (name === "reserve_manual_writeoff_for_confirmation") return { data: reservation, error: null };
       return { data: null, error: null };
     },
     from: table => {
@@ -47,6 +48,23 @@ function writeoffHarness({ config, reservation, cancel }) {
   });
   return { api, calls };
 }
+
+test("the database must authorize the finance session before touching an active Asaas charge", async () => {
+  const { api, calls } = writeoffHarness({
+    config: { environment: "sandbox" },
+    reservation: { reservation_id: "claim-mfa", charge_ids: ["asaas:sandbox:pay_active"], authorizations: [] },
+    cancel: async () => true,
+  });
+  const client = { rpc: async (name, args) => {
+    calls.push({ kind: "authorization", name, args });
+    return { error: { code: "28000" } };
+  } };
+  assert.equal(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", 1200, client), null);
+  assert.deepEqual(calls.map(call => call.name ?? call.kind), [
+    "reserve_manual_writeoff_for_confirmation", "authorize_manual_payment_writeoff", "release_sale_payment_creation",
+  ]);
+  assert.deepEqual(calls[1].args, { p_reservation_id: "claim-mfa", p_paid_on: "2026-11-20", p_received_cents: 1200 });
+});
 
 test("manual installment boleto data blocks write-off unless an Asaas charge is tracked", () => {
   const migrationPath = "supabase/migrations/202611220236_manual_installment_boleto_writeoff_guard.sql";
@@ -91,8 +109,8 @@ test("isolated SQL fixture covers URL-only and line-only manual boletos, blocked
   const fixturePath = "tests/db/manual-installment-boleto-writeoff.sql";
   assert.ok(existsSync(new URL(fixturePath, root)), "the isolated database regression fixture must exist");
   const fixture = read(fixturePath);
-  assert.match(fixture, /boleto_url\s*=\s*'https:\/\/example\.invalid\/manual-url-only'[\s\S]*reserve_manual_payment_writeoff/i);
-  assert.match(fixture, /digitable_line\s*=\s*'\d+'[\s\S]*reserve_manual_payment_writeoff/i);
+  assert.match(fixture, /boleto_url\s*=\s*'https:\/\/example\.invalid\/manual-url-only'[\s\S]*reserve_manual_writeoff_for_confirmation/i);
+  assert.match(fixture, /digitable_line\s*=\s*'\d+'[\s\S]*reserve_manual_writeoff_for_confirmation/i);
   assert.match(fixture, /register_installment_boleto[\s\S]*exception when invalid_parameter_value then denied:=true/i);
   assert.match(fixture, /provider_charge_id\s*=\s*'asaas:production:[^']+'[\s\S]*charge_ids/i);
   assert.match(fixture, /invalidate_manual_payment_pix[\s\S]*stale payment instruction/i);
@@ -109,7 +127,7 @@ test("manual write-off rejects mixed Asaas environments before sending any remot
     cancel: async () => true,
   });
 
-  assert.equal(await api.prepareManualWriteoff("entry", "sale-1", "2026-11-20", null), null);
+  assert.equal(await api.prepareManualWriteoff("entry", "sale-1", "2026-11-20", null, verifiedClient), null);
   assert.equal(calls.some(call => call.kind === "cancel" || call.kind === "request"), false,
     "sandbox IDs must never be sent with production credentials");
   assert.equal(calls.some(call => call.kind === "rpc" && call.name === "release_sale_payment_creation"), true,
@@ -127,7 +145,7 @@ test("manual write-off rejects a Pix authorization from the other Asaas environm
     cancel: async () => assert.fail("no charge is expected"),
   });
 
-  assert.equal(await api.prepareManualWriteoff("entry", "sale-1", "2026-11-20", null), null);
+  assert.equal(await api.prepareManualWriteoff("entry", "sale-1", "2026-11-20", null, verifiedClient), null);
   assert.equal(calls.some(call => call.kind === "cancel" || call.kind === "request" || call.kind === "update"), false,
     "the whole reservation must pass environment validation before production or sandbox calls begin");
   assert.equal(calls.some(call => call.kind === "rpc" && call.name === "release_sale_payment_creation"), true);
@@ -142,7 +160,7 @@ test("a known non-cancellable charge persists earlier cancellations before relea
     cancel: async chargeId => chargeId === confirmed,
   });
 
-  assert.equal(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", null), null);
+  assert.equal(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", null, verifiedClient), null);
   const reconciliation = calls.find(call => call.kind === "rpc" && call.name === "reconcile_manual_payment_writeoff_cancellations");
   assert.deepEqual(reconciliation?.args?.p_charge_ids, [confirmed]);
   assert.equal(calls.some(call => call.kind === "rpc" && call.name === "release_sale_payment_creation"), true,
@@ -161,7 +179,7 @@ test("partial confirmed write-off cancellations are persisted and uncertain outc
     },
   });
 
-  assert.equal(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", null), null);
+  assert.equal(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", null, verifiedClient), null);
   const reconciliation = calls.find(call => call.kind === "rpc" && call.name === "reconcile_manual_payment_writeoff_cancellations");
   assert.deepEqual(reconciliation?.args, {
     p_reservation_id: "claim-2",

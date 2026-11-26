@@ -18,6 +18,7 @@ function setup({ role = "finance", rpcError = null, reservation = "claim-1" } = 
     "next/navigation": { redirect: path => { throw Object.assign(new Error(path), { path }); } },
     zod: require("zod"),
     "@/lib/auth/access": { getAccessContext: async () => context },
+    "@/lib/auth/step-up": { requireFreshMfa: async () => {} },
     "@/lib/operator/permissions": { operatorCan: (value, permission) => value === "admin" || value === permission },
     "@/lib/bank/manual-writeoff": {
       prepareManualWriteoff: async (...args) => { prepared.push(args); return reservation; },
@@ -30,13 +31,13 @@ function setup({ role = "finance", rpcError = null, reservation = "claim-1" } = 
     "@/lib/preview/client": {},
     "@/lib/security/document-ref.mjs": {},
   });
-  return { actions, calls, prepared, released, paths };
+  return { actions, calls, prepared, released, paths, client: context.client };
 }
 
 test("batch payment imports reserve and consume manual write-off claims", async () => {
   const s = setup();
   const result = await s.actions.importPayments([{ line: 4, installment_id: id, paid_on: "2026-11-20", received: "120,00" }]);
-  assert.deepEqual(s.prepared, [["installment", id, "2026-11-20", 12000]]);
+  assert.deepEqual(s.prepared, [["installment", id, "2026-11-20", 12000, s.client]]);
   assert.equal(s.calls[0].name, "mark_installment_paid");
   assert.equal(s.calls[0].args.p_reservation_id, "claim-1");
   assert.equal(s.calls[0].args.p_received_cents, 12000);
@@ -63,7 +64,7 @@ test("QA manual write-off only drives the database path when no provider charge 
   const serviceCalls = [], rpcCalls = [];
   const service = async (_method, path, body) => {
     serviceCalls.push({ path, body });
-    if (path.endsWith("reserve_manual_payment_writeoff")) return { ok: true, data: { reservation_id: "claim-2", charge_ids: [], authorizations: [] } };
+    if (path.endsWith("reserve_manual_writeoff_for_confirmation")) return { ok: true, data: { reservation_id: "claim-2", charge_ids: [], authorizations: [] } };
     return { ok: true, data: null };
   };
   const rpc = async (_session, name, args) => { rpcCalls.push({ name, args }); return { ok: true }; };
@@ -71,6 +72,7 @@ test("QA manual write-off only drives the database path when no provider charge 
   assert.equal(result.ok, true);
   assert.deepEqual(serviceCalls[0].body, { p_kind: "installment", p_id: id, p_paid_on: "2026-11-20", p_received_cents: null });
   assert.ok(serviceCalls.some(call => call.path.endsWith("invalidate_manual_payment_pix")));
+  assert.deepEqual(rpcCalls.map(call => call.name), ["authorize_manual_payment_writeoff", "mark_installment_paid"]);
   assert.equal(rpcCalls[0].args.p_reservation_id, "claim-2");
 });
 
@@ -78,7 +80,7 @@ test("QA manual write-off refuses an active provider charge without recording pa
   const serviceCalls = [], rpcCalls = [];
   const service = async (_method, path, body) => {
     serviceCalls.push({ path, body });
-    return { ok: true, data: path.endsWith("reserve_manual_payment_writeoff")
+    return { ok: true, data: path.endsWith("reserve_manual_writeoff_for_confirmation")
       ? { reservation_id: "claim-3", charge_ids: ["asaas:sandbox:charge"], authorizations: [] } : null };
   };
   const rpc = async (...args) => { rpcCalls.push(args); return { ok: true }; };

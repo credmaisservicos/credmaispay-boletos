@@ -161,7 +161,7 @@ do $$declare r jsonb; denied boolean; v_claim uuid; v_proof uuid; v_payoff_amoun
   exception when invalid_parameter_value then denied:=true;
   end;
   if not denied then raise exception 'agreement Pix was attached during proof review'; end if;
-  r:=public.reserve_manual_payment_writeoff('installment',current_setting('qa.payments.installment')::uuid,current_date,5000);
+  r:=public.reserve_manual_writeoff_for_confirmation('installment',current_setting('qa.payments.installment')::uuid,current_date,5000);
   v_claim:=(r->>'reservation_id')::uuid;
   if v_claim is null then raise exception 'manual payment review could not be resolved'; end if;
   perform public.release_sale_payment_creation(v_claim);
@@ -211,7 +211,7 @@ do $$declare r jsonb; denied boolean; v_claim uuid; v_proof uuid; v_payoff_amoun
   insert into public.asaas_operations(store_id,environment,kind,operation_key,target_reference,request_hash,amount_cents,billing_type,external_reference,remote_id,state)
   values(current_setting('qa.payments.store')::uuid,'sandbox','charge','pix-auto-test-key','installment:'||current_setting('qa.payments.installment'),
     repeat('a',64),5000,'PIX','cmp-pix-auto-test','pay_pix_auto_test','created');
-  r:=public.reserve_manual_payment_writeoff('installment',current_setting('qa.payments.installment')::uuid,current_date,null);
+  r:=public.reserve_manual_writeoff_for_confirmation('installment',current_setting('qa.payments.installment')::uuid,current_date,null);
   v_claim:=(r->>'reservation_id')::uuid;
   if v_claim is null then raise exception 'manual write-off was not reserved against an active payoff'; end if;
   if not coalesce((r->'charge_ids') ? 'asaas:production:pay_payoff_active',false) then
@@ -246,7 +246,7 @@ do $$declare r jsonb; v_claim uuid; v_sale uuid := current_setting('qa.payments.
   insert into public.asaas_operations(store_id,environment,kind,operation_key,target_reference,request_hash,amount_cents,billing_type,external_reference,state)
   values(current_setting('qa.payments.store')::uuid,'sandbox','charge','entry-writeoff-inflight-key','entry:'||v_sale::text,
     repeat('d',64),5000,'PIX','cmp-entry-writeoff-inflight','creating');
-  r:=public.reserve_manual_payment_writeoff('entry',v_sale,current_date,null);
+  r:=public.reserve_manual_writeoff_for_confirmation('entry',v_sale,current_date,null);
   if not coalesce((r->>'busy')::boolean,false) or exists(select 1 from public.sale_payment_creations where sale_id=v_sale and kind='manual_writeoff') then
     raise exception 'entry write-off proceeded during unresolved Asaas creation';
   end if;
@@ -255,7 +255,7 @@ do $$declare r jsonb; v_claim uuid; v_sale uuid := current_setting('qa.payments.
   insert into public.asaas_operations(store_id,environment,kind,operation_key,target_reference,request_hash,amount_cents,billing_type,external_reference,remote_id,state)
   values(current_setting('qa.payments.store')::uuid,'sandbox','charge','entry-writeoff-created-key','entry:'||v_sale::text,
     repeat('e',64),5000,'PIX','cmp-entry-writeoff-created','pay_entry_writeoff','created');
-  r:=public.reserve_manual_payment_writeoff('entry',v_sale,current_date,null);
+  r:=public.reserve_manual_writeoff_for_confirmation('entry',v_sale,current_date,null);
   v_claim:=(r->>'reservation_id')::uuid;
   if v_claim is null or not coalesce((r->'charge_ids') ? 'asaas:sandbox:pay_entry_writeoff',false) then
     raise exception 'entry write-off did not return its tracked Asaas charge for cancellation';
@@ -273,7 +273,7 @@ reset role;
 set local role service_role;
 do $$declare r jsonb; denied boolean := false; v_claim uuid; begin
   begin
-    perform public.reserve_manual_payment_writeoff('installment',current_setting('qa.payments.installment')::uuid,current_date,15000);
+    perform public.reserve_manual_writeoff_for_confirmation('installment',current_setting('qa.payments.installment')::uuid,current_date,15000);
   exception when invalid_parameter_value then denied:=true;
   end;
   if not denied then raise exception 'manual installment accepted more than the scheduled late charges'; end if;
@@ -282,7 +282,7 @@ do $$declare r jsonb; denied boolean := false; v_claim uuid; begin
   update public.agreement_installments set boleto_url='https://example.invalid/manual-agreement',pix_charge_id=null
     where id=current_setting('qa.payments.agreement_item')::uuid;
   denied:=false;
-  begin perform public.reserve_manual_payment_writeoff('agreement_installment',current_setting('qa.payments.agreement_item')::uuid,current_date,5000);
+  begin perform public.reserve_manual_writeoff_for_confirmation('agreement_installment',current_setting('qa.payments.agreement_item')::uuid,current_date,5000);
   exception when invalid_parameter_value then denied:=true;
   end;
   if not denied then raise exception 'manual agreement boleto was cleared without a tracked provider charge'; end if;
@@ -292,7 +292,7 @@ do $$declare r jsonb; denied boolean := false; v_claim uuid; begin
     'agreement_installment:'||current_setting('qa.payments.agreement_item'),repeat('c',64),5000,'BOLETO','cmp-agreement-writeoff-test','pay_agreement_writeoff','created');
   update public.agreement_installments set boleto_url='https://asaas.example.invalid/charge',pix_charge_id='asaas:production:pay_agreement_writeoff'
     where id=current_setting('qa.payments.agreement_item')::uuid;
-  r:=public.reserve_manual_payment_writeoff('agreement_installment',current_setting('qa.payments.agreement_item')::uuid,current_date,5000);
+  r:=public.reserve_manual_writeoff_for_confirmation('agreement_installment',current_setting('qa.payments.agreement_item')::uuid,current_date,5000);
   v_claim:=(r->>'reservation_id')::uuid;
   if v_claim is null or not coalesce((r->'charge_ids') ? 'asaas:production:pay_agreement_writeoff',false) then
     raise exception 'agreement write-off did not claim and return its Asaas charge';

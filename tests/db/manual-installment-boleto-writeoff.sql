@@ -57,7 +57,7 @@ do $$declare r jsonb; denied boolean; v_claim uuid; v_item uuid:=current_setting
   update public.installments set status='issued',boleto_url='https://example.invalid/manual-url-only',digitable_line=null,provider_charge_id=null
     where id=v_item;
   denied:=false;
-  begin perform public.reserve_manual_payment_writeoff('installment',v_item,current_date,10000);
+  begin perform public.reserve_manual_writeoff_for_confirmation('installment',v_item,current_date,10000);
   exception when invalid_parameter_value then denied:=true; end;
   if not denied then raise exception 'installment with URL-only manual boleto was written off'; end if;
   if exists(select 1 from public.sale_payment_creations where sale_id=current_setting('qa.manual_boleto.sale')::uuid and kind='manual_writeoff' and expires_at>now()) then
@@ -67,13 +67,13 @@ do $$declare r jsonb; denied boolean; v_claim uuid; v_item uuid:=current_setting
   update public.installments set status='scheduled',boleto_url=null,digitable_line='00190000000000000000000000000000000000000000',provider_charge_id=null
     where id=v_item;
   denied:=false;
-  begin perform public.reserve_manual_payment_writeoff('installment',v_item,current_date,10000);
+  begin perform public.reserve_manual_writeoff_for_confirmation('installment',v_item,current_date,10000);
   exception when invalid_parameter_value then denied:=true; end;
   if not denied then raise exception 'installment with line-only manual boleto was written off'; end if;
 
   update public.installments set status='issued',boleto_url='https://asaas.example.invalid/pay_guard',digitable_line='00190000000000000000000000000000000000000000',provider_charge_id='asaas:production:pay_guard'
     where id=v_item;
-  r:=public.reserve_manual_payment_writeoff('installment',v_item,current_date,10000);
+  r:=public.reserve_manual_writeoff_for_confirmation('installment',v_item,current_date,10000);
   v_claim:=(r->>'reservation_id')::uuid;
   if v_claim is null or not coalesce((r->'charge_ids') ? 'asaas:production:pay_guard',false) then
     raise exception 'tracked Asaas boleto was not reserved for cancellation';
@@ -86,7 +86,7 @@ do $$declare r jsonb; denied boolean; v_claim uuid; v_item uuid:=current_setting
 
   update public.installments set status='scheduled',boleto_url=null,digitable_line=null,provider_charge_id=null
     where id=v_item;
-  r:=public.reserve_manual_payment_writeoff('installment',v_item,current_date,10000);
+  r:=public.reserve_manual_writeoff_for_confirmation('installment',v_item,current_date,10000);
   v_claim:=(r->>'reservation_id')::uuid;
   if v_claim is null then raise exception 'write-off reservation could not be created for race check'; end if;
   perform set_config('qa.manual_boleto.claim',v_claim::text,true);
@@ -119,7 +119,7 @@ reset role;
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.manual_boleto.owner'),'role','service_role')::text,true);
 set local role service_role;
 do $$declare denied boolean:=false; begin
-  begin perform public.reserve_manual_payment_writeoff('installment',current_setting('qa.manual_boleto.installment')::uuid,current_date,10000);
+  begin perform public.reserve_manual_writeoff_for_confirmation('installment',current_setting('qa.manual_boleto.installment')::uuid,current_date,10000);
   exception when invalid_parameter_value then denied:=true; end;
   if not denied then raise exception 'write-off passed after external boleto registration'; end if;
   if exists(select 1 from public.sale_payment_creations where sale_id=current_setting('qa.manual_boleto.sale')::uuid and kind='manual_writeoff' and expires_at>now()) then
@@ -140,7 +140,7 @@ do $$declare r jsonb; v_claim uuid; v_item uuid:=current_setting('qa.manual_bole
       'installment:'||v_item::text,repeat('a',64),10000,'PIX','manual-confirmed-'||v_item::text,'pay_confirmed','created'),
     (current_setting('qa.manual_boleto.store')::uuid,'production','charge','manual-writeoff-unresolved-'||v_sale::text,
       'payoff:'||v_sale::text,repeat('b',64),10000,'PIX','manual-unresolved-'||v_sale::text,'pay_unresolved','created');
-  r:=public.reserve_manual_payment_writeoff('installment',v_item,current_date,10000);
+  r:=public.reserve_manual_writeoff_for_confirmation('installment',v_item,current_date,10000);
   v_claim:=(r->>'reservation_id')::uuid;
   if v_claim is null or not coalesce((r->'charge_ids') ? 'asaas:production:pay_confirmed',false)
     or not coalesce((r->'charge_ids') ? 'asaas:production:pay_unresolved',false) then
@@ -164,7 +164,7 @@ do $$declare r jsonb; v_claim uuid; v_item uuid:=current_setting('qa.manual_bole
   insert into public.pix_automatic_authorizations(id,sale_id,store_id,environment,remote_id,status,frequency,value_cents,customer_id)
   values(current_setting('qa.manual_boleto.authorization')::uuid,v_sale,current_setting('qa.manual_boleto.store')::uuid,
     'production','aut_manual_environment','active','MONTHLY',1000,'qa-manual-boleto');
-  r:=public.reserve_manual_payment_writeoff('entry',v_sale,current_date,null);
+  r:=public.reserve_manual_writeoff_for_confirmation('entry',v_sale,current_date,null);
   v_claim:=(r->>'reservation_id')::uuid;
   if v_claim is null or jsonb_array_length(coalesce(r->'authorizations','[]'::jsonb))<>1
     or r->'authorizations'->0->>'environment'<>'production' then

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
 import { prepareManualWriteoff, releaseManualWriteoff } from "@/lib/bank/manual-writeoff";
 import { prepareAgreementBoletos } from "@/lib/bank/agreement-boletos";
@@ -94,7 +95,8 @@ export async function markAgreementInstallmentPaid(formData: FormData) {
   const receivedRaw = field(formData, "received");
   const received = receivedRaw ? moneyCents(receivedRaw) : null;
   if (!id.success || !paidOn.success || (received !== null && (!Number.isSafeInteger(received) || received <= 0))) redirect(`${back}?erro=acordo-baixa`);
-  const reservationId = await prepareManualWriteoff("agreement_installment", id.data, paidOn.data, received);
+  await requireFreshMfa(context.client, back);
+  const reservationId = await prepareManualWriteoff("agreement_installment", id.data, paidOn.data, received, context.client);
   if (!reservationId) redirect(`${back}?erro=acordo-baixa`);
   let failure: unknown;
   try {

@@ -123,7 +123,8 @@ export async function markInstallmentPaid(formData: FormData) {
   const receivedRaw = field(formData, "received").replace(",", ".");
   const received = receivedRaw ? (/^\d{1,9}(\.\d{1,2})?$/.test(receivedRaw) ? Math.round(Number(receivedRaw) * 100) : Number.NaN) : null;
   if (received !== null && (!Number.isSafeInteger(received) || received <= 0)) redirect(back("erro=baixa").href);
-  const reservationId = await prepareManualWriteoff("installment", id.data, parsed.data.paidOn, received);
+  await requireFreshMfa(context.client, back("baixa=1").path);
+  const reservationId = await prepareManualWriteoff("installment", id.data, parsed.data.paidOn, received, context.client);
   if (!reservationId) redirect(back("erro=baixa").href);
   let error: { message: string } | null = null;
   try {
@@ -147,7 +148,8 @@ export async function markEntryPaid(formData: FormData) {
   const note = manualPaymentNote(field(formData, "method"), field(formData, "note"));
   const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: note ?? "" });
   if (!id.success || !parsed.success || !note) redirect(back("erro=baixa").href);
-  const reservationId = await prepareManualWriteoff("entry", id.data, parsed.data.paidOn, null);
+  await requireFreshMfa(context.client, back("baixa=1").path);
+  const reservationId = await prepareManualWriteoff("entry", id.data, parsed.data.paidOn, null, context.client);
   if (!reservationId) redirect(back("erro=baixa").href);
   let error: { message: string } | null = null;
   try {

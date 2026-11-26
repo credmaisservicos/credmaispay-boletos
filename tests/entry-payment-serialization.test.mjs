@@ -99,7 +99,7 @@ test("manual Pix write-off cancels the reserved Asaas charges before invalidatin
   const admin = {
     rpc: async (name, args) => {
       calls.push({ name, args });
-      if (name === "reserve_manual_payment_writeoff") return { data: { reservation_id: "claim-1", charge_ids: ["asaas:sandbox:pay-one", "asaas:sandbox:pay-bundle"], authorizations: [] }, error: null };
+      if (name === "reserve_manual_writeoff_for_confirmation") return { data: { reservation_id: "claim-1", charge_ids: ["asaas:sandbox:pay-one", "asaas:sandbox:pay-bundle"], authorizations: [] }, error: null };
       return { data: null, error: null };
     },
   };
@@ -109,15 +109,15 @@ test("manual Pix write-off cancels the reserved Asaas charges before invalidatin
     "@/lib/logger": { logger: { warn() {} } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
   });
-  assert.equal(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", null), "claim-1");
+  assert.equal(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", null, admin), "claim-1");
   assert.deepEqual(calls[0].args, { p_kind: "installment", p_id: "installment-1", p_paid_on: "2026-11-20", p_received_cents: null });
   assert.deepEqual(calls.filter(call => call.cancel).map(call => call.cancel), ["asaas:sandbox:pay-one", "asaas:sandbox:pay-bundle"]);
-  assert.deepEqual(calls.filter(call => call.name).map(call => call.name), ["reserve_manual_payment_writeoff", "invalidate_manual_payment_pix"]);
+  assert.deepEqual(calls.filter(call => call.name).map(call => call.name), ["reserve_manual_writeoff_for_confirmation", "authorize_manual_payment_writeoff", "invalidate_manual_payment_pix"]);
 });
 
 test("a provider-paid Pix blocks manual write-off instead of booking a duplicate receipt", async () => {
   const calls = [];
-  const admin = { rpc: async name => name === "reserve_manual_payment_writeoff"
+  const admin = { rpc: async name => name === "reserve_manual_writeoff_for_confirmation"
     ? { data: { reservation_id: "claim-1", charge_ids: ["asaas:sandbox:pay-one"], authorizations: [] }, error: null }
     : { data: null, error: null } };
   const api = load("../src/lib/bank/manual-writeoff.ts", {
@@ -126,7 +126,7 @@ test("a provider-paid Pix blocks manual write-off instead of booking a duplicate
     "@/lib/logger": { logger: { warn() {} } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
   });
-  assert.equal(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", null), null);
+  assert.equal(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", null, admin), null);
   assert.deepEqual(calls, ["asaas:sandbox:pay-one"]);
 });
 

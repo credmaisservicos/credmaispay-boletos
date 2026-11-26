@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { emailLayout } from "@/lib/email/layout";
 import { parseTaskDateTime } from "@/lib/operator/task-date";
 import { taskLinks } from "@/lib/operator/task-links";
@@ -92,6 +93,7 @@ export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
   const context = await financeContext();
   const list = z.array(z.object({ line: z.number() }).passthrough()).max(500).safeParse(rows);
   if (!list.success) return [{ line: 0, ok: false, message: "Arquivo inválido (máximo de 500 linhas)." }];
+  await requireFreshMfa(context.client, "/operador/cobrancas/lote");
   const find = await resolveInstallments(context.client, rows);
   const results: BatchResult[] = [];
   for (const row of rows) {
@@ -101,7 +103,7 @@ export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
     if (!id) { results.push({ line: row.line, ok: false, message: "Parcela não encontrada." }); continue; }
     if (!paidOn) { results.push({ line: row.line, ok: false, message: "Data de pagamento inválida (use dd/mm/aaaa)." }); continue; }
     if (received !== null && !Number.isSafeInteger(received)) { results.push({ line: row.line, ok: false, message: "Valor recebido inválido." }); continue; }
-    const reservationId = await prepareManualWriteoff("installment", id, paidOn, received);
+    const reservationId = await prepareManualWriteoff("installment", id, paidOn, received, context.client);
     if (!reservationId) { results.push({ line: row.line, ok: false, message: "Não foi possível reservar a baixa ou cancelar uma cobrança ativa." }); continue; }
     let error: { code?: string } | null = null;
     try {
