@@ -179,5 +179,8 @@ Retomada em `fullfocussdev/implementacao-auditoria-20261125`, HEAD inicial `13ab
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | Documentos | 13 arquivos versionados no Git | [Índice](../contratos/lojas/00-README.md) e [arquivo do modelo anterior](../contratos/arquivo-modelo-antigo/README.md). O índice liga cada grupo de variáveis à fonte existente ou à tarefa que ainda precisa prover o valor. A decisão D16 condiciona o uso real. |
+| F16-01 | Estrutura e RLS feitas localmente | Migration `202611260324` cria piloto por unidade desativado por padrão, versões publicadas imutáveis, hashes calculados pelo banco e evidências de aceite vinculadas à versão exata. O teste SQL negou a leitura de outra unidade e a gravação direta pelo navegador. O piloto ainda não tem unidade habilitada, publicação ou RPC de aceite. |
 | F16-02 / F16-13 | Renderização e coerência feitas localmente | Três testes conferem o manifesto dos 13 arquivos, as variáveis reconhecidas, a ausência de valores comerciais fixos fora do anexo e a estabilidade do SHA-256 sobre o texto renderizado. Falta ligar o renderizador às fontes do banco e à tela de publicação. |
 | F16-14 | Parcial | Guia dos documentos e do arquivo histórico atualizado. As instruções operacionais no `PRODUCT.md` e no guia da loja dependem das jornadas de aceite, reaceite e encerramento. |
+
+Validação acumulada: lint, tipos, build de produção local e 1.229/1.229 testes Node. O Postgres descartável aplicou 305 migrations e passou em 108/108 arquivos SQL. A sessão histórica de Orca não foi retomada. O arquivo de handoff indicado não está disponível neste computador.
