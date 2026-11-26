@@ -55,7 +55,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const saleHref = `${detailPath}/venda${contextParam ? `?${contextParam}` : ""}`;
   const summaryHref = `${detailPath}/resumo?origem=venda${contextParam ? `&${contextParam}` : ""}`;
   const [{ data: application }, { data: decision, error: decisionError }, { data: sale, error: saleError }] = await Promise.all([
-    client.from("applications").select("id, protocol, status, customer_id, proposed_first_due_on, buyer_company").eq("id", id).maybeSingle(),
+    client.from("applications").select("id, protocol, status, customer_id, proposed_cash_price_cents, proposed_first_due_on, buyer_company").eq("id", id).maybeSingle(),
     client.from("application_decisions").select("action, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_total_installments_cents, valid_until")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     client.from("sales").select("id, status, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_issue_status, installment_count, installment_cents, payment_frequency, payout_model")
@@ -144,7 +144,11 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       <h2>Confirmar a venda</h2>
       <p>Aprovação válida até {formatDay(decision.valid_until)}. Confira as condições com o cliente.</p>
       <dl className="lv-facts">
-        <div><dt>Valor aprovado</dt><dd>{formatCents(decision.approved_sale_amount_cents)}</dd></div>
+        {application.proposed_cash_price_cents != null && <>
+          <div><dt>Preço à vista</dt><dd>{formatCents(application.proposed_cash_price_cents)}</dd></div>
+          <div><dt>Comissão incluída</dt><dd>{formatCents(decision.approved_sale_amount_cents - application.proposed_cash_price_cents)}</dd></div>
+        </>}
+        <div><dt>{application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor aprovado"}</dt><dd>{formatCents(decision.approved_sale_amount_cents)}</dd></div>
         <div><dt>Entrada</dt><dd>{decision.approved_entry_cents > 0 ? formatCents(decision.approved_entry_cents) : "Sem entrada"}</dd></div>
         <div><dt>Parcelamento</dt><dd>{formatInstallmentBreakdown(decision.approved_installment_count, decision.approved_total_installments_cents, formatCents)} · {frequencyLabel(decision.approved_payment_frequency ?? "monthly")}</dd></div>
         <div><dt>Total parcelado</dt><dd>{formatCents(decision.approved_total_installments_cents)}</dd></div>

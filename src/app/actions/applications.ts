@@ -21,6 +21,7 @@ import { queueReturnHref } from "@/app/operador/queue-context";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { validCpf } from "@/lib/validation/cpf";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
+import { calculateCommissionChoice } from "@/app/loja/simulador/sale-comparison.mjs";
 import { shareSaleLinks } from "./ux-wave";
 
 const percentToBps = (value: string) => {
@@ -115,24 +116,8 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     buyer_address: value(formData, "buyer_address"),
   });
   if (!company.ok) return { ok: false, message: company.message };
-  if (fields.proposed_entry >= fields.proposed_sale_amount) return { ok: false, message: "A entrada precisa ser menor que o valor da venda." };
-  const { data: rates, error: ratesError } = await client.from("platform_settings")
-    .select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps")
-    .eq("singleton", true).maybeSingle();
-  if (ratesError || !rates) return { ok: false, message: "Não foi possível carregar as taxas. Atualize a página e tente novamente." };
-  const rateByFrequency = {
-    monthly: rates.default_addon_rate_bps,
-    weekly: rates.default_weekly_rate_bps,
-    fortnightly: rates.default_fortnightly_rate_bps,
-  };
-  const proposedTerms = calculateInstallmentTerms({
-    saleAmountCents: fields.proposed_sale_amount,
-    entryCents: fields.proposed_entry,
-    count: fields.proposed_installment_count,
-    rateBps: rateByFrequency[fields.proposed_payment_frequency],
-  });
   const { data: previous, error: previousError } = await client.from("applications")
-    .select("id, status, buyer_company")
+    .select("id, status, buyer_company, proposed_cash_price_cents, proposed_commission_rate_bps")
     .eq("store_id", storeId)
     .eq("request_key", fields.request_key)
     .maybeSingle();
@@ -147,6 +132,40 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     && !(previous?.status === "draft" && storeCan(context.membership, "propostas_complementar"))) {
     return { ok: false, message: "Seu perfil não pode salvar esta solicitação." };
   }
+  const price = fields.proposed_sale_amount;
+  const passCommission = value(formData, "include_commission") === "yes";
+  const savedCommission = previous?.proposed_cash_price_cents != null;
+  if (previous?.status === "needs_information" && (savedCommission !== passCommission || (savedCommission && previous.proposed_cash_price_cents !== price))) {
+    return { ok: false, message: "O preço e a comissão de uma solicitação já enviada precisam ser preservados. Para mudar, envie uma nova solicitação." };
+  }
+  if (fields.proposed_entry >= price) return { ok: false, message: "A entrada precisa ser menor que o preço do produto." };
+  let pricedAmount = price;
+  if (passCommission) {
+    const rateInput = value(formData, "quoted_commission_bps");
+    if (!/^\d{1,5}$/.test(rateInput)) return { ok: false, message: "Confira a comissão desta venda e tente novamente." };
+    const requestedBps = Number(rateInput);
+    let commissionBps = previous?.proposed_cash_price_cents === price ? previous.proposed_commission_rate_bps : null;
+    if (commissionBps == null) {
+      const [availability, fees] = await Promise.all([
+        client.rpc("store_commission_in_price_available"),
+        client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
+      ]);
+      if (availability.error || availability.data !== true || fees.error || !fees.data) {
+        return { ok: false, message: "Incluir a comissão no preço está indisponível para esta unidade." };
+      }
+      commissionBps = fees.data.commission_rate_bps;
+    }
+    const pricing = commissionBps != null && requestedBps === commissionBps ? calculateCommissionChoice(price, commissionBps, true) : null;
+    if (!pricing || pricing.commissionCents <= 0) return { ok: false, message: "A comissão ou o preço mudou. Atualize a página e confira a oferta antes de enviar." };
+    pricedAmount = pricing.customerPriceCents;
+  }
+  const { data: rates, error: ratesError } = await client.from("platform_settings")
+    .select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps")
+    .eq("singleton", true).maybeSingle();
+  if (ratesError || !rates) return { ok: false, message: "Não foi possível carregar as taxas. Atualize a página e tente novamente." };
+  const rateByFrequency = { monthly: rates.default_addon_rate_bps, weekly: rates.default_weekly_rate_bps, fortnightly: rates.default_fortnightly_rate_bps };
+  const proposedTerms = calculateInstallmentTerms({ saleAmountCents: pricedAmount, entryCents: fields.proposed_entry,
+    count: fields.proposed_installment_count, rateBps: rateByFrequency[fields.proposed_payment_frequency] });
   const previousCompany = previous?.buyer_company ?? null;
   const companyChanged = previousCompany?.cnpj !== company.value?.cnpj
     || previousCompany?.legal_name !== company.value?.legal_name
@@ -208,7 +227,8 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     buyer_company: company.value,
     product_id: productId.success ? productId.data : null,
     variant_id: productId.success && variantId.success ? variantId.data : null,
-    proposed_sale_amount_cents: fields.proposed_sale_amount,
+    proposed_sale_amount_cents: pricedAmount,
+    proposed_cash_price_cents: passCommission ? price : null,
     proposed_entry_cents: fields.proposed_entry,
     proposed_installment_count: fields.proposed_installment_count,
     proposed_installment_cents: proposedTerms.installmentCents,
@@ -222,7 +242,8 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
 
   if (previous) {
     const { error } = await client.from("applications").update(applicationValues).eq("id", previous.id);
-    if (error) return { ok: false, message: error.code === "55000" ? "O CPF de uma solicitação já enviada não pode ser trocado. Cancele esta e envie uma nova solicitação." : "Não foi possível atualizar a proposta. Tente novamente." };
+    if (error) return { ok: false, message: error.code === "P0C01" ? "O preço ou a comissão mudou. Atualize a página e confira os valores."
+      : error.code === "55000" ? "O CPF de uma solicitação já enviada não pode ser trocado. Cancele esta e envie uma nova solicitação." : "Não foi possível atualizar a proposta. Tente novamente." };
     const expensesError = await saveDeclaredExpenses(client, previous.id, company.value ? null : formData);
     return expensesError ? { ok: false, message: expensesError } : { ok: true, applicationId: previous.id, storeId };
   }
@@ -230,7 +251,8 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   const { data: application, error } = await client.from("applications")
     .insert({ ...applicationValues, store_id: storeId, request_key: fields.request_key, created_by: context.user.id }).select("id").single();
   if (error || !application) {
-    return { ok: false, message: error?.code === "23505" ? "Esta solicitação já foi iniciada. Atualize a página e continue." : "Não foi possível iniciar a solicitação." };
+    return { ok: false, message: error?.code === "P0C01" ? "O preço ou a comissão mudou. Atualize a página e confira os valores."
+      : error?.code === "23505" ? "Esta solicitação já foi iniciada. Atualize a página e continue." : "Não foi possível iniciar a solicitação." };
   }
   const expensesError = await saveDeclaredExpenses(client, application.id, company.value ? null : formData);
   return expensesError ? { ok: false, message: expensesError } : { ok: true, applicationId: application.id, storeId };
@@ -412,6 +434,7 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
   if (error) return { message: error.message.includes("company authority document required") ? "Peça à loja o documento que autoriza o representante a assinar pela empresa."
     : error.message.includes("company representative must be verified") ? "Confirme os poderes do representante antes de aprovar esta empresa."
     : error.code === "P0L01" ? "O valor ultrapassa o limite do CPF. Informe a justificativa no campo de observação e tente novamente."
+    : error.code === "P0C01" ? "Confira a entrada e preserve o preço da oferta que inclui a comissão. Para mudar o preço, peça nova solicitação à loja."
     : error.code === "22023" ? "A solicitação mudou de status. Atualize a página e confira a fila."
     : error.message.includes("assigned to another operator") ? "Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir."
     : error.message.includes("parcelas_acima_do_limite") ? `Parcelas acima do limite desta loja (${/no máximo (\d+)/.exec(error.message)?.[1] ?? ""}x). Diminua a quantidade.` : "Não foi possível salvar a decisão." };
@@ -450,7 +473,8 @@ export async function completeSale(formData: FormData) {
   });
   let saleId = completedSaleId;
   if (error) {
-    if (error.message.includes("sale contract required") || error.message.includes("business contract template incompatible")) redirect(resultHref("erro=contrato"));
+    if (error.message.includes("sale contract required") || error.message.includes("business contract template incompatible")
+      || error.message.includes("customer price contract template incomplete")) redirect(resultHref("erro=contrato"));
     // A retry after a committed sale may receive a stale-status error; confirm the result with this store session.
     const { data: existingSale, error: readError } = await context.client.from("sales").select("id, status").eq("application_id", id.data).maybeSingle();
     if (!readError && existingSale?.status === "active") {

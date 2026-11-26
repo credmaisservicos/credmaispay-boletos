@@ -141,7 +141,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     return status === "expired" && canSell
       ? { href: `${newForCustomer}${row.customer_id}${returnParam ? `&${returnParam}` : ""}`, label: "Nova solicitação" }
       : canSell && (row.status === "rejected" || row.status === "cancelled")
-      ? { href: `${newForCustomer}${row.customer_id}&valor=${(Number(row.proposed_sale_amount_cents) / 100).toFixed(2)}&parcelas=${row.proposed_installment_count}&frequencia=${row.proposed_payment_frequency}${returnParam ? `&${returnParam}` : ""}`, label: "Refazer com ajustes" }
+      ? { href: `${newForCustomer}${row.customer_id}&refazer=${row.id}&parcelas=${row.proposed_installment_count}&frequencia=${row.proposed_payment_frequency}${returnParam ? `&${returnParam}` : ""}`, label: "Refazer com ajustes" }
       : row.status === "needs_information"
       ? { href: `${detailHref(row.id)}#pendencia`, label: "Ver pendência" }
       : row.status === "draft" && canSell

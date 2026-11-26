@@ -73,7 +73,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const { client, membership: operatorMembership, user } = await requireOperator();
   const preview = await isPreviewMode();
   const [{ data: application }, query] = await Promise.all([
-    client.from("applications").select("id, archived_at, discarded_at, protocol, store_id, status, customer_waiting, customer_id, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, buyer_company, sale_description, submitted_at, created_at")
+    client.from("applications").select("id, archived_at, discarded_at, protocol, store_id, status, customer_waiting, customer_id, proposed_cash_price_cents, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, buyer_company, sale_description, submitted_at, created_at")
       .eq("id", id).maybeSingle(),
     searchParams,
   ]);
@@ -394,7 +394,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} company={Boolean(company)} />
       </div>
       <div className="sd-col">
-        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
+        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
         {inReview && !canDecide && <section className="detail-card" id="analise" tabIndex={-1}>
           <h2>Decisão de crédito</h2>
           <p>{canCredit ? "A solicitação está com outro analista. Somente ele ou um administrador pode registrar a decisão." : "A análise de crédito é feita por analistas e administradores."}</p>
@@ -411,7 +411,11 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <section className="detail-card">
           <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
           <div className="detail-data-grid">
-            <Data label="Valor da venda" value={formatCents(application.proposed_sale_amount_cents)} />
+            {application.proposed_cash_price_cents != null && <>
+              <Data label="Preço à vista" value={formatCents(application.proposed_cash_price_cents)} />
+              <Data label="Comissão incluída" value={formatCents(application.proposed_sale_amount_cents - application.proposed_cash_price_cents)} />
+            </>}
+            <Data label={application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
             <Data label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
             <Data label="Parcelamento proposto" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
             <Data label="Primeiro vencimento" value={formatDay(application.proposed_first_due_on)} />

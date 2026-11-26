@@ -29,7 +29,7 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
   if (!application) notFound();
   const [{ data: customer }, { data: sale, error: saleError }] = await Promise.all([
     client.from("customers").select("full_name, cpf, phone").eq("id", application.customer_id).maybeSingle(),
-    client.from("sales").select("id, created_at, sale_amount_cents, entry_cents, entry_status, entry_paid_at, installment_count, installment_cents, total_installments_cents, payment_frequency, status").eq("application_id", id).maybeSingle(),
+    client.from("sales").select("id, created_at, cash_price_cents, sale_amount_cents, entry_cents, entry_status, entry_paid_at, installment_count, installment_cents, total_installments_cents, payment_frequency, status").eq("application_id", id).maybeSingle(),
   ]);
   if (saleError) return <div className="page-content ob-page lv-page">
     <header className="ob-hello"><div><StoreCrumb parent={parentLabel} href={parentHref}>Resumo</StoreCrumb><h1>Resumo da compra</h1></div></header>
@@ -64,7 +64,11 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
           <div><dt>Cliente</dt><dd>{customer.full_name}</dd></div>
           <div><dt>CPF</dt><dd>{formatCpf(customer.cpf)}</dd></div>
           <div><dt>Produto</dt><dd>{application.sale_description || "—"}</dd></div>
-          <div><dt>Valor da compra</dt><dd>{formatCents(sale.sale_amount_cents)}</dd></div>
+          {sale.cash_price_cents != null && <>
+            <div><dt>Preço à vista</dt><dd>{formatCents(sale.cash_price_cents)}</dd></div>
+            <div><dt>Comissão incluída</dt><dd>{formatCents(sale.sale_amount_cents - sale.cash_price_cents)}</dd></div>
+          </>}
+          <div><dt>{sale.cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da compra"}</dt><dd>{formatCents(sale.sale_amount_cents)}</dd></div>
           <div><dt>Entrada</dt><dd>{sale.entry_cents > 0 ? `${formatCents(sale.entry_cents)} · ${entryLabel}` : "Sem entrada"}</dd></div>
           <div><dt>Parcelamento</dt><dd>{sale.installment_count}x de {formatCents(sale.installment_cents)} · {frequencyLabel(sale.payment_frequency).toLowerCase()}</dd></div>
           <div><dt>Total parcelado</dt><dd>{formatCents(sale.total_installments_cents)}</dd></div>

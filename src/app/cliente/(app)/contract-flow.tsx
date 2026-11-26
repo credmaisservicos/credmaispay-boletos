@@ -10,6 +10,7 @@ import { formatInstallmentBreakdown } from "@/lib/billing/payment-terms";
 
 export type ContractFacts = {
   saleCents: number; entryCents: number; count: number; totalInstallmentsCents: number; installmentCents?: number;
+  cashPriceCents?: number | null;
   firstDue: string | null; lastDue: string | null; frequency: string | null; feeBps?: number; interestBps?: number;
 };
 const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
@@ -25,7 +26,11 @@ export function ContractBrief({ facts, accepted = false }: { facts: ContractFact
       <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span>.</> : "Sem entrada."}</span>
     </p>
     <dl className="acc-facts">
-      <div><dt>Valor da compra</dt><dd className="sensitive-value">{money(facts.saleCents)}</dd></div>
+      {facts.cashPriceCents != null && <>
+        <div><dt>Preço à vista</dt><dd className="sensitive-value">{money(facts.cashPriceCents)}</dd></div>
+        <div><dt>Comissão incluída no preço</dt><dd className="sensitive-value">{money(facts.saleCents - facts.cashPriceCents)}</dd></div>
+      </>}
+      <div><dt>{facts.cashPriceCents != null ? "Preço no crediário antes dos juros" : "Valor da compra"}</dt><dd className="sensitive-value">{money(facts.saleCents)}</dd></div>
       {facts.entryCents > 0 && <div><dt>Entrada</dt><dd className="sensitive-value">{money(facts.entryCents)}</dd></div>}
       <div><dt>Parcelas{facts.frequency ? ` (${facts.frequency.toLocaleLowerCase("pt-BR")})` : ""}</dt><dd><span className="sensitive-value">{money(facts.totalInstallmentsCents)}</span> em {facts.count}</dd></div>
       {facts.firstDue && <div><dt>Primeiro vencimento</dt><dd>{dayLong(facts.firstDue)}</dd></div>}

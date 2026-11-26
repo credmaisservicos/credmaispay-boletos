@@ -683,6 +683,8 @@ export type Database = {
           proposed_installment_cents: number
           proposed_installment_count: number
           proposed_payment_frequency: string
+          proposed_cash_price_cents: number | null
+          proposed_commission_rate_bps: number | null
           proposed_sale_amount_cents: number
           protocol: string
           request_key: string
@@ -710,6 +712,8 @@ export type Database = {
           proposed_installment_cents: number
           proposed_installment_count: number
           proposed_payment_frequency?: string
+          proposed_cash_price_cents?: number | null
+          proposed_commission_rate_bps?: number | null
           proposed_sale_amount_cents: number
           protocol?: string
           request_key: string
@@ -737,6 +741,8 @@ export type Database = {
           proposed_installment_cents?: number
           proposed_installment_count?: number
           proposed_payment_frequency?: string
+          proposed_cash_price_cents?: number | null
+          proposed_commission_rate_bps?: number | null
           proposed_sale_amount_cents?: number
           protocol?: string
           request_key?: string
@@ -4979,6 +4985,7 @@ export type Database = {
         Row: {
           addon_rate_bps: number
           application_id: string
+          cash_price_cents: number | null
           commission_cents: number
           commission_rate_bps: number
           created_at: string
@@ -5008,6 +5015,7 @@ export type Database = {
         Insert: {
           addon_rate_bps?: number
           application_id: string
+          cash_price_cents?: number | null
           commission_cents?: number
           commission_rate_bps?: number
           created_at?: string
@@ -5037,6 +5045,7 @@ export type Database = {
         Update: {
           addon_rate_bps?: number
           application_id?: string
+          cash_price_cents?: number | null
           commission_cents?: number
           commission_rate_bps?: number
           created_at?: string
@@ -10472,6 +10481,7 @@ export type Database = {
       withdraw_store_terms_publication: { Args: { p_id: string }; Returns: undefined }
       store_terms_signing_context: { Args: never; Returns: Json }
       store_terms_required: { Args: never; Returns: boolean }
+      store_commission_in_price_available: { Args: never; Returns: boolean }
       store_terms_evidence_for_pdf: { Args: { p_id: string }; Returns: Json }
       reserve_store_terms_representation: { Args: { p_kind: string; p_extension: string }; Returns: Json }
       submit_store_terms_representation: { Args: { p_id: string }; Returns: undefined }

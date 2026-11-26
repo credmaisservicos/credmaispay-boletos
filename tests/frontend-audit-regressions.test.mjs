@@ -500,9 +500,9 @@ test("proposal form does not promise that a reload recovers typed data", () => {
 });
 
 // 2 — variation price
-test("changing the variation always applies its price or the product price", () => {
+test("changing the variation applies its price or the product price to editable offers", () => {
   const source = readFileSync(src("components/application-form.tsx"), "utf8");
-  assert.match(source, /if \(product\) setSaleAmount\(\(\(variant\?\.price_cents \?\? product\.price_cents\) \/ 100\)\.toFixed\(2\)\);/);
+  assert.match(source, /if \(product && !priceLocked\) setSaleAmount\(\(\(variant\?\.price_cents \?\? product\.price_cents\) \/ 100\)\.toFixed\(2\)\);/);
 });
 
 // 16 — invalid money in the street form

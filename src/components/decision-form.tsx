@@ -15,6 +15,7 @@ type Props = {
   exposure?: CreditExposure;
   storeExposure?: CreditExposure;
   proposedAmount: number;
+  cashPrice?: number | null;
   proposedEntry: number;
   proposedInstallmentCount: number;
   paymentFrequency: PaymentFrequency;
@@ -50,7 +51,7 @@ const REASON_TEMPLATES: Record<"rejected" | "needs_information", string[]> = {
 };
 
 /** `aiRequest`: draft of "Pedir informação" built from the AI document findings (the analyst edits and sends). */
-export function DecisionForm({ applicationId, company, exposure, storeExposure, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays = 7, mode, aiRequest, queueReturn, requestDocuments = false }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string; requestDocuments?: boolean }) {
+export function DecisionForm({ applicationId, company, exposure, storeExposure, proposedAmount, cashPrice, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays = 7, mode, aiRequest, queueReturn, requestDocuments = false }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string; requestDocuments?: boolean }) {
   const [requestedDocs, setRequestedDocs] = useState<string[]>([]);
   const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>(requestDocuments ? "needs_information" : "approved");
   const [state, formAction, pending] = useActionState(reviewApplication, {});
@@ -67,7 +68,7 @@ export function DecisionForm({ applicationId, company, exposure, storeExposure, 
   try {
     quote = calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count: Number(count), rateBps });
   } catch { /* The operator is still editing incomplete terms. */ }
-  const entryTooHigh = saleCents > 0 && entryCents >= saleCents;
+  const entryTooHigh = saleCents > 0 && entryCents >= (cashPrice ?? saleCents);
   const saleTooHigh = saleCents > proposedAmount;
   const overLimit = Boolean(quote && exposure && exposure.open_cents + saleCents - entryCents > exposure.limit_cents);
   const reasonRequired = actionType !== "approved" || overLimit;
@@ -91,8 +92,8 @@ export function DecisionForm({ applicationId, company, exposure, storeExposure, 
         {exposure && quote && <CreditLimitSummary exposure={exposure} newCents={saleCents - entryCents} />}
         {storeExposure && quote && <CreditLimitSummary store exposure={storeExposure} newCents={saleCents - entryCents} />}
         <div className="form-grid">
-          <div className="form-field"><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /><small className={saleTooHigh ? "field-error" : "form-microcopy"}>{saleTooHigh ? `O valor aprovado pode ser de até ${brl(proposedAmount)}.` : `Proposto: ${brl(proposedAmount)} (máximo)`}</small></div>
-          <div className="form-field"><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /><small className={entryTooHigh ? "field-error" : "form-microcopy"}>{entryTooHigh ? "A entrada precisa ser menor que o valor aprovado." : `Proposta: ${brl(proposedEntry)}`}</small></div>
+          <div className="form-field"><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} readOnly={cashPrice != null} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /><small className={saleTooHigh ? "field-error" : "form-microcopy"}>{cashPrice != null ? "Preço da proposta com a comissão incluída." : saleTooHigh ? `O valor aprovado pode ser de até ${brl(proposedAmount)}.` : `Proposto: ${brl(proposedAmount)} (máximo)`}</small></div>
+          <div className="form-field"><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /><small className={entryTooHigh ? "field-error" : "form-microcopy"}>{entryTooHigh ? (cashPrice != null ? `A entrada precisa ser menor que o preço à vista de ${brl(cashPrice)}.` : "A entrada precisa ser menor que o valor aprovado.") : `Proposta: ${brl(proposedEntry)}`}</small></div>
           <div className="form-field"><label htmlFor="approved_installment_count">Parcelas</label><input id="approved_installment_count" name="approved_installment_count" type="number" min="1" max={maxInstallments} value={count} onChange={(event) => setCount(event.target.value)} required /><small className="form-microcopy">Proposto: {proposedInstallmentCount}x · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · máximo {maxInstallments}x</small></div>
           <div className="form-field"><label htmlFor="approved_addon_percent">Acréscimo por parcela (%)</label><input id="approved_addon_percent" name="approved_addon_percent" type="number" min="0" max="100" step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} required inputMode="decimal" /><small className="form-microcopy">Padrão da frequência: {(defaultAddonRateBps / 100).toFixed(2).replace(".", ",")}%</small></div>
         </div>

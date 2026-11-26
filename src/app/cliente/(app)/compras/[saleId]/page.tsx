@@ -55,8 +55,8 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     token ? customerRpc<{ store_address: string | null; store_phone: string | null; delivered_on: string | null; scheduled_on: string | null; warranty_months: number | null; product_serial: string | null; entry_paid_at: string | null; contract_accepted_at: string | null }>("customer_purchase_extras", { p_token: token, p_sale_id: saleId }) : null,
     token && purchase.status === "active" && contractAllowsPayments ? loadSalePayoff(token, saleId) : null,
     token && purchase.contract
-      ? customerRpc<{ body: string }>("customer_contract", { p_token: token, p_sale_id: saleId })
-      : Promise.resolve(purchase.contract?.body ? { body: purchase.contract.body } : null),
+      ? customerRpc<{ body: string; cash_price_cents?: number | null }>("customer_contract", { p_token: token, p_sale_id: saleId })
+      : Promise.resolve(purchase.contract?.body ? { body: purchase.contract.body, cash_price_cents: null } : null),
     token ? customerRpc<CasePage<CaseAftersale>>("case_followup_aftersales", { p_token: token, p_page: 1, p_sale_id: saleId, p_status: "all" }) : null,
   ]);
   const delivery = aftersales?.items.filter((item) => DELIVERY_STATES.has(item.status))
@@ -96,6 +96,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const firstOpen = open.find((item) => item.label !== "Entrada");
   const dueDates = purchase.installments.map((item) => item.due_on).sort();
   const facts: ContractFacts = {
+    cashPriceCents: contractText?.cash_price_cents,
     saleCents: purchase.sale_amount_cents, entryCents: purchase.entry_cents, count: purchase.installment_count, totalInstallmentsCents: purchase.total_installments_cents,
     installmentCents: Math.max(0, ...purchase.installments.map((item) => item.amount_cents)),
     firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(purchase.frequency) ? PAYMENT_FREQUENCY_LABELS[purchase.frequency] : null,

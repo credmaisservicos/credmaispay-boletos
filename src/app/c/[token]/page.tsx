@@ -31,7 +31,7 @@ type PortalData = {
   agreement: { total_cents: number; installment_count: number; installments: (PortalInstallment & { is_entry: boolean })[] } | null;
 };
 
-type PortalContract = { status: string; body: string; sha256: string; accepted_at: string | null; version: number };
+type PortalContract = { status: string; body: string; sha256: string; accepted_at: string | null; version: number; cash_price_cents?: number | null };
 
 const cnpj = (value: string) => value.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})([0-9]{2})$/, "$1.$2.$3/$4-$5");
 const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(".", ",")}%`;
@@ -140,6 +140,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         ? contract.accepted_at && <p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at))}{Number.isInteger(contract.version) && ` · Versão ${contract.version}`}.</p>
         : <p>Confira os valores, leia o termo completo e confirme seu aceite. Este documento formaliza a compra e o crédito.</p>}
       {contract.status === "pending" && <ContractBrief facts={{
+        cashPriceCents: contract.cash_price_cents,
         saleCents: data.sale_amount_cents, entryCents: data.entry_cents, count: data.installment_count, totalInstallmentsCents: data.installments.reduce((sum, item) => sum + item.amount_cents, 0),
         installmentCents: Math.max(0, ...data.installments.map((item) => item.amount_cents)),
         firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(data.payment_frequency) ? PAYMENT_FREQUENCY_LABELS[data.payment_frequency] : null,

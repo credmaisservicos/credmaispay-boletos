@@ -22,7 +22,7 @@ import { applicationListHref, applicationListQuery, applicationReturnParam, fich
 
 const PRODUCT_COLUMNS = "id, name, price_cents, entry_cents, installment_count, payment_frequency";
 
-export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string; voltar?: string; voltarFichas?: string; origem?: string }> }) {
+export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; refazer?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string; voltar?: string; voltarFichas?: string; origem?: string }> }) {
   const { client, storeId, storeSegment, user, membership } = await requireStoreCan("propostas_criar");
   const [query, terms] = await Promise.all([searchParams, client.rpc("store_terms_required")]);
   if (terms.data === true && !query.retomar) return <div className="page-content">
@@ -32,7 +32,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   </div>;
   const listQuery = applicationListQuery(query.voltar);
   const returnParam = applicationReturnParam(listQuery);
-  const { retomar, cliente, valor, entrada, parcelas, frequencia, ficha, produto, variacao } = query;
+  const { retomar, refazer, cliente, entrada, parcelas, frequencia, ficha, produto, variacao } = query;
   // Old links carried the CPF in the URL: move them to the opaque reference, keeping the other values.
   if (typeof query.cpf === "string" && /^\d{11}$/.test(query.cpf)) {
     const kept = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => key !== "cpf" && key !== "ref" && typeof value === "string" ? [[key, value]] : []));
@@ -47,12 +47,14 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
     client.rpc("my_max_installments"),
+    client.rpc("store_commission_in_price_available"),
   ]);
   let initialPhoneFiles: Record<string, PhoneFile> | undefined;
   let fromFicha: string | undefined;
   let initialRequestKey: string | undefined;
   let draftOrigin = "nova";
   let initialValues: Record<string, string> | undefined;
+  let savedCommission: { priceCents: number; rateBps: number } | undefined;
   let resumeStatus: string | undefined;
   let requestReason: string | undefined;
   let existingDocuments: { label: string; detail?: string }[] | undefined;
@@ -61,11 +63,14 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
 
   if (retomar && /^[0-9a-f-]{36}$/i.test(retomar)) {
     const { data: application, error: applicationError } = await client.from("applications")
-      .select("id, request_key, customer_id, status, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, product_id, variant_id, buyer_company")
+      .select("id, request_key, customer_id, status, customer_waiting, proposed_cash_price_cents, proposed_commission_rate_bps, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, product_id, variant_id, buyer_company")
       .eq("id", retomar).eq("store_id", storeId).is("discarded_at",null)
       .maybeSingle();
     if (applicationError || !application || !["draft", "needs_information"].includes(application.status)) prefillUnavailable = true;
     if (application && ["draft", "needs_information"].includes(application.status)) {
+      if (application.proposed_cash_price_cents != null && application.proposed_commission_rate_bps != null) {
+        savedCommission = { priceCents: application.proposed_cash_price_cents, rateBps: application.proposed_commission_rate_bps };
+      }
       const [{ data: customer, error: customerError }, { data: lastDecision, error: lastDecisionError }, { data: decision, error: decisionError }, { data: documents, error: documentsError }] = await Promise.all([
         client.from("customers")
           .select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
@@ -108,7 +113,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
           state: customer.state ?? "",
           occupation: customer.occupation ?? "",
           monthly_income: customer.monthly_income_cents == null ? "" : (customer.monthly_income_cents / 100).toFixed(2),
-          proposed_sale_amount: (application.proposed_sale_amount_cents / 100).toFixed(2),
+          proposed_sale_amount: ((savedCommission?.priceCents ?? application.proposed_sale_amount_cents) / 100).toFixed(2),
           proposed_entry: (application.proposed_entry_cents / 100).toFixed(2),
           proposed_installment_count: String(application.proposed_installment_count),
           proposed_payment_frequency: application.proposed_payment_frequency,
@@ -174,7 +179,15 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     draftOrigin = `cpf:${createHash("sha256").update(`${storeId}:${user.id}:${cpf}`).digest("hex")}`;
   }
 
-  // Values chosen in the simulator (only for a new request; a resumed one keeps its own).
+  let valor = query.valor;
+  if (!retomar && refazer && cliente && /^[0-9a-f-]{36}$/i.test(refazer)) {
+    const { data: source } = await client.from("applications").select("proposed_cash_price_cents, proposed_sale_amount_cents")
+      .eq("id", refazer).eq("store_id", storeId).eq("customer_id", cliente).is("discarded_at", null).maybeSingle();
+    if (source) valor = ((source.proposed_cash_price_cents ?? source.proposed_sale_amount_cents) / 100).toFixed(2);
+    else prefillUnavailable = true;
+  }
+
+  // New proposals can start from the simulator or the original price of a past proposal.
   if (!retomar && valor && /^\d{1,9}(\.\d{1,2})?$/.test(valor)) {
     initialValues = {
       ...(initialValues ?? {}),
@@ -189,7 +202,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   const individualPrefill = initialValues?.buyer_type !== "company";
   const preapprovalCpf = individualPrefill && !retomar && initialValues?.cpf && /^\d{11}$/.test(initialValues.cpf) ? initialValues.cpf : null;
   const [
-    [{ data: productRows, error: productsError }, { data: variantRows, error: variantsError }, { data: settings, error: settingsError }, { data: storeFees, error: feesError }, { data: maxInstallmentsData, error: limitError }],
+    [{ data: productRows, error: productsError }, { data: variantRows, error: variantsError }, { data: settings, error: settingsError }, { data: storeFees, error: feesError }, { data: maxInstallmentsData, error: limitError }, { data: commissionAvailable }],
     { data: preapproval },
   ] = await Promise.all([
     catalogAndSettings,
@@ -265,6 +278,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredMaisPay para este CPF. A proposta passa pela análise normal.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
       {(productsError || variantsError) && <ErrorNote retry>O catálogo de produtos não pôde ser carregado. Preencha a descrição e os valores manualmente ou tente novamente.</ErrorNote>}
-      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} returnParam={submissionReturnParam} cancelHref={back.href} requestReason={complementing && requestedDocuments?.length ? requestReason ?? undefined : undefined} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} storeSegment={storeSegment} allowCompanyBuyer={storeSegment === "pneus" || initialValues?.buyer_type === "company"} />
+      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} returnParam={submissionReturnParam} cancelHref={back.href} requestReason={complementing && requestedDocuments?.length ? requestReason ?? undefined : undefined} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} canIncludeCommission={commissionAvailable === true} savedCommission={savedCommission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} storeSegment={storeSegment} allowCompanyBuyer={storeSegment === "pneus" || initialValues?.buyer_type === "company"} />
     </div>;
 }

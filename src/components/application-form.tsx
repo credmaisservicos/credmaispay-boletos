@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, ArrowRight, Camera, CheckCircle2, Clock3, FileText, LoaderCircle, ReceiptText, ShieldCheck, UploadCloud } from "lucide-react";
 import { createDraftApplication, submitDraftApplication } from "@/app/actions/applications";
+import { calculateCommissionChoice } from "@/app/loja/simulador/sale-comparison.mjs";
 import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays, monthBefore } from "@/lib/ui/dates";
 import { formatBytes, maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
@@ -44,6 +45,8 @@ type Props = {
   today: string;
   /** CredMaisPay commission on the product, shown so the store sees what it receives. */
   commissionRateBps?: number;
+  canIncludeCommission?: boolean;
+  savedCommission?: { priceCents: number; rateBps: number };
   /** Documents the analyst asked for (identity, address, bank_statement, income, other). */
   requestedDocuments?: string[];
   /** Resubmission after a request for information: documents already sent stay unless replaced. */
@@ -116,10 +119,10 @@ const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInpu
 };
 
 /** Fields kept in the on-device draft: the sale only, no customer data. */
-const DRAFT_FIELDS = new Set(["product_id", "variant_id", "sale_description", "customer_waiting", "proposed_sale_amount", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
+const DRAFT_FIELDS = new Set(["product_id", "variant_id", "sale_description", "customer_waiting", "proposed_sale_amount", "include_commission", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
 const draftOnly = (values: Record<string, string>) => Object.fromEntries(Object.entries(values).filter(([name]) => DRAFT_FIELDS.has(name)));
 
-export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref = "/loja/solicitacoes", requestReason, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles, allowCompanyBuyer = false, storeSegment }: Props) {
+export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref = "/loja/solicitacoes", requestReason, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, canIncludeCommission = false, savedCommission, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles, allowCompanyBuyer = false, storeSegment }: Props) {
   const resubmission = Boolean(existingDocuments);
   const initialBuyerType = initialValues.buyer_type ?? "individual";
   const [buyerType, setBuyerType] = useState(initialBuyerType);
@@ -216,6 +219,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     const invalid = Array.from(section?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select") ?? []).find((field) => !field.validity.valid);
     if (invalid) { fail(invalid.validationMessage, invalid); return; }
     if (step === 1 && entryTooHigh) { fail("A entrada precisa ser menor que o valor da venda.", formRef.current?.elements.namedItem("proposed_entry") as HTMLElement); return; } if (step === 1 && entryMissing) { fail("Informe o valor da entrada ou escolha Sem entrada.", formRef.current?.elements.namedItem("proposed_entry") as HTMLElement); return; }
+    if (step === 1 && commissionError) { fail(commissionError, formRef.current?.elements.namedItem("proposed_sale_amount") as HTMLElement); return; }
     refreshForm();
     openStep(step + 1);
   }
@@ -233,6 +237,9 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   }, [busy]);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [saleAmount, setSaleAmount] = useState(initialValues.proposed_sale_amount ?? "");
+  const [includeCommission, setIncludeCommission] = useState(Boolean(savedCommission));
+  const priceLocked = resubmission && Boolean(savedCommission);
+  const canChooseCommission = !resubmission && (Boolean(savedCommission) || (canIncludeCommission && commissionRateBps > 0));
   const [entryAmount, setEntryAmount] = useState(initialValues.proposed_entry ?? "0");
   // Not every sale has an entry: "Sem entrada" sends 0 and the sale goes straight to the carnet after the contract.
   const [hasEntry, setHasEntry] = useState(parseMoneyCents(initialValues.proposed_entry ?? "0") > 0);
@@ -244,15 +251,22 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   const [paymentFrequency, setPaymentFrequency] = useState<PaymentFrequency>(
     PAYMENT_FREQUENCIES.find((frequency) => frequency === initialValues.proposed_payment_frequency) ?? "monthly",
   );
-  const saleAmountCents = parseMoneyCents(saleAmount);
+  const cashPriceCents = parseMoneyCents(saleAmount);
+  const usesSavedPrice = savedCommission && savedCommission.priceCents === cashPriceCents;
+  const quotedCommissionBps = includeCommission && usesSavedPrice ? savedCommission.rateBps : commissionRateBps;
+  const commission = calculateCommissionChoice(cashPriceCents, quotedCommissionBps, includeCommission);
+  const commissionError = includeCommission && (!commission?.commissionCents || (!canIncludeCommission && !usesSavedPrice))
+    ? "Não foi possível incluir a comissão neste preço. Confira o valor ou desmarque a opção."
+    : null;
+  const saleAmountCents = includeCommission ? commission?.customerPriceCents ?? 0 : cashPriceCents;
   const entryAmountCents = parseMoneyCents(entryAmount || "0");
   const count = Number(installmentCount);
   const rateBps = defaultPaymentRatesBps[paymentFrequency];
   let quote: ReturnType<typeof calculateInstallmentTerms> | null = null;
   try {
-    quote = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count, rateBps });
+    if (!commissionError) quote = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count, rateBps });
   } catch { /* Inputs are incomplete while the store fills the form. */ }
-  const entryTooHigh = saleAmountCents > 0 && entryAmountCents >= saleAmountCents; const entryMissing = hasEntry && !(entryAmountCents > 0);
+  const entryTooHigh = cashPriceCents > 0 && entryAmountCents >= cashPriceCents; const entryMissing = hasEntry && !(entryAmountCents > 0);
   // Informative only: entry that keeps the installment (as a monthly amount) within 30% of the declared income.
   const [income, setIncome] = useState(initialValues.monthly_income ?? "");
   const incomeCents = parseMoneyCents(income || "0");
@@ -340,11 +354,14 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as { at: number; values: Record<string, string> } | null;
       if (!saved || !formRef.current || !canRestoreDraft(saved.at)) return;
       for (const [name, value] of Object.entries(draftOnly(saved.values))) {
+        if (priceLocked && name === "proposed_sale_amount") continue;
         const element = formRef.current.elements.namedItem(name);
-        if (element instanceof HTMLInputElement && element.type === "checkbox") element.checked = value === "1";
+        if (name === "include_commission") {
+          if (canChooseCommission) setIncludeCommission(value === "1");
+        } else if (element instanceof HTMLInputElement && element.type === "checkbox") element.checked = value === "1";
         else if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) { element.value = value; element.setCustomValidity(""); }
       }
-      if (saved.values.proposed_sale_amount) setSaleAmount(saved.values.proposed_sale_amount);
+      if (saved.values.proposed_sale_amount && !priceLocked) setSaleAmount(saved.values.proposed_sale_amount);
       if (saved.values.proposed_entry) { setEntryAmount(saved.values.proposed_entry); setHasEntry(parseMoneyCents(saved.values.proposed_entry) > 0); }
       if (saved.values.proposed_installment_count) setInstallmentCount(allowedInstallmentCount(saved.values.proposed_installment_count, maxInstallments));
       setPaymentFrequency(PAYMENT_FREQUENCIES.find((frequency) => frequency === saved.values.proposed_payment_frequency) ?? "monthly");
@@ -438,6 +455,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     const invalid = Array.from(form.elements).find((field) => (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) && !field.validity.valid) as HTMLInputElement | HTMLSelectElement | undefined;
     if (invalid) { fail(invalid.validationMessage, invalid); return; }
     if (entryTooHigh) return fail("A entrada precisa ser menor que o valor da venda.", form.elements.namedItem("proposed_entry") as HTMLElement); if (entryMissing) return fail("Informe o valor da entrada ou escolha Sem entrada.", form.elements.namedItem("proposed_entry") as HTMLElement);
+    if (commissionError) return fail(commissionError, form.elements.namedItem("proposed_sale_amount") as HTMLElement);
     if (!Number.isInteger(count) || count < 1 || count > maxInstallments) return fail(`Escolha de 1 a ${maxInstallments} parcelas.`, form.elements.namedItem("proposed_installment_count") as HTMLElement);
 
     const data = new FormData(form);
@@ -687,7 +705,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
               if (!product) return;
               const description = formRef.current?.elements.namedItem("sale_description");
               if (description instanceof HTMLInputElement) description.value = product.name;
-              setSaleAmount((product.price_cents / 100).toFixed(2));
+              if (!priceLocked) setSaleAmount((product.price_cents / 100).toFixed(2));
               setEntryAmount((product.entry_cents / 100).toFixed(2)); setHasEntry(product.entry_cents > 0);
               setInstallmentCount(allowedInstallmentCount(product.installment_count, maxInstallments));
               setPaymentFrequency(product.payment_frequency);
@@ -696,7 +714,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
               setVariantId(event.target.value);
               const variant = productVariants.find((item) => item.id === event.target.value);
               const product = products.find((item) => item.id === productId);
-              if (product) setSaleAmount(((variant?.price_cents ?? product.price_cents) / 100).toFixed(2));
+              if (product && !priceLocked) setSaleAmount(((variant?.price_cents ?? product.price_cents) / 100).toFixed(2));
               const description = formRef.current?.elements.namedItem("sale_description");
               if (product && description instanceof HTMLInputElement) description.value = variant ? `${product.name} · ${variant.label}` : product.name;
             }}><option value="">Sem variação</option>{productVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}{variant.price_cents ? ` · ${(variant.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : ""}</option>)}</select></div>}
@@ -705,7 +723,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
               {storeSegment === "otica" && <small id="sale_description-hint">Descreva a armação, o tipo de lente e os tratamentos vendidos. Mantenha a receita, o grau e as medidas do cliente fora da proposta.</small>}
               {storeSegment === "pneus" && <small id="sale_description-hint">Informe quantidade, medida, índice de carga e velocidade e os serviços incluídos. A compra empresarial fica vinculada ao CNPJ da compradora.</small>}
             </div>
-            <div className="form-field"><label htmlFor="proposed_sale_amount">Valor da venda (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" /></div>
+            <div className="form-field"><label htmlFor="proposed_sale_amount">Preço à vista do produto (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} readOnly={priceLocked} required inputMode="decimal" /></div>
             <div className="form-field"><label htmlFor="entry-none">Entrada</label>
               <div className="chip-row !px-0" role="group" aria-label="Entrada">
                 <button id="entry-none" type="button" className="filter-chip" aria-pressed={!hasEntry} onClick={() => { setHasEntry(false); setEntryAmount("0"); }}>Sem entrada</button>
@@ -720,13 +738,21 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
               {PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}
             </select></div>
             <div className="form-field"><label htmlFor="proposed_first_due_on">Vencimento da primeira parcela</label><input id="proposed_first_due_on" name="proposed_first_due_on" type="date" defaultValue={v("proposed_first_due_on", addDays(today, 30))} min={today} required /></div>
+            {canChooseCommission && <div className="form-field-wide"><label className="waiting-check"><input type="checkbox" name="include_commission" value="yes" checked={includeCommission} onChange={(event) => setIncludeCommission(event.target.checked)} /><span><strong>Incluir a comissão no preço ao cliente</strong><small>As parcelas e os juros passam a usar o preço com a comissão incluída.</small></span></label></div>}
+            {priceLocked && <input type="hidden" name="include_commission" value="yes" />}
+            {includeCommission && <input type="hidden" name="quoted_commission_bps" value={quotedCommissionBps} />}
           </div>
           <aside className="quote-card" aria-live="polite">
             <small>Estimativa da proposta</small>
             {quote ? <>
               <strong>{formatInstallmentBreakdown(count, quote.totalCents, formatQuoteMoney)}</strong>
-              {commissionRateBps > 0 && <dl>
-                <div><dt>Loja recebe (venda − comissão de {(commissionRateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format((saleAmountCents - Math.round(saleAmountCents * commissionRateBps / 10000)) / 100)}</dd></div>
+              {commission && commission.commissionCents > 0 && <dl>
+                {includeCommission && <>
+                  <div><dt>Preço à vista</dt><dd>{currency.format(cashPriceCents / 100)}</dd></div>
+                  <div><dt>Preço no crediário antes dos juros</dt><dd>{currency.format(saleAmountCents / 100)}</dd></div>
+                </>}
+                <div><dt>Comissão {includeCommission ? "incluída no preço" : "descontada da loja"}</dt><dd>{currency.format(commission.commissionCents / 100)}</dd></div>
+                <div><dt>Antecipação estimada da loja</dt><dd>{currency.format(commission.storeAdvanceCents / 100)}</dd></div>
               </dl>}
               <details><summary className="cursor-pointer disclosure-button">Ver cálculo</summary><dl>
                 <div><dt>Saldo parcelado</dt><dd>{currency.format((saleAmountCents - entryAmountCents) / 100)}</dd></div>
@@ -738,11 +764,11 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
               })}</div>
               {entryForIncome !== null && <p>{entryForIncome <= entryAmountCents
                 ? "A parcela cabe em até 30% da renda informada."
-                : entryForIncome < saleAmountCents
+                : entryForIncome < cashPriceCents
                   ? `Entrada sugerida para a parcela caber em 30% da renda: ${currency.format(entryForIncome / 100)} (só uma referência; a análise é do operador).`
                   : "Mesmo com entrada, a parcela passa de 30% da renda informada: considere mais parcelas."}</p>}
               <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. Com a venda concluída, a loja recebe o valor menos a comissão de uma vez, por Pix, em até 24 horas; o cliente paga as parcelas à CredMaisPay.</p>
-            </> : <p>Preencha o valor da venda, a entrada e as parcelas para ver a estimativa.</p>}
+            </> : <p>{commissionError ?? "Preencha o valor da venda, a entrada e as parcelas para ver a estimativa."}</p>}
           </aside>
         </div>
         <label className="waiting-check"><input name="customer_waiting" type="checkbox" value="yes" defaultChecked={v("customer_waiting", "yes") === "yes"} /><span><strong>Cliente está aguardando na loja</strong><small>O operador verá esta informação para priorizar a análise.</small></span></label>

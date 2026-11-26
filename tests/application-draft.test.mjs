@@ -7,6 +7,7 @@ import ts from "typescript";
 import * as terms from "../src/lib/billing/payment-terms.ts";
 import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { UFS } from "../src/lib/ui/cep.ts";
+import { calculateCommissionChoice } from "../src/app/loja/simulador/sale-comparison.mjs";
 
 const require = createRequire(import.meta.url);
 const LEGACY = "credmaispay-ficha-rascunho";
@@ -31,6 +32,7 @@ function applicationHarness(entries = [], { unavailable = false } = {}) {
     "next/link": { default: "link" }, "next/navigation": { useRouter: () => ({ push() { throw new Error("No navigation in draft tests"); } }) },
     "lucide-react": fakeComponent,
     "@/app/actions/applications": {}, "@/lib/billing/payment-terms": terms,
+    "@/app/loja/simulador/sale-comparison.mjs": { calculateCommissionChoice },
     "@/lib/ui/dates": { addDays: value => value, monthBefore: () => "2026-10" },
     "@/lib/ui/masks": { formatBytes: String, maskCep: String, maskCpf: String, maskPhone: String },
     "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": { UFS }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/ui/field-checks": { customerFieldError: () => "" }, "@/lib/ui/image": {},
@@ -81,6 +83,34 @@ test("proposal previews Brazilian money without losing decimal cents", () => {
   assert.equal(amount.props.type, "text");
   assert.equal(amount.props.inputMode, "decimal");
   assert.ok(tree.some((node) => node.type === "dd" && String(node.props.children).includes("1.250,25")));
+});
+
+test("commission requires an explicit choice and preserves a submitted quote", () => {
+  const key = scope("store-a", "user-a");
+  const props = { initialValues: { proposed_sale_amount: "1.000,00" }, commissionRateBps: 500 };
+  const input = (tree, name) => tree.find(node => node.type === "input" && node.props.name === name);
+  const cashValues = tree => tree.filter(node => node.type === "dd").map(node => String(node.props.children));
+  assert.equal(input(applicationHarness().mount(key, props), "include_commission"), undefined);
+  const app = applicationHarness();
+  const eligible = { ...props, canIncludeCommission: true };
+  const choice = input(app.mount(key, eligible), "include_commission");
+  assert.equal(choice.props.checked, false);
+  assert.ok(cashValues(app.render(key, eligible)).some(value => value.endsWith("950,00")));
+  choice.props.onChange({ target: { checked: true } });
+  const updated = app.render(key, eligible);
+  assert.equal(input(updated, "quoted_commission_bps").props.value, 500);
+  assert.ok(cashValues(updated).some(value => value.endsWith("1.050,00")));
+  const resumed = applicationHarness().mount(key, {
+    ...props, commissionRateBps: 700, existingDocuments: [], savedCommission: { priceCents: 100000, rateBps: 500 },
+  });
+  assert.equal(input(resumed, "proposed_sale_amount").props.readOnly, true);
+  assert.equal(input(resumed, "include_commission").props.type, "hidden");
+  assert.equal(input(resumed, "quoted_commission_bps").props.value, 500);
+  assert.ok(cashValues(resumed).some(value => value.endsWith("1.050,00")));
+  const draft = applicationHarness();
+  const saved = { ...eligible, commissionRateBps: 700, savedCommission: { priceCents: 100000, rateBps: 500 } };
+  input(draft.mount(key, saved), "include_commission").props.onChange({ target: { checked: false } });
+  assert.ok(cashValues(draft.render(key, saved)).some(value => value.endsWith("930,00")));
 });
 
 test("combined statements show one PDF field and prepare the same slot for phone upload", () => {

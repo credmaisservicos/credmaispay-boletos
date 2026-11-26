@@ -67,7 +67,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const { client, membership, storeId, storeName } = await requireStoreCan("propostas_ler");
   const [{ data: application }, query] = await Promise.all([
     // (query keeps every flag; the old names below come from it)
-    client.from("applications").select("id, archived_at, discarded_at, protocol, status, customer_id, customer_waiting, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
+    client.from("applications").select("id, archived_at, discarded_at, protocol, status, customer_id, customer_waiting, proposed_cash_price_cents, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
       .eq("id", id).maybeSingle(),
     searchParams,
   ]);
@@ -205,7 +205,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const firstName = customer.full_name.split(/\s+/)[0];
   const wa = (text: string) => phoneDigits.length >= 10 ? `https://wa.me/55${phoneDigits}?text=${encodeURIComponent(text)}` : null;
   const entryPending = Boolean(sale && sale.status === "active" && sale.entry_charge_method !== "store_pix" && sale.entry_cents > 0 && !["paid", "not_required", "cancelled"].includes(sale.entry_status));
-  const redoHref = `${newForCustomer}&valor=${(application.proposed_sale_amount_cents / 100).toFixed(2)}&entrada=${(application.proposed_entry_cents / 100).toFixed(2)}&parcelas=${application.proposed_installment_count}&frequencia=${application.proposed_payment_frequency}${contextualQuery ? `&${contextualQuery}` : ""}`;
+  const cashPrice = application.proposed_cash_price_cents;
+  const redoHref = `${newForCustomer}&valor=${((cashPrice ?? application.proposed_sale_amount_cents) / 100).toFixed(2)}&entrada=${(application.proposed_entry_cents / 100).toFixed(2)}&parcelas=${application.proposed_installment_count}&frequencia=${application.proposed_payment_frequency}${contextualQuery ? `&${contextualQuery}` : ""}`;
   const awaitingAccept = Boolean(sale && sale.status === "active" && contractRow?.status === "pending");
   const renewVerification = awaitingAccept && !verifiedRecently;
   const lastVerificationAt = verificationRows.find((row) => row.verified_at)?.verified_at;
@@ -284,7 +285,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {venda && <div className="info-banner" role="status">Venda concluída. Confira o próximo passo desta compra.</div>}
     <div id={application.status === "approved" ? "concluir" : undefined} className="scroll-mt-24" tabIndex={application.status === "approved" ? -1 : undefined}>
       <SaleNextAction step={nextStep} />
-      {canSensitive && application.status === "approved" && approvalValid && commissionBps > 0 && <p className="status-explainer">Antecipação prevista para a loja de {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} após a comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%. Acompanhe a liberação em Antecipações.</p>}
+      {canSensitive && application.status === "approved" && approvalValid && cashPrice != null && <p className="status-explainer">Antecipação prevista para a loja de {formatCents(cashPrice)}. O preço no crediário inclui {formatCents(application.proposed_sale_amount_cents - cashPrice)} de comissão. Acompanhe a liberação em Antecipações.</p>}
+      {canSensitive && application.status === "approved" && approvalValid && cashPrice == null && commissionBps > 0 && <p className="status-explainer">Antecipação prevista para a loja de {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} após a comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%. Acompanhe a liberação em Antecipações.</p>}
     </div>
     {application.status === "needs_information" && <section className="ob-card lv-asked scroll-mt-24" id="pendencia" tabIndex={-1} aria-labelledby="asked-title">
       <div className="ob-head"><h2 id="asked-title">A análise pediu informações{askedAt ? <small> · {formatDateTime(askedAt)}</small> : null}</h2></div>
@@ -299,7 +301,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     <section className="ob-card ob-dark lv-next" aria-labelledby="next-action">
       <div className="ob-head"><h2 id="next-action">Condições da solicitação</h2>{["submitted", "in_review"].includes(application.status) && <span className="om-live" aria-hidden="true" />}</div>
       <dl className="lv-facts om-stagger">
-        <div><dt>Valor da venda</dt><dd>{formatCents(application.proposed_sale_amount_cents)}</dd></div>
+        {cashPrice != null && <>
+          <div><dt>Preço à vista</dt><dd>{formatCents(cashPrice)}</dd></div>
+          <div><dt>Comissão incluída</dt><dd>{formatCents(application.proposed_sale_amount_cents - cashPrice)}</dd></div>
+        </>}
+        <div><dt>{cashPrice != null ? "Preço no crediário antes dos juros" : "Valor da venda"}</dt><dd>{formatCents(application.proposed_sale_amount_cents)}</dd></div>
         <div><dt>Entrada</dt><dd>{formatCents(application.proposed_entry_cents)}</dd></div>
         <div><dt>Parcelamento</dt><dd>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</dd></div>
         <div><dt>1º vencimento</dt><dd>{formatDay(application.proposed_first_due_on)}</dd></div>
@@ -337,7 +343,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <section className="detail-card">
           <h2>Dados da solicitação</h2><p>{application.sale_description || "Venda parcelada"}</p>
           <div className="detail-data-grid">
-            <Data label="Valor da venda" value={formatCents(application.proposed_sale_amount_cents)} />
+            <Data label={cashPrice != null ? "Preço no crediário antes dos juros" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
             <Data label="Entrada proposta" value={formatCents(application.proposed_entry_cents)} />
             <Data label="Parcelamento" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
             <Data label="Primeiro vencimento sugerido" value={formatDay(application.proposed_first_due_on)} />
