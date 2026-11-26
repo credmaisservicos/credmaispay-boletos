@@ -98,6 +98,7 @@ export function CaptureForm({ token }: { token: string }) {
     try {
       const form = new FormData();
       form.set("consent", "yes");
+      form.set("capture_source", "camera");
       await wait(1800);
       for (let index = 0; index < FRAMES; index++) {
         if (!mounted.current) return;

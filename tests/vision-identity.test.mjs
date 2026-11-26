@@ -290,8 +290,19 @@ test("caminho feliz: veredito vem do worker, gravado pelo servidor; o cliente n�
   assert.deepEqual(names(s.calls), ["origin:identity_capture", "identity_capture_info", "body", "claim_identity_capture", "insert:audit_events", "download", "renew_identity_capture_lease", "compare", "finish_identity_capture"]);
   const finish = s.calls.at(-1).args;
   assert.equal(finish.p_status, "verified");
-  assert.deepEqual(Object.keys(finish.p_result).sort(), ["antispoof", "engine", "frames", "match", "ms", "quality"]);
+  assert.deepEqual(Object.keys(finish.p_result).sort(), ["antispoof", "capture_source", "engine", "frames", "match", "ms", "quality"]);
+  assert.equal(finish.p_result.capture_source, "unknown");
   assert.equal(s.calls.find((c) => c.compare).compare, 3);
+});
+
+test("capture records a declared camera or file source without changing the comparison", async () => {
+  for (const source of ["camera", "upload", "unknown"]) {
+    const s = setup({ compare: verdict("inconclusive") });
+    const response = await s.post([...good, ["capture_source", source === "unknown" ? "other" : source]]);
+    assert.equal(response.status, 200);
+    assert.equal(s.calls.at(-1).args.p_result.capture_source, source);
+    assert.equal(s.calls.at(-1).args.p_status, "inconclusive");
+  }
 });
 
 test("o navegador não consegue informar aprovação: campos status/overall do formulário são ignorados", async () => {

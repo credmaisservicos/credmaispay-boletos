@@ -25,7 +25,8 @@ const MATCH: Record<string, string> = { compatible: "compatível", different: "d
 const QUALITY: Record<string, string> = { ok: "boa", inconclusive: "insuficiente" };
 const SPOOF: Record<string, string> = { no_signal: "sem sinal de foto/tela", suspect: "sinal de foto/tela", inconclusive: "inconclusivo" };
 const REASONS: Record<string, string> = { sem_rosto: "rosto não encontrado", mais_de_um_rosto: "mais de um rosto", deteccao_fraca: "detecção fraca", rosto_pequeno: "rosto pequeno", desfocado: "imagem desfocada", iluminacao: "iluminação ruim", documento_ausente: "documento ausente", servico_indisponivel: "serviço indisponível", resposta_invalida: "resposta inválida do serviço", recusado: "imagem recusada pelo serviço" };
-type IdentityResult = { match?: { state: string; cosine: number | null }; quality?: { state: string; document?: { reasons: string[] }; frames?: { reasons: string[] }[]; usable_frames?: number }; antispoof?: { state: string }; reason?: string };
+type IdentityResult = { match?: { state: string; cosine: number | null }; quality?: { state: string; document?: { reasons: string[] }; frames?: { reasons: string[] }[]; usable_frames?: number }; antispoof?: { state: string }; reason?: string; capture_source?: "camera" | "upload" | "unknown" };
+const CAPTURE_SOURCE = { camera: "Câmera informada pelo navegador", upload: "Foto enviada. Captura ao vivo sem confirmação.", unknown: "Origem da foto sem confirmação." };
 const SOURCE_LABEL: Record<string, string> = { pdf_text: "texto do PDF", ocr: "OCR local: confira os valores no documento", vision: "leitura da imagem" };
 const OCR_ERROR_LABEL: Record<string, string> = { ilegivel: "texto ilegível", ocupado: "serviço ocupado", indisponivel: "serviço indisponível", tempo_esgotado: "tempo esgotado", recusado: "arquivo recusado", resposta_invalida: "resposta inválida" };
 const SPEND_LABELS = [["reserved_cents", "reservado"], ["confirmed_cents", "confirmado"], ["uncertain_cents", "incerto (pode ter sido cobrado)"]] as const;
@@ -141,6 +142,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
 
     <h3 className="insights-title"><ScanFace size={14} className="mr-1 inline" />Identidade (comparação facial 1:1)</h3>
     <p><strong>{identityStatus}.</strong>{!identity && " Nenhuma captura foi pedida ao cliente; solicite-a junto aos documentos se for útil. A conferência documental e humana continua normalmente."}</p>
+    {identity?.finished_at && <p className="status-explainer">{CAPTURE_SOURCE[identityResult.capture_source ?? "unknown"] ?? CAPTURE_SOURCE.unknown}</p>}
     {identityResult.match && identityResult.quality && identityResult.antispoof && <ul className="insight-list">
       <li>Comparação com o documento: {MATCH[identityResult.match.state] ?? identityResult.match.state}{identityResult.match.cosine !== null ? ` (similaridade ${identityResult.match.cosine.toFixed(2)})` : ""}</li>
       <li>Qualidade das fotos: {QUALITY[identityResult.quality.state] ?? identityResult.quality.state}{identityReasons.length > 0 ? ` · ${identityReasons.join(", ")}` : ""}</li>

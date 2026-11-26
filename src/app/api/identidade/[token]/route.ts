@@ -40,6 +40,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   catch (error) { return error instanceof BodyTooLargeError ? reply(413, "bad_images") : reply(400, "bad_images"); }
   const frames = form.getAll("frame");
   const consent = form.get("consent") === "yes";
+  const source = form.get("capture_source");
+  const captureSource = source === "camera" || source === "upload" ? source : "unknown";
 
   // Claim first: the token is single use and bound to the proposal; a refused claim costs nothing.
   let claimResult;
@@ -78,7 +80,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   };
   const finish = async (status: string, result: Record<string, unknown>, providerRef: string) => {
     try {
-      const { error } = await admin.rpc("finish_identity_capture", { p_id: id, p_attempt: attempt, p_status: status, p_result: result, p_provider_ref: providerRef });
+      const { error } = await admin.rpc("finish_identity_capture", { p_id: id, p_attempt: attempt, p_status: status, p_result: { ...result, capture_source: captureSource }, p_provider_ref: providerRef });
       return error;
     } catch (error) {
       return { code: typeof error === "object" && error && "code" in error ? String(error.code) : "unknown" };
