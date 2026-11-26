@@ -218,12 +218,14 @@
 .store-shell .store-support .action-item .button-secondary { margin-top: 8px; }
 .store-profile-actions { display: grid; grid-template-columns: minmax(0, 25rem) max-content; gap: 12px; align-items: end; }
 .store-profile-actions-pair { grid-template-columns: repeat(2, minmax(0, 1fr)) max-content; }
-.store-profile-actions :is(.form-field, .store-filter-field), .store-profile-actions input { min-width: 0; }
-.store-profile-actions > button { min-height: var(--control-height); margin: 0; }
+.store-profile-actions :is(.form-field, .store-filter-field) { min-width: 0; margin: 0; }
+.store-profile-actions input { min-width: 0; }
+:root .store-shell .store-profile-actions > button:is(.button-primary, .button-secondary) { align-self: end; min-height: var(--control-height); margin: 0; }
 .store-promotion #logo { scroll-margin-top: 96px; }
 .store-promotion #logo .inline-actions { margin-top: 12px; }
 @media (max-width: 620px) {
   .store-profile-actions, .store-profile-actions-pair { grid-template-columns: minmax(0, 1fr); }
+  :root .store-shell .store-profile-actions > button:is(.button-primary, .button-secondary) { width: 100%; }
 }
 @media (max-width: 760px) {
   .store-shell :is(.store-team, .store-support, .store-profile) .detail-card { padding: 20px 16px; }
