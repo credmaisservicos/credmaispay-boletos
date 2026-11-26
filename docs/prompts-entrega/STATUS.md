@@ -177,6 +177,10 @@ Retomada em `fullfocussdev/implementacao-auditoria-20261125`, HEAD inicial `13ab
 | F15-01 | Pendente | Estornos e chargebacks seguem para revisão. A reabertura auditada exige a aprovação dupla F3-03 e o tratamento de estorno parcial sem alterar os pagamentos históricos. |
 | F15-02 | Feito localmente | Migration `202611260333` e processamento do Asaas registram contestação em disputa e disputa ganha aguardando repasse na Conciliação e em Movimentações. O teste reproduziu o descarte como `observed` e a rejeição pela RPC. Depois, 38 testes Node, o teste SQL de conciliação, lint e tipos passaram. Nenhum desses avisos liquida ou reabre a parcela. A homologação deve conferir as duas inscrições no webhook do Asaas. |
 | F15-03 | Parcial, cobrança avulsa feita localmente | Migration `202611260325` reserva a parcela e bloqueia novas cobranças durante a operação. Só o servidor registra a confirmação do Asaas, e o financeiro que reservou conclui. SQL descartável rejeitou cancelamento sem confirmação ou com cobrança diferente e confirmou que a parcela vizinha ficou aberta. O teste Node cobre a falta de confirmação do Asaas. Parcelas com Pix Automático ativo, acordo, quitação, lote ou comprovante pendente ficam para conferência. Falta concluir cancelamento individual de débito automático e homologar no Asaas. |
+| F15-16 | Textos padrão corrigidos, integração pendente | A segunda etapa e as seguintes de e-mail e WhatsApp indicam Atendimento no app. Os textos personalizados precisam ser conferidos na homologação. O webhook que transforma respostas do WhatsApp em atendimento continua pendente. |
+| F15-18 | Feito nos textos padrão | A terceira etapa em diante informa a data e o valor atualizado sem anunciar um último aviso. O teste reproduziu a mensagem anterior e validou os textos e os rótulos do painel. |
+
+Validação desta retomada (F15-02, F15-16, F15-18 e F16-08). Lint, tipos e build local passaram. A suíte Node passou em 1.245/1.245 e a suíte SQL em 115/115 após 315 migrations no Postgres descartável. Os provedores foram simulados. Nenhuma mudança aplicada à produção.
 
 ### Fase 16 — Credenciamento e aceite das lojas
 

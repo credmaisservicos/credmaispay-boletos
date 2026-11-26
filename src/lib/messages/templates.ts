@@ -15,8 +15,8 @@ export const MESSAGE_KEYS: { key: MessageKey; channel: "email" | "whatsapp"; lab
   { key: "whatsapp_overdue", channel: "whatsapp", label: "WhatsApp: parcela em atraso", hint: "Enviado nos dias de atraso da régua de cobrança." },
   { key: "email_overdue_2", channel: "email", label: "E-mail: 2º lembrete de atraso", hint: "Segundo dia da régua de atraso (vazio = usa o texto de atraso)." },
   { key: "whatsapp_overdue_2", channel: "whatsapp", label: "WhatsApp: 2º lembrete de atraso", hint: "Segundo dia da régua de atraso." },
-  { key: "email_overdue_3", channel: "email", label: "E-mail: último lembrete de atraso", hint: "Terceiro dia em diante da régua de atraso." },
-  { key: "whatsapp_overdue_3", channel: "whatsapp", label: "WhatsApp: último lembrete de atraso", hint: "Terceiro dia em diante da régua de atraso." },
+  { key: "email_overdue_3", channel: "email", label: "E-mail: lembretes a partir da 3ª etapa", hint: "Usado nas etapas restantes da régua de atraso." },
+  { key: "whatsapp_overdue_3", channel: "whatsapp", label: "WhatsApp: lembretes a partir da 3ª etapa", hint: "Usado nas etapas restantes da régua de atraso." },
   { key: "email_paid", channel: "email", label: "E-mail: pagamento confirmado", hint: "Enviado quando uma parcela é paga." },
   { key: "whatsapp_paid", channel: "whatsapp", label: "WhatsApp: pagamento confirmado", hint: "Enviado quando uma parcela é paga." },
   { key: "email_welcome", channel: "email", label: "E-mail: boas-vindas com o carnê", hint: "Enviado ao concluir a venda, com o link do cliente." },
@@ -58,19 +58,19 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
   },
   email_overdue_2: {
     subject: "Segundo aviso: parcela em atraso desde {{vencimento}}",
-    body: "Olá, {{nome}}.\n\nAinda não identificamos o pagamento da parcela que venceu em {{vencimento}}.\n\nValor atualizado hoje: {{valor_atualizado}}.\n\nLinha digitável: {{linha_digitavel}}\n\nSe precisar de ajuda para pagar, responda este e-mail. Protocolo: {{protocolo}}",
+    body: "Olá, {{nome}}.\n\nAinda não identificamos o pagamento da parcela que venceu em {{vencimento}}.\n\nValor atualizado hoje: {{valor_atualizado}}.\n\nLinha digitável: {{linha_digitavel}}\n\nPara pedir ajuda, abra Atendimento no app da CredMaisPay.\n\nProtocolo: {{protocolo}}",
   },
   whatsapp_overdue_2: {
     subject: null,
-    body: "Olá, {{nome}}! Ainda não identificamos o pagamento da sua parcela que venceu em {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nBoleto: {{link}}\n\nSe precisar de ajuda, responda esta mensagem. Protocolo: {{protocolo}}",
+    body: "Olá, {{nome}}! Ainda não identificamos o pagamento da sua parcela que venceu em {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nBoleto: {{link}}\n\nPara pedir ajuda, abra Atendimento no app da CredMaisPay.\n\nProtocolo: {{protocolo}}",
   },
   email_overdue_3: {
-    subject: "Último aviso antes da cobrança: parcela vencida em {{vencimento}}",
-    body: "Olá, {{nome}}.\n\nA parcela da sua compra está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nRegularize para evitar novos encargos. Se não conseguir pagar o valor todo, fale com a CredMaisPay: podemos propor um acordo.\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}",
+    subject: "Parcela em atraso desde {{vencimento}}",
+    body: "Olá, {{nome}}.\n\nA parcela da sua compra está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nPara pedir ajuda ou conversar sobre um acordo, abra Atendimento no app da CredMaisPay.\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}",
   },
   whatsapp_overdue_3: {
     subject: null,
-    body: "Olá, {{nome}}. Sua parcela está em atraso desde {{vencimento}} (atualizado hoje: {{valor_atualizado}}). Regularize para evitar novos encargos. Se não conseguir pagar tudo, responda: podemos propor um acordo.\n\nBoleto: {{link}}\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}. Sua parcela está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nPara pedir ajuda ou conversar sobre um acordo, abra Atendimento no app da CredMaisPay.\n\nBoleto: {{link}}\n\nProtocolo: {{protocolo}}",
   },
   email_paid: {
     subject: "Pagamento recebido: {{parcela}}",
