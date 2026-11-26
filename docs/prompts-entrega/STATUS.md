@@ -192,4 +192,6 @@ Retomada em `fullfocussdev/implementacao-auditoria-20261125`, HEAD inicial `13ab
 
 Validação até a estrutura de credenciamento: lint, tipos, build de produção local e 1.229/1.229 testes Node. O Postgres descartável aplicou 305 migrations e passou em 108/108 arquivos SQL. O merge `234547c7` já incorpora a versão histórica `35b74bf` e as migrations 267–269 preservam a Central de Suporte na 264. Esta retomada usou o repositório e o histórico fornecido na conversa. O caminho da cópia integral do histórico não está disponível.
 
+Validação da rodada até a migration `202611260325`: lint, tipos e build local passaram, junto com 1.233/1.233 testes Node. O Postgres descartável aplicou 306 migrations e passou em 109/109 arquivos SQL. A consulta de titularidade e o cancelamento do Asaas foram simulados nos testes.
+
 Antes de habilitar o credenciamento em ambiente real, concluir as tarefas acima, confirmar a D16, conferir os [dados da credora e das unidades](../contratos/lojas/00-README.md#dados-que-o-operador-precisa-conferir-para-publicar) e homologar o aceite nos dois canais. As migrations desta retomada foram aplicadas apenas no Postgres descartável local. Nenhum deploy foi feito nesta retomada.
