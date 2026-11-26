@@ -16,8 +16,9 @@ export const CONTRACT_PLACEHOLDERS: { key: string; label: string }[] = [
   { key: "{{entrada}}", label: "valor da entrada" },
   { key: "{{valor_financiado}}", label: "valor financiado" },
   { key: "{{acrescimo_total}}", label: "acréscimo total do parcelamento" },
-  { key: "{{taxa_mensal}}", label: "taxa efetiva ao mês (CET)" },
-  { key: "{{taxa_anual}}", label: "taxa efetiva ao ano (CET)" },
+  { key: "{{taxa_mensal}}", label: "taxa comercial efetiva ao mês" },
+  { key: "{{taxa_anual}}", label: "taxa comercial efetiva ao ano" },
+  { key: "{{cet_anual}}", label: "custo efetivo total ao ano" },
   { key: "{{parcelas}}", label: "quantidade de parcelas" },
   { key: "{{frequencia}}", label: "periodicidade (mensal, quinzenal, semanal)" },
   { key: "{{total_parcelas}}", label: "soma das parcelas" },
@@ -28,36 +29,26 @@ export const CONTRACT_PLACEHOLDERS: { key: string; label: string }[] = [
   { key: "{{data}}", label: "data de geração" },
 ];
 
-/**
- * Starting model only. It is not legal advice: the administrator must review it with a lawyer
- * before using it with customers.
- */
-export const DEFAULT_CONTRACT_TEMPLATE = `CONTRATO DE COMPRA A PRAZO — Protocolo {{protocolo}} — {{data}}
+const REQUIRED_CONTRACT_FIELDS = ["{{total_a_prazo}}", "{{parcelas}}", "{{vencimentos}}", "{{multa}}", "{{juros}}", "{{cet_anual}}", "{{credora}}", "{{documento_credora}}"];
 
-LOJA (vendedora e credora): {{loja}}, {{documento_loja}}, {{endereco_loja}}.
-CLIENTE: {{cliente}}, CPF {{cpf}}, {{endereco_cliente}}.
-ADMINISTRADORA: {{credora}}, {{documento_credora}}, {{endereco_credora}}, atendimento {{contato_credora}}. Recebe e cobra as parcelas em nome da LOJA.
+export function missingContractFields(body: string) {
+  return REQUIRED_CONTRACT_FIELDS.filter(field => !body.includes(field));
+}
 
-1. COMPRA. O CLIENTE comprou da LOJA "{{produto}}". Entrega, garantia e troca são responsabilidade da LOJA.
+export function compareContractTemplate(previous: string, draft: string) {
+  const before = previous.replace(/\r\n/g, "\n").trim();
+  const after = draft.replace(/\r\n/g, "\n").trim();
+  if (before === after) return null;
 
-2. VALORES
-Preço à vista: {{valor_venda}}
-Entrada: {{entrada}}
-Valor parcelado: {{valor_financiado}}
-Acréscimo do parcelamento: {{acrescimo_total}}
-Taxa efetiva: {{taxa_mensal}} ao mês ({{taxa_anual}} ao ano). Não há outras tarifas.
-Parcelas: {{parcelas}} {{frequencia}}(is), total de {{total_parcelas}}
-Total a prazo (entrada + parcelas): {{total_a_prazo}}
-Vencimentos: {{vencimentos}}
-
-3. PAGAMENTO. Por boleto ou Pix enviados no link pessoal do CLIENTE. Pagar à ADMINISTRADORA quita a parcela. Se o boleto não chegar, peça antes do vencimento.
-
-4. ATRASO. Multa de {{multa}} e juros de {{juros}}, proporcionais aos dias. Após 30 dias de atraso, as parcelas seguintes podem ser cobradas de uma vez (com desconto do acréscimo) e o nome pode ser incluído no SPC/Serasa, com aviso prévio. A cobrança será feita sem constrangimento.
-
-5. PAGAMENTO ANTECIPADO. O CLIENTE pode adiantar parcelas ou quitar tudo com desconto proporcional do acréscimo.
-
-6. DESISTÊNCIA. Compra feita fora da loja (internet, telefone ou em casa) pode ser desfeita em até 7 dias.
-
-7. CONTATO E DADOS. O CLIENTE autoriza lembretes e avisos por WhatsApp, SMS, e-mail e telefone. Seus dados são usados só para análise, formalização e cobrança desta compra, conforme a Política de Privacidade (LGPD).
-
-8. ACEITE. Aceito pelo link pessoal com o nome completo. Ficam registrados data, hora, IP e o código do texto, que valem como assinatura eletrônica. O CLIENTE pode baixar este contrato em PDF no link. Foro do domicílio do CLIENTE.`;
+  const oldLines = before ? before.split("\n") : [];
+  const newLines = after ? after.split("\n") : [];
+  let first = 0;
+  let oldEnd = oldLines.length;
+  let newEnd = newLines.length;
+  while (first < oldEnd && first < newEnd && oldLines[first] === newLines[first]) first++;
+  while (oldEnd > first && newEnd > first && oldLines[oldEnd - 1] === newLines[newEnd - 1]) {
+    oldEnd--;
+    newEnd--;
+  }
+  return { before: oldLines.slice(first, oldEnd).join("\n"), after: newLines.slice(first, newEnd).join("\n") };
+}
