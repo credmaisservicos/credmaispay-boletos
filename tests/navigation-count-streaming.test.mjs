@@ -108,13 +108,35 @@ test("Balcão e Vendas têm atalhos próprios sem perder a ficha aberta", () => 
   assert.doesNotMatch(mobile, /<button[^>]*aria-current="location"/);
 });
 
-test("operador tem sete módulos e o menu compacto mantém o destino secundário ativo", () => {
+test("operador tem sete grupos sempre visíveis e o menu mantém o destino secundário ativo", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/rua");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole: "admin" }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
-  const groups = [...sidebar.matchAll(/<summary class="store-nav-group-label"><span>([^<]+)</g)].map((match) => match[1]);
+  const groups = [...sidebar.matchAll(/<span class="sidebar-group-label">([^<]+)</g)].map((match) => match[1]);
   assert.deepEqual(groups, ["Hoje", "Crédito", "Cobrança", "Financeiro", "Rede e vendas", "Resultados", "Ajustes"]);
-  assert.match(sidebar, /<details[^>]*open="">[\s\S]*?Rede e vendas[\s\S]*?href="\/operador\/rua"/);
+  assert.doesNotMatch(sidebar, /<details|<summary/);
+  assert.match(sidebar, /<a(?=[^>]*href="\/operador\/rua")(?=[^>]*aria-current="page")/);
+});
+
+test("loja exibe todos os grupos e as abas de consultas sem expansão", () => {
+  const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/consultas");
+  const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", role: "store_admin" }));
+  const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  assert.doesNotMatch(sidebar, /<details|<summary/);
+  assert.match(sidebar, /href="\/loja\/perfil"/);
+  const tabs = html.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  const { storeNavigation } = loadComponent("lib/store/navigation.ts");
+  const consultations = storeNavigation({ role: "store_admin" }).flatMap(group => group.items).find(item => item.href === "/loja/consultas");
+  for (const tab of consultations.tabs) assert.ok(tabs.includes(`href="${tab.href}"`), tab.href);
+  assert.doesNotMatch(tabs, /<details|<summary/);
+});
+
+test("o último relatório do operador aparece diretamente na barra de abas", () => {
+  const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/painel");
+  const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole: "admin" }));
+  const tabs = html.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  assert.match(tabs, /href="\/operador\/relatorios\/montar"/);
+  assert.doesNotMatch(tabs, /<details|<summary/);
 });
 
 test("a entrada do operador preserva os filtros e usa o destino da marca para cada papel", () => {

@@ -213,18 +213,6 @@ html:root .portal-progress > i {
   }
 }
 
-/* The current navigation group starts expanded. */
-.dashboard-shell .store-nav-group { min-width: 0; }
-.dashboard-shell .store-nav-group > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; padding: 8px 12px; border-radius: 12px; color: var(--muted); font-size: 12px; font-weight: 700; list-style: none; cursor: pointer; }
-.dashboard-shell .store-nav-group > summary::-webkit-details-marker { display: none; }
-.dashboard-shell .store-nav-group > summary::after { content: none; display: none; }
-.dashboard-shell .store-nav-group > summary > span:first-child { flex: 1; min-width: 0; }
-.dashboard-shell .store-nav-group > summary > :is(.nav-count, .store-nav-chevron) { margin-left: 0; }
-.dashboard-shell .store-nav-group > summary:hover { background: var(--brand-soft); color: var(--ink); }
-.dashboard-shell .store-nav-group[open] > summary > .store-nav-chevron { transform: rotate(180deg); }
-/* The block total only while closed: open, each page shows its own count. */
-.dashboard-shell .store-nav-group[open] > summary > .nav-count { display: none; }
-
 /* Command palette (Ctrl/Cmd+K): topbar trigger and the modal list of permitted panel screens. */
 .dashboard-shell .palette-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; height: 38px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--surface-soft); color: var(--muted); cursor: pointer; }
 .dashboard-shell .palette-trigger:hover { color: var(--ink); }

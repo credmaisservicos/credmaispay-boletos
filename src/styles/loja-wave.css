@@ -241,7 +241,7 @@ html:root body .store-shell .st-hint:not([open]) > p { display: none; }
   .store-shell .icon-action { min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .store-shell .module-tabs[data-slide]::before, .store-shell .store-nav-group > summary > .store-nav-chevron { transition: none; }
+  .store-shell .module-tabs[data-slide]::before { transition: none; }
 }
 @media print { .store-shell :is(.store-help-fab, .preview-chip) { display: none; } }
 

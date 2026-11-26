@@ -8,7 +8,7 @@ import Link from "next/link";
 import { SearchForm } from "@/components/search-form";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { ChevronDown, Headset, Wallet, History as HistoryIcon, Inbox, PhoneCall, Megaphone, Sparkles, CircleHelp, ShoppingBag, Mail, ShieldAlert, Banknote, LineChart, Scale, ScrollText, SearchCheck, FilePlus2, FileText, LogOut, Menu, Percent, Search, X, Store, UserRound, Users, LayoutGrid, type LucideIcon } from "lucide-react";
+import { Headset, Wallet, History as HistoryIcon, Inbox, PhoneCall, Megaphone, Sparkles, CircleHelp, ShoppingBag, Mail, ShieldAlert, Banknote, LineChart, Scale, ScrollText, SearchCheck, FilePlus2, FileText, LogOut, Menu, Percent, Search, X, Store, UserRound, Users, LayoutGrid, type LucideIcon } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
@@ -199,7 +199,6 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   const current = groups.flatMap((group) => group.items).flatMap((item) => item.tabs.filter((tab) => isActive(tab.href)).map((tab) => ({ item, tab })))
     .sort((x, y) => y.tab.href.length - x.tab.href.length)[0];
   const currentGroup = groups.find((group) => current && group.items.includes(current.item));
-  const openGroup = (currentGroup ?? groups[0])?.label;
   const storeShortcuts = ["Balcão", "Vendas", "Clientes"];
   const mobileHrefs = blocked
     ? ["/loja/mensalidade", "/loja/suporte"]
@@ -210,8 +209,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   const tabs = mobileHrefs.flatMap((href) => groups.flatMap((group) => group.items.filter((item) => item.href === href)));
   const storeShortcutCurrent = area === "store" && !blocked && tabs.some((item) => currentGroup?.items.includes(item));
   const moreIsCurrent = current && !tabs.includes(current.item) && !storeShortcutCurrent;
-  const moreTabs = current?.item.tabs.filter((tab, index, all) => all.length > 4 && !tab.contextual && index >= 3 && tab !== current.tab) ?? [];
-  const visibleTabs = current?.item.tabs.filter((tab, index, all) => (!tab.contextual || tab === current.tab) && (all.length <= 4 || index < 3 || tab === current.tab)) ?? [];
+  const visibleTabs = current?.item.tabs.filter((tab) => !tab.contextual || tab === current.tab) ?? [];
 
   // Store module pages carry their title in the top bar (one bar, as in the approved mockup); detail pages keep their own heading.
   const barTitle = pathname === "/loja/solicitacoes/nova" || Boolean(current && pathname === current.tab.href);
@@ -242,10 +240,6 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
               const countPaths = itemTabs[0]?.href === "/operador/caixa" ? ["/operador/caixa"] : itemTabs.map((tab) => tab.href);
               return <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(...countPaths)}</Link>;
             });
-            if (!blocked) return <details key={group.label} className="store-nav-group" open={group.label === openGroup}>
-              <summary className="store-nav-group-label"><span>{group.label}</span>{area === "store" && badge(...group.items.flatMap((item) => item.tabs.map((tab) => tab.href)))}<ChevronDown size={14} className="store-nav-chevron" aria-hidden /></summary>
-              <div className="grid gap-px">{items}</div>
-            </details>;
             return <div key={group.label} className="grid gap-px"><span className="sidebar-group-label">{group.label}</span>{items}</div>;
           })}
           <span className="rail-spacer" />
@@ -264,9 +258,8 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>
-          {current && current.item.tabs.length > 1 && (area === "store" ? pathname === current.tab.href : !pathname.startsWith("/operador/configuracoes")) && <nav ref={tabBarRef} className={`module-tabs${moreTabs.length > 0 ? " module-tabs-with-more" : ""}`} aria-label={current.item.label}>
+          {current && visibleTabs.length > 1 && (area === "store" ? pathname === current.tab.href : !pathname.startsWith("/operador/configuracoes")) && <nav ref={tabBarRef} className="module-tabs" aria-label={current.item.label}>
             {visibleTabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab === current.tab ? "page" : undefined}>{tab.label}{badge(tab.href)}</Link>)}
-            {moreTabs.length > 0 && <details key={current.tab.href} className="module-tab-more"><summary>Mais opções <ChevronDown size={14} aria-hidden /></summary><div>{moreTabs.map((tab) => <Link key={tab.href} href={tab.href}>{tab.label}{badge(tab.href)}</Link>)}</div></details>}
           </nav>}
           {children}
           {area === "store" && !blocked && !pathname.startsWith("/loja/tutorial") && <Link href={`/loja/tutorial?tela=${encodeURIComponent(pathname)}`} className="store-help-fab" aria-label="Ajuda desta tela: abrir o guia do tutorial"><CircleHelp size={20} aria-hidden /><span>Ajuda</span></Link>}
