@@ -11,3 +11,5 @@ O staging existente usa `staging.sejacredmais.com`, app `crediario-staging-app`,
 Execute os testes SQL primeiro no Postgres descartável conforme [STATUS](../prompts-entrega/STATUS.md). O smoke em homologação verifica o empacotamento, os serviços, as permissões e as jornadas reais do app. A homologação financeira requer uma rodada separada no Asaas sandbox e evidência de cada transição financeira.
 
 Na primeira ativação da migração de sessão do cliente, configure `CUSTOMER_LEGACY_COOKIE_UNTIL` como o instante UTC da ativação mais 30 dias, em formato ISO 8601. Teste que uma sessão criada no release anterior continua válida durante a janela e que um novo login usa `__Host-cmp_cliente`. Depois da janela, retire a variável. Nas requisições de escrita a `/api/`, `/c/` e `/pagar/`, os testes HTTP de navegador e automação devem enviar `Origin` com o host de homologação configurado. Cron e webhooks usam autenticação própria.
+
+Para emitir e validar links de demonstração, configure `DEMO_LINK_SECRET` próprio no servidor. Links que eram assinados com a chave do Supabase precisam ser gerados de novo após a troca.

@@ -9,6 +9,7 @@ import { LAST_CODE_KEY } from "@/components/copy-button";
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.", too_many: "Limite de solicitações atingido. Aguarde uma hora antes de tentar novamente.",
   wrong_code: "Código incorreto. Confira os seis números na mensagem mais recente.", expired: "O código venceu. Peça um novo abaixo.", locked: "Limite de tentativas atingido. Peça um novo código abaixo.",
+  locked_daily: "O acesso por código foi bloqueado por 24 horas. Você pode usar o link de acesso ou a biometria já cadastrada.",
   unavailable: "Não foi possível validar o código agora. O serviço está temporariamente indisponível; tente novamente em instantes.",
   delivery_unavailable: "O envio está indisponível agora. Tente mais tarde, use a biometria já ativada ou procure a loja onde comprou.",
 };

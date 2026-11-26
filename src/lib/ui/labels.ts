@@ -75,6 +75,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "application.review_started": "Operador iniciou a análise",
   "application.approved": "Solicitação aprovada",
   "application.expired": "Aprovação expirada",
+  "data.exported": "Exportação de dados",
   "application.rejected": "Solicitação recusada",
   "application.needs_information": "Operador pediu informações",
   "sale.completed": "Venda concluída e parcelas criadas",

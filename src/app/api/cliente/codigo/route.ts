@@ -30,6 +30,7 @@ export async function POST(request: Request) {
   // Reserve for every valid CPF, including unknown ones: rate limits cannot enumerate accounts.
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const { data: started, error } = await admin.rpc("start_customer_login", { p_cpf: cpf, p_code_hash: loginCodeHash(cpf, code) });
+  if (!error && started === "locked_daily") return NextResponse.json({ error: "locked_daily" }, { status: 429 });
   if (error || (started !== "ok" && started !== "too_many")) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   if (started === "too_many") return NextResponse.json({ error: "too_many" }, { status: 429 });
   // Lookup and provider latency happen after the same response for registered and unknown CPFs.

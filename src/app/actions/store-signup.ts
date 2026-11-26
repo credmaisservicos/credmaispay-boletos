@@ -280,10 +280,9 @@ export async function submitStoreSignupPublic(_previous: RegistrationState, form
     reservationError = reservation.error?.message ?? "";
     if (!reservation.error && typeof reservation.data === "string") reservationId = reservation.data;
   } catch { /* An ambiguous reservation has no object and expires through the health cron. */ }
+  const publicSignupFailure = "Não foi possível concluir o cadastro. Confira os dados ou fale com a CredMaisPay.";
   if (!reservationId) {
-    const message = reservationError.includes("already submitted") ? "Já existe um cadastro com este CNPJ/CPF em análise ou aprovado. Fale com a CredMaisPay."
-      : reservationError.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde."
-      : "Não foi possível reservar o cadastro. Confira os dados e tente novamente.";
+    const message = reservationError.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde." : publicSignupFailure;
     return { message, values };
   }
   if (prepared.card && !(await uploadPreparedCnpjCard(admin, prepared.card))) {
@@ -304,9 +303,7 @@ export async function submitStoreSignupPublic(_previous: RegistrationState, form
   if (submissionUnconfirmed) return { message: "Não foi possível confirmar o envio. Fale com a CredMaisPay antes de tentar novamente.", values };
   if (errorMessage) {
     await removeCnpjCard(prepared.card?.path ?? null);
-    const message = errorMessage.includes("already submitted") ? "Já existe um cadastro com este CNPJ/CPF em análise ou aprovado. Fale com a CredMaisPay."
-      : errorMessage.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde."
-      : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.";
+    const message = errorMessage.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde." : publicSignupFailure;
     return { message, values };
   }
   const tracking = await attachTrackingToken(requestId);

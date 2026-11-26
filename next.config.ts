@@ -13,15 +13,14 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       ],
-    }, {
-      // Customer portal: secret link in the path; never indexed, cached or sent as referrer.
-      source: "/c/:token*",
+    }, ...["/c/:token*", "/pagar/:token*", "/ficha/:slug*", "/cliente/link"].map(source => ({
+      source,
       headers: [
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
         { key: "Cache-Control", value: "private, no-store" },
         { key: "Referrer-Policy", value: "no-referrer" },
       ],
-    }, {
+    })), {
       // Facial capture: secret link; the camera is allowed only on this page and the link is never cached or referred.
       source: "/identidade/:token*",
       headers: [

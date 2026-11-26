@@ -5,7 +5,7 @@ export const DEMO_PASS_COOKIE = "cmp_demo_pass";
 export const DEMO_LINK_DAYS = [1, 3, 7] as const;
 
 function key() {
-  const base = process.env.DEMO_LINK_SECRET || process.env.SUPABASE_SECRET_KEY;
+  const base = process.env.DEMO_LINK_SECRET;
   return base ? createHmac("sha256", base).update("credmaispay-demo-link-v1").digest() : null;
 }
 

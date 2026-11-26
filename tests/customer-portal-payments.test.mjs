@@ -6,6 +6,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { loadTs } from './_ts-module.mjs';
 
 const require = createRequire(import.meta.url);
 const token = 'a'.repeat(43);
@@ -19,11 +20,21 @@ function load(path, imports) {
 function route(result = { ok: true, pix: { copyPaste: 'TEST VALUE', expiresAt: '2027-01-01', amountCents: 10000 } }) {
   const calls = [];
   const issue = kind => async (...args) => { calls.push({ kind, args }); return result; };
-  return { calls, post: load('app/c/[token]/pix/route.ts', {
+  const POST = load('app/c/[token]/pix/route.ts', {
     'next/server': { NextResponse: { json: (body, init) => ({ body, status: init?.status ?? 200, headers: init?.headers }) } },
     '@/lib/bank/installment-charge': { issuePortalInstallmentPix: issue('installment'), issuePortalAgreementPix: issue('agreement') },
-  }).POST };
+    '@/lib/http/bounded-body': loadTs('src/lib/http/bounded-body.ts'),
+  }).POST;
+  const request = body => new Request('https://portal.example.invalid/c/fixture/pix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+  return { calls, post: async (requestLike, context) => POST(request(JSON.stringify(await requestLike.json())), context),
+    postRaw: (body) => POST(request(body), { params: Promise.resolve({ token }) }) };
 }
+test('large Pix payload stops before bank calls', async () => {
+  const h = route();
+  const response = await h.postRaw(JSON.stringify({ number: 1, padding: 'x'.repeat(4200) }));
+  assert.equal(response.status, 413);
+  assert.equal(h.calls.length, 0);
+});
 test('rota /c usa apenas token e número no acordo, ignorando UUID e valor do navegador', async () => {
   const h = route();
   const response = await h.post({ json: async () => ({ number: 3, agreement: true, sale_id: ID, amount_cents: 1 }) }, { params: Promise.resolve({ token }) });

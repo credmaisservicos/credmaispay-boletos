@@ -10,7 +10,8 @@ const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d
 // Staging serves both panels on one host; the cross-host checks only make sense with separate hosts (production).
 const singleHost = process.env.STORE_HOST === process.env.ADMIN_HOST;
 const skip = (n) => results.push(`SKIP ${n} (single host)`);
-const key = createHmac("sha256", process.env.DEMO_LINK_SECRET || SECRET).update("credmaispay-demo-link-v1").digest();
+if (!process.env.DEMO_LINK_SECRET) throw new Error("Configure DEMO_LINK_SECRET in the isolated demo test environment");
+const key = createHmac("sha256", process.env.DEMO_LINK_SECRET).update("credmaispay-demo-link-v1").digest();
 const token = (expires) => `${expires}.${createHmac("sha256", key).update(String(expires)).digest("base64url")}`;
 const now = Math.floor(Date.now() / 1000);
 const open = (link) => fetch(`${STORE_HOST}/previa?link=${encodeURIComponent(link)}`, { redirect: "manual" });

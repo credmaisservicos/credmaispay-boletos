@@ -352,6 +352,35 @@ test("customer login: database failure is unavailable, not an invalid code", asy
   assert.deepEqual(await response.json(), { error: "unavailable" });
 });
 
+test("customer login: the daily lock sends one notice to the registered contact after responding", async () => {
+  let outcome = "locked_daily_notice";
+  const deliveries = [];
+  const scheduled = [];
+  const { POST } = loadModule(src("app/api/cliente/entrar/route.ts"), {
+    "next/server": { NextResponse: { json: Response.json }, after: fn => scheduled.push(fn) },
+    "@/lib/customer/session": { loginCodeHash: () => "fixture", newSessionToken: () => "fixture", sha256: () => "fixture" },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (name) => ({
+      data: name === "customer_login_contacts" ? [{ email: "synthetic@example.invalid" }] : outcome,
+      error: null,
+    }) }) },
+    "@/lib/http/bounded-body": { BodyTooLargeError: class extends Error {}, readBoundedJson: async () => ({ cpf: "11144477735", code: "123456" }) },
+    "@/lib/customer/request-origin": { checkCustomerRequestOrigin: async () => "ok" },
+    "@/lib/logger": { logger: { warn() {} } },
+    "@/lib/messages/delivery": { sendCustomerMessageDelivery: async message => deliveries.push(message) },
+  });
+  const input = new Request("https://example.invalid/api/cliente/entrar", { method: "POST" });
+  const initial = await POST(input);
+  assert.equal(initial.status, 429);
+  assert.deepEqual(await initial.json(), { error: "locked_daily" });
+  assert.equal(scheduled.length, 1);
+  assert.equal(deliveries.length, 0);
+  await scheduled[0]();
+  assert.equal(deliveries[0].email, "synthetic@example.invalid");
+  outcome = "locked_daily";
+  assert.equal((await POST(input)).status, 429);
+  assert.equal(scheduled.length, 1);
+});
+
 test("set password: an unexpected auth failure unlocks the form and preserves a retry path", async () => {
   const view = mount("components/set-password-form.tsx", "SetPasswordForm", {}, {
     "next/navigation": { useRouter: () => ({ replace() {}, refresh() {} }) },
