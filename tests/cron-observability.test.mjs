@@ -101,10 +101,10 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
         heartbeats.push(args);
         if (heartbeatThrows) throw new Error("test persistence error");
       }
+      if (name === "collection_policy_calendar" && name !== failingRpc) return { data: { holidays: [] }, error: null };
       return name === failingRpc ? { data: null, error: { code: "XX000" } } : empty;
     },
     from: (table) => {
-      if (table === "platform_settings") return { select: () => ({ eq: () => ({ maybeSingle: async () => empty }) }) };
       if (table === "message_templates") return { select: async () => empty };
       assert.equal(table, "operational_deliveries");
       const query = { select: () => query, eq: () => query, in: () => query, or: () => query, lte: () => query, order: () => query, limit: async () => empty };
@@ -144,6 +144,7 @@ test("isolated notification routine failures reach the result, heartbeat and HTT
     close_due_promises: "close_promises_failed",
     notify_broken_promises: "broken_promises_failed",
     claim_promise_deliveries: "promise_reminders_claim_failed",
+    collection_policy_calendar: "collection_calendar_failed",
     schedule_overdue_reminders: "overdue_reminders_failed",
     claim_due_notification_jobs: "claim_failed",
   };

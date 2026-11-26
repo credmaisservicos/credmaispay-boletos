@@ -65,7 +65,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const [{ data, error }, { data: stores, error: storesError }, { data: settings }, { data: agreementOverdue, count: agreementCount, error: agreementsError }] = await Promise.all([
     client.rpc("operator_overdue_workbench", { p_query: rawQuery, p_store_id: storeFilter || null, p_min_days: bucket.min, p_max_days: Number.isFinite(bucket.max) ? bucket.max : null, p_page: page, p_selected: selectedId }),
     loadOperatorStoreOptions(client),
-    client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps, overdue_reminder_days").eq("singleton", true).maybeSingle(),
+    client.rpc("collection_policy_calendar"),
     client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, boleto_url, agreements!inner(sale_id, status), stores(name)", { count: "exact" })
       .eq("status", "open").eq("agreements.status", "active").lt("due_on", today)
       .order("due_on").order("id").range((agreementPage - 1) * AGREEMENT_PAGE_SIZE, agreementPage * AGREEMENT_PAGE_SIZE - 1),

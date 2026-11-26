@@ -198,7 +198,9 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data: settings } = await admin.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps, overdue_reminder_days").eq("singleton", true).maybeSingle();
+  const { data: settings, error: calendarError } = await admin.rpc("collection_policy_calendar");
+  const calendarUnavailable = Boolean(calendarError || !settings);
+  routine("collection_calendar", calendarUnavailable);
   overdueDays = ((settings?.overdue_reminder_days ?? [3, 7]) as number[]).map(Number);
   policy = readCollectionPolicy(settings);
   // Custom templates saved by an admin replace the defaults key by key.
@@ -267,6 +269,10 @@ export async function POST(request: Request) {
 
   if (!channels.length) {
     return finishRun({ claimed: 0, sent: 0, failed: 0, note: "no_channel_available" });
+  }
+  if (calendarUnavailable) {
+    const receipts = await sendPaymentReceipts(admin, channels);
+    return finishRun({ claimed: 0, sent: receipts.sent, failed: receipts.failed }, receipts);
   }
   // Late reminders (3 and 7 days after the due date) are scheduled here, then claimed with the rest.
   const { error: scheduleError } = await admin.rpc("schedule_overdue_reminders", { p_pix: pixAvailable });

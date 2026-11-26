@@ -2776,6 +2776,7 @@ export type Database = {
           paid_by: string | null
           paid_method: string | null
           rate_bps: number
+          recovery_status: string | null
           sale_id: string
           status: string
         }
@@ -2790,6 +2791,7 @@ export type Database = {
           paid_by?: string | null
           paid_method?: string | null
           rate_bps: number
+          recovery_status?: string | null
           sale_id: string
           status?: string
         }
@@ -2804,6 +2806,7 @@ export type Database = {
           paid_by?: string | null
           paid_method?: string | null
           rate_bps?: number
+          recovery_status?: string | null
           sale_id?: string
           status?: string
         }
@@ -4038,6 +4041,9 @@ export type Database = {
           default_addon_rate_bps: number
           default_fortnightly_rate_bps: number
           default_weekly_rate_bps: number
+          field_commission_cancellation: string
+          field_commission_delay_days: number
+          field_commission_trigger: string
           hours_days: number[]
           hours_end: number
           hours_start: number
@@ -4095,6 +4101,9 @@ export type Database = {
           default_addon_rate_bps?: number
           default_fortnightly_rate_bps?: number
           default_weekly_rate_bps?: number
+          field_commission_cancellation?: string
+          field_commission_delay_days?: number
+          field_commission_trigger?: string
           hours_days?: number[]
           hours_end?: number
           hours_start?: number
@@ -4152,6 +4161,9 @@ export type Database = {
           default_addon_rate_bps?: number
           default_fortnightly_rate_bps?: number
           default_weekly_rate_bps?: number
+          field_commission_cancellation?: string
+          field_commission_delay_days?: number
+          field_commission_trigger?: string
           hours_days?: number[]
           hours_end?: number
           hours_start?: number
@@ -8986,7 +8998,7 @@ export type Database = {
         Returns: undefined
       }
       passkey_lookup: { Args: { p_credential_id: string }; Returns: Json }
-      pay_field_commissions: { Args: { p_agent_id: string }; Returns: Json }
+      pay_field_commissions: { Args: { p_agent_id: string; p_expected_total_cents: number }; Returns: Json }
       pay_link_agreement_pix_target: {
         Args: { p_number: number; p_token: string }
         Returns: {

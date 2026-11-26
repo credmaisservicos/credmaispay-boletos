@@ -50,7 +50,6 @@ function collectionAction() {
     applications: { protocol: "QA-1", customer_id: "customer-1" },
     installments: [{ installment_number: 1, due_on: "2020-01-01", amount_cents: 10000, boleto_url: null, digitable_line: null }],
     stores: { name: "Loja QA" },
-    platform_settings: null,
     customers: { full_name: "Cliente QA", phone: "11999999999", email: null, cpf: "12345678901" },
     contact_optouts: [],
   };
@@ -69,6 +68,7 @@ function collectionAction() {
       return query;
     },
     async rpc(name, args) {
+      if (name === "collection_policy_calendar") return { data: { late_fee_bps: 200, late_interest_monthly_bps: 100, holidays: [] }, error: null };
       calls.push({ name, args });
       if (name === "claim_collection_send") {
         const claimed = args.p_channels.filter((channel) => !reserved.has(channel));

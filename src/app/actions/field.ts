@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { FinancialState } from "@/app/actions/financial-management";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { buyerCompanyFieldsFromForm, parseBuyerCompany } from "@/lib/billing/buyer-company";
@@ -174,13 +175,48 @@ export async function coordinatorSaveSeller(formData: FormData) {
   redirect("/rua?equipe=ok");
 }
 
-/** Finance marks every pending commission of an agent as paid (after paying outside the system). */
+const commissionSettingsPath = "/operador/configuracoes/comissoes-rua";
+
+export async function saveFieldCommissionPolicy(formData: FormData) {
+  const context = await requireOperatorWith("admin");
+  if (context.membership?.operator_role !== "admin") redirect("/acesso-negado");
+  const event = z.enum(["accepted", "entry_paid", "first_installment"]).safeParse(field(formData, "release_event"));
+  const days = z.enum(["0", "7", "15", "30"]).safeParse(field(formData, "delay_days"));
+  const cancellation = z.enum(["review", "retain", "recovery_due"]).safeParse(field(formData, "cancellation"));
+  if (!event.success || !days.success || !cancellation.success) redirect(`${commissionSettingsPath}?erro=1`);
+  const { error } = await context.client.rpc("set_field_commission_policy", {
+    p_event: event.data, p_days: Number(days.data), p_cancellation: cancellation.data,
+  });
+  if (error) redirect(`${commissionSettingsPath}?erro=1`);
+  for (const path of [commissionSettingsPath, "/operador/rua", "/rua/comissoes"]) revalidatePath(path);
+  redirect(`${commissionSettingsPath}?salvo=1`);
+}
+
+export async function decideFieldCommissionCancellation(_previous: FinancialState, formData: FormData): Promise<FinancialState> {
+  const context = await requireOperatorWith("admin");
+  if (context.membership?.operator_role !== "admin") return { error: "A decisão é reservada ao administrador." };
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const result = z.enum(["review", "retain", "recovery_due", "recovered"]).safeParse(field(formData, "outcome"));
+  const reason = field(formData, "reason");
+  if (!id.success || !result.success || reason.length < 3 || reason.length > 300 || field(formData, "confirm") !== "yes") {
+    return { error: "Selecione a decisão, informe o motivo e confirme." };
+  }
+  const { error } = await context.client.rpc("resolve_field_commission_cancellation", { p_id: id.data, p_outcome: result.data, p_note: reason });
+  if (error) return { error: "A comissão mudou ou a venda não está cancelada. Atualize a página." };
+  revalidatePath("/operador/rua");
+  revalidatePath("/rua/comissoes");
+  return { success: "Decisão registrada na auditoria da comissão." };
+}
+
+/** Finance records the exact available amount already paid outside the system. */
 export async function payFieldCommissions(formData: FormData) {
   const context = await requireOperatorWith("finance");
   const agent = z.uuid().safeParse(field(formData, "agent_id"));
-  if (!agent.success || field(formData, "confirm") !== "yes") redirect("/operador/rua?erro=confirmar");
-  const { error } = await context.client.rpc("pay_field_commissions", { p_agent_id: agent.data });
+  const total = Number(field(formData, "total_cents"));
+  if (!agent.success || !Number.isSafeInteger(total) || total <= 0 || field(formData, "confirm") !== "yes") redirect("/operador/rua?erro=confirmar");
+  const { error } = await context.client.rpc("pay_field_commissions", { p_agent_id: agent.data, p_expected_total_cents: total });
   if (error) redirect("/operador/rua?erro=pagar");
   revalidatePath("/operador/rua");
+  revalidatePath("/rua/comissoes");
   redirect("/operador/rua?pago=1");
 }

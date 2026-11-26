@@ -37,14 +37,10 @@ update public.sale_contracts set status='accepted',accepted_at=now(),accepted_na
 where sale_id=current_setting('qa.payments.sale')::uuid and status='pending';
 set constraints all immediate;
 
--- Both installments are overdue, so there is no early discount; reproduce the configured late charges.
+-- Use the configured calendar and fees as the fixture's quoted amount.
 select set_config('qa.payments.payoff_amount',(
-  select coalesce(sum(i.amount_cents + case when i.due_on < current_date then
-    round(i.amount_cents::numeric * s.late_fee_bps / 10000)
-      + round(i.amount_cents::numeric * s.late_interest_monthly_bps / 10000 * (current_date-i.due_on) / 30)
-    else 0 end),0)::text
-  from public.installments i cross join public.platform_settings s
-  where i.sale_id=current_setting('qa.payments.sale')::uuid and s.singleton
+  select coalesce(sum(amount_cents + late_charges_cents - discount_cents),0)::text
+  from private.sale_payoff_items(current_setting('qa.payments.sale')::uuid,(now() at time zone 'America/Sao_Paulo')::date)
 ),true);
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.payments.owner'),'role','service_role')::text,true);
 set local role service_role;

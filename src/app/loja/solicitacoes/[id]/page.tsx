@@ -96,7 +96,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200),
     client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
     membership.role === "store_admin" ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [] }),
-    client.from("platform_settings").select("commission_rate_bps, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
+    client.rpc("collection_policy_calendar"),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
     client.rpc("application_document_access", { p_application_id: id }),
   ]);

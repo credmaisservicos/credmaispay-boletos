@@ -88,15 +88,16 @@ try {
   check("loja não lê a equipe de rua", ((await select(st.session, "field_agents?select=user_id")).data ?? []).length === 0);
   check("loja não usa o painel da rua", !(await rpc(st.session, "field_panel")).ok);
 
-  check("analista não marca comissão paga", !(await rpc(analyst.session, "pay_field_commissions", { p_agent_id: coord.id })).ok);
-  const paid = await rpc(fin.session, "pay_field_commissions", { p_agent_id: coord.id });
-  check("financeiro marca comissão paga", paid.ok && paid.data?.total_cents === 1000, JSON.stringify(paid.data));
+  const commissionPayArgs = { p_agent_id: coord.id, p_expected_total_cents: 1000 };
+  check("analista não marca comissão paga", !(await rpc(analyst.session, "pay_field_commissions", commissionPayArgs)).ok);
+  const early = await rpc(fin.session, "pay_field_commissions", commissionPayArgs);
+  check("financeiro não paga comissão antes do aceite", !early.ok, JSON.stringify(early.data));
   const reservation = await rpc(fin.session, "reserve_sale_cancellation", { p_sale_id: sale.id });
   check("financeiro reserva cancelamento da venda", reservation.ok, JSON.stringify(reservation.data));
   const cancelled = reservation.ok ? await rpc(fin.session, "cancel_sale", { p_sale_id: sale.id, p_reason: "Cancelamento QA da venda" }) : reservation;
   check("financeiro cancela a venda pela operação autorizada", cancelled.ok, JSON.stringify(cancelled.data));
   const after = (await service("GET", `/rest/v1/field_commissions?sale_id=eq.${sale.id}&select=agent_id,status`)).data ?? [];
-  check("venda cancelada cancela comissão não paga e mantém a paga", after.find((c) => c.agent_id === seller.id)?.status === "cancelled" && after.find((c) => c.agent_id === coord.id)?.status === "paid", JSON.stringify(after));
+  check("venda cancelada encerra as comissões em aberto", after.length === 2 && after.every((c) => c.status === "cancelled"), JSON.stringify(after));
 
   // Coordinator manages the own team; the seller rate comes from the admin.
   check("analista não define comissão dos vendedores do coordenador", !(await rpc(analyst.session, "set_field_seller_rate", { p_coordinator_id: coord2.id, p_rate_bps: 250 })).ok);

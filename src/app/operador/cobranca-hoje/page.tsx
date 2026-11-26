@@ -34,7 +34,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
   const today = todayInBrazil();
   const [{ data, error }, { data: policyRow, error: policyError }, { data: offerRows, count: offerCount, error: offersError }, { data: realized, error: realizedError }] = await Promise.all([
     client.rpc("collection_queue_today"),
-    client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
+    client.rpc("collection_policy_calendar"),
     // Agreement offers the customer asked for in the app: terms already filled in, waiting for a person to confirm.
     client.from("agreement_proposals").select("id, sale_id, installment_count, part_cents, total_cents, first_due_on, created_at, installment_ids", { count: "exact" }).eq("origin", "customer").eq("status", "accepted").order("created_at").order("id").limit(50),
     client.rpc("financial_report", { p_from: today, p_to: today }).maybeSingle<{ installments_received_cents: number; entries_received_cents: number }>(),

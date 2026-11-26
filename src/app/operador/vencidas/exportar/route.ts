@@ -12,14 +12,15 @@ export async function GET() {
   // Personal data of every store's customers: finance and admin only (the page hides the link for the others).
   if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role ?? "admin", "finance")) return new Response("Acesso negado.", { status: 403 });
   const today = todayInBrazil();
-  const [{ data, error }, { data: settings }] = await Promise.all([
+  const [{ data, error }, { data: settings, error: policyError }] = await Promise.all([
     // Paged reads: one request returns at most 1000 rows.
     selectAllPages<{ id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; boleto_url: string | null }>((start, end) => context.client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, boleto_url")
       .not("status", "in", "(paid,cancelled)").lt("due_on", today).order("due_on").order("id").range(start, end)),
-    context.client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
+    context.client.rpc("collection_policy_calendar"),
   ]);
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const rows = data ?? [];
+  if (!settings || policyError) return new Response("Calendário de cobrança indisponível.", { status: 503 });
   const policy = readCollectionPolicy(settings);
   const sales = await loadSaleContexts(context.client, rows.map((row) => row.sale_id));
   const [{ data: stores }, { data: customers }] = await Promise.all([

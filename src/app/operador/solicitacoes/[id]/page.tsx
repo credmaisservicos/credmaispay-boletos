@@ -133,7 +133,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     ? await client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, status, paid_at, paid_amount_cents, boleto_url, digitable_line, paid_method, payment_version").eq("agreement_id", agreementRow.id).order("number")
     : { data: [] };
   const agreement: AgreementView | null = agreementRow ? { ...agreementRow, installments: agreementInstallments ?? [] } as AgreementView : null;
-  const { data: policyRow } = await client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle();
+  const { data: policyRow } = await client.rpc("collection_policy_calendar");
   const policy = readCollectionPolicy(policyRow);
   const openInstallments = (installments ?? []).filter((item) => item.status !== "paid" && item.status !== "cancelled")
     .map((item) => ({ id: item.id, number: item.installment_number, dueOn: item.due_on, amountCents: Number(item.amount_cents) }));

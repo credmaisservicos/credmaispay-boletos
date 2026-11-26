@@ -56,6 +56,6 @@ test("the payment-method fixture computes payoff before switching to service_rol
   const serviceRole = fixture.indexOf("set local role service_role;");
   const payoffCalculation = fixture.indexOf("select set_config('qa.payments.payoff_amount'");
   assert.ok(serviceRole > 0 && payoffCalculation >= 0 && payoffCalculation < serviceRole, "the payoff must be calculated before the fixture switches to service_role");
-  assert.match(fixture, /s\.late_fee_bps[\s\S]*s\.late_interest_monthly_bps[\s\S]*from public\.installments i cross join public\.platform_settings s/);
+  assert.match(fixture, /sum\(amount_cents \+ late_charges_cents - discount_cents\)[\s\S]*from private\.sale_payoff_items/);
   assert.match(fixture, /current_setting\('qa\.payments\.payoff_amount'\)::bigint/);
 });

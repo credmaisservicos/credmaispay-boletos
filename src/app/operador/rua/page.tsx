@@ -5,11 +5,12 @@ import { CsvButton } from "@/components/operator/csv-button";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
 import { reassignFieldSeller, reverseCommissionMark } from "@/app/actions/financial-management";
-import { payFieldCommissions, saveFieldAgent } from "@/app/actions/field";
+import { decideFieldCommissionCancellation, payFieldCommissions, saveFieldAgent } from "@/app/actions/field";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { ModalAction } from "@/components/modal-action";
+import { PendingSubmit } from "@/components/pending-submit";
 import { setFieldGoal } from "@/app/actions/growth";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import "./rua.css";
@@ -26,14 +27,15 @@ const MESSAGES: Record<string, string> = {
   transferencia: "A equipe desta pessoa mudou. Atualize a página; para mudar o coordenador, use Transferir vendedor e informe o motivo.",
   salvar: "Não foi possível salvar. Confira os campos e tente de novo.",
   confirmar: "Marque a confirmação do pagamento.",
-  pagar: "Não foi possível marcar as comissões como pagas.",
+  pagar: "O valor disponível mudou. Atualize a página e confira o total registrado no banco antes de confirmar.",
 };
 
-type Agent = { id: string; name: string; kind: "coordinator" | "seller"; coordinator_id: string | null; phone: string | null; active: boolean; rate_bps: number; override_bps: number; seller_rate_bps: number; forms_month: number; sales_month: number; sales_month_cents: number; pending_cents: number; late_customers: number };
+type Agent = { id: string; name: string; kind: "coordinator" | "seller"; coordinator_id: string | null; phone: string | null; active: boolean; rate_bps: number; override_bps: number; seller_rate_bps: number; forms_month: number; sales_month: number; sales_month_cents: number; pending_cents: number; payable_cents?: number; next_payable_at?: string | null; late_customers: number };
+const recoveryLabels: Record<string,string> = { review: "Em revisão", retain: "Comissão mantida", recovery_due: "Devolução pendente", recovered: "Devolução confirmada" };
 const pct = (bps: number) => (bps / 100).toLocaleString("pt-BR");
 
 /** Street team: coordinators and their sellers, month numbers and commissions. Admin edits, finance pays. */
-export default async function FieldTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; pago?: string; meta?: string; pagina?: string; q?: string }> }) {
+export default async function FieldTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; pago?: string; meta?: string; pagina?: string; q?: string; revisao?: string }> }) {
   const { client, membership } = await requireOperator();
   const role = membership.operator_role ?? "admin";
   const canAdmin = operatorCan(role, "admin"), canPay = operatorCan(role, "finance");
@@ -45,9 +47,12 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
   const agents = (data ?? []) as Agent[];
   const coordinators = agents.filter((agent) => agent.kind === "coordinator");
   const page = Math.max(1, Math.min(10000, Number.parseInt(params.pagina ?? "1", 10) || 1));
+  const review = params.revisao === "1";
+  const paidQuery = client.from("field_commissions").select("id, agent_id, sale_id, kind, amount_cents, paid_at, paid_method, recovery_status")
+    .eq("status", "paid").order("paid_at", { ascending: false }).order("id").range((page - 1) * 100, page * 100);
   const { data: paidCommissions, error: commissionsError } = canPay
-    ? await client.from("field_commissions").select("id, agent_id, sale_id, kind, amount_cents, paid_at, paid_method").eq("status", "paid").order("paid_at", { ascending: false }).order("id").range((page - 1) * 100, page * 100)
-    : { data: null, error: null };
+    ? await (review ? paidQuery.not("recovery_status", "is", null) : paidQuery) : { data: null, error: null };
+  const paidHref = (next: number) => `/operador/rua?pagina=${next}${review ? "&revisao=1" : ""}#rt-paid`;
   const agentName = new Map(agents.map((agent) => [agent.id, agent.name]));
   const totals = agents.reduce((sum, agent) => ({ forms: sum.forms + Number(agent.forms_month), sales: sum.sales + Number(agent.sales_month), cents: sum.cents + Number(agent.sales_month_cents), pending: sum.pending + Number(agent.pending_cents) }), { forms: 0, sales: 0, cents: 0, pending: 0 });
 
@@ -65,7 +70,8 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
       <strong>{agent.name}{agent.kind === "coordinator" ? " · Coordenador" : ""}{agent.active ? "" : " (inativo)"}</strong>
       <div className="rt-bar" role="img" aria-label={`Vendido no mês: ${formatCents(Number(agent.sales_month_cents))}`}><i className="om-grow" style={{ width: `${Math.round(Number(agent.sales_month_cents) / topSales * 100)}%` }} /></div>
       <small>{agent.forms_month} ficha(s) · {agent.sales_month} venda(s) · {formatCents(Number(agent.sales_month_cents))} · comissão {pct(agent.rate_bps)}%{agent.kind === "coordinator" ? ` + ${pct(agent.override_bps)}% da equipe · vendedores que ele adicionar: ${pct(agent.seller_rate_bps)}%` : ""}</small>
-      <small>{Number(agent.pending_cents) > 0 ? <>A pagar: <b>{formatCents(Number(agent.pending_cents))}</b></> : "Nada a pagar"}{Number(agent.late_customers) > 0 ? <span className="rt-late"> · {agent.late_customers} cliente(s) em atraso</span> : ""}{agent.phone ? ` · ${agent.phone}` : ""}</small>
+      <small>{Number(agent.pending_cents) > 0 ? <>Em aberto <b>{formatCents(Number(agent.pending_cents))}</b> · disponível <b>{formatCents(Number(agent.payable_cents ?? 0))}</b></> : "Nenhuma comissão em aberto"}{Number(agent.late_customers) > 0 ? <span className="rt-late"> · {agent.late_customers} cliente(s) em atraso</span> : ""}{agent.phone ? ` · ${agent.phone}` : ""}</small>
+      {agent.next_payable_at && <small>Próxima liberação em {formatDateTime(agent.next_payable_at)}</small>}
     </div>
     {agent.kind === "seller" && (() => { const goal = goals.get(agent.id); return goal
       ? <small className="rt-goal">Meta do mês: {agent.sales_month} de {goal.conversions} venda(s) · {goal.visits} visitas · {goal.opportunities} oportunidades<span className="rt-goal-bar"><i className="om-grow" style={{ width: `${Math.min(100, goal.conversions ? Math.round(Number(agent.sales_month) / goal.conversions * 100) : 0)}%` }} /></span></small>
@@ -78,10 +84,11 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
           <label>Visitas<input name="visits" type="number" min={0} max={100000} required defaultValue={goals.get(agent.id)?.visits ?? 0} /></label>
           <button className="ob-btn is-dark" type="submit">Salvar meta</button></form>
       </ModalAction>}
-      {canPay && Number(agent.pending_cents) > 0 && <form action={payFieldCommissions} className="rt-pay">
+      {canPay && Number(agent.payable_cents) > 0 && <form action={payFieldCommissions} className="rt-pay">
         <input type="hidden" name="agent_id" value={agent.id} />
-        <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Já paguei {formatCents(Number(agent.pending_cents))} a {agent.name}</label>
-        <button className="ob-btn is-dark" type="submit">Registrar pagamento externo</button>
+        <input type="hidden" name="total_cents" value={agent.payable_cents} />
+        <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Já paguei {formatCents(Number(agent.payable_cents))} a {agent.name}</label>
+        <PendingSubmit className="ob-btn is-dark">Registrar pagamento externo</PendingSubmit>
       </form>}
       {canAdmin && <ActionMenu>
         {agent.kind === "seller" && agent.coordinator_id && <FinancialForm action={reassignFieldSeller} hidden={{ id: agent.id, previous_coordinator: agent.coordinator_id }} label="Transferir vendedor" warning="Muda o coordenador para as próximas vendas. As comissões já geradas mantêm seu responsável e taxa. A comissão atual do vendedor é preservada." confirmLabel="Confirmo a transferência deste vendedor">
@@ -111,6 +118,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     <header className="ob-hello">
       <div><p>Coordenadores e vendedores que levam clientes às lojas parceiras. Eles entram em {process.env.STORE_HOST ?? "crediario.sejacredmais.com"}/rua, preenchem a ficha com o cliente e acompanham vendas, comissões e atrasos.</p><h1>Equipe de rua</h1></div>
       <div className="ob-acts">
+        {canAdmin && <Link className="ob-btn" href="/operador/configuracoes/comissoes-rua">Configurar comissões</Link>}
         <CsvButton filename="equipe-de-rua-mes.csv" label="Exportar o mês" rows={[["Pessoa", "Função", "Situação", "Fichas", "Vendas", "Vendido (R$)", "A pagar (R$)", "Clientes em atraso"], ...agents.map((agent) => [agent.name, agent.kind === "coordinator" ? "Coordenador" : "Vendedor", agent.active ? "Ativo" : "Inativo", String(agent.forms_month), String(agent.sales_month), csvMoney(Number(agent.sales_month_cents)), csvMoney(Number(agent.pending_cents)), String(agent.late_customers)])]} />
         {canAdmin && <a className="ob-btn is-dark" href="#rt-novo"><UserPlus size={15} aria-hidden="true" /> Adicionar pessoa</a>}
       </div>
@@ -151,14 +159,31 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
 
     {canPay && <section className="ob-card" aria-labelledby="rt-paid">
       <div className="ob-head"><div><h2 id="rt-paid">Comissões marcadas como pagas</h2><p>O registro manual guarda um pagamento feito fora do painel. Até 100 por página. Estorne somente uma marcação incorreta: pagamento externo realizado exige acerto financeiro antes de qualquer correção.</p></div></div>
+      <div className="ob-acts">
+        <Link className="ob-btn" aria-current={!review ? "page" : undefined} href="/operador/rua#rt-paid">Todas as pagas</Link>
+        <Link className="ob-btn" aria-current={review ? "page" : undefined} href="/operador/rua?revisao=1#rt-paid">Vendas canceladas</Link>
+      </div>
       {commissionsError && <ErrorNote retry>Não foi possível carregar as comissões pagas.</ErrorNote>}
       {!commissionsError && !paidCommissions?.length && <div className="ob-ghost">Nenhuma comissão paga nesta página. Quando você marcar uma comissão como paga, ela aparece aqui.</div>}
       {!!paidCommissions?.length && <div className="overflow-x-auto"><table className="data-table min-w-[760px]"><thead><tr><th>Pessoa</th><th>Venda</th><th>Valor</th><th>Marcada em</th><th>Ações</th></tr></thead><tbody>{paidCommissions.slice(0, 100).map((commission) => <tr key={commission.id}>
         <td>{agentName.get(commission.agent_id) ?? "Pessoa da equipe"}<small>{commission.kind === "override" ? "Comissão de equipe" : "Comissão da venda"}</small></td>
         <td><code>{commission.sale_id}</code></td><td>{formatCents(Number(commission.amount_cents))}</td><td>{commission.paid_at ? formatDateTime(commission.paid_at) : "—"}</td>
-        <td>{commission.paid_method === "manual" && commission.paid_at ? <ActionMenu><FinancialForm action={reverseCommissionMark} hidden={{ id: commission.id, paid_at: commission.paid_at }} label="Estornar marcação" warning="Desfaz somente o registro manual de pagamento. A comissão volta a pagar; se a venda foi cancelada, a comissão fica cancelada. Não devolve dinheiro transferido." confirmLabel="Confirmo que houve erro de marcação e não houve pagamento externo" /></ActionMenu> : <small>Origem bancária ou não comprovada: faça conciliação.</small>}</td>
+        <td>{commission.recovery_status ? <>
+          <small>{recoveryLabels[commission.recovery_status] ?? "Em revisão"}</small>
+          {canAdmin && <FinancialForm action={decideFieldCommissionCancellation} hidden={{ id: commission.id }}
+            label="Decidir tratamento" warning="O pagamento original fica no extrato. Confirme uma devolução depois de conferi-la no banco."
+            confirmLabel="Confirmo o tratamento desta comissão">
+            <label>Tratamento<select name="outcome" defaultValue={commission.recovery_status} required>
+              {Object.entries(recoveryLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select></label>
+          </FinancialForm>}
+        </> : commission.paid_method === "manual" && commission.paid_at
+          ? <ActionMenu><FinancialForm action={reverseCommissionMark} hidden={{ id: commission.id, paid_at: commission.paid_at }}
+            label="Estornar marcação" warning="Use para corrigir um registro de pagamento feito por engano."
+            confirmLabel="Confirmo que houve erro de marcação e não houve pagamento externo" /></ActionMenu>
+          : <small>Origem bancária ou não comprovada: faça conciliação.</small>}</td>
       </tr>)}</tbody></table></div>}
-      <nav className="ob-chips" aria-label="Páginas de comissões">{page > 1 && <Link className="ob-chip" href={`/operador/rua?pagina=${page - 1}`}>Anterior</Link>}{(paidCommissions?.length ?? 0) > 100 && <Link className="ob-chip" href={`/operador/rua?pagina=${page + 1}`}>Próxima</Link>}</nav>
+      <nav className="ob-chips" aria-label="Páginas de comissões">{page > 1 && <Link className="ob-chip" href={paidHref(page - 1)}>Anterior</Link>}{(paidCommissions?.length ?? 0) > 100 && <Link className="ob-chip" href={paidHref(page + 1)}>Próxima</Link>}</nav>
     </section>}
     <details className="ob-card"><summary>Resumo e pódio do mês</summary>
     <div className="rt-top">

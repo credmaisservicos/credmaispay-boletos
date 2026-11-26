@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cancelOpenCharge, createBoletoCharge, getBankConfig, internalChargeId } from "./asaas";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { readCollectionPolicy } from "@/lib/billing/late-charges";
+import { effectiveDueOn, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { todayInBrazil } from "@/lib/ui/labels";
 export async function issueBoleto(client: SupabaseClient, kind: "installment" | "agreement_installment" | "fee", id: string, today = todayInBrazil()) {
   const config = getBankConfig();
@@ -27,8 +27,8 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
     if (!customer) return { error: "Não foi possível conferir o cliente." };
     payer = { name: customer.full_name, document: customer.cpf };
   }
-  const { data: settings, error: policyError } = await client.from("platform_settings").select("late_fee_bps,late_interest_monthly_bps").eq("singleton", true).maybeSingle();
-  if (policyError || !settings) return { error: "Não foi possível conferir multa e juros. Tente novamente." };
+  const { data: settings, error: policyError } = await client.rpc("collection_policy_calendar");
+  if (policyError || !settings) return { error: "Não foi possível conferir o calendário, a multa e os juros. Tente novamente." };
   const policy = readCollectionPolicy(settings);
   const admin = createSupabaseAdminClient();
   if (!admin) return { error: "Serviço indisponível. Tente novamente antes de emitir outra cobrança." };
@@ -55,7 +55,8 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
     }
   };
   try {
-    const dueDate = typeof item.due_on === "string" && item.due_on < today ? today : String(item.due_on);
+    const contractualDue = String(item.due_on);
+    const dueDate = effectiveDueOn(contractualDue < today ? today : contractualDue, policy);
     const charge = await createBoletoCharge(config, { amountCents: Number(item.amount_cents), description: kind === "installment" ? `Parcela ${item.installment_number} - CredMaisPay` : kind === "agreement_installment" ? `Acordo ${item.number} - CredMaisPay` : `CredMaisPay - ${kind} ${id}`, externalReference: `${kind}:${id}`,
       idempotencyKey: `boleto-${kind}-${id}`, previousChargeId: previousCharge ?? undefined, expiresInSeconds: 3 * 86400, dueDate, payer, fineBps: policy.lateFeeBps, interestBps: policy.lateInterestMonthlyBps });
     chargeId = charge.id;

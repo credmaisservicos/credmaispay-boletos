@@ -24,13 +24,14 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   const client = context.client;
   const { data: sale } = await client.from("sales").select("id, application_id, store_id, status").eq("id", saleId).maybeSingle();
   if (!sale || sale.status !== "active") return { ok: false, reason: "venda inativa" };
-  const [{ data: application }, { data: items }, { data: store }, { data: policyRow }] = await Promise.all([
+  const [{ data: application }, { data: items }, { data: store }, { data: policyRow, error: policyError }] = await Promise.all([
     client.from("applications").select("protocol, customer_id").eq("id", sale.application_id).maybeSingle(),
     client.from("installments").select("installment_number, due_on, amount_cents, boleto_url, digitable_line").eq("sale_id", saleId).not("status", "in", "(paid,cancelled)").is("agreement_id", null).lt("due_on", today()).order("due_on"),
     client.from("stores").select("name").eq("id", sale.store_id).maybeSingle(),
-    client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
+    client.rpc("collection_policy_calendar"),
   ]);
   if (!application || !items?.length) return { ok: false, reason: "sem parcela vencida" };
+  if (!policyRow || policyError) return { ok: false, reason: "calendário de cobrança indisponível" };
   const { data: customer } = await client.from("customers").select("full_name, phone, email, cpf").eq("id", application.customer_id).maybeSingle();
   if (!customer) return { ok: false, reason: "cliente não encontrado" };
   // Good practice: only between 8h and 20h (Brasília), respecting "do not contact" requests.

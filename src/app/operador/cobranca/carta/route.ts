@@ -20,16 +20,18 @@ export async function GET(request: Request) {
   const client = context.client;
   const { data: sale } = await client.from("sales").select("id, application_id, store_id, created_at").eq("id", saleId).maybeSingle();
   if (!sale) return new Response("Venda não encontrada.", { status: 404 });
-  const [{ data: application }, { data: items }, { data: store }, { data: settings }] = await Promise.all([
+  const [{ data: application }, { data: items }, { data: store }, { data: settings }, { data: policyRow, error: policyError }] = await Promise.all([
     client.from("applications").select("protocol, customer_id, sale_description").eq("id", sale.application_id).maybeSingle(),
     client.from("installments").select("installment_number, due_on, amount_cents, digitable_line").eq("sale_id", saleId).not("status", "in", "(paid,cancelled)").is("agreement_id", null).lt("due_on", today()).order("due_on"),
     client.from("stores").select("name").eq("id", sale.store_id).maybeSingle(),
-    client.from("platform_settings").select("late_fee_bps, late_interest_monthly_bps, beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email").eq("singleton", true).maybeSingle(),
+    client.rpc("collection_policy_calendar"),
   ]);
   if (!application || !items?.length) return new Response("Esta venda não tem parcelas vencidas.", { status: 409 });
   const { data: customer } = await client.from("customers").select("full_name, cpf, address_line, address_number, address_complement, neighborhood, city, state, postal_code").eq("id", application.customer_id).maybeSingle();
   if (!customer) return new Response("Cliente não encontrado.", { status: 404 });
-  const policy = readCollectionPolicy(settings);
+  if (!policyRow || policyError) return new Response("Calendário de cobrança indisponível.", { status: 503 });
+  const policy = readCollectionPolicy(policyRow);
   const lines = items.map((item) => ({ ...item, updated: Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy) }));
   const total = lines.reduce((sum, item) => sum + item.updated, 0);
   const creditor = settings?.beneficiary_legal_name ?? "CredMaisPay";
