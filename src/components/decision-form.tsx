@@ -13,6 +13,7 @@ type Props = {
   applicationId: string;
   company?: ApprovalCompany | null;
   exposure?: CreditExposure;
+  storeExposure?: CreditExposure;
   proposedAmount: number;
   proposedEntry: number;
   proposedInstallmentCount: number;
@@ -49,7 +50,7 @@ const REASON_TEMPLATES: Record<"rejected" | "needs_information", string[]> = {
 };
 
 /** `aiRequest`: draft of "Pedir informação" built from the AI document findings (the analyst edits and sends). */
-export function DecisionForm({ applicationId, company, exposure, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays = 7, mode, aiRequest, queueReturn, requestDocuments = false }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string; requestDocuments?: boolean }) {
+export function DecisionForm({ applicationId, company, exposure, storeExposure, proposedAmount, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays = 7, mode, aiRequest, queueReturn, requestDocuments = false }: Props & { validDays?: number; mode?: "analise"; aiRequest?: { text: string; documents: string[] } | null; queueReturn?: string; requestDocuments?: boolean }) {
   const [requestedDocs, setRequestedDocs] = useState<string[]>([]);
   const [actionType, setActionType] = useState<(typeof ACTIONS)[number]["value"]>(requestDocuments ? "needs_information" : "approved");
   const [state, formAction, pending] = useActionState(reviewApplication, {});
@@ -88,6 +89,7 @@ export function DecisionForm({ applicationId, company, exposure, proposedAmount,
       {actionType === "approved" && <>
         {company && <CompanyApproval company={company} />}
         {exposure && quote && <CreditLimitSummary exposure={exposure} newCents={saleCents - entryCents} />}
+        {storeExposure && quote && <CreditLimitSummary store exposure={storeExposure} newCents={saleCents - entryCents} />}
         <div className="form-grid">
           <div className="form-field"><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /><small className={saleTooHigh ? "field-error" : "form-microcopy"}>{saleTooHigh ? `O valor aprovado pode ser de até ${brl(proposedAmount)}.` : `Proposto: ${brl(proposedAmount)} (máximo)`}</small></div>
           <div className="form-field"><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /><small className={entryTooHigh ? "field-error" : "form-microcopy"}>{entryTooHigh ? "A entrada precisa ser menor que o valor aprovado." : `Proposta: ${brl(proposedEntry)}`}</small></div>

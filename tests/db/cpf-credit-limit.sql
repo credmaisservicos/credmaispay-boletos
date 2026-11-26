@@ -1,6 +1,7 @@
 do $$
 declare
   v_analyst uuid:=gen_random_uuid();
+  v_admin uuid:=gen_random_uuid();
   v_store_a uuid:=gen_random_uuid();
   v_store_b uuid:=gen_random_uuid();
   v_customer_a uuid:=gen_random_uuid();
@@ -12,9 +13,11 @@ declare
   v_sale uuid:=gen_random_uuid();
   v_today date:=(now() at time zone 'America/Sao_Paulo')::date;
   v_result text;
+  v_claims jsonb;
 begin
-  insert into auth.users(id,email) values(v_analyst,v_analyst||'@example.invalid');
-  insert into public.user_memberships(user_id,role,operator_role) values(v_analyst,'operator','analyst');
+  insert into auth.users(id,email) values(v_analyst,v_analyst||'@example.invalid'),(v_admin,v_admin||'@example.invalid');
+  insert into public.user_memberships(user_id,role,operator_role) values(v_analyst,'operator','analyst'),(v_admin,'operator','admin');
+  insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at) values(gen_random_uuid(),v_admin,'verified','totp',now(),now());
   insert into public.stores(id,slug,name) values
     (v_store_a,'credito-qa-'||v_store_a,'Loja A QA'),(v_store_b,'credito-qa-'||v_store_b,'Loja B QA');
   insert into public.customers(id,store_id,created_by,cpf,full_name,phone,email) values
@@ -57,13 +60,41 @@ begin
     raise exception 'automatic decision did not keep an over-limit proposal in the queue: %',v_result;
   end if;
 
+  update public.cpf_credit_limits set limit_cents=16000 where cpf=v_cpf;
+  v_claims:=jsonb_build_object('sub',v_admin,'role','authenticated','aal','aal2',
+    'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now()))-301)));
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  set local role authenticated;
+  begin
+    perform public.set_store_credit_portfolio(v_store_b,7000);
+    raise exception 'an old MFA claim changed the store ceiling';
+  exception when invalid_authorization_specification then null; end;
+  perform set_config('request.jwt.claims',jsonb_set(v_claims,'{amr,0,timestamp}',to_jsonb(floor(extract(epoch from now()))))::text,true);
+  perform public.set_store_credit_portfolio(v_store_b,7000);
+  reset role;
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  set local role service_role;
+  v_result:=public.auto_approve_application(v_new);
+  reset role;
+  if v_result is distinct from 'limite_loja' or (select status from public.applications where id=v_new)<>'submitted' then
+    raise exception 'automatic decision did not respect the store portfolio ceiling: %',v_result;
+  end if;
+  update public.cpf_credit_limits set limit_cents=14000 where cpf=v_cpf;
+
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_analyst,'role','authenticated','aal','aal2')::text,true);
   set local role authenticated;
+  begin
+    perform public.set_store_credit_portfolio(v_store_b,null);
+    raise exception 'a credit analyst changed the store ceiling';
+  exception when insufficient_privilege then null; end;
   begin
     perform public.review_application(v_new,'approved',null,10000,2000,2,0,v_today+7,'{}');
     raise exception 'a manual over-limit decision did not require a justification';
   exception when sqlstate 'P0L01' then null; end;
   perform public.review_application(v_new,'approved','Exceção revisada no caso QA.',10000,2000,2,0,v_today+7,'{}');
+  if (select open_cents from public.store_credit_portfolios(array[v_store_b])) is distinct from 8000 then
+    raise exception 'store balance does not include the approved operation';
+  end if;
   reset role;
   if not exists(select from public.audit_events where application_id=v_new and event_type='application.approved'
     and details->'cpf_limit' @> '{"limit_cents":14000,"open_cents":7000,"new_cents":8000,"reason":"Exceção revisada no caso QA."}'::jsonb) then

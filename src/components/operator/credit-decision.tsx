@@ -40,6 +40,7 @@ export type CreditDecisionProps = {
   applicationId: string;
   company?: ApprovalCompany | null;
   exposure?: CreditExposure;
+  storeExposure?: CreditExposure;
   customerName: string;
   proposedAmount: number;
   proposedEntry: number;
@@ -59,7 +60,7 @@ export type CreditDecisionProps = {
  * Decision panel of the sequence screen. Choosing Aprovar/Ajuste/Recusar (button or key A/J/R) never sends anything:
  * "Registrar" starts an 8 s countdown with "Desfazer" and only then submits the form. The AI is not consulted here.
  */
-export function CreditDecision({ applicationId, company, exposure, customerName, proposedAmount, proposedEntry, proposedInstallmentCount, proposedInstallmentCents, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest }: CreditDecisionProps) {
+export function CreditDecision({ applicationId, company, exposure, storeExposure, customerName, proposedAmount, proposedEntry, proposedInstallmentCount, proposedInstallmentCents, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest }: CreditDecisionProps) {
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [action, setAction] = useState<Action>("approved");
   const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
@@ -136,6 +137,7 @@ export function CreditDecision({ applicationId, company, exposure, customerName,
       {action === "approved" && <>
         {company && <CompanyApproval company={company} />}
         {exposure && quote && <CreditLimitSummary exposure={exposure} newCents={saleCents - entryCents} />}
+        {storeExposure && quote && <CreditLimitSummary store exposure={storeExposure} newCents={saleCents - entryCents} />}
         <div className="cd-grid">
           <div><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /></div>
           <div><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /></div>

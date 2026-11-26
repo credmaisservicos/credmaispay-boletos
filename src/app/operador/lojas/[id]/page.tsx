@@ -16,7 +16,7 @@ import { canInviteStoreBranch, operatorStoreHref, operatorStoreRegistrationHref,
 import { selectAllPages } from "@/lib/queries/batch";
 import { AUDIT_EVENT_LABELS, FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant } from "@/lib/ui/labels";
 import { addDays } from "@/lib/ui/dates";
-import { saveStoreNotes, setStoreUnblock } from "@/app/actions/improvements";
+import { saveStoreCreditPortfolio, saveStoreNotes, setStoreUnblock } from "@/app/actions/improvements";
 import { registrationMissing, STORE_REGISTRATION_COLUMNS, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { formatCpf } from "@/lib/ui/labels";
 import { ErrorNote } from "@/components/ui";
@@ -33,7 +33,7 @@ type BranchRow = { id: string; name: string; active: boolean; slug: string; addr
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string; rede?: string }>;
+  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string; rede?: string; carteira?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -115,6 +115,9 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   // Settings actions come back with a result flag: open the settings tab so the result is next to the form.
   const settingsResult = ["convite", "criada", "usuario", "repasse", "desbloqueio", "notas", "cadastro", "credenciamento", "filial", "condicoes", "sessoes", "loja", "erro"].some((key) => query[key as keyof typeof query]);
   const tab = query.aba === "clientes" || query.aba === "historico" || query.aba === "config" ? query.aba : settingsResult ? "config" : "visao";
+  const { data: portfolios, error: portfolioError } = tab === "config" && canAdmin
+    ? await client.rpc("store_credit_portfolios", { p_store_ids: [id] }) : { data: null, error: null };
+  const portfolio = portfolios?.[0];
   const customerPage = Math.max(1, Math.min(Number(query.pagina) || 1, 100000));
   const voltar = storeDirectoryQuery(query.voltar);
   const tabHref = (name: string) => operatorStoreHref(store.id, { aba: name === "visao" ? undefined : name, voltar });
@@ -274,7 +277,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.erro === "sessoes" && <div className="form-error mb-4" role="alert">Não foi possível encerrar as sessões.</div>}
 
       {tab === "config" && <>
-      <nav className="ob-chips fc-jump" aria-label="Ir para a seção">{([["conta", "Conta de recebimento"], ["condicoes", "Condições"], ["mensalidade", "Mensalidade"], ["usuarios", "Usuários"], ["cadastro", "Dados cadastrais"], ["credenciamento", "Credenciamento"], ["filiais", "Acessos externos"], ["notas", "Notas"], ["status", "Status"]] as const).map(([anchor, label]) => <a key={anchor} className="ob-chip" href={`#${anchor}`}>{label}</a>)}</nav>
+      <nav className="ob-chips fc-jump" aria-label="Ir para a seção">{([["conta", "Conta de recebimento"], ["condicoes", "Condições"], ["carteira", "Teto da carteira"], ["mensalidade", "Mensalidade"], ["usuarios", "Usuários"], ["cadastro", "Dados cadastrais"], ["credenciamento", "Credenciamento"], ["filiais", "Acessos externos"], ["notas", "Notas"], ["status", "Status"]] as const).filter(([anchor]) => anchor !== "carteira" || canAdmin).map(([anchor, label]) => <a key={anchor} className="ob-chip" href={`#${anchor}`}>{label}</a>)}</nav>
       <div className="detail-main store-detail-layout fc-config">
         <div className="grid gap-3">
           <section className="detail-card">
@@ -377,6 +380,20 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
 
         <aside className="grid gap-3">
           {feeCard}
+          {canAdmin && <section className="detail-card" id="carteira">
+            <h2>Teto da carteira da loja</h2>
+            {query.carteira && <p className="info-banner" role="status">Teto da carteira salvo.</p>}
+            {query.erro === "carteira" && <ErrorNote>Não foi possível salvar o teto. Confira o valor e tente novamente.</ErrorNote>}
+            <p>Compras acima do teto seguem para decisão humana.{portfolio ? ` Principal em aberto ${formatCents(portfolio.open_cents)}.` : ""}</p>
+            {portfolioError ? <ErrorNote retry>Não foi possível consultar a carteira.</ErrorNote> : <form action={saveStoreCreditPortfolio} className="decision-form">
+              <input type="hidden" name="store_id" value={store.id} />
+              <div className="form-field"><label htmlFor="store-credit-portfolio">Teto (R$)</label>
+                <input id="store-credit-portfolio" name="limit" inputMode="decimal" defaultValue={portfolio ? (portfolio.limit_cents / 100).toFixed(2).replace(".", ",") : ""} />
+                <small className="form-microcopy">Deixe vazio para retirar o teto desta unidade.</small>
+              </div>
+              <button type="submit" className="button-primary">Salvar teto da carteira</button>
+            </form>}
+          </section>}
           <section className="detail-card" id="condicoes">
             <h2>Condições desta loja</h2>
             <p>Em uso: comissão {percentText(store.commission_rate_bps ?? billing?.commission_rate_bps ?? 0)}, mensalidade {(store.monthly_fee_cents ?? billing?.monthly_fee_cents) === 0 ? "R$ 0,00 (isenta)" : formatCents(Number(store.monthly_fee_cents ?? billing?.monthly_fee_cents ?? 0))} e setup {(store.setup_fee_cents ?? billing?.setup_fee_cents) === 0 ? "R$ 0,00 (isento)" : formatCents(Number(store.setup_fee_cents ?? billing?.setup_fee_cents ?? 0))}{store.monthly_fee_since ? ` (mensalidade desde ${formatDay(store.monthly_fee_since)})` : ""}. Padrão da plataforma: {percentText(billing?.commission_rate_bps ?? 0)}, {formatCents(Number(billing?.monthly_fee_cents ?? 0))} por mês e {formatCents(Number(billing?.setup_fee_cents ?? 0))} de setup.</p>

@@ -6634,6 +6634,7 @@ export type Database = {
           cnpj: string | null
           commission_rate_bps: number | null
           created_at: string
+          credit_portfolio_limit_cents: number | null
           email: string | null
           id: string
           legal_name: string | null
@@ -6676,6 +6677,7 @@ export type Database = {
           cnpj?: string | null
           commission_rate_bps?: number | null
           created_at?: string
+          credit_portfolio_limit_cents?: number | null
           email?: string | null
           id?: string
           legal_name?: string | null
@@ -6718,6 +6720,7 @@ export type Database = {
           cnpj?: string | null
           commission_rate_bps?: number | null
           created_at?: string
+          credit_portfolio_limit_cents?: number | null
           email?: string | null
           id?: string
           legal_name?: string | null
@@ -9639,6 +9642,14 @@ export type Database = {
       cpf_credit_exposure: {
         Args: { p_application_id: string }
         Returns: { limit_cents: number; open_cents: number }[]
+      }
+      store_credit_portfolios: {
+        Args: { p_store_ids: string[] }
+        Returns: { store_id: string; limit_cents: number; open_cents: number }[]
+      }
+      set_store_credit_portfolio: {
+        Args: { p_store_id: string; p_limit_cents: number | null }
+        Returns: undefined
       }
       set_default_addon_rate: {
         Args: { p_rate_bps: number }

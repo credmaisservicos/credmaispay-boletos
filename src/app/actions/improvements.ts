@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 
 const field = (formData: FormData, key: string) => {
@@ -139,6 +140,23 @@ export async function setCreditLimit(formData: FormData) {
   if (error) redirect(withParam(back, "erro=limite"));
   revalidatePath(back.split("?")[0]);
   redirect(withParam(back, "limite=1"));
+}
+
+export async function saveStoreCreditPortfolio(formData: FormData) {
+  const { client } = await operator("admin");
+  const id = uuid(field(formData, "store_id"));
+  if (!id.success) redirect("/operador/lojas");
+  const path = `/operador/lojas/${id.data}`;
+  const back = `${path}?aba=config`;
+  const value = field(formData, "limit");
+  const cents = value ? parseMoneyCents(value) : null;
+  if (cents !== null && (!Number.isSafeInteger(cents) || cents < 0 || cents > 999999999999)) redirect(`${back}&erro=carteira#carteira`);
+  await requireFreshMfa(client, `${back}#carteira`);
+  const { error } = await client.rpc("set_store_credit_portfolio", { p_store_id: id.data, p_limit_cents: cents });
+  if (error) redirect(`${back}&erro=carteira#carteira`);
+  revalidatePath(path);
+  revalidatePath("/operador/fila");
+  redirect(`${back}&carteira=1#carteira`);
 }
 
 export async function flagDocument(formData: FormData) {

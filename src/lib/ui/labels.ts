@@ -95,6 +95,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "store.status_changed": "Status da loja alterado",
   "store.billing_profile_updated": "Dados do carnê atualizados",
   "store.payout_destination_updated": "Conta de recebimento alterada",
+  "store.credit_portfolio_changed": "Teto da carteira da loja alterado",
   "entry.charge_created": "Pix da entrada gerado",
   "entry.paid": "Entrada paga à CredMaisPay",
   "installment.paid": "Parcela paga à CredMaisPay",

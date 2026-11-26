@@ -152,12 +152,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.rpc("application_document_access", { p_application_id: id }),
   ]);
   // Analysis aids: assignment, checklist, internal notes, document flags, CPF credit limit, next in queue.
-  const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditExposure }, { data: nextRows }, { data: aiReview }] = await Promise.all([
+  const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditExposure }, { data: storeExposure }, { data: nextRows }, { data: aiReview }] = await Promise.all([
     client.from("application_assignments").select("user_id, assigned_at").eq("application_id", id).maybeSingle(),
     client.from("application_checklists").select("items, updated_at").eq("application_id", id).maybeSingle(),
     client.from("application_notes").select("id, author_id, body, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(50),
     client.from("document_reviews").select("document_id, issue, flagged_at").eq("application_id", id),
     !company && !sale && canCredit ? client.rpc("cpf_credit_exposure", { p_application_id: id }) : { data: null },
+    !sale && canCredit ? client.rpc("store_credit_portfolios", { p_store_ids: [application.store_id] }) : { data: null },
     client.from("applications").select("id").eq("status", "submitted").neq("id", id).order("customer_waiting", { ascending: false }).order("submitted_at", { ascending: true }).limit(1),
     client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at, documents_ok, document_findings").eq("application_id", id).maybeSingle(),
   ]);
@@ -392,7 +393,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} company={Boolean(company)} />
       </div>
       <div className="sd-col">
-        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} exposure={creditExposure?.[0]} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
+        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(validitySettings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
         {inReview && !canDecide && <section className="detail-card" id="analise" tabIndex={-1}>
           <h2>Decisão de crédito</h2>
           <p>{canCredit ? "A solicitação está com outro analista. Somente ele ou um administrador pode registrar a decisão." : "A análise de crédito é feita por analistas e administradores."}</p>

@@ -146,5 +146,6 @@ Validação desta retomada da Fase 2: Postgres descartável aplicou 294 migratio
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | F3-01 / D4 | Feito localmente | Migration `202611260314` calcula o principal em aberto nas lojas e reserva aprovações válidas. Decisões para o mesmo CPF são serializadas no banco. Os dois formulários mostram limite, saldo em aberto e esta compra. A aprovação acima do limite exige justificativa registrada. SQL sintético com duas lojas confirmou exposição de R$ 70,00, recusa da automação e aprovação humana auditada. Lint, tipos e 1.196/1.196 testes Node passaram. |
+| F3-02 | Feito localmente | Migration `202611260315` adiciona teto opcional por loja. A fila e os formulários de decisão mostram o alerta. Acima do teto, a solicitação fica para análise humana. Só administrador com código recente pode alterar o valor, com auditoria. Teste SQL confirmou recusa da aprovação automática, decisão humana e saldo computado na própria loja. |
 
 Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Postgres descartável. A tela de comissões foi conferida no Chromium local em 1365 e 390 px com dados de prévia. As validações do Asaas foram simuladas até esta etapa.

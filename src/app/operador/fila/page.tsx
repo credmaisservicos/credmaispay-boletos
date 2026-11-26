@@ -83,14 +83,17 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   // Second round: details of the rows on screen and of the "waiting for the store" lane.
   const lane=(waitingApps??[]) as {id:string;protocol:string;customer_id:string;store_id:string}[];
   const pageIds=pageRows.map(row=>row.id);
-  const [{data:customerRows},{data:applicationContexts},{data:viewerRows},{data:requestRows},{data:firstSeen,error:submissionsError},{data:visibleStores}]=await Promise.all([
+  const [{data:customerRows},{data:applicationContexts},{data:viewerRows},{data:requestRows},{data:firstSeen,error:submissionsError},{data:visibleStores},{data:creditPortfolios}]=await Promise.all([
     selectByIds<{id:string;full_name:string;cpf:string}>(client,"customers","id, full_name, cpf",[...pageRows.map(row=>row.customer_id),...lane.map(row=>row.customer_id)]),
-    selectByIds<{ id: string; operator_priority: boolean; field_agent_id: string | null; buyer_company: { legal_name: string } | null }>(raw,"applications","id, operator_priority, field_agent_id, buyer_company",pageIds),
+    selectByIds<{ id: string; operator_priority: boolean; field_agent_id: string | null; buyer_company: { legal_name: string } | null; proposed_entry_cents: number }>(raw,"applications","id, operator_priority, field_agent_id, buyer_company, proposed_entry_cents",pageIds),
     pageIds.length?raw.from("application_viewers").select("application_id,user_id,seen_at").in("application_id",pageIds).neq("user_id",user.id).gte("seen_at",new Date(clock()-VIEWER_WINDOW_MS).toISOString()).limit(200):Promise.resolve({data:[]}),
     selectByIds<{application_id:string;reason:string|null;created_at:string}>(client,"application_decisions","application_id, reason, created_at",lane.map(row=>row.id),"application_id",{action:"needs_information"}),
     selectByIds<{id:string;submitted_at:string|null}>(client,"applications","id, submitted_at",decisionsError ? [] : decidedToday.map(row=>row.application_id)),
     selectByIds<{id:string;name:string;phone:string|null;whatsapp:string|null}>(client,"stores","id, name, phone, whatsapp",[...pageRows,...lane].map(row=>row.store_id)),
+    canCredit && pageRows.length ? client.rpc("store_credit_portfolios", { p_store_ids: [...new Set(pageRows.map(row => row.store_id))] }) : { data: null },
   ]);
+  const portfolioOf = new Map(((creditPortfolios ?? []) as { store_id: string; open_cents: number; limit_cents: number }[])
+    .map(row => [row.store_id, row]));
   const storeById=new Map(visibleStores.map(store=>[store.id,store]));
   const customerOf=new Map(customerRows.map(row=>[row.id,row]));
   const contextOf=new Map(applicationContexts.map(row=>[row.id,row]));
@@ -215,6 +218,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             const inStore = row.customer_waiting && row.status === "submitted";
             const sla = row.status !== "submitted" ? null : left <= 0 ? { tone: "is-late", text: `Atrasada há ${Math.max(1, Math.round(-left))} min` } : left <= target * .3 ? { tone: "is-near", text: `${Math.ceil(left)} min para estourar` } : { tone: "is-ok", text: `${Math.ceil(left)} min de folga` };
             const context = contextOf.get(row.id);
+            const portfolio = portfolioOf.get(row.store_id);
+            const aboveStoreLimit = portfolio && context && portfolio.open_cents + row.proposed_sale_amount_cents - context.proposed_entry_cents > portfolio.limit_cents;
             const title = context?.buyer_company?.legal_name ?? row.customer_name;
             const priority = context?.operator_priority ?? false, viewer = viewerOf.get(row.id);
             const phone = digits(store?.phone) || digits(store?.whatsapp);
@@ -237,6 +242,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                     {viewer && <span className="qb-tag is-lock"><Eye size={12} aria-hidden="true" /> {viewer} está vendo</span>}
                     {priority && <span className="qb-tag">Prioridade</span>}
                     {AI_TAG[row.recommendation ?? ""] && <span className="qb-tag">{AI_TAG[row.recommendation ?? ""]}</span>}
+                    {aboveStoreLimit && <span className="qb-tag">Acima do teto da loja</span>}
                   </span></div>
               </div>
               <div><span className="screen-reader-only">Valor da venda: </span><b>{formatCents(row.proposed_sale_amount_cents)}</b><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></div>
