@@ -1,0 +1,54 @@
+do $$
+declare
+  v_admin uuid:=gen_random_uuid();
+  v_change uuid:=gen_random_uuid();
+  v_cpf text:='39211234012';
+  v_claims jsonb;
+  v_validity integer;
+begin
+  select approval_valid_days into v_validity from public.platform_settings where singleton;
+  insert into auth.users(id,email) values(v_admin,v_admin||'@example.invalid');
+  insert into public.user_memberships(user_id,role,operator_role) values(v_admin,'operator','admin');
+  insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
+  values(gen_random_uuid(),v_admin,'verified','totp',now(),now());
+  v_claims:=jsonb_build_object('role','authenticated','aal','aal2','sub',v_admin,
+    'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now()))-301)));
+  perform set_config('request.jwt.claims',v_claims::text,true);
+  set local role authenticated;
+  begin
+    perform public.set_approval_validity(9);
+    raise exception 'expired confirmation changed approval validity';
+  exception when invalid_authorization_specification then null; end;
+  begin
+    perform public.set_auto_approval(false,50000,3);
+    raise exception 'expired confirmation changed automatic approval';
+  exception when invalid_authorization_specification then null; end;
+  begin
+    perform public.set_cpf_credit_limit(v_cpf,50000,'QA');
+    raise exception 'expired confirmation changed CPF limit';
+  exception when invalid_authorization_specification then null; end;
+  begin
+    perform public.revert_platform_settings(v_change,array['approval_valid_days']);
+    raise exception 'expired confirmation could restore a credit setting';
+  exception when invalid_authorization_specification then null; end;
+
+  perform set_config('request.jwt.claims',jsonb_set(v_claims,'{amr,0,timestamp}',to_jsonb(floor(extract(epoch from now()))))::text,true);
+  perform public.set_approval_validity(9);
+  perform public.set_auto_approval(false,50000,3);
+  perform public.set_cpf_credit_limit(v_cpf,50000,'QA');
+  reset role;
+  if not exists(select 1 from public.platform_settings where singleton and approval_valid_days=9 and not auto_approve_enabled
+      and auto_approve_max_cents=50000 and auto_approve_min_paid=3)
+    or not exists(select 1 from public.cpf_credit_limits where cpf=v_cpf and limit_cents=50000) then
+    raise exception 'recent confirmation did not authorize credit settings';
+  end if;
+  insert into public.security_events(id,actor_id,event_type,details)
+  values(v_change,v_admin,'settings.changed',jsonb_build_object('approval_valid_days',jsonb_build_object('de',v_validity,'para',9)));
+  set local role authenticated;
+  perform public.revert_platform_settings(v_change,array['approval_valid_days']);
+  reset role;
+  if (select approval_valid_days from public.platform_settings where singleton) is distinct from v_validity then
+    raise exception 'recent confirmation did not authorize restoring the setting';
+  end if;
+end;
+$$;

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { storeCan } from "@/lib/store/permissions";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -21,6 +22,8 @@ export async function saveApprovalValidity(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator" || context.membership.operator_role !== "admin") redirect("/acesso-negado");
   const days = Number(field(formData, "approval_valid_days"));
+  if (!Number.isInteger(days) || days < 1 || days > 30) redirect("/operador/configuracoes/validade?erro=validade");
+  await requireFreshMfa(context.client, "/operador/configuracoes/validade");
   const { error } = await context.client.rpc("set_approval_validity", { p_days: days });
   if (error) redirect("/operador/configuracoes/validade?erro=validade");
   revalidatePath("/operador/configuracoes", "layout");
@@ -33,6 +36,7 @@ export async function saveAutoApproval(formData: FormData) {
   const maxCents = parseMoneyCents(field(formData, "auto_max_reais"));
   const minPaid = Number(field(formData, "auto_min_paid"));
   if (!Number.isSafeInteger(maxCents) || maxCents > 10_000_000 || !Number.isInteger(minPaid) || minPaid < 1 || minPaid > 100) redirect("/operador/configuracoes/aprovacao-automatica?erro=automatica");
+  await requireFreshMfa(context.client, "/operador/configuracoes/aprovacao-automatica");
   const { error } = await context.client.rpc("set_auto_approval", { p_enabled: formData.get("auto_enabled") === "on", p_max_cents: maxCents, p_min_paid: minPaid });
   if (error) redirect("/operador/configuracoes/aprovacao-automatica?erro=automatica");
   revalidatePath("/operador/configuracoes", "layout");

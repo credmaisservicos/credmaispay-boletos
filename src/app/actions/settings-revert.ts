@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
 import { REVERTIBLE_SETTINGS } from "@/lib/operator/settings-history";
 import { SETTINGS_SECTIONS, settingsHref } from "@/app/operador/configuracoes/sections";
@@ -20,6 +21,7 @@ export async function revertSettingsChange(formData: FormData) {
   const back = SETTINGS_SECTIONS.map((section) => settingsHref(section.slug)).find((href) => href === from) ?? "/operador/configuracoes/historico";
   const parsed = input.safeParse({ event: formData.get("event"), keys: formData.getAll("keys").map(String) });
   if (!parsed.success || parsed.data.keys.some((key) => !REVERTIBLE_SETTINGS.has(key))) redirect(`${back}?erro=desfazer`);
+  await requireFreshMfa(context.client, back);
   const { error } = await context.client.rpc("revert_platform_settings", { p_event: parsed.data.event, p_keys: parsed.data.keys });
   if (error) redirect(`${back}?erro=desfazer`);
   revalidatePath("/operador/configuracoes", "layout");
