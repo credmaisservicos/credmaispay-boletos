@@ -1,0 +1,45 @@
+# Credenciamento de lojas
+
+Versão 1.0. Vigência e partes constam no documento emitido para cada unidade.
+
+| Documento | Quem aceita ou recebe | Quando e onde |
+| --- | --- | --- |
+| [Credenciamento](01-contrato-credenciamento.md) | Representante com poderes | Credenciamento e reaceite em Minha loja › Contratos |
+| [Anexo I · Condições comerciais](02-anexo-I-condicoes-comerciais.md) | Representante da unidade | Junto ao credenciamento e à adesão de Filial |
+| [Anexo II · Antecipação](03-anexo-II-antecipacao.md) | Representante da unidade | No aceite do credenciamento, consultável junto às condições comerciais |
+| [Anexo III · Conferência e fraude](04-anexo-III-conferencia-e-fraude.md) | Representante da unidade | No aceite, com orientação à equipe de atendimento |
+| [Anexo IV · Dados pessoais](05-anexo-IV-dados-pessoais.md) | Representante da unidade | No aceite e nas informações de privacidade |
+| [Anexo V · Plataforma e API](06-anexo-V-plataforma-e-api.md) | Representante da unidade | No aceite e nas integrações habilitadas |
+| [Anexo VI · Venda B2B](07-anexo-VI-venda-b2b.md) | Representante de unidade com B2B | No credenciamento ou na adesão com B2B habilitado |
+| [Adesão de Unidade](08-termo-adesao-unidade.md) | Representante da Unidade | Na ativação de Unidade ou Filial, com Anexo I próprio |
+| [Responsabilidade de acesso](09-termo-responsabilidade-acesso.md) | Funcionário da loja e operador | Primeiro acesso individual e mudança de versão |
+| [Texto da tela de aceite](10-texto-tela-aceite.md) | Representante com poderes | Antes da confirmação por código |
+| [Aviso de alteração](11-aviso-alteracao.md) | Responsável pela loja | Painel, e-mail e WhatsApp antes da vigência |
+| [Encerramento](12-termo-encerramento.md) | Responsável pela loja e operador | Na formalização do encerramento e na consulta do histórico |
+
+## Origem dos dados
+
+| Variáveis | Origem |
+| --- | --- |
+| `empresa.razao_social`, `empresa.cnpj`, `empresa.endereco`, `empresa.email_suporte`, `empresa.telefone_suporte` | `platform_settings.beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `support_email` e `support_phone`. A identificação da credora depende da D16. |
+| `loja.razao_social`, `loja.documento`, `loja.endereco`, `responsavel.nome`, `responsavel.cpf_mascarado` | Cadastro aprovado em `store_signups` e `stores`, com poderes conferidos na F16-05. O CPF fica mascarado no documento final. |
+| `unidade.nome`, `unidade.matriz`, `unidade.credenciamento_versao` | Unidade ativa, `stores.parent_store_id` e versão vigente aceita pelo titular ou pela Matriz. A conferência de vínculos segue `docs/multiple-units.md`. |
+| `anexo1.adesao`, `anexo1.mensalidade`, `anexo1.dias_gratis`, `anexo1.comissao`, `anexo1.prazo_bloqueio_adesao` | Condições da Unidade ou padrão da plataforma. Fontes atuais: `set_store_fees_with_setup`, `generate_monthly_fees`, `private.store_is_blocked`, `billing_start_on`, `trial_days` e `setup_block_days`. |
+| `anexo1.segmento`, `anexo1.b2b`, `anexo1.horario_analise`, `anexo1.validade_aprovacao` | `stores.segment`, fluxo de compradora em `buyer_company`, horário e validade em `platform_settings`. |
+| `anexo1.pix_tipo`, `anexo1.pix_mascarado`, `anexo1.pix_titular` | Destino efetivo da Unidade ou Matriz e conferência de titularidade F15-14. Tipo e titularidade precedem o mascaramento. |
+| `anexo1.prazo_antecipacao` | `PRODUCT.md` informa envio em até 24 horas. Nascimento e aprovação: `private.ensure_store_advance`, `approve_store_advance` e cron de repasses. Aplicação contratual configurável é F16-12. |
+| `anexo1.prazo_aviso_mudanca`, `anexo1.prazo_contestacao`, `anexo1.prazo_troca_pix`, `anexo1.prazo_aviso_devolucao`, `anexo1.prazo_devolucao_antecipacao`, `anexo1.prazo_sigilo`, `anexo1.prazo_encerramento`, `anexo1.prazo_consulta`, `anexo1.prazo_aviso_incidente`, `anexo1.prazo_aviso_api`, `anexo1.canal_contestacao` | F16-12 deve prover valor e regra de aplicação em conjunto com F4-04, F4-05 e F16-07 a F16-10. Prazos propostos no prompt: aviso de mudança e encerramento de 30 dias, consulta por 90 dias, aviso de devolução em 2 dias úteis, devolução de antecipação em 5 dias úteis, sigilo por 5 anos, incidente em 48 horas e aviso de versão da API em 90 dias. Esses prazos só podem ser renderizados à loja quando seus fluxos estiverem prontos. |
+| `documento.versao`, `documento.vigencia`, `documento.hash`, `aceite.data`, `aceite.documentos_url`, `aceite.painel_url` | Versão, data, hash e rotas autorizadas da contratação. O hash impresso identifica o texto. O hash dos bytes do PDF é verificado separadamente no download. |
+| `pessoa.nome`, `pessoa.funcao` | Usuário e função ativa na Unidade ou no painel do operador no momento do aceite. |
+| `alteracao.resumo`, `alteracao.antes`, `alteracao.depois` | Diferença registrada entre versões publicadas, revisada pelo operador no F16-03 e usada no aviso F16-07. |
+| `encerramento.data`, `encerramento.solicitante`, `encerramento.vendas`, `encerramento.antecipacoes`, `encerramento.compensacoes` | Registro de encerramento F16-10 e saldo apurado antes de gerar o termo. |
+
+## Regras por jornada
+
+- Crédito e aceite do cliente usam o modelo de `PRODUCT.md`, `counterAcceptContract` e as rotas de contrato e identidade.
+- Cancelamento da venda e suspensão do envio de valores usam `cancel_sale`, `private.cancel_advance_with_sale` e `src/lib/bank/sale-cancellation.ts`. A compensação posterior depende da F16-12.
+- Vínculo de Matriz e Filial e separação por Unidade usam `store_branch_access` e `private.current_store_id()`.
+- Dados pessoais, retenção, provedores e acesso ficam sob as regras de `PRODUCT.md`, do Anexo IV e de `docs/legal/evidencias-aceite-eletronico.md`.
+- As variáveis reconhecidas e o hash do texto são conferidos em `src/lib/contracts/store-terms.ts`. A suíte `tests/store-terms-rendering.test.mjs` valida as variáveis e verifica valores comerciais fixos.
+
+A D16 define quem pode aparecer como credora. A publicação e a operação de aceite dependem das tarefas F16, da confirmação da identidade da credora e do piloto da Unidade.

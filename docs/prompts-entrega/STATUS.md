@@ -173,3 +173,11 @@ Retomada em `fullfocussdev/implementacao-auditoria-20261125`, HEAD inicial `13ab
 | F15-09 | Feito localmente, remediação histórica pendente | Migration `202611260322` guarda na venda os encargos comprovados pelo corpo e hash do contrato aceito. Pix, quitação, renegociação, baixa manual, boletos, notificações e telas usam os valores da venda. Contrato histórico com texto não reconhecido conserva o principal e exige conferência dos encargos. O teste SQL reproduziu a ausência da taxa por venda e verificou, após a mudança, a taxa original e o valor da reserva Pix. Os testes Node conferiram a taxa enviada ao Asaas com dados sintéticos. Cobranças previamente emitidas e valores pagos seguem para a medição e decisão D20. |
 | F15-15 / D22 | Horário feito localmente. Dias bloqueados por D22 | Migration `202611260323` exige horário de Brasília, de 8h inclusive a 20h exclusive, antes de reservar cobranças e lembretes de contrato. SQL confirmou os quatro limites e a ausência de reserva fora da janela. Domingos e feriados aguardam a D22. |
 | F15-35 | Feito localmente | Página original em `/crediario-digital` para óticas, oficinas e lojas de pneus. A cópia e o gerador antigos saíram do projeto. Os dois endereços antigos retornaram 308 para a nova página, que retornou 200. O Edge local exibiu a página em 1.365 e 390 px, com logo carregado, sem rolagem horizontal ou exceção de JavaScript. |
+
+### Fase 16 — Credenciamento e aceite das lojas
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| Documentos | 13 arquivos versionados no Git | [Índice](../contratos/lojas/00-README.md) e [arquivo do modelo anterior](../contratos/arquivo-modelo-antigo/README.md). O índice liga cada grupo de variáveis à fonte existente ou à tarefa que ainda precisa prover o valor. A decisão D16 condiciona o uso real. |
+| F16-02 / F16-13 | Renderização e coerência feitas localmente | Três testes conferem o manifesto dos 13 arquivos, as variáveis reconhecidas, a ausência de valores comerciais fixos fora do anexo e a estabilidade do SHA-256 sobre o texto renderizado. Falta ligar o renderizador às fontes do banco e à tela de publicação. |
+| F16-14 | Parcial | Guia dos documentos e do arquivo histórico atualizado. As instruções operacionais no `PRODUCT.md` e no guia da loja dependem das jornadas de aceite, reaceite e encerramento. |

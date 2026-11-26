@@ -1,78 +1,11 @@
-# Contratos e documentos jurídicos — CredMaisPay Boletos
+# Contratos da CredMaisPay
 
-> **Minutas para revisão.** Estes textos foram redigidos a partir do funcionamento real do sistema e da
-> legislação brasileira, mas não substituem um advogado inscrito na OAB. Antes de usar com clientes e
-> lojas, peça a revisão de um profissional (direito do consumidor, bancário/regulatório e LGPD) e
-> ajuste os campos entre colchetes `[ ]`.
+Os documentos das lojas ficam em [Credenciamento de lojas](lojas/00-README.md), com o fluxo de aceite e a origem das variáveis. O contrato se refere à credora identificada na contratação. A loja vende e entrega. A credora financia, cobra e assume o risco de inadimplência. A loja recebe uma Antecipação por Venda nas condições do `PRODUCT.md`.
 
-## Documentos
+Os [documentos históricos](arquivo-modelo-antigo/README.md) foram preservados integralmente. Eles descrevem o modelo anterior, com a loja como credora e repasses por parcela. Consulte-os apenas para entender a documentação dessa época. A documentação do aceite do cliente está em [Evidências do aceite eletrônico](../legal/evidencias-aceite-eletronico.md).
 
-| Arquivo | Para quem | Onde entra no sistema |
-|---|---|---|
-| [01-contrato-crediario-cliente.md](01-contrato-crediario-cliente.md) | Cliente final | Política de crédito → Contrato do cliente (aceite pelo link do cliente) |
-| [02-contrato-parceria-loja.md](02-contrato-parceria-loja.md) | Loja parceira | Assinado na adesão da loja (fora do sistema ou por assinatura eletrônica) |
-| [03-termos-de-uso.md](03-termos-de-uso.md) | Lojas, equipe e clientes | Link no rodapé do login e do portal do cliente |
-| [04-politica-de-privacidade.md](04-politica-de-privacidade.md) | Todos (LGPD) | Link no rodapé, no portal e na ficha |
-| [05-autorizacao-analise.md](05-autorizacao-analise.md) | Cliente final | Lida pela loja ao cliente antes de marcar a autorização na ficha |
-| [06-termo-acordo-renegociacao.md](06-termo-acordo-renegociacao.md) | Cliente em atraso | Assinado/aceito ao fazer um acordo |
-| [07-termo-responsabilidade-acesso.md](07-termo-responsabilidade-acesso.md) | Equipe CredMaisPay e funcionários das lojas | Aceito no primeiro acesso |
+## Identificação da credora e publicação
 
-## Parecer: dois pontos que precisam ser resolvidos antes de operar
+A decisão D16 continua aberta. O aceite eletrônico comprova a contratação. A autorização para conceder crédito e a identificação da credora dependem do enquadramento da operação. A configuração deve indicar a entidade efetivamente responsável pelo financiamento, pela cobrança, pelas informações de custo e pelo atendimento ao consumidor. O credenciamento em uso real depende dessa identificação, da implementação da frente F16 e da validação do piloto. [Banco Central · Sociedade de Crédito Direto](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=5050&tipo=Resolu%C3%A7%C3%A3o+CMN)
 
-### 1. Quem é o credor (risco regulatório)
-
-Conceder empréstimo ou financiamento a terceiros, cobrando juros, é atividade privativa de
-instituição financeira autorizada pelo Banco Central (Lei 4.595/1964, art. 17). Exercê-la sem
-autorização é crime (Lei 7.492/1986, art. 16). Há três estruturas possíveis:
-
-| Estrutura | Como funciona | Situação |
-|---|---|---|
-| **A. Crediário da loja (recomendada para começar)** | A **loja vende a prazo** e é a credora. A CredMaisPay é **administradora do crediário**: analisa, emite os boletos como mandatária, cobra e repassa. Remuneração paga pela loja (setup, mensalidade, comissão e taxa de administração). | É a estrutura destas minutas e a que mais se aproxima do sistema hoje (a loja só recebe quando o cliente paga, ou seja, o risco de inadimplência é da loja). |
-| B. CredMaisPay compra os recebíveis | A loja vende a prazo e **cede** as parcelas à CredMaisPay (cessão de crédito, CC art. 286), que passa a ser credora e assume o risco. | Possível como fomento mercantil, mas exige ajuste no sistema (pagar a loja na venda) e contrato de cessão. |
-| C. Instituição financeira parceira | Uma financeira/SCD concede o crédito; a CredMaisPay atua como correspondente (Res. CMN 4.935/2021). | Única forma de cobrar juros acima dos limites civis. Exige contrato com a instituição. |
-
-**O texto atual do carnê diz que a CredMaisPay é a "credora".** Na estrutura A, troque para
-"administradora/mandatária" (as minutas já fazem isso) e mantenha a loja como vendedora e credora.
-
-### 2. Valor do acréscimo (risco de juros abusivos)
-
-Quem não é instituição financeira está sujeito à Lei de Usura (Decreto 22.626/1933): juros
-remuneratórios limitados a 12% ao ano, e a jurisprudência do STJ considera a diferença entre preço à
-vista e a prazo como juros quando cobrada por empresa fora do sistema financeiro. As taxas padrão
-configuradas hoje (12,99% por parcela no mensal) resultam em **custo efetivo de dezenas de por cento
-ao mês**, muito acima desse limite.
-
-Antes de vender:
-- **ou** reduza o acréscimo para que o custo efetivo anual fique dentro do limite legal (o contrato
-  agora mostra a taxa efetiva mensal e anual calculada pelo sistema);
-- **ou** opere pela estrutura C, com uma instituição financeira autorizada.
-
-Multa (até 2%, CDC art. 52 §1º) e juros de mora (1% ao mês) já estão dentro do limite no sistema.
-
-## O que a lei exige no contrato do cliente (e onde está)
-
-| Exigência | Base legal | Na minuta 01 |
-|---|---|---|
-| Preço à vista, valor parcelado, taxa efetiva mensal e anual, total a prazo, número e periodicidade das parcelas | CDC art. 52; art. 54-B | Item 2 (preenchido pelo sistema) |
-| Nome, documento e endereço da loja e da administradora | CDC art. 54-B, V | Cabeçalho |
-| Multa até 2%, cobrança sem constrangimento, aviso antes de negativar | CDC arts. 52 §1º, 42 e 43 §2º | Item 4 |
-| Quitação antecipada com desconto proporcional | CDC art. 52 §2º | Item 5 |
-| Arrependimento em 7 dias fora da loja | CDC art. 49 | Item 6 |
-| Dados pessoais com finalidade e base legal | LGPD arts. 7º e 9º | Item 7 e minuta 04 |
-| Cópia do contrato ao consumidor | CDC art. 54-D, III | Item 8 (PDF no link do cliente) |
-
-## Validade do aceite eletrônico
-
-O aceite pelo link do cliente (nome digitado, data, IP, navegador e o código SHA-256 do texto) é
-assinatura eletrônica simples, aceita entre particulares (MP 2.200-2/2001, art. 10 §2º; Lei
-14.063/2020, art. 4º, I). Para reforçar a prova, mantenha também a verificação do cliente por código
-no celular e guarde os registros pelo prazo de prescrição (5 anos, CC art. 206 §5º, I).
-
-## Checklist antes de usar
-
-- [ ] Advogado revisou as 7 minutas e a estrutura (A, B ou C).
-- [ ] Acréscimo ajustado ao limite legal ou instituição financeira parceira contratada.
-- [ ] Contato no carnê preenchido (razão social e CNPJ da CredMaisPay aparecem no contrato).
-- [ ] Cadastro completo das lojas (CNPJ/CPF e endereço aparecem no contrato).
-- [ ] Encarregado de dados (DPO) nomeado e e-mail de privacidade publicado.
-- [ ] Contrato do cliente salvo em Política de crédito (gera uma versão; os aceites guardam a versão).
+Conferir os encargos por modalidade e tipo de cliente é parte da D16. A análise deve considerar o contrato aplicável, a taxa efetiva, o CET, os deveres de informação e as mudanças da legislação sobre juros legais. [Código de Defesa do Consumidor](https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm), [Lei 14.905/2024](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14905.htm)

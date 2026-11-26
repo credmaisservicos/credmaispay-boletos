@@ -630,7 +630,7 @@ Acrescentar à §15A.7: F15-01 (parcelas pagas com estorno), F15-09 (vendas acei
 
 ## 15C. Fase 16 — Contratos e aceite das lojas
 
-Detalhada em `docs/PROMPT-CODEX.md`, §4: minutas do contrato de credenciamento, anexos (condições comerciais, antecipação, conferência e fraude, dados pessoais, uso da plataforma e API, venda B2B), termo de adesão de unidade, termo de responsabilidade de acesso, texto da tela de aceite, aviso de alteração, encerramento e lista para o advogado; e as tarefas F16-01 a F16-12 de aceite eletrônico versionado no sistema. A minuta antiga (`docs/contratos/02-contrato-parceria-loja.md`) segue o modelo em que a loja é credora e recebe por parcela, que não é mais o do `PRODUCT.md`; ela é arquivada, não apagada. Cláusulas que dependem do enquadramento do credor ficam marcadas `[D16]`. Esforço estimado: 3 a 4 semanas.
+O [prompt dos contratos](PROMPT-CODEX-CONTRATOS.md) define os 13 documentos, suas fontes no código e as tarefas F16-01 a F16-14 de aceite eletrônico versionado. O [índice de credenciamento](contratos/lojas/00-README.md) registra a origem dos dados e o que depende da D16. As minutas do modelo anterior estão em [arquivo-modelo-antigo](contratos/arquivo-modelo-antigo/README.md).
 
 ## 16. Decisões que o usuário precisa tomar
 
