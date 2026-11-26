@@ -10,6 +10,7 @@ import { deliveryOutcome, sendCustomerMessageDelivery } from "@/lib/messages/del
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { storeContactPhone } from "@/lib/store/list-filters";
 import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
+import { validCpf } from "@/lib/validation/cpf";
 
 const failure = (error: string, status: number) => NextResponse.json({ error }, { status });
 const trimmed = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -48,23 +49,29 @@ export async function POST(request: Request) {
   const slug = trimmed(body.slug);
   const email = trimmed(body.email).toLowerCase();
   const signup = body.signup === true;
+  const personType = body.personType;
+  const cpf = signup && personType === "pf" ? trimmed(body.cpf).replace(/\D/g, "") : "";
   const name = signup ? trimmed(body.name) : "";
   const phone = signup ? storeContactPhone(trimmed(body.phone))?.slice(2) : undefined;
-  const document = signup ? trimmed(body.cnpj) : "";
-  const cnpj = normalizeCnpj(document);
+  const cnpj = signup && personType === "pj" ? normalizeCnpj(trimmed(body.cnpj)) : "";
   if ((slug && !/^[a-z0-9-]{2,80}$/.test(slug)) || !email || email.length > 254 || !/^[^\s,;@<>]+@[^\s,;@<>]+\.[^\s,;@<>]+$/.test(email)) return failure("invalid", 400);
-  if (signup && (!slug || name.length < 2 || name.length > 180 || !phone || (document && !isValidCnpj(document)))) return failure("invalid", 400);
+  if (signup) {
+    if (!slug || name.length < 2 || name.length > 180 || !phone) return failure("invalid", 400);
+    if (personType !== "pf" && personType !== "pj") return failure("invalid_document", 400);
+    if (personType === "pf" && !validCpf(cpf)) return failure("invalid_cpf", 400);
+    if (personType === "pj" && !isValidCnpj(cnpj)) return failure("invalid_cnpj", 400);
+  }
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) return failure("delivery_unavailable", 503);
 
   const challenge = randomUUID();
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  const { data, error } = await admin.rpc("start_customer_registration", {
+  const { data, error } = await admin.rpc("start_customer_registration_with_document", {
     p_id: challenge, p_slug: slug || null, p_email: email, p_full_name: name || null,
-    p_phone: phone || null, p_cnpj: cnpj || null, p_code_hash: loginCodeHash(`cadastro:${challenge}`, code),
+    p_phone: phone || null, p_cnpj: cnpj || null, p_code_hash: loginCodeHash(`cadastro:${challenge}`, code), p_cpf: cpf || null,
   });
   if (error) return failure("unavailable", 503);
   if (data === "too_many") return failure(data, 429);
-  if (data === "invalid" || data === "invalid_store") return failure(data, 400);
+  if (["invalid", "invalid_store", "invalid_document", "invalid_cpf", "invalid_cnpj"].includes(data)) return failure(data, 400);
   if (data !== "send" && data !== "ignored") return failure("unavailable", 503);
 
   if (data === "send") after(async () => {

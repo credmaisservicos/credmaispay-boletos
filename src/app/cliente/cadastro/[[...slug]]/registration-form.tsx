@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { maskCnpj } from "@/lib/validation/cnpj";
+import { maskCpf } from "@/lib/ui/masks";
 
 const errors: Record<string, string> = {
-  invalid: "Confira os dados. Use o telefone com DDD e um CNPJ válido se estiver cadastrando uma empresa.",
+  invalid: "Confira o nome, o celular com DDD e o e-mail.",
+  invalid_document: "Selecione pessoa física ou pessoa jurídica.",
+  invalid_cpf: "Informe um CPF válido.",
+  invalid_cnpj: "Informe um CNPJ válido.",
   invalid_store: "Este link de cadastro está indisponível. Peça à loja para conferir o endereço.",
   wrong_code: "O código não confere. Verifique o e-mail ou solicite outro código.",
   expired: "O código expirou. Solicite outro para continuar.",
@@ -15,7 +19,9 @@ const errors: Record<string, string> = {
 };
 
 export function RegistrationForm({ slug }: { slug?: string }) {
-  const [draft, setDraft] = useState({ name: "", email: "", phone: "", cnpj: "" });
+  const [personType, setPersonType] = useState("pf");
+  const company = personType === "pj";
+  const [draft, setDraft] = useState({ personType: "pf", name: "", cpf: "", email: "", phone: "", cnpj: "" });
   const [challenge, setChallenge] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +32,7 @@ export function RegistrationForm({ slug }: { slug?: string }) {
     event.preventDefault();
     if (pending) return;
     const fields = new FormData(event.currentTarget);
-    const values = { name: String(fields.get("name") ?? ""), email: String(fields.get("email") ?? ""), phone: String(fields.get("phone") ?? ""), cnpj: String(fields.get("cnpj") ?? "") };
+    const values = { personType, name: String(fields.get("name") ?? ""), cpf: String(fields.get("cpf") ?? ""), email: String(fields.get("email") ?? ""), phone: String(fields.get("phone") ?? ""), cnpj: String(fields.get("cnpj") ?? "") };
     if (!challenge) setDraft(values);
     const body = challenge ? { action: "confirm", challenge, code: fields.get("code") } : { action: "start", slug, signup: Boolean(slug), ...values };
     setPending(true);
@@ -48,16 +54,25 @@ export function RegistrationForm({ slug }: { slug?: string }) {
       <input ref={codeInput} id="registration-code" name="code" className="capp-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required />
     </> : <>
       {slug && <>
-        <label htmlFor="registration-name">Nome completo</label>
-        <input id="registration-name" name="name" autoComplete="name" minLength={2} maxLength={180} defaultValue={draft.name} required />
+        <label htmlFor="registration-person-type">Tipo de cadastro</label>
+        <select id="registration-person-type" value={personType} onChange={(event) => { setPersonType(event.target.value); setError(""); }}>
+          <option value="pf">Pessoa física</option><option value="pj">Pessoa jurídica</option>
+        </select>
+        <label htmlFor="registration-name">{company ? "Razão social" : "Nome completo"}</label>
+        <input key={personType} id="registration-name" name="name" autoComplete={company ? "organization" : "name"} minLength={2} maxLength={180} defaultValue={draft.personType === personType ? draft.name : ""} required />
+        {company ? <>
+          <label htmlFor="registration-cnpj">CNPJ</label>
+          <input key="cnpj" id="registration-cnpj" name="cnpj" autoComplete="off" maxLength={18} defaultValue={draft.cnpj} onChange={(event) => { event.currentTarget.value = maskCnpj(event.currentTarget.value); }} required />
+        </> : <>
+          <label htmlFor="registration-cpf">CPF</label>
+          <input key="cpf" id="registration-cpf" name="cpf" inputMode="numeric" autoComplete="off" maxLength={14} defaultValue={draft.cpf} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); }} required />
+        </>}
       </>}
       <label htmlFor="registration-email">E-mail</label>
       <input id="registration-email" name="email" type="email" autoComplete="email" maxLength={254} defaultValue={draft.email} required />
       {slug && <>
         <label htmlFor="registration-phone">Celular com DDD</label>
         <input id="registration-phone" name="phone" type="tel" autoComplete="tel" maxLength={22} defaultValue={draft.phone} required />
-        <label htmlFor="registration-cnpj">CNPJ (para empresas)</label>
-        <input id="registration-cnpj" name="cnpj" autoComplete="off" maxLength={18} defaultValue={draft.cnpj} onChange={(event) => { event.currentTarget.value = maskCnpj(event.currentTarget.value); }} />
         <p className="capp-footnote">A loja que enviou o link recebe seu cadastro e pode falar com você sobre crédito. <Link href="/privacidade">Política de privacidade</Link></p>
       </>}
     </>}

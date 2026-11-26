@@ -8,6 +8,7 @@ import { storeContactPhone } from "@/lib/store/list-filters";
 import { storeCan } from "@/lib/store/permissions";
 import { publicStoreLink } from "@/lib/store/public-link";
 import { formatDateTime } from "@/lib/ui/labels";
+import { hideCpf } from "@/lib/ui/masks";
 import { formatCnpj } from "@/lib/validation/cnpj";
 import "../clientes.css";
 
@@ -23,7 +24,7 @@ export default async function StoreCustomerRegistrationsPage({ searchParams }: {
   const from = (page - 1) * pageSize;
   const [store, registrations] = await Promise.all([
     canShare || canOffer ? client.from("stores").select("slug").eq("id", storeId).maybeSingle() : null,
-    client.from("customer_registrations").select("id, full_name, email, phone, cnpj, created_at", { count: "exact" })
+    client.from("customer_registrations").select("id, full_name, cpf, email, phone, cnpj, created_at", { count: "exact" })
       .eq("store_id", storeId).order("created_at", { ascending: false }).order("id").range(from, from + pageSize - 1),
   ]);
   const signupLink = publicStoreLink("cliente/cadastro", store?.data?.slug);
@@ -50,7 +51,9 @@ export default async function StoreCustomerRegistrationsPage({ searchParams }: {
           const phone = storeContactPhone(row.phone);
           return <li className="cl-row" key={row.id}>
             <span className="ob-btn-icon"><UserRound size={16} aria-hidden /></span>
-            <div className="min-w-0 [overflow-wrap:anywhere]"><strong>{row.full_name}</strong><div>{row.email} · {row.phone}{row.cnpj && ` · CNPJ ${formatCnpj(row.cnpj)}`}</div>
+            <div className="min-w-0 [overflow-wrap:anywhere]"><strong>{row.full_name}</strong>
+              <div>{row.cnpj ? `Pessoa jurídica · CNPJ ${formatCnpj(row.cnpj)}` : row.cpf ? `Pessoa física · CPF ${hideCpf(row.cpf)}` : "Pessoa física"}</div>
+              <div>{row.email} · {row.phone}</div>
               <small>E-mail confirmado em {formatDateTime(row.created_at)}</small></div>
             {canOffer && creditLink && phone && <a className="ob-chip" href={`https://wa.me/${phone}?text=${encodeURIComponent(offer)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Convidar para análise</a>}
           </li>;
