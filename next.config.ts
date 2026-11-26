@@ -39,10 +39,10 @@ const nextConfig: NextConfig = {
       ],
     }];
   },
-  // Public landing page of the crediário: static copy in public/site-crediario (built by scripts/build-site-crediario.py).
-  async rewrites() {
-    // beforeFiles: wins over the old src/app/crediario-digital page, which redirected to the unpublished copy.
-    return { beforeFiles: [{ source: "/crediario-digital", destination: "/site-crediario/index.html" }], afterFiles: [], fallback: [] };
+  async redirects() {
+    return ["/site-crediario", "/site-crediario/index.html"].map(source => ({
+      source, destination: "/crediario-digital", permanent: true,
+    }));
   },
   experimental: {
     agentUpgrade: "security",
