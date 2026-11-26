@@ -48,7 +48,7 @@ export function withUnitHeader(headers, unit) {
 /** @param {string} pathname */
 export function isStoreDownload(pathname) {
   return /^\/loja\/(?:[a-z-]+\/exportar|exportar-modulos|repasses\/ofx|certificado)\/?$/.test(pathname)
-    || /^\/api\/(?:documentos\/[^/]+|consultas\/[^/]+\/pdf)\/?$/.test(pathname);
+    || /^\/api\/(?:documentos\/[^/]+|consultas\/[^/]+\/pdf|contratos-loja\/[^/]+)\/?$/.test(pathname);
 }
 
 /** @param {Pick<URL, "pathname" | "searchParams">} url @param {HeadersInit} headers */

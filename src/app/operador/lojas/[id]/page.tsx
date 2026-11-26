@@ -1,6 +1,8 @@
 import { saveOnboarding } from "@/app/actions/wave3";
 import { grantBranchAccess, revokeBranchAccess } from "@/app/actions/wave6";
 import { setStoreNetworkAdmin } from "@/app/actions/operator-store-network";
+import { reviewStoreTermsRepresentation } from "@/app/actions/store-terms-representation";
+import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MessageCircle, Phone, UserPlus } from "lucide-react";
@@ -33,7 +35,7 @@ type BranchRow = { id: string; name: string; active: boolean; slug: string; addr
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string; rede?: string; carteira?: string }>;
+  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string; rede?: string; carteira?: string; prova?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -67,12 +69,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const fmtPhone = (value: string | null) => !value ? "—" : value.replace(/\D/g, "").replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
   const fmtCnpj = (value: string) => value.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
   // Store panel: portfolio, delinquency and payouts (all-time), controls and block history.
-  const [{ data: onboarding }, { data: training }, { data: terms }, { data: nps }, { data: branchRows }] = await Promise.all([
+  const [{ data: onboarding }, { data: training }, { data: terms }, { data: nps }, { data: branchRows }, termAcceptances, termProofs] = await Promise.all([
     client.from("store_onboarding").select("items, notes, updated_at").eq("store_id", id).maybeSingle(),
     client.from("store_training").select("user_id, module").eq("store_id", id),
     client.from("staff_terms").select("user_id").eq("store_id", id),
     client.from("store_nps").select("score, comment, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(5),
     client.rpc("branch_links_for_store", { p_store_id: id }),
+    canAdmin ? client.from("store_terms_acceptances").select("id,document_version,accepted_at").eq("store_id", id)
+      .order("accepted_at", { ascending: false }).limit(30) : { data: null, error: null },
+    canAdmin ? client.from("store_terms_representation").select("id,kind,status,created_at").eq("store_id", id)
+      .in("status", ["pending", "approved", "rejected"]).order("created_at", { ascending: false }).limit(25) : { data: null, error: null },
   ]);
   const branchLinks = (branchRows ?? []) as { user_id: string; email: string; role: string; current_store: string | null }[];
   const BRANCH_MESSAGES: Record<string, string> = { ok: "Acesso de filial liberado.", removida: "Acesso removido.", ativa: "Não dá para remover: é a loja que a pessoa está usando agora.", email: "Informe um e-mail válido.", user_not_found: "Nenhum usuário com este e-mail.", not_store_user: "Este e-mail não é de um usuário de loja.", erro: "Só o administrador pode liberar filiais." };
@@ -336,6 +342,31 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <button className="button-secondary" type="submit">Salvar checklist</button>
             </form>
             <p className="status-explainer">Equipe: {new Set((terms ?? []).map((row) => row.user_id)).size} aceitaram o termo · {new Set((training ?? []).map((row) => row.user_id)).size} fizeram treinamento ({(training ?? []).length} módulo(s)).{(nps ?? []).length ? ` Satisfação (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}.` : ""}</p>
+            {query.prova === "conferida" && <p className="info-banner" role="status">Conferência registrada.</p>}
+            {query.prova === "abrir" && <ErrorNote>Abra o arquivo antes de registrar a conferência.</ErrorNote>}
+            {query.prova === "motivo" && <ErrorNote>Informe o motivo da recusa.</ErrorNote>}
+            {(query.prova === "erro" || termProofs.error) && <ErrorNote>Não foi possível consultar ou conferir os documentos de representação.</ErrorNote>}
+            {Boolean(termProofs.data?.length) && <div className="mt-3">
+              <h3>Poderes de representação</h3>
+              {termProofs.data?.map(proof => <div className="mt-3" key={proof.id}>
+                <p>{proof.kind === "contrato_social" ? "Contrato social" : proof.kind === "ccmei" ? "Certificado do MEI" : "Procuração"} · {formatDateTime(proof.created_at)} · {proof.status === "pending" ? "Em conferência" : proof.status === "approved" ? "Conferido" : "Recusado"}</p>
+                <a className="button-secondary" href={`/api/operador/lojas/poderes/${proof.id}`} target="_blank" rel="noreferrer">Abrir documento</a>
+                {proof.status === "pending" && <form action={reviewStoreTermsRepresentation} className="decision-form">
+                  <input type="hidden" name="store_id" value={id} /><input type="hidden" name="proof_id" value={proof.id} />
+                  <div className="form-field"><label htmlFor={`review-proof-${proof.id}`}>Motivo, caso recuse</label><input id={`review-proof-${proof.id}`} name="review_note" maxLength={500} /></div>
+                  <div className="inline-actions"><SettingsSubmitButton name="decision" value="approve" className="button-primary">Confirmar poderes</SettingsSubmitButton>
+                    <SettingsSubmitButton name="decision" value="reject" className="button-secondary">Recusar documento</SettingsSubmitButton></div>
+                </form>}
+              </div>)}
+            </div>}
+            {termAcceptances.error && <ErrorNote>Não foi possível consultar os aceites do credenciamento.</ErrorNote>}
+            {Boolean(termAcceptances.data?.length) && <div className="mt-3">
+              <h3>Aceites recentes</h3>
+              <ul className="is-list">{termAcceptances.data?.map(item => <li className="action-item" key={item.id}>
+                <div><strong>Versão {item.document_version}</strong><small>Aceita em {formatDateTime(item.accepted_at)}</small></div>
+                <a className="button-secondary" href={`/api/contratos-loja/${item.id}`} download>Baixar PDF</a>
+              </li>)}</ul>
+            </div>}
           </section>
           {canAdmin && !store.parent_store_id && (networkAdmin.data || (branches ?? []).length > 0) && (
             <section className="detail-card" id="gestao-da-rede">

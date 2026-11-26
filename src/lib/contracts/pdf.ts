@@ -88,3 +88,23 @@ export function contractPdfResponse(contract: Contract, filename: string, accept
     headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store", "X-Contract-PDF-SHA256": digest },
   });
 }
+
+export type StoreTermsEvidence = {
+  document_version: string; document_sha256: string; rendered_body: string; rendered_sha256: string;
+  commercial_annex: string; commercial_annex_sha256: string; accepted_at: string; representative_name: string;
+  representative_cpf_masked: string; representative_role: string; authority_declaration: string; ip: string; aal: string;
+};
+
+export function storeTermsEvidencePdf(evidence: StoreTermsEvidence) {
+  const sha = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
+  if (sha(evidence.rendered_body) !== evidence.rendered_sha256 || sha(evidence.commercial_annex) !== evidence.commercial_annex_sha256) return null;
+  const body = [evidence.rendered_body, evidence.commercial_annex,
+    `ACEITE ELETRÔNICO\nVersão ${evidence.document_version}, aceita em ${when(evidence.accepted_at)} por ${evidence.representative_name}.\n` +
+    `CPF ${evidence.representative_cpf_masked} · ${evidence.representative_role}\n${evidence.authority_declaration}\n` +
+    `Confirmação por WhatsApp e e-mail. IP ${evidence.ip} · Sessão ${evidence.aal}.\n` +
+    `SHA-256 do documento base: ${evidence.document_sha256}\nSHA-256 do texto aceito: ${evidence.rendered_sha256}\n` +
+    `SHA-256 do Anexo I: ${evidence.commercial_annex_sha256}`,
+  ].join("\n\n");
+  const bytes = textPdf({ title: "Contrato de credenciamento", body, footer: `CredMaisPay · SHA-256 ${evidence.rendered_sha256.slice(0, 16)}…`, layout: "contract" });
+  return { bytes, sha256: sha(bytes) };
+}

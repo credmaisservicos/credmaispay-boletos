@@ -326,6 +326,9 @@ export async function submitDraftApplication(applicationId: string, documents: u
     p_documents: documentsResult.data,
   });
   if (error) {
+    if (error.code === "55000" && error.message === "store terms acceptance required") {
+      return { ok: false, message: "O responsável da unidade precisa aceitar o contrato vigente em Minha conta › Contratos da loja." };
+    }
     const { data: refreshed } = await context.client.from("applications")
       .select("status").eq("id", applicationId).maybeSingle();
     if (refreshed?.status === "submitted") return { ok: true };

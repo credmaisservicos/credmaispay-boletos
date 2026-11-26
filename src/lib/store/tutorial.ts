@@ -1019,6 +1019,20 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         links: [{ href: "/loja/conta", label: "Minha conta" }],
         related: ["verificacao-duas-etapas"],
       },
+      {
+        slug: "contratos-da-loja",
+        title: "Conferir e aceitar o contrato da loja",
+        summary: "Contrato vigente, condições comerciais e comprovante de aceite da unidade.",
+        access: "responsavel",
+        keywords: "credenciamento contrato anexos vigencia aceite whatsapp email pdf",
+        steps: [
+          "Na unidade participante do piloto, abra Minha conta e toque em Contratos da loja.",
+          "Leia o contrato e as condições comerciais. Confirme a declaração de poderes e peça os dois códigos.",
+          "Informe os códigos que chegaram por WhatsApp e e-mail. Depois, baixe o PDF nos aceites recentes.",
+        ],
+        notes: ["Se a vigência mudou, o aceite da nova versão libera o envio de novas solicitações. As vendas anteriores continuam no painel."],
+        links: [{ href: "/loja/contratos", label: "Contratos da loja", access: "responsavel" }],
+      },
     ],
   },
   {

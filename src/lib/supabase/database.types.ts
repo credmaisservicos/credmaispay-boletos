@@ -6528,6 +6528,30 @@ export type Database = {
           },
         ]
       }
+      store_terms_acceptances: {
+        Row: { id: string; store_id: string; document_id: string; document_version: string; document_sha256: string; rendered_body: string; rendered_sha256: string; commercial_annex: string; commercial_annex_sha256: string; accepted_by: string; representative_name: string; representative_cpf_masked: string; representative_role: string; authority_declaration: string; ip: string; user_agent: string; aal: string; accepted_at: string; pdf_id: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      store_terms_pilot: {
+        Row: { store_id: string; enabled: boolean }
+        Insert: { store_id: string; enabled?: boolean }
+        Update: { store_id?: string; enabled?: boolean }
+        Relationships: [{ foreignKeyName: "store_terms_pilot_store_id_fkey"; columns: ["store_id"]; isOneToOne: true; referencedRelation: "stores"; referencedColumns: ["id"] }]
+      }
+      store_terms_publications: {
+        Row: { id: string; version: string; effective_on: string; documents: Json; proposed_by: string; proposed_at: string; published_by: string | null; published_at: string | null; withdrawn_at: string | null }
+        Insert: { id?: string; version: string; effective_on: string; documents: Json; proposed_by: string; proposed_at?: string; published_by?: string | null; published_at?: string | null; withdrawn_at?: string | null }
+        Update: Partial<Database["public"]["Tables"]["store_terms_publications"]["Insert"]>
+        Relationships: []
+      }
+      store_terms_representation: {
+        Row: { id: string; store_id: string; representative_id: string; kind: string; object_path: string; status: string; created_at: string; reviewed_by: string | null; reviewed_at: string | null; review_note: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       store_signup_requests: {
         Row: {
           data: Json
@@ -10437,6 +10461,28 @@ export type Database = {
           p_token_hash: string
           p_user_agent: string
         }
+        Returns: string
+      }
+      propose_store_terms_publication: {
+        Args: { p_version: string; p_effective_on: string; p_documents: Json }
+        Returns: string
+      }
+      publish_store_terms: { Args: { p_id: string }; Returns: undefined }
+      store_terms_publication_ready: { Args: { p_id: string }; Returns: boolean }
+      withdraw_store_terms_publication: { Args: { p_id: string }; Returns: undefined }
+      store_terms_signing_context: { Args: never; Returns: Json }
+      store_terms_required: { Args: never; Returns: boolean }
+      store_terms_evidence_for_pdf: { Args: { p_id: string }; Returns: Json }
+      reserve_store_terms_representation: { Args: { p_kind: string; p_extension: string }; Returns: Json }
+      submit_store_terms_representation: { Args: { p_id: string }; Returns: undefined }
+      access_store_terms_representation: { Args: { p_id: string }; Returns: string | null }
+      review_store_terms_representation: { Args: { p_id: string; p_approve: boolean; p_note: string | null }; Returns: undefined }
+      begin_store_terms_signing: {
+        Args: { p_offer: string; p_actor: string; p_id: string; p_phone_hash: string; p_email_hash: string }
+        Returns: Json
+      }
+      finish_store_terms_signing: {
+        Args: { p_offer: string; p_actor: string; p_id: string; p_phone_hash: string; p_email_hash: string; p_ip: string; p_user_agent: string; p_aal: string }
         Returns: string
       }
       verify_installment_cancellation: {

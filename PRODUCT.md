@@ -31,6 +31,13 @@ Para o segmento de pneus, o foco comercial é a venda para empresas compradoras 
 
 Acréscimo das parcelas, comissão sobre o produto, e setup + mensalidade de cada loja/unidade ativa (30 dias grátis; setup em atraso por mais de 7 dias bloqueia a loja).
 
+## Credenciamento de lojas no piloto
+
+- Em **Configurações › Contratos da loja**, um administrador registra a versão e a data de vigência. A publicação exige outro administrador, confirmação recente por código e liberação da versão para o piloto.
+- O responsável da unidade envia o documento de representação em **Minha conta › Contratos da loja**. O operador abre o arquivo privado na ficha da loja e registra a conferência. Com os poderes conferidos e a versão preparada para a unidade, o responsável lê o contrato e o Anexo I. O aceite exige dois códigos distintos, um no WhatsApp e outro no e-mail cadastrados.
+- A unidade do piloto precisa aceitar a versão vigente para enviar novas solicitações. Solicitações já enviadas e vendas existentes seguem o fluxo habitual. A loja e o operador autorizado podem baixar o PDF do aceite com o texto, as condições comerciais e os hashes registrados.
+- A identificação da credora, as regras e fontes pendentes do Anexo I, o envio do PDF por e-mail e os avisos de reaceite seguem no plano de credenciamento. O piloto permanece desativado por padrão.
+
 ## Regras decididas
 
 - **Comissões da equipe de rua (2026-11-26)**. O administrador do gateway configura o início e o prazo de liberação. As opções começam no aceite do contrato, no aceite com entrada paga se houver, ou após o pagamento da primeira parcela. Os prazos são imediato, 7, 15 ou 30 dias. A regra é aplicada às comissões em aberto. Em venda cancelada, uma comissão já paga conserva o registro e segue para revisão, manutenção ou devolução pendente, conforme a configuração. O administrador pode decidir cada caso no painel da equipe de rua. O financeiro registra pagamentos feitos externamente e o administrador registra devoluções conferidas.

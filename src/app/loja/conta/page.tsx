@@ -9,8 +9,9 @@ import { requireStore } from "@/lib/store/context";
 import { formatDateTime } from "@/lib/ui/labels";
 
 export default async function StoreAccountPage({ searchParams }: { searchParams: Promise<{ sessoes?: string }> }) {
-  const { user, membership, storeName, unit } = await requireStore(true);
-  const query = await searchParams;
+  const { user, membership, storeName, unit, client, storeId } = await requireStore(true);
+  const [query, terms] = await Promise.all([searchParams, membership.role === "store_admin"
+    ? client.from("store_terms_pilot").select("enabled").eq("store_id", storeId).maybeSingle() : { data: null }]);
   const totp = verifiedFactor(user.factors), phone = verifiedFactor(user.factors, "phone");
   const protectedAccount = Boolean(totp || phone);
   return <div className="ls-account">
@@ -20,6 +21,7 @@ export default async function StoreAccountPage({ searchParams }: { searchParams:
         <Link className="ob-chip" href="#dados-de-acesso">E-mail</Link>
         <Link className="ob-chip" href="#trocar-senha">Senha</Link>
         <Link className="ob-chip" href="#aparelhos">Aparelhos</Link>
+        {terms.data?.enabled && <Link className="ob-chip" href="/loja/contratos">Contratos da loja</Link>}
         {unit.multi && <Link className="ob-chip" href="#unidades">Unidades</Link>}
       </nav>
       <section className={`ob-card ls-account-2fa om-rise${protectedAccount ? " is-on" : ""}`} aria-label="Verificação em duas etapas">

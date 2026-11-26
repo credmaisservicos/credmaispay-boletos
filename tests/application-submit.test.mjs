@@ -170,6 +170,13 @@ test("RPC response failure still recognizes a completed submission", async () =>
   const { submit } = setup({ rpcError: { message: "timeout" }, refreshedStatus: "submitted" });
   assert.deepEqual(await submit(documents()), { ok: true });
 });
+test("a pending store contract explains how to unblock new submissions", async () => {
+  const { submit, events } = setup({ rpcError: { code: "55000", message: "store terms acceptance required" } });
+  const result = await submit(documents());
+  assert.equal(result.ok, false);
+  assert.match(result.message, /contrato vigente/);
+  assert.equal(events.includes("after"), false);
+});
 test("foreign document paths never reach database or admin storage", async () => {
   const { submit, events } = setup();
   const docs = documents();
