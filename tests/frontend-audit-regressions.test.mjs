@@ -383,6 +383,7 @@ test("customer login: the daily lock sends one notice to the registered contact 
 
 test("set password: an unexpected auth failure unlocks the form and preserves a retry path", async () => {
   const view = mount("components/set-password-form.tsx", "SetPasswordForm", {}, {
+    "@/app/actions/account-security": { changeAccountPassword: async () => { throw new Error("unexpected account action"); } },
     "next/navigation": { useRouter: () => ({ replace() {}, refresh() {} }) },
     "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({ auth: { updateUser: async () => { throw new Error("network"); } } }) },
   }, { FormData: class { get(name) { return name === "password" ? "long-password-123" : "long-password-123"; } } });

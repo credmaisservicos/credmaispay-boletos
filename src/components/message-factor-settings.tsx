@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
+import { removeAccountFactor } from "@/app/actions/account-security";
 import { sendMessageCode, type MessageChannel } from "@/lib/auth/mfa-channel";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { maskPhone } from "@/lib/ui/masks";
@@ -60,9 +61,9 @@ export function MessageFactorSettings({ initialFactor, guided = false }: { initi
     const client = createSupabaseBrowserClient();
     if (!client) return;
     setBusy(true);
-    const { error } = await client.auth.mfa.unenroll({ factorId: verified.id });
+    const result = await removeAccountFactor(verified.id).catch(() => null);
     setBusy(false);
-    if (error) { setMessage({ tone: "error", text: "Não foi possível desativar agora. Entre novamente e tente de novo." }); return; }
+    if (!result?.ok) { setMessage({ tone: "error", text: result?.message ?? "Não foi possível remover este método agora." }); return; }
     await client.auth.refreshSession();
     setVerified(null);
     setMessage({ tone: "ok", text: "Código por mensagem desativado." });

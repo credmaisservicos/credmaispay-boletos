@@ -25,7 +25,7 @@ export function AccountPanel({ email, role, storeName, since, factor = null, pho
       </section>
       <section className="detail-card" id="trocar-senha">
         <div className="form-panel-heading"><span className="form-step"><KeyRound size={15} /></span><div><h2>Trocar senha</h2><p>Use pelo menos 12 caracteres.</p></div></div>
-        <SetPasswordForm email={email} />
+        <SetPasswordForm email={email} account />
       </section>
       <TwoFactorSettings initialFactor={factor} />
       <MessageFactorSettings initialFactor={phoneFactor} guided={guidedMessageFactor} />

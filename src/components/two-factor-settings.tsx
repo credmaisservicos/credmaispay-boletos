@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
+import { removeAccountFactor } from "@/app/actions/account-security";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Enrollment = { factorId: string; qrCode: string; secret: string };
@@ -56,15 +57,15 @@ export function TwoFactorSettings({ initialFactor }: { initialFactor: { id: stri
   }
 
   async function remove() {
-    if (!verified || !window.confirm("Desativar a verificação em duas etapas? A conta passa a depender só da senha.")) return;
+    if (!verified || !window.confirm("Remover a verificação pelo aplicativo autenticador?")) return;
     const client = createSupabaseBrowserClient();
     if (!client) return;
     setBusy(true);
-    const { error } = await client.auth.mfa.unenroll({ factorId: verified.id });
+    const result = await removeAccountFactor(verified.id).catch(() => null);
     setBusy(false);
-    if (error) { setMessage({ tone: "error", text: "Não foi possível desativar agora. Entre novamente e tente de novo." }); return; }
+    if (!result?.ok) { setMessage({ tone: "error", text: result?.message ?? "Não foi possível remover este método agora." }); return; }
     await client.auth.refreshSession();
-    setMessage({ tone: "ok", text: "Verificação em duas etapas desativada." });
+    setMessage({ tone: "ok", text: "Verificação pelo aplicativo autenticador removida." });
     await load();
     router.refresh();
   }

@@ -50,7 +50,7 @@ export default async function OperatorAccountPage() {
         {pushKey && <section className="detail-card"><PushToggle area="operator" publicKey={pushKey} /></section>}
       </div>
       <div className="ct-col">
-        <section className="detail-card">
+        <section className="detail-card" id="dados-de-acesso">
           <div className="form-panel-heading"><span className="form-step"><UserRound size={15} aria-hidden="true" /></span><div><h2>Dados de acesso</h2><p>Para alterar o perfil, fale com um administrador.</p></div></div>
           <div className="detail-data-grid">
             <div className="data-item"><small>E-mail</small><strong>{email}</strong></div>
@@ -60,7 +60,7 @@ export default async function OperatorAccountPage() {
         </section>
         <section className="detail-card">
           <div className="form-panel-heading"><span className="form-step"><KeyRound size={15} aria-hidden="true" /></span><div><h2>Trocar senha</h2><p>Use pelo menos 12 caracteres.</p></div></div>
-          <SetPasswordForm email={user.email ?? ""} />
+          <SetPasswordForm email={user.email ?? ""} account />
         </section>
       </div>
     </div>

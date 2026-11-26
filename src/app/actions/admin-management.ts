@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { validCpf } from "@/lib/validation/cpf";
@@ -218,6 +219,7 @@ export async function requestAccessEmailChange(_previous: { message?: string; ok
   const host = role === "operator" ? process.env.ADMIN_HOST : process.env.STORE_HOST;
   const origin = host ? `https://${host}` : process.env.APP_URL?.replace(/\/+$/, "");
   if (!origin) return { ok: false, message: "Endereço de confirmação indisponível. Procure a CredMaisPay." };
+  if (context.mfaEnabled) await requireFreshMfa(context.client, role === "operator" ? "/operador/conta#dados-de-acesso" : "/loja/conta#dados-de-acesso");
   try {
     const { error } = await context.client.auth.updateUser({ email: email.data }, { emailRedirectTo: `${origin}/auth/confirm?email_change=1` });
     return error ? { ok: false, message: "Não foi possível solicitar a alteração. Tente novamente mais tarde." } : { ok: true, message: "Confira o novo e-mail e, se solicitado, o e-mail atual. A troca depende das confirmações enviadas pelo serviço de acesso." };
