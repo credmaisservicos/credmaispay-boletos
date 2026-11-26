@@ -11,6 +11,7 @@ import { storeCan } from "@/lib/store/permissions";
 import { normalizeCustomerTag } from "@/lib/store/customer-tags";
 import { storeFormReturnHref, storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { prepareAgreementBoletos } from "@/lib/bank/agreement-boletos";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const safeBack = (value: string, fallback: string) => /^\/(loja|operador|cliente)(\/[A-Za-z0-9_/?=&%.-]*)?$/.test(value) ? value : fallback;
@@ -144,9 +145,20 @@ export async function confirmAgreementProposal(formData: FormData) {
   const id = z.uuid().safeParse(field(formData, "id"));
   const back = safeBack(field(formData, "back"), "/operador/cobranca-hoje");
   if (!id.success) redirect(back);
-  const { error } = await context.client.rpc("confirm_agreement_proposal", { p_id: id.data });
+  if (!operatorCan(context.membership?.operator_role, "finance")) redirect(flag(back, "erro=proposta"));
+  const claim = await prepareAgreementBoletos(context.client, { p_proposal_id: id.data });
+  if (!claim) redirect(flag(back, "erro=acordo-cobranca"));
+  let failed;
+  try {
+    const { error } = await context.client.rpc("confirm_agreement_proposal", { p_id: id.data, p_reservation_id: claim.id });
+    failed = Boolean(error);
+  } catch {
+    failed = true;
+  } finally {
+    await claim.release().catch(() => undefined);
+  }
   revalidatePath(back);
-  redirect(flag(back, error ? "erro=proposta" : "acordo=1"));
+  redirect(flag(back, failed ? "erro=proposta" : "acordo=1"));
 }
 
 // ---- Operator: queue pause, holidays, notify store about a late customer -------------------------

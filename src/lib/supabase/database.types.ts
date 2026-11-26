@@ -7824,7 +7824,10 @@ export type Database = {
         }
         Returns: undefined
       }
-      confirm_agreement_proposal: { Args: { p_id: string }; Returns: undefined }
+      confirm_agreement_proposal: {
+        Args: { p_id: string; p_reservation_id?: string }
+        Returns: undefined
+      }
       confirm_customer_verification: {
         Args: {
           p_application_id: string
@@ -7890,6 +7893,7 @@ export type Database = {
           p_installment_count: number
           p_installment_ids: string[]
           p_note?: string
+          p_reservation_id?: string
           p_sale_id: string
         }
         Returns: string

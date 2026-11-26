@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
 import { prepareManualWriteoff, releaseManualWriteoff } from "@/lib/bank/manual-writeoff";
+import { prepareAgreementBoletos } from "@/lib/bank/agreement-boletos";
 
 export type AgreementState = { message?: string };
 
@@ -57,10 +58,23 @@ export async function createAgreement(_previous: AgreementState, formData: FormD
     revalidatePath(`/operador/solicitacoes/${applicationId.data}`);
     redirect(`/operador/solicitacoes/${applicationId.data}?proposta=1`);
   }
-  const { error } = await context.client.rpc("create_agreement", {
+  if (!operatorCan(context.membership?.operator_role, "finance")) return { message: "Somente o financeiro pode formalizar o acordo." };
+  const terms = {
     p_sale_id: saleId.data, p_installment_ids: installmentIds.data, p_discount_bps: discount, p_entry_cents: entry,
-    p_installment_count: count, p_first_due_on: firstDue.data, p_note: note || null,
-  });
+    p_installment_count: count, p_first_due_on: firstDue.data,
+  };
+  const claim = await prepareAgreementBoletos(context.client, terms);
+  if (!claim) return { message: "Acordo ainda indisponível. Confira as parcelas selecionadas e cancele ou concilie as cobranças anteriores." };
+  let error;
+  try {
+    ({ error } = await context.client.rpc("create_agreement", {
+      ...terms, p_note: note || null, p_reservation_id: claim.id,
+    }));
+  } catch {
+    error = { code: "unknown" };
+  } finally {
+    await claim.release().catch(() => undefined);
+  }
   if (error) {
     return { message: error.code === "22023" ? "Não foi possível criar o acordo: confira se as parcelas ainda estão em aberto, se a entrada é menor que o total, se a 1ª parcela vence em até 90 dias e se não há outro acordo ativo." : "Não foi possível criar o acordo agora." };
   }

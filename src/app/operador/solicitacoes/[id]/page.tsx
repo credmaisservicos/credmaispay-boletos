@@ -236,7 +236,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role ?? "admin", "admin"));
   const requestDocuments = canDecide && query.pedir === "documentos";
   const hasAny = (...keys: (keyof typeof query)[]) => keys.some((key) => Boolean(query[key]));
-  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "baixa", "boleto", "cancelamento", "cobranca", "nao-cancelavel"].includes(erro ?? "");
+  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "acordo-cobranca", "baixa", "boleto", "cancelamento", "cobranca", "nao-cancelavel"].includes(erro ?? "");
   const billingResult = hasAny("contato", "cobranca", "proposta", "promessa") || ["contato", "proposta", "promessa", "retirar"].includes(erro ?? "");
   const tabs: [string, string][] = [["analise", "Análise"], ...(sale ? [["venda", "Venda e parcelas"], ["cobranca", "Cobrança"]] as [string, string][] : []), ["conversa", "Conversa"], ["historico", "Linha do tempo"]];
   const wanted = query.aba ?? (query.mensagem || query.anexo || erro === "mensagem" ? "conversa" : saleResult ? "venda" : billingResult ? "cobranca" : "analise");
@@ -336,6 +336,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {query.erro === "contrato" && <div className="form-error mb-4" role="alert">Não foi possível gerar o contrato (cadastre o modelo em Configurações; contratos aceitos não mudam).</div>}
     {query.acordo === "1" && <div className="info-banner" role="status">Acordo criado. As parcelas escolhidas foram substituídas pelas do acordo; o carnê do acordo é emitido automaticamente. Registre o boleto manualmente só se alguma parcela ficar sem emissão.</div>}
     {query.acordo === "cancelado" && <div className="info-banner" role="status">Acordo cancelado. As parcelas originais voltaram a valer.</div>}
+    {query.erro === "acordo-cobranca" && <div className="form-error mb-4" role="alert">O acordo aguarda a conferência das parcelas e o cancelamento das cobranças anteriores.</div>}
     {query.erro === "acordo-baixa" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa na parcela do acordo. Confira a data e o valor recebido: ele não pode passar da parcela com multa e juros da data.</div>}
     {query.erro === "acordo-cancelar" && <div className="form-error mb-4" role="alert">Não foi possível cancelar o acordo (informe o motivo; acordos com parcela paga não podem ser cancelados).</div>}
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. A loja também vê o código na solicitação.</div>}
