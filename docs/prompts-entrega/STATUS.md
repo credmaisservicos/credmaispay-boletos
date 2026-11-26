@@ -163,3 +163,11 @@ Validação desta rodada: lint, tipos e build de produção local passaram, junt
 | F3-02 | Feito localmente | Migration `202611260315` adiciona teto opcional por loja. A fila e os formulários de decisão mostram o alerta. Acima do teto, a solicitação fica para análise humana. Só administrador com código recente pode alterar o valor, com auditoria. Teste SQL confirmou recusa da aprovação automática, decisão humana e saldo computado na própria loja. |
 
 Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Postgres descartável. A tela de comissões foi conferida no Chromium local em 1365 e 390 px com dados de prévia. As validações do Asaas foram simuladas até esta etapa.
+
+### Fase 15 — Prioridades da segunda auditoria
+
+Retomada em `fullfocussdev/implementacao-auditoria-20261125`, HEAD inicial `13ab1341`, com os cinco documentos de planejamento ainda fora do Git. O commit `4d37280` registra o material original, e `281771e` registra o prompt específico dos contratos.
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| F15-09 | Feito localmente, remediação histórica pendente | Migration `202611260322` guarda na venda os encargos comprovados pelo corpo e hash do contrato aceito. Pix, quitação, renegociação, baixa manual, boletos, notificações e telas usam os valores da venda. Contrato histórico com texto não reconhecido conserva o principal e exige conferência dos encargos. O teste SQL reproduziu a ausência da taxa por venda e verificou, após a mudança, a taxa original e o valor da reserva Pix. Os testes Node conferiram a taxa enviada ao Asaas com dados sintéticos. Cobranças previamente emitidas e valores pagos seguem para a medição e decisão D20. |

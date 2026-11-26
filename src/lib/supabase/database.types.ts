@@ -4994,6 +4994,8 @@ export type Database = {
           id: string
           installment_cents: number
           installment_count: number
+          late_fee_bps: number | null
+          late_interest_monthly_bps: number | null
           payment_frequency: string
           payout_model: string
           pricing_version: number
@@ -5021,6 +5023,8 @@ export type Database = {
           id?: string
           installment_cents: number
           installment_count: number
+          late_fee_bps?: number | null
+          late_interest_monthly_bps?: number | null
           payment_frequency?: string
           payout_model?: string
           pricing_version?: number
@@ -5048,6 +5052,8 @@ export type Database = {
           id?: string
           installment_cents?: number
           installment_count?: number
+          late_fee_bps?: number | null
+          late_interest_monthly_bps?: number | null
           payment_frequency?: string
           payout_model?: string
           pricing_version?: number
@@ -7599,6 +7605,8 @@ export type Database = {
           pay_token: string
           protocol: string
           reminder_kind: string
+          late_fee_bps: number | null
+          late_interest_monthly_bps: number | null
         }[]
       }
       claim_expired_store_signup_document_uploads: {

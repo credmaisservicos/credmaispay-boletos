@@ -83,7 +83,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const received = recentPayments(overview).filter((item) => item.saleId === purchase.sale_id);
   const justPaid = new Set(received.map((item) => item.label));
   const receipt = (query: string) => `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&${query}`;
-  const lateRates = { fee_bps: overview.late_fee_bps, interest_bps: overview.late_interest_monthly_bps };
+  const lateRates = { fee_bps: purchase.late_fee_bps ?? undefined, interest_bps: purchase.late_interest_monthly_bps ?? undefined };
   // Several overdue installments can be paid with one Pix (total computed by the database when it is generated).
   const overdue = purchase.status === "active" ? purchase.installments.filter((item) => item.status !== "paid" && item.status !== "cancelled" && !item.renegotiated && item.due_on < overview.today) : [];
 
@@ -99,7 +99,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     saleCents: purchase.sale_amount_cents, entryCents: purchase.entry_cents, count: purchase.installment_count, totalInstallmentsCents: purchase.total_installments_cents,
     installmentCents: Math.max(0, ...purchase.installments.map((item) => item.amount_cents)),
     firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(purchase.frequency) ? PAYMENT_FREQUENCY_LABELS[purchase.frequency] : null,
-    feeBps: overview.late_fee_bps, interestBps: overview.late_interest_monthly_bps,
+    feeBps: purchase.late_fee_bps ?? undefined, interestBps: purchase.late_interest_monthly_bps ?? undefined,
   };
   const pushKey = vapidPublicKey();
   const pixEnabled = Boolean(getBankConfig());

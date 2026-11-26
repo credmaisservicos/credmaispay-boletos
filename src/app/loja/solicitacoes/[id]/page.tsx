@@ -86,7 +86,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       .eq("application_id", id).neq("document_type", "prescription").order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
-    client.from("sales").select("id, status, sale_amount_cents, entry_cents, installment_count, installment_cents, payment_frequency, addon_rate_bps, total_installments_cents, commission_rate_bps, commission_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, payout_model")
+    client.from("sales").select("id, status, sale_amount_cents, entry_cents, installment_count, installment_cents, payment_frequency, addon_rate_bps, total_installments_cents, commission_rate_bps, commission_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, payout_model, late_fee_bps, late_interest_monthly_bps")
       .eq("application_id", id).maybeSingle(),
     client.from("audit_events").select("id, event_type, created_at")
       .eq("application_id", id).neq("event_type", "document.accessed").order("created_at", { ascending: false }).limit(20),
@@ -140,7 +140,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const verifiedRecently = verifiedWithinDay(verificationRows.map((row) => row.verified_at));
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row.issue as string]));
   const decision = decisions?.[0];
-  const policy = readCollectionPolicy(feeSettings);
+  const policy = readCollectionPolicy(feeSettings, sale ?? null);
   // The store's own commission (per-store terms) wins over the platform default.
   const commissionBps = Number(storeFees?.commission_rate_bps ?? feeSettings?.commission_rate_bps ?? 0);
   const agreementRow = agreementRows?.[0];

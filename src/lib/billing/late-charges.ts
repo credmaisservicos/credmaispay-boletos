@@ -27,8 +27,15 @@ export function lateChargesCents(amountCents: number, dueOn: string, onDay: stri
 }
 
 /** Policy from a platform_settings row (defaults match the database defaults). */
-export function readCollectionPolicy(row: { late_fee_bps?: number | null; late_interest_monthly_bps?: number | null; holidays?: string[] } | null | undefined): CollectionPolicy {
-  return { lateFeeBps: Number(row?.late_fee_bps ?? 200), lateInterestMonthlyBps: Number(row?.late_interest_monthly_bps ?? 100), holidays: row?.holidays };
+type LateRates = { late_fee_bps?: number | null; late_interest_monthly_bps?: number | null };
+
+export function readCollectionPolicy(row: (LateRates & { holidays?: string[] }) | null | undefined, sale?: LateRates | null): CollectionPolicy {
+  const rates = sale === undefined ? row : sale;
+  return {
+    lateFeeBps: Number(rates?.late_fee_bps ?? (sale === undefined ? 200 : 0)),
+    lateInterestMonthlyBps: Number(rates?.late_interest_monthly_bps ?? (sale === undefined ? 100 : 0)),
+    holidays: row?.holidays,
+  };
 }
 
 export const percentText = (bps: number) => `${(bps / 100).toFixed(2).replace(".", ",").replace(/,00$/, "")}%`;

@@ -102,7 +102,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20),
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, max_installments, max_installments_by_segment").eq("singleton", true).maybeSingle(),
-    client.from("sales").select("id, status, installment_count, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_paid_method, payment_frequency, payout_model").eq("application_id", id).maybeSingle(),
+    client.from("sales").select("id, status, installment_count, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_paid_method, payment_frequency, payout_model, late_fee_bps, late_interest_monthly_bps").eq("application_id", id).maybeSingle(),
   ]);
   if (!customer) notFound();
   const decision = decisions?.[0];
@@ -133,7 +133,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     : { data: [] };
   const agreement: AgreementView | null = agreementRow ? { ...agreementRow, installments: agreementInstallments ?? [] } as AgreementView : null;
   const { data: policyRow } = await client.rpc("collection_policy_calendar");
-  const policy = readCollectionPolicy(policyRow);
+  const policy = readCollectionPolicy(policyRow, sale ?? null);
   const openInstallments = (installments ?? []).filter((item) => item.status !== "paid" && item.status !== "cancelled")
     .map((item) => ({ id: item.id, number: item.installment_number, dueOn: item.due_on, amountCents: Number(item.amount_cents) }));
   const { data: portalLink } = sale

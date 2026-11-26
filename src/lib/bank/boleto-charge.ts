@@ -14,14 +14,16 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
   const previousCharge = kind === "installment" ? item.provider_charge_id : kind === "agreement_installment" ? item.pix_charge_id : item.charge_id;
   if (item.boleto_url && (!previousCharge || !String(previousCharge).startsWith("asaas:"))) return { error: "Este boleto foi registrado manualmente. Confira o cancelamento e a conciliação antes de emitir outra cobrança." };
   let payer: { name: string; document: string };
+  let contractRates: { late_fee_bps: number | null; late_interest_monthly_bps: number | null } | undefined;
   if (kind === "fee") {
     const { data: store } = await client.from("stores").select("name, legal_name, cnpj, owner_cpf").eq("id", item.store_id).maybeSingle();
     if (!store) return { error: "Não foi possível conferir o cadastro da loja." };
     payer = { name: store.legal_name || store.name, document: store.cnpj || store.owner_cpf || "" };
   } else {
     const saleId = kind === "installment" ? item.sale_id : (await client.from("agreements").select("sale_id").eq("id", item.agreement_id).maybeSingle()).data?.sale_id;
-    const { data: sale } = saleId ? await client.from("sales").select("application_id,status").eq("id", saleId).maybeSingle() : { data: null };
+    const { data: sale } = saleId ? await client.from("sales").select("application_id,status,late_fee_bps,late_interest_monthly_bps").eq("id", saleId).maybeSingle() : { data: null };
     if (!sale || sale.status !== "active") return { error: "A venda não está ativa." };
+    contractRates = sale;
     const { data: application } = await client.from("applications").select("customer_id").eq("id", sale.application_id).maybeSingle();
     const { data: customer } = application ? await client.from("customers").select("full_name,cpf").eq("id", application.customer_id).maybeSingle() : { data: null };
     if (!customer) return { error: "Não foi possível conferir o cliente." };
@@ -29,7 +31,7 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
   }
   const { data: settings, error: policyError } = await client.rpc("collection_policy_calendar");
   if (policyError || !settings) return { error: "Não foi possível conferir o calendário, a multa e os juros. Tente novamente." };
-  const policy = readCollectionPolicy(settings);
+  const policy = readCollectionPolicy(settings, contractRates);
   const admin = createSupabaseAdminClient();
   if (!admin) return { error: "Serviço indisponível. Tente novamente antes de emitir outra cobrança." };
   let reservationId: string | null = null;

@@ -16,6 +16,7 @@ import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charg
 import { COLLECTION_REASONS, collectionReason, isCollectionReason } from "@/lib/operator/finance-view";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
+import { selectByIds } from "@/lib/queries/batch";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import "./cobranca-hoje.css";
@@ -49,7 +50,6 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
     return { applicationId: sale?.application_id ?? null, protocol: app?.protocol ?? "", name: (offerCustomers ?? []).find((row) => row.id === app?.customer_id)?.full_name ?? "Cliente" };
   };
   const rows = (data ?? []) as Row[];
-  const policy = readCollectionPolicy(policyRow);
   const reasonFilter = isCollectionReason(params.razao) ? params.razao : "";
   const contactFilter = params.recorte === "contatadas" || params.recorte === "sem-contato" ? params.recorte : "";
   const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
@@ -61,16 +61,25 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
   const scoped = rows.filter((row) => (!storeFilter || row.store_name === storeFilter) && (!query || [row.customer_name, row.store_name].some((value) => value.toLocaleLowerCase("pt-BR").includes(query))));
   const reasonCount = (key: string) => scoped.filter((row) => collectionReason(row, today) === key).length;
   const visible = scoped.filter((row) => (!reasonFilter || collectionReason(row, today) === reasonFilter) && (!contactFilter || contacted(row) === (contactFilter === "contatadas")));
-  const installmentResult = visible.length
-    ? await client.from("installments").select("id, sale_id, installment_number, due_on, amount_cents, boleto_url, digitable_line").in("sale_id", visible.slice(0, 200).map((row) => row.sale_id)).not("status", "in", "(paid,cancelled)").is("agreement_id", null).lt("due_on", today).order("due_on")
-    : { data: [] as Installment[], error: null };
+  const visibleIds = visible.slice(0, 200).map(row => row.sale_id);
+  const [installmentResult, { data: rateRows }] = await Promise.all([
+    visibleIds.length
+      ? client.from("installments").select("id, sale_id, installment_number, due_on, amount_cents, boleto_url, digitable_line").in("sale_id", visibleIds).not("status", "in", "(paid,cancelled)").is("agreement_id", null).lt("due_on", today).order("due_on")
+      : { data: [] as Installment[], error: null },
+    selectByIds<{ id: string; late_fee_bps: number | null; late_interest_monthly_bps: number | null }>(
+      client, "sales", "id, late_fee_bps, late_interest_monthly_bps", visibleIds,
+    ),
+  ]);
+  const saleRates = new Map(rateRows.map(row => [row.id, row]));
+  const updatedAmount = (item: Installment) => Number(item.amount_cents) +
+    lateChargesCents(Number(item.amount_cents), item.due_on, today, readCollectionPolicy(policyRow, saleRates.get(item.sale_id) ?? null));
   const bySale = new Map<string, Installment[]>();
   for (const item of (installmentResult.data ?? []) as Installment[]) bySale.set(item.sale_id, [...(bySale.get(item.sale_id) ?? []), item]);
   const total = visible.reduce((sum, row) => sum + Number(row.overdue_cents), 0);
   const broken = scoped.filter((row) => row.broken_promise).length;
   const contactedToday = scoped.filter(contacted).length;
-  const installmentsComplete = !installmentResult.error && visible.every((row) => (bySale.get(row.sale_id)?.length ?? 0) === Number(row.overdue_count));
-  const updatedTotal = policyError || !policyRow || !installmentsComplete ? null : [...bySale.values()].flat().reduce((sum, item) => sum + Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, policy), 0);
+  const installmentsComplete = !installmentResult.error && visible.every((row) => saleRates.has(row.sale_id) && (bySale.get(row.sale_id)?.length ?? 0) === Number(row.overdue_count));
+  const updatedTotal = policyError || !policyRow || !installmentsComplete ? null : [...bySale.values()].flat().reduce((sum, item) => sum + updatedAmount(item), 0);
   const realizedToday = realizedError || !realized ? null : Number(realized.installments_received_cents) + Number(realized.entries_received_cents);
   const ranges = RANGES.map(([from, to, label]) => {
     const inRange = rows.filter((row) => Number(row.max_days_late) >= from && Number(row.max_days_late) <= to);
@@ -189,7 +198,7 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
           <details className="ch-details">
             <summary className="disclosure-button">Parcelas, baixa manual e acordo</summary>
             <ul className="ch-installments">{items.map((item) => {
-              const updated = Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, policy);
+              const updated = updatedAmount(item);
               return <li key={item.id}>
                 <span><strong>Parcela {item.installment_number}</strong> · venceu {formatDay(item.due_on)} · {formatCents(Number(item.amount_cents))} (hoje {formatCents(updated)}){item.boleto_url ? <> · <a className="table-link" href={item.boleto_url} target="_blank" rel="noreferrer">2ª via do boleto</a></> : " · sem boleto"}</span>
                 {canSend && <ManualPaymentForm kind="installment" id={item.id} returnTo={returnTo} today={today} updatedCents={updated} />}

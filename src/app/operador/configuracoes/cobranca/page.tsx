@@ -16,7 +16,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
   const params = await searchParams;
   return <>
     <SettingsPageHeading section="cobranca" />
-    {params.cobranca && <div className="info-banner" role="status">Régua de cobrança atualizada. Vale para os próximos lembretes e para as baixas daqui em diante.</div>}
+    {params.cobranca && <div className="info-banner" role="status">Régua de cobrança atualizada. Os próximos contratos usam as novas taxas. Contratos já apresentados ao cliente conservam os encargos do texto.</div>}
     {params.erro === "cobranca" && <div className="form-error mb-4" role="alert">Confira a multa (0% a 2%), os juros (0% a 1% ao mês), o lembrete antes (0 a 10 dias) e até 5 lembretes após (1 a 60 dias).</div>}
     <div className="settings-section-body">
     <section className="detail-card" id="cobranca">

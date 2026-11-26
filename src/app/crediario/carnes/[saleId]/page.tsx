@@ -24,7 +24,7 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
   </section></main>;
 
   let saleQuery = client.from("sales")
-    .select("id, store_id, application_id, sale_amount_cents, entry_cents, installment_count, payment_frequency, addon_rate_bps, total_installments_cents, entry_status, entry_paid_at")
+    .select("id, store_id, application_id, sale_amount_cents, entry_cents, installment_count, payment_frequency, addon_rate_bps, total_installments_cents, entry_status, entry_paid_at, late_fee_bps, late_interest_monthly_bps")
     .eq("id", saleId);
   if (membership.store_id) saleQuery = saleQuery.eq("store_id", membership.store_id);
   const { data: sale, error: saleError } = await saleQuery.maybeSingle();
@@ -37,7 +37,7 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
     client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, agreement_id")
       .eq("sale_id", sale.id).eq("store_id", sale.store_id).order("installment_number", { ascending: true }),
     client.from("stores").select("name, legal_name, cnpj, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state ").eq("id", sale.store_id).maybeSingle(),
-    client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, beneficiary_address, late_fee_bps, late_interest_monthly_bps").eq("singleton", true).maybeSingle(),
+    client.from("platform_settings").select("beneficiary_legal_name, beneficiary_cnpj, support_phone, support_email, beneficiary_address").eq("singleton", true).maybeSingle(),
   ]);
   const { data: agreementRows, error: agreementError } = await client.from("agreements").select("id, total_cents").eq("sale_id", sale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1);
   const { data: agreementItems, error: agreementItemsError } = agreementRows?.[0]
@@ -79,7 +79,7 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
           backHref={backHref}
           beneficiary={beneficiary}
           agreement={agreement}
-          latePolicy={contact ? { lateFeeBps: Number(contact.late_fee_bps), lateInterestMonthlyBps: Number(contact.late_interest_monthly_bps) } : null}
+          latePolicy={sale.late_fee_bps === null ? null : { lateFeeBps: Number(sale.late_fee_bps), lateInterestMonthlyBps: Number(sale.late_interest_monthly_bps) }}
         />
       </div>
     </div>

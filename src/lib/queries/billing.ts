@@ -11,13 +11,15 @@ export type SaleContext = {
   customerName: string;
   installmentCount: number;
   paymentFrequency: PaymentFrequency;
+  late_fee_bps: number | null;
+  late_interest_monthly_bps: number | null;
 };
 
 /** Resolves sale → application → customer for a set of sales, under the caller's RLS. */
 export async function loadSaleContexts(client: SupabaseClient, saleIds: string[]) {
   const result = new Map<string, SaleContext>();
-  const { data: sales } = await selectByIds<{ id: string; application_id: string; installment_count: number; payment_frequency: PaymentFrequency }>(
-    client, "sales", "id, application_id, installment_count, payment_frequency", saleIds,
+  const { data: sales } = await selectByIds<Pick<SaleContext, "late_fee_bps" | "late_interest_monthly_bps"> & { id: string; application_id: string; installment_count: number; payment_frequency: PaymentFrequency }>(
+    client, "sales", "id, application_id, installment_count, payment_frequency, late_fee_bps, late_interest_monthly_bps", saleIds,
   );
   if (!sales.length) return result;
   const { data: applications } = await selectByIds<{ id: string; customer_id: string; protocol: string }>(
@@ -39,6 +41,8 @@ export async function loadSaleContexts(client: SupabaseClient, saleIds: string[]
       customerName: customerById.get(application?.customer_id ?? "") ?? "Cliente",
       installmentCount: sale.installment_count,
       paymentFrequency: sale.payment_frequency,
+      late_fee_bps: sale.late_fee_bps,
+      late_interest_monthly_bps: sale.late_interest_monthly_bps,
     });
   }
   return result;

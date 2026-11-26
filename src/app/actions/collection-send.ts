@@ -22,7 +22,7 @@ const withParam = (path: string, param: string) => { const [base, hash] = path.s
 async function sendOne(context: Context, saleId: string, requested: string[]) {
   let channels = requested;
   const client = context.client;
-  const { data: sale } = await client.from("sales").select("id, application_id, store_id, status").eq("id", saleId).maybeSingle();
+  const { data: sale } = await client.from("sales").select("id, application_id, store_id, status, late_fee_bps, late_interest_monthly_bps").eq("id", saleId).maybeSingle();
   if (!sale || sale.status !== "active") return { ok: false, reason: "venda inativa" };
   const [{ data: application }, { data: items }, { data: store }, { data: policyRow, error: policyError }] = await Promise.all([
     client.from("applications").select("protocol, customer_id").eq("id", sale.application_id).maybeSingle(),
@@ -46,7 +46,7 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   if (claimError) return { ok: false, reason: "não foi possível reservar o envio" };
   channels = (claimed ?? []) as string[];
   if (!channels.length) return { ok: false, reason: "cobrança já enviada hoje para este cliente" };
-  const policy = readCollectionPolicy(policyRow);
+  const policy = readCollectionPolicy(policyRow, sale ?? null);
   const lines = items.map((item) => {
     const updated = Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy);
     return { ...item, updated };

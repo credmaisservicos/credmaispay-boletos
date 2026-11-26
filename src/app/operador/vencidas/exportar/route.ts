@@ -21,7 +21,6 @@ export async function GET(request: Request) {
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
   const rows = data ?? [];
   if (!settings || policyError) return new Response("Calendário de cobrança indisponível.", { status: 503 });
-  const policy = readCollectionPolicy(settings);
   const sales = await loadSaleContexts(context.client, rows.map((row) => row.sale_id));
   const [{ data: stores }, { data: customers }] = await Promise.all([
     selectByIds<{ id: string; name: string }>(context.client, "stores", "id, name", rows.map((row) => row.store_id)),
@@ -34,6 +33,6 @@ export async function GET(request: Request) {
     rows.map((row) => {
       const sale = sales.get(row.sale_id);
       const person = customer.get(sale?.customerId ?? "");
-      return [sale?.customerName ?? "", person?.cpf ?? "", person?.phone ?? "", person?.email ?? "", sale?.protocol ?? "", storeName.get(row.store_id) ?? "", `${row.installment_number}/${sale?.installmentCount ?? ""}`, csvDay(row.due_on), days(row.due_on), csvMoney(row.amount_cents), csvMoney(Number(row.amount_cents) + lateChargesCents(Number(row.amount_cents), row.due_on, today, policy)), row.boleto_url ? "registrado" : "sem boleto"];
+      return [sale?.customerName ?? "", person?.cpf ?? "", person?.phone ?? "", person?.email ?? "", sale?.protocol ?? "", storeName.get(row.store_id) ?? "", `${row.installment_number}/${sale?.installmentCount ?? ""}`, csvDay(row.due_on), days(row.due_on), csvMoney(row.amount_cents), csvMoney(Number(row.amount_cents) + lateChargesCents(Number(row.amount_cents), row.due_on, today, readCollectionPolicy(settings, sale ?? null))), row.boleto_url ? "registrado" : "sem boleto"];
     }));
 }

@@ -1,7 +1,7 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { FinanceSummary, FinanceTools } from "@/components/finance-workspace";
-import { lateChargesCents, percentText, readCollectionPolicy } from "@/lib/billing/late-charges";
+import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { Handshake, Mail, MessageCircle, PhoneCall, X } from "lucide-react";
 import { ActionMenu } from "@/components/action-menu";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
@@ -76,7 +76,6 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     const store = Array.isArray(item.stores) ? item.stores[0] : item.stores;
     return { ...item, saleId: agreement?.sale_id ?? null, storeName: store?.name ?? null };
   });
-  const policy = readCollectionPolicy(settings);
   const reminderDays = ((settings?.overdue_reminder_days ?? [3, 7]) as number[]).slice(0, 5);
   const items = result?.items ?? [];
   const selected = result?.picked;
@@ -128,6 +127,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
 
   const picked = selected ? { item: selected, sale: pickedSale, late: selected.late_days } : null;
   const pickedPhone = dialNumber(pickedCustomer?.phone);
+  const policy = readCollectionPolicy(settings, pickedSale ?? null);
   const pickedUpdated = picked ? picked.item.amount_cents + lateChargesCents(picked.item.amount_cents, picked.item.due_on, today, policy) : 0;
   const pickedHistory = contacts;
   const pickedSiblings = result?.picked_siblings ?? 0;
@@ -181,7 +181,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             return <tr key={item.id} className={`${late > 30 ? "is-priority" : ""}${picked?.item.id === item.id ? " is-picked" : ""}`}>
               <td><Link href={hrefFor(bucket.key, { sel: item.id, pagina: page > 1 ? String(page) : "" }) + "#parcela-selecionada"} className="row-title" aria-current={picked?.item.id === item.id ? "true" : undefined}>{sale?.customerName ?? "Cliente"}</Link><small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small></td>
               <td><span className="vc-late">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso{item.written_off_at ? " · baixada como perda" : ""}</small></td>
-              <td className="vc-amount">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}<small>original {formatCents(item.amount_cents)}</small></td>
+              <td className="vc-amount">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, readCollectionPolicy(settings, sale ?? null)))}<small>original {formatCents(item.amount_cents)}</small></td>
               <td>{last ? contactSummary(last) : "Sem contato"}{last && <small>{formatDay(last.created_at.slice(0, 10))}</small>}</td>
             </tr>;
           })}</tbody>
@@ -245,14 +245,14 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             <td>{item.storeName ?? "Loja"}</td>
             <td>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
             <td className="vc-late">{formatDay(item.due_on)}<small>{lateDays} dia{lateDays === 1 ? "" : "s"} de atraso</small></td>
-            <td className="vc-amount">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}<small>original {formatCents(item.amount_cents)}</small></td>
+            <td className="vc-amount">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, readCollectionPolicy(settings, sale ?? null)))}<small>original {formatCents(item.amount_cents)}</small></td>
             <td>{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}?aba=venda#acordo`} className="ob-chip">Abrir acordo</Link>}</td>
           </tr>;
         })}</tbody>
       </table></div>}
       {!agreementsError && agreementCount !== null && <ListPagination page={agreementPage} count={agreementCount} pageSize={AGREEMENT_PAGE_SIZE} href={agreementHref} label="Páginas dos acordos vencidos" />}
     </section>
-    <p className="ob-quiet">{policy.lateFeeBps || policy.lateInterestMonthlyBps ? "Multa e juros ficam com a CredMaisPay; a antecipação da loja não muda." : "Multa e juros por atraso estão zerados: o valor atualizado é o original."} Lembretes de atraso só saem para parcelas com boleto registrado e canais configurados.</p>
+    <p className="ob-quiet">Multa e juros seguem o contrato de cada venda. Lembretes de atraso saem pelos canais configurados.</p>
     {!error && <details className="ob-card vc-funnel"><summary>Faixas de atraso</summary>
         <div className="ob-head"><div><h2 id="aging-title">Envelhecimento da carteira vencida</h2><p>Valor em atraso por faixa de dias · toque para filtrar</p></div></div>
         <ol className="vc-tiles">{aging.map((range) => <li key={range.label}><Link href={hrefFor(range.bucket)} className={range.tone}>
@@ -260,7 +260,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
           <i aria-hidden="true"><b className="om-grow-y" style={{ height: `${agingMax ? Math.max(range.cents ? 6 : 0, range.cents / agingMax * 100) : 0}%` }} /></i>
         </Link></li>)}</ol>
       </details>}
-    <details className="ob-card"><summary>Encargos e lembretes</summary><p className="ob-quiet">Multa de {percentText(policy.lateFeeBps)} e juros de {percentText(policy.lateInterestMonthlyBps)} ao mês. Lembretes automáticos no vencimento{reminderDays.length ? ` e com ${reminderDays.join(", ")} dia(s) de atraso` : ""}.</p></details>
+    <details className="ob-card"><summary>Encargos e lembretes</summary><p className="ob-quiet">As taxas da venda são registradas no aceite. Lembretes automáticos no vencimento{reminderDays.length ? ` e com ${reminderDays.join(", ")} dia(s) de atraso` : ""}.</p></details>
     <FinanceSummary label="Carteira vencida de todas as lojas" metrics={[
       { label: "Valor original vencido", value: totalCents === null ? "Indisponível" : formatCents(totalCents), detail: totalCount === null ? undefined : `${totalCount} parcela(s) em aberto de todas as lojas`, href: `${hrefFor("todas", { loja: "", q: "" })}#lista-vencidas` },
       { label: "Promessas até hoje", value: error ? "Indisponível" : promisesDue, detail: "Em vendas com parcelas vencidas" },

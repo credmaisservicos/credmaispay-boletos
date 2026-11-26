@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const formal = url.searchParams.get("tipo") === "notificacao";
   if (!/^[0-9a-f-]{36}$/i.test(saleId)) return new Response("Venda inválida.", { status: 400 });
   const client = context.client;
-  const { data: sale } = await client.from("sales").select("id, application_id, store_id, created_at").eq("id", saleId).maybeSingle();
+  const { data: sale } = await client.from("sales").select("id, application_id, store_id, created_at, late_fee_bps, late_interest_monthly_bps").eq("id", saleId).maybeSingle();
   if (!sale) return new Response("Venda não encontrada.", { status: 404 });
   const [{ data: application }, { data: items }, { data: store }, { data: settings }, { data: policyRow, error: policyError }] = await Promise.all([
     client.from("applications").select("protocol, customer_id, sale_description").eq("id", sale.application_id).maybeSingle(),
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   const { data: customer } = await client.from("customers").select("full_name, cpf, address_line, address_number, address_complement, neighborhood, city, state, postal_code").eq("id", application.customer_id).maybeSingle();
   if (!customer) return new Response("Cliente não encontrado.", { status: 404 });
   if (!policyRow || policyError) return new Response("Calendário de cobrança indisponível.", { status: 503 });
-  const policy = readCollectionPolicy(policyRow);
+  const policy = readCollectionPolicy(policyRow, sale ?? null);
   const lines = items.map((item) => ({ ...item, updated: Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy) }));
   const total = lines.reduce((sum, item) => sum + item.updated, 0);
   const creditor = settings?.beneficiary_legal_name ?? "CredMaisPay";

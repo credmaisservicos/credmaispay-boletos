@@ -52,7 +52,7 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
         boleto_url={detail.boleto_url} digitable_line={detail.digitable_line} has_boleto_charge={detail.has_boleto_charge} pix={detail.pix} today={overview.today}
         pixFor={detail.number !== undefined ? { saleId: detail.purchase.sale_id, number: detail.number } : detail.agreementNumber !== undefined ? { saleId: detail.purchase.sale_id, number: detail.agreementNumber, agreement: true } : undefined}
         saleId={detail.purchase.sale_id} proofPending={proofPending.has(detail.purchase.sale_id)} proofHref={requestThreadHref(proofRequest ? proofRequest.id : undefined)} paymentUpdatePending={paymentUpdatePending.has(detail.purchase.sale_id)}
-        lateCharges={detail.late && detail.original_cents !== undefined && detail.amount_cents > detail.original_cents ? { original_cents: detail.original_cents, fee_bps: overview.late_fee_bps, interest_bps: overview.late_interest_monthly_bps } : undefined} />
+        lateCharges={detail.late && detail.original_cents !== undefined && detail.amount_cents > detail.original_cents ? { original_cents: detail.original_cents, fee_bps: detail.purchase.late_fee_bps ?? undefined, interest_bps: detail.purchase.late_interest_monthly_bps ?? undefined } : undefined} />
       <nav className="capp-finance-toolbar" aria-label="Ações deste pagamento">
         <Link className="capp-back-link action-control" href={`/cliente/compras/${detail.purchase.sale_id}#parcelas`}>Ver compra e parcelas <ChevronRight size={17} aria-hidden /></Link>
         <Link className="capp-back-link action-control" href={supportHref("duvida", detail.purchase.sale_id, detail.label)}>Pedir ajuda com este pagamento <ChevronRight size={17} aria-hidden /></Link>

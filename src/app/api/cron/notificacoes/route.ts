@@ -29,6 +29,8 @@ type NotificationJob = {
   digitable_line: string | null;
   protocol: string;
   reminder_kind: string;
+  late_fee_bps: number | null;
+  late_interest_monthly_bps: number | null;
   /** Payment link token (Pix without login), created by the database for this message; null without the bank Pix. */
   pay_token: string | null;
 };
@@ -46,7 +48,7 @@ function formatDate(input: string) {
 }
 
 const brazilToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-let policy: CollectionPolicy = readCollectionPolicy(null);
+let holidays: CollectionPolicy["holidays"];
 let templates: Record<MessageKey, MessageTemplate> = { ...DEFAULT_MESSAGES };
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
@@ -84,13 +86,14 @@ function withPixLine(body: string, links: PayLinks) {
 
 function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: PayLinks) {
   const key = templateKey(job, channel);
+  const policy = readCollectionPolicy({ holidays }, job);
   const late = lateChargesCents(job.amount_cents, job.due_on, brazilToday(), policy);
   const values: MessageValues = {
     nome: job.customer_name.split(" ")[0] || "cliente",
     valor: money(job.amount_cents),
     vencimento: formatDate(job.due_on),
     valor_atualizado: money(job.amount_cents + Math.max(late, 0)),
-    encargos: lateSentence(job),
+    encargos: lateSentence(job, policy, late),
     link: links.boleto ?? links.pay ?? "",
     link_pix: links.pay ?? "",
     linha_digitavel: job.digitable_line ?? "",
@@ -101,8 +104,7 @@ function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: 
 }
 
 /** Late reminders show the policy and the amount updated to today (fine + interest). */
-function lateSentence(job: NotificationJob) {
-  const late = lateChargesCents(job.amount_cents, job.due_on, brazilToday(), policy);
+function lateSentence(job: NotificationJob, policy: CollectionPolicy, late: number) {
   if (late <= 0) return "";
   return `Após o vencimento incidem multa de ${percentText(policy.lateFeeBps)} e juros de ${percentText(policy.lateInterestMonthlyBps)} ao mês. Valor atualizado hoje: ${money(job.amount_cents + late)}.`;
 }
@@ -202,7 +204,7 @@ export async function POST(request: Request) {
   const calendarUnavailable = Boolean(calendarError || !settings);
   routine("collection_calendar", calendarUnavailable);
   overdueDays = ((settings?.overdue_reminder_days ?? [3, 7]) as number[]).map(Number);
-  policy = readCollectionPolicy(settings);
+  holidays = readCollectionPolicy(settings).holidays;
   // Custom templates saved by an admin replace the defaults key by key.
   const { data: customTemplates } = await admin.from("message_templates").select("key, subject, body");
   templates = { ...DEFAULT_MESSAGES };

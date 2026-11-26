@@ -51,6 +51,7 @@ Acréscimo das parcelas, comissão sobre o produto, e setup + mensalidade de cad
 
 - **Tarifas do Asaas**: são custo da CredMaisPay. Não são descontadas da antecipação da loja nem acrescentadas à dívida do cliente. O cálculo usa o valor bruto recebido; a tarifa reduz o resultado da CredMaisPay.
 - **Baixa manual**: o valor recebido fica entre a parcela e a parcela mais multa e juros calculados para a data do pagamento. Excedente é bloqueado; qualquer ajuste a maior é registrado fora do sistema.
+- **Encargos por atraso**: o aceite fixa a multa e os juros do texto emitido para a venda. Mudanças de tabela valem para contratos novos. Em contrato histórico cuja cláusula não puder ser identificada de forma inequívoca, a rotina calcula apenas o valor original até a conferência financeira. A migração conserva os contratos, valores pagos e boletos já emitidos.
 - **Retenção de documentos**: a migration `202611060127_document_retention.sql` desativa a exclusão automática legada de 90 dias. A remoção exige política configurada e lote aprovado por administrador. O cron de retenção processa somente esses lotes e confirma a remoção no Storage antes de concluir o trabalho. Casos protegidos pelas regras do banco permanecem preservados.
 
 ## Requisitos
