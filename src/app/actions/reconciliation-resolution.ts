@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { FinancialState } from "@/app/actions/financial-management";
 import { getAccessContext } from "@/lib/auth/access";
 import { amountToCents, getBankConfig, getPixCharge } from "@/lib/bank/asaas";
+import { reconcileUncertainCharge } from "@/lib/bank/asaas-charge-recovery";
 import { operatorCan } from "@/lib/operator/permissions";
 import { isPreviewMode } from "@/lib/preview/client";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -29,6 +30,33 @@ async function financeContext() {
   if (await isPreviewMode()) return null;
   const context = await getAccessContext();
   return context?.membership?.active && context.membership.role === "operator" && operatorCan(context.membership.operator_role ?? "admin", "finance") ? context : null;
+}
+
+export async function recoverAsaasCharge(_previous: FinancialState, data: FormData): Promise<FinancialState> {
+  const context = await financeContext();
+  if (!context?.membership?.operator_role) return { error: "Seu perfil não permite conferir esta cobrança." };
+  const id = z.uuid().safeParse(field(data, "operation_id"));
+  const mode = z.enum(["inspect", "link", "confirm_absent"]).safeParse(field(data, "mode"));
+  if (!id.success || !mode.success) return { error: "Conferência inválida. Atualize a página." };
+  const { data: operation, error } = await context.client.rpc("inspect_uncertain_asaas_charge", { p_id: id.data });
+  if (error || !operation) return { error: "A ocorrência mudou ou seu acesso foi revogado. Atualize a página." };
+  const config = getBankConfig();
+  const admin = createSupabaseAdminClient();
+  if (!config || !admin) return { error: "A consulta ao Asaas está indisponível." };
+  const result = await reconcileUncertainCharge(admin, config, operation, mode.data, context.user.id);
+  switch (result.status) {
+    case "found": return { success: `O Asaas encontrou a cobrança ${result.chargeId}. Use Vincular cobrança para registrar o vínculo.` };
+    case "absent": return { success: "A consulta atual não encontrou a cobrança. A ausência precisa de uma segunda consulta independente." };
+    case "checked": return { success: "Primeira consulta vazia registrada. Uma nova consulta pode confirmar a ausência após 30 minutos." };
+    case "waiting": return { success: "A ausência requer duas consultas vazias a partir de duas horas após a tentativa, com pelo menos 30 minutos entre elas." };
+    case "changed": return { error: "A tentativa mudou durante a consulta. Atualize a página." };
+    case "unavailable": return { error: "O Asaas não confirmou uma correspondência ou uma lista vazia completa. A cobrança continua em revisão." };
+    case "linked":
+    case "rejected":
+      refreshFinancialPages();
+      return { success: result.status === "linked" ? "Vínculo com a cobrança confirmado. A conciliação registrou a evidência."
+        : "Ausência confirmada. A tentativa foi encerrada e a ocorrência ficou na auditoria." };
+  }
 }
 
 /** Resolves the bank's exact external reference into a named debt for human confirmation. */

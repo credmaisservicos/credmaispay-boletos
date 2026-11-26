@@ -71,7 +71,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
         </section>
         <section className="ob-card"><div className="ob-head"><div><h2>Situação do provedor</h2><p>Cobranças ou envios que o banco ainda não confirmou</p></div></div>
           <ul className="ob-list">
-            <li><Link href="/operador/conciliacao" className={Number(summary.pending_operations) ? "ts-warn" : undefined}><span className="ob-txt"><strong>Operações incertas</strong><small>Investigar na Conciliação</small></span><b>{Number(summary.pending_operations)}</b></Link></li>
+            <li><Link href="/operador/conciliacao?tipo=asaas_operation_uncertain" className={Number(summary.pending_operations) ? "ts-warn" : undefined}><span className="ob-txt"><strong>Operações incertas</strong><small>Investigar na Conciliação</small></span><b>{Number(summary.pending_operations)}</b></Link></li>
             <li><Link href="/operador/repasses#envio-processing" className={Number(summary.pending_transfers) ? "ts-warn" : undefined}><span className="ob-txt"><strong>Transferências em acompanhamento</strong><small>Conferir em Antecipações</small></span><b>{Number(summary.pending_transfers)}</b></Link></li>
           </ul>
         </section>

@@ -5,6 +5,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
 import { ReconciliationActions, RESOLUTION_LABELS } from "@/components/billing/reconciliation-actions";
+import { UncertainChargeActions } from "@/components/billing/uncertain-charge-actions";
 import { reopenReconciliation } from "@/app/actions/financial-management";
 import { CheckCircle2, Download } from "lucide-react";
 import { retryStorePayout } from "@/app/actions/payments";
@@ -164,7 +165,9 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     <div className="cc-acts">{row === selected ? <Link className="ob-btn" href={`${pageHref(page)}#cc-inbox-title`}>Voltar ao recorte</Link> : <Link className="ob-btn" href={alertHref(row)} prefetch={false} aria-label={`${canFinance ? "Abrir conferência" : "Ver ocorrência"} de ${row.ref}`}>{canFinance ? "Abrir conferência" : "Ver ocorrência"}</Link>}
       {row.kind === "payout_stuck" && canFinance
       ? <ModalAction label="Solicitar nova conferência" title="Conferir transferência" subtitle={row.store_name ?? "Loja não identificada"} triggerClassName="ob-btn"><form action={retryStorePayout} className="decision-form"><input type="hidden" name="payout_id" value={row.ref} /><input type="hidden" name="return_to" value="conciliacao" /><p>Compare o extrato do Asaas com a referência <code>{row.charge_id ?? row.ref}</code> antes de recolocar a ocorrência na fila.</p><label className="cancel-confirm"><input type="checkbox" required /> Conferi a transferência no extrato</label><PendingSubmit className="button-primary" pendingLabel="Atualizando a fila…">Solicitar conferência</PendingSubmit></form></ModalAction>
-      : canFinance
+      : row.kind === "asaas_operation_uncertain"
+        ? canFinance && row === selected && <UncertainChargeActions operationId={row.ref} />
+        : canFinance
         ? <ReconciliationActions row={row} />
         : null}</div>
   </>;
