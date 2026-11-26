@@ -1,7 +1,19 @@
 .pk-page { gap: 14px; }
-.pk-page .pk-filters { display: flex; flex-flow: row wrap; align-items: end; gap: 12px; }
-.pk-filters .form-field { flex: 1 1 145px; min-width: 0; }
-.pk-filters .pk-search { flex: 2 1 240px; }
+html:root .page-content.pk-page .pk-filters {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 16px;
+}
+html:root .page-content.pk-page .pk-filters > .form-field { flex: 1 1 156px; min-width: 0; }
+html:root .page-content.pk-page .pk-filters > .pk-search { flex: 3 1 280px; }
+html:root .page-content.pk-page .pk-filters > .form-field > :is(input[type="search"], select) { width: 100%; }
+html:root .page-content.pk-page .pk-filters :is(.form-field > input[type="search"], .form-field > select, .ob-acts > button) {
+  height: var(--control-height);
+  min-height: var(--control-height);
+}
+.pk-filters > .ob-acts { flex: 0 0 auto; }
 .pk-page .ob-chips .ob-chip { min-height: 44px; }
 .pk-page .ob-chip b { font-variant-numeric: tabular-nums; }
 
@@ -47,6 +59,9 @@
 .pk-page :is(.pk-qty, .pk-stepper button, .pk-body a):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 @media (max-width: 720px) {
+  html:root .page-content.pk-page .pk-filters > .form-field { flex-basis: calc(50% - 6px); }
+  html:root .page-content.pk-page .pk-filters > .pk-search { flex-basis: 100%; }
+  .pk-filters > .ob-acts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .pk-page .pk-card { grid-template-columns: 56px minmax(0, 1fr); }
   .pk-frame { grid-row: auto; }
   .pk-values, .pk-actions { grid-column: 1 / -1; }

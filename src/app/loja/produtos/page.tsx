@@ -140,14 +140,14 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
 
     <form className="pk-filters ob-card" method="get" role="search" action="/loja/produtos" aria-label="Buscar no catálogo">
       {filter !== "todos" && <input type="hidden" name="filtro" value={filter} />}
-      <label className="form-field pk-search" htmlFor="busca">Buscar no catálogo<input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca ou código de barras" maxLength={80} /></label>
+      <label className="form-field pk-search" htmlFor="busca">Buscar no catálogo<input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca ou código" maxLength={80} /></label>
       {categories.length > 0 && <label className="form-field" htmlFor="categoria">Categoria<select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>}
       {showTireFilters && <>
         <label className="form-field" htmlFor="catalog-tire-measure">Medida do pneu<input id="catalog-tire-measure" name="medida" type="search" autoComplete="off" maxLength={30} defaultValue={tireMeasure} placeholder="205/55 R16" /></label>
         <label className="form-field" htmlFor="catalog-tire-application">Aplicação do pneu<select id="catalog-tire-application" name="aplicacao" defaultValue={tireApplication}><option value="">Todas</option>{TIRE_APPLICATIONS.map((value) => <option key={value}>{value}</option>)}</select></label>
       </>}
       <label className="form-field" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option>{canReadStock && <option value="estoque">Menor estoque</option>}<option value="vendidos">Mais vendido (90 dias)</option></select></label>
-      <div className="ob-acts"><button className="button-secondary" type="submit">Buscar</button><BarcodeScanButton target="busca" submit /></div>
+      <div className="ob-acts"><button className="button-secondary" type="submit">Buscar</button><BarcodeScanButton className="button-secondary" target="busca" submit /></div>
     </form>
     <nav className="ob-chips" aria-label="Filtros">{chips.map((chip) => <Link key={chip.key} href={href(chip.key)} className="ob-chip" aria-current={chip.key === filter ? "true" : undefined}>{chip.label}{chip.count !== undefined && <b>{chip.count}</b>}</Link>)}</nav>
     <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos" />
