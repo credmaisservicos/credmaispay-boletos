@@ -54,14 +54,23 @@ export async function registerStoreFeeBoleto(formData: FormData) {
 
 export async function markStoreFeePaid(formData: FormData) {
   const context = await requireOperatorAction();
+  const review = field(formData, "approval_id");
+  const requestId = z.uuid().safeParse(review);
+  const reviewPath = "/operador/financeiro/aprovacoes";
+  const path = review ? reviewPath : "/operador/mensalidades";
   const id = z.uuid().safeParse(field(formData, "fee_id"));
   const paidOn = z.iso.date().safeParse(field(formData, "paid_on"));
   const note = field(formData, "note");
-  if (!id.success || !paidOn.success || note.length > 300) redirect("/operador/mensalidades?erro=baixa");
-  await requireFreshMfa(context.client, "/operador/mensalidades");
-  const { error } = await context.client.rpc("mark_store_fee_paid", { p_fee_id: id.data, p_paid_on: paidOn.data, p_note: note || null });
-  if (error) redirect("/operador/mensalidades?erro=baixa");
+  if (!id.success || !paidOn.success || note.length > 300 || (review && !requestId.success)) redirect(`${path}?erro=baixa`);
+  await requireFreshMfa(context.client, path);
+  const { data, error } = await context.client.rpc("mark_store_fee_paid", {
+    p_fee_id: id.data, p_paid_on: paidOn.data, p_note: note || null, ...(requestId.success ? { p_request_id: requestId.data } : {}),
+  });
+  if (error) redirect(`${path}?erro=baixa`);
+  if (data === "awaiting_second") redirect(`${reviewPath}?resultado=solicitada`);
+  if (data === "changed" || data === "own_request") redirect(`${reviewPath}?erro=${data}`);
   revalidatePath("/operador/mensalidades");
+  if (review) redirect(`${reviewPath}?resultado=aplicada`);
   redirect("/operador/mensalidades?baixa=1");
 }
 

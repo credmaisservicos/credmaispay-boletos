@@ -74,15 +74,23 @@ export async function saveStoreFees(formData: FormData) {
 /** Finance marks an installment 90+ days overdue as a loss (accounting only; it stays collectable). */
 export async function writeOffInstallment(formData: FormData) {
   const context = await requireOperatorAction("finance");
-  const back = backTo(formData, "/operador/vencidas");
+  const review = field(formData, "approval_id");
+  const requestId = z.uuid().safeParse(review);
+  const reviewPath = "/operador/financeiro/aprovacoes";
+  const back = review ? reviewPath : backTo(formData, "/operador/vencidas");
   const id = z.uuid().safeParse(field(formData, "installment_id"));
   const reason = z.string().min(3).max(300).safeParse(field(formData, "reason"));
-  if (!id.success || !reason.success) redirect(withParam(back, "erro=perda"));
+  if (!id.success || !reason.success || (review && !requestId.success)) redirect(withParam(back, "erro=perda"));
   await requireFreshMfa(context.client, back);
-  const { error } = await context.client.rpc("write_off_installment", { p_installment_id: id.data, p_reason: reason.data });
+  const { data, error } = await context.client.rpc("write_off_installment", {
+    p_installment_id: id.data, p_reason: reason.data, ...(requestId.success ? { p_request_id: requestId.data } : {}),
+  });
   if (error) redirect(withParam(back, "erro=perda"));
+  if (data === "awaiting_second") redirect(`${reviewPath}?resultado=solicitada`);
+  if (data === "changed" || data === "own_request") redirect(`${reviewPath}?erro=${data}`);
   revalidatePath(back.split("?")[0]);
   revalidatePath("/operador/vencidas");
+  if (review) redirect(`${reviewPath}?resultado=aplicada`);
   redirect(withParam(back, "perda=1"));
 }
 

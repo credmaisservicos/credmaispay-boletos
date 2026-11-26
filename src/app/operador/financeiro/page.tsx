@@ -45,6 +45,7 @@ export default async function OperatorFinancePage() {
         { label: "Conciliar pagamentos e repasses", description: "Confira baixas, duplicidades, estornos e confirmações sem vínculo.", href: "/operador/conciliacao" },
         ...(lastReviewHref ? [{ label: "Retomar a última conferência", description: "Abra o último registro de conferência feito pela sua conta.", href: lastReviewHref }] : []),
         ...(canManage ? [{ label: "Ver conferências registradas", description: "Consulte decisões, evidências e correções anteriores.", href: "/operador/conciliacao?historico=1" }] : []),
+        ...(canManage ? [{ label: "Revisar aprovações financeiras", description: "Confira baixas por perda e registros manuais de mensalidade que aguardam outro aval.", href: "/operador/financeiro/aprovacoes" }] : []),
         { label: canManage ? "Aprovar e acompanhar antecipações" : "Acompanhar antecipações", description: "Veja destinos, pendências, envios e confirmações do banco.", href: "/operador/repasses" },
       ]} />
       <FinanceTools title="Fechar e acompanhar resultados" items={[

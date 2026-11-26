@@ -441,6 +441,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <h2>Conta de recebimento das antecipações</h2>
             {query.repasse && <div className="info-banner" role="status">Conta de recebimento salva.</div>}
             {query.erro === "repasse" && <ErrorNote>{messages.repasse}</ErrorNote>}
+            {query.erro === "repasse-em-envio" && <ErrorNote>Há uma antecipação com segundo aval na fila de envio ou em processamento. Aguarde o resultado para alterar a conta.</ErrorNote>}
             <p>A CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, em até 24 h após o aceite do contrato e a entrada paga.</p>
             {store.parent_store_id ? <p className="status-explainer">Esta filial recebe pela chave Pix da matriz. {parentStore && <Link className="table-link" href={operatorStoreHref(parentStore.id, { aba: "config", voltar }, "#conta")}>Ver conta de recebimento de {parentStore.name}</Link>}</p> : payoutAccountError ? <ErrorNote>Não foi possível consultar a conta de recebimento. Atualize antes de alterá-la.</ErrorNote> : !canAdmin ? <p className="status-explainer">Conta atual: {store.payout_destination ?? "não informada"}. A alteração é feita pelo administrador.</p> : <form action={setStorePayoutDestination} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />

@@ -32,13 +32,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
     </section>
     <details className="detail-card"><summary className="disclosure-button">Simular agrupamento</summary><PayoutPreview initial={{ enabled: settings?.payout_daily_batch ?? false, min: (Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",") }} /></details>
     <section className="detail-card">
-      <h2>Segunda aprovação de antecipações</h2>
+      <h2>Segunda aprovação de operações financeiras</h2>
       <SettingsForm formKey="dualApprovalLimit" action={saveDualApprovalLimit} className="decision-form">
         <div className="form-field">
           <label htmlFor="approval-limit">Exigir segunda aprovação acima de (R$)</label>
           <input id="approval-limit" name="approval_limit" inputMode="decimal" maxLength={18} aria-describedby="approval-limit-help"
             defaultValue={settings.dual_approval_limit_cents == null ? "" : (settings.dual_approval_limit_cents / 100).toFixed(2).replace(".", ",")} />
-          <small className="form-microcopy" id="approval-limit-help">R$ 0,00 exige segunda aprovação em todas as antecipações. Em branco, a regra fica desativada para novos pedidos.</small>
+          <small className="form-microcopy" id="approval-limit-help">Vale para antecipações, baixas por perda e mensalidades registradas manualmente. R$ 0,00 exige um segundo aval em todas essas operações. Em branco, a regra fica desativada para novos pedidos.</small>
         </div>
         <div><SettingsSubmitButton className="button-primary">Salvar limite</SettingsSubmitButton></div>
       </SettingsForm>

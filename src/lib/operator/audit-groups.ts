@@ -2,7 +2,7 @@ import { AUDIT_EVENT_LABELS } from "@/lib/ui/labels";
 
 /** Quick filters of the audit trail: event-type prefixes (or exact types) shown together. */
 const GROUPS = {
-  dinheiro: { label: "Dinheiro", prefixes: ["payment.", "payout.", "installment.", "entry.", "fee.", "agreement.", "reconciliation.", "store.payout"] },
+  dinheiro: { label: "Dinheiro", prefixes: ["payment.", "payout.", "installment.", "entry.", "fee.", "agreement.", "reconciliation.", "store.payout", "finance.dual_approval_"] },
   credito: { label: "Crédito", prefixes: ["application.", "credit_limit.", "restriction.", "preapproval.", "cpf.", "document.flagged"] },
   acesso: { label: "Acesso e dados", prefixes: ["document.accessed", "sessions.", "user.", "operator.", "lgpd.", "portal."] },
 } as const;

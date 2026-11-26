@@ -67,6 +67,7 @@ export async function setStorePayoutDestination(formData: FormData) {
     p_destination: parsed.data.destination,
     p_pix_key_type: parsed.data.method === "pix" ? parsed.data.keyType : null,
   });
+  if (error?.code === "P0D01") redirect(operatorStoreHref(storeId.data, { aba: "config", erro: "repasse-em-envio", voltar }, "#conta"));
   if (error) redirect(accountError);
   revalidatePath(`/operador/lojas/${storeId.data}`);
   redirect(operatorStoreHref(storeId.data, { repasse: "1", voltar }, "#conta"));
@@ -102,6 +103,8 @@ export async function retryStorePayout(formData: FormData) {
   const { error } = await context.client.rpc("retry_store_payout", { p_payout_id: id.data });
   if (error) redirect(failed);
   revalidatePath("/operador/repasses");
+  const { data: payout } = await context.client.from("store_payouts").select("status").eq("id", id.data).maybeSingle();
+  if (payout?.status === "awaiting_approval") redirect("/operador/repasses?antecipacao=revisar-destino#a-aprovar");
   // From the reconciliation list the operator stays there (the retried item leaves the list).
   if (fromReconciliation) { revalidatePath("/operador/conciliacao"); redirect("/operador/conciliacao"); }
   redirect("/operador/repasses?reenviado=1");

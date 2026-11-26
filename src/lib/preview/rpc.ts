@@ -1091,6 +1091,9 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
       const payouts = table("store_payouts");
       return [...new Set(payouts.map((row) => String(row.status)))].map((status) => { const items = payouts.filter((row) => row.status === status); return { status, item_count: items.length, amount_cents: cents(items) }; });
     }
+    case "pending_advance_approvals":
+    case "pending_ledger_approvals":
+      return [];
     case "operator_advance_queue": {
       const size = Math.min(Math.max(Number(args.p_size) || 6, 1), 50);
       const waiting = table("store_payouts").filter((row) => row.source === "advance" && row.status === "awaiting_approval")

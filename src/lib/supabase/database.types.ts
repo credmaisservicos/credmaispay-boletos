@@ -8658,8 +8658,15 @@ export type Database = {
         Returns: undefined
       }
       mark_store_fee_paid: {
-        Args: { p_fee_id: string; p_note?: string; p_paid_on: string }
-        Returns: undefined
+        Args: { p_fee_id: string; p_note?: string | null; p_paid_on: string; p_request_id?: string }
+        Returns: string
+      }
+      pending_ledger_approvals: {
+        Args: { p_page?: number }
+        Returns: {
+          id: string; action: string; object_id: string; store_id: string; store_name: string; amount_cents: number
+          requested_at: string; requested_by_me: boolean; review_details: Json
+        }[]
       }
       module_export: {
         Args: { p_filters?: Json; p_module: string }
@@ -10534,8 +10541,8 @@ export type Database = {
         Returns: undefined
       }
       write_off_installment: {
-        Args: { p_installment_id: string; p_reason: string }
-        Returns: undefined
+        Args: { p_installment_id: string; p_reason: string; p_request_id?: string }
+        Returns: string
       }
       write_off_summary: {
         Args: { p_from: string; p_to: string }

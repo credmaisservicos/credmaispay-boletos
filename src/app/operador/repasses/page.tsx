@@ -113,7 +113,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     <FinanceHeading title="Antecipações às lojas" description="Aprove o valor líquido por loja e acompanhe a confirmação do Pix." backHref="/operador/financeiro">
       <Link className="ob-btn" href="#historico">Ver histórico de envios</Link>
     </FinanceHeading>
-    {params.reenviados && <div className="info-banner" role="status">{params.reenviados} envio(s) voltaram para a fila.</div>}
+    {params.reenviados && <div className="info-banner" role="status">{params.reenviados} solicitação(ões) de reenvio registradas. Confira as filas de aprovação e envio.</div>}
     {params.erro === "lote" && <div className="form-error" role="alert">Não foi possível reenviar em lote. Seu papel precisa ser financeiro ou administrador.</div>}
     {params.reenviado && <div className="info-banner">Conferência solicitada. Acompanhe a atualização na fila de envio.</div>}
     {params.erro && !["lote", "antecipacao", "aprovar-propria", "antecipacao-alterada"].includes(params.erro) && <div className="form-error mb-4">Não foi possível recolocar o envio na fila.</div>}
@@ -121,6 +121,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     {sandbox && <div className="form-error" role="alert">Asaas em ambiente de teste: as antecipações aprovadas não movimentam dinheiro real.</div>}
     {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. {dailyBatch ? "O Pix sai no envio diário agrupado." : "O Pix sai na próxima rodada de envio, em poucos minutos."}</div>}
     {params.antecipacao === "aguardando" && <div className="info-banner" role="status">Primeira aprovação registrada. Outro operador financeiro ou administrador precisa confirmar o envio.</div>}
+    {params.antecipacao === "revisar-destino" && <div className="info-banner" role="status">O destino mudou desde a aprovação. A antecipação voltou para revisão do financeiro.</div>}
     {params.erro === "aprovar-propria" && <div className="form-error" role="alert">O segundo aval precisa ser dado por outro operador autorizado.</div>}
     {params.erro === "antecipacao-alterada" && <div className="form-error" role="alert">Os dados da aprovação mudaram. Confira o valor e o destino antes de iniciar outra revisão.</div>}
     {params.erro === "antecipacao" && <div className="form-error" role="alert">Não foi possível aprovar. A antecipação pode já ter sido aprovada ou cancelada; atualize a página.</div>}
