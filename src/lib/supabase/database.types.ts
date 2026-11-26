@@ -10483,6 +10483,9 @@ export type Database = {
       store_terms_required: { Args: never; Returns: boolean }
       store_commission_in_price_available: { Args: never; Returns: boolean }
       store_terms_evidence_for_pdf: { Args: { p_id: string }; Returns: Json }
+      claim_store_terms_pdf_copy: { Args: { p_claim: string }; Returns: Json }
+      save_store_terms_pdf_copy: { Args: { p_acceptance: string; p_claim: string; p_pdf_base64: string }; Returns: string | null }
+      finish_store_terms_pdf_copy: { Args: { p_acceptance: string; p_claim: string; p_outcome: string }; Returns: boolean }
       reserve_store_terms_representation: { Args: { p_kind: string; p_extension: string }; Returns: Json }
       submit_store_terms_representation: { Args: { p_id: string }; Returns: undefined }
       access_store_terms_representation: { Args: { p_id: string }; Returns: string | null }

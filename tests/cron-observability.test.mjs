@@ -119,6 +119,7 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
     "@/lib/bank/asaas": { getBankConfig: () => null },
     "@/lib/push/send": { pushDueReminders: queue },
     "@/lib/customer/notices": { deliverCustomerNotices: queue },
+    "@/lib/contracts/store-terms-pdf-copy": { deliverStoreTermsCopy: async () => "empty" },
     "@/lib/whatsapp/evolution": { getEvolutionConfigs: async () => [] },
     "@/lib/logger": { logger: { error() {}, warn() {}, info() {} } },
     "@/lib/health": health,

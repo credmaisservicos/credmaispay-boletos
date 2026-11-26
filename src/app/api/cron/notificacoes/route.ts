@@ -15,6 +15,7 @@ import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { pushFeeBlockWarning } from "@/lib/push/send";
 import { CHAT_ATTACHMENT_PATH } from "@/lib/application-chat-files.mjs";
 import { heartbeatWriteError, notificationHeartbeatError } from "@/lib/health";
+import { deliverStoreTermsCopy } from "@/lib/contracts/store-terms-pdf-copy";
 
 type NotificationJob = {
   job_id: string;
@@ -215,6 +216,8 @@ export async function POST(request: Request) {
   const { error: scheduledError } = await admin.rpc("notify_scheduled_announcements");
   routine("scheduled_announcements", scheduledError); if (scheduledError) logger.warn({ code: scheduledError.code }, "Failed to publish scheduled announcements");
   await sendContractReminders(admin);
+  const storeTermsCopy = await deliverStoreTermsCopy(admin).catch(() => "failed");
+  routine("store_terms_copy", storeTermsCopy === "failed" || storeTermsCopy === "unknown");
   let duePush = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
   let customerNotices = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
   // Web Push to customers (due in 3 days and today), independent of the e-mail/WhatsApp reminders.

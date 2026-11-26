@@ -50,3 +50,9 @@ A D16 define quem pode aparecer como credora. A publicação e a operação de a
 - Em cada Unidade, conferir o documento, a razão social ou o nome do titular, o endereço e o nome, CPF, e-mail e celular do representante. Conferir os poderes de representação na documentação do credenciamento.
 - Em condições comerciais, conferir adesão, mensalidade, carência, comissão, aprovação e entrega da antecipação. Conferir a titularidade do Pix e, para Filiais, a origem do destino de recebimento.
 - Na publicação, conferir a comparação entre versões, a vigência e os avisos de alteração. A confirmação depende de dois operadores autorizados, conforme F16-03.
+
+## Cópia do aceite
+
+Depois do aceite no piloto, a rotina de notificações prepara o PDF com o texto aceito, o Anexo I e as evidências. O download em Minha conta › Contratos da loja e na ficha da loja do operador usa a primeira cópia guardada. O cabeçalho `X-Contract-PDF-SHA256` permite conferir o arquivo com o hash calculado pelo banco.
+
+O sistema envia essa mesma cópia ao endereço verificado no aceite. Uma tentativa sem confirmação pode ser repetida com a mesma chave por até 23 horas. O download continua disponível caso o e-mail não chegue. A configuração do Resend e a entrega na caixa de entrada precisam ser conferidas no piloto. [Idempotência no Resend](https://resend.com/changelog/idempotency-keys)

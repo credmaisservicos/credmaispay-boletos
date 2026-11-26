@@ -20,14 +20,16 @@ export async function customerMessageAvailability() {
 // Only explicit request rejection is safe to retry. Timeouts and server errors may follow acceptance.
 function rejected(status: number) { return [400, 401, 403, 404, 405, 413, 415, 422, 429].includes(status); }
 
-export async function sendDeliveryEmail({ to, subject, html, idempotencyKey }: { to: string[]; subject: string; html: string; idempotencyKey: string }): Promise<ChannelDelivery> {
+export async function sendDeliveryEmail({ to, subject, html, idempotencyKey, attachments }: {
+  to: string[]; subject: string; html: string; idempotencyKey: string; attachments?: { filename: string; content: string }[];
+}): Promise<ChannelDelivery> {
   const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from || !to.length) return "failed";
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST", signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify({ from, to, subject: subject.slice(0, 200), html }),
+      body: JSON.stringify({ from, to, subject: subject.slice(0, 200), html, attachments }),
     });
     return response.ok ? "accepted" : rejected(response.status) ? "failed" : "unknown";
   } catch { return "unknown"; }
