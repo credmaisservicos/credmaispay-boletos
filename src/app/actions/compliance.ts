@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 import { cpfHref } from "@/lib/security/document-ref.mjs";
 
@@ -75,6 +76,7 @@ export async function writeOffInstallment(formData: FormData) {
   const id = z.uuid().safeParse(field(formData, "installment_id"));
   const reason = z.string().min(3).max(300).safeParse(field(formData, "reason"));
   if (!id.success || !reason.success) redirect(withParam(back, "erro=perda"));
+  await requireFreshMfa(context.client, back);
   const { error } = await context.client.rpc("write_off_installment", { p_installment_id: id.data, p_reason: reason.data });
   if (error) redirect(withParam(back, "erro=perda"));
   revalidatePath(back.split("?")[0]);

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -57,6 +58,7 @@ export async function markStoreFeePaid(formData: FormData) {
   const paidOn = z.iso.date().safeParse(field(formData, "paid_on"));
   const note = field(formData, "note");
   if (!id.success || !paidOn.success || note.length > 300) redirect("/operador/mensalidades?erro=baixa");
+  await requireFreshMfa(context.client, "/operador/mensalidades");
   const { error } = await context.client.rpc("mark_store_fee_paid", { p_fee_id: id.data, p_paid_on: paidOn.data, p_note: note || null });
   if (error) redirect("/operador/mensalidades?erro=baixa");
   revalidatePath("/operador/mensalidades");
