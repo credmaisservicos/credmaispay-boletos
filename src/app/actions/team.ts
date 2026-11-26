@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { STORE_CAPABILITIES, permissionOverrides } from "@/lib/store/permissions";
@@ -24,6 +25,7 @@ async function requireStoreAdmin() {
       context.client.rpc("store_team_is_centralized", { p_store_id: context.membership.store_id }),
     ]);
     if (!direct || centralized.error || centralized.data === true) redirect("/acesso-negado");
+    await requireFreshMfa(context.client, "/loja/equipe");
   }
   return context;
 }

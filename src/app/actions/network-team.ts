@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { validProposalGrant } from "@/app/unidades/equipe/grant-rules";
 import { requireRole } from "@/lib/auth/access";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { sendUserInvite } from "@/lib/auth/invite";
 import { STORE_ACTION_CAPABILITIES } from "@/lib/store/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -13,6 +14,12 @@ const page = "/unidades/equipe";
 const profile = z.enum(["gerente", "vendedor", "caixa"]);
 const person = z.object({ name: z.string().trim().min(2).max(80), email: z.email().max(254) });
 const uuid = z.uuid();
+
+async function networkTeamClient() {
+  const { client } = await requireRole(["store_admin", "store_staff"]);
+  await requireFreshMfa(client, page);
+  return client;
+}
 
 function finish(key: "erro" | "salvo", value: string): never {
   revalidatePath(page);
@@ -33,7 +40,7 @@ function readGrants(formData: FormData) {
 }
 
 export async function inviteNetworkStaff(formData: FormData) {
-  const { client } = await requireRole(["store_admin", "store_staff"]);
+  const client = await networkTeamClient();
   const input = person.safeParse({
     name: formData.get("name"),
     email: String(formData.get("email") ?? "").trim().toLowerCase(),
@@ -84,7 +91,7 @@ export async function inviteNetworkStaff(formData: FormData) {
 }
 
 export async function updateNetworkStaff(formData: FormData) {
-  const { client } = await requireRole(["store_admin", "store_staff"]);
+  const client = await networkTeamClient();
   const userId = uuid.safeParse(formData.get("user_id"));
   if (!userId.success) finish("erro", "acesso");
   const { error } = await client.rpc("save_network_staff", {
@@ -97,7 +104,7 @@ export async function updateNetworkStaff(formData: FormData) {
 }
 
 export async function resendNetworkStaffInvite(formData: FormData) {
-  const { client } = await requireRole(["store_admin", "store_staff"]);
+  const client = await networkTeamClient();
   const userId = uuid.safeParse(formData.get("user_id"));
   if (!userId.success) finish("erro", "acesso");
   const { data: email, error } = await client.rpc("claim_network_staff_invite", { p_user_id: userId.data, p_resend: true });
@@ -109,7 +116,7 @@ export async function resendNetworkStaffInvite(formData: FormData) {
 }
 
 export async function removeNetworkStaff(formData: FormData) {
-  const { client } = await requireRole(["store_admin", "store_staff"]);
+  const client = await networkTeamClient();
   const userId = uuid.safeParse(formData.get("user_id"));
   const storeId = uuid.nullable().safeParse(formData.get("store_id"));
   if (!userId.success || !storeId.success) finish("erro", "acesso");

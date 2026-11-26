@@ -92,7 +92,10 @@ from qa_uo_keys k join public.applications a on a.id = k.app_id where k.n in (12
 grant select on qa_uo_keys to authenticated;
 
 -- 1. Owner (admin of A and B): both units, exact numbers, nothing of C.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.owner'),'role','authenticated','aal','aal2')::text,true);
+insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
+select gen_random_uuid(),user_id,'verified','totp',now(),now() from unnest(array[current_setting('qa.uo.owner')::uuid,current_setting('qa.uo.ownerb')::uuid,current_setting('qa.uo.mixed')::uuid,current_setting('qa.uo.other')::uuid,current_setting('qa.uo.staffa')::uuid]) fixture(user_id);
+
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.owner'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 select set_config('request.headers','{}',true);
 set local role authenticated;
 do $$declare a record; b record; n integer; begin
@@ -127,7 +130,7 @@ end$$;
 reset role;
 
 -- 2. Staff in A who administers B (mixed): only B in the consolidated view.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.mixed'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.mixed'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 set local role authenticated;
 do $$declare ids uuid[]; begin
   select array_agg(store_id) into ids from public.owner_units_summary('2026-11-01','2026-11-30');
@@ -135,14 +138,14 @@ do $$declare ids uuid[]; begin
 end$$;
 reset role;
 -- Plain staff, an administrator of another owner, and anonymous: no access to this owner's units.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.staffa'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.staffa'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 set local role authenticated;
 do $$declare blocked boolean := false; begin
   begin perform * from public.owner_units_summary('2026-11-01','2026-11-30'); exception when insufficient_privilege then blocked := true; end;
   if not blocked then raise exception 'staff read the consolidated summary'; end if;
 end$$;
 reset role;
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.other'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.other'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 set local role authenticated;
 do $$declare ids uuid[]; begin
   select array_agg(store_id) into ids from public.owner_units_summary('2026-11-01','2026-11-30');
@@ -160,7 +163,7 @@ end$$;
 reset role;
 
 -- 3. Team: the owner works on B (header). Candidates are only staff of units the owner administers.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.owner'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.owner'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
 set local role authenticated;
 do $$begin
@@ -177,7 +180,7 @@ do $$begin
   if (select staff_profile from public.user_memberships where user_id=current_setting('qa.uo.onlyb')::uuid) <> 'vendedor' then raise exception 'linked admin changed the direct unit profile'; end if;
 end$$;
 
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.ownerb'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.ownerb'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
 set local role authenticated;
 do $$declare ids uuid[]; r text; begin
@@ -208,7 +211,7 @@ do $$begin
   if (select role from public.store_branch_access where user_id = current_setting('qa.uo.staffa')::uuid and store_id = current_setting('qa.uo.sb')::uuid) <> 'store_staff' then raise exception 'granted role is not staff'; end if;
 end$$;
 -- The staff member now works in B with the profile granted, and still works in A.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.staffa'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.staffa'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
 set local role authenticated;
 do $$begin
@@ -227,7 +230,7 @@ do $$begin
 end$$;
 reset role;
 -- Administrator of another owner cannot touch these teams; mixed (administrator of B, staff of A) can manage B only.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.other'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.other'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sc'))::text,true);
 set local role authenticated;
 do $$begin
@@ -237,7 +240,7 @@ end$$;
 reset role;
 
 -- 4. Profile per unit, then revoke B: A stays, the account stays active.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.ownerb'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.ownerb'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
 set local role authenticated;
 do $$declare r text; begin
@@ -265,7 +268,7 @@ do $$begin
   if exists (select 1 from public.store_branch_access where user_id = current_setting('qa.uo.staffa')::uuid and store_id = current_setting('qa.uo.sb')::uuid) then raise exception 'link to B still exists'; end if;
   if (select store_id from public.user_memberships where user_id = current_setting('qa.uo.staffa')::uuid) <> current_setting('qa.uo.sa')::uuid then raise exception 'A lost'; end if;
 end$$;
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.staffa'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.staffa'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
 set local role authenticated;
 do $$begin
@@ -280,7 +283,7 @@ end$$;
 reset role;
 
 -- 5. First unit of the person is B (staffb: B gerente + link to A as caixa): revoking B moves the account to A atomically.
-select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.ownerb'),'role','authenticated','aal','aal2')::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.uo.ownerb'),'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text,true);
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.uo.sb'))::text,true);
 set local role authenticated;
 do $$begin

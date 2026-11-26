@@ -1,9 +1,9 @@
 export function stepUpReturnPath(value: unknown) {
-  if (typeof value !== "string" || value.length > 1800 || !/^\/(loja|operador)(\/|\?|$)/.test(value) || /[\\\r\n]/.test(value)) return null;
+  if (typeof value !== "string" || value.length > 1800 || !/^\/(loja|operador|unidades\/equipe)(\/|\?|$)/.test(value) || /[\\\r\n]/.test(value)) return null;
   try {
     const origin = "https://step-up.invalid";
     const url = new URL(value, origin);
-    return url.origin === origin && /^\/(loja|operador)(\/|$)/.test(url.pathname) ? `${url.pathname}${url.search}${url.hash}` : null;
+    return url.origin === origin && /^\/(loja|operador|unidades\/equipe)(\/|$)/.test(url.pathname) ? `${url.pathname}${url.search}${url.hash}` : null;
   } catch {
     return null;
   }

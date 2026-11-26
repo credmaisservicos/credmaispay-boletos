@@ -30,7 +30,10 @@ insert into public.store_branch_access(user_id, store_id, role, staff_profile, s
   (current_setting('qa.nt.cross')::uuid, current_setting('qa.net.other')::uuid, 'store_staff', 'caixa', '{"caixa_lancar": true}'),
   (current_setting('qa.nt.cross')::uuid, current_setting('qa.net.inactive')::uuid, 'store_staff', 'vendedor', '{}');
 
-select set_config('request.jwt.claims', jsonb_build_object('sub', current_setting('qa.net.owner'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
+select gen_random_uuid(),user_id,'verified','totp',now(),now() from unnest(array[current_setting('qa.net.owner')::uuid]) fixture(user_id);
+
+select set_config('request.jwt.claims', jsonb_build_object('sub', current_setting('qa.net.owner'), 'role', 'authenticated', 'aal', 'aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text, true);
 set local role authenticated;
 do $$
 declare
@@ -44,6 +47,15 @@ declare
   invalid_grants jsonb := grants || jsonb_build_array(
     jsonb_build_object('store_id', current_setting('qa.net.other'), 'profile', 'caixa', 'permissions', '{}'::jsonb));
 begin
+  perform set_config('request.jwt.claims', jsonb_set(auth.jwt(), '{amr,0,timestamp}',
+    to_jsonb(floor(extract(epoch from now())) - 301))::text, true);
+  begin
+    perform public.prepare_network_staff(invitee::text || '@example.invalid', 'Equipe QA', grants);
+    raise exception 'staff invite accepted an expired MFA confirmation';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', jsonb_set(auth.jwt(), '{amr,0,timestamp}',
+    to_jsonb(floor(extract(epoch from now()))))::text, true);
   if public.prepare_network_staff(outsider::text || '@example.invalid', 'Equipe QA', grants)
       is distinct from public.prepare_network_staff('unused@example.invalid', 'Equipe QA', grants) then
     raise exception 'preflight disclosed an unrelated account';
@@ -143,7 +155,7 @@ end
 $$;
 reset role;
 
-select set_config('request.jwt.claims', jsonb_build_object('sub', current_setting('qa.net.owner'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+select set_config('request.jwt.claims', jsonb_build_object('sub', current_setting('qa.net.owner'), 'role', 'authenticated', 'aal', 'aal2','amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now())))))::text, true);
 set local role authenticated;
 select public.remove_network_staff(current_setting('qa.nt.invitee')::uuid, current_setting('qa.net.branch')::uuid);
 select public.remove_network_staff(current_setting('qa.nt.cross')::uuid, null);

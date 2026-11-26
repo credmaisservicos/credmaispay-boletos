@@ -21,6 +21,7 @@ test("step-up accepts only current code verification with AAL2", () => {
 test("step-up keeps the intended panel path and rejects external destinations", async () => {
   const kept = "/loja/clientes/exportar?cpf_completo=1";
   assert.equal(target.stepUpReturnPath(kept), kept);
+  assert.equal(target.stepUpReturnPath("/unidades/equipe?loja=atual"), "/unidades/equipe?loja=atual");
   for (const bad of ["//example.invalid/loja", "https://example.invalid/loja", "/loja/../../login", "/loja/\\example.invalid/operador"]) {
     assert.equal(target.stepUpReturnPath(bad), null);
   }

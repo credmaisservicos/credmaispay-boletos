@@ -117,7 +117,7 @@ Validação da Fase 1: `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` (1
 | F2-04 | Privilégios corrigidos localmente | Catálogo descartável mostrou `EXECUTE` para anônimo em 11 RPCs administrativas e 17 funções privadas. Migration `202611260306` restringe as funções existentes e os privilégios padrão. `rpc-anonymous-privileges.sql` verifica a lista permitida e que uma nova função nasce sem acesso anônimo. A lista de schemas efetiva do PostgREST continua pendente de evidência externa, em conjunto com F2-16. |
 
 | F2-05 | Feito localmente | As rotas de exportação registram autor, filtros permitidos, unidade e número de linhas antes do download. CSV mascara CPF por padrão. A opção de CPF completo nas listas de clientes exige MFA recente na rota e no banco. A exportação de vendas pagas exige permissão financeira. Testes conferiram cobertura das rotas e a migration `202611260307` validou os registros no banco descartável. |
-| F2-06 | Parcial | Confirmação nativa de MFA com prazo de 5 minutos funciona nas exportações de CPF completo, na gestão de operadores, na aprovação de antecipação e na troca do destino de recebimento. As rotas e as RPCs recusam sessão antiga. O aceite pelo app do cliente também ganhou confirmação própria após 15 minutos (D3). Ainda faltam as demais ações da lista. |
+| F2-06 | Parcial | Confirmação nativa de MFA com prazo de 5 minutos protege exportação de CPF completo, gestão de operadores, aprovação de antecipação, destino de recebimento e gestão de funcionários na loja e na rede. A migration `202611260316` confere a confirmação também nas RPCs de equipe. Os testes recusam código antigo e preservam as permissões por unidade e rede. O aceite pelo app do cliente exige novo código após 15 minutos (D3). |
 | F2-07 / D2 | Feito localmente | Migration `202611260311` exige duas etapas para responsáveis diretos e administradores de filiais vinculadas. Funcionários comuns mantêm adesão opcional. A ativação usa o Auth nativo antes do painel. Os testes SQL e Node cobriram os dois tipos de responsabilidade e o acesso autorizado de funcionário. Fixtures de navegador passaram na checagem de sintaxe. Falta verificar o fluxo com Auth real em homologação. |
 | F2-08 | Feito localmente | Migration `202611260308` soma erros de códigos do cliente, bloqueia por 24 horas no 15º erro e dispara aviso ao contato cadastrado uma vez. SQL descartável confirmou o bloqueio entre códigos e o fim da janela. Teste de rota verificou que avisos posteriores não são enviados. |
 | F2-09 | Feito localmente | A rota pública de Pix rejeita JSON acima de 4 KiB antes de processar o pagamento. |
@@ -140,6 +140,8 @@ Decisões confirmadas pelo usuário nesta retomada:
 - D9 adota Turnstile na ficha pública e no login do cliente. A [homologação](../release/homologacao.md) descreve a configuração do widget.
 
 Validação desta retomada da Fase 2: Postgres descartável aplicou 294 migrations e executou 99/99 arquivos SQL. O teste de confirmação recente recusa credencial antiga nas quatro RPCs de operador. Testes positivos de antecipação, alteração do destino e função de equipe passaram com fator verificado.
+
+Validação da gestão de equipes e do teto de carteira: 297 migrations, 100/100 arquivos SQL, lint, tipos e 1.198/1.198 testes Node.
 
 ### Fase 3 — Risco de crédito e controles do dono
 
