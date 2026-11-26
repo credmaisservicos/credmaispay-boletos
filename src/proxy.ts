@@ -105,15 +105,17 @@ function documentPolicy(request: NextRequest) {
   const supabase = config && /^https?:\/\//.test(config) ? URL.parse(config) : null;
   const api = supabase ? ` ${supabase.origin}` : "";
   const realtime = supabase ? ` ${supabase.protocol === "https:" ? "wss:" : "ws:"}//${supabase.host}` : "";
+  const turnstile = process.env.TURNSTILE_SITE_KEY && /^\/(ficha(\/|$)|cliente\/?$)/.test(request.nextUrl.pathname)
+    ? " https://challenges.cloudflare.com" : "";
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'sha256-${themeHash}'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'sha256-${themeHash}'${turnstile}${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     `img-src 'self' blob: data:${api}`,
-    `connect-src 'self'${api}${realtime}`,
+    `connect-src 'self'${api}${realtime}${turnstile}`,
     "media-src 'self' blob:",
-    `frame-src 'self' blob:${api}`,
+    `frame-src 'self' blob:${api}${turnstile}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

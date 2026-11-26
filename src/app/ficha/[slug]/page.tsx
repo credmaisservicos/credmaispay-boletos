@@ -54,7 +54,7 @@ export default async function SelfServicePage({ params, searchParams }: { params
         <span>Preencha sua ficha pelo celular. A loja recebe na hora e a CredMaisPay analisa sua proposta.{store.city ? ` ${store.city}${store.state ? `/${store.state}` : ""}.` : ""}</span>
       </section>
       {referrer && <p className="capp-muted">Indicação de {referrer}</p>}
-      <SelfServiceForm slug={slug} storeName={store.name} source={ref} referral={referrer ? code : ""} allowCompanyBuyer={store.segment === "pneus"} />
+      <SelfServiceForm slug={slug} storeName={store.name} source={ref} referral={referrer ? code : ""} allowCompanyBuyer={store.segment === "pneus"} turnstileSiteKey={process.env.TURNSTILE_SITE_KEY} />
       <section className="capp-section" aria-label="Consultar produtos e parcelas">
         <a className="capp-button is-secondary" href={`/simular/${slug}${simulation.size ? `?${simulation}` : ""}`}>Simular parcelas</a>
         {products.length > 0 && <details className="capp-card"><summary className="disclosure-button">Produtos no crediário</summary>

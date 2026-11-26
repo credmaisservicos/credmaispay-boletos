@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fingerprint, Link2, LoaderCircle } from "lucide-react";
 import { maskCpf } from "@/lib/ui/masks";
 import { LAST_CODE_KEY } from "@/components/copy-button";
+import { TurnstileChallenge } from "@/components/turnstile-challenge";
 
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.", too_many: "Limite de solicitações atingido. Aguarde uma hora antes de tentar novamente.",
@@ -12,6 +13,8 @@ const ERRORS: Record<string, string> = {
   locked_daily: "O acesso por código foi bloqueado por 24 horas. Você pode usar o link de acesso ou a biometria já cadastrada.",
   unavailable: "Não foi possível validar o código agora. O serviço está temporariamente indisponível; tente novamente em instantes.",
   delivery_unavailable: "O envio está indisponível agora. Tente mais tarde, use a biometria já ativada ou procure a loja onde comprou.",
+  challenge_required: "Conclua a verificação de segurança para receber o código ou link.",
+  challenge_unavailable: "A verificação de segurança está temporariamente indisponível. Tente novamente em instantes.",
 };
 
 /** CPF remembered on this device by choice (only the digits, needed to ask for the code; shown masked). */
@@ -19,7 +22,7 @@ const CPF_KEY = "cmp-cpf";
 const hiddenCpf = (cpf: string) => `***.***.${cpf.slice(6, 9)}-${cpf.slice(9, 11)}`;
 
 /** CPF → code sent by WhatsApp/e-mail (or a one-time WhatsApp link, or biometrics) → session. No password to remember. */
-export function LoginFlow() {
+export function LoginFlow({ returnTo, turnstileSiteKey }: { returnTo?: string | null; turnstileSiteKey?: string }) {
   const router = useRouter();
   const [cpf, setCpf] = useState("");
   const [remember, setRemember] = useState(false);
@@ -52,6 +55,8 @@ export function LoginFlow() {
   const [message, setMessage] = useState("");
   const [codeNeedsResend, setCodeNeedsResend] = useState(false);
   const [resent, setResent] = useState(false);
+  const [challenge, setChallenge] = useState("");
+  const [challengeAttempt, setChallengeAttempt] = useState(0);
   // Seconds until a new code can be asked for on the code screen (no going back to the CPF).
   const [wait, setWait] = useState(0);
   const previousStep = useRef(step);
@@ -74,13 +79,16 @@ export function LoginFlow() {
     event?.preventDefault();
     if (busy || (step === via && wait > 0)) return;
     if (via === "link" && !/^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(cpf)) { setMessage(ERRORS.invalid_cpf); return; }
+    if (turnstileSiteKey && !challenge) { setMessage(ERRORS.challenge_required); return; }
     setBusy(true); setMessage("");
     let data: { ok?: boolean; error?: string };
     try {
-      const response = await fetch(via === "link" ? "/api/cliente/link" : "/api/cliente/codigo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf }) });
+      const response = await fetch(via === "link" ? "/api/cliente/link" : "/api/cliente/codigo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf, challenge }) });
       data = await response.json().catch(() => ({}));
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
+    } finally {
+      if (turnstileSiteKey) { setChallenge(""); setChallengeAttempt(attempt => attempt + 1); }
     }
     setBusy(false);
     if (!data.ok) { setMessage(ERRORS[data.error ?? ""] ?? (via === "link" ? "Não foi possível enviar o link agora." : "Não foi possível enviar o código agora.")); return; }
@@ -130,11 +138,12 @@ export function LoginFlow() {
         : ERRORS[data.error ?? ""] ?? "Não foi possível entrar. Tente novamente.");
       return;
     }
-    router.replace("/cliente/inicio");
+    router.replace(returnTo ?? "/cliente/inicio");
     router.refresh();
   }
 
   const error = message && <p className="form-error" role="alert" ref={messageRef} tabIndex={-1}>{message}</p>;
+  const challengeWidget = turnstileSiteKey && <TurnstileChallenge key={challengeAttempt} siteKey={turnstileSiteKey} action="customer_login" onToken={setChallenge} />;
   const recovery = <p className="capp-hint">Se você perdeu o contato cadastrado, <a className="table-link action-control" href="/lojas">localize a loja onde comprou</a> e peça ajuda para recuperar o acesso. A loja vai confirmar sua identidade.</p>;
   const back = <button type="button" className="table-link" onClick={() => { setStep("cpf"); setCode(""); setMessage(""); }} disabled={busy}>Voltar ao CPF</button>;
   const resendLabel = step === "link" ? "Reenviar link" : "Reenviar código";
@@ -147,6 +156,7 @@ export function LoginFlow() {
     <h2 className="capp-login-step">Abra o link no WhatsApp</h2>
     <p className="capp-toast" role="status" ref={linkStatusRef} tabIndex={-1}>{resent ? "Reenvio solicitado." : "Envio solicitado."} Se houver WhatsApp cadastrado para esse CPF, tentaremos enviar o link por lá. Ele vale por 10 minutos e só pode ser usado uma vez.</p>
     {error}
+    {challengeWidget}
     {resend}
     <button type="button" className="capp-button is-secondary" onClick={() => requestCode()} disabled={busy}>Receber código de acesso</button>
     {back}
@@ -167,9 +177,12 @@ export function LoginFlow() {
         {!saved && <label className="capp-hint capp-check-line"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Lembrar meu CPF neste aparelho</label>}
         <label className="capp-hint capp-check-line"><input type="checkbox" checked={stay} onChange={(event) => setStay(event.target.checked)} /> Manter conectado neste aparelho por 30 dias</label>
       </fieldset>
+      {challengeWidget}
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código de acesso</button>
-      <button className="capp-button is-secondary" type="button" onClick={() => requestCode(undefined, "link")} disabled={busy}><Link2 size={16} aria-hidden /> Receber link no WhatsApp</button>
-      <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
+      {!returnTo && <>
+        <button className="capp-button is-secondary" type="button" onClick={() => requestCode(undefined, "link")} disabled={busy}><Link2 size={16} aria-hidden /> Receber link no WhatsApp</button>
+        <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
+      </>}
       {error}
       {recovery}
     </form>
@@ -184,8 +197,9 @@ export function LoginFlow() {
           setCode(digits);
           if (digits.length === 6 && !busy) window.setTimeout(() => codeForm.current?.requestSubmit(), 0);
         }} />
-      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} {busy ? "Aguarde…" : "Entrar no crediário"}</button></>}
+      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} {busy ? "Aguarde…" : returnTo ? "Confirmar e voltar ao contrato" : "Entrar no crediário"}</button></>}
       {error}
+      {challengeWidget}
       {resend}
       {back}
       {recovery}

@@ -23,10 +23,11 @@ export async function POST(request: Request) {
   const { data: contract, error: contractError } = await admin.rpc("customer_contract", { p_token: token, p_sale_id: body.sale_id });
   if (contractError) return NextResponse.json({ result: "unavailable" }, { status: 503 });
   if (!contract) return NextResponse.json({ result: "no_contract" }, { status: 404 });
-  const current = contract as { body: string; sha256: string; version: number; status: string; accepted_at: string | null; accepted_name: string | null; accepted_pdf_sha256: string | null };
+  const current = contract as { body: string; sha256: string; version: number; status: string; needs_recent_auth: boolean };
   const accepted = async () => NextResponse.json({ result: "accepted", entry_charge: await issueEntryCharge(admin, body.sale_id!, "customer_pix", true) });
   if (current.status === "accepted") return accepted();
   if (current.status !== "pending" || body.sha256 !== current.sha256) return NextResponse.json({ result: "text_changed" }, { status: 409 });
+  if (current.needs_recent_auth) return NextResponse.json({ result: "recent_auth_required" }, { status: 403 });
   const reservation = await reserveContractPdf(admin, body.sale_id!, current.sha256);
   if (reservation.status === "accepted") return accepted();
   if (reservation.status !== "ready") {
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
     }
     if (data === "accepted") return accepted();
     if (await reconcile() || data === "already_accepted") return accepted();
+    if (data === "recent_auth_required") return NextResponse.json({ result: data }, { status: 403 });
     return NextResponse.json({ result: data ?? "error" });
   } finally {
     await reservation.release();

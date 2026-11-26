@@ -7,6 +7,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { validCpf } from "@/lib/validation/cpf";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
 import { checkCustomerRequestOrigin } from "@/lib/customer/request-origin";
+import { turnstileFailure } from "@/lib/security/turnstile";
 
 /** The link host comes from the server configuration, never from the request (a forged Host would steal the link). */
 const appBase = () => (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
@@ -19,8 +20,8 @@ const appBase = () => (process.env.STORE_HOST ? `https://${process.env.STORE_HOS
  * previews); the database consumes it and the session opens exactly like a code sign-in.
  */
 export async function POST(request: Request) {
-  let body: { cpf?: string; token?: string; remember?: boolean };
-  try { body = await readBoundedJson(request, 4_096) as { cpf?: string; token?: string; remember?: boolean }; }
+  let body: { cpf?: string; token?: string; remember?: boolean; challenge?: string };
+  try { body = await readBoundedJson(request, 4_096) as typeof body; }
   catch (error) {
     if (error instanceof BodyTooLargeError) return NextResponse.json({ error: "too_large" }, { status: 413 });
     body = {};
@@ -43,6 +44,8 @@ export async function POST(request: Request) {
   if (originLimit !== "ok") return NextResponse.json({ error: originLimit }, { status: originLimit === "too_many" ? 429 : 503 });
   const cpf = String(body.cpf ?? "").replace(/\D/g, "");
   if (!validCpf(cpf)) return NextResponse.json({ error: "invalid_cpf" }, { status: 400 });
+  const challenge = await turnstileFailure(body.challenge, "customer_login");
+  if (challenge) return challenge;
   const base = appBase();
   if (!base) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   if (!(await customerMessageAvailability()).whatsapp) return NextResponse.json({ error: "delivery_unavailable" }, { status: 503 });

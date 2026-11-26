@@ -6,6 +6,7 @@ import { fillAddressFromCep, UFS } from "@/lib/ui/cep";
 import { customerFieldError } from "@/lib/ui/field-checks";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { BuyerCompanyFields } from "@/components/buyer-company-fields";
+import { TurnstileChallenge } from "@/components/turnstile-challenge";
 
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.",
@@ -16,6 +17,8 @@ const ERRORS: Record<string, string> = {
   store_not_found: "Esta loja não está disponível.",
   invalid: "Confira estes campos:",
   invalid_buyer_company: "Confira os dados e o CNPJ da empresa compradora.",
+  challenge_required: "Conclua a verificação de segurança para enviar a ficha.",
+  challenge_unavailable: "A verificação de segurança está temporariamente indisponível. Tente novamente antes de sair desta página.",
 };
 const LABELS: Record<string, string> = { full_name: "nome completo", cpf: "CPF", phone: "celular", email: "e-mail", birth_date: "nascimento", state: "UF", consent: "autorização" };
 
@@ -28,7 +31,7 @@ LABELS.buyer_legal_name = "razão social";
 LABELS.buyer_address = "endereço da empresa";
 
 /** Customer self-service credit form: data first, then the document photos (phone camera). */
-export function SelfServiceForm({ slug, storeName, source = "", referral = "", allowCompanyBuyer = false }: { slug: string; storeName: string; source?: string; referral?: string; allowCompanyBuyer?: boolean }) {
+export function SelfServiceForm({ slug, storeName, source = "", referral = "", allowCompanyBuyer = false, turnstileSiteKey }: { slug: string; storeName: string; source?: string; referral?: string; allowCompanyBuyer?: boolean; turnstileSiteKey?: string }) {
   const [buyerType, setBuyerType] = useState(allowCompanyBuyer ? "company" : "individual");
   const company = buyerType === "company";
   const [cpf, setCpf] = useState("");
@@ -37,6 +40,8 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
   const [invalidFields, setInvalidFields] = useState<string[]>([]);
   const [cpfError, setCpfError] = useState("");
   const [uploadUrl, setUploadUrl] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState("");
+  const [challengeAttempt, setChallengeAttempt] = useState(0);
   const submissionToken = useRef<string | null>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (uploadUrl) confirmation.current?.focus(); }, [uploadUrl]);
@@ -44,6 +49,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if (turnstileSiteKey && !challenge) { setMessage(ERRORS.challenge_required); return; }
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const data = Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)]));
@@ -61,10 +67,12 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
     setBusy(true); setMessage(""); setInvalidFields([]);
     let result: { ok?: boolean; upload_url?: string; error?: string; fields?: string[] };
     try {
-      const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, referral, submission_token: token, consent: data.consent === "yes" }) });
+      const response = await fetch(`/api/ficha/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, source, referral, submission_token: token, challenge, consent: data.consent === "yes" }) });
       result = await response.json().catch(() => ({}));
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
+    } finally {
+      if (turnstileSiteKey) { setChallenge(""); setChallengeAttempt(attempt => attempt + 1); }
     }
     setBusy(false);
     if (!result.ok || !result.upload_url) {
@@ -145,6 +153,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
     <label htmlFor="f-visit">Quando prefere ir à loja? (opcional)</label>
     <select id="f-visit" name="preferred_visit" defaultValue=""><option value="">Tanto faz</option><option>Hoje</option><option>Amanhã</option><option>Esta semana, de manhã</option><option>Esta semana, à tarde</option><option>No fim de semana</option><option>Prefiro que a loja me chame</option></select>
     <label className="capp-check"><input type="checkbox" name="consent" value="yes" required /> {company ? `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar a proposta de crédito da empresa que represento.` : `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar meu crédito.`}</label>
+    {turnstileSiteKey && <TurnstileChallenge key={challengeAttempt} siteKey={turnstileSiteKey} action="ficha" onToken={setChallenge} />}
     {message && <p className="capp-toast is-bad" role="alert">{message}</p>}
     <button className="capp-button" type="submit" disabled={busy}>{busy ? <><LoaderCircle size={18} className="spin" aria-hidden /> Enviando…</> : "Enviar ficha"}</button>
   </form>;

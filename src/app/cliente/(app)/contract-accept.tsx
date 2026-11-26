@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileSignature, Loader2 } from "lucide-react";
 import { entryIssueMessage } from "@/lib/billing/entry-payment";
@@ -19,6 +20,7 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [requiresCode, setRequiresCode] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setMessage("");
@@ -33,7 +35,12 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
     }
     // On success the button stays busy until the page changes (no second tap).
-    if (data.result !== "accepted") { setBusy(false); setMessage(MESSAGES[data.result ?? ""] ?? "Não foi possível registrar o aceite."); return; }
+    if (data.result !== "accepted") {
+      setBusy(false);
+      if (data.result === "recent_auth_required") { setRequiresCode(true); return; }
+      setMessage(MESSAGES[data.result ?? ""] ?? "Não foi possível registrar o aceite.");
+      return;
+    }
     // Same page with ?aceito=1: the server shows the success screen with the next step (entry Pix).
     const query = new URLSearchParams(listQuery);
     query.set("aceito", "1");
@@ -46,7 +53,10 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
     <label className="acc-check"><input type="checkbox" name="accepted" required disabled={busy} /> <span>Li o termo completo e concordo com as condições da compra e do crédito.</span></label>
     <div className="acc-field"><label htmlFor="accept-name">Confirme seu nome completo</label>
       <input id="accept-name" name="full_name" required minLength={5} maxLength={180} autoComplete="name" defaultValue={defaultName} /></div>
-    <button className="acc-submit" type="submit" disabled={busy}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>
+    {requiresCode ? <div className="capp-form">
+      <p className="acc-error" role="alert">Para assinar, confirme seu acesso com um novo código.</p>
+      <Link className="capp-button" href={`/cliente?${new URLSearchParams({ confirmar_compra: saleId })}`}>Confirmar com código</Link>
+    </div> : <button className="acc-submit" type="submit" disabled={busy}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>}
     {message && <p className="acc-error" role="alert">{message}</p>}
     <p className="acc-note">Ao confirmar, registramos seu nome, data, hora, IP e a versão exata do termo. Aceitar não realiza um pagamento.</p>
   </form>;

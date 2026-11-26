@@ -11,7 +11,7 @@ const body = (submission_token, overrides = {}) => ({
   submission_token, full_name: "Cliente QA", cpf: "529.982.247-25", phone: "11988887777", consent: true, ...overrides,
 });
 
-function setup({ originResult = "ok", destinationResult = "ok" } = {}) {
+function setup({ originResult = "ok", destinationResult = "ok", challengeError = null } = {}) {
   const rpcCalls = [];
   const saved = new Map();
   const fingerprints = new Map();
@@ -39,6 +39,10 @@ function setup({ originResult = "ok", destinationResult = "ok" } = {}) {
       checkCustomerRequestOrigin: async () => originResult,
       checkFichaConfirmationPhone: async () => destinationResult,
     },
+    "@/lib/security/turnstile": { turnstileFailure: async (_token, action) => {
+      assert.equal(action, "ficha");
+      return challengeError ? Response.json({ error: challengeError }, { status: 400 }) : null;
+    } },
     "@/lib/messages/welcome": { sendCustomerMessage: async message => { messages.push(message); return {}; } },
     "@/lib/ui/money": { parseMoneyCents: () => 0 },
     "@/lib/http/bounded-body": { BodyTooLargeError: class extends Error {}, readBoundedJson: request => request.json() },
@@ -70,6 +74,13 @@ test("public ficha stops before submission when its IP limit is reached", async 
   assert.equal((await s.post(body(token))).status, 429);
   assert.equal(s.rpcCalls.length, 0);
   assert.equal(s.messages.length, 0);
+});
+
+test("public ficha stops before writing or notifying when Turnstile rejects the challenge", async () => {
+  const s = setup({ challengeError: "challenge_required" });
+  assert.equal((await s.post(body(token))).status, 400);
+  assert.deepEqual(s.rpcCalls, []);
+  assert.deepEqual(s.messages, []);
 });
 
 test("a rate-limited destination still receives the submitted ficha link in the browser", async () => {

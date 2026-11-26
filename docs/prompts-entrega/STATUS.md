@@ -112,7 +112,7 @@ Validação da Fase 1: `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` (1
 | Tarefa | Estado | Evidência e próximos passos |
 | --- | --- | --- |
 | F2-01 | Feito localmente | `proxy.ts` confere `Origin` nas rotas de escrita. `bounded-body.ts` exige JSON nas rotas que esperam JSON. O cookie de sessão do cliente tem prefixo `__Host-` e aceita a versão antiga durante a janela de ativação configurada. Testes com `NextRequest` conferiram os hosts permitidos, outros subdomínios, origem ausente, cron, webhook e janela do cookie. A variável de transição consta no [roteiro de homologação](../release/homologacao.md). |
-| F2-02 | Limites feitos localmente, desafio pendente de D9 | Migration `202611260304`, até 40 pedidos válidos por origem por hora e 3 confirmações por telefone em 24 h. A ficha enviada conserva o link no navegador quando a mensagem atinge o limite. SQL conferiu 41ª ficha, 4ª confirmação, isolamento do login e reinício de janela. Testes da rota cobrem bloqueio antes de gravar e aviso por telefone limitado. |
+| F2-02 / D9 | Limites e Turnstile feitos localmente | Migration `202611260304`, até 40 pedidos válidos por origem por hora e 3 confirmações por telefone em 24 h. A ficha conserva o link quando a mensagem atinge o limite. Turnstile confere token, ação e host antes da ficha ou do pedido de código/link. Testes cobrem bloqueio antes de gravar ou enviar mensagens, erro do provedor e repetição. A configuração do widget e a prova com o Cloudflare seguem em homologação. |
 | F2-03 | Feito localmente | Migration `202611260305`, ativação em `/entrar/ativar` e exigência sem opção de desligar. Node testou redirecionamento sem fator, verificação da sessão e fluxo Auth em fixture. SQL testou bloqueio no `aal1`, leitura do próprio papel para ativação e acesso normal no `aal2`. E2E foi adaptado para o fluxo nativo da conta sintética e passou na verificação de sintaxe. Falta executar o E2E com o Auth isolado. |
 | F2-04 | Privilégios corrigidos localmente | Catálogo descartável mostrou `EXECUTE` para anônimo em 11 RPCs administrativas e 17 funções privadas. Migration `202611260306` restringe as funções existentes e os privilégios padrão. `rpc-anonymous-privileges.sql` verifica a lista permitida e que uma nova função nasce sem acesso anônimo. A lista de schemas efetiva do PostgREST continua pendente de evidência externa, em conjunto com F2-16. |
 
@@ -133,6 +133,10 @@ Validação da Fase 1: `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` (1
 
 Validação parcial da Fase 2: lint, tipos, build e 1.187/1.187 testes Node. O Postgres descartável aplicou 291 migrations e executou 97/97 arquivos SQL, incluindo comissões, exportações, MFA, limite de códigos e anexos. O smoke local no Chromium usou dados fictícios.
 
-Decisões confirmadas pelo usuário nesta retomada: D3 pede código no aceite pelo app após 15 minutos de sessão. D4 mantém decisão humana acima do limite por CPF com justificativa obrigatória e impede aprovação automática acima do limite. D9 adota Turnstile na ficha pública e no login do cliente.
+Decisões confirmadas pelo usuário nesta retomada:
+
+- D3 implementada com a migration `202611260312`. Sessão com mais de 15 minutos precisa de novo código antes de assinar pelo app. A tela volta ao contrato após a confirmação. SQL bloqueou a sessão vencida, confirmou que o código gera sessão apta e preservou aceite já registrado. Teste da rota confirmou que a exigência vem antes do PDF e de qualquer cobrança.
+- D4 mantém decisão humana acima do limite por CPF com justificativa obrigatória e impede aprovação automática acima do limite. Implementação na fase 3.
+- D9 adota Turnstile na ficha pública e no login do cliente. A [homologação](../release/homologacao.md) descreve a configuração do widget.
 
 Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Postgres descartável. A tela de comissões foi conferida no Chromium local em 1365 e 390 px com dados de prévia. As validações do Asaas foram simuladas até esta etapa.

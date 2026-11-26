@@ -15,14 +15,14 @@ function load(path, overrides) {
   return module.exports;
 }
 
-function setup({ acceptResult = { data: "accepted" }, throwOnAccept = false, persistAfterThrow = false, contractStatus = "pending", entryResult = "created", leaseStatus = "ready" } = {}) {
+function setup({ acceptResult = { data: "accepted" }, throwOnAccept = false, persistAfterThrow = false, contractStatus = "pending", entryResult = "created", leaseStatus = "ready", needsRecentAuth = false } = {}) {
   const calls = [];
   const uploads = [];
   const removals = [];
   const entryIssues = [];
   let persisted = false;
   let acceptedPath = null;
-  const contract = { body: "Contrato de teste.", sha256: "a".repeat(64), version: 3, status: contractStatus, accepted_at: contractStatus === "accepted" ? "2026-11-22T12:00:00.000Z" : null };
+  const contract = { body: "Contrato de teste.", sha256: "a".repeat(64), version: 3, status: contractStatus, accepted_at: contractStatus === "accepted" ? "2026-11-22T12:00:00.000Z" : null, needs_recent_auth: needsRecentAuth };
   const api = load("../src/app/api/cliente/aceite/route.ts", {
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/customer/session": { customerToken: async () => "customer-session" },
@@ -75,6 +75,16 @@ test("customer contract API treats a retry after committed acceptance as success
   assert.deepEqual(s.calls.map(call => call.name), ["customer_contract"]);
   assert.deepEqual(s.uploads, []);
   assert.deepEqual(s.entryIssues, ["123e4567-e89b-12d3-a456-426614174000"]);
+});
+
+test("an old customer session must be confirmed before generating a PDF or registering consent", async () => {
+  const s = setup({ needsRecentAuth: true });
+  const response = await s.post(true);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { result: "recent_auth_required" });
+  assert.deepEqual(s.calls.map(call => call.name), ["customer_contract"]);
+  assert.deepEqual(s.uploads, []);
+  assert.deepEqual(s.entryIssues, []);
 });
 
 test("customer consent reuses an acceptance that committed between lookup and PDF reservation", async () => {

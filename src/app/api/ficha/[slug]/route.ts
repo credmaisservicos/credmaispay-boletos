@@ -8,6 +8,7 @@ import { parseMoneyCents } from "@/lib/ui/money";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 import { checkCustomerRequestOrigin, checkFichaConfirmationPhone } from "@/lib/customer/request-origin";
+import { turnstileFailure } from "@/lib/security/turnstile";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -24,6 +25,7 @@ const schema = z.object({
   referral: optional(20),
   buyer_type: optional(16), buyer_cnpj: optional(18), buyer_legal_name: optional(180), buyer_address: optional(300),
   submission_token: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
+  challenge: z.string().max(2048).optional(),
   consent: z.literal(true),
 });
 const toCents = (value?: string, allowZero = false) => {
@@ -62,6 +64,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     ? NextResponse.json({ error: "origin_too_many" }, { status: 429 })
     : NextResponse.json({ error: "unavailable" }, { status: 503 });
   const data = parsed.data;
+  const challenge = await turnstileFailure(data.challenge, "ficha");
+  if (challenge) return challenge;
   const token = data.submission_token ?? randomBytes(32).toString("base64url");
   const { data: result, error } = await admin.rpc("submit_pre_application", {
     p_slug: slug,

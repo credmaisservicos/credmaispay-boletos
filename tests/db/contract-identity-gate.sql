@@ -95,6 +95,24 @@ begin
     insert into public.customer_verifications(application_id, store_id, channel, destination_hint, code_hash, created_by, verified_at)
     values (v_app, v_store, 'email', 'qa@example.invalid', repeat('b', 64), v_owner, now());
 
+    if v_channel='customer_session' then
+      update public.customer_sessions set created_at=now()-interval '15 minutes 1 second'
+      where token_hash=encode(extensions.digest(v_session,'sha256'),'hex');
+      perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+      set local role service_role;
+      if (public.customer_contract(v_session,v_sale)->>'needs_recent_auth') is distinct from 'true'
+        or public.customer_accept_contract_with_evidence(v_session,v_sale,v_name,v_contract.body_sha256,'','',true,now(),v_pdf_sha256,v_pdf_path) is distinct from 'recent_auth_required' then
+        raise exception 'an old session can accept a contract without a fresh login code';
+      end if;
+      v_session:=translate(rtrim(encode(extensions.gen_random_bytes(32),'base64'),'='),'+/','-_');
+      if public.start_customer_login(v_cpf,repeat('e',64)) is distinct from 'ok'
+         or public.verify_customer_login(v_cpf,repeat('e',64),encode(extensions.digest(v_session,'sha256'),'hex'),'QA') is distinct from 'ok'
+         or (public.customer_contract(v_session,v_sale)->>'needs_recent_auth') is distinct from 'false' then
+        raise exception 'the verified login code did not reopen contract consent';
+      end if;
+      reset role;
+    end if;
+
     if v_channel <> 'legacy' then
       update public.sale_contracts set identity_required = true where id = v_contract.id;
       -- Neither an older version (even with the same text), a different body nor a different signer suffices.
