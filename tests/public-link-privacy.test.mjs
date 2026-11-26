@@ -15,6 +15,15 @@ test("sensitive public pages suppress both caching and referrers", async () => {
   }
 });
 
+test("production requests get host-only HSTS and keep frame protection", async () => {
+  const { default: config } = loadTs("next.config.ts", {}, { NODE_ENV: "production" });
+  const site = (await config.headers()).find(rule => rule.source === "/:path*");
+  assert.deepEqual(site.headers.find(header => header.key === "Strict-Transport-Security"), {
+    key: "Strict-Transport-Security", value: "max-age=31536000",
+  });
+  assert.equal(site.headers.find(header => header.key === "Content-Security-Policy").value, "frame-ancestors 'none'");
+});
+
 test("logging redacts nested document, email, phone, token and diagnostics", () => {
   let log;
   const { logger } = loadTs("src/lib/logger.ts", { pino: { default: options => pino(options, { write(value) { log = JSON.parse(value); } }) } });

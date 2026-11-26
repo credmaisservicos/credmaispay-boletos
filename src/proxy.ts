@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
@@ -5,9 +6,22 @@ import { DEMO_PASS_COOKIE, demoTokenSecondsLeft } from "@/lib/preview/demo-link"
 import { isAllowedPreviewRequest, PREVIEW_BROWSER_COOKIE, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES, shouldUsePreview } from "@/lib/preview/policy.mjs";
 import { sealQuery } from "@/lib/security/document-ref.mjs";
 import { storeDownloadHeaders } from "@/lib/store/active-unit.mjs";
+import { THEME_INIT_SCRIPT } from "@/lib/ui/theme";
+
+const CSP_REPORT_ONLY = "Content-Security-Policy-Report-Only";
 
 export async function proxy(request: NextRequest) {
   if (!allowsBrowserWrite(request)) return new NextResponse("Origem da solicitação inválida.", { status: 403 });
+  const policy = documentPolicy(request);
+  const next = (headers?: Headers | null) => {
+    if (!policy) return headers ? NextResponse.next({ request: { headers } }) : NextResponse.next({ request });
+    const requestHeaders = new Headers(headers ?? request.headers);
+    requestHeaders.delete("Content-Security-Policy");
+    requestHeaders.set(CSP_REPORT_ONLY, policy);
+    const response = NextResponse.next({ request: { headers: requestHeaders } });
+    response.headers.set(CSP_REPORT_ONLY, policy);
+    return response;
+  };
   const config = getPublicSupabaseConfig();
   const localSandbox = process.env.NODE_ENV === "development" && !config;
   const role = request.cookies.get(PREVIEW_ROLE_COOKIE)?.value ?? null;
@@ -36,17 +50,17 @@ export async function proxy(request: NextRequest) {
   const panelRedirect = panelHostRedirect(request, Boolean(config));
   if (panelRedirect) return clearDemoCookies(panelRedirect, clearDemoSessionCookies);
   if (localSandbox) {
-    const response = previewAreaRole(request);
+    const response = previewAreaRole(request, next);
     return previewActive ? refreshDemoCookies(response, null) : response;
   }
   if (previewActive) {
-    return refreshDemoCookies(NextResponse.next({ request }), role);
+    return refreshDemoCookies(next(), role);
   }
-  if (!config) return clearDemoCookies(previewAreaRole(request), clearDemoSessionCookies);
+  if (!config) return clearDemoCookies(previewAreaRole(request, next), clearDemoSessionCookies);
 
   const resume = () => {
     const headers = isSafeMethod(request.method) ? storeDownloadHeaders(request.nextUrl, request.headers) : null;
-    return headers ? NextResponse.next({ request: { headers } }) : NextResponse.next({ request });
+    return next(headers);
   };
   let response = resume();
   const supabase = createServerClient(config.url, config.publishableKey, {
@@ -78,6 +92,33 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`https://${process.env.STORE_HOST}/previa?link=${encodeURIComponent(demoLink)}`), 307);
   }
   return clearDemoCookies(response, clearDemoSessionCookies);
+}
+
+function documentPolicy(request: NextRequest) {
+  // Next assigns the request nonce while rendering. Cached pages and prefetch responses have no matching nonce.
+  if (request.method !== "GET" || !request.headers.get("accept")?.includes("text/html")
+    || request.headers.has("next-router-prefetch")
+    || !/^\/(operador|loja|unidades|cliente|rua|entrar|definir-senha|recuperar-senha|cadastro-loja|ficha|pagar|c|identidade|enviar)(\/|$)/.test(request.nextUrl.pathname)) return null;
+  const nonce = randomBytes(16).toString("base64");
+  const themeHash = createHash("sha256").update(THEME_INIT_SCRIPT).digest("base64");
+  const config = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabase = config && /^https?:\/\//.test(config) ? URL.parse(config) : null;
+  const api = supabase ? ` ${supabase.origin}` : "";
+  const realtime = supabase ? ` ${supabase.protocol === "https:" ? "wss:" : "ws:"}//${supabase.host}` : "";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'sha256-${themeHash}'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    `img-src 'self' blob: data:${api}`,
+    `connect-src 'self'${api}${realtime}`,
+    "media-src 'self' blob:",
+    `frame-src 'self' blob:${api}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
 }
 
 function allowsBrowserWrite(request: NextRequest) {
@@ -162,16 +203,16 @@ function panelHostRedirect(request: NextRequest, configured: boolean) {
  * so the area being opened fixes the fictitious role for the page and its server actions.
  * Keep the cookie name in sync with PREVIEW_ROLE_COOKIE in src/lib/preview/client.ts.
  */
-function previewAreaRole(request: NextRequest) {
-  if (process.env.NODE_ENV !== "development") return NextResponse.next({ request });
+function previewAreaRole(request: NextRequest, next: () => NextResponse) {
+  if (process.env.NODE_ENV !== "development") return next();
   const path = request.nextUrl.pathname;
   const current = request.cookies.get("cmp_preview_role")?.value;
   const wanted = path.startsWith("/operador")
     ? "operator"
     : path.startsWith("/loja") && (current === "operator" || !current) ? "store_admin" : null;
-  if (!wanted || wanted === current) return NextResponse.next({ request });
+  if (!wanted || wanted === current) return next();
   request.cookies.set("cmp_preview_role", wanted);
-  const response = NextResponse.next({ request });
+  const response = next();
   response.cookies.set("cmp_preview_role", wanted, { path: "/", sameSite: "lax", httpOnly: true });
   return response;
 }

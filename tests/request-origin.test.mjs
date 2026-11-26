@@ -11,6 +11,7 @@ function buildProxy(env = { NODE_ENV: "production", STORE_HOST: new URL(store).h
     "@/lib/supabase/env": { getPublicSupabaseConfig: () => null },
     "@/lib/preview/demo-link": { demoTokenSecondsLeft: () => 0, DEMO_PASS_COOKIE: "demo" },
     "@/lib/preview/policy.mjs": { shouldUsePreview: () => false, PREVIEW_ROLE_COOKIE: "role", PREVIEW_BROWSER_COOKIE: "browser" },
+    "@/lib/ui/theme": loadTs("src/lib/ui/theme.ts"),
   }, env).proxy;
 }
 
@@ -40,6 +41,22 @@ test("development accepts only the exact loopback origin for local routes", asyn
   const local = "http://127.0.0.1:3000";
   for (const [origin, status] of [[local, 200], ["http://127.0.0.1:3001", 403], ["https://other.example.test", 403]]) {
     assert.equal((await proxy(new NextRequest(`${local}/api/ficha/synthetic`, { method: "POST", headers: { Host: "127.0.0.1:3000", Origin: origin } }))).status, status);
+  }
+});
+
+test("private pages send a fresh report-only CSP nonce without changing static pages or APIs", async () => {
+  const proxy = buildProxy({ NODE_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: "https://db.example.test" });
+  const page = path => proxy(new NextRequest(`${store}${path}`, { headers: { Accept: "text/html" } }));
+  const first = await page("/entrar");
+  const report = first.headers.get("content-security-policy-report-only");
+  assert.match(report, /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+  assert.match(report, /'sha256-[^']+'/);
+  assert.match(report, /connect-src 'self' https:\/\/db\.example\.test wss:\/\/db\.example\.test/);
+  assert.equal(first.headers.get("x-middleware-request-content-security-policy-report-only"), report);
+  assert.equal(first.headers.has("content-security-policy"), false);
+  assert.notEqual((await page("/loja")).headers.get("content-security-policy-report-only"), report);
+  for (const path of ["/api/ready", "/crediario-digital", "/privacidade"]) {
+    assert.equal((await page(path)).headers.has("content-security-policy-report-only"), false);
   }
 });
 
