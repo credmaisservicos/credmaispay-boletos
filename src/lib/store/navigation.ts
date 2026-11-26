@@ -15,7 +15,7 @@ const navModule = (label: string, icon: LucideIcon, ...tabs: StoreDestination[])
 const page = (icon: LucideIcon, path: string, label: string, description: string) => navModule(label, icon, destination(path, label, description));
 
 /** Shared by the sidebar, mobile shortcuts, search and the module directory. Server routes enforce access separately. */
-export function storeNavigation(member: StoreMember, { blocked = false, multiUnit = false } = {}): StoreNavGroup[] {
+export function storeNavigation(member: StoreMember, { blocked = false, multiUnit = false, networkAdmin = false } = {}): StoreNavGroup[] {
   const can = (capability: Parameters<typeof storeCan>[1]) => storeCan(member, capability);
   const support = page(LifeBuoy, "/suporte", "Suporte", "Abra um chamado ou acompanhe uma conversa com a CredMaisPay.");
   const monthly = page(Receipt, "/mensalidade", "Mensalidade", "Confira a situação e o pagamento da mensalidade desta unidade.");
@@ -82,7 +82,9 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
       navModule("Divulgação", Megaphone,
         destination("/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
         destination("/materiais", "Materiais", "Baixe peças da CredMaisPay para divulgar o crediário.")),
-      ...(admin && multiUnit ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." }),
+      ...(admin && networkAdmin ? [navModule("Matriz e filiais", Building2, { href: "/unidades", label: "Matriz e filiais", description: "Acompanhe a rede, escolha uma unidade ou gerencie as equipes." })]
+        : admin && multiUnit ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),
+      ...(admin && multiUnit ? [
         page(Users, "/equipe", "Equipe e acessos", "Confira quem tem acesso às unidades.")] : []),
       page(Bell, "/notificacoes", "Notificações", "Abra avisos de propostas, vendas e atendimentos."),
       page(History, "/historico", "Atividades da loja", "Consulte o histórico da operação desta unidade."),

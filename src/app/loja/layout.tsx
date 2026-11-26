@@ -21,11 +21,13 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   const { storeName, storeId, membership, blocked, client, unit } = await requireStore(true);
   // Only accounts with several units get the guard and the switcher; a single-unit account keeps the plain flow.
   const counts = blocked ? Promise.resolve({}) : loadStoreCounts(client, storeId).catch(() => ({}));
-  const [notice, units] = await Promise.all([
+  const [notice, units, network] = await Promise.all([
     loadPlatformNotice(client),
     unit.multi ? client.rpc("my_units").then(({ data }) => data ?? []) : [],
+    membership.role === "store_admin" ? client.rpc("my_store_network").then(({ data }) => data ?? []) : [],
   ]);
-  return <AppShell area="store" storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts} unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} /> : null}>
+  const networkAdmin = network.some((item) => item.store_id === storeId && item.active);
+  return <AppShell area="store" storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts} networkAdmin={networkAdmin} unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} networkAdmin={networkAdmin} /> : null}>
     {unit.multi && <UnitGuard unitId={storeId} />}
     <PreviewStrip area="store" />
     <ConnectionNotice />

@@ -28,11 +28,12 @@ function BrandMark() {
 
 const ROLE_LABELS = { operator: "Operador", store_admin: "Responsável da loja", store_staff: "Funcionário da loja", field_agent: "Equipe de rua" } as const;
 
-export function AppShell({ children, area, storeName, role, staffProfile = null, staffPermissions = null, blocked = false, operatorRole = "admin", notice = null, counts, unitSwitcher = null }: {
+export function AppShell({ children, area, storeName, role, staffProfile = null, staffPermissions = null, blocked = false, operatorRole = "admin", notice = null, counts, unitSwitcher = null, networkAdmin = false }: {
   children: ReactNode;
   area: "operator" | "store";
   /** Accounts with several units: current unit and the others, in the top bar. */
   unitSwitcher?: ReactNode;
+  networkAdmin?: boolean;
   storeName?: string;
   role?: keyof typeof ROLE_LABELS;
   /** Store staff profile: hides the sections the profile can't use (pages and database re-check). */
@@ -142,7 +143,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   };
   const page = (href: string, label: string, icon: LucideIcon, admin = false) => mod(label, icon, { href, label, admin });
   const navigationGroups: NavGroup[] = area === "store"
-    ? storeNavigation(storeMember, { blocked, multiUnit: Boolean(unitSwitcher) })
+    ? storeNavigation(storeMember, { blocked, multiUnit: Boolean(unitSwitcher), networkAdmin })
     : [
       { label: "Hoje", items: [
         ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/pendencias", label: "Fila de pendências" }, { href: "/operador/tarefas", label: "Lembretes" }),

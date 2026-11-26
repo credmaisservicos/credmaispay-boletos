@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { signOut } from "@/app/actions/auth";
 import { inviteNetworkStaff, removeNetworkStaff, resendNetworkStaffInvite, updateNetworkStaff } from "@/app/actions/network-team";
 import { ConfirmAction } from "@/components/confirm-action";
 import { FinanceHeading } from "@/components/finance-workspace";
@@ -158,11 +157,7 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
     return filters.size ? `/unidades/equipe?${filters}` : "/unidades/equipe";
   };
 
-  return <>
-    <header className="units-top">
-      <strong>CredMaisPay</strong><form action={signOut}><button className="button-secondary" type="submit">Sair</button></form>
-    </header>
-    <main className="units-main" id="conteudo">
+  return <div className="units-main">
       <FinanceHeading title="Equipe e acessos" description="Gerencie os acessos dos funcionários por unidade.">
         <Link className="button-secondary" href="/unidades">Minhas unidades</Link>
         {!preview && active.length > 0 && <ModalAction label="Novo funcionário" triggerClassName="button-primary" wide>
@@ -194,6 +189,5 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
           <div>{team.length > pageSize && <Link className="button-secondary" href={pageHref(page + 1)}>Próxima</Link>}</div>
         </nav>}
       </>}
-    </main>
-  </>;
+    </div>;
 }

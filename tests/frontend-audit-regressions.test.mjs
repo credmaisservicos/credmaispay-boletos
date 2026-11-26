@@ -297,6 +297,22 @@ test("staff login: a rejected auth request shows an error and unlocks the form",
   assert.equal(nodes.find((node) => node.type === "button" && node.props.type === "submit").props.disabled, false, "the form can be retried");
 });
 
+test("a successful login clears the previous unit before opening the new session", async () => {
+  const steps = [];
+  const view = mount("app/entrar/login-form.tsx", "LoginForm", {}, {
+    "@/lib/store/active-unit.mjs": { clearBrowserUnitSelection: () => steps.push("clear") },
+    "@/lib/supabase/client": { supabaseConfigured: true, createSupabaseBrowserClient: () => ({
+      auth: { signInWithPassword: async () => ({ error: null }), mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: null }) } },
+    }) },
+  }, {
+    FormData: class { get() { return "qa@example.invalid"; } },
+    window: { location: { assign: (path) => steps.push(path) } },
+  });
+  const form = view.render().find((node) => node.type === "form");
+  await form.props.onSubmit({ preventDefault() {}, currentTarget: {} });
+  assert.deepEqual(steps, ["clear", "/inicio"]);
+});
+
 test("customer login: database failure is unavailable, not an invalid code", async () => {
   class BodyTooLargeError extends Error {}
   const route = loadModule(src("app/api/cliente/entrar/route.ts"), {

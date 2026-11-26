@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Check, LockKeyhole } from "lucide-react";
+import { clearBrowserUnitSelection } from "@/lib/store/active-unit.mjs";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 /**
@@ -35,6 +36,7 @@ export function SetPasswordForm({ email }: { email: string }) {
       const { error } = await client.auth.updateUser({ password });
       if (error) return setMessage("Não foi possível salvar a senha. Tente novamente ou peça um novo convite.");
       setDone(true);
+      clearBrowserUnitSelection();
       // Full navigation: the server reads the new session cookie and /inicio sends the person straight to their panel.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a client transition could reuse the pre-password render.
       window.location.assign("/inicio");

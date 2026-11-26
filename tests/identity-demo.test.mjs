@@ -70,7 +70,7 @@ test("post-login routing follows the verified role and requires an active member
   await assert.rejects(start, moved("/rua"));
   for (const role of ["store_admin", "store_staff"]) {
     context = { membership: { active: true, role }, unit: { needsChoice: true } };
-    await assert.rejects(start, moved("/unidades"));
+    await assert.rejects(start, moved(role === "store_admin" ? "/inicio/matriz" : "/unidades"));
     context.unit.needsChoice = false;
     await assert.rejects(start, moved("/loja"));
   }

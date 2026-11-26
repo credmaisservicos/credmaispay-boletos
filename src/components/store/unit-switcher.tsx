@@ -8,7 +8,7 @@ import { UnitSelectButton } from "@/components/store/unit-select-button";
 export type SwitcherUnit = { id: string; name: string; place: string; active: boolean };
 
 /** Top bar: current unit and the other units of the same account, one click away (no new login). */
-export function UnitSwitcher({ units, currentId }: { units: SwitcherUnit[]; currentId: string }) {
+export function UnitSwitcher({ units, currentId, networkAdmin = false }: { units: SwitcherUnit[]; currentId: string; networkAdmin?: boolean }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const current = units.find((unit) => unit.id === currentId);
   useEffect(() => {
@@ -24,7 +24,7 @@ export function UnitSwitcher({ units, currentId }: { units: SwitcherUnit[]; curr
       {units.map((unit) => unit.id === currentId
         ? <p key={unit.id} className="unit-option is-current" aria-current="true"><Check size={14} aria-hidden /><span><strong>{unit.name}</strong><small>{unit.place}</small></span></p>
         : <UnitSelectButton key={unit.id} unitId={unit.id} className="unit-option" disabled={!unit.active}><span><strong>{unit.name}</strong><small>{unit.active ? unit.place : "Unidade inativa"}</small></span></UnitSelectButton>)}
-      <Link href="/unidades" className="unit-all">Todas as unidades e mensalidades</Link>
+      <Link href="/unidades" className="unit-all">{networkAdmin ? "Matriz e filiais" : "Minhas unidades"}</Link>
     </div>
   </details>;
 }

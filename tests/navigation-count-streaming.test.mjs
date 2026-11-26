@@ -139,6 +139,14 @@ test("o último relatório do operador aparece diretamente na barra de abas", ()
   assert.doesNotMatch(tabs, /<details|<summary/);
 });
 
+test("Matriz e filiais fica em Minha loja para responsáveis com a rede confirmada", () => {
+  const { storeNavigation } = loadComponent("lib/store/navigation.ts");
+  const nav = (role, options) => storeNavigation({ role }, options).find((group) => group.label === "Minha loja").items;
+  assert.ok(nav("store_admin", { networkAdmin: true }).some((item) => item.href === "/unidades" && item.label === "Matriz e filiais"));
+  assert.ok(nav("store_admin", { multiUnit: true }).some((item) => item.href === "/unidades/resumo" && item.label === "Unidades"));
+  assert.ok(!nav("store_staff", { multiUnit: true, networkAdmin: true }).some((item) => item.href.startsWith("/unidades")));
+});
+
 test("a entrada do operador preserva os filtros e usa o destino da marca para cada papel", () => {
   const { operatorHomeHref } = loadComponent("lib/operator/navigation.ts");
   const params = { filtro: ["aberta", "em análise"], vazio: "", ignorado: undefined };

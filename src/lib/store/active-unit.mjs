@@ -7,6 +7,12 @@ export const TAB_UNIT_KEY = "cm_unit_tab";
 export const STORE_DOWNLOAD_PARAM = "unidade";
 export const STORE_DOWNLOAD_HEADER = "x-store-download";
 
+/** A new login must not inherit the unit of another session in the same browser. */
+export function clearBrowserUnitSelection() {
+  try { window.sessionStorage.removeItem(TAB_UNIT_KEY); } catch { /* storage blocked */ }
+  document.cookie = `${ACTIVE_UNIT_COOKIE}=; path=/; max-age=0; samesite=lax${window.location.protocol === "https:" ? "; secure" : ""}`;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A unit id exactly as the database accepts it (lowercase uuid), or null. */

@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
+import { signOut } from "@/app/actions/auth";
+import StoreLayout from "@/app/loja/layout";
+import { getAccessContext } from "@/lib/auth/access";
 import "@/styles/units.css";
 
-/** Outside the store layout on purpose: it must open before a unit is chosen. Each page checks the role itself. */
-export default function UnitsLayout({ children }: { children: ReactNode }) {
-  return <div className="units-page">{children}</div>;
+export default async function UnitsLayout({ children }: { children: ReactNode }) {
+  const context = await getAccessContext(["store_admin", "store_staff"]);
+  const member = context?.membership;
+  if (member?.active && member.store_id && !context?.unit.needsChoice && (member.role === "store_admin" || member.role === "store_staff")) {
+    return <StoreLayout><div className="units-page units-in-store">{children}</div></StoreLayout>;
+  }
+  return <div className="units-page">
+    <header className="units-top"><strong>CredMaisPay</strong><form action={signOut}><button className="button-secondary" type="submit">Sair</button></form></header>
+    <main id="conteudo">{children}</main>
+  </div>;
 }

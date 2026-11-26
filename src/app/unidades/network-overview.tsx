@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { signOut } from "@/app/actions/auth";
 import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { RetryButton } from "@/components/retry-button";
 import { UnitSelectButton, type UnitDestination } from "@/components/store/unit-select-button";
@@ -41,10 +40,6 @@ export function NetworkNavigation({ current, filters }: { current?: Scope; filte
 
 export function networkUnitLabel(unit: NetworkUnit) {
   return [unit.is_head_office ? "Matriz" : unit.name, unit.neighborhood].filter(Boolean).join(" · ");
-}
-
-function NetworkTop() {
-  return <header className="units-top"><strong>CredMaisPay</strong><form action={signOut}><button className="button-secondary" type="submit">Sair</button></form></header>;
 }
 
 function PeriodFilters({ filters, units, href, clear, category }: {
@@ -124,9 +119,7 @@ export async function NetworkSummary({ client, units, filters }: {
   });
   const result = query?.data as Result | null;
   const visible = units.filter((unit) => unit.active && (!filters.unit || unit.store_id === filters.unit));
-  return <>
-    <NetworkTop />
-    <main className="units-main" id="conteudo">
+  return <div className="units-main">
       <FinanceHeading title="Resumo da rede" description="Compare vendas, propostas e antecipações da matriz e das filiais." />
       <NetworkNavigation current="resumo" filters={unavailable ? { ...filters, unit: null } : filters} />
       <PeriodFilters filters={filters} units={units} href={summaryHref} clear={unavailable} />
@@ -153,8 +146,7 @@ export async function NetworkSummary({ client, units, filters }: {
           })}</ul>
         </section>}
       </>}
-    </main>
-  </>;
+    </div>;
 }
 
 const SOURCES: Record<string, string> = {
@@ -200,14 +192,11 @@ export async function NetworkList({ section, searchParams }: { section: Section;
   const units = (network ?? []) as NetworkUnit[];
   const filters = readNetworkFilters(section, params);
   const title = section === "solicitacoes" ? "Solicitações e vendas da rede" : "Financeiro da rede";
-  if (accessError || units.length === 0) return <>
-    <NetworkTop />
-    <main className="units-main" id="conteudo"><FinanceHeading title={title} />
+  if (accessError || units.length === 0) return <div className="units-main"><FinanceHeading title={title} />
       {accessError ? <p className="panel-error" role="alert">Não foi possível confirmar o acesso à rede. <RetryButton /></p>
         : <p className="panel-error" role="alert">Acesso restrito à administração da matriz.</p>}
       <Link className="button-secondary" href="/unidades">Minhas unidades</Link>
-    </main>
-  </>;
+    </div>;
 
   const categories: Record<string, Category> = NETWORK_CATEGORIES[section];
   const category = categories[filters.category];
@@ -217,9 +206,7 @@ export async function NetworkList({ section, searchParams }: { section: Section;
   const result = query?.data as Result | null;
   const unitOf = new Map(units.map((unit) => [unit.store_id, unit]));
   const pages = result ? Math.max(1, Math.ceil(result.total_count / 30)) : 1;
-  return <>
-    <NetworkTop />
-    <main className="units-main" id="conteudo">
+  return <div className="units-main">
       <FinanceHeading title={title} />
       <NetworkNavigation current={section} filters={unavailable ? { ...filters, unit: null } : filters} />
       <section className="units-panel" aria-labelledby="network-category-title">
@@ -258,6 +245,5 @@ export async function NetworkList({ section, searchParams }: { section: Section;
           </nav>}
         </section>
       </>}
-    </main>
-  </>;
+    </div>;
 }

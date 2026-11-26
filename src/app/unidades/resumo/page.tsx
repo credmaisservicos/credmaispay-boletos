@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { signOut } from "@/app/actions/auth";
 import { RetryButton } from "@/components/retry-button";
 import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { UnitSelectButton } from "@/components/store/unit-select-button";
@@ -42,9 +41,7 @@ export default async function UnitsSummaryPage({ searchParams }: { searchParams:
   const noActivity = complete && rows.length > 0 && Object.values(totals).every((value) => value === 0);
   const reviewCount = rows.reduce((sum, row) => sum + row.advances_review_count, 0);
 
-  return <>
-    <header className="units-top"><strong>CredMaisPay</strong><form action={signOut}><button className="button-secondary" type="submit">Sair</button></form></header>
-    <main className="units-main" id="conteudo">
+  return <div className="units-main">
       <FinanceHeading title="Resumo das unidades" description="Compare vendas, propostas e antecipações das unidades que você administra. A seleção abaixo filtra o resumo desta tela.">
         <Link className="button-secondary" href="/unidades">Minhas unidades</Link>
       </FinanceHeading>
@@ -105,6 +102,5 @@ export default async function UnitsSummaryPage({ searchParams }: { searchParams:
             <ul className="unit-definitions"><li><strong>Vendas concluídas.</strong> {SUMMARY_DEFINITIONS.sales}</li><li><strong>Propostas aguardando análise.</strong> {SUMMARY_DEFINITIONS.waiting}</li><li><strong>Antecipações a receber.</strong> {SUMMARY_DEFINITIONS.open}</li><li><strong>Antecipações concluídas.</strong> {SUMMARY_DEFINITIONS.completed}</li></ul></details>
         </>}
       </>}
-    </main>
-  </>;
+    </div>;
 }

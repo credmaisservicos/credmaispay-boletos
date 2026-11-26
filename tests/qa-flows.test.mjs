@@ -16,6 +16,32 @@ import * as cnpj from "../src/lib/validation/cnpj.ts";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
+
+test("a entrada automática escolhe somente a matriz ativa retornada para a sessão e preserva a escolha da aba", async () => {
+  const matrix = "00000000-0000-4000-8000-000000000011";
+  const branch = "00000000-0000-4000-8000-000000000012";
+  const network = [{ store_id: branch, active: true, is_head_office: false }, { store_id: matrix, active: true, is_head_office: true }];
+  for (const [rows, explicit, role, path, chosen] of [
+    [network, false, "store_admin", "/loja", [matrix]],
+    [network, true, "store_admin", "/unidades", []],
+    [network, false, "store_staff", "/unidades", []],
+    [[network[0], { ...network[1], active: false }], false, "store_admin", "/unidades", []],
+    [null, false, "store_admin", "/unidades", []],
+  ]) {
+    const picks = [];
+    const route = load("../src/app/inicio/matriz/route.ts", {
+      "@/lib/auth/access": { getAccessContext: async () => ({
+        membership: { active: true, role }, unit: { needsChoice: true },
+        client: { rpc: async (name) => { assert.equal(name, "my_store_network"); return { data: rows, error: rows ? null : { code: "unavailable" } }; } },
+      }) },
+      "@/lib/store/active-unit": { requestUnitSelection: async () => ({ explicit }) },
+      "@/app/actions/units": { selectUnitForNavigation: async data => { picks.push(data.get("unit_id")); return { href: "/loja" }; } },
+    });
+    await assert.rejects(route.GET(), error => error.path === path);
+    assert.deepEqual(picks, chosen);
+  }
+});
+
 function load(path, overrides = {}) {
   const source = readFileSync(new URL(path, import.meta.url), "utf8");
   const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;

@@ -21,11 +21,11 @@ export default async function NewUnitPage() {
   const fees = settingsError ? null : settings;
   const unitName = ownerError ? null : owner?.name;
   const prefill = ownerError || !owner ? {} : { responsible_name: owner.responsible_name ?? "", responsible_cpf: owner.responsible_cpf ?? "" };
-  return <main className="units-main" id="conteudo">
+  return <div className="units-main">
     <div><p><Link className="table-link" href="/unidades">← Minhas unidades</Link></p><h1>Adicionar unidade</h1>
       {unitName && <p className="units-lead">Unidade ativa nesta aba: <strong>{unitName}</strong>.</p>}
       <p className="units-lead">Preencha os dados do novo endereço e confira os dados do responsável. A CredMaisPay revisa o pedido e avisa quando a unidade for aprovada.</p></div>
     <UnitFees banner settings={fees} failed={Boolean(settingsError)} />
     {fees && <StoreRegistrationForm mode="unit" ownerEmail={user.email ?? ""} prefill={prefill} prefillFailed={Boolean(ownerError) || !owner} />}
-  </main>;
+  </div>;
 }

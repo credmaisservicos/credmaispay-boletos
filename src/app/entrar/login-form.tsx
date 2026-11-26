@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { ArrowRight, LockKeyhole } from "lucide-react";
+import { clearBrowserUnitSelection } from "@/lib/store/active-unit.mjs";
 import { createSupabaseBrowserClient, supabaseConfigured } from "@/lib/supabase/client";
 
 export function LoginForm({ previewOnly = false, notice, noticeIsError = false }: { previewOnly?: boolean; notice?: string; noticeIsError?: boolean }) {
-  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(notice ?? "");
@@ -36,14 +35,16 @@ export function LoginForm({ previewOnly = false, notice, noticeIsError = false }
         password: String(form.get("password")),
       });
       if (error) {
-        setMessage("E-mail ou senha não conferem. Use o e-mail que recebeu o convite desta loja (cada loja ou filial tem o seu). Se esqueceu a senha, use “Esqueci minha senha”.");
+        setMessage("E-mail ou senha não conferem. Use o e-mail que recebeu o convite desta loja. Se esqueceu a senha, use “Esqueci minha senha”.");
         return;
       }
 
       // Accounts with two-factor go to the code step before any page loads.
       const { data: level } = await client.auth.mfa.getAuthenticatorAssuranceLevel().catch(() => ({ data: null }));
-      router.replace(level?.nextLevel === "aal2" && level.currentLevel !== "aal2" ? "/entrar/verificar" : "/inicio");
-      router.refresh();
+      clearBrowserUnitSelection();
+      // A new document starts without the previous tab's unit headers.
+      const destination = level?.nextLevel === "aal2" && level.currentLevel !== "aal2" ? "/entrar/verificar" : "/inicio";
+      window.location.assign(destination);
     } catch {
       setMessage("Não foi possível concluir o acesso. Confira sua conexão e tente novamente.");
     } finally {
