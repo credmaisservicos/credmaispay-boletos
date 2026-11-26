@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import * as activeUnit from "../src/lib/store/active-unit.mjs";
+import { loadTs } from "./_ts-module.mjs";
 
 const unitId = "11111111-1111-4111-8111-111111111111";
 const visitedDay = "2026-11-22";
@@ -19,6 +20,7 @@ function setup({ authorized = true, unitRole = "store_admin" } = {}) {
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "store_admin" } }) },
     "@/lib/store/active-unit.mjs": activeUnit,
     "@/lib/store/daily-cash": { cashDay: (value) => value === visitedDay ? value : "2026-11-25" },
+    "@/lib/store/permissions": loadTs("src/lib/store/permissions.ts"),
     "@/lib/store/registration": {},
     "@/lib/supabase/server": { createSupabaseServerClient: async ({ unit }) => ({
       rpc: async (name) => { queried.push([unit, name]); return { data: authorized ? [{ store_id: unitId, role: unitRole }] : [] }; },
@@ -102,7 +104,10 @@ test("the unit button remembers the confirmed unit before full navigation and pr
     const jsx = (type, props) => ({ type, props });
     const module = { exports: {} };
     const mocks = {
-      react: { useState: () => ["", () => {}], useTransition: () => [false, (action) => { pending = action(); }] },
+      react: {
+        useEffect() {}, useRef: current => ({ current }),
+        useState: () => ["", () => {}], useTransition: () => [false, (action) => { pending = action(); }],
+      },
       "react/jsx-runtime": { jsx, jsxs: jsx },
       "@/app/actions/units": {
         selectUnit() {},

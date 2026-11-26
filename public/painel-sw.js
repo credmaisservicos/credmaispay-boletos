@@ -13,6 +13,10 @@ self.addEventListener("notificationclick", (event) => {
   // Only paths on this origin are opened.
   const url = new URL(event.notification.data?.url || "/", self.location.origin);
   const target = url.origin === self.location.origin ? url.href : `${self.location.origin}/`;
+  if (url.origin === self.location.origin && url.pathname === "/unidades/antecipacao-enviada") {
+    event.waitUntil(self.clients.openWindow(target));
+    return;
+  }
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     const open = list.find((client) => !new URL(client.url).pathname.startsWith("/cliente"));
     if (!open) return self.clients.openWindow(target);

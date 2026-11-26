@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { cashDay } from "@/lib/store/daily-cash";
 import { ACTIVE_UNIT_COOKIE, parseUnitId } from "@/lib/store/active-unit.mjs";
+import { storeCan } from "@/lib/store/permissions";
 import { REGISTRATION_KEYS, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -28,6 +29,11 @@ export async function selectUnitForNavigation(formData: FormData): Promise<{ hre
   const destination = formData.get("destination");
   const financeDestination = destination === "financeiro" || destination === "caixa" || destination === "recebimentos" || destination === "revisao" || destination === "mensalidade";
   if (financeDestination && unit.role !== "store_admin") return denied;
+  if (destination === "antecipacoes-enviadas" && !storeCan({
+    role: unit.role,
+    staff_profile: unit.staff_profile,
+    staff_permissions: unit.staff_permissions as Record<string, unknown> | null,
+  }, "repasses_ler")) return denied;
   const recordId = parseUnitId(formData.get("record_id"));
   const caseId = parseUnitId(formData.get("case_id"));
   const requestedDay = formData.get("day");
@@ -39,6 +45,7 @@ export async function selectUnitForNavigation(formData: FormData): Promise<{ hre
   if (destination === "caixa") href = day ? `/loja/caixa?dia=${day}` : "/loja/caixa";
   if (destination === "recebimentos") href = day ? `/loja/repasses?credito=${day}#credito` : "/loja/repasses#resumo";
   if (destination === "revisao") href = "/loja/repasses?filtro=revisao#extrato";
+  if (destination === "antecipacoes-enviadas") href = "/loja/repasses?filtro=concluidos#extrato";
   if (destination === "mensalidade") href = recordId ? `/loja/mensalidade#mensalidade-${recordId}` : "/loja/mensalidade";
   if (destination === "solicitacao" && recordId) href = `/loja/solicitacoes/${recordId}`;
   if (destination === "ficha" && recordId) href = `/loja/fichas?ficha=${recordId}`;

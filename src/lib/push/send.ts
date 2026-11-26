@@ -3,6 +3,7 @@ import webpush, { type WebPushError } from "web-push";
 import { operatorCan } from "@/lib/operator/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { storeCan, type StoreCapability } from "@/lib/store/permissions";
 import { notificationHref } from "@/lib/ui/notifications";
 import { installmentActivityHref } from "@/app/cliente/(app)/navigation.mjs";
 
@@ -107,9 +108,12 @@ export async function pushDecision(applicationId: string, action: string) {
   });
 }
 
-async function storeUserIds(admin: Admin, storeId: string, onlyStaff: string | null) {
-  const { data } = await admin.from("user_memberships").select("user_id, role").eq("store_id", storeId).eq("active", true).in("role", ["store_admin", "store_staff"]);
-  return (data ?? []).filter((row) => row.role === "store_admin" || !onlyStaff || row.user_id === onlyStaff).map((row) => row.user_id);
+async function storeUserIds(admin: Admin, storeId: string, onlyStaff: string | null, capability?: StoreCapability) {
+  const { data } = await admin.from("user_memberships").select("user_id, role, staff_profile, staff_permissions").eq("store_id", storeId).eq("active", true).in("role", ["store_admin", "store_staff"]);
+  return (data ?? [])
+    .filter((row) => row.role === "store_admin" || !onlyStaff || row.user_id === onlyStaff)
+    .filter((row) => !capability || storeCan({ ...row, staff_permissions: row.staff_permissions as Record<string, unknown> | null }, capability))
+    .map((row) => row.user_id);
 }
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
@@ -121,10 +125,10 @@ export async function pushPayoutNotices(admin: Admin) {
   if (!vapidPublicKey()) return 0;
   let sent = 0;
   for (const row of (data ?? []) as { store_id: string; amount_cents: number; payout_count: number }[]) {
-    const userIds = await storeUserIds(admin, row.store_id, null);
+    const userIds = await storeUserIds(admin, row.store_id, null, "repasses_ler");
     const result = await sendPush({
-      area: "store", storeId: row.store_id, userIds, url: "/loja/repasses?filtro=concluidos#extrato",
-      title: "Repasse enviado", body: `${money(row.amount_cents)} enviados para a conta da loja${Number(row.payout_count) > 1 ? ` (${row.payout_count} repasses)` : ""}.`,
+      area: "store", storeId: row.store_id, userIds, url: `/unidades/antecipacao-enviada?${new URLSearchParams({ unidade: row.store_id })}`,
+      title: "Antecipação enviada", body: `${money(row.amount_cents)} enviados para a conta da loja${Number(row.payout_count) > 1 ? ` (${row.payout_count} transferências)` : ""}.`,
     });
     sent += result.sent;
   }
