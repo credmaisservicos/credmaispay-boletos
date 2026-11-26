@@ -494,6 +494,7 @@ export type Database = {
       application_documents: {
         Row: {
           active: boolean
+          additional_statement_months: string[]
           application_id: string
           created_at: string
           document_type: string
@@ -509,6 +510,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          additional_statement_months?: string[]
           application_id: string
           created_at?: string
           document_type: string
@@ -524,6 +526,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          additional_statement_months?: string[]
           application_id?: string
           created_at?: string
           document_type?: string
@@ -8717,6 +8720,10 @@ export type Database = {
         }[]
       }
       operator_deadline_summary: { Args: never; Returns: Json }
+      operator_fee_months: {
+        Args: { p_from: string; p_to: string }
+        Returns: { month: string; invoice_count: number; paid_count: number; paid_cents: number }[]
+      }
       operator_field_summary: { Args: never; Returns: Json }
       operator_inbox_messages: {
         Args: never
@@ -8761,6 +8768,17 @@ export type Database = {
         }
         Returns: Json
       }
+      operator_overdue_workbench: {
+        Args: {
+          p_query: string
+          p_store_id: string | null
+          p_min_days: number
+          p_max_days: number | null
+          p_page: number
+          p_selected: string | null
+        }
+        Returns: Json
+      }
       operator_payout_page: {
         Args: {
           p_export?: boolean
@@ -8792,6 +8810,23 @@ export type Database = {
           total_count: number
           valid_until: string
         }[]
+      }
+      operator_preapproval_summary: { Args: never; Returns: Json }
+      operator_preapproval_candidates: {
+        Args: never
+        Returns: { id: string; cpf: string; full_name: string; store_id: string; store_name: string }[]
+      }
+      operator_preapproval_campaign: {
+        Args: { p_store_id: string; p_after?: string | null }
+        Returns: { id: string; cpf: string; full_name: string; phone: string | null; amount_cents: number; max_installments: number | null; valid_until: string }[]
+      }
+      operator_store_directory_metrics: {
+        Args: { p_stores: string[]; p_since: string }
+        Returns: { store_id: string; sold_cents: number; open_cents: number; overdue_cents: number; open_count: number; blocked: boolean }[]
+      }
+      operator_ratings_totals: {
+        Args: { p_store_id: string | null; p_score: number | null; p_comments: boolean }
+        Returns: { group_name: string; stars: number; total: number }[]
       }
       operator_reconciliation: {
         Args: { p_kind?: string; p_limit?: number }
@@ -10169,6 +10204,7 @@ export type Database = {
       statement_extraction_queue: {
         Args: { p_limit?: number }
         Returns: {
+          additional_statement_months: string[]
           application_id: string
           document_type: string
           file_name: string

@@ -1,3 +1,4 @@
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
@@ -6,11 +7,13 @@ import { replyCustomerRating } from "@/app/actions/growth";
 import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
+import type { Database } from "@/lib/supabase/database.types";
 import { formatDateTime } from "@/lib/ui/labels";
 import "./avaliacoes.css";
 
 const stars = (value: number) => "★".repeat(value) + "☆".repeat(5 - value);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STAR_VALUES = [5, 4, 3, 2, 1];
 
 /** Customer satisfaction: purchase ratings (store and CredMaisPay) and feedback on answered requests. Low scores and comments come first. */
 export default async function OperatorRatingsPage({ searchParams }: { searchParams: Promise<{ loja?: string; nota?: string; comentario?: string; respondida?: string; erro?: string }> }) {
@@ -24,24 +27,31 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
   // The score filter matches the store rating or the CredMaisPay rating.
   if (scoreFilter) ratingsQuery = ratingsQuery.or(`store_stars.eq.${scoreFilter},service_stars.eq.${scoreFilter}`);
   if (onlyComments) ratingsQuery = ratingsQuery.not("comment", "is", null).neq("comment", "");
-  const [{ data: ratings, error }, { data: feedback }] = await Promise.all([
+  const [{ data: ratings, error }, { data: totalsData, error: totalsError }] = await Promise.all([
     ratingsQuery,
-    client.from("customer_requests").select("feedback").not("feedback", "is", null).order("created_at", { ascending: false }).limit(1000),
+    client.rpc("operator_ratings_totals", { p_store_id: storeFilter || null, p_score: scoreFilter ? Number(scoreFilter) : null, p_comments: onlyComments }),
   ]);
+  const totals = totalsData as Database["public"]["Functions"]["operator_ratings_totals"]["Returns"] | null;
   const { data: stores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", (ratings ?? []).map((row) => row.store_id));
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
-  const { data: allStores } = await client.from("stores").select("id, name").order("name").limit(1000);
+  const { data: allStores, error: storesError } = await loadOperatorStoreOptions(client);
   const { data: sales } = await selectByIds<{ id: string; application_id: string }>(client, "sales", "id, application_id", (ratings ?? []).map((row) => row.sale_id));
   const applicationBySale = new Map(sales.map((row) => [row.id, row.application_id]));
   const list = ratings ?? [];
   const isLow = (row: (typeof list)[number]) => row.store_stars <= 2 || row.service_stars <= 2;
-  const low = list.filter(isLow).length;
+  const low = totals?.find((row) => row.group_name === "low")?.total ?? 0;
   const ordered = [...list.filter(isLow), ...list.filter((row) => !isLow(row))];
-  const avg = (values: number[]) => values.length ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(1).replace(".", ",") : "—";
-  const groups = [["Lojas", list.map((row) => row.store_stars), "nas compras"], ["CredMaisPay", list.map((row) => row.service_stars), "nas compras"], ["Atendimento", (feedback ?? []).map((row) => Number(row.feedback)), "pedidos respondidos"]] as [string, number[], string][];
+  const groups = [["store", "Lojas", "nas compras"], ["service", "CredMaisPay", "nas compras"], ["support", "Atendimento", "em todos os pedidos respondidos"]].map(([key, title, note]) => {
+    const rows = (totals ?? []).filter((row) => row.group_name === key);
+    const buckets = STAR_VALUES.map((star) => ({ star, count: rows.find((row) => row.stars === star)?.total ?? 0 }));
+    const count = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
+    const average = count ? buckets.reduce((sum, bucket) => sum + bucket.star * bucket.count, 0) / count : null;
+    return { title, note, buckets, count, average };
+  });
   const filtered = Boolean(storeFilter || scoreFilter || onlyComments);
 
   return <div className="page-content ob-page av-page">
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     <header className="ob-hello">
       <div><p>O que os clientes acham das lojas e do atendimento da CredMaisPay.</p><h1>Avaliações</h1></div>
       <div className="ob-acts"><CsvButton filename="avaliacoes.csv" label="Exportar CSV" rows={[["Data", "Loja", "Nota da loja", "Nota CredMaisPay", "Comentário"], ...list.map((row) => [formatDateTime(row.created_at), storeName.get(row.store_id) ?? "Loja", String(row.store_stars), String(row.service_stars), row.comment ?? ""])]} /></div>
@@ -57,18 +67,18 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
       <label className="av-check"><input type="checkbox" name="comentario" value="1" defaultChecked={onlyComments} /> Só com comentário</label>
       <button className="ob-chip is-on" type="submit">Filtrar</button>{filtered && <Link className="ob-chip" href="/operador/avaliacoes">Limpar</Link>}
     </form>
-    {!error && low > 0 && <p className="info-banner" role="status">{low} avaliação(ões) com nota 1 ou 2 (loja ou CredMaisPay) neste filtro. Elas aparecem primeiro.</p>}
+    {!error && !totalsError && low > 0 && <p className="info-banner" role="status">{low} avaliação(ões) com nota 1 ou 2 (loja ou CredMaisPay) neste filtro. Na lista, as notas baixas aparecem primeiro.</p>}
 
-    <div className="av-top om-stagger">{groups.map(([title, values, note]) => <section key={title} className="ob-card av-score" aria-label={title}>
-      <div className="ob-head"><h2>{title}</h2><span className="av-stars" aria-hidden="true">{values.length ? stars(Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)) : "☆☆☆☆☆"}</span></div>
-      <span className="ob-big">{avg(values)}</span>
-      <p className="ob-quiet">{values.length} avaliação(ões) {note}</p>
-      <ol className="ob-bars">{[5, 4, 3, 2, 1].map((star) => { const count = values.filter((value) => value === star).length; return <li key={star}><div><span>{star} ★</span><span className="ob-track"><i className={`om-grow${star <= 2 ? " av-low" : ""}`} style={{ width: `${values.length ? count / values.length * 100 : 0}%` }} /></span><b>{count}</b></div></li>; })}</ol>
-    </section>)}</div>
+    {totalsError || !totals ? <ErrorNote retry>Não foi possível carregar o resumo das avaliações.</ErrorNote> : <div className="av-top om-stagger">{groups.map(({ title, note, buckets, count, average }) => <section key={title} className="ob-card av-score" aria-label={title}>
+      <div className="ob-head"><h2>{title}</h2><span className="av-stars" aria-hidden="true">{average === null ? "☆☆☆☆☆" : stars(Math.round(average))}</span></div>
+      <span className="ob-big">{average === null ? "—" : average.toFixed(1).replace(".", ",")}</span>
+      <p className="ob-quiet">{count} avaliação(ões) {note}</p>
+      <ol className="ob-bars">{buckets.map(({ star, count: bucketCount }) => <li key={star}><div><span>{star} ★</span><span className="ob-track"><i className={`om-grow${star <= 2 ? " av-low" : ""}`} style={{ width: `${count ? bucketCount / count * 100 : 0}%` }} /></span><b>{bucketCount}</b></div></li>)}</ol>
+    </section>)}</div>}
 
     {error && <ErrorNote retry>Não foi possível carregar as avaliações.</ErrorNote>}
     {!error && <section className="ob-card" aria-labelledby="av-list-title">
-      <div className="ob-head"><div><h2 id="av-list-title">Avaliações das compras</h2><p>{list.length} no filtro · as de nota baixa e as com comentário merecem uma conversa com a loja</p></div></div>
+      <div className="ob-head"><div><h2 id="av-list-title">Avaliações das compras</h2><p>{list.length}{totalsError || !totals ? " neste recorte" : ` de ${groups[0].count}`} · lista e CSV com até 300 avaliações recentes</p></div></div>
       {ordered.length === 0 ? <div className="ob-ghost">{filtered ? "Nenhuma avaliação neste filtro. Tire um filtro para ver mais." : "Nenhuma avaliação ainda. Os clientes avaliam pelo app depois da compra."}</div> : <ul className="av-list om-stagger">{ordered.map((row) => <li key={row.id} className={isLow(row) ? "is-low" : undefined}>
         <div className="av-meta"><strong>{storeName.get(row.store_id) ?? "Loja"}</strong><small>{formatDateTime(row.created_at)}</small></div>
         <p className="av-stars">Loja {stars(row.store_stars)} · CredMaisPay {stars(row.service_stars)}</p>

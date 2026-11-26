@@ -40,13 +40,12 @@ test("accepted contract completes digital carnet delivery and clears the QR prom
   assert.equal(/Mostre os QR codes ao cliente/.test(source), false, "do not tell the operator to show QR codes after acceptance");
 });
 
-test("sale status distinguishes a failed contract lookup from a contract not generated yet", () => {
+test("sale status distinguishes a failed contract lookup from a missing contract", () => {
   const source = read("src/app/loja/solicitacoes/[id]/venda/page.tsx");
   expectMatch(source, /data: contract, error: contractError/, "retain the contract lookup error instead of treating it as a missing row");
-  expectMatch(source, /!contract && !contractError/, "poll while an active sale's contract is not visible yet");
-  expectMatch(source, /contractError[\s\S]*?Tentar novamente/, "show a manual retry when the contract query itself fails");
-  expectMatch(source, /!contract && !contractError[\s\S]*?<AutoRefresh seconds=\{waiting \? 5 : 20\}/, "refresh the sale screen while contract creation is still pending");
-  expectMatch(source, /Esta tela atualiza sozinha[\s\S]*?Atualizar agora/, "offer a visible manual refresh if a contract takes too long to appear");
+  expectMatch(source, /contractError &&[^\n]*Tentar novamente/, "show a manual retry when the contract query itself fails");
+  expectMatch(source, /!contract && !contractError &&[^\n]*Pedir ajuda com o contrato/, "a missing immutable contract after sale confirmation needs support");
+  expectMatch(source, /contract\?\.status === "pending"/, "keep following genuine pending acceptance");
 });
 
 test("closing the mobile drawer restores focus to the control that opened it", () => {

@@ -88,7 +88,50 @@ test("atalhos do financeiro e do analista levam às suas rotinas", () => {
   const mobileNav = (operatorRole) => renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole }))
     .match(/<nav class="mobile-tabbar"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   assert.match(mobileNav("finance"), /href="\/operador\/conciliacao" aria-current="page"/);
+  assert.doesNotMatch(mobileNav("finance"), /href="\/operador\/financeiro"/);
   assert.match(mobileNav("analyst"), /href="\/operador\/fila"/);
+});
+
+test("Dinheiro reúne somente os destinos autorizados e mantém a mensalidade isolada quando necessário", () => {
+  const { storeNavigation } = loadComponent("lib/store/navigation.ts");
+  const money = (member) => storeNavigation(member).find((group) => group.label === "Dinheiro")?.items;
+  const [module, ...extra] = money({ role: "store_admin" });
+  assert.equal(module.href, "/loja/financeiro");
+  assert.equal(extra.length, 0);
+  assert.deepEqual(module.tabs.map(({ href }) => href), ["/loja/financeiro", "/loja/repasses", "/loja/caixa", "/loja/mensalidade", "/loja/relatorios", "/loja/cobrancas"]);
+  const member = { role: "store_staff", staff_profile: "vendedor", staff_permissions: { mensalidade_ler: true } };
+  assert.deepEqual(money(member).map(({ href }) => href), ["/loja/mensalidade"]);
+  assert.equal(money({ role: "store_staff", staff_profile: "vendedor" }), undefined);
+});
+
+test("a loja abre a ajuda contextual pelo atalho único e mantém mural e metas fora do diretório", () => {
+  const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/repasses");
+  const { storeNavigation } = loadComponent("lib/store/navigation.ts");
+  const member = { role: "store_admin" };
+  const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", ...member }));
+  const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  const paths = storeNavigation(member).flatMap(({ items }) => items.flatMap(({ tabs }) => tabs.map(({ href }) => href)));
+  assert.match(html, /href="\/loja\/ajuda\?tela=%2Floja%2Frepasses"/);
+  assert.doesNotMatch(sidebar, /href="\/loja\/(ajuda|tutorial|treinamento|suporte|novidades)"/);
+  for (const path of ["/loja/mural", "/loja/desempenho"]) assert.ok(!paths.includes(path), path);
+});
+
+test("Cobrança concentra os envios e Financeiro mantém abas compatíveis com cada papel", () => {
+  const render = (pathname, operatorRole) => {
+    const { AppShell } = loadComponent("components/app-shell.tsx", pathname);
+    const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole }));
+    return { sidebar: html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "", tabs: html.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "" };
+  };
+  const { sidebar, tabs } = render("/operador/movimentacoes", "finance");
+  assert.match(sidebar, /<a(?=[^>]*href="\/operador\/conciliacao")(?=[^>]*aria-current="page")/);
+  assert.doesNotMatch(sidebar, /href="\/operador\/(financeiro|movimentacoes|repasses|fechamento)"/);
+  assert.match(tabs, /<a(?=[^>]*href="\/operador\/movimentacoes")(?=[^>]*aria-current="page")/);
+  assert.doesNotMatch(render("/operador/conciliacao", "analyst").tabs, /href="\/operador\/(movimentacoes|tesouraria|custos)"/);
+  const deliveries = render("/operador/entregas", "admin");
+  assert.match(deliveries.sidebar, /<a(?=[^>]*href="\/operador\/cobranca-hoje")(?=[^>]*aria-current="page")/);
+  assert.match(deliveries.tabs, /<a(?=[^>]*href="\/operador\/entregas")(?=[^>]*aria-current="page")/);
+  assert.doesNotMatch(deliveries.tabs, /href="\/operador\/(cobrancas\/(lote|lembretes)|mensagens|whatsapp)"/);
+  assert.match(render("/operador/cobrancas/lembretes", "admin").tabs, /<a(?=[^>]*href="\/operador\/cobrancas\/lembretes")(?=[^>]*aria-current="page")/);
 });
 
 test("Balcão e Vendas têm atalhos próprios sem perder a ficha aberta", () => {

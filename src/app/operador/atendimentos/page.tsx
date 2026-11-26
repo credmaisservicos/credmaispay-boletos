@@ -12,7 +12,8 @@ import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type Interna
 import { averageStars, contactLinks, slaStatus } from "@/lib/operator/service-rules.mjs";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { formatCpf, formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { QuickReplies } from "@/components/operator/quick-replies";
 import { ActionMenu } from "@/components/action-menu";
@@ -36,10 +37,10 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const filter = ["abertos", "respondidos", "encerrados", "todos", "nao-reconhece"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
   const { term, ref } = searchTerm(params), page = positivePage(params.pagina), pageSize = 50;
   const storeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.loja ?? "") ? params.loja! : "";
-  const [{ data, error }, { data: replies }, { data: storeOptions }] = await Promise.all([
+  const [{ data, error }, { data: replies }, { data: storeOptions, error: storesError }] = await Promise.all([
     client.rpc("customer_request_inbox_page", { p_filter: filter, p_query: term, p_store_id: storeId || null, p_page: page, p_page_size: pageSize }),
     client.from("reply_templates").select("id, title, body").order("title").limit(200),
-    client.from("stores").select("id, name").order("name").limit(500),
+    loadOperatorStoreOptions(client),
   ]);
   const requestedId=typeof params.pedido==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.pedido)?params.pedido:null;
   const selectedResult=requestedId?await client.from("customer_requests").select("id,cpf,customer_name,store_id,sale_id,kind,message,status,response,created_at,responded_at").eq("id",requestedId).maybeSingle():null;
@@ -71,16 +72,19 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const historyError=historyResults.some(result=>result.error);
   const history = Object.assign({},...historyResults.map(result=>result.data??{})) as Record<string, { items: RequestEvent[]; count: number }>;
   const appOfSale = new Map(sales.map((row) => [row.id, row.application_id]));
-  // Light stats for the bento cards: counts plus the last 30 days of requests (newest first, capped at 2000).
+  // The charts cover every request created in the last 30 days.
   const now = clock(), dayMs = 864e5;
+  const since = new Date(now - 30 * dayMs).toISOString();
   const [{ count: openCount, error: openError }, { count: lateCount, error: lateError }, { data: recent, error: recentError }] = await Promise.all([
     client.from("customer_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
     client.from("customer_requests").select("id", { count: "exact", head: true }).eq("status", "open").lt("created_at", new Date(now - dayMs).toISOString()),
-    client.from("customer_requests").select("kind, created_at, responded_at, feedback").gte("created_at", new Date(now - 30 * dayMs).toISOString()).order("created_at", { ascending: false }).limit(2000),
+    selectAllPages<{ kind: string; created_at: string; responded_at: string | null; feedback: number | null }>((from, to) =>
+      client.from("customer_requests").select("kind, created_at, responded_at, feedback").gte("created_at", since)
+        .order("created_at", { ascending: false }).order("id").range(from, to), Infinity),
   ]);
-  const recentRows = (recent ?? []) as { kind: string; created_at: string; responded_at: string | null; feedback: number | null }[];
+  const recentRows = recentError ? [] : recent;
   const rated = recentRows.flatMap((row) => row.feedback == null ? [] : [Number(row.feedback)]), avgStars = averageStars(rated);
-  const dayKey = (time: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(time);
+  const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format;
   const perDay = new Map<string, number>(), perKind = new Map<string, number>([["segunda_via", 0], ["renegociacao", 0], ["atualizar_dados", 0], ["duvida", 0]]);
   for (const row of recentRows) {
     const key = dayKey(Date.parse(row.created_at));
@@ -155,7 +159,8 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     {params.erro && <div className="form-error" role="alert">{params.erro === "lote_limite" ? `Marque no máximo ${BULK_REPLY_LIMIT} pedidos por vez. Nenhuma resposta foi enviada.` : params.erro === "lote" ? "Marque pedidos abertos e escolha uma resposta pronta sem campos pendentes (como {protocolo})." : params.erro === "salvar" ? "Não foi possível salvar. O pedido pode já ter sido encerrado ou a alteração não foi permitida; atualize a página." : "Escreva a resposta (2 a 2000 caracteres)."}</div>}
     {requestedId && (!selected || selectedResult?.error) && <ErrorNote>Não foi possível abrir o atendimento selecionado.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
-    {recentError && <ErrorNote retry>Não foi possível carregar os números dos últimos 30 dias.</ErrorNote>}
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
+    {Boolean(recentError) && <ErrorNote retry>Não foi possível carregar os números dos últimos 30 dias.</ErrorNote>}
       <section className="ob-card ob-split at-split" aria-label="Pedidos e resposta">
       <aside className="desk-list" aria-label="Pedidos">
         <SearchForm key={listHref(1)} to="/operador/atendimentos" className="ob-list-tools" role="search">
@@ -201,10 +206,10 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
       <article className="ob-card at-tpl"><div className="ob-head"><h2>Respostas prontas</h2><Link className="ob-arrow" href="/operador/respostas" aria-label="Gerenciar respostas prontas"><ArrowUpRight size={16} aria-hidden="true" /></Link></div>
         {(replies ?? []).length === 0 ? <div className="ob-ghost">Nenhuma resposta pronta cadastrada. Elas aparecem aqui e no campo de resposta.</div> : (replies ?? []).slice(0, 3).map((reply) => <div key={reply.id} className="ob-tpl"><strong>{reply.title}</strong><span>{reply.body.length > 90 ? `${reply.body.slice(0, 90)}…` : reply.body}</span></div>)}
         <Link className="ob-btn" href="/operador/respostas">Gerenciar respostas</Link></article>
-      <details className="ob-card at-days"><summary className="disclosure-button">Pedidos por dia · 14 dias</summary>
+      {!recentError && <><details className="ob-card at-days"><summary className="disclosure-button">Pedidos por dia · 14 dias</summary>
         <ol className="ob-hist" aria-label="Pedidos por dia nos últimos 14 dias">{days.map((day, index) => <li key={day.key} className={index === 13 ? "is-current" : day.count ? "is-on" : ""} title={`${day.count} pedido(s)`}><i style={{ height: 4 + Math.round(day.count / dayMax * 64) }} />{day.label}<span className="screen-reader-only"> {day.count} pedido(s)</span></li>)}</ol></details>
       <details className="ob-card at-kinds"><summary className="disclosure-button">Tipos mais pedidos · 30 dias</summary>
-        <ul className="ob-bars">{kindBars.map(([kind, count]) => <li key={kind}><div><span>{KINDS[kind] ?? kind}</span><span className="ob-track"><i style={{ width: `${Math.round(count / kindMax * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul></details>
+        <ul className="ob-bars">{kindBars.map(([kind, count]) => <li key={kind}><div><span>{KINDS[kind] ?? kind}</span><span className="ob-track"><i style={{ width: `${Math.round(count / kindMax * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul></details></>}
     </div>
     </details>
   </div>;

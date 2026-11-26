@@ -64,6 +64,8 @@ export function storeDirectoryQuery(value) {
   if (q) params.set("q", q);
   if (storeFilters.has(filter)) params.set("filtro", filter);
   if (order !== "nome" && Object.hasOwn(STORE_DIRECTORY_ORDER, order)) params.set("ordem", order);
+  const page = Number(single("pagina"));
+  if (Number.isSafeInteger(page) && page > 1 && page <= 1_000_000) params.set("pagina", String(page));
   return params.toString();
 }
 

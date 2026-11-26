@@ -14,7 +14,7 @@ import type { PaymentFrequency } from "@/lib/billing/payment-terms";
 import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
 import { variantLabel } from "@/lib/store/niches";
-import { DOCUMENT_LABELS, formatMonth, todayInBrazil } from "@/lib/ui/labels";
+import { DOCUMENT_LABELS, formatStatementMonths, todayInBrazil } from "@/lib/ui/labels";
 import { openDocument, sealDocument, sealQuery } from "@/lib/security/document-ref.mjs";
 import { withWantedProduct } from "@/lib/store/wanted-product";
 import { buyerCompanyInitialValues } from "@/lib/billing/buyer-company";
@@ -69,7 +69,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
         application.status === "needs_information" ? client.from("application_decisions").select("requested_documents").eq("application_id", application.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null, error: null }),
         application.status === "needs_information" ? client.from("application_decisions").select("reason").eq("application_id", application.id).eq("action", "needs_information")
           .order("created_at", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null, error: null }),
-        application.status === "needs_information" ? client.from("application_documents").select("document_type, statement_month").eq("application_id", application.id).eq("active", true)
+        application.status === "needs_information" ? client.from("application_documents").select("document_type, statement_month, additional_statement_months").eq("application_id", application.id).eq("active", true)
           .order("document_type").order("statement_month") : Promise.resolve({ data: [], error: null }),
       ]);
       if (customerError || !customer || lastDecisionError || decisionError || documentsError) prefillUnavailable = true;
@@ -82,7 +82,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
           requestReason = decision?.reason ?? undefined;
           existingDocuments = (documents ?? []).map((document) => ({
             label: application.buyer_company && document.document_type === "other_income" ? "Comprovante de poderes de representação" : DOCUMENT_LABELS[document.document_type] ?? document.document_type,
-            detail: document.statement_month ? formatMonth(document.statement_month) : undefined,
+            detail: formatStatementMonths(document) || undefined,
           }));
         }
         const { data: declaredExpenses } = await client.from("application_declared_expenses").select("category, monthly_cents").eq("application_id", application.id);
@@ -181,7 +181,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   }
 
   // The CPF is ready before the independent catalog/configuration queries finish.
-  const individualPrefill = (initialValues?.buyer_type ?? (storeSegment === "pneus" ? "company" : "individual")) === "individual";
+  const individualPrefill = initialValues?.buyer_type !== "company";
   const preapprovalCpf = individualPrefill && !retomar && initialValues?.cpf && /^\d{11}$/.test(initialValues.cpf) ? initialValues.cpf : null;
   const [
     [{ data: productRows, error: productsError }, { data: variantRows, error: variantsError }, { data: settings, error: settingsError }, { data: storeFees, error: feesError }, { data: maxInstallmentsData, error: limitError }],

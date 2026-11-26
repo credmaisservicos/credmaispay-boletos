@@ -50,9 +50,9 @@ export function storeSaleStep({
     action: canAccept ? { label: "Enviar link de aceite", href: `${saleHref}#contrato` } : undefined,
   };
   if (contractStatus !== "accepted") return {
-    title: contractStatus === "cancelled" ? "Contrato cancelado" : "Aguardando geração do contrato",
+    title: contractStatus === "cancelled" ? "Contrato cancelado" : "Contrato indisponível",
     owner: "CredMaisPay",
-    description: contractStatus === "cancelled" ? "Peça à CredMaisPay para conferir a situação da venda." : "A CredMaisPay precisa disponibilizar o contrato para o cliente.",
+    description: "Peça à CredMaisPay para conferir a situação da venda.",
     action: { label: "Conferir contrato", href: `${detailHref}#contrato-status` },
   };
   if (sale.entry_cents > 0 && sale.entry_status === "pending") {

@@ -1,3 +1,4 @@
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
 import { Download, Search } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
@@ -62,9 +63,9 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   if (from) query = query.gte("created_at", `${from}T00:00:00-03:00`);
   if (to) query = query.lte("created_at", `${to}T23:59:59.999999-03:00`);
   const since = todayInBrazil(-13);
-  const [{ data: events, count, error }, { data: stores }, { data: emails }, { data: team }, { data: recent, count: recentCount, error: recentError }] = await Promise.all([
+  const [{ data: events, count, error }, { data: stores, error: storesError }, { data: emails }, { data: team }, { data: recent, count: recentCount, error: recentError }] = await Promise.all([
     invalidFinancialScope ? Promise.resolve({ data: null, count: null, error: { message: "Recorte financeiro inválido." } }) : query.order("created_at", { ascending: false }).order("id").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
-    client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
+    loadOperatorStoreOptions(client),
     storeId ? client.rpc("store_member_emails", { p_store_id: storeId }) : Promise.resolve({ data: [] }),
     client.rpc("operator_team"),
     // Resumo de consulta: mostra os mil registros mais recentes da janela quando houver mais dados.
@@ -94,6 +95,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   const timeline = groupByDay(events ?? [], (event) => event.created_at);
 
   return <div className="page-content ob-page">
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     <header className="ob-hello"><div><p>{financial ? "Financeiro" : "Sistema"}</p><h1>{financial ? "Histórico de alterações financeiras" : "Auditoria"}</h1></div>{financial && <Link className="ob-btn" href="/operador/financeiro">Voltar ao Financeiro</Link>}</header>
     <p className="ob-quiet">{financial ? "Consulte quem registrou cada conferência, correção, baixa ou antecipação." : "Consulte eventos registrados pelo sistema, incluindo decisões, acessos e movimentações financeiras."}</p>
     <section className="ob-card" aria-labelledby="aud-events">

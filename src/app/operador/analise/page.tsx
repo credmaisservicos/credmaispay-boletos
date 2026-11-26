@@ -29,7 +29,7 @@ import { requireOperator } from "@/lib/operator/context";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
-import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatMonth, todayInBrazil, waitLabel } from "@/lib/ui/labels";
+import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 import { nextAnalysis, parseSeen } from "@/lib/operator/analysis-next";
 import "./workspace.css";
 
@@ -123,7 +123,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const [{ data: customer }, { data: store }, { data: documents }, { data: flags }, { data: settings }, { data: commitment }, { data: signals }, { data: lastDecision }, { data: aiReview }, { data: checklist }, { data: events }, { data: noteRows }, { data: viewerRows }, { data: team }] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, city, state, occupation, monthly_income_cents").eq("id", application.customer_id).maybeSingle(),
     client.from("stores").select("name, city, state, segment").eq("id", application.store_id).maybeSingle(),
-    client.from("application_documents").select("id, document_type, mime_type, statement_month").eq("application_id", application.id).eq("active", true).neq("document_type", "prescription").order("document_type").order("statement_month"),
+    client.from("application_documents").select("id, document_type, mime_type, statement_month, additional_statement_months").eq("application_id", application.id).eq("active", true).neq("document_type", "prescription").order("document_type").order("statement_month"),
     client.from("document_reviews").select("document_id, issue").eq("application_id", application.id),
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, approval_valid_days, max_installments, max_installments_by_segment").eq("singleton", true).maybeSingle(),
     company ? { data: null } : client.rpc("application_income_commitment", { p_application_id: application.id }),
@@ -155,7 +155,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const { data: precheckRows } = await client.from("document_ai_prechecks").select("document_id, status, summary, findings, matches_form, created_at").eq("application_id", application.id);
   const precheckOf = new Map((precheckRows ?? []).map((row) => [row.document_id, row]));
   const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-  const docLabel = (document: { document_type: string; statement_month: string | null }) => `${company && document.document_type === "other_income" ? COMPANY_REPRESENTATION_LABEL : DOCUMENT_LABELS[document.document_type] ?? document.document_type}${document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}`;
+  const docLabel = (document: NonNullable<typeof documents>[number]) => `${company && document.document_type === "other_income" ? COMPANY_REPRESENTATION_LABEL : DOCUMENT_LABELS[document.document_type] ?? document.document_type}${document.statement_month ? ` · ${formatStatementMonths(document)}` : ""}`;
   const precheckLines = (documents ?? []).flatMap((document) => { const row = precheckOf.get(document.id); return row ? [{
     type: document.document_type, label: docLabel(document), status: row.status, summary: row.summary, findings: strings(row.findings) }] : []; });
   const aiRequest = aiRequestDraft(strings((aiReview as AiReview | null)?.document_findings), precheckLines.filter((line) => line.status === "attention"));

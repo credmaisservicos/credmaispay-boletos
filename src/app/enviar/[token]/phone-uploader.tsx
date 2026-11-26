@@ -14,7 +14,7 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_IDENTITY_BYTES = 15 * 1024 * 1024;
 
 /** One row per document: take a photo or pick a file (gallery or PDF from the bank app); the photo is shrunk and sent. */
-export function PhoneUploader({ token, initial, expiresAt, only = [], company = false }: { token: string; initial: string[]; expiresAt: string; only?: string[]; company?: boolean }) {
+export function PhoneUploader({ token, initial, expiresAt, only = [], pdfSlots = [], company = false }: { token: string; initial: string[]; expiresAt: string; only?: string[]; pdfSlots?: string[]; company?: boolean }) {
   const available = phoneDocumentSlotsFor(company);
   const slots = only.length ? available.filter((item) => only.includes(item.slot)) : available;
   const [done, setDone] = useState<Set<string>>(new Set(initial));
@@ -25,6 +25,7 @@ export function PhoneUploader({ token, initial, expiresAt, only = [], company = 
 
   async function send(slot: string, original: File | undefined) {
     if (!original) return;
+    if (pdfSlots.includes(slot) && original.type !== "application/pdf") { setError({ slot, message: "Envie os meses reunidos em um PDF." }); return; }
     if (busy) { setError({ slot, message: "Aguarde o envio anterior terminar e escolha o arquivo de novo." }); return; }
     const maxBytes = slot === "identity" ? MAX_IDENTITY_BYTES : MAX_FILE_BYTES;
     const sizeError = slot === "identity" ? "O documento de identidade deve ter até 15 MiB." : "O arquivo deve ter até 20 MB.";
@@ -52,7 +53,7 @@ export function PhoneUploader({ token, initial, expiresAt, only = [], company = 
   const required = phoneChecklist(done, company);
   const picker = (slot: string, camera: boolean) => <label className="button-secondary file-pick">
     {busy === slot ? <LoaderCircle size={14} className="spin" /> : camera ? <Camera size={14} /> : <FileUp size={14} />} {camera ? (done.has(slot) ? "Trocar foto" : "Tirar foto") : "Escolher arquivo"}
-    <input type="file" accept="image/*,application/pdf" {...(camera ? { capture: "environment" as const } : {})} aria-disabled={Boolean(busy)} aria-describedby={error?.slot === slot ? `upload-error-${slot}` : undefined} onChange={(event) => { void send(slot, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+    <input type="file" accept={pdfSlots.includes(slot) ? "application/pdf" : "image/*,application/pdf"} {...(camera ? { capture: "environment" as const } : {})} aria-disabled={Boolean(busy)} aria-describedby={error?.slot === slot ? `upload-error-${slot}` : undefined} onChange={(event) => { void send(slot, event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
   </label>;
 
   return <div className="phone-upload">
@@ -60,12 +61,12 @@ export function PhoneUploader({ token, initial, expiresAt, only = [], company = 
       {item.done ? <CheckCircle2 size={14} aria-hidden /> : <Camera size={14} aria-hidden />}<span>{item.label}<small>{item.done ? "Enviado" : item.detail ? `Falta · ${item.detail}` : "Falta"}</small></span>
     </li>)}</ul>}
     <ul>{slots.map(({ slot, label }) => <li key={slot} className={done.has(slot) ? "is-done" : ""}>
-      <span>{done.has(slot) ? <CheckCircle2 size={16} /> : <Camera size={16} />} {label}</span>
-      <span className="inline-actions">{picker(slot, true)}{picker(slot, false)}</span>
+      <span>{done.has(slot) ? <CheckCircle2 size={16} /> : <Camera size={16} />} {pdfSlots.includes(slot) ? "Extratos de vários meses em PDF" : label}</span>
+      <span className="inline-actions">{!pdfSlots.includes(slot) && picker(slot, true)}{picker(slot, false)}</span>
       {warnings[slot] && <small className="field-warning">{warnings[slot]}</small>}
       {error?.slot === slot && <p className="form-error" id={`upload-error-${slot}`} role="alert">{error.message}</p>}
     </li>)}</ul>
-    {sent >= slots.length && <p className="info-banner" role="status">Pronto! Todos os arquivos solicitados chegaram. Pode fechar esta página. A loja vai conferir os arquivos e avisar se faltar algo; se precisar de uma selfie, ela enviará um link separado.</p>}
+    {sent >= slots.length && <p className="info-banner" role="status">Todos os arquivos solicitados chegaram. Pode fechar esta página. A loja vai conferir os arquivos e avisar se faltar algo.</p>}
     <p className="form-microcopy">{sent} de {slots.length} enviados · link válido até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}.</p>
   </div>;
 }

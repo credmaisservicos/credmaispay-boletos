@@ -1,3 +1,4 @@
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ModalAction } from "@/components/modal-action";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
@@ -62,11 +63,11 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     if (where.noBoleto) query = query.is("boleto_url", null);
     return query.order("due_on", { ascending: where.ascending }).order("id").limit(500);
   };
-  const [{ data: summaryRows, error: summaryError }, { data, error: listError }, { data: stores }] = await Promise.all([
+  const [{ data: summaryRows, error: summaryError }, { data, error: listError }, { data: stores, error: storesError }] = await Promise.all([
     // Totals are aggregated in the database (responses are capped at max_rows).
     client.rpc("billing_summary", { p_store_id: storeFilter || null }),
     listQuery(),
-    client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
+    loadOperatorStoreOptions(client),
   ]);
   const summary = new Map(((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[])
     .map((row) => [row.bucket, { count: Number(row.installment_count), cents: Number(row.amount_cents) }]));
@@ -119,6 +120,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const dayMax = Math.max(1, ...days.slice(0, 7).map((day) => day.cents));
 
   return <div className="page-content ob-page cb-page">
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     <header className="ob-hello">
       <h1>Parcelas e boletos</h1>
       <div className="ob-acts"><Link className="ob-btn" href="/operador/financeiro">Financeiro</Link>

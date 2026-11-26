@@ -19,7 +19,6 @@ import { MoneyHint } from "@/components/store/money-hint";
 import { storeCan } from "@/lib/store/permissions";
 import { storeSetupProgress } from "@/lib/store/setup-progress.mjs";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil, payoutSourceLabel } from "@/lib/ui/labels";
-import type { CSSProperties } from "react";
 import "./store-dashboard.css";
 
 /** True when the instant is older than `days` days. */
@@ -47,7 +46,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   // Every independent read in one parallel round trip (they were 10 sequential waves).
   const [
     [{ data: announcements }, { data: announcementReads }],
-    [{ data: storeInsights }, { data: benchmarkData }],
+    { data: benchmarkData },
     [{ data: terms }, { data: lastNps }],
     { data: newFormRows, count: newForms },
     [recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees],
@@ -62,8 +61,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("store_announcements").select("id, title").order("created_at", { ascending: false }).limit(20),
     client.from("store_announcement_reads").select("announcement_id").eq("user_id", user.id),
    ]),
-   // store_insights only feeds the goal gauge, NPS only the admin survey, the forms strip and repurchase only who sells.
-   Promise.all([isAdmin ? client.rpc("store_insights", { p_days: 30 }) : { data: null }, client.rpc("store_benchmarks")]),
+   client.rpc("store_benchmarks"),
    Promise.all([
     client.from("staff_terms").select("accepted_at").eq("user_id", user.id).limit(1).maybeSingle(),
     isAdmin ? client.from("store_nps").select("created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
@@ -108,7 +106,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
   const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
   const salesDrop = bench && Number(bench.last_month_same_day_cents) > 0 && Number(bench.month_to_date_cents) < Number(bench.last_month_same_day_cents) * 0.6;
-  const storeGoal = ((storeInsights as { goals?: { user_id: string | null; target_cents: number; done_cents: number }[] } | null)?.goals ?? []).find((goal) => goal.user_id === null);
   const askNps = isAdmin && (!lastNps || olderThanDays(lastNps.created_at, 90));
   const repurchaseCount = Array.isArray(repurchase) ? repurchase.length : 0;
 
@@ -202,9 +199,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   ];
   const summaryUnavailable = Boolean(summaryError || !summary);
   const todosUnavailable = Boolean(actionable.error || remindersError || entryPendingError || contractPendingError);
-  const goalTarget = Number(storeGoal?.target_cents ?? 0);
-  const goalDone = Math.max(0, Number(storeGoal?.done_cents ?? 0));
-  const goalProgress = goalTarget > 0 ? Math.min(100, Math.round(goalDone / goalTarget * 100)) : 0;
   // Header shortcuts this profile may open (same rules as the menu); the rest of the list never reaches the browser.
   const shortcutKeys = [...(canCreate ? ["simulador"] : []), ...(storeCan(membership, "clientes_ler") ? [...(canCreate ? ["consulta"] : []), "clientes"] : []), ...(canRead ? ["fichas"] : []), ...(storeCan(membership, "produtos_ler") ? ["produtos"] : []), ...(storeCan(membership, "repasses_ler") ? ["recebimentos"] : [])];
   const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
@@ -374,10 +368,5 @@ ${formatCents(row.value)}`}>
       <div className="ob-head"><h2 id="store-favorites-title">Atalhos favoritos</h2></div>
       <HomeShortcuts allowed={shortcutKeys} defaults={shortcutKeys.slice(0, 2)} />
     </section>
-    {membership.role === "store_admin" && goalTarget > 0 && <section className="ob-card bento-goal" aria-labelledby="store-goal-title">
-      <svg className="bento-gauge" viewBox="0 0 220 124" role="img" aria-label={`${goalProgress}% da meta do mês`}><path d="M20 114 A90 90 0 0 1 200 114" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" /><path className="om-draw" style={{ "--om-to": 1000 - goalProgress * 10 } as CSSProperties} d="M20 114 A90 90 0 0 1 200 114" stroke="var(--ink)" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} /><text x="110" y="106" textAnchor="middle">{goalProgress}%</text></svg>
-      <div><h2 id="store-goal-title">Meta da loja no mês</h2><p className="bento-goal-money">{formatCents(goalDone)} <span>de {formatCents(goalTarget)}</span></p><small>{goalDone < goalTarget ? `Faltam ${formatCents(goalTarget - goalDone)} para a meta.` : "Meta atingida."}</small></div>
-      {membership.role === "store_admin" && <Link className="ob-chip" href="/loja/desempenho">Metas e ranking <ArrowRight size={16} aria-hidden /></Link>}
-    </section>}
   </div>;
 }

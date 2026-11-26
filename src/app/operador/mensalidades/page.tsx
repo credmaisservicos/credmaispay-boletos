@@ -1,3 +1,5 @@
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
+import { selectByIds } from "@/lib/queries/batch";
 import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { ListPagination } from "@/components/list-pagination";
 import { storeListPage } from "@/lib/store/list-filters";
@@ -41,7 +43,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** Monthly fees CredMaisPay charges each store for using the system. */
-export default async function OperatorFeesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; loja?: string; pagina?: string; erro?: string; pix?: string; boleto?: string; baixa?: string; cancelado?: string; reaberta?: string }> }) {
+export default async function OperatorFeesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; loja?: string; pagina?: string; pagina_historico?: string; erro?: string; pix?: string; boleto?: string; baixa?: string; cancelado?: string; reaberta?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role ?? "admin", "finance");
   const params = await searchParams;
@@ -50,19 +52,27 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
   const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
 
   const page = storeListPage(params.pagina);
+  const historyPage = storeListPage(params.pagina_historico);
   const pageSize = 50;
+  const historyPageSize = 25;
+  const firstMonth = (() => { const [year, month] = today.slice(0, 7).split("-").map(Number); return new Date(Date.UTC(year, month - 6, 1)).toISOString().slice(0, 10); })();
+  const thisMonth = `${today.slice(0, 7)}-01`;
   const unit = storeFilter ? { store_id: storeFilter } : {};
   let query = client.from("store_fees").select("id, store_id, kind, reference_month, amount_cents, due_on, status, charge_id, charge_requested_at, boleto_url, digitable_line, paid_at, paid_method, note, pix_copy_paste, charge_expires_at", { count: "exact" });
   if (storeFilter) query = query.eq("store_id", storeFilter);
   if (filter.key === "abertas") query = query.eq("status", "open");
   if (filter.key === "atrasadas") query = query.eq("status", "open").lt("due_on", today);
   if (filter.key === "pagas") query = query.eq("status", "paid");
-  const [{ data: fees, count: feeCount, error }, { data: stores }, openCount, lateCount, paidMonth] = await Promise.all([
+  const [{ data: fees, count: feeCount, error }, { data: stores, error: storesError }, openCount, lateCount, paidMonth,
+    { data: feeSettings, error: settingsError }, { data: activeStores, count: activeStoreCount, error: storeGridError }, { data: monthData, error: monthError }] = await Promise.all([
     query.order("due_on", { ascending: filter.key !== "pagas" && filter.key !== "todas" }).order("id").range((page - 1) * pageSize, page * pageSize - 1),
-    client.from("stores").select("id, name").order("name", { ascending: true }).limit(1000),
+    loadOperatorStoreOptions(client),
     client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "open").match(unit),
     client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "open").lt("due_on", today).match(unit),
     client.from("store_fees").select("id", { count: "exact", head: true }).eq("status", "paid").gte("paid_at", `${today.slice(0, 7)}-01T00:00:00-03:00`).match(unit),
+    client.from("platform_settings").select("monthly_fee_cents").eq("singleton", true).maybeSingle(),
+    client.from("stores").select("id, name", { count: "exact" }).eq("active", true).order("name").order("id").range((historyPage - 1) * historyPageSize, historyPage * historyPageSize - 1),
+    client.rpc("operator_fee_months", { p_from: firstMonth, p_to: thisMonth }),
   ]);
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
   const hrefFor = (key: string, nextPage = 1) => {
@@ -72,27 +82,29 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
     return `/operador/mensalidades?${search}`;
   };
   const message = params.erro ? MESSAGES[params.erro] : undefined;
-  // Subscription view: the last 6 months of fees per store, the monthly fee and active stores.
-  const firstMonth = (() => { const [year, month] = today.slice(0, 7).split("-").map(Number); return new Date(Date.UTC(year, month - 6, 1)).toISOString().slice(0, 10); })();
-  const [{ data: grid, count: gridCount, error: gridError }, { data: feeSettings, error: settingsError }, { data: activeStores, count: activeStoreCount, error: storeGridError }, { data: storeContacts }] = await Promise.all([
-    client.from("store_fees").select("store_id, kind, reference_month, status, due_on, amount_cents, paid_at", { count: "exact" }).gte("reference_month", firstMonth).order("reference_month", { ascending: false }).order("id").limit(1000),
-    client.from("platform_settings").select("monthly_fee_cents").eq("singleton", true).maybeSingle(),
-    client.from("stores").select("id, name", { count: "exact" }).eq("active", true).order("name").limit(1000),
-    client.from("stores").select("id, whatsapp, responsible_phone").limit(1000),
+  const [{ data: grid, error: gridError }, { data: storeContacts }] = await Promise.all([
+    activeStores?.length
+      ? client.from("store_fees").select("store_id, reference_month, status, due_on").eq("kind", "monthly").gte("reference_month", firstMonth).lte("reference_month", thisMonth).in("store_id", activeStores.map((store) => store.id))
+      : Promise.resolve({ data: [], error: null }),
+    selectByIds<{ id: string; whatsapp: string | null; responsible_phone: string | null }>(client, "stores", "id, whatsapp, responsible_phone", (fees ?? []).map((fee) => fee.store_id)),
   ]);
-  const gridRows = (grid ?? []) as { store_id: string; kind: string; reference_month: string; status: string; due_on: string; amount_cents: number; paid_at: string | null }[];
+  const gridRows = new Map((grid ?? []).map((row) => [`${row.store_id}:${row.reference_month}`, row]));
+  const monthTotals = new Map(((monthData ?? []) as { month: string; invoice_count: number; paid_count: number; paid_cents: number }[]).map((row) => [row.month, row]));
   const months = Array.from({ length: 6 }, (_, index) => { const [year, month] = firstMonth.split("-").map(Number); const date = new Date(Date.UTC(year, month - 1 + index, 1)); return { key: date.toISOString().slice(0, 10), label: new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "short" }).format(date).replace(".", "") }; });
-  const cell = (storeId: string, month: string) => { const fee = gridRows.find((row) => row.store_id === storeId && row.reference_month === month && row.kind === "monthly"); return !fee ? "none" : fee.status === "paid" ? "paid" : fee.status === "cancelled" ? "none" : fee.due_on < today ? "late" : "open"; };
-  const thisMonth = months[5].key;
-  const dueThisMonth = gridRows.filter((row) => row.reference_month === thisMonth && row.status !== "cancelled");
-  const paidThisMonth = dueThisMonth.filter((row) => row.status === "paid").length;
+  const cell = (storeId: string, month: string) => { const fee = gridRows.get(`${storeId}:${month}`); return !fee ? "none" : fee.status === "paid" ? "paid" : fee.status === "cancelled" ? "none" : fee.due_on < today ? "late" : "open"; };
+  const currentTotals = monthTotals.get(thisMonth);
   const mrr = settingsError || !feeSettings || storeGridError || activeStoreCount === null ? null : Number(feeSettings.monthly_fee_cents) * activeStoreCount;
-  const completeHistory = !gridError && gridCount === gridRows.length;
+  const historyHref = (target: number) => {
+    const url = new URL(hrefFor(filter.key, page), "https://mensalidades.invalid");
+    url.searchParams.set("pagina_historico", String(target));
+    return `${url.pathname}${url.search}#historico-mensalidades`;
+  };
 
   const counts: Record<string, number | null> = { abertas: openCount.error ? null : openCount.count, atrasadas: lateCount.error ? null : lateCount.count };
-  const phoneOf = new Map((storeContacts ?? []).map((store) => [store.id as string, phoneDigits((store.whatsapp as string | null) ?? (store.responsible_phone as string | null))]));
+  const phoneOf = new Map(storeContacts.map((store) => [store.id, phoneDigits(store.whatsapp ?? store.responsible_phone)]));
 
   return <div className="page-content ob-page mn-page">
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     <FinanceHeading title="Mensalidades das lojas" description="Confira faturas, gere cobranças e registre pagamentos da unidade." backHref="/operador/financeiro" />
     {params.pix && <div className="info-banner" role="status">Pix gerado. A loja também vê o código na tela Mensalidade.</div>}
     {params.boleto && <div className="info-banner" role="status">Boleto registrado na mensalidade.</div>}
@@ -152,18 +164,21 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
       {!error && <ListPagination page={page} count={feeCount ?? 0} pageSize={pageSize} href={(next) => hrefFor(filter.key, next)} label="Páginas de faturas" />}
     </section>
     <p className="page-footnote">Setup em atraso além do prazo configurado bloqueia a loja até o pagamento; mensalidade em atraso só fica em destaque. As cobranças são criadas pelo cron no dia em que vencem (fim do período grátis e, depois, todo mês na mesma data).</p>
-    <details className="ob-card"><summary className="disclosure-button">Histórico de pagamentos por loja</summary>{!completeHistory || storeGridError ? <ErrorNote retry>Histórico indisponível ou com mais de mil faturas no período. Use a lista filtrada por loja para consultar cada fatura.</ErrorNote> : <div className="mn-mid mt-3">
-      <section className="ob-card" aria-labelledby="mn-grid-title"><div className="ob-head"><div><h2 id="mn-grid-title">Pagamentos por loja · últimos 6 meses</h2><p>Clique no nome da loja para ver as faturas dela.{activeStoreCount !== null && activeStoreCount > (activeStores?.length ?? 0) ? " A matriz mostra as mil primeiras lojas ativas." : ""}</p></div></div>
+    <details className="ob-card" id="historico-mensalidades" open={Boolean(params.pagina_historico)}><summary className="disclosure-button">Histórico de pagamentos por loja</summary><div className="mn-mid mt-3">
+      <section className="ob-card" aria-labelledby="mn-grid-title"><div className="ob-head"><div><h2 id="mn-grid-title">Pagamentos por loja · últimos 6 meses</h2><p>Clique no nome da loja para ver as faturas dela.</p></div></div>
+        {gridError || storeGridError ? <ErrorNote retry>Não foi possível carregar o histórico por loja.</ErrorNote> : <>
         <div className="fee-grid" role="table" aria-label="Situação da mensalidade por loja e mês">
           <div className="fee-grid-row is-head" role="row"><span role="columnheader">Loja</span>{months.map((month) => <span key={month.key} role="columnheader">{month.label}</span>)}</div>
-          {(activeStores ?? []).length === 0 ? <div className="ob-ghost"><span>Nenhuma loja ativa ainda. Cadastre uma loja para acompanhar a mensalidade dela aqui.</span><Link className="ob-chip" href="/operador/lojas/nova">Cadastrar loja</Link></div> : (activeStores ?? []).map((store) => <div key={store.id} className="fee-grid-row" role="row"><Link role="rowheader" href={`/operador/mensalidades?filtro=todas&loja=${store.id}`}>{store.name}</Link>{months.map((month) => { const state = cell(store.id, month.key); return <span key={month.key} role="cell" className={`fee-dot is-${state}`} title={`${store.name} · ${month.label}: ${state === "paid" ? "paga" : state === "late" ? "atrasada" : state === "open" ? "em aberto" : "sem fatura"}`}><i /></span>; })}</div>)}
+          {activeStoreCount === 0 ? <div className="ob-ghost"><span>Nenhuma loja ativa ainda. Cadastre uma loja para acompanhar a mensalidade dela aqui.</span><Link className="ob-chip" href="/operador/lojas/nova">Cadastrar loja</Link></div> : (activeStores ?? []).map((store) => <div key={store.id} className="fee-grid-row" role="row"><Link role="rowheader" href={`/operador/mensalidades?filtro=todas&loja=${store.id}`}>{store.name}</Link>{months.map((month) => { const state = cell(store.id, month.key); return <span key={month.key} role="cell" className={`fee-dot is-${state}`} title={`${store.name} · ${month.label}: ${state === "paid" ? "paga" : state === "late" ? "atrasada" : state === "open" ? "em aberto" : "sem fatura"}`}><i /></span>; })}</div>)}
         </div>
         <p className="fee-legend"><span className="fee-dot is-paid"><i /></span> paga <span className="fee-dot is-open"><i /></span> em aberto <span className="fee-dot is-late"><i /></span> atrasada <span className="fee-dot is-none"><i /></span> sem fatura (período grátis ou antes do cadastro)</p>
+        <ListPagination page={historyPage} count={activeStoreCount ?? 0} pageSize={historyPageSize} href={historyHref} label="Páginas do histórico de mensalidades" />
+        </>}
       </section>
-      <section className="ob-card"><MonthBars title="Faturas pagas por competência" caption="Mensalidades e setup agrupados pelo mês da fatura" points={months.map((month) => { const cents = gridRows.filter((row) => row.reference_month === month.key && row.status === "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0); return { key: month.key, label: month.label, value: cents, display: formatCents(cents) }; })} /></section>
-    </div>}
+      <section className="ob-card">{monthError ? <ErrorNote retry>Não foi possível carregar os totais por competência.</ErrorNote> : <MonthBars title="Faturas pagas por competência" caption="Mensalidades e setup agrupados pelo mês da fatura" points={months.map((month) => { const cents = Number(monthTotals.get(month.key)?.paid_cents ?? 0); return { key: month.key, label: month.label, value: cents, display: formatCents(cents) }; })} />}</section>
+    </div>
       {mrr !== null && <p className="ob-quiet">Receita recorrente mensal estimada para todas as lojas ativas à tarifa padrão: {formatCents(mrr)}.</p>}
-      {completeHistory && dueThisMonth.length > 0 && <p className="ob-quiet">{formatMonth(thisMonth)}: {paidThisMonth} fatura(s) paga(s) de {dueThisMonth.length} fatura(s) da competência.</p>}
+      {!monthError && currentTotals && currentTotals.invoice_count > 0 && <p className="ob-quiet">{formatMonth(thisMonth)}: {currentTotals.paid_count} fatura(s) paga(s) de {currentTotals.invoice_count} fatura(s) da competência.</p>}
     </details>
 
     <FinanceTools title="Ferramentas relacionadas" items={[

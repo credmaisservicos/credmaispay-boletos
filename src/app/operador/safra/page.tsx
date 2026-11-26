@@ -1,4 +1,5 @@
 import { ErrorNote } from "@/components/ui";
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { CountUp } from "@/components/operator/count-up";
 import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
@@ -17,9 +18,9 @@ export default async function VintagePage({ searchParams }: { searchParams: Prom
   const { client } = await requireOperator();
   const store = (await searchParams).loja;
   const storeId = store && UUID.test(store) ? store : null;
-  const [{ data, error }, { data: stores }] = await Promise.all([
+  const [{ data, error }, { data: stores, error: storesError }] = await Promise.all([
     client.rpc("vintage_report", { p_store_id: storeId }),
-    client.from("stores").select("id, name").eq("active", true).not("slug", "like", "loja-teste-qa-%").order("name").limit(500),
+    loadOperatorStoreOptions(client, "materials"),
   ]);
   const rows = ((data ?? []) as Row[]).map((row) => ({ ...row, sales: Number(row.sales), financed_cents: Number(row.financed_cents), late30_cents: Number(row.late30_cents), late60_cents: Number(row.late60_cents), late90_cents: Number(row.late90_cents), paid_cents: Number(row.paid_cents) }));
   const tone = (value: number) => value >= 10 ? "is-bad" : value >= 5 ? "is-warn" : "";
@@ -36,6 +37,7 @@ export default async function VintagePage({ searchParams }: { searchParams: Prom
       </div>
     </header>
     {error && <ErrorNote>Não foi possível calcular as safras.</ErrorNote>}
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
 
     <section className="ob-card sf-map om-rise" aria-labelledby="sf-map-title">
       <div className="ob-head"><div><h2 id="sf-map-title">Mapa de calor das safras</h2><p>{storeName ? `${storeName} · ` : ""}Cada linha é um mês de venda. Em cada faixa, o percentual é o valor das parcelas que atingiram o atraso indicado dividido pelo total parcelado no mês.</p></div>

@@ -64,6 +64,26 @@ function applicationHarness(entries = [], { unavailable = false } = {}) {
 const recover = tree => tree.find(node => node.type === "button" && node.props.children === "Recuperar");
 const discard = tree => tree.find(node => node.type === "button" && node.props.children === "Descartar");
 
+test("a new proposal opens as an individual and a saved company remains selected", () => {
+  const type = tree => tree.find(node => node.type === "select" && node.props.id === "buyer-type").props.value;
+  const key = scope("store-a", "user-a");
+  assert.equal(type(applicationHarness().mount(key, { allowCompanyBuyer: true })), "individual");
+  assert.equal(type(applicationHarness().mount(key, { allowCompanyBuyer: true, initialValues: { buyer_type: "company" } })), "company");
+});
+
+test("combined statements show one PDF field and prepare the same slot for phone upload", () => {
+  const key = scope("store-a", "user-a");
+  const app = applicationHarness();
+  const initial = app.mount(key);
+  initial.find(node => node.type === "select" && node.props.id === "statement-layout").props.onChange({ currentTarget: { value: "combined" } });
+  const tree = app.render(key);
+  const statementFields = tree.filter(node => node.type?.name === "FileField" && /^bank_statement_/.test(node.props.name) && !node.props.hidden);
+  assert.deepEqual(statementFields.map(node => [node.props.name, node.props.pdfOnly]), [["bank_statement_1", true]]);
+  const phone = tree.find(node => node.type === "phone-upload");
+  assert.deepEqual(Array.from(phone.props.pdfSlots), ["bank_statement_1"]);
+  assert.equal(phone.props.slots.includes("bank_statement_2"), false);
+});
+
 test("another account cannot be offered an unidentified legacy draft", () => {
   const data = saved();
   const app = applicationHarness([[LEGACY, data]]);

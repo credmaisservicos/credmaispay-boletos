@@ -166,13 +166,6 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 .store-shell .bento-attention .store-strip > .ob-btn { flex: none; margin-left: auto; }
 
 /* Month goal: half gauge that fills once on load, money beside it. */
-.store-shell .bento-goal { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 18px; padding-block: 12px; }
-.store-shell .bento-gauge { width: 100%; height: auto; }
-.store-shell .bento-gauge text { fill: var(--ink); font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
-.store-shell .bento-goal > div { display: grid; gap: 2px; }
-.store-shell .bento-goal-money { margin: 0; font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.store-shell .bento-goal-money span, .store-shell .bento-goal small { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; }
-.store-shell .bento-goal > .ob-chip { min-height: 44px; }
 
 /* First steps of a new store: progress bar and one row per step with its guide. */
 .store-shell .bento-start { border-top: 4px solid var(--ink); }
@@ -201,8 +194,6 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 .store-shell .bento-shortcuts .home-shortcuts-edit fieldset { position: static; width: min(100%, 320px); margin-top: 8px; border: 1px solid var(--line); box-shadow: none; }
 @media (max-width: 760px) {
   .store-shell .store-bento .ob-hello .home-shortcuts-edit > summary { flex: none; }
-  .store-shell .bento-goal { grid-template-columns: 110px minmax(0, 1fr); }
-  .store-shell .bento-goal > .ob-chip { grid-column: 1 / -1; justify-content: center; }
 }
 @media (max-width: 520px) {
   .store-shell .bento-attention .store-strip { flex-wrap: wrap; }
@@ -215,7 +206,4 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 
 /* Very narrow phones (320 px): the gauge shrinks and the amount wraps inside the card instead of running past its edge. */
 @media (max-width: 380px) {
-  .store-shell .bento-goal { grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
-  .store-shell .bento-goal-money { font-size: 20px; overflow-wrap: anywhere; }
-  .store-shell .bento-goal small { overflow-wrap: anywhere; }
 }

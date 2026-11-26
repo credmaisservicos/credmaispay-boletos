@@ -50,6 +50,11 @@ test("returns to the filtered directory with the opened store selected", () => {
   assert.equal(storeDirectoryHref(context, storeId), `/operador/lojas?q=Vis%C3%A3o&filtro=atencao&ordem=atraso&previa=${storeId}`);
 });
 
+test("preserves the directory page when opening or returning from a store", () => {
+  assert.equal(storeDirectoryHref("pagina=22&filtro=semconta", storeId), `/operador/lojas?filtro=semconta&pagina=22&previa=${storeId}`);
+  assert.equal(storeDirectoryQuery("pagina=2&pagina=3"), "");
+});
+
 test("keeps directory navigation on the operator's own list", () => {
   assert.equal(storeDirectoryHref("https://example.com/?q=external"), "/operador/lojas");
   assert.equal(storeDirectoryHref("q=loja&filtro=invalid&ordem=__proto__&redirect=https://example.com"), "/operador/lojas?q=loja");

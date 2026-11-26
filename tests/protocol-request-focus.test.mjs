@@ -12,7 +12,8 @@ test('focused old request joins the visible page without exceeding history RPC b
  const imports={
   'react/jsx-runtime':{jsx,jsxs},'next/link':{default:()=>null},'@/lib/operator/context':{requireOperator:async()=>({client})},
   '@/lib/case-followup.mjs':{caseFocusedItems},'@/lib/ui/search-params.mjs':{queryText:v=>typeof v==='string'?v:''},'@/lib/security/document-ref.mjs':{searchTerm:p=>({term:typeof p.q==='string'?p.q:'',ref:''}),cpfHref:()=>'/operador/cpf/r/x'},
-  '@/lib/queries/batch':{selectByIds:async()=>({data:[]})},'@/lib/ui/labels':{formatCpf:v=>v,formatDateTime:v=>v,waitLabel:v=>v},
+  '@/lib/queries/batch':{selectByIds:async()=>({data:[]}),selectAllPages:async()=>({data:[],error:null})},'@/lib/ui/labels':{formatCpf:v=>v,formatDateTime:v=>v,waitLabel:v=>v},
+  '@/lib/queries/operator-stores':{loadOperatorStoreOptions:async()=>({data:[],error:null})},
   '@/components/list-pagination':{positivePage:v=>Number(v)||1,ListPagination:()=>null},
  };
  const module={exports:{}};const fallback=new Proxy({},{get:()=>()=>null});

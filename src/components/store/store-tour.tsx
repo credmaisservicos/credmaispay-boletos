@@ -11,8 +11,7 @@ const STEPS: Step[] = [
   { title: "Encontre as tarefas da loja", text: "Balcão, Vendas e Clientes são os atalhos principais. No celular, toque em Mais para abrir as outras áreas.", targets: ['.sidebar-nav a[href="/loja/solicitacoes"]', ".mobile-tabbar"] },
   { title: "Nova solicitação", text: "Comece em Início ou Solicitações. Preencha os dados do cliente, anexe os documentos e envie para análise.", targets: ['.store-home .ob-acts a[href="/loja/solicitacoes/nova"]', ".store-topbar-cta", ".sidebar-cta"], sell: true },
   { title: "Simular parcelas", text: "Mostre as parcelas ao cliente antes de preencher a ficha. Abra o menu e procure Simular parcelas no Balcão.", targets: ['.sidebar-nav a[href="/loja/simulador"]'] },
-  { title: "Ajuda desta tela", text: "Em qualquer tela, o botão Ajuda abre o guia daquela tela no tutorial.", targets: [".store-help-fab"] },
-  { title: "Guia de uso", text: "Em Minha loja, abra Ajuda e suporte para encontrar o Guia de uso. Você também pode reiniciar este tour na Ajuda.", targets: ['.sidebar-nav a[href="/loja/tutorial"]', ".sidebar-nav .store-nav-group:last-of-type > summary"] },
+  { title: "Central de ajuda", text: "O botão Ajuda reúne o guia da tela em que você estava, o tutorial, o treinamento e o suporte. Você também pode reiniciar este tour pela Ajuda.", targets: [".store-help-fab", '.ls-help a[href="/loja/tutorial"]'] },
 ];
 
 /** Opens the optional tour from the help page. */

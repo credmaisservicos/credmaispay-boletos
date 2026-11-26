@@ -22,7 +22,7 @@ export async function runDocumentPrecheck(client: SupabaseClient, documentId: st
   const admin = createSupabaseAdminClient();
   if (!admin || !aiReviewConfigured()) return "not_configured";
   const { data: document } = await client.from("application_documents")
-    .select("id, store_id, application_id, document_type, mime_type, file_size_bytes, object_path, statement_month")
+    .select("id, store_id, application_id, document_type, mime_type, file_size_bytes, object_path, statement_month, additional_statement_months")
     .eq("id", documentId).eq("active", true).maybeSingle();
   // Legacy optical prescriptions are health data and remain excluded from credit analysis.
   if (!document || document.document_type === "prescription") return "not_allowed";
@@ -62,7 +62,8 @@ export async function runDocumentPrecheck(client: SupabaseClient, documentId: st
       return "unavailable";
     }
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-    const result = await aiDocumentPrecheck({ type: document.document_type, mime: document.mime_type, data, statementMonth: document.statement_month }, identity, today);
+    const statementMonths = document.statement_month ? [document.statement_month, ...(document.additional_statement_months ?? [])] : undefined;
+    const result = await aiDocumentPrecheck({ type: document.document_type, mime: document.mime_type, data, statementMonths }, identity, today);
     if (!result.value) {
       await finish({ status: "unavailable", model: result.model, summary: "A IA não conseguiu conferir este documento." });
       return "unavailable";

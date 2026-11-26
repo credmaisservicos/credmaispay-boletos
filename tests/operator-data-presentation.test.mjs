@@ -13,12 +13,16 @@ function load(path, overrides = {}) {
   new Function("require", "module", "exports", js)(name => {
     if (Object.hasOwn(overrides, name)) return overrides[name];
     if (name === "react/jsx-runtime") return require(name);
+    if (name === "server-only") return {};
     if (name.endsWith(".css")) return {};
     if (name === "@/lib/store/health") return load("../src/lib/store/health.ts");
     if (name === "@/lib/operator/store-directory.mjs") return storeDirectory;
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "@/lib/operator/page-slice") return load("../src/lib/operator/page-slice.ts");
     if (name === "@/lib/operator/finance-view") return load("../src/lib/operator/finance-view.ts");
+    if (name === "@/lib/queries/batch") return load("../src/lib/queries/batch.ts");
+    if (name === "@/lib/queries/operator-stores") return load("../src/lib/queries/operator-stores.ts");
+    if (name === "@/components/list-pagination") return { ...components, positivePage: () => 1, ListPagination: "ListPagination" };
     if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;
     throw Error(`Unexpected import ${name}`);
   }, module, module.exports);
@@ -76,6 +80,36 @@ function page(path, db, overrides = {}) {
   }).default({ searchParams: Promise.resolve({}) });
 }
 const failure = { data: null, error: { message: "unavailable" } };
+test("ratings cards use full filtered totals independently of the list and CSV", async () => {
+  const storeId = "10000000-0000-4000-8000-000000000001";
+  const purchase = { id: "last-1", store_id: storeId, sale_id: "sale-1", store_stars: 5, service_stars: 5, comment: "Boa compra", created_at: "2026-11-26" };
+  const db = client({ tables: { customer_ratings: { data: [purchase], error: null } } });
+  const calls = [];
+  db.rpc = async (name, filters) => {
+    calls.push([name, filters]);
+    return { data: [{ group_name: "store", stars: 5, total: 300 }, { group_name: "store", stars: 1, total: 1 }, { group_name: "support", stars: 4, total: 1001 }], error: null };
+  };
+  const render = load("../src/app/operador/avaliacoes/page.tsx", {
+    "@/lib/operator/context": { requireOperator: async () => ({ client: db }) },
+    "@/lib/ui/labels": labels,
+    "@/lib/queries/operator-stores": { loadOperatorStoreOptions: async () => ({ data: [], error: null }) },
+  }).default;
+  const filters = { loja: storeId, nota: "5", comentario: "1" };
+  const tree = await render({ searchParams: Promise.resolve(filters) });
+  assert.deepEqual(calls, [["operator_ratings_totals", { p_store_id: storeId, p_score: 5, p_comments: true }]]);
+  const store = text(nodes(tree, (node) => node.props["aria-label"] === "Lojas")[0]);
+  assert.match(store, /301\s+avaliação/);
+  assert.match(store, /5\s+★\s+300/);
+  assert.match(text(nodes(tree, (node) => node.props["aria-label"] === "Atendimento")[0]), /4,0\s+1001\s+avaliação/);
+  assert.equal(nodes(tree, (node) => node.type === "CsvButton")[0].props.rows.length, 2);
+  assert.match(text(tree), /1\s+de 301/);
+  db.rpc = async () => failure;
+  const failed = await render({ searchParams: Promise.resolve(filters) });
+  assert.match(text(failed), /Não foi possível carregar o resumo das avaliações/);
+  assert.equal(nodes(failed, (node) => node.props.className?.includes("av-score")).length, 0);
+  assert.equal(nodes(failed, (node) => node.type === "CsvButton")[0].props.rows.length, 2);
+});
+
 test("payout summary and monthly failures never render zero metrics or an empty chart", async () => {
   const tree = await page("../src/app/operador/repasses/page.tsx", client({ rpc: { payout_status_summary: failure, payout_monthly: failure } }), {
     "@/lib/operator/payouts": { ADVANCE_PAGE: 6, loadAdvanceQueue: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, gross_cents: 0, commission_cents: 0, oldest_at: null, error: null }), OPERATOR_PAYOUT_FILTERS: [{ key: "pendentes", label: "Pendentes", status: "pending" }], readOperatorPayoutFilters: () => ({ filter: { key: "pendentes", label: "Pendentes", status: "pending" } }), loadOperatorPayoutPage: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, by_customer: [], error: null }) },
@@ -111,7 +145,7 @@ test("reconciliation failure distinguishes unknown totals from no pending money"
   assert.doesNotMatch(text(select), /\(0\)/);
 });
 test("unknown billing state never labels an active store as financially clear", async () => {
-  const db = client({ tables: { stores: { data: [{ id: "store-1", name: "Example", active: true }], error: null } }, rpc: { store_billing_block: failure } });
+  const db = client({ tables: { stores: { data: [{ id: "store-1", name: "Example", active: true }], error: null } }, rpc: { operator_store_directory_metrics: failure } });
   const tree = await page("../src/app/operador/lojas/page.tsx", db, {
     "@/lib/ui/search-params.mjs": { queryText: () => "" },
     "@/lib/store/registration": { registrationMissing: () => [], STORE_SEGMENTS: {} },
@@ -125,7 +159,7 @@ test("unknown billing state never labels an active store as financially clear", 
 });
 test("confirmed billing states retain active and blocked labels", async () => {
   for (const blocked of [false, true]) {
-    const db = client({ tables: { stores: { data: [{ id: "store-1", name: "Example", active: true }], error: null } }, rpc: { store_billing_block: { data: blocked, error: null } } });
+    const db = client({ tables: { stores: { data: [{ id: "store-1", name: "Example", active: true }], error: null } }, rpc: { operator_store_directory_metrics: { data: [{ store_id: "store-1", blocked, sold_cents: 0, open_cents: 0, overdue_cents: 0, open_count: 0 }], error: null } } });
     const tree = await page("../src/app/operador/lojas/page.tsx", db, {
       "@/lib/ui/search-params.mjs": { queryText: () => "" },
       "@/lib/store/registration": { registrationMissing: () => [], STORE_SEGMENTS: {} },

@@ -18,7 +18,8 @@ import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import type { ApplicationListRow } from "@/lib/queries/applications";
-import { selectByIds } from "@/lib/queries/batch";
+import { selectAllPages, selectByIds } from "@/lib/queries/batch";
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { normalizeSavedQueueFilter } from "@/lib/operator/saved-queue-filter";
@@ -59,15 +60,17 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const order=params.ordem&&Object.hasOwn(ORDER,params.ordem)?params.ordem:"espera";
   const requestedPage=Number(params.pagina??"1");
   const dayStart = `${todayInBrazil()}T00:00:00-03:00`;
-  const [queueResult,{data:settings},{data:storeList},{data:savedFilters,error:savedFiltersError},{data:stats},{data:autoRow},{data:team},{data:decidedToday},{data:waitingApps}]=await Promise.all([
+  const [queueResult,{data:settings},{data:storeList,error:storesError},{data:savedFilters,error:savedFiltersError},{data:stats},{data:autoRow},{data:team},{data:decidedToday,error:decisionsError},{data:waitingApps}]=await Promise.all([
     client.rpc("operator_analysis_queue",{p_page:Number.isInteger(requestedPage)?Math.max(1,Math.min(1000000,requestedPage)):1,p_filter:filter.key,p_query:rawQuery,p_store:storeFilter||null,p_min:minCents,p_max:maxCents,p_mine:Boolean(params.minhas),p_order:order}),
     client.from("platform_settings").select("hours_start,hours_end,hours_days,response_target_minutes,queue_paused_until,queue_pause_message").eq("singleton",true).maybeSingle(),
-    client.from("stores").select("id,name,phone,whatsapp").order("name").limit(500),
+    loadOperatorStoreOptions(client),
     client.from("operator_saved_filters").select("id,name,query").eq("user_id",user.id).eq("page","fila").order("created_at",{ascending:false}).limit(10),
     client.rpc("analyst_stats"),
     raw.from("platform_settings").select("auto_assign_enabled").eq("singleton",true).maybeSingle(),
     client.from("user_memberships").select("user_id,display_name,operator_role").eq("role","operator").eq("active",true).limit(100),
-    client.from("application_decisions").select("application_id,operator_id,action,created_at").gte("created_at",dayStart).limit(1000),
+    selectAllPages<{ application_id: string; operator_id: string; action: string; created_at: string }>((from, to) =>
+      client.from("application_decisions").select("application_id,operator_id,action,created_at").gte("created_at", dayStart)
+        .order("created_at").order("id").range(from, to), Infinity),
     client.from("applications").select("id,protocol,customer_id,store_id").eq("status","needs_information").order("submitted_at",{ascending:true}).limit(8),
   ]);
   const result=queueResult.error?null:queueResult.data as QueuePage|null;
@@ -76,18 +79,19 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const autoAssign=Boolean((autoRow as {auto_assign_enabled?:boolean}|null)?.auto_assign_enabled);
   const operatorName=new Map((team??[]).map(member=>[member.user_id,member.display_name??`Operador ${member.user_id.slice(0,4)}`]));
   const creditTeam=(team??[]).filter(member=>operatorCan(member.operator_role??"admin","credit"));
-  const storeById=new Map((storeList??[]).map(store=>[store.id,store]));
 
   // Second round: details of the rows on screen and of the "waiting for the store" lane.
   const lane=(waitingApps??[]) as {id:string;protocol:string;customer_id:string;store_id:string}[];
   const pageIds=pageRows.map(row=>row.id);
-  const [{data:customerRows},{data:applicationContexts},{data:viewerRows},{data:requestRows},{data:firstSeen}]=await Promise.all([
+  const [{data:customerRows},{data:applicationContexts},{data:viewerRows},{data:requestRows},{data:firstSeen,error:submissionsError},{data:visibleStores}]=await Promise.all([
     selectByIds<{id:string;full_name:string;cpf:string}>(client,"customers","id, full_name, cpf",[...pageRows.map(row=>row.customer_id),...lane.map(row=>row.customer_id)]),
     selectByIds<{ id: string; operator_priority: boolean; field_agent_id: string | null; buyer_company: { legal_name: string } | null }>(raw,"applications","id, operator_priority, field_agent_id, buyer_company",pageIds),
     pageIds.length?raw.from("application_viewers").select("application_id,user_id,seen_at").in("application_id",pageIds).neq("user_id",user.id).gte("seen_at",new Date(clock()-VIEWER_WINDOW_MS).toISOString()).limit(200):Promise.resolve({data:[]}),
     selectByIds<{application_id:string;reason:string|null;created_at:string}>(client,"application_decisions","application_id, reason, created_at",lane.map(row=>row.id),"application_id",{action:"needs_information"}),
-    selectByIds<{id:string;submitted_at:string|null}>(client,"applications","id, submitted_at",(decidedToday??[]).map(row=>row.application_id)),
+    selectByIds<{id:string;submitted_at:string|null}>(client,"applications","id, submitted_at",decisionsError ? [] : decidedToday.map(row=>row.application_id)),
+    selectByIds<{id:string;name:string;phone:string|null;whatsapp:string|null}>(client,"stores","id, name, phone, whatsapp",[...pageRows,...lane].map(row=>row.store_id)),
   ]);
+  const storeById=new Map(visibleStores.map(store=>[store.id,store]));
   const customerOf=new Map(customerRows.map(row=>[row.id,row]));
   const contextOf=new Map(applicationContexts.map(row=>[row.id,row]));
   const viewerOf=new Map<string,string>();
@@ -126,14 +130,15 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   // so a request first answered on another day and decided again today is counted as answered today.
   const submittedAt = new Map(firstSeen.map(row => [row.id, row.submitted_at]));
   const firstAnswer = new Map<string, number>();
-  for (const decision of decidedToday ?? []) { const at = Date.parse(decision.created_at); if (!firstAnswer.has(decision.application_id) || at < firstAnswer.get(decision.application_id)!) firstAnswer.set(decision.application_id, at); }
+  for (const decision of decidedToday) { const at = Date.parse(decision.created_at); if (!firstAnswer.has(decision.application_id) || at < firstAnswer.get(decision.application_id)!) firstAnswer.set(decision.application_id, at); }
   let onTime = 0;
   for (const [id, at] of firstAnswer) { const sent = submittedAt.get(id); if (sent && at - Date.parse(sent) <= target * 60_000) onTime += 1; }
   const answered = firstAnswer.size, graded = answered + lateCount;
-  const percent = graded ? Math.round(onTime / graded * 100) : null;
-  const mine = (decidedToday ?? []).filter(row => row.operator_id === user.id);
+  const deadlineUnavailable = Boolean(decisionsError || submissionsError || !settings || !result);
+  const percent = !deadlineUnavailable && graded ? Math.round(onTime / graded * 100) : null;
+  const mine = decidedToday.filter(row => row.operator_id === user.id);
   const byAction = (action: string) => mine.filter(row => row.action === action).length;
-  const teamToday = new Set((decidedToday ?? []).map(row => row.application_id)).size;
+  const teamToday = answered;
   const mineToday = new Set(mine.map(row => row.application_id)).size;
 
   const rows = order === "espera" ? [...pageRows].sort((a, b) => Number(contextOf.get(b.id)?.operator_priority ?? false) - Number(contextOf.get(a.id)?.operator_priority ?? false)) : pageRows;
@@ -193,6 +198,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             </div>
           </details>
         </SearchForm>
+        {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
         {!result && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
         {result?.count === 0 && <div className="qb-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>{totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"}</strong><span>{totalOpen === 0 ? "As próximas fichas enviadas pelas lojas aparecem aqui." : "Ajuste a busca ou limpe os filtros da fila."}</span>{currentHref !== "/operador/fila" && <Link className="qb-btn" href="/operador/fila">Limpar filtros</Link>}</div>}
         {rows.length > 0 && <>
@@ -269,12 +275,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
           </svg>
           <div className="qb-gauge-val">{percent === null ? "—" : <CountUp value={percent} format="percent" />}</div>
           <span className="ob-label">Meta de 1ª resposta em {target} min</span>
-          <small>{percent === null ? "Nenhuma ficha respondida hoje." : `${onTime} de ${graded} dentro da meta.`}</small>
+          <small>{deadlineUnavailable ? "Indicadores de prazo indisponíveis." : percent === null ? "Nenhuma ficha respondida hoje." : `${onTime} de ${graded} dentro da meta.`}</small>
           <dl className="qb-gauge-facts">
-            <div><dt>Respondidas hoje</dt><dd>{answered}</dd></div>
-            <div><dt>Atrasadas esperando</dt><dd className={lateCount ? "is-late" : undefined}>{lateCount}</dd></div>
-            <div><dt>Decididas pela equipe</dt><dd>{teamToday}</dd></div>
-            <div><dt>Por você</dt><dd>{mineToday}</dd></div>
+            <div><dt>Respondidas hoje</dt><dd>{decisionsError ? "—" : answered}</dd></div>
+            <div><dt>Atrasadas esperando</dt><dd className={lateCount ? "is-late" : undefined}>{result ? lateCount : "—"}</dd></div>
+            <div><dt>Decididas pela equipe</dt><dd>{decisionsError ? "—" : teamToday}</dd></div>
+            <div><dt>Por você</dt><dd>{decisionsError ? "—" : mineToday}</dd></div>
           </dl>
         </section>
         <details className="ob-card qb-settings" open={Boolean(params.pausa || params.meta || ["pausa", "meta", "distribuicao"].includes(params.erro ?? ""))}>
@@ -304,8 +310,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         {(openCounts.informacao ?? 0) > lane.length && <Link className="qb-btn" href={hrefFor("informacao")}>Ver todas ({openCounts.informacao})</Link>}
       </section>
       <section className="qb-lane" aria-labelledby="lane-prod"><header><span id="lane-prod">Sua produção hoje</span></header>
-        <div className="qb-prod"><div className="ob-ring" style={{ "--v": teamToday ? Math.round(mineToday / teamToday * 100) : 0 } as CSSProperties}><span><CountUp value={stats ? Number(stats.today) : mineToday} /><small>decididas</small></span></div>
-          <div className="ob-label"><b>{byAction("approved")}</b> aprovadas · <b>{byAction("needs_information")}</b> ajustes · <b>{byAction("rejected")}</b> recusadas<br />tempo médio {stats?.avg_minutes_week != null ? `${Number(stats.avg_minutes_week)} min` : "—"} (7 dias)<br />{stats ? Number(stats.week) : 0} em 7 dias · {totalOpen} abertas agora<br />Anel: sua parte das {teamToday} fichas decididas pela equipe hoje.</div></div>
+        {decisionsError ? <ErrorNote retry>Não foi possível carregar a produção de hoje.</ErrorNote> : <div className="qb-prod"><div className="ob-ring" style={{ "--v": teamToday ? Math.round(mineToday / teamToday * 100) : 0 } as CSSProperties}><span><CountUp value={stats ? Number(stats.today) : mineToday} /><small>decididas</small></span></div>
+          <div className="ob-label"><b>{byAction("approved")}</b> aprovadas · <b>{byAction("needs_information")}</b> ajustes · <b>{byAction("rejected")}</b> recusadas<br />tempo médio {stats?.avg_minutes_week != null ? `${Number(stats.avg_minutes_week)} min` : "—"} (7 dias)<br />{stats ? Number(stats.week) : 0} em 7 dias · {totalOpen} abertas agora<br />Anel: sua parte das {teamToday} fichas decididas pela equipe hoje.</div></div>}
       </section>
       <section className="qb-lane" aria-labelledby="lane-filters"><header><span id="lane-filters">Filtros salvos</span><span>{savedFilters?.length ?? 0}/10</span></header>
         <div className="ob-quiet">{!settings ? "Horário de atendimento indisponível." : openNow ? `Horário de atendimento: ${settings.hours_start}h às ${settings.hours_end}h.` : "Fora do horário: as lojas veem que a análise pode levar mais tempo."}</div>

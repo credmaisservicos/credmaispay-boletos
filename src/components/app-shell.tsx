@@ -8,7 +8,7 @@ import Link from "next/link";
 import { SearchForm } from "@/components/search-form";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Headset, Wallet, History as HistoryIcon, Inbox, PhoneCall, Megaphone, Sparkles, CircleHelp, ShoppingBag, Mail, ShieldAlert, Banknote, LineChart, Scale, ScrollText, SearchCheck, FilePlus2, FileText, LogOut, Menu, Percent, Search, X, Store, UserRound, Users, LayoutGrid, type LucideIcon } from "lucide-react";
+import { Headset, Wallet, Inbox, PhoneCall, Megaphone, Sparkles, CircleHelp, ShoppingBag, Mail, ShieldAlert, LineChart, ScrollText, SearchCheck, FilePlus2, FileText, LogOut, Menu, Percent, Search, X, Store, UserRound, Users, LayoutGrid, type LucideIcon } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
@@ -156,14 +156,24 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...page("/operador/pre-aprovados", "Crédito pré-aprovado", Sparkles),
       ] },
       { label: "Cobrança", items: [
-        ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Cobrança de hoje" }, { href: "/operador/vencidas", label: "Carteira e recuperação" }, { href: "/operador/cobrancas", label: "Parcelas e boletos" }, { href: "/operador/cobrancas/lote", label: "Em lote" }, { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos" }),
+        ...mod("Cobrança", PhoneCall,
+          { href: "/operador/cobranca-hoje", label: "Hoje" },
+          { href: "/operador/vencidas", label: "Em atraso e acordos" },
+          { href: "/operador/cobrancas", label: "Parcelas e boletos" },
+          { href: "/operador/entregas", label: "Envios" },
+          { href: "/operador/cobrancas/lote", label: "Em lote", contextual: true },
+          { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos", contextual: true },
+          { href: "/operador/mensagens", label: "Mensagens automáticas", admin: true, contextual: true },
+          { href: "/operador/whatsapp", label: "WhatsApp", admin: true, contextual: true }),
       ] },
       { label: "Financeiro", items: [
-        ...page("/operador/financeiro", "Visão financeira", Wallet),
-        ...(canManageFinance ? page("/operador/movimentacoes", "Movimentações", HistoryIcon) : []),
-        ...page("/operador/repasses", "Antecipações", Banknote),
-        ...page("/operador/conciliacao", "Conciliação", Scale),
-        ...mod("Fechamento e custos", ScrollText, { href: "/operador/fechamento", label: "Fechamento do mês" }, ...(["admin", "finance"].includes(operatorRole ?? "") ? [{ href: "/operador/custos", label: "Custos e resultado" }, { href: "/operador/tesouraria", label: "Tesouraria Asaas" }] : [])),
+        ...mod("Financeiro", Wallet,
+          { href: "/operador/conciliacao", label: "Conciliação" },
+          { href: "/operador/financeiro", label: "Visão geral" },
+          { href: "/operador/repasses", label: "Antecipações" },
+          ...(canManageFinance ? [{ href: "/operador/movimentacoes", label: "Movimentações" }] : []),
+          { href: "/operador/fechamento", label: "Fechamento" },
+          ...(canManageFinance ? [{ href: "/operador/custos", label: "Custos e resultado", contextual: true }, { href: "/operador/tesouraria", label: "Tesouraria Asaas", contextual: true }] : [])),
       ] },
       { label: "Rede e vendas", items: [
         ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/lojas/cadastros", label: "Cadastros de lojas", admin: true }, { href: "/operador/prospeccao", label: "Prospecção", admin: true }, { href: "/operador/mensalidades", label: "Mensalidades" }),
@@ -173,11 +183,11 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
         ...mod("Captação", Users, { href: "/operador/rua", label: "Equipe de rua" }, { href: "/operador/indicacoes", label: "Indique e ganhe" }, { href: "/operador/demonstracao", label: "Link de demonstração" }, { href: "/operador/materiais", label: "Materiais" }),
       ] },
       { label: "Resultados", items: [
-        ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/relatorios", label: "Financeiro" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }, { href: "/operador/indicadores", label: "Indicadores" }, ...(["admin", "finance"].includes(operatorRole ?? "") ? [{ href: "/operador/funil-comercial", label: "Funil comercial" }] : []), { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/avaliacoes", label: "Avaliações" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
+        ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/relatorios", label: "Resultados financeiros" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }, { href: "/operador/indicadores", label: "Indicadores" }, ...(["admin", "finance"].includes(operatorRole ?? "") ? [{ href: "/operador/funil-comercial", label: "Funil comercial" }] : []), { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/avaliacoes", label: "Avaliações" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
       ] },
       { label: "Ajustes", items: [
         ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Visão geral", admin: true }, { href: "/operador/configuracoes/feriados", label: "Feriados" }),
-        ...mod("Mensagens", Mail, { href: "/operador/mensagens", label: "Automáticas", admin: true }, { href: "/operador/entregas", label: "Entregas e recuperação" }, { href: "/operador/whatsapp", label: "WhatsApp", admin: true }, { href: "/operador/respostas", label: "Respostas prontas" }),
+        ...page("/operador/respostas", "Respostas prontas", Mail),
         ...page("/operador/equipe", "Equipe", Users, true),
         ...mod("Auditoria e segurança", ScrollText, { href: "/operador/auditoria", label: "Auditoria" }, { href: "/operador/seguranca", label: "Segurança" }, { href: "/operador/lgpd", label: "LGPD" }, { href: "/operador/saude", label: "Saúde do sistema" }),
         ...page("/operador/ajuda", "Ajuda", CircleHelp),
@@ -189,10 +199,11 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     ? [...priority.flatMap((label) => navigationGroups.filter((group) => group.label === label)), ...navigationGroups.filter((group) => !priority.includes(group.label))]
     : navigationGroups;
 
+  const storeHelpHref = pathname === "/loja/ajuda" ? pathname : `/loja/ajuda?tela=${encodeURIComponent(pathname)}`;
   const paletteEntries = !blocked
     ? [...(canSell ? [{ href: "/loja/solicitacoes/nova", label: "Nova solicitação", group: "Balcão" }] : []),
       ...groups.flatMap((group) => group.items.flatMap((item) => item.tabs.map((tab) => ({ href: tab.href, label: tab.label, group: group.label, moduleLabel: item.label, description: tab.description })))),
-      ...(area === "store" ? [{ href: "/loja/modulos", label: "Todos os módulos", group: "Minha loja" }] : [])]
+      ...(area === "store" ? [{ href: "/loja/modulos", label: "Todos os módulos", group: "Minha loja" }, { href: storeHelpHref, label: "Ajuda", group: "Minha loja", description: "Guias, treinamento e suporte da CredMaisPay." }] : [])]
     : [];
   const badge = (...paths: string[]) => counts ? <NavigationCount counts={counts} paths={paths} /> : null;
   const isActive = (href: string) => pathname === href || (href !== "/loja" && pathname.startsWith(`${href}/`)) || (pathname.startsWith("/crediario/carnes/") && (href === "/operador/cobrancas" || href === "/loja/solicitacoes"));
@@ -204,7 +215,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   const mobileHrefs = blocked
     ? ["/loja/mensalidade", "/loja/suporte"]
     : area === "store" ? storeShortcuts.map((label) => groups.find((group) => group.label === label)?.items[0]?.href)
-    : canManageFinance && !canReview ? ["/operador/financeiro", "/operador/conciliacao", "/operador/cobranca-hoje"]
+    : canManageFinance && !canReview ? ["/operador/conciliacao", "/operador/cobranca-hoje", "/operador/caixa"]
     : canManageFinance ? ["/operador/caixa", "/operador/fila", "/operador/conciliacao"]
     : ["/operador/fila", "/operador/caixa", "/operador/cobranca-hoje"];
   const tabs = mobileHrefs.flatMap((href) => groups.flatMap((group) => group.items.filter((item) => item.href === href)));
@@ -214,7 +225,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
 
   // Store module pages carry their title in the top bar (one bar, as in the approved mockup); detail pages keep their own heading.
   const barTitle = pathname === "/loja/solicitacoes/nova" || Boolean(current && pathname === current.tab.href);
-  const title = ({ "/loja/solicitacoes/nova": "Nova solicitação", "/loja/modulos": "Todos os módulos", "/loja/conta": "Minha conta", "/loja/busca": "Buscar", "/operador/conta": "Minha conta", "/operador/notificacoes": "Notificações", "/operador/busca": "Buscar" } as Record<string, string>)[pathname]
+  const title = ({ "/loja/solicitacoes/nova": "Nova solicitação", "/loja/modulos": "Todos os módulos", "/loja/ajuda": "Ajuda", "/loja/conta": "Minha conta", "/loja/busca": "Buscar", "/operador/conta": "Minha conta", "/operador/notificacoes": "Notificações", "/operador/busca": "Buscar" } as Record<string, string>)[pathname]
       ?? (pathname.startsWith("/operador/configuracoes") ? "Configurações" : pathname.startsWith("/operador/cpf/") ? "Ficha do cliente" : pathname.startsWith("/operador/renegociacoes/") ? "Renegociação" : undefined)
       ?? current?.tab.label ?? current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "Área da loja");
 
@@ -263,7 +274,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
             {visibleTabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab === current.tab ? "page" : undefined}>{tab.label}{badge(tab.href)}</Link>)}
           </nav>}
           {children}
-          {area === "store" && !blocked && !pathname.startsWith("/loja/tutorial") && <Link href={`/loja/tutorial?tela=${encodeURIComponent(pathname)}`} className="store-help-fab" aria-label="Ajuda desta tela: abrir o guia do tutorial"><CircleHelp size={20} aria-hidden /><span>Ajuda</span></Link>}
+          {area === "store" && !blocked && pathname !== "/loja/ajuda" && <Link href={storeHelpHref} className="store-help-fab" aria-label="Ajuda"><CircleHelp size={20} aria-hidden /><span>Ajuda</span></Link>}
           {area === "store" && !blocked && <StoreTour canSell={canSell} />}
         </main>
       </div>

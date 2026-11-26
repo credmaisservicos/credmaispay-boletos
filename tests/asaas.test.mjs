@@ -4,11 +4,11 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 const require = createRequire(import.meta.url);
-function load(env = {}, fetch = () => { throw Error("Unexpected network"); }) {
+function load(env = {}, fetch = () => { throw Error("Unexpected network"); }, wait = async () => {}) {
   const source = readFileSync(new URL("../src/lib/bank/asaas-api.ts", import.meta.url), "utf8");
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
-  new Function("require", "module", "exports", "process", "fetch", js)(name => name === "server-only" ? {} : require(name), module, module.exports, { env }, fetch);
+  new Function("require", "module", "exports", "process", "fetch", js)(name => name === "server-only" ? {} : name === "node:timers/promises" ? { setTimeout: wait } : require(name), module, module.exports, { env }, fetch);
   return module.exports;
 }
 const credentials = { ASAAS_ENABLED: "true", ASAAS_ENV: "production", ASAAS_API_KEY: "production-secret", ASAAS_WEBHOOK_TOKEN: "q".repeat(40) };
@@ -34,6 +34,40 @@ test("Asaas authenticates with access_token and refuses redirects", async () => 
 test("timeouts and malformed successful responses never mean a safe retry", async () => {
   for (const fetch of [async () => { throw Error("timeout secret"); }, async () => Response.json({ unexpected: true })]) {
     const api = load(credentials, fetch); await assert.rejects(api.getPayment(api.getBankConfig(), "pay_123"), error => error.ambiguous && !error.message.includes("secret"));
+  }
+});
+test("Asaas retries a transient read once with backoff", async () => {
+  for (const first of [() => { throw new Error("reset"); }, () => new Response(null, { status: 503 })]) {
+    let calls = 0; const delays = [];
+    const api = load(credentials, async () => ++calls === 1 ? first() : Response.json({ data: [] }), async (delay) => delays.push(delay));
+    assert.deepEqual(await api.asaasRequest(api.getBankConfig(), "/payments"), { data: [] });
+    assert.equal(calls, 2);
+    assert.equal(delays.length, 1);
+    assert.ok(delays[0] >= 250);
+  }
+});
+test("Asaas waits for short 429 resets and defers long ones", async () => {
+  for (const seconds of [1, 30]) {
+    let calls = 0; const delays = [];
+    const api = load(credentials, async () => ++calls === 1 ? new Response(null, { status: 429, headers: { "RateLimit-Reset": String(seconds) } }) : Response.json({ data: [] }), async (delay) => delays.push(delay));
+    const request = api.asaasRequest(api.getBankConfig(), "/payments");
+    if (seconds === 1) {
+      await request;
+      assert.equal(calls, 2);
+      assert.ok(delays[0] >= 1000);
+    } else {
+      await assert.rejects(request, { status: 429 });
+      assert.equal(calls, 1);
+      assert.deepEqual(delays, []);
+    }
+  }
+});
+test("Asaas does not replay writes or definitive read errors", async () => {
+  for (const [method, status] of [["POST", 500], ["DELETE", 429], ["GET", 403]]) {
+    let calls = 0;
+    const api = load(credentials, async () => { calls++; return new Response(null, { status }); });
+    await assert.rejects(api.asaasRequest(api.getBankConfig(), "/payments", method), { status });
+    assert.equal(calls, 1);
   }
 });
 test("webhook token is independent from the API key and compared exactly", () => {

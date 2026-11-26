@@ -60,7 +60,7 @@ import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { NextStepCard } from "@/components/store/next-step-card";
 import { operatorApplicationWorkflow } from "@/lib/workflow/operator-application";
-import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
+import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
 const REQUESTED_DOCUMENT_LABELS: Record<string, string> = { ...DOCUMENT_LABELS, bank_statement: "Extratos bancários", income: "Comprovante de renda", other: "Outro documento" };
@@ -97,7 +97,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
     client.from("stores").select("id, name, slug, segment, phone, whatsapp").eq("id", application.store_id).maybeSingle(),
-    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at, storage_removed_at")
+    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, additional_statement_months, active, created_at, storage_removed_at")
       .eq("application_id", id).neq("document_type", "prescription").order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
@@ -195,11 +195,11 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   // AI findings next to the documents, and the "Pedir o que a IA apontou" draft (the analyst edits and sends).
   const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
   const precheckLines = activeDocuments.flatMap((document) => { const row = precheckOf.get(document.id); return row ? [{
-    type: document.document_type, label: `${documentLabel(document.document_type)}${document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}`,
+    type: document.document_type, label: `${documentLabel(document.document_type)}${document.statement_month ? ` · ${formatStatementMonths(document)}` : ""}`,
     status: row.status, summary: row.summary, findings: strings(row.findings) }] : []; });
   const aiRequest = aiRequestDraft(strings((aiReview as AiReview | null)?.document_findings), precheckLines.filter((line) => line.status === "attention"));
   const replacedDocuments = (documents ?? []).filter((document) => !document.active || document.storage_removed_at);
-  const statementCount = activeDocuments.filter((document) => document.document_type === "bank_statement").length;
+  const statementCount = activeDocuments.reduce((total, document) => total + (document.document_type === "bank_statement" && document.statement_month ? 1 + document.additional_statement_months.length : 0), 0);
   const flaggedCount = activeDocuments.filter((document) => flagByDocument.has(document.id)).length;
   const identityCaptureAvailable = activeDocuments.some((document) => document.document_type === "identity" && ["image/jpeg", "image/png"].includes(document.mime_type));
   const receivedAt = application.submitted_at ?? application.created_at;
@@ -364,13 +364,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         {company && <CompanyCreditContext company={company} representative={customer.full_name} queryRef={canCredit ? companyRef : null} />}
         <section className="detail-card sd-documents" id="documentos" tabIndex={-1} aria-labelledby="sd-documents-title">
           <h2 id="sd-documents-title">Documentos para conferência</h2>
-          <p>{activeDocuments.length} {activeDocuments.length === 1 ? "arquivo ativo" : "arquivos ativos"} · {statementCount} de 3 extratos{flaggedCount > 0 ? ` · ${flaggedCount} com problema` : ""}. Cada abertura é auditada.</p>
+          <p>{activeDocuments.length} {activeDocuments.length === 1 ? "arquivo ativo" : "arquivos ativos"} · extratos de {statementCount} de 3 meses{flaggedCount > 0 ? ` · ${flaggedCount} com problema` : ""}. Cada abertura é auditada.</p>
           {inReview && openedDocuments === 0 && activeDocuments.length > 0 && <p className="status-explainer">Nenhum documento desta solicitação foi aberto ainda.</p>}
           {activeDocuments.length > 0 ? <ul className="documents-list-light sd-document-list" role="list">
             {activeDocuments.map((document) => {
               const flag = flagByDocument.get(document.id);
               const before = previousVersion(document);
-              const label = `${documentLabel(document.document_type)}${document.document_type === "bank_statement" && document.statement_month ? ` · ${document.statement_month.slice(0, 7)}` : ""}`;
+              const label = `${documentLabel(document.document_type)}${document.document_type === "bank_statement" && document.statement_month ? ` · ${formatStatementMonths(document)}` : ""}`;
               return <li key={document.id} className={`doc-item ${flag ? "is-flagged" : ""}`}>
                 <div className="document-link">
                   <h3 className="document-link-main"><FileText size={15} aria-hidden="true" /><span>{label}</span></h3>
@@ -392,7 +392,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           </div>}
           {replacedDocuments.length > 0 && <details className="mt-3"><summary className="disclosure-button">Histórico de arquivos ({replacedDocuments.length})</summary>
             <ul className="documents-list-light sd-document-list" role="list">{replacedDocuments.map((document) => {
-              const label = documentLabel(document.document_type);
+              const label = `${documentLabel(document.document_type)}${document.statement_month ? ` · ${formatStatementMonths(document)}` : ""}`;
               return <li key={document.id} className="sd-old-document">
                 {document.storage_removed_at ? <><strong>{label} · {document.file_name}</strong><small>Arquivo removido pela política de retenção em {formatDateTime(document.storage_removed_at)}.</small></> :
                   <a className="table-link action-control" href={documentSrc(document.id, document.mime_type ?? "application/pdf", preview)} target="_blank" rel="noreferrer">{label} · {formatDateTime(document.created_at)} (nova aba)</a>}

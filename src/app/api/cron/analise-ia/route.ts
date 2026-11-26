@@ -21,7 +21,7 @@ class ReviewContextLoadError extends Error {}
 /** Downloads the active documents of an application and records each read in the audit log. */
 async function loadDocuments(admin: Admin, applicationId: string, model: string) {
   const { data: rows, error: rowsError } = await admin.from("application_documents")
-    .select("id, store_id, document_type, mime_type, file_size_bytes, object_path, statement_month")
+    .select("id, store_id, document_type, mime_type, file_size_bytes, object_path, statement_month, additional_statement_months")
     .eq("application_id", applicationId).eq("active", true).neq("document_type", "prescription").order("created_at", { ascending: true });
   if (rowsError) throw new ReviewContextLoadError("Could not load document list");
   const documents: ReviewDocument[] = [], skipped: string[] = [];
@@ -48,10 +48,12 @@ async function loadDocuments(admin: Admin, applicationId: string, model: string)
     catch { skipped.push("falha na leitura do arquivo"); continue; }
     const realProblem = storedBytesProblem(data, row.mime_type, Math.min(row.mime_type === "application/pdf" ? MAX_TOTAL_BYTES : MAX_IMAGE_BYTES, MAX_TOTAL_BYTES - total));
     if (realProblem) { skipped.push(`${row.document_type} (${realProblem === "tipo" ? "formato não confere" : "arquivo grande demais"})`); continue; }
-    documents.push({ type: row.document_type, mime: row.mime_type, data });
+    const statementMonths = row.document_type === "bank_statement" && row.statement_month
+      ? [row.statement_month, ...(row.additional_statement_months ?? [])] : undefined;
+    documents.push({ type: row.document_type, mime: row.mime_type, data, statementMonths });
     if (row.document_type === "identity") evidence.identity++;
     if (row.document_type === "address") evidence.address++;
-    if (row.document_type === "bank_statement" && row.statement_month) evidence.statementMonths.add(row.statement_month);
+    for (const month of statementMonths ?? []) evidence.statementMonths.add(month);
     if (row.document_type === "payslip" || row.document_type === "other_income") evidence.income++;
     total += data.length;
   }

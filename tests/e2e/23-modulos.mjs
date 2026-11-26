@@ -39,8 +39,9 @@ try {
 
   // Operator: each merged page shows its module's tabs, the current one marked.
   for (const [path, tabs, currentHref] of [
-    ["/operador/vencidas", ["/operador/cobranca-hoje", "/operador/vencidas", "/operador/cobrancas", "/operador/cobrancas/lembretes"], "/operador/vencidas"],
+    ["/operador/vencidas", ["/operador/cobranca-hoje", "/operador/vencidas", "/operador/cobrancas", "/operador/entregas"], "/operador/vencidas"],
     ["/operador/cobrancas/lembretes", ["/operador/cobrancas"], "/operador/cobrancas/lembretes"],
+    ["/operador/fechamento", ["/operador/conciliacao", "/operador/financeiro", "/operador/repasses", "/operador/movimentacoes"], "/operador/fechamento"],
     ["/operador/safra", ["/operador/painel", "/operador/indicadores", "/operador/relatorios", "/operador/relatorios/montar"], "/operador/safra"],
     ["/operador/contratos", ["/operador/vendas"], "/operador/contratos"],
     ["/operador/seguranca", ["/operador/auditoria"], "/operador/seguranca"],
@@ -54,17 +55,15 @@ try {
   // Analyst: admin-only tabs hidden, module still reachable.
   const anMenu = sidebar(await page(ADMIN_HOST, "/operador/fila", analyst));
   check("analista entra no painel", anMenu.includes(`href="/operador/fila"`));
-  const anBar = tabBar(await page(ADMIN_HOST, "/operador/respostas", analyst));
+  const anBar = tabBar(await page(ADMIN_HOST, "/operador/entregas", analyst));
   check("analista não vê abas de admin", !anBar.includes('href="/operador/whatsapp"') && !anBar.includes('href="/operador/mensagens"'));
   check("analista vê feriados no menu", anMenu.includes('href="/operador/configuracoes/feriados"'));
 
   // Store.
   for (const [path, tabs] of [
     ["/loja/recompra", ["/loja/clientes"]],
-    ["/loja/repasses", ["/loja/caixa"]],
-    ["/loja/desempenho", ["/loja/relatorios"]],
-    ["/loja/mural", ["/loja/comunicados", "/loja/novidades"]],
-    ["/loja/treinamento", ["/loja/ajuda"]],
+    ["/loja/repasses", ["/loja/financeiro", "/loja/caixa", "/loja/mensalidade"]],
+    ["/loja/comunicados", ["/loja/notificacoes"]],
   ]) {
     const bar = tabBar(await page(STORE_HOST, path, sa));
     check(`${path}: abas do módulo`, tabs.every((href) => bar.includes(`href="${href}"`)) && bar.includes(`aria-current="page" href="${path}"`), bar.slice(0, 300));
@@ -73,7 +72,13 @@ try {
   // Modules fold their pages under one entry; every page shows up once in the menu.
   const storeHrefs = [...storeMenu.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
   const repeated = storeHrefs.filter((href, index) => storeHrefs.indexOf(href) !== index);
-  check("menu da loja sem itens duplicados", storeHrefs.length > 0 && repeated.length === 0 && storeMenu.includes("Recebimentos") && storeMenu.includes('class="store-nav-module"'), repeated.join(", "));
+  check("menu da loja sem itens duplicados", storeHrefs.length > 0 && repeated.length === 0 && storeHrefs.includes("/loja/financeiro") && !storeHrefs.some((href) => ["/loja/repasses", "/loja/ajuda", "/loja/mural", "/loja/desempenho"].includes(href)), repeated.join(", "));
+  const help = await page(STORE_HOST, "/loja/ajuda?tela=%2Floja%2Frepasses", sa);
+  check("central oferece o guia da tela e acesso ao treinamento e suporte", ["/loja/tutorial/recebimentos", "/loja/treinamento", "/loja/suporte"].every((href) => help.includes(`href="${href}"`)));
+  for (const [href, heading] of [["/loja/mural", "Mural da equipe"], ["/loja/desempenho", "Meta da loja"]]) {
+    const html = await page(STORE_HOST, href, sa);
+    check(`${href}: continua acessível por endereço direto`, html.includes(heading) && !tabBar(html));
+  }
   check("solicitação nova sem abas", !tabBar(await page(STORE_HOST, "/loja/solicitacoes/nova", sa)));
 
   // Pending counts on the menu and the tabs; visible date labels.

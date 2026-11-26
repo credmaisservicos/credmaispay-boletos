@@ -8,9 +8,9 @@ const MAGIC = { "image/jpeg": [0xff, 0xd8, 0xff, 0xe0], "image/png": [0x89, 0x50
 const LINES = { legible: true, truncated: false, lines: [{ page: 1, date: "2026-08-05", amount_cents: 123456, direction: "out", counterparty: "JOAO", description: "PIX" }] };
 const ai = (value = LINES) => ({ value, model: "m", inputTokens: 10, outputTokens: 5 });
 
-function setup({ mime = "application/pdf", native = null, configured = true, ocr = null, runs = [], aiText = ai(), aiVision = ai(), stored = null, model = "m" } = {}) {
+function setup({ mime = "application/pdf", native = null, configured = true, ocr = null, runs = [], aiText = ai(), aiVision = ai(), stored = null, model = "m", additionalMonths = [] } = {}) {
   const log = { writes: [], calls: [] };
-  const docs = [{ id: "doc1", store_id: "st", application_id: "app", mime_type: mime, file_size_bytes: 1000, object_path: "st/app/x", statement_month: "2026-08-01" }];
+  const docs = [{ id: "doc1", store_id: "st", application_id: "app", mime_type: mime, file_size_bytes: 1000, object_path: "st/app/x", statement_month: "2026-08-01", additional_statement_months: additionalMonths }];
   const tables = { applications: [{ id: "app" }], application_documents: docs, application_statement_runs: runs };
   const admin = {
     from(table) {
@@ -39,7 +39,7 @@ function setup({ mime = "application/pdf", native = null, configured = true, ocr
     "@/lib/ai/credit-review": {
       AI_REVIEW_MODEL: model,
       isOpenAi: (name) => name.startsWith("gpt-"),
-      aiStatementFromText: async (pages) => { log.calls.push({ text: pages }); return aiText; },
+      aiStatementFromText: async (pages, months) => { log.calls.push({ text: pages, months }); return aiText; },
       aiStatementExtraction: async () => { log.calls.push("vision-ai"); return aiVision; },
     },
     "@/lib/ai/pdf-text": { nativePdfPages: async () => native },
@@ -61,6 +61,16 @@ test("PDF com texto: nem OCR nem IA de visão; evidência por página (pdf_text)
   assert.deepEqual(s.pages().map((p) => [p.page, p.source]), [[1, "pdf_text"], [2, "pdf_text"]]);
   assert.match(s.pages()[0].text_sha256, /^[0-9a-f]{64}$/);
   assert.equal(s.pages()[0].confidence_bp, null);
+});
+
+test("combined PDF is read once and stores only transactions in its three declared months", async () => {
+  const months = ["2026-08-01", "2026-07-01", "2026-06-01"];
+  const dates = ["2026-08-05", "2026-07-06", "2026-06-07", "2026-05-08"];
+  const s = setup({ native: ["merged statement"], additionalMonths: months.slice(1), aiText: ai({ ...LINES, lines: dates.map(date => ({ ...LINES.lines[0], date })) }) });
+  await s.run();
+  assert.deepEqual(s.log.calls.filter(call => call.text), [{ text: ["merged statement"], months }]);
+  const write = s.log.writes.find(entry => entry.table === "application_statement_lines" && entry.op === "insert");
+  assert.deepEqual(write.row.map(row => row.occurred_on), dates.slice(0, 3));
 });
 
 test("OpenAI configurada lê o extrato escaneado em uma chamada sem depender do worker facial", async () => {

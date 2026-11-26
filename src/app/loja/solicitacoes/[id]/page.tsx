@@ -43,7 +43,7 @@ import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charg
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatMonth, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
+import { AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 
 /** Customer code confirmed in the last 24 hours (enables the contract acceptance at the counter). */
 const verifiedWithinDay = (dates: (string | null)[]) => dates.some((date) => date !== null && Date.parse(date) > Date.now() - 24 * 3600_000);
@@ -100,7 +100,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   ] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
-    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, active, created_at")
+    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, additional_statement_months, active, created_at")
       .eq("application_id", id).neq("document_type", "prescription").order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
@@ -449,7 +449,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <div className="documents-list-light">
             {activeDocuments.map((document) => { const Icon = DOCUMENT_ICONS[document.document_type] ?? FileText; const extension = /\.([a-z0-9]{2,4})$/i.exec(document.file_name ?? "")?.[1]?.toUpperCase(); return <div key={document.id} className={`doc-item ${flagByDocument.has(document.id) ? "is-flagged" : ""}`}><a className="document-link action-control lv-doc" href={`/api/documentos/${document.id}`} target="_blank" rel="noreferrer">
               <span className="lv-doc-thumb" aria-hidden="true"><Icon size={18} />{extension && <b>{extension}</b>}</span>
-              <span className="lv-doc-name">{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatMonth(document.statement_month)}` : ""}<small>Enviado em {formatDateTime(document.created_at)}</small></span>
+              <span className="lv-doc-name">{DOCUMENT_LABELS[document.document_type] ?? document.document_type}{document.document_type === "bank_statement" && document.statement_month ? ` · ${formatStatementMonths(document)}` : ""}<small>Enviado em {formatDateTime(document.created_at)}</small></span>
               {documentState(document.id)}<small>Abrir</small>
             </a>{flagByDocument.has(document.id) && <small className="document-flag">Problema apontado pela análise: {flagByDocument.get(document.id)}</small>}<DocumentPrecheckNote precheck={precheckOf.get(document.id)} /></div>; })}
             {documentsError ? <ErrorNote retry>Não foi possível carregar os anexos.</ErrorNote> : activeDocuments.length === 0 && <p className="text-xs text-muted">Nenhum documento ativo.</p>}

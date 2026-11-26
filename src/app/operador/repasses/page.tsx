@@ -1,3 +1,4 @@
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
 import { retryFailedPayouts } from "@/app/actions/improvements";
 import { Download } from "lucide-react";
@@ -69,9 +70,9 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const filters = readOperatorPayoutFilters(params, count("failed") ? OPERATOR_PAYOUT_FILTERS[0] : OPERATOR_PAYOUT_FILTERS[1]);
   const { filter } = filters;
 
-  const [{ rows: payouts, error, count: total, page }, { data: storeOptions }, advanceQueue] = await Promise.all([
+  const [{ rows: payouts, error, count: total, page }, { data: storeOptions, error: storesError }, advanceQueue] = await Promise.all([
     loadOperatorPayoutPage(client, filters, Math.max(1, Math.min(1000000, Math.floor(Number(params.pagina) || 1)))),
-    client.from("stores").select("id, name").order("name").limit(1000),
+    loadOperatorStoreOptions(client),
     // Advances waiting for finance: one server page (oldest first, they are due within 24 hours) and the real totals.
     loadAdvanceQueue(client, Math.max(1, Math.min(1000000, Math.floor(Number(params.aprovar) || 1)))),
   ]);
@@ -102,6 +103,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const lateAdvance = oldestAdvance !== null && now - Date.parse(oldestAdvance) > 20 * 3_600_000;
 
   return <div className="page-content ob-page rp-page">
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     <FinanceHeading title="Antecipações às lojas" description="Aprove o valor líquido por loja e acompanhe a confirmação do Pix." backHref="/operador/financeiro">
       <Link className="ob-btn" href="#historico">Ver histórico de envios</Link>
     </FinanceHeading>

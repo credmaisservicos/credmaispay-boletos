@@ -9,10 +9,10 @@ import { ModalAction } from "@/components/modal-action";
 import { CountUp } from "@/components/operator/count-up";
 import { CsvButton } from "@/components/operator/csv-button";
 import { ErrorNote } from "@/components/ui";
-import { ListPagination } from "@/components/list-pagination";
+import { ListPagination, positivePage } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
-import { selectAllPages, selectByIds } from "@/lib/queries/batch";
+import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatCpf, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { CopyMessage } from "./copy-message";
 import "./pre-aprovados.css";
@@ -21,11 +21,14 @@ const PAGE_SIZE = 50;
 const FILTERS = { active: "Em vigor", expiring: "Vencem em 7 dias", history: "Vencidas e revogadas" } as const;
 type Filter = keyof typeof FILTERS;
 type Row = { id: string; cpf: string; full_name: string | null; amount_cents: number; max_installments: number | null; valid_until: string; note: string | null; created_at: string; revoked_at: string | null; total_count: number };
-type Offer = { id: string; cpf: string; amount_cents: number; max_installments: number | null; valid_until: string; created_at: string; revoked_at: string | null };
-type Person = { id: string; cpf: string; full_name: string; store_id: string; phone: string | null };
+type Person = { id: string; cpf: string; store_id: string; created_at: string };
+type PreapprovalSummary = {
+  active_count: number; active_cents: number; largest_cents: number | null; expiring: number;
+  recent_count: number; used_count: number;
+  stores: { store_id: string; name: string; active: number; offered: number; used: number }[];
+};
 const MESSAGES: Record<string, string> = { preaprovado: "Não foi possível concluir. Atualize a página e tente de novo.", selecao: "Marque ao menos um cupom.", aviso: "Não foi possível abrir o chamado: nenhum cliente desta loja com oferta em vigor." };
 const WHATSAPP = "Olá, {nome}! Aqui é da CredMaisPay. Você tem crédito pré-aprovado de até {valor} para a sua próxima compra na {loja}, válido até {validade}. Passe na loja ou responda esta mensagem para aproveitar. Toda compra passa pela análise normal.";
-const clock = () => Date.now();
 
 /** Pre-approved offers per CPF. An offer shown to stores and customers; every purchase still goes to human analysis. */
 export default async function PreapprovalsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; preaprovado?: string; n?: string; erro?: string; sugeridos?: string; ref?: string }> }) {
@@ -34,13 +37,19 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
   const canCredit = operatorCan(membership.operator_role ?? "admin", "credit");
   const { term: q, ref } = searchTerm(params, "q", 80);
   const filter: Filter = typeof params.filtro === "string" && Object.hasOwn(FILTERS, params.filtro) ? params.filtro as Filter : "active";
-  const page = Math.max(1, Math.min(500, Number.parseInt(params.pagina ?? "1", 10) || 1));
+  const page = positivePage(params.pagina);
   const withSuggestions = params.sugeridos === "1" && canCredit;
-  const { data, error } = await client.rpc("operator_preapproval_list", { p_query: q, p_filter: filter, p_page: page, p_page_size: PAGE_SIZE });
+  const [{ data, error }, { data: summaryData, error: summaryError }, { data: candidates, error: suggestionsError }] = await Promise.all([
+    client.rpc("operator_preapproval_list", { p_query: q, p_filter: filter, p_page: page, p_page_size: PAGE_SIZE }),
+    client.rpc("operator_preapproval_summary"),
+    withSuggestions ? client.rpc("operator_preapproval_candidates") : Promise.resolve({ data: [], error: null }),
+  ]);
   const rows = (data ?? []) as Row[];
-  // The list function does not return the store reminder date: read it for the offers on this page.
-  const { data: reminders } = rows.length ? await client.from("cpf_preapprovals").select("id, reminded_at").in("id", rows.map((row) => row.id)).not("reminded_at", "is", null) : { data: [] };
-  const remindedOn = new Map((reminders ?? []).map((row) => [row.id, row.reminded_at as string]));
+  const [reminders, people] = await Promise.all([
+    rows.length ? client.from("cpf_preapprovals").select("id, reminded_at").in("id", rows.map((row) => row.id)).not("reminded_at", "is", null) : Promise.resolve({ data: [] }),
+    selectByIds<Person>(client, "customers", "id, cpf, store_id, created_at", rows.map((row) => row.cpf), "cpf"),
+  ]);
+  const remindedOn = new Map((reminders.data ?? []).map((row) => [row.id, row.reminded_at as string]));
   const total = Number(rows[0]?.total_count ?? 0);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const today = todayInBrazil();
@@ -56,58 +65,23 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
   };
   const self = href({ pagina: page });
 
-  // Offers of the last 90 days (any state) and the ones in force: small table, read whole (PostgREST pages at 1000 rows).
-  const since = new Date(clock() - 90 * 86_400_000).toISOString();
-  const [{ data: offerRows }, { data: recentRows }] = await Promise.all([
-    selectAllPages<Offer>((from, to) => client.from("cpf_preapprovals").select("id, cpf, amount_cents, max_installments, valid_until, created_at, revoked_at").is("revoked_at", null).gte("valid_until", today).order("id").range(from, to), 5000),
-    selectAllPages<Offer>((from, to) => client.from("cpf_preapprovals").select("id, cpf, amount_cents, max_installments, valid_until, created_at, revoked_at").gte("created_at", since).order("id").range(from, to), 5000),
-  ]);
-  const activeOffers = offerRows;
-  const weekLimit = new Date(Date.parse(`${today}T12:00:00-03:00`) + 7 * 86_400_000).toISOString().slice(0, 10);
-  const expiringSoon = activeOffers.filter((row) => row.valid_until <= weekLimit).length;
-  const totalCents = activeOffers.reduce((sum, row) => sum + Number(row.amount_cents), 0);
-
-  // Customer of each CPF (store, name, phone) and who bought after the offer: "used" = a completed sale after the grant date.
-  const cpfs = [...new Set([...activeOffers, ...recentRows, ...rows].map((row) => row.cpf))];
-  const { data: people } = await selectByIds<Person>(client, "customers", "id, cpf, full_name, store_id, phone", cpfs, "cpf");
+  const summary = summaryError ? null : summaryData as PreapprovalSummary | null;
+  const activeCount = summary?.active_count ?? 0;
+  const totalCents = summary?.active_cents ?? 0;
+  const expiringSoon = summary?.expiring ?? 0;
+  const recentCount = summary?.recent_count ?? 0;
+  const usedCount = summary?.used_count ?? 0;
+  const rate = recentCount ? Math.round(usedCount / recentCount * 100) : 0;
+  const storeStats = (summary?.stores ?? []).map((entry) => ({
+    ...entry, rate: entry.offered ? Math.round(entry.used / entry.offered * 100) : 0,
+  }));
   const personOf = new Map<string, Person>();
-  for (const person of people) if (!personOf.has(person.cpf)) personOf.set(person.cpf, person);
-  const { data: soldApps } = await selectByIds<{ customer_id: string; created_at: string }>(client, "applications", "customer_id, created_at", people.map((row) => row.id), "customer_id", { status: "sale_completed" });
-  const customerCpf = new Map(people.map((row) => [row.id, row.cpf]));
-  const soldAt = new Map<string, string[]>();
-  for (const app of soldApps) { const cpf = customerCpf.get(app.customer_id); if (cpf) soldAt.set(cpf, [...(soldAt.get(cpf) ?? []), app.created_at]); }
-  const used = (offer: Offer) => (soldAt.get(offer.cpf) ?? []).some((at) => Date.parse(at) >= Date.parse(offer.created_at));
-  const usedCount = recentRows.filter(used).length;
-  const rate = recentRows.length ? Math.round(usedCount / recentRows.length * 100) : 0;
-  const { data: storeRows } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", people.map((row) => row.store_id));
-  const storeName = new Map(storeRows.map((row) => [row.id, row.name]));
-  const perStore = new Map<string, { offered: number; used: number; active: Offer[] }>();
-  const slot = (id: string) => { const current = perStore.get(id) ?? { offered: 0, used: 0, active: [] }; perStore.set(id, current); return current; };
-  for (const offer of recentRows) { const store = personOf.get(offer.cpf)?.store_id; if (store) { const entry = slot(store); entry.offered += 1; if (used(offer)) entry.used += 1; } }
-  for (const offer of activeOffers) { const store = personOf.get(offer.cpf)?.store_id; if (store) slot(store).active.push(offer); }
-  const storeStats = [...perStore.entries()].map(([id, entry]) => ({ id, name: storeName.get(id) ?? "Loja", ...entry, rate: entry.offered ? Math.round(entry.used / entry.offered * 100) : 0 })).sort((a, b) => b.active.length - a.active.length || b.offered - a.offered).slice(0, 12);
-  const listFor = (entry: { active: Offer[] }) => [["Nome", "CPF", "Telefone", "Valor (R$)", "Parcelas", "Válida até"], ...entry.active.map((offer) => { const person = personOf.get(offer.cpf); return [person?.full_name ?? "", offer.cpf, person?.phone ?? "", (Number(offer.amount_cents) / 100).toFixed(2).replace(".", ","), offer.max_installments ? String(offer.max_installments) : "", formatDay(offer.valid_until)]; })];
-
-  // Suggestions from the history: customers with 3 or more paid installments and none overdue, with no offer in force.
-  let suggestions: Person[] = [];
-  if (withSuggestions) {
-    const [paid, overdue] = await Promise.all([
-      selectAllPages<{ sale_id: string }>((from, to) => client.from("installments").select("sale_id").eq("status", "paid").order("id").range(from, to), 5000),
-      selectAllPages<{ sale_id: string }>((from, to) => client.from("installments").select("sale_id").eq("status", "overdue").order("id").range(from, to), 5000),
-    ]);
-    const paidBySale = new Map<string, number>();
-    for (const row of paid.data) paidBySale.set(row.sale_id, (paidBySale.get(row.sale_id) ?? 0) + 1);
-    const lateSales = new Set(overdue.data.map((row) => row.sale_id));
-    const goodSales = [...paidBySale].filter(([, count]) => count >= 3).map(([id]) => id).slice(0, 400);
-    const { data: sales } = await selectByIds<{ id: string; application_id: string }>(client, "sales", "id, application_id", [...goodSales, ...lateSales].slice(0, 800));
-    const { data: apps } = await selectByIds<{ id: string; customer_id: string }>(client, "applications", "id, customer_id", sales.map((row) => row.application_id));
-    const customerOfSale = new Map(sales.map((sale) => [sale.id, apps.find((app) => app.id === sale.application_id)?.customer_id]));
-    const lateCustomers = new Set([...lateSales].map((id) => customerOfSale.get(id)));
-    const goodCustomers = [...new Set(goodSales.map((id) => customerOfSale.get(id)).filter((id): id is string => Boolean(id) && !lateCustomers.has(id)))];
-    const { data: candidates } = await selectByIds<Person>(client, "customers", "id, cpf, full_name, store_id, phone", goodCustomers);
-    const hasOffer = new Set(activeOffers.map((row) => row.cpf));
-    suggestions = candidates.filter((person) => !hasOffer.has(person.cpf)).slice(0, 24);
+  for (const person of people.data.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
+    if (!personOf.has(person.cpf)) personOf.set(person.cpf, person);
   }
+  const { data: storeRows } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", [...personOf.values()].map((row) => row.store_id));
+  const storeName = new Map(storeRows.map((row) => [row.id, row.name]));
+  const suggestions = (candidates ?? []) as { id: string; cpf: string; full_name: string; store_name: string }[];
 
   const grantForm = (cpf = "") => <form action={grantPreapproval} className="boleto-form">
     <input type="hidden" name="return_to" value={self} />
@@ -142,9 +116,9 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
       <CsvButton filename="pre-aprovados.csv" label="Exportar" rows={[["Nome", "CPF", "Valor (R$)", "Parcelas", "Válida até", "Situação"], ...rows.map((row) => [row.full_name ?? "", row.cpf, (Number(row.amount_cents) / 100).toFixed(2).replace(".", ","), row.max_installments ? String(row.max_installments) : "", row.valid_until, row.revoked_at ? "Revogada" : row.valid_until >= today ? "Em vigor" : "Vencida"])]} />
     </div>}
     <nav className="ob-chips" aria-label="Filtros">{(Object.keys(FILTERS) as Filter[]).map((key) => <Link key={key} className="ob-chip" href={href({ filtro: key })} aria-current={key === filter ? "true" : undefined}>{FILTERS[key]}</Link>)}</nav>
-    <p className="ob-quiet">{total} pré-aprovação(ões) · página {page} de {totalPages}</p>
+    {!error && (rows.length > 0 || page === 1) && <p className="ob-quiet">{total} pré-aprovação(ões) · página {page} de {totalPages}</p>}
     <form id="pa-bulk" />
-    {!error && rows.length === 0 ? <div className="ob-card"><div className="ob-ghost">Nenhum pré-aprovado ativo{q ? " para esta busca" : ""}. Quando um cliente com bom histórico receber crédito liberado, o cupom aparece aqui com limite e validade.</div></div>
+    {!error && rows.length === 0 ? <div className="ob-card"><div className="ob-ghost">{page > 1 ? "Esta página não tem pré-aprovações." : `Nenhum registro neste filtro${q ? " para esta busca" : ""}.`}</div></div>
       : <ul className="pa-coupons om-stagger">{rows.map((row) => {
         const active = !row.revoked_at && row.valid_until >= today;
         const span = Math.max(1, (Date.parse(`${row.valid_until}T23:59:59-03:00`) - Date.parse(row.created_at)) / 86_400_000);
@@ -174,28 +148,28 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
           </div>}
         </li>;
       })}</ul>}
-    <ListPagination page={page} count={total} pageSize={PAGE_SIZE} href={(n) => href({ pagina: n })} label="Paginação" />
-    <div className="pa-top">
+    {!error && (rows.length || page === 1 ? <ListPagination page={page} count={total} pageSize={PAGE_SIZE} href={(n) => href({ pagina: n })} label="Paginação" /> : <Link className="ob-btn" href={href({ pagina: 1 })}>Primeira página</Link>)}
+    {summary ? <div className="pa-top">
       <section className="ob-card ob-dark om-rise" aria-labelledby="pa-big"><span className="ob-label" id="pa-big">Valor liberado</span>
         <span className="pa-bignum"><CountUp value={totalCents} format="brl" /></span>
-        <p className="ob-quiet">em {activeOffers.length} cliente(s){expiringSoon ? ` · ${expiringSoon} vencem em 7 dias` : ""}</p>
-        <dl className="pa-hero-facts"><div><dt>Média por cliente</dt><dd>{activeOffers.length ? formatCents(Math.round(totalCents / activeOffers.length)) : "—"}</dd></div><div><dt>Maior limite</dt><dd>{activeOffers.length ? formatCents(Math.max(...activeOffers.map((row) => Number(row.amount_cents)))) : "—"}</dd></div><div><dt>Vencem em 7 dias</dt><dd>{expiringSoon}</dd></div></dl></section>
+        <p className="ob-quiet">em {activeCount} cliente(s){expiringSoon ? ` · ${expiringSoon} vencem em 7 dias` : ""}</p>
+        <dl className="pa-hero-facts"><div><dt>Média por cliente</dt><dd>{activeCount ? formatCents(Math.round(totalCents / activeCount)) : "—"}</dd></div><div><dt>Maior limite</dt><dd>{summary.largest_cents === null ? "—" : formatCents(summary.largest_cents)}</dd></div><div><dt>Vencem em 7 dias</dt><dd>{expiringSoon}</dd></div></dl></section>
       <section className="ob-card om-rise" aria-labelledby="pa-ring"><h2 id="pa-ring">Viraram compra (90 dias)</h2>
         <div className="pa-ring-row"><div className="ob-ring" style={{ "--v": rate } as CSSProperties} role="img" aria-label={`${rate}% de conversão`}><span>{rate}%</span></div>
-          <p className="ob-label">{usedCount} de {recentRows.length} pré-aprovados concedidos nos últimos 90 dias tiveram uma venda concluída depois da oferta.</p></div></section>
-      <details className="ob-card om-rise pa-campaign"><summary>Campanha de recompra</summary><p className="ob-quiet">Lista de ligação por loja com os pré-aprovados ativos e mensagem pronta.</p>
+          <p className="ob-label">{usedCount} de {recentCount} pré-aprovados concedidos nos últimos 90 dias tiveram uma venda concluída depois da oferta.</p></div></section>
+      <details className="ob-card om-rise pa-campaign"><summary>Campanha de recompra</summary><p className="ob-quiet">Ofertas e lista de ligação das 12 lojas com mais pré-aprovados ativos.</p>
         {storeStats.length === 0 ? <div className="ob-ghost">Quando houver pré-aprovados ativos, cada loja aparece aqui com a lista para baixar e a conversão.</div>
-          : <ul className="pa-stores">{storeStats.map((store) => <li key={store.id}>
-            <span className="pa-store-name"><b>{store.name}</b><small>{store.active.length} ativo(s) · {store.used}/{store.offered} usados</small></span>
+          : <ul className="pa-stores">{storeStats.map((store) => <li key={store.store_id}>
+            <span className="pa-store-name"><b>{store.name}</b><small>{store.active} ativo(s) · {store.used}/{store.offered} usados</small></span>
             <span className="ob-track" role="img" aria-label={`Conversão de ${store.name}: ${store.rate}%`}><i className="om-grow" style={{ width: `${store.rate}%` }} /></span><b>{store.rate}%</b>
             {canCredit && <span className="pa-store-acts">
-              <CsvButton filename={`pre-aprovados-${store.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`} label="Baixar lista" className="ob-chip" rows={listFor(store)} disabled={!store.active.length} />
-              <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit" disabled={!store.active.length}>Lembrar a loja</button></form>
+              {store.active > 0 && <a className="ob-chip" href={`/operador/pre-aprovados/campanha?loja=${store.store_id}`}>Baixar lista</a>}
+              <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={store.store_id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit" disabled={!store.active}>Lembrar a loja</button></form>
             </span>}</li>)}</ul>}
         <CopyMessage text={WHATSAPP} /></details>
-    </div>
+    </div> : <ErrorNote retry>Não foi possível carregar os totais de pré-aprovações.</ErrorNote>}
     {withSuggestions && <section className="ob-card" aria-labelledby="pa-sug"><div className="ob-head"><div><h2 id="pa-sug">Candidatos sem oferta vigente</h2><p>Clientes com 3 ou mais parcelas pagas e nenhuma em atraso, sem pré-aprovado em vigor. É só sugestão: a concessão é sua.</p></div><span className="ob-chip">{suggestions.length}</span></div>
-      {suggestions.length ? <ul className="ob-list">{suggestions.map((person) => <li key={person.id}><div><span className="ob-txt"><strong>{person.full_name}</strong><small>CPF {formatCpf(person.cpf)} · {storeName.get(person.store_id) ?? "loja"}</small></span>
+      {suggestionsError ? <ErrorNote retry>Não foi possível carregar os candidatos.</ErrorNote> : suggestions.length ? <ul className="ob-list">{suggestions.map((person) => <li key={person.id}><div><span className="ob-txt"><strong>{person.full_name}</strong><small>CPF {formatCpf(person.cpf)} · {person.store_name}</small></span>
         <ModalAction label="Conceder" title={`Conceder a ${person.full_name}`} triggerClassName="ob-chip">{grantForm(person.cpf)}</ModalAction></div></li>)}</ul>
         : <div className="ob-ghost">Nenhum cliente com esse histórico sem oferta em vigor agora.</div>}</section>}
   </div>;

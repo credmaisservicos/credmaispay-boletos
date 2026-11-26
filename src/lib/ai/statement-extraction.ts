@@ -70,14 +70,17 @@ export async function extractPendingStatements(admin: SupabaseClient, maxDocumen
           confidence_bp: item.confidence === null ? null : Math.round(item.confidence * 10000), text_sha256: createHash("sha256").update(item.text).digest("hex"),
         })));
       }
-      const result = texts ? await aiStatementFromText(texts, doc.statement_month) : await aiStatementExtraction({ type: "bank_statement", mime: doc.mime_type, data: bytes }, doc.statement_month);
+      const months = doc.statement_month ? [doc.statement_month, ...(doc.additional_statement_months ?? [])] : [];
+      const result = texts ? await aiStatementFromText(texts, months) : await aiStatementExtraction({ type: "bank_statement", mime: doc.mime_type, data: bytes }, months);
       const usage = { model: result.model, input_tokens: result.inputTokens, output_tokens: result.outputTokens, source, ocr_error: ocrError };
-      if (!result.value || !result.value.legible || !result.value.lines.length) {
+      const declaredMonths = new Set(months.map((month) => month.slice(0, 7)));
+      const lines = result.value?.lines.filter((line) => declaredMonths.has(line.date.slice(0, 7))) ?? [];
+      if (!result.value?.legible || !lines.length) {
         await finish({ ...usage, status: "unavailable", summary: result.value && !result.value.legible ? "Extrato ilegível ou incompleto." : "A IA não conseguiu transcrever este extrato." });
         continue;
       }
       await admin.from("application_statement_lines").delete().eq("document_id", doc.id);
-      const rows = result.value.lines.map((line) => ({
+      const rows = lines.map((line) => ({
         document_id: doc.id, application_id: doc.application_id, store_id: doc.store_id, page: line.page, occurred_on: line.date,
         amount_cents: line.amount_cents, direction: line.direction, counterparty: line.counterparty, description: line.description,
       }));

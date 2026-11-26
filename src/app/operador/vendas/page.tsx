@@ -5,6 +5,7 @@ import { Download, MessageCircle, Phone } from "lucide-react";
 import { LineChart } from "@/components/charts";
 import { ActionMenu } from "@/components/action-menu";
 import { ErrorNote } from "@/components/ui";
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { telHref, whatsappHref } from "@/lib/operator/sales-customers-view";
@@ -21,9 +22,9 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
   const filters = await searchParams;
   const today = todayInBrazil();
   const storeFilter = filters.loja && UUID.test(filters.loja) ? filters.loja : null;
-  const [{ rows, error, total, page }, { data: stores }, { data: monthly, error: monthlyError }] = await Promise.all([
+  const [{ rows, error, total, page }, { data: stores, error: storesError }, { data: monthly, error: monthlyError }] = await Promise.all([
     loadSales(client, filters, today),
-    client.from("stores").select("id, name").order("name").limit(500),
+    loadOperatorStoreOptions(client),
     client.rpc("operator_monthly_series", { p_months: 12, p_store_id: storeFilter }),
   ]);
   const months = ((monthly ?? []) as { month: string; sold_cents: number }[]).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), value: Number(row.sold_cents), display: formatCents(Number(row.sold_cents)) }));
@@ -74,6 +75,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
       </SearchForm>
       <p className="ob-quiet">{total} venda(s) · página {page} de {pages}</p>
       {error && <ErrorNote retry>Não foi possível carregar as vendas.</ErrorNote>}
+      {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
       <div className={chosen ? "vd-split has-preview" : "vd-split"}>
         <div className="vd-list">
           {!error && rows.length === 0 && <div className="vd-empty"><strong>{params.toString() ? "Nenhuma venda com estes filtros." : "Nenhuma venda concluída ainda."}</strong><span>{params.toString() ? "Tire um filtro ou mude o período para ver mais vendas." : "Quando uma loja fechar a primeira venda no crediário, ela aparece aqui com parcelas e situação."}</span>{params.toString() ? <Link className="ob-btn is-dark" href="/operador/vendas">Limpar filtros</Link> : <Link className="ob-btn is-dark" href="/operador/solicitacoes">Ver solicitações</Link>}</div>}

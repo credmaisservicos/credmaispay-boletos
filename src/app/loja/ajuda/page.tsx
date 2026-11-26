@@ -5,14 +5,18 @@ import { HelpPage, type HelpSection } from "@/components/help-page";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents } from "@/lib/ui/labels";
-import { findGuide, START_HERE } from "@/lib/store/tutorial";
+import { findGuide, guideForPath, START_HERE } from "@/lib/store/tutorial";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { RestartTourButton } from "@/components/store/store-tour";
 import { InstallApp } from "@/app/cliente/install-app";
 
-export default async function StoreHelpPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const term = String((await searchParams).q ?? "").trim().slice(0, 80);
+export default async function StoreHelpPage({ searchParams }: { searchParams: Promise<{ q?: string; tela?: string }> }) {
+  const params = await searchParams;
+  const term = String(params.q ?? "").trim().slice(0, 80);
+  const guide = typeof params.tela === "string" ? guideForPath(params.tela.slice(0, 200)) : undefined;
   const { client, membership } = await requireStore(true);
+  const canReadSupport = storeCan(membership, "suporte_ler");
+  const newTicketHref = canReadSupport && storeCan(membership, "suporte_editar") ? "/loja/suporte?novo=1#novo" : undefined;
   const [{ data: settings, error: settingsError }, { data: storeFees, error: feesError }] = await Promise.all([
     client.from("platform_settings").select("commission_rate_bps, monthly_fee_cents, setup_fee_cents, trial_days, hours_start, hours_end, support_phone, support_email").eq("singleton", true).maybeSingle(),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null; monthly_fee_cents: number | null }>(),
@@ -23,7 +27,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
   const sections: HelpSection[] = [
     { title: "Venda no crediário", items: [
       { q: "1. Simule", a: "Mostre as parcelas ao cliente antes de preencher a ficha. Simulação não é aprovação.", href: "/loja/simulador", link: "Simular parcelas" },
-      { q: "2. Envie a ficha", a: "Confira os dados e os documentos: RG/CNH, endereço, três extratos e comprovante de renda. PDF, JPG ou PNG até 20 MB.", href: "/loja/solicitacoes/nova", link: "Nova solicitação" },
+      { q: "2. Envie a ficha", a: "Confira os dados, RG/CNH, endereço, extratos de três meses e comprovante de renda. Você pode reunir meses no mesmo PDF.", href: "/loja/solicitacoes/nova", link: "Nova solicitação" },
       { q: "3. Aguarde a análise", a: `A equipe CredMaisPay toma a decisão. ${settings && !settingsError ? `Atendimento informado: das ${settings.hours_start}h às ${settings.hours_end}h.` : "Confira os horários no suporte."} Marque cliente aguardando somente quando ele estiver na loja.` },
       { q: "4. Conclua a venda", a: "Respeite a validade da aprovação, confirme o vencimento e siga o aceite do contrato antes de entregar o produto.", href: "/loja/solicitacoes", link: "Acompanhar solicitações" },
     ] },
@@ -41,7 +45,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
     { title: "Equipe, segurança e suporte", items: [
       { q: "Treinamento", a: "Leia os três módulos e responda os quizzes. A conclusão só aparece após o resultado ser salvo.", href: "/loja/treinamento", link: "Abrir treinamento" },
       { q: "Tutorial", a: "Guias passo a passo de cada tela do painel da loja, com busca e botões para abrir a tela certa.", href: "/loja/tutorial", link: "Abrir tutorial" },
-      { q: "Contato", a: settings && !settingsError ? [settings.support_phone, settings.support_email].filter(Boolean).join(" · ") || "Use o suporte no sistema." : "Contatos indisponíveis agora. Use o suporte no sistema.", href: "/loja/suporte?novo=1#novo", link: "Abrir chamado" },
+      { q: "Contato", a: settings && !settingsError ? [settings.support_phone, settings.support_email].filter(Boolean).join(" · ") || "Use o suporte no sistema." : "Contatos indisponíveis agora. Use o suporte no sistema.", href: newTicketHref, link: "Abrir chamado" },
       { q: "Segurança", a: "Cada pessoa deve ter seu próprio acesso. Ative a verificação em duas etapas e proteja os documentos dos clientes.", href: "/loja/conta", link: "Minha conta" },
     ] },
   ];
@@ -59,7 +63,8 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
     { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, need: null },
   ].filter(item => !item.need || storeCan(membership, item.need));
   return <div className="page-content ob-page ls-help">
-    <header className="ob-hello om-rise"><div><p>Ajuda · Loja</p><h1>Central de ajuda</h1><p>Você vende; a CredMaisPay analisa, cobra e repassa a parte da loja. Busque uma dúvida ou comece pelos guias.</p></div><div className="ob-acts"><RestartTourButton /><Link className="ob-btn" href="/loja/tutorial">Tutorial passo a passo</Link><Link className="ob-btn is-dark" href="/loja/suporte">Abrir suporte</Link></div></header>
+    <header className="ob-hello om-rise"><div><h1>Central de ajuda</h1><p>Busque uma dúvida ou comece pelos guias.</p></div><div className="ob-acts"><RestartTourButton /><Link className="ob-btn" href="/loja/tutorial">Tutorial</Link><Link className="ob-btn" href="/loja/treinamento">Treinamento</Link>{canReadSupport && <Link className="ob-btn is-dark" href="/loja/suporte">Suporte</Link>}</div></header>
+    {guide && <div className="info-banner"><strong>Guia da tela anterior</strong> <Link className="table-link" href={`/loja/tutorial/${guide.slug}`}>{guide.title}</Link></div>}
     <div className="ls-help-top">
       <section className="ob-card ob-dark ls-help-hero om-rise" aria-label="Buscar na ajuda">
         <h2>Qual é a sua dúvida?</h2>
@@ -77,7 +82,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
         <Link className="ob-chip" href="/loja/tutorial">Ver todos os guias</Link>
       </section>}
     </div>
-    {term && found.length === 0 && <section className="ob-card" id="ajuda-resultados"><EmptyGuide title={`Nada encontrado para “${term}”`} text="Tente outra palavra, procure no tutorial completo ou fale com a CredMaisPay."><Link className="ob-btn is-dark" href="/loja/suporte?novo=1#novo">Abrir chamado</Link><Link className="ob-btn" href={`/loja/tutorial/central-de-ajuda?ajuda=${encodeURIComponent(term)}`}>Ver guia da ajuda</Link><Link className="ob-btn" href="/loja/ajuda">Limpar busca</Link></EmptyGuide></section>}
+    {term && found.length === 0 && <section className="ob-card" id="ajuda-resultados"><EmptyGuide title={`Nada encontrado para “${term}”`} text="Tente outra palavra ou procure no tutorial completo.">{newTicketHref && <Link className="ob-btn is-dark" href={newTicketHref}>Abrir chamado</Link>}<Link className="ob-btn" href={`/loja/tutorial/central-de-ajuda?ajuda=${encodeURIComponent(term)}`}>Ver guia da ajuda</Link><Link className="ob-btn" href="/loja/ajuda">Limpar busca</Link></EmptyGuide></section>}
     {(!term || found.length > 0) && <HelpPage linkClassName="button-secondary" className="store-list-page store-complete store-help" eyebrow="" title={term ? "Resultados da busca" : "Perguntas e respostas"} intro="" embedded shortcuts={["No celular, use o menu inferior para as tarefas principais e Mais para as demais áreas.", "Tab percorre os controles; Enter abre um link ou aciona um botão; Espaço marca uma opção.", "Escape fecha o menu lateral. Use o zoom e as opções de acessibilidade do seu navegador para ajustar a leitura."]} sections={found} />}
     {/* Shows only when the browser offers installation (or on iPhone, with the steps); hidden once installed. */}
     <InstallApp title="Instale o painel da loja" text="Abra o CredMaisPay Loja direto da tela inicial do celular ou do computador, como um aplicativo." />

@@ -667,7 +667,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "financeiro",
         keywords: "repasse repasses antecipação antecipações pagamento à loja receber pix ofx csv extrato comissão",
         steps: [
-          "Abra Visão financeira › Conferir recebimentos, ou Recebimentos no menu Financeiro.",
+          "No menu, abra Dinheiro › Financeiro e escolha Recebimentos.",
           "Confira os valores em aprovação, em envio, em revisão e confirmados. Use Conta de recebimento para conferir o destino.",
           "Use os atalhos Todos, Este mês, Mês passado ou Aguardando envio, ou filtre por Cliente, CPF ou protocolo, Situação, Origem e datas e toque em Filtrar.",
           "Abra um item para conferir o valor bruto da venda, a comissão, o valor líquido da loja e a situação do envio.",
@@ -689,14 +689,13 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "financeiro",
         keywords: "caixa fechamento dia imprimir csv vendas por vendedor",
         steps: [
-          "Abra Recebimentos › Movimento do dia.",
+          "No menu, abra Dinheiro › Financeiro e escolha Movimento do dia.",
           "Escolha o dia com Dia anterior, Próximo dia, Ontem, Hoje ou a data e Consultar (datas futuras não valem).",
           "Leia Pago pelos clientes à CredMaisPay, Caixa do crediário, Recebimentos por forma, Antecipações para a loja e Vendas por vendedor.",
           "Em Exportar ou imprimir, use Baixar CSV deste dia ou Imprimir caixa.",
         ],
         notes: [
           "Os valores não são o caixa físico da loja: mostram o crediário. Vendas canceladas não entram em Vendas.",
-          "O responsável vê também o atalho Abrir desempenho da equipe.",
         ],
         links: [{ href: "/loja/caixa", label: "Movimento do dia" }, { href: "/loja/caixa/exportar", label: "Baixar CSV de hoje" }],
         related: ["recebimentos", "saude-da-carteira"],
@@ -708,7 +707,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "financeiro",
         keywords: "relatório relatorios inadimplência atraso aprovação conversão segmento",
         steps: [
-          "Abra Relatórios › Saúde da carteira.",
+          "No menu, abra Dinheiro › Financeiro e escolha Saúde da carteira.",
           "Escolha 30 dias, 90 dias ou 180 dias.",
           "Veja Vendas, Aprovação, Inadimplência e Fichas → venda, e o Resultado do período comparado ao período anterior.",
           "Em Carteira hoje, toque em Ver clientes em atraso para abrir a lista de clientes filtrada.",
@@ -728,7 +727,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "financeiro",
         keywords: "mensalidade adesão taxa bloqueio bloqueada pix boleto plano",
         steps: [
-          "Abra Mensalidade no menu Financeiro.",
+          "Em Dinheiro, abra Mensalidade. Se você tiver acesso ao Financeiro, Mensalidade fica entre as abas dessa área.",
           "Confira o período grátis e as cobranças: Taxa de adesão e Mensalidade de cada mês.",
           "Toque em Pagar com Pix (ou Gerar novo Pix) e pague pelo QR ou por Copiar código Pix. Se houver boleto, use Abrir boleto.",
           "Depois da confirmação do pagamento a cobrança passa para Paga.",
@@ -748,7 +747,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "responsavel",
         keywords: "desempenho meta metas ranking vendedor pódio",
         steps: [
-          "Abra Relatórios › Desempenho por vendedor (tela Metas e ranking).",
+          "Use o botão Metas e ranking deste guia para abrir a tela de desempenho.",
           "Escolha o período e veja o Pódio do período e o Ranking da equipe; busque por Nome ou e-mail e ordene.",
           "Em Metas do mês, use Definir meta mensal ou Editar meta mensal, informe o valor e toque em Salvar meta.",
           "Para tirar uma meta, use Remover meta mensal e confirme.",
@@ -818,7 +817,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "mural recado aviso equipe fixar",
         steps: [
-          "Abra Novidades › Mural da equipe.",
+          "Use o botão Mural da equipe deste guia para abrir os recados.",
           "Toque em Escrever recado, digite a Mensagem para a equipe (até 1.000 caracteres) e Publicar recado.",
           "Filtre por Todos os recados, Escritos por mim ou Fixados.",
           "Quem escreveu (ou o responsável) pode Editar recado ou Apagar recado.",
@@ -903,7 +902,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "notificação aviso sino lida arquivar",
         steps: [
-          "Abra Notificações no menu Loja.",
+          "Abra Avisos no menu Minha loja e escolha Notificações.",
           "Alterne entre Ativas, Não lidas e Arquivadas e filtre por Tipo de aviso.",
           "Use Marcar como lida ou Arquivar notificação; selecione várias para Marcar seleção como lida ou Arquivar seleção.",
         ],
@@ -918,13 +917,13 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "comunicado novidades o que mudou recursos aviso",
         steps: [
-          "Abra Novidades › Comunicados para ler os avisos da CredMaisPay; os novos têm a marca Novo.",
+          "Abra Avisos no menu Minha loja e escolha Comunicados. Os comunicados ainda não lidos têm a marca Novo.",
           "Use Marcar como lido ou Marcar todos como lidos.",
-          "Em Novidades › O que mudou, veja os recursos do painel disponíveis para o seu perfil.",
+          "Use o botão Recursos do painel deste guia para encontrar os guias de uso.",
         ],
         notes: [],
-        links: [{ href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "O que mudou" }],
-        related: ["mural-da-equipe", "notificacoes"],
+        links: [{ href: "/loja/comunicados", label: "Comunicados" }, { href: "/loja/novidades", label: "Recursos do painel" }],
+        related: ["notificacoes"],
       },
       {
         slug: "avaliacoes",
@@ -948,7 +947,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "suporte chamado ajuda atendimento ticket contato",
         steps: [
-          "Abra Ajuda e suporte › Falar com a CredMaisPay.",
+          "Use o botão Ajuda no painel e escolha Suporte.",
           "Use o assistente para dúvidas sobre o app. Para falar com a equipe, abra Novo chamado, escolha a categoria e descreva o que aconteceu.",
           "Abra a conversa em Em andamento para acompanhar o retorno, responder ou anexar um arquivo.",
           "Quando resolver, abra Gerenciar chamado e use Encerrar chamado. Uma nova resposta reabre a conversa.",
@@ -968,8 +967,8 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "ajuda como funciona treinamento quiz curso",
         steps: [
-          "Abra Ajuda e suporte › Como funciona para ver as condições atuais da loja e os passos de cada tarefa; use Buscar na ajuda.",
-          "Abra Ajuda e suporte › Treinamento e leia os três módulos: Como montar uma boa ficha, Concluir a venda e o contrato e Cobrança e atendimento.",
+          "Use o botão Ajuda no painel para conferir as condições atuais da loja e buscar uma dúvida.",
+          "Na central de ajuda, abra Treinamento e leia os três módulos: Como montar uma boa ficha, Concluir a venda e o contrato e Cobrança e atendimento.",
           "Responda o quiz de cada módulo e toque em Conferir respostas.",
         ],
         notes: [

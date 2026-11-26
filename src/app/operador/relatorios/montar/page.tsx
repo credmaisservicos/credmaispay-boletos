@@ -1,3 +1,4 @@
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
 import { ErrorNote } from "@/components/ui";
@@ -15,8 +16,8 @@ export default async function ReportBuilderPage({ searchParams }: { searchParams
   const { client } = await requireOperator();
   const params = await searchParams;
   const one = (key: string) => typeof params[key] === "string" ? params[key] as string : "";
-  const [{ data: stores }, { data: presets, error: presetError }] = await Promise.all([
-    client.from("stores").select("id, name").not("slug", "like", "loja-teste-qa-%").order("name").limit(1000),
+  const [{ data: stores, error: storesError }, { data: presets, error: presetError }] = await Promise.all([
+    loadOperatorStoreOptions(client, "reports"),
     client.from("operator_report_presets").select("id, title, definition").order("created_at", { ascending: false }).limit(100),
   ]);
   const selected = presets?.find((preset) => preset.id === one("modelo"));
@@ -27,6 +28,7 @@ export default async function ReportBuilderPage({ searchParams }: { searchParams
   const storeLabel = values.loja ? (stores ?? []).find((store) => store.id === values.loja)?.name ?? "Loja indisponível" : "Todas as lojas";
   const periodLabel = values.de || values.ate ? `${values.de ? values.de.split("-").reverse().join("/") : "início"} a ${values.ate ? values.ate.split("-").reverse().join("/") : "hoje"}` : "Todo o histórico";
   return <div className="page-content ob-page mr-page">
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     <header className="ob-hello">
       <div><p>Escolha a base, o período, a loja e as colunas. A planilha abre no Excel ou no Google Planilhas (até 10 mil linhas).</p><h1>Montar relatório</h1></div>
       <div className="ob-acts"><Link className="ob-btn" href="/operador/relatorios">Relatórios financeiros</Link></div>

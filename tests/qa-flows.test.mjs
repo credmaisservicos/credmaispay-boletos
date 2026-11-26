@@ -174,11 +174,12 @@ test("global search read failure never claims no results", async () => {
 test("preapproval filters reject inherited keys before querying", async () => {
   let selected;
   const Page = load("../src/app/operador/pre-aprovados/page.tsx", {
-    "@/lib/operator/context": { requireOperator: async () => ({ client: { rpc: async (_name, args) => { selected = args.p_filter; return { data: [], error: null }; }, from: () => { const query = { select: () => query, is: () => query, gte: () => query, limit: async () => ({ data: [], error: null }) }; return query; } }, membership: { operator_role: "admin" } }) },
+    "@/lib/operator/context": { requireOperator: async () => ({ client: { rpc: async (name, args) => { if (name === "operator_preapproval_list") { selected = args.p_filter; return { data: [], error: null }; } return { data: null, error: null }; } }, membership: { operator_role: "admin" } }) },
     "@/lib/operator/permissions": { operatorCan: () => true },
     "@/app/actions/preapprovals": {},
     "@/app/actions/credit-lists": {},
-    "@/lib/queries/batch": { selectAllPages: async () => ({ data: [], error: null }), selectByIds: async () => ({ data: [], error: null }) },
+    "@/lib/queries/batch": { selectByIds: async () => ({ data: [], error: null }) },
+    "@/components/list-pagination": { positivePage: () => 1, ListPagination: "ListPagination" },
     "./copy-message": {},
     "./pre-aprovados.css": {},
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-06", formatCents: String, formatCpf: String, formatDateTime: String, formatDay: String },

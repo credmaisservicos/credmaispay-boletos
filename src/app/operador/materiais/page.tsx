@@ -1,3 +1,4 @@
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ImagePlus, Search } from "lucide-react";
 import { CountUp } from "@/components/operator/count-up";
 import { deleteMaterial, deleteMaterialsBatch, retryMaterialCleanup } from "@/app/actions/admin-management";
@@ -18,9 +19,9 @@ import "./materiais.css";
 export default async function OperatorMaterialsPage({ searchParams }: { searchParams: Promise<{ editado?: string; desativado?: string; reativado?: string; excluido?: string; removidos?: string; limpo?: string; erro?: string; tipo?: string; situacao?: string; q?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
-  const [{ data, error }, { data: storeRows }, { data: cleanupRows }] = await Promise.all([
+  const [{ data, error }, { data: storeRows, error: storesError }, { data: cleanupRows }] = await Promise.all([
     client.from("marketing_materials").select("id, title, description, kind, object_path, mime_type, caption, starts_on, ends_on, active, audience, segment, store_id, deletion_pending, created_at").order("created_at", { ascending: false }).limit(200),
-    client.from("stores").select("id, name").eq("active", true).not("slug", "like", "loja-teste-qa-%").order("name").limit(1000),
+    loadOperatorStoreOptions(client, "materials"),
     client.from("marketing_material_cleanup").select("material_id"),
   ]);
   const allMaterials = (data ?? []) as (Material & { store_id: string | null; deletion_pending: boolean })[];
@@ -42,6 +43,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
   };
 
   return <div className="page-content ob-page mt-page">
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     <header className="ob-hello">
       <div><p>Banners, cartazes, posts, stories, vídeos e promoções para as lojas anunciarem o crediário. As lojas recebem aviso e baixam no painel delas.</p><h1>Materiais de divulgação</h1></div>
       <div className="ob-acts"><a className="ob-btn is-dark" href="#mt-opticas"><ImagePlus size={15} aria-hidden="true" /> Publicar artes de ótica</a><a className="ob-btn" href="#mt-novo">Publicar material</a></div>

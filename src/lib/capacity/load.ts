@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyzeCapacity, CAPACITY_POLICY, isExpenseCategory, type Adjustment, type CapacityInput, type CapacityResult, type Frequency, type StatementLine } from "@/lib/capacity/analyze";
 
-export type StatementRun = { documentId: string; month: string | null; status: string; lineCount: number; truncated: boolean; attempts: number; summary: string | null; source: string | null; ocrError: string | null };
+export type StatementRun = { documentId: string; months: string[]; status: string; lineCount: number; truncated: boolean; attempts: number; summary: string | null; source: string | null; ocrError: string | null };
 export type LoadedCapacity = { input: CapacityInput; documentIds: string[]; runs: StatementRun[]; adjustments: (Adjustment & { id: string })[] };
 
 /** Gathers the stored evidence of an application. The client decides who may read: operator session or service role. */
@@ -11,7 +11,7 @@ export async function loadCapacity(client: SupabaseClient, applicationId: string
   if (!application) return null;
   const [{ data: customer }, { data: documents }, { data: declared }, { data: adjustments }, { data: runs }, { data: commitment }] = await Promise.all([
     client.from("customers").select("full_name, monthly_income_cents").eq("id", application.customer_id).maybeSingle(),
-    client.from("application_documents").select("id, statement_month").eq("application_id", applicationId).eq("active", true).eq("document_type", "bank_statement").order("statement_month"),
+    client.from("application_documents").select("id, statement_month, additional_statement_months").eq("application_id", applicationId).eq("active", true).eq("document_type", "bank_statement").order("statement_month"),
     client.from("application_declared_expenses").select("category, monthly_cents").eq("application_id", applicationId),
     client.from("application_capacity_adjustments").select("id, target_type, target_key, category, monthly_cents, reason, created_at").eq("application_id", applicationId).order("created_at"),
     client.from("application_statement_runs").select("document_id, status, line_count, truncated, attempts, summary, source, ocr_error").eq("application_id", applicationId),
@@ -21,9 +21,9 @@ export async function loadCapacity(client: SupabaseClient, applicationId: string
   const { data: lineRows } = documentIds.length
     ? await client.from("application_statement_lines").select("id, document_id, page, occurred_on, amount_cents, direction, counterparty, description").in("document_id", documentIds).order("occurred_on").limit(2000)
     : { data: [] };
-  const monthOf = new Map((documents ?? []).map((row) => [row.id as string, (row.statement_month as string | null) ?? null]));
-  const runList: StatementRun[] = (runs ?? []).filter((row) => monthOf.has(row.document_id)).map((row) => ({
-    documentId: row.document_id, month: monthOf.get(row.document_id) ?? null, status: row.status, lineCount: Number(row.line_count), truncated: Boolean(row.truncated), attempts: Number(row.attempts), summary: row.summary, source: row.source ?? null, ocrError: row.ocr_error ?? null,
+  const monthsOf = new Map<string, string[]>((documents ?? []).map((row) => [row.id, row.statement_month ? [row.statement_month, ...(row.additional_statement_months ?? [])] : []]));
+  const runList: StatementRun[] = (runs ?? []).filter((row) => monthsOf.has(row.document_id)).map((row) => ({
+    documentId: row.document_id, months: monthsOf.get(row.document_id) ?? [], status: row.status, lineCount: Number(row.line_count), truncated: Boolean(row.truncated), attempts: Number(row.attempts), summary: row.summary, source: row.source ?? null, ocrError: row.ocr_error ?? null,
   }));
   const finished = new Set(runList.filter((run) => run.status === "done" || run.status === "unavailable" || (run.status === "failed" && run.attempts >= 3)).map((run) => run.documentId));
   const adjustmentList = (adjustments ?? []).map((row) => ({
@@ -35,7 +35,7 @@ export async function loadCapacity(client: SupabaseClient, applicationId: string
     lines: (lineRows ?? []).map((row): StatementLine => ({
       id: row.id, documentId: row.document_id, page: row.page, occurredOn: row.occurred_on, amountCents: Number(row.amount_cents), direction: row.direction, counterparty: row.counterparty, description: row.description,
     })),
-    statementMonths: (documents ?? []).flatMap((row) => row.statement_month ? [row.statement_month as string] : []),
+    statementMonths: [...monthsOf.values()].flat(),
     declaredIncomeCents: customer?.monthly_income_cents === null || customer?.monthly_income_cents === undefined ? null : Number(customer.monthly_income_cents),
     declaredExpenses: (declared ?? []).flatMap((row) => isExpenseCategory(row.category) ? [{ category: row.category, monthlyCents: Number(row.monthly_cents) }] : []),
     internalMonthlyCents: Math.max(0, Number((commitment as { other_monthly_cents?: number } | null)?.other_monthly_cents ?? 0)),

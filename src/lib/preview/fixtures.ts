@@ -191,6 +191,7 @@ const documents: Row[] = applications.flatMap((application, appIndex) => documen
   id: uid(10, appIndex * 10 + index + 1), application_id: application.id, store_id: application.store_id, document_type: type,
   file_name: `${type}-${index + 1}.pdf`, file_size_bytes: 240_000 + index * 1000, mime_type: "application/pdf",
   statement_month: type === "bank_statement" ? `${day(-30 * (index - 1)).slice(0, 7)}-01` : null,
+  additional_statement_months: [],
   active: !(appIndex === 2 && type === "address"), created_at: application.created_at,
 })));
 

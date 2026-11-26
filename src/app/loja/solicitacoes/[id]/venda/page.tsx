@@ -27,6 +27,7 @@ import { formatCnpj } from "@/lib/validation/cnpj";
 import { hideEmail, hidePhone } from "@/lib/ui/masks";
 
 const ENTRY_ERRORS: Record<string, string> = {
+  vencimento: "Confira o primeiro vencimento. Escolha uma data entre hoje e os próximos 90 dias.",
   "entrada-not_configured": "A integração com o Asaas ainda não está configurada no servidor.",
   "entrada-store_document": "Complete o CNPJ ou CPF da loja no cadastro para gerar o Pix pago pela loja.",
   "entrada-unsupported_frequency": "Pix Automático vale só para vendas mensais ou semanais.",
@@ -66,12 +67,15 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     <ErrorNote retry>Não foi possível carregar a venda ou a aprovação. Tente novamente antes de continuar.</ErrorNote>
   </div>;
   const today = todayInBrazil();
+  const lastDue = addDays(today, 90);
+  const proposedDue = application.proposed_first_due_on;
+  const reuseDue = proposedDue >= today && proposedDue <= lastDue;
   const approvalValid = application.status === "approved" && decision?.action === "approved" && decision.valid_until >= today;
   if (!sale && !approvalValid) redirect(detailHref);
   const [{ data: customer }, { data: contract, error: contractError }, { data: holidays }, { data: firstInstallment, error: firstInstallmentError }, { data: delivery, error: deliveryError }] = await Promise.all([
     client.from("customers").select("full_name, phone, email").eq("id", application.customer_id).maybeSingle(),
     sale && canReadContract ? client.from("sale_contracts").select("status, accepted_at, accepted_name").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
-    client.from("holidays").select("day, name").gte("day", today).lte("day", addDays(today, 120)),
+    !sale && !reuseDue ? client.from("holidays").select("day, name").gte("day", today).lte("day", lastDue) : Promise.resolve({ data: null }),
     sale ? client.from("installments").select("due_on, status, boleto_url, digitable_line").eq("sale_id", sale.id).order("installment_number").limit(1).maybeSingle() : Promise.resolve({ data: null, error: null }),
     sale ? client.from("sale_deliveries").select("delivered_on, scheduled_on").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
@@ -95,9 +99,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const entryNeeded = Boolean(sale && sale.entry_cents > 0 && sale.entry_status !== "not_required");
   const entryPaid = sale?.entry_status === "paid";
   const accepted = contract?.status === "accepted";
-  const waiting = Boolean(sale && sale.status === "active" && ((entryNeeded && !entryPaid && sale.entry_status !== "cancelled") || contract?.status === "pending" || (canReadContract && !contract && !contractError)));
+  const waiting = Boolean(sale && sale.status === "active" && ((entryNeeded && !entryPaid && sale.entry_status !== "cancelled") || contract?.status === "pending"));
   const customerPhone = customer.phone.replace(/\D/g, "");
-  const dueDate = application.proposed_first_due_on >= today ? application.proposed_first_due_on : today;
   const firstBoletoReady = Boolean(firstInstallment?.boleto_url || firstInstallment?.digitable_line);
   const boletoPending = accepted && Boolean(firstInstallment && !["paid", "cancelled"].includes(firstInstallment.status) && !firstBoletoReady && automatic?.status !== "active");
   const entryIssue = sale && !sale.entry_pix_copy_paste && automatic?.status !== "active" ? entryIssueMessage(sale.entry_issue_status) : null;
@@ -133,17 +136,18 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     {!sale && decision && !canSensitive && <section className="ob-card"><h2>Confirmar a venda</h2><p className="status-explainer">Seu acesso não permite concluir a venda. Peça ao responsável da loja ou a quem tem essa permissão.</p></section>}
     {!sale && decision && canSensitive && <section className="ob-card ob-dark" id="confirmar-venda" tabIndex={-1}>
       <h2>Confirmar a venda</h2>
-      <p>Aprovação válida até {formatDay(decision.valid_until)}. Confira as condições e o primeiro vencimento com o cliente.</p>
+      <p>Aprovação válida até {formatDay(decision.valid_until)}. Confira as condições com o cliente.</p>
       <dl className="lv-facts">
         <div><dt>Valor aprovado</dt><dd>{formatCents(decision.approved_sale_amount_cents)}</dd></div>
         <div><dt>Entrada</dt><dd>{decision.approved_entry_cents > 0 ? formatCents(decision.approved_entry_cents) : "Sem entrada"}</dd></div>
         <div><dt>Parcelamento</dt><dd>{decision.approved_installment_count} × até {formatCents(decision.approved_installment_cents)} · {frequencyLabel(decision.approved_payment_frequency ?? "monthly")}</dd></div>
         <div><dt>Total parcelado</dt><dd>{formatCents(decision.approved_total_installments_cents)}</dd></div>
+        {reuseDue && <div><dt>Primeiro vencimento</dt><dd>{formatDay(proposedDue)}</dd></div>}
       </dl>
       <form action={completeSale} className="sale-completion">
         <input type="hidden" name="application_id" value={application.id} />
         <input type="hidden" name="voltar" value={listQuery} />
-        <div className="form-field"><label htmlFor="first_due_on">Vencimento da primeira parcela</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue={dueDate} min={today} max={addDays(today, 90)} holidays={holidays ?? []} /><small className="form-microcopy">Entre hoje e os próximos 90 dias.</small></div>
+        {!reuseDue && <div className="form-field"><label htmlFor="first_due_on">Novo primeiro vencimento</label><DueDateInput id="first_due_on" name="first_due_on" defaultValue="" min={today} max={lastDue} holidays={holidays ?? []} /><small className="form-microcopy">A data da proposta ({formatDay(proposedDue)}) está fora do intervalo de hoje aos próximos 90 dias.</small></div>}
         <PendingSubmit className="button-primary" pendingLabel="Confirmando venda…"><WalletCards size={16} aria-hidden /> Confirmar venda</PendingSubmit>
       </form>
     </section>}
@@ -151,7 +155,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     {sale && <>
       {sale.status === "cancelled" && <section className="ob-card"><h2>Venda cancelada</h2><p className="status-explainer">Consulte o histórico na ficha da solicitação. O carnê não deve ser entregue.</p></section>}
       {sale.status === "active" && contractError && <section className="ob-card" role="alert"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Não foi possível consultar o contrato</h2><p className="status-explainer">Atualize esta página antes de orientar o cliente.</p><a className="table-link" href={saleHref}>Tentar novamente</a></section>}
-      {sale.status === "active" && canReadContract && !contract && !contractError && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato</h2><p className="status-explainer">A CredMaisPay ainda não gerou o contrato desta venda. Esta tela atualiza sozinha quando ele estiver disponível.</p><a className="table-link" href={saleHref}>Atualizar agora</a></section>}
+      {sale.status === "active" && canReadContract && !contract && !contractError && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato indisponível</h2><p className="status-explainer">Peça à CredMaisPay para conferir esta venda antes de enviar o link.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
       {sale.status === "active" && contract?.status === "cancelled" && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato cancelado</h2><p className="status-explainer">Peça à CredMaisPay para conferir a situação da venda.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
       {sale.status === "active" && contract?.status === "pending" && <section className="ob-card ob-dark lv-sale-hero" id="contrato" tabIndex={-1} aria-labelledby="await-accept">
         <div className="ob-head"><h2 id="await-accept">Link de aceite</h2><span className="om-live" aria-hidden="true" /></div>

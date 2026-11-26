@@ -119,13 +119,12 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
 
       <section className="ob-card om-rise" id="vendedores">
         <details><summary className="disclosure-button">Vendas por vendedor</summary>
-        <p className="ob-quiet">Por quem cadastrou a solicitação, como em Desempenho por vendedor.</p>
+        <p className="ob-quiet">Vendas agrupadas por quem cadastrou a solicitação.</p>
         {!sellerRows ? <ErrorNote retry>Não foi possível consultar as vendas por vendedor.</ErrorNote> : sellers.length === 0 ? <p className="ob-ghost">Nenhuma venda registrada em {formatDay(day)}. Consulte outro dia no seletor acima.</p> : <ol className="cx-bars om-stagger" aria-label="Vendas por vendedor">{sellers.map((row, index) => <li key={`${row.name}-${index}`}>
           <span className="cx-bar-top"><span>{sellerName(row.name)}</span><strong>{formatCents(Number(row.amount_cents))}</strong></span>
           <span className="cx-track" aria-hidden><i className="om-grow" style={{ width: `${Math.round(Number(row.amount_cents) / maxSeller * 100)}%` }} /></span>
           <small>{row.count} venda(s)</small>
         </li>)}</ol>}
-        {membership.role === "store_admin" && <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href="/loja/desempenho">Ver desempenho</Link></div>}
         </details>
       </section>
       </div>

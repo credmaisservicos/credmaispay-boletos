@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { TaskCard } from "@/components/operator/task-card";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { ErrorNote } from "@/components/ui";
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { cpfHref } from "@/lib/security/document-ref.mjs";
@@ -22,11 +23,11 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   // The generated types do not know repeat_rule, store_id and customer_id yet.
   const loose = client as unknown as SupabaseClient;
   const reminders = loose.from("operator_tasks").select(select).eq("created_by", user.id);
-  const [{ data, error }, { data: storeRows }] = await Promise.all([
+  const [{ data, error }, { data: storeRows, error: storesError }] = await Promise.all([
     done
       ? reminders.not("done_at", "is", null).order("done_at", { ascending: false }).limit(300)
       : reminders.is("done_at", null).order("due_at").limit(300),
-    client.from("stores").select("id, name").eq("active", true).order("name").limit(500),
+    loadOperatorStoreOptions(client, "active"),
   ]);
   const visibleTasks = (data ?? []) as Task[];
   const tasks = done ? [] : visibleTasks;
@@ -60,6 +61,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     {params.excluida && <div className="info-banner" role="status">Lembrete excluído.</div>}
     {params.erro && <ErrorNote>{params.erro === "editar" ? "Não foi possível salvar o lembrete. Informe o que fazer (2 a 200 caracteres) e quando." : params.erro === "cpf" ? "Não encontramos um cliente com este CPF. Confira o número ou deixe o campo em branco." : params.erro === "salvar" || params.erro === "excluir" ? "Não foi possível alterar este lembrete. Atualize a página e tente de novo; só quem criou o lembrete pode mudá-lo." : "Não foi possível criar o lembrete. Informe o que fazer e quando."}</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os lembretes.</ErrorNote>}
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     {!done && <section className="ob-card rem-new" aria-label="Criar lembrete">
       <TaskQuickAdd key={params.erro ?? "create"} back="/operador/tarefas" initialOpen={params.erro === "tarefa" || params.erro === "cpf"} stores={stores} />
     </section>}

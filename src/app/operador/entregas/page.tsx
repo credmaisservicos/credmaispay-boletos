@@ -45,7 +45,11 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
   const canRecover = operatorCan(membership.operator_role ?? "admin", "admin");
   return <div className="page-content ob-page">
     <header className="ob-hello"><h1>Entregas e recuperação</h1>
-      <div className="ob-acts"><Link href="/operador/saude" className="ob-btn">Saúde do sistema</Link></div></header>
+      <div className="ob-acts">
+        <Link href="/operador/cobrancas/lembretes" className="ob-btn">Avisos automáticos</Link>
+        {canRecover && <><Link href="/operador/mensagens" className="ob-btn">Mensagens automáticas</Link><Link href="/operador/whatsapp" className="ob-btn">WhatsApp</Link></>}
+        <Link href="/operador/saude" className="ob-btn">Saúde do sistema</Link>
+      </div></header>
     {params.atualizada && <p className="info-banner" role="status">Conferência registrada. Uma tentativa liberada será processada pela próxima rotina, enquanto o lembrete ainda for aplicável.</p>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.salvar}</ErrorNote>}
     <section className="ob-card" aria-label="Lista de entregas">

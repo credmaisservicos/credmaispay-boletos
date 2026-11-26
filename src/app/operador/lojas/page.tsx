@@ -2,6 +2,8 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, MessageCircle, Phone, Search, Store } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
+import { ListPagination, positivePage } from "@/components/list-pagination";
+import { selectAllPages } from "@/lib/queries/batch";
 import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { phoneDigits, storeAlerts, storeHealthLevel } from "@/lib/store/health";
 import { requireOperator } from "@/lib/operator/context";
@@ -11,44 +13,50 @@ import { addDays } from "@/lib/ui/dates";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import "./lojas.css";
 
+type DirectoryStore = Partial<StoreRegistrationRow> & {
+  id: string; name: string; created_at: string; active: boolean; payout_method: string | null; parent_store_id: string | null;
+  city: string | null; state: string | null; address_line: string | null; address_number: string | null;
+};
+type DirectoryMetrics = { store_id: string; sold_cents: number; open_cents: number; overdue_cents: number; open_count: number; blocked: boolean };
+
 const ERRORS: Record<string, string> = { cadastro: "Não foi possível cadastrar a loja. Verifique nome e identificador e tente novamente.", convite: "Não foi possível enviar o convite. Confira o e-mail e tente novamente.", usuario: "Não foi possível alterar o acesso do usuário.", loja: "Não foi possível alterar a situação da loja." };
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 const locationOf = (store: { city: string | null; state: string | null }) => store.city ? [store.city, store.state].filter(Boolean).join("/") : "";
 const addressOf = (store: { address_line: string | null; address_number: string | null }) => store.address_line ? [store.address_line, store.address_number].filter(Boolean).join(", ") : "";
 
 /** Store network: dense list with a side preview (health, numbers and the next step) for the selected store. */
-export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string; q?: string; filtro?: string; ordem?: string; previa?: string }> }) {
+export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string; q?: string; filtro?: string; ordem?: string; previa?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
   const canReviewSignups = operatorCan(membership.operator_role ?? "admin", "admin");
-  const [{ data: stores, error }, { data: openApplications, error: openApplicationsError }, { data: performance, error: performanceError }, signups, params] = await Promise.all([
-    client.from("stores").select("id, name, slug, active, created_at, person_type, cnpj, owner_cpf, legal_name, segment, responsible_name, responsible_phone, whatsapp, phone, email, postal_code, address_line, address_number, city, state, payout_method, parent_store_id").order("name", { ascending: true }),
-    client.from("applications").select("store_id").in("status", ["submitted", "in_review", "needs_information"]).limit(2000),
-    // Same database aggregation as the management panel (last 30 days; balances are current).
-    client.rpc("operator_dashboard", { p_since: addDays(todayInBrazil(), -30) }),
+  const today = todayInBrazil();
+  const [{ data: stores, error }, signups, params] = await Promise.all([
+    selectAllPages<DirectoryStore>((from, to) => client.from("stores")
+      .select("id, name, slug, active, created_at, person_type, cnpj, owner_cpf, legal_name, segment, responsible_name, responsible_phone, whatsapp, phone, email, postal_code, address_line, address_number, city, state, payout_method, parent_store_id")
+      .order("name").order("id").range(from, to), Infinity),
     canReviewSignups
       ? client.from("store_signup_requests").select("id", { count: "exact", head: true }).eq("status", "pending")
       : Promise.resolve({ count: null, error: null }),
     searchParams,
   ]);
-  const today = todayInBrazil();
-  // Same rule the store panel enforces (setup overdue beyond the grace period), checked in the database.
-  const billingStates = new Map(await Promise.all((stores ?? []).filter((store) => store.active).map(async (store) => {
-    const { data, error } = await client.rpc("store_billing_block", { p_store_id: store.id });
-    return [store.id, !error && typeof data === "boolean" ? data : null] as const;
-  })));
-  const unknownBillingIds = new Set([...billingStates].filter(([, blocked]) => blocked === null).map(([id]) => id));
-  const perf = new Map(((performance ?? []) as { store_id: string; sold_cents: number | string; open_cents: number | string; overdue_cents: number | string }[]).map((row) => [row.store_id, { sold: Number(row.sold_cents), open: Number(row.open_cents), overdue: Number(row.overdue_cents) }]));
-  const openByStore = new Map<string, number>();
-  for (const row of openApplications ?? []) openByStore.set(row.store_id, (openByStore.get(row.store_id) ?? 0) + 1);
+  const metrics = new Map<string, DirectoryMetrics>();
+  if (!error) {
+    const since = addDays(today, -30);
+    for (let start = 0; start < stores.length; start += 500) {
+      const { data, error } = await client.rpc("operator_store_directory_metrics", { p_stores: stores.slice(start, start + 500).map((store) => store.id), p_since: since });
+      if (!error) for (const metric of (data ?? []) as DirectoryMetrics[]) metrics.set(metric.store_id, metric);
+    }
+  }
+  const performanceError = metrics.size !== stores.length;
+  const unknownBillingIds = new Set(stores.filter((store) => store.active && !metrics.has(store.id)).map((store) => store.id));
   const info = new Map((stores ?? []).map((store) => {
-    const p = perf.get(store.id) ?? { sold: 0, open: 0, overdue: 0 };
-    const missing = registrationMissing(store as unknown as StoreRegistrationRow).length;
-    const alerts = storeAlerts({ active: store.active, blocked: store.active ? billingStates.get(store.id) ?? null : false, hasPayout: Boolean(store.payout_method), missingFields: missing, openCents: p.open, overdueCents: p.overdue, sold30Cents: p.sold, createdOn: (store.created_at ?? today).slice(0, 10), today });
+    const metric = metrics.get(store.id);
+    const p = { sold: Number(metric?.sold_cents ?? 0), open: Number(metric?.open_cents ?? 0), overdue: Number(metric?.overdue_cents ?? 0) };
+    const missing = registrationMissing(store).length;
+    const alerts = storeAlerts({ active: store.active, blocked: metric?.blocked ?? null, hasPayout: Boolean(store.payout_method), missingFields: missing, openCents: p.open, overdueCents: p.overdue, sold30Cents: metric ? p.sold : Infinity, createdOn: (store.created_at ?? today).slice(0, 10), today });
     return [store.id, { p, alerts, level: storeHealthLevel(alerts) }] as const;
   }));
   type StoreRow = NonNullable<typeof stores>[number];
   const has = (store: StoreRow, ...keys: string[]) => (info.get(store.id)?.alerts ?? []).some((alert) => keys.includes(alert.key));
-  // Few stores: search and filter in memory.
   const filters = [
     { key: "todas", label: "Todas", test: () => true },
     { key: "atencao", label: "Precisam de atenção", test: (store: StoreRow) => store.active && (info.get(store.id)?.alerts.length ?? 0) > 0 },
@@ -73,20 +81,31 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   const filtered = searched.filter(filter.test);
   const alertCount = (store: StoreRow) => info.get(store.id)?.alerts.length ?? 0;
   const visible = order === "nome" ? filtered : [...filtered].sort((a, b) => order === "atencao" ? alertCount(b) - alertCount(a)
-    : order === "vendido" ? (perf.get(b.id)?.sold ?? 0) - (perf.get(a.id)?.sold ?? 0)
-    : order === "atraso" ? (perf.get(b.id)?.overdue ?? 0) - (perf.get(a.id)?.overdue ?? 0)
-    : (openByStore.get(b.id) ?? 0) - (openByStore.get(a.id) ?? 0));
+    : order === "vendido" ? Number(metrics.get(b.id)?.sold_cents ?? 0) - Number(metrics.get(a.id)?.sold_cents ?? 0)
+    : order === "atraso" ? Number(metrics.get(b.id)?.overdue_cents ?? 0) - Number(metrics.get(a.id)?.overdue_cents ?? 0)
+    : Number(metrics.get(b.id)?.open_count ?? 0) - Number(metrics.get(a.id)?.open_count ?? 0));
   const listQuery = new URLSearchParams();
   if (rawQuery) listQuery.set("q", rawQuery);
   if (filter.key !== "todas") listQuery.set("filtro", filter.key);
   if (order !== "nome") listQuery.set("ordem", order);
-  const returnQuery = listQuery.toString();
-  const groups = groupStoreDirectory(stores ?? [], visible);
+  const groups = groupStoreDirectory(stores, visible);
   if (order === "nome") groups.sort((a, b) => a.root.name.localeCompare(b.root.name, "pt-BR"));
-  const firstGroup = groups[0];
+  const pageSize = 50;
+  const page = positivePage(params.pagina);
+  const matchedStores = groups.flatMap(({ root, rootMatches, branches }) => rootMatches ? [root, ...branches] : branches);
+  const pageStores = matchedStores.slice((page - 1) * pageSize, page * pageSize);
+  const pageGroups = groupStoreDirectory(stores, pageStores);
+  const pageHref = (target: number) => {
+    const query = new URLSearchParams(listQuery);
+    if (target > 1) query.set("pagina", String(target)); else query.delete("pagina");
+    return storeDirectoryHref(query.toString());
+  };
+  if (page > 1) listQuery.set("pagina", String(page));
+  const returnQuery = listQuery.toString();
+  const firstGroup = pageGroups[0];
   // The preview can also show a matrix presented as context for a matching branch.
-  const selected = visible.find(store => store.id === params.previa)
-    ?? groups.find(group => group.root.id === params.previa)?.root
+  const selected = pageStores.find(store => store.id === params.previa)
+    ?? pageGroups.find(group => group.root.id === params.previa)?.root
     ?? (firstGroup?.rootMatches ? firstGroup.root : firstGroup?.branches[0]);
   const selectedParent = selected?.parent_store_id ? storeById.get(selected.parent_store_id) : undefined;
   const selectedGroup = selected ? groups.find(group => group.root.id === selected.id) : undefined;
@@ -96,16 +115,16 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
 
   const renderStoreRow = (store: StoreRow, label?: string, contextOnly = false) => {
     const { p, alerts, level } = info.get(store.id)!;
-    const blocked = billingStates.get(store.id) === true;
+    const blocked = metrics.get(store.id)?.blocked === true;
     const segment = store.segment ? STORE_SEGMENTS[store.segment] ?? store.segment : "";
     const meta = [label ?? segment, store.parent_store_id && (addressOf(store) || store.slug), locationOf(store)].filter(Boolean).join(" · ");
     const visibleAlerts = alerts.filter(alert => !["blocked", "inactive", "billing_unknown"].includes(alert.key));
     const [firstAlert] = visibleAlerts;
     const otherAlerts = visibleAlerts.length - 1;
-    const open = openByStore.get(store.id) ?? 0;
+    const open = Number(metrics.get(store.id)?.open_count ?? 0);
     const comparison = order === "vendido" && !performanceError ? `${formatCents(p.sold)} vendidos em 30 dias`
       : order === "atraso" && !performanceError ? `${formatCents(p.overdue)} vencidos`
-      : order === "abertas" && !openApplicationsError ? `${open} ${open === 1 ? "solicitação aberta" : "solicitações abertas"}`
+      : order === "abertas" && !performanceError ? `${open} ${open === 1 ? "solicitação aberta" : "solicitações abertas"}`
       : null;
     const rowTitle = <>
       <span className="lj-initials" aria-hidden="true">{initials(store.name)}</span>
@@ -137,11 +156,11 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
       </div>
     </header>
     {params.erro && <div className="form-error" role="alert">{Object.hasOwn(ERRORS, params.erro) ? ERRORS[params.erro] : "Não foi possível concluir a ação."}</div>}
-    {unknownBillingIds.size > 0 && <ErrorNote retry>Não foi possível consultar o bloqueio financeiro de {unknownBillingIds.size} loja(s). A situação dessas lojas aparece como indisponível; elas não entram na contagem de bloqueadas até a consulta ser recuperada.</ErrorNote>}
+    {performanceError && <ErrorNote retry>Não foi possível carregar todos os indicadores da rede. Atualize a página para recuperar os filtros e indicadores financeiros.</ErrorNote>}
 
     <div className="lj-summary" aria-label="Resumo da rede" role="group">
       {!error && <span className="ob-label"><b>{activeCount}</b> {activeCount === 1 ? "loja ativa" : "lojas ativas"}</span>}
-      {!error && attentionCount > 0 && <Link className="ob-chip" href={storeDirectoryHref("filtro=atencao")} aria-current={!rawQuery && filter.key === "atencao" ? "page" : undefined}>{attentionCount} {attentionCount === 1 ? "loja precisa" : "lojas precisam"} de atenção</Link>}
+      {!error && !performanceError && attentionCount > 0 && <Link className="ob-chip" href={storeDirectoryHref("filtro=atencao")} aria-current={!rawQuery && filter.key === "atencao" ? "page" : undefined}>{attentionCount} {attentionCount === 1 ? "loja precisa" : "lojas precisam"} de atenção</Link>}
       {canReviewSignups && <Link href="/operador/lojas/cadastros#pendentes" className="ob-chip"><ClipboardList size={15} aria-hidden="true" />
         {signups.error || typeof signups.count !== "number" ? "Ver fila de cadastros" : `${signups.count} ${signups.count === 1 ? "cadastro em análise" : "cadastros em análise"}`}<ArrowRight size={14} aria-hidden="true" /></Link>}
     </div>
@@ -167,7 +186,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
         {!error && stores?.length === 0 && <div className="ob-ghost lj-empty"><p>Nenhuma loja ainda. Cadastre a primeira ou envie um link para a loja preencher os próprios dados.</p>{canReviewSignups && <div className="ob-acts"><Link className="ob-btn is-dark" href="/operador/lojas/nova">Cadastrar loja</Link><Link className="ob-btn" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link de cadastro</Link></div>}</div>}
         {!error && Boolean(stores?.length) && visible.length === 0 && <div className="ob-ghost lj-empty"><p>{rawQuery ? `Nenhuma loja encontrada para “${rawQuery}”.` : "Nenhuma loja neste filtro."}</p></div>}
         <ul className="lj-rows">
-          {groups.map(({ root, rootMatches, branchCount, branches }) => {
+          {!error && pageGroups.map(({ root, rootMatches, branchCount, branches }) => {
             const count = branches.length === branchCount ? String(branchCount) : `${branches.length} de ${branchCount}`;
             const label = branchCount ? `Matriz · ${count} ${branchCount === 1 ? "filial" : "filiais"}` : root.parent_store_id ? "Filial" : undefined;
             return <li key={root.id} className={branches.length ? "lj-group" : undefined}>
@@ -178,9 +197,10 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
             </li>;
           })}
         </ul>
+        {!error && <ListPagination page={page} count={visible.length} pageSize={pageSize} href={pageHref} label="Páginas de lojas" />}
       </section>
 
-      {selected && <aside className="lj-side" aria-label="Prévia da loja">
+      {!error && selected && <aside className="lj-side" aria-label="Prévia da loja">
         {(() => {
           const { p, alerts, level } = info.get(selected.id)!;
           const phone = phoneDigits(selected.responsible_phone ?? selected.whatsapp ?? selected.phone);

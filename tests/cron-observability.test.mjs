@@ -5,6 +5,37 @@ import { loadTs } from "./_ts-module.mjs";
 
 const health = loadTs("src/lib/health.ts", { "server-only": {} });
 
+test("monthly worker claims a bounded batch and uses one total for the operator report", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-02T12:00:00Z") });
+  const summary = { submitted: 3001, approved: 3000, sales: 2000, sales_cents: 500000, payouts_cents: 400000, forms: 4000 };
+  const operator = { delivery_id: "operator", delivery_token: "claim", payload: { month: "2026-12-01", store_id: null, emails: ["reports@example.invalid"] } };
+  const store = { delivery_id: "store", delivery_token: "claim", payload: { month: "2026-12-01", store_id: "store", store_name: "Store without recipients", emails: [] } };
+  const rpcCalls = [], emails = [], transitions = [];
+  const admin = { rpc: async (name, args) => { rpcCalls.push([name, args]); return { data: name === "claim_monthly_report_batch" ? [operator, store] : summary }; } };
+  const { POST } = loadTs("src/app/api/cron/resumos/route.ts", {
+    "next/server": { NextResponse: { json: Response.json } },
+    "@/lib/email/layout": { emailLayout: (data) => JSON.stringify(data) },
+    "@/lib/messages/delivery": { sendDeliveryEmail: async (data) => { emails.push(data); return "accepted"; } },
+    "@/lib/messages/operational": {
+      beginOperationalDelivery: async (_, claim) => { transitions.push(["begin", claim.delivery_id]); return true; },
+      finishOperationalDelivery: async (_, claim, channels) => { transitions.push([channels.email, claim.delivery_id]); },
+    },
+    "@/lib/security/secret": { bearerMatches: (header, secret) => header === `Bearer ${secret}` },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
+    "@/lib/logger": { logger: { error() {}, warn() {} } },
+  }, { CRON_SECRET: "test-secret", RESEND_API_KEY: "fake", RESEND_FROM_EMAIL: "from@example.invalid", ADMIN_HOST: "admin.example.invalid" });
+  const request = (authorization) => new Request("https://app.test/api/cron/resumos", { method: "POST", headers: authorization ? { authorization } : {} });
+  assert.equal((await POST(request())).status, 401);
+  const response = await POST(request("Bearer test-secret"));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { claimed: 2, sent: 1, skipped: 1, failed: 0 });
+  assert.deepEqual(rpcCalls, [["claim_monthly_report_batch", { p_enqueue_month: "2026-12-01", p_limit: 8 }], ["store_month_summary", { p_store_id: null, p_month: "2026-12-01" }]]);
+  assert.deepEqual(transitions, [["begin", "operator"], ["accepted", "operator"], ["skipped", "store"]]);
+  assert.deepEqual(emails[0].to, ["reports@example.invalid"]);
+  assert.match(emails[0].html, /3001/);
+  assert.match(emails[0].html, /\/operador\/fechamento\?mes=2026-12/);
+});
+
 test("local Asaas webhook events are ignored until they have been pending for 15 minutes", () => {
   const now = Date.parse("2026-11-21T12:15:00Z");
   assert.equal(health.staleAsaasWebhookProblem(null, now), null);

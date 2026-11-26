@@ -1,5 +1,6 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 
 export const BANK_PROVIDER = "asaas";
 export type BankConfig = { baseUrl: string; apiKey: string; environment: "sandbox" | "production" };
@@ -44,12 +45,26 @@ export function verifyAsaasWebhook(headers: Headers, secret: string | undefined,
 }
 export async function asaasRequest(config: BankConfig, path: string, method: "GET" | "POST" | "DELETE" = "GET", body?: unknown): Promise<Record<string, unknown>> {
   if (!path.startsWith("/") || path.startsWith("//")) throw new BankError("invalid_path", 0, false);
-  let response: Response;
-  try {
-    response = await fetch(config.baseUrl + path, { method, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(12_000),
-      headers: { access_token: config.apiKey, "User-Agent": "CredMaisPayBoletos/1.0", "Content-Type": "application/json", Accept: "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  } catch { throw new BankError("asaas_network_error", 0, true); }
+  const read = method === "GET";
+  const deadline = performance.now() + 12_000;
+  let response: Response | undefined;
+  for (let attempt = 0; attempt < (read ? 2 : 1); attempt++) {
+    const availableMs = Math.max(1, Math.ceil(deadline - performance.now()));
+    try {
+      response = await fetch(config.baseUrl + path, { method, redirect: "error", cache: "no-store",
+        signal: AbortSignal.timeout(read && attempt === 0 ? Math.min(7_000, availableMs) : availableMs),
+        headers: { access_token: config.apiKey, "User-Agent": "CredMaisPayBoletos/1.0", "Content-Type": "application/json", Accept: "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    } catch { response = undefined; }
+    // Mutations use the existing reconciliation workflow after an inconclusive response.
+    if (!read || attempt > 0 || (response && ![429, 500, 502, 503, 504].includes(response.status))) break;
+    const reset = response?.status === 429 ? response.headers.get("ratelimit-reset") : null;
+    const delay = reset && /^\d+$/.test(reset) ? Math.max(500, Number(reset) * 1_000) : response?.status === 429 ? 500 : 250;
+    if (delay > 2_000 || performance.now() + delay + 500 >= deadline) break;
+    void response?.body?.cancel().catch(() => undefined);
+    await wait(delay + Math.floor(Math.random() * 100));
+  }
+  if (!response) throw new BankError("asaas_network_error", 0, true);
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     // Asaas explains a rejection in errors[].description; logged without ids or request data. A JSON line like the

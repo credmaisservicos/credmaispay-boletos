@@ -12,12 +12,14 @@ import { deleteStoreSignupDocument } from "@/lib/store/signup-document";
 import { pushDecision, pushNewApplication } from "@/lib/push/send";
 import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/payment-terms";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { addDays } from "@/lib/ui/dates";
 import { todayInBrazil } from "@/lib/ui/labels";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { queueReturnHref } from "@/app/operador/queue-context";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { validCpf } from "@/lib/validation/cpf";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
+import { shareSaleLinks } from "./ux-wave";
 
 const moneyToCents = (value: string) => {
   const match = /^(\d{1,9})(?:[.,](\d{1,2}))?$/.exec(value.trim());
@@ -245,6 +247,7 @@ const documentSchema = z.object({
   file_size_bytes: z.number().int().min(1).max(20 * 1024 * 1024),
   object_path: z.string().min(1).max(500),
   statement_month: z.string().nullable(),
+  additional_statement_months: z.array(z.iso.date()).max(2).optional(),
 });
 const MAX_IDENTITY_BYTES = 15 * 1024 * 1024;
 
@@ -283,20 +286,24 @@ export async function submitDraftApplication(applicationId: string, documents: u
   const list = documentsResult.data;
   const count = (types: string[]) => list.filter((document) => types.includes(document.document_type)).length;
   const statements = list.filter((document) => document.document_type === "bank_statement");
-  const months = new Set(statements.map((document) => document.statement_month));
-  const statementsOk = statements.length === 3 && months.size === 3
-    && statements.every((document) => /^\d{4}-\d{2}-01$/.test(document.statement_month ?? ""));
+  const months = statements.flatMap((document) => [document.statement_month, ...(document.additional_statement_months ?? [])]);
+  const statementsOk = months.length === 3 && new Set(months).size === 3
+    && months.every((month) => /^\d{4}-(0[1-9]|1[0-2])-01$/.test(month ?? ""));
+  if (list.some((document) => document.additional_statement_months?.length
+    && (document.document_type !== "bank_statement" || document.mime_type !== "application/pdf"))) {
+    return { ok: false, message: "Use um PDF para anexar mais de um mês no mesmo arquivo." };
+  }
   if (application.buyer_company && application.status === "draft" && count(["other_income"]) !== 1) {
     return { ok: false, message: "Anexe o documento que comprova os poderes do representante da empresa." };
   }
   const valid = application.status === "draft"
-    ? list.length >= 6 && count(["identity"]) === 1 && count(["address"]) === 1 && statementsOk && count(["payslip", "other_income"]) >= 1
+    ? count(["identity"]) === 1 && count(["address"]) === 1 && statementsOk && count(["payslip", "other_income"]) >= 1
     : count(["identity"]) <= 1 && count(["address"]) <= 1 && (statements.length === 0 || statementsOk) && count(["payslip", "other_income"]) <= 2;
   if (!valid) {
     return { ok: false, message: application.status === "draft"
       ? application.buyer_company
-        ? "Envie a identificação do representante, o comprovante de endereço e três extratos da empresa de meses diferentes."
-        : "Envie uma identificação, comprovante de endereço, três extratos de meses diferentes e um comprovante de renda."
+        ? "Envie a identificação do representante, o comprovante de endereço e os extratos da empresa de três meses diferentes."
+        : "Envie uma identificação, comprovante de endereço, extratos de três meses diferentes e um comprovante de renda."
       : "Revise os documentos: para trocar os extratos, envie os três meses diferentes." };
   }
 
@@ -424,16 +431,24 @@ export async function completeSale(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !storeCan(context.membership, "vendas_concluir")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(value(formData, "application_id"));
-  const firstDue = z.iso.date().safeParse(value(formData, "first_due_on"));
   if (!id.success) redirect("/loja/solicitacoes");
   const returnParam = applicationReturnParam(applicationListQuery(formData.get("voltar")));
   const detailPath = `/loja/solicitacoes/${id.data}`;
   const resultHref = (query: string, sale = false) => `${detailPath}${sale ? "/venda" : ""}?${query}${returnParam ? `&${returnParam}` : ""}`;
-  if (!firstDue.success || !context.membership.store_id) redirect(resultHref("erro=venda"));
-  const { error } = await context.client.rpc("complete_sale", {
+  if (!context.membership.store_id) redirect(resultHref("erro=venda"));
+  const { data: application, error: applicationError } = await context.client.from("applications")
+    .select("proposed_first_due_on").eq("id", id.data).eq("store_id", context.membership.store_id).maybeSingle();
+  if (applicationError || !application) redirect(resultHref("erro=venda"));
+  const today = todayInBrazil();
+  const lastDue = addDays(today, 90);
+  const proposed = application.proposed_first_due_on;
+  const firstDue = z.iso.date().safeParse(proposed >= today && proposed <= lastDue ? proposed : value(formData, "first_due_on"));
+  if (!firstDue.success || firstDue.data < today || firstDue.data > lastDue) redirect(resultHref("erro=vencimento", true));
+  const { data: completedSaleId, error } = await context.client.rpc("complete_sale", {
     p_application_id: id.data,
     p_first_due_on: firstDue.data,
   });
+  let saleId = completedSaleId;
   if (error) {
     if (error.message.includes("sale contract required") || error.message.includes("business contract template incompatible")) redirect(resultHref("erro=contrato"));
     // A retry after a committed sale may receive a stale-status error; confirm the result with this store session.
@@ -442,13 +457,20 @@ export async function completeSale(formData: FormData) {
       const { data: contract, error: contractError } = await context.client.from("sale_contracts").select("id").eq("sale_id", existingSale.id).neq("status", "cancelled").maybeSingle();
       if (!contractError && !contract) redirect(resultHref("erro=contrato"));
       if (contractError) redirect(resultHref("erro=venda"));
-      revalidatePath("/loja");
-      redirect(resultHref("venda=1", true));
+      saleId = existingSale.id;
+    } else {
+      redirect(resultHref("erro=venda"));
     }
-    redirect(resultHref("erro=venda"));
+  }
+  if (saleId && storeCan(context.membership, "propostas_aceite") && storeCan(context.membership, "documentos_ler")) {
+    const linkRequest = new FormData();
+    linkRequest.set("sale_id", saleId);
+    linkRequest.set("send", "qr");
+    // A failed or concurrent link request leaves the confirmed sale available for manual sharing.
+    await shareSaleLinks({}, linkRequest).catch(() => undefined);
   }
   revalidatePath("/loja");
-  redirect(resultHref("venda=1", true));
+  redirect(`${resultHref("venda=1", true)}#contrato`);
 }
 
 export async function retryNotification(formData: FormData) {

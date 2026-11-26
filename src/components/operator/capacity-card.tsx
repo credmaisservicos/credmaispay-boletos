@@ -60,7 +60,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
   const result = analyzeCapacity(loaded.input);
   const [statusLabel, tone] = STATUS[result.status];
   const message = notice ? NOTICES[notice] ?? null : null;
-  const documents = new Map(loaded.runs.map((run, index) => [run.documentId, `Extrato ${run.month ? formatMonth(run.month) : index + 1}`]));
+  const documents = new Map(loaded.runs.map((run, index) => [run.documentId, `Extrato ${run.months.map(formatMonth).join(", ") || index + 1}`]));
   const watched = reviewGroups(result.groups);
   const spendTotal = spend ? SPEND_LABELS.reduce((sum, [key]) => sum + Number((spend as Record<string, number>)[key] ?? 0), 0) : 0;
   const limit = Number((spend as Record<string, number> | null)?.limit_cents ?? 1000);

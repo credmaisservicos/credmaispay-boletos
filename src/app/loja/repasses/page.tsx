@@ -13,6 +13,7 @@ import "@/components/store/store-extras.css";
 import { ErrorNote } from "@/components/ui";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
+import { selectAllPages } from "@/lib/queries/batch";
 import { PAYOUT_FILTERS, loadStorePayoutPage, readPayoutFilters, type PayoutFilterParams, type PayoutRow } from "@/lib/queries/payouts";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
@@ -22,6 +23,7 @@ const DAY_MS = 86_400_000;
 const planningColumns = "amount_cents, created_at, sales!store_payouts_sale_same_store(application_id)";
 
 type PlanningRow = { amount_cents: number; created_at: string; sales?: { application_id: string } | { application_id: string }[] | null };
+type LandedRow = { amount_cents: number; completed_at: string | null };
 type PlanningBucket = { cents: number; count: number; firstGenerated: string; lastGenerated: string; applicationId?: string };
 const brDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
 const localDay = (iso: string) => brDay.format(new Date(iso));
@@ -66,22 +68,25 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const monthFrom = new Date(`${month}-01T00:00:00-03:00`).toISOString(), monthTo = new Date(`${shiftMonth(month, 1)}-01T00:00:00-03:00`).toISOString();
   const creditFrom = creditDay ? new Date(`${creditDay}T00:00:00-03:00`).toISOString() : "";
   const creditTo = creditFrom ? new Date(Date.parse(creditFrom) + DAY_MS).toISOString() : "";
-  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, { data: landedRows, count: landedCount, error: landedError }, { data: openRows, count: openCount, error: openError }, { data: awaitingRows, count: awaitingCount, error: awaitingError }, creditResult] = await Promise.all([
+  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, { data: landedRows, error: landedError }, { data: openRows, error: openError }, { data: awaitingRows, error: awaitingError }, creditResult] = await Promise.all([
     client.rpc("store_payout_account", { p_store_id: storeId }).maybeSingle<{ payout_method: string | null; payout_destination: string | null }>(),
     client.rpc("payout_summary", { p_store_id: storeId }),
     loadStorePayoutPage(client, filters, storeListPage(params.pagina), rawQuery),
-    // shortcut: a month of completed payouts and the open ones come as rows (capped at 1000); move to an RPC if a store passes that.
-    client.from("store_payouts").select("amount_cents, completed_at", { count: "exact" }).eq("store_id", storeId).eq("status", "completed").gte("completed_at", monthFrom).lt("completed_at", monthTo).limit(1000),
-    client.from("store_payouts").select(`${planningColumns}, approved_at`, { count: "exact" }).eq("store_id", storeId).in("status", ["pending", "processing"]).limit(1000),
-    client.from("store_payouts").select(planningColumns, { count: "exact" }).eq("store_id", storeId).eq("status", "awaiting_approval").gte("created_at", monthFrom).lt("created_at", monthTo).limit(1000),
-    creditDay ? client.from("store_payouts").select(`id, ${planningColumns}, completed_at`, { count: "exact" }).eq("store_id", storeId).eq("status", "completed").gte("completed_at", creditFrom).lt("completed_at", creditTo).order("completed_at").order("id").limit(1000) : null,
+    selectAllPages<LandedRow>((from, to) => client.from("store_payouts").select("amount_cents, completed_at").eq("store_id", storeId)
+      .eq("status", "completed").gte("completed_at", monthFrom).lt("completed_at", monthTo).order("id").range(from, to), Infinity),
+    selectAllPages<PlanningRow & { approved_at: string | null }>((from, to) => client.from("store_payouts").select(`${planningColumns}, approved_at`).eq("store_id", storeId)
+      .in("status", ["pending", "processing"]).order("id").range(from, to), Infinity),
+    selectAllPages<PlanningRow>((from, to) => client.from("store_payouts").select(planningColumns).eq("store_id", storeId)
+      .eq("status", "awaiting_approval").gte("created_at", monthFrom).lt("created_at", monthTo).order("id").range(from, to), Infinity),
+    creditDay ? selectAllPages<PlanningRow & LandedRow & { id: string }>((from, to) => client.from("store_payouts").select(`id, ${planningColumns}, completed_at`).eq("store_id", storeId)
+      .eq("status", "completed").gte("completed_at", creditFrom).lt("completed_at", creditTo).order("completed_at").order("id").range(from, to), Infinity) : null,
   ]);
   const { rows: payouts, count: resultCount, page } = payoutPage;
   // Read the status metadata only for the visible records in the authorized unit.
   const history = payouts.length ? await client.from("store_payouts").select("id, approved_at, processing_started_at, attempts, cancelled_at").eq("store_id", storeId).in("id", payouts.map((row) => row.id)) : { data: [], error: null };
   const historyById = new Map((history.data ?? []).map((row) => [row.id, row]));
   const historyIncomplete = Boolean(history.error || historyById.size !== payouts.length);
-  const credits = creditResult && !creditResult.error && Array.isArray(creditResult.data) && creditResult.count === creditResult.data.length ? creditResult.data : null;
+  const credits = creditResult && !creditResult.error ? creditResult.data : null;
   const creditsCents = credits?.reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const creditPageSize = 10;
   const creditPage = Math.min(storeListPage(params.creditoPagina), Math.max(1, Math.ceil((credits?.length ?? 0) / creditPageSize)));
@@ -124,9 +129,8 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const filterCents = payoutPage.amount_cents, filterCount = resultCount;
   const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
   const topCustomer = Math.max(1, ...perCustomer.map((row) => row.cents));
-  const landedIncomplete = Boolean(landedError || !Array.isArray(landedRows) || landedCount !== landedRows.length);
-  const calendarError = Boolean(landedIncomplete || openError || !Array.isArray(openRows) || openCount !== openRows.length
-    || awaitingError || !Array.isArray(awaitingRows) || awaitingCount !== awaitingRows.length);
+  const landedIncomplete = Boolean(landedError);
+  const calendarError = Boolean(landedError || openError || awaitingError);
   const landed = new Map<string, number>();
   const expected = new Map<string, PlanningBucket>(), awaiting = new Map<string, PlanningBucket>();
   let undatedCents = 0;

@@ -165,6 +165,7 @@ function callerPage(route, userId, params = {}) {
   const imports = {
     "next/link": { __esModule: true, default: "Link" }, "lucide-react": components,
     "@/lib/operator/context": { requireOperatorPermission: context, requireOperator: context },
+    "@/lib/queries/batch": load("../src/lib/queries/batch.ts", { "server-only": {} }),
     "@/lib/commercial-reporting": commercial, "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: {}, operatorCan: role => role === "admin" },
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-10", formatCents: String, formatDay: String, formatDateTime: String },
     "@/lib/store/registration": { STORE_SEGMENTS: {} },

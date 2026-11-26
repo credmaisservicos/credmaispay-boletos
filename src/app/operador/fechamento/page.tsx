@@ -108,8 +108,10 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
       <small className="ob-label">Aparece em Indicadores para acompanhar o mês. Deixe vazio para não usar meta.</small>
     </form></details>}
     <FinanceTools title="Ferramentas do fechamento" items={[
-      { label: "Custos operacionais", description: "Confira o efeito de despesas e tarifas na competência.", href: `/operador/custos?mes=${month}` },
-      { label: "Tesouraria", description: "Veja saldo no Asaas e compromissos atuais.", href: `/operador/tesouraria?mes=${month}` },
+      ...(canFinance ? [
+        { label: "Custos operacionais", description: "Confira o efeito de despesas e tarifas na competência.", href: `/operador/custos?mes=${month}` },
+        { label: "Tesouraria", description: "Veja saldo no Asaas e compromissos atuais.", href: `/operador/tesouraria?mes=${month}` },
+      ] : []),
       { label: "Vencidas", description: "Consulte parcelas em atraso e baixas como perda.", href: "/operador/vencidas" },
     ]} />
     <p className="ob-quiet">O demonstrativo usa a data local dos pagamentos registrados. Resultado bruto = recebido dos clientes − antecipações geradas às lojas + mensalidades. As tarifas bancárias aparecem na conferência do mês.</p>

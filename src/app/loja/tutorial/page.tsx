@@ -11,7 +11,7 @@ import { GuideReadMark, SectionProgress } from "./guide-progress";
 export default async function StoreTutorialPage({ searchParams }: { searchParams: Promise<{ q?: string; tela?: string }> }) {
   await requireStore();
   const params = await searchParams;
-  // Floating help button: ?tela=/loja/... opens the guide of that screen (only store paths match; the slug comes from our data).
+  // Preserve contextual tutorial links. The slug comes from our guides.
   if (params.tela) {
     const guide = guideForPath(String(params.tela).slice(0, 200));
     redirect(guide ? `/loja/tutorial/${guide.slug}` : "/loja/tutorial");

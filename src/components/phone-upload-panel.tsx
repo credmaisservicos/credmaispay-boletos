@@ -12,10 +12,13 @@ export type PhoneFile = { object_path: string; mime_type: string; file_size_byte
  * phone" (QR code). Photos taken on the phone show up here (polling the session files, readable only
  * by this store) and are used in place of the file fields at submit.
  */
-export function PhoneUploadPanel({ onFiles, onModeChange, slots, company = false }: { onFiles: (files: Record<string, PhoneFile>) => void; onModeChange?: (mode: "here" | "phone") => void; slots?: string[]; company?: boolean }) {
+export function PhoneUploadPanel({ onFiles, onModeChange, slots, pdfSlots, company = false }: { onFiles: (files: Record<string, PhoneFile>) => void; onModeChange?: (mode: "here" | "phone") => void; slots?: string[]; pdfSlots?: string[]; company?: boolean }) {
   const [mode, setMode] = useState<"here" | "phone">("here");
-  const [qr, setQr] = useState<string | null>(null);
-  const [url, setUrl] = useState("");
+  const [qr, setQr] = useState<{ url: string; image: string } | null>(null);
+  const [sessionUrl, setSessionUrl] = useState("");
+  const query = [slots?.length ? `pedidos=${slots.join(",")}` : "", pdfSlots?.length ? `pdf=${pdfSlots.join(",")}` : "", company ? "empresa=1" : ""].filter(Boolean).join("&");
+  const url = sessionUrl && query ? `${sessionUrl}?${query}` : sessionUrl;
+  const qrImage = qr?.url === url ? qr.image : null;
   const [session, setSession] = useState<{ id: string; expiresAt: number } | null>(null);
   const [expired, setExpired] = useState(false);
   const [count, setCount] = useState(0);
@@ -27,6 +30,15 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots, company = false
   const creating = useRef(false);
   const reading = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  useEffect(() => {
+    if (mode !== "phone" || !url) return;
+    let current = true;
+    void import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(url, { margin: 1, width: 220 }))
+      .then((image) => { if (current) setQr({ url, image }); })
+      .catch(() => { if (current) setMessage("Não foi possível mostrar o QR code. Use o link de envio abaixo."); });
+    return () => { current = false; };
+  }, [mode, url]);
 
   const readFiles = useCallback((sessionId: string) => {
     // Final recovery and a poll already in flight must finish in order before renewing the link.
@@ -52,12 +64,11 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots, company = false
 
   async function choosePhone() {
     setMode("phone"); onModeChange?.("phone");
-    if (creating.current || (session && session.expiresAt > Date.now() && qr)) return;
+    if (creating.current || (session && session.expiresAt > Date.now())) return;
     if (session && session.expiresAt <= Date.now()) { setExpired(true); setQr(null); }
     creating.current = true;
     setBusy(true); setMessage("");
     try {
-      let link = url;
       if (!session || session.expiresAt <= Date.now()) {
         // Files accepted before expiry remain readable; recover them before losing the old session id.
         if (session) await readFiles(session.id);
@@ -74,15 +85,9 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots, company = false
         if (!alive.current) return;
         const expiresAt = Date.parse(validity?.data?.expires_at ?? "");
         if (validity?.error || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) { setMessage("Não foi possível confirmar a validade do link. Tente gerar o QR code novamente."); return; }
-        // When only some documents were requested, the phone shows only those.
-        const query = [slots?.length ? `pedidos=${slots.join(",")}` : "", company ? "empresa=1" : ""].filter(Boolean).join("&");
-        link = query ? `${result.url}?${query}` : result.url;
-        setUrl(link); setQr(null); setExpired(false);
+        setSessionUrl(result.url); setQr(null); setExpired(false);
         setSession({ id: result.sessionId, expiresAt });
       }
-      const { default: QRCode } = await import("qrcode");
-      const image = await QRCode.toDataURL(link, { margin: 1, width: 220 });
-      if (alive.current) setQr(image);
     } catch {
       if (alive.current) setMessage("Não foi possível preparar o envio pelo celular agora. Tente novamente.");
     } finally {
@@ -119,9 +124,9 @@ export function PhoneUploadPanel({ onFiles, onModeChange, slots, company = false
     {mode === "phone" && expired && <p className="form-microcopy" role="status">Este link expirou. Os documentos recebidos foram mantidos. <button type="button" className="table-link" onClick={() => void choosePhone()} disabled={busy}>Gerar novo QR code</button></p>}
     {mode === "phone" && session && !expired && url && <div className="phone-panel-qr">
       {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}
-      {qr && <img src={qr} alt="QR code para enviar os documentos pelo celular" width={160} height={160} />}
-      <div><strong>{qr ? "Aponte a câmera do celular para o QR code" : "Link para enviar os documentos"}</strong>
-        <p className="form-microcopy">Abra o link, tire a foto de cada documento e ela aparece aqui na hora. Vale 30 minutos.</p>
+      {qrImage && <img src={qrImage} alt="QR code para enviar os documentos pelo celular" width={160} height={160} />}
+      <div><strong>{qrImage ? "Aponte a câmera do celular para o QR code" : "Link para enviar os documentos"}</strong>
+        <p className="form-microcopy">Abra o link para anexar arquivos ou tirar fotos. Os documentos aparecem aqui. Vale 30 minutos.</p>
         <p className="form-microcopy"><strong>{count ? `${count} documento(s) recebido(s) pelo celular.` : "Aguardando as fotos…"}</strong></p>
         <a className="table-link action-control" href={url} target="_blank" rel="noreferrer">Abrir o link neste aparelho</a></div>
     </div>}

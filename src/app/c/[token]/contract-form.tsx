@@ -6,7 +6,7 @@ import { FileSignature, Loader2 } from "lucide-react";
 import { entryIssueMessage } from "@/lib/billing/entry-payment";
 
 const MESSAGES: Record<string, string> = {
-  identity_required: "Confirme sua identidade para poder assinar. Se precisar de ajuda, fale com a loja onde fez a compra.",
+  identity_required: "A assinatura aguarda a conferência da sua identidade. Fale com a loja onde fez a compra para saber como prosseguir.",
   consent_required: "Marque a caixa para confirmar que leu e concorda com o contrato.",
   name_mismatch: "O nome digitado não confere com o cadastro. Digite seu nome completo, como no documento.",
   text_changed: "O texto do contrato foi atualizado. Recarregue a página e leia a versão nova.",

@@ -78,6 +78,9 @@ class PreviewQuery implements PromiseLike<unknown> {
       this.filters.push((row) => !values.includes(String(row[column])));
     } else if (operator === "is") {
       this.filters.push((row) => (row[column] ?? null) !== (value === "null" ? null : value));
+    } else if (operator === "like") {
+      const matches = likeTest(column, value, false);
+      this.filters.push((row) => row[column] != null && !matches(row));
     }
     return this;
   }

@@ -1,3 +1,4 @@
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ErrorNote } from "@/components/ui";
 import { ModalAction } from "@/components/modal-action";
 import { randomUUID } from "node:crypto";
@@ -49,7 +50,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
     client.from("bureau_consultations").select("id, source, store_id, document, document_type, items, status, provider_cost_cents, charged_cents, refunded_cents, created_at, application_id, stores(name)")
       .gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).limit(1000).match({ ...(storeFilter ? { store_id: storeFilter } : {}), ...(origin ? { source: origin } : {}) }),
     client.from("store_credit_balances").select("store_id, balance_cents, low_balance_cents, stores(name)").order("balance_cents", { ascending: false }).limit(200),
-    client.from("stores").select("id, name").order("name").limit(1000),
+    loadOperatorStoreOptions(client),
     client.from("bureau_items").select("updated_at").order("updated_at", { ascending: false }).limit(1),
     client.rpc("bureau_period_summary", { p_from: from, p_to: to }).maybeSingle<{ charged_cents: number; store_cost_cents: number; operator_cost_cents: number }>(),
     canConsult ? loadBureauCatalog(client) : Promise.resolve(null),
@@ -91,6 +92,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
   const monthQuery = (extra: Record<string, string>) => `/operador/consultas?${new URLSearchParams({ mes: month, ...(storeFilter ? { loja: storeFilter } : {}), ...extra })}#cs-historico`;
 
   return <div className="page-content ob-page cs-page">
+    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     <header className="ob-hello task-workspace">
       <div><p>Consultas das lojas (pagas pelo saldo) e da análise (pagas pela CredMaisPay).{items?.[0] ? ` Preços atualizados em ${formatDateTime(items[0].updated_at)}.` : ""}</p><h1>Consultas de crédito</h1></div>
       <div className="ob-acts">

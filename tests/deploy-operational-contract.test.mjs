@@ -10,7 +10,15 @@ test("cron defers bearer expansion to the shell inside the app container", () =>
   assert.ok(request, "cron runs the request inside the app container");
   assert.doesNotMatch(execArgs, /\$[A-Z_][A-Z0-9_]*/i, "docker argv contains no expanded host environment value");
   assert.match(request, /Authorization: Bearer \\\$CRON_SECRET/);
-  assert.ok(cron.indexOf("flock -n 9") < cron.indexOf("call /api/cron/notificacoes"), "cron batches cannot overlap");
+  assert.match(cron, /call\(\) \([\s\S]*\$LOCK_DIR\/\$\{1##\*\/\}\.lock[\s\S]*flock -n 9/, "each cron has its own lock");
+});
+
+test("a slow monthly report cannot serialize critical jobs", () => {
+  const cron = readFileSync(new URL("../deploy/cron.sh", import.meta.url), "utf8");
+  for (const job of ["resumos", "notificacoes", "boletos", "repasses"]) assert.match(cron, new RegExp(`call /api/cron/${job} &`));
+  assert.doesNotMatch(cron, /\/tmp\/crediario-boletos-cron\.lock/);
+  const reminders = readFileSync(new URL("../src/app/api/cron/notificacoes/route.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(reminders, /sendMonthlyReports|claim_monthly_report_batch/);
 });
 
 test("cron calls have a finite execution limit and record timed-out calls", () => {

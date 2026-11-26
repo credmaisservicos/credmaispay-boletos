@@ -68,7 +68,6 @@ export default async function StoreFinancePage({ searchParams }: { searchParams?
       ...(storeCan(membership, "mensalidade_ler") ? [{ label: "Consultar mensalidade e adesão", description: "Veja cobranças e o histórico de pagamentos.", href: "/loja/mensalidade" }] : []),
       ...(canReadReports ? [{ label: "Desempenho da loja", description: "Compare vendas, conversão e ticket médio por período.", href: "/loja/relatorios#resultados" },
         { label: "Consultar clientes em atraso", description: "Oriente clientes com parcelas vencidas a usar o app.", href: "/loja/cobrancas" }] : []),
-      ...(membership.role === "store_admin" ? [{ label: "Acompanhar metas de vendas", description: "Consulte o avanço da meta mensal da loja e da equipe.", href: "/loja/desempenho#metas" }] : []),
     ]} />
   </div>;
 }

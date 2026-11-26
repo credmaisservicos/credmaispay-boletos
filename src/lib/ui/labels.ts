@@ -229,6 +229,9 @@ export const feeTitle = (kind: string, periodStart: string) => kind === "setup" 
 /** "outubro de 2026" for a YYYY-MM-01 reference month. */
 export const formatMonth = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(`${day.slice(0, 10)}T12:00:00-03:00`));
 
+export const formatStatementMonths = (document: { statement_month: string | null; additional_statement_months?: string[] }) =>
+  document.statement_month ? [document.statement_month, ...(document.additional_statement_months ?? [])].map(formatMonth).join(", ") : "";
+
 export const PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
   awaiting_approval: { label: "Aguardando aprovação", tone: "status-pending" },
   pending: { label: "Pendente", tone: "status-pending" },
