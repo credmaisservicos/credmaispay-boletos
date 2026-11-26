@@ -107,6 +107,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
   return <div className="page-content ob-page mn-page">
     {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     <FinanceHeading title="Mensalidades das lojas" description="Confira faturas, gere cobranças e registre pagamentos da unidade." backHref="/operador/financeiro" />
+    {canFinance && <div className="ob-acts"><Link className="ob-btn" href="/operador/mensalidades/revisao">Conferir cobranças na inatividade</Link></div>}
     {params.pix && <div className="info-banner" role="status">Pix gerado. A loja também vê o código na tela Mensalidade.</div>}
     {params.boleto && <div className="info-banner" role="status">Boleto registrado na mensalidade.</div>}
     {params.baixa && <div className="info-banner" role="status">Mensalidade marcada como paga.</div>}
