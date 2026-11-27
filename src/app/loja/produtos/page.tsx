@@ -139,7 +139,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
       </div></header>
     <PullRefresh />
     <StoreToast message={params.salvo === "preco" ? "Preço atualizado." : params.salvo ? "Produto salvo." : params.movimentado ? "Estoque atualizado." : null} />
-    {params.permissao && <Notice>Somente o responsável da loja cadastra e edita produtos.</Notice>}
+    {params.permissao && <Notice>Seu perfil não tem permissão para cadastrar ou editar produtos.</Notice>}
     {params.erro === "gestao" && <ErrorNote>Não foi possível concluir. Excluir exige produto sem propostas, movimentações ou saldo; nesses casos use Desativar.</ErrorNote>}
     {params.erro === "preco" && <ErrorNote>Preço inválido. Use só números, como 149,90.</ErrorNote>}
     {params.erro === "preco-entrada" && <ErrorNote>O preço precisa ser maior que a entrada do produto. Para mudar a entrada, abra Editar.</ErrorNote>}

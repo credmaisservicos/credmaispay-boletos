@@ -173,7 +173,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
       {networkPriceLocked && <p className="ob-quiet">A Matriz define o preço do produto, das variações e a entrada.</p>}
       <div className="form-grid">
         <Field htmlFor="p-price" label="Preço (R$)"><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" value={priceValue} readOnly={networkPriceLocked} onChange={(event) => setPriceValue(event.target.value)} /></Field>
-        <Field htmlFor="p-cost" label="Custo (R$, só o responsável vê)"><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></Field>
+        <Field htmlFor="p-cost" label="Custo interno (R$)"><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></Field>
         <div className="pf-terms form-field-wide">
           <Field htmlFor="p-entry" label="Entrada sugerida (R$)"><input id="p-entry" name="entry" inputMode="decimal" value={entryValue} readOnly={networkPriceLocked} onChange={(event) => setEntryValue(event.target.value)} /></Field>
           <Field htmlFor="p-count" label="Parcelas"><select id="p-count" name="installment_count" value={countValue} onChange={(event) => setCountValue(event.target.value)}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></Field>

@@ -250,7 +250,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         notes: [
           "Situações: Rascunho, Aguardando análise, Em análise, Falta informação (sua vez), Aprovada, Recusada, Venda concluída, Cancelada e Aprovação expirada.",
           "A decisão é da CredMaisPay. Cada abertura de documento fica registrada na auditoria.",
-          "Arquivar solicitação vale para recusadas, canceladas e vendidas. Exportar CSV traz CPFs completos e exige permissão de exportação.",
+          "Arquivar solicitação vale para recusadas, canceladas e vendidas. O botão Exportar CSV exige permissão e mostra os CPFs mascarados.",
           "Só o responsável pode transferir uma solicitação para outro vendedor.",
         ],
         links: [{ href: "/loja/solicitacoes", label: "Solicitações" }, { href: "/loja/solicitacoes?filtro=acao", label: "Precisa de ação" }, { href: "/loja/solicitacoes/exportar", label: "Exportar CSV", access: "vender" }],
@@ -624,10 +624,12 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Em Importar produtos, selecione CSV, Excel (.xlsx) ou JSON. Confira cada mudança na prévia. O modo padrão cadastra novos produtos e completa campos vazios.",
           "No CSV ou Excel, confirme as colunas em Usar colunas. Salve o modelo para a próxima vez ou baixe os erros a partir da prévia.",
           "Em Importar NF-e, escolha os XML de compra, informe a margem e confira os itens. Quem pode movimentar estoque pode incluir as entradas dos itens válidos.",
+          "Use Exportar catálogo (CSV) para baixar os produtos e serviços base da unidade, inclusive os inativos.",
         ],
         notes: [
-          "Só o responsável cadastra e edita produtos. O custo só o responsável vê.",
-          "O estoque não muda na edição do produto, só na tela de Estoque.",
+          "O cadastro e a edição exigem a permissão de editar produtos. O custo é interno à loja.",
+          "Registre movimentos na tela Estoque ou na importação de NF-e. A edição de produto não altera quantidade.",
+          "O CSV do catálogo inclui até 20 mil itens base, sem estoque, custo ou variações.",
           "Só dá para excluir um produto nunca utilizado.",
         ],
         links: [{ href: "/loja/produtos", label: "Produtos e planos", access: "todos" }, { href: "/loja/produtos/novo", label: "Novo produto ou serviço" }, { href: "/loja/produtos/precos", label: "Ajustar preços em lote" }, { href: "/loja/produtos/importar", label: "Importar produtos" }, { href: "/loja/produtos/importar/nfe", label: "Importar NF-e" }],
