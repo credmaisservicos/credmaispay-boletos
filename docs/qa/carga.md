@@ -98,3 +98,8 @@ Esse modo usa 300 lojas, 30 mil clientes e 100 mil parcelas. Abre quatro sessõe
 | `force_generic_plan` | 1.709–1.949 | 18–23 |
 
 A série mensal ficou entre 28 e 49 ms antes da correção e entre 28 e 40 ms depois. O plano genérico forçado reproduziu a lentidão na RPC de página. A troca automática no volume completo continua uma hipótese. A migration `202611270455` determina o plano especializado apenas dentro dessa RPC. O teste SQL de Vendas confirmou o mesmo resultado e a restauração da configuração da sessão após a chamada. O reteste em volume completo segue pendente.
+## Diagnóstico do bloqueio por adesão
+
+Em 300 lojas, 100 mil parcelas e quatro conexões, o p95 da consulta de Lojas foi de 167,6 ms. Consultada separadamente, a checagem de bloqueio por unidade ficou em 153,1 ms. A agregação de saldos retornada em JSON ficou em 34,6 ms. Cada número usa 24 amostras próprias. O diagnóstico apontou a repetição da checagem por loja como maior custo nesse recorte.
+
+A migration `202611270456` usa uma visão privada para a mesma regra de cobrança. A consulta de rede obtém os bloqueios em lote, e as ações por unidade continuam usando a checagem individual. O fixture conferiu unidade inativa, carência a partir do lançamento, liberação manual e mensalidade. O ganho em 3.000 lojas depende da próxima rodada completa.

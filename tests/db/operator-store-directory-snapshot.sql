@@ -82,3 +82,37 @@ do $$begin
     raise exception 'snapshot exposed outside authenticated sessions';
   end if;
 end$$;
+
+insert into public.store_fees(store_id,kind,reference_month,due_on,amount_cents,created_at)
+select id,case when slug='directory-qa-1000' then 'setup' else 'monthly' end,
+  '2020-01-01','2020-01-02',1000,case when slug='directory-qa-1000' then now() else '2020-01-01T12:00:00Z'::timestamptz end
+from public.stores where slug in ('directory-qa-1000','directory-qa-1001');
+insert into public.store_controls(store_id,unblocked_until,unblock_reason,updated_by)
+values(current_setting('qa.delivery.store_a')::uuid,(now() at time zone 'America/Sao_Paulo')::date,
+  'Conferência sintética','99000000-0000-4000-8000-000000000053');
+
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000053","role":"authenticated","aal":"aal2"}',true);
+do $$
+declare v_blocked uuid[]; v_snapshot jsonb;
+begin
+  select array_agg(store_id order by store_id) into v_blocked from private.operator_blocked_store_ids();
+  if v_blocked is distinct from array[current_setting('qa.delivery.store_b')::uuid]
+    or public.store_billing_block(current_setting('qa.delivery.store_a')::uuid)
+    or not public.store_billing_block(current_setting('qa.delivery.store_b')::uuid) then
+    raise exception 'batch billing changed override, new setup grace or monthly fees';
+  end if;
+  v_snapshot:=public.operator_store_directory_snapshot((now() at time zone 'America/Sao_Paulo')::date-30);
+  if exists(select 1 from jsonb_array_elements(v_snapshot) item where item->>'blocked'='true') then
+    raise exception 'active status or override lost in directory';
+  end if;
+end$$;
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.delivery.user_a'),'role','authenticated','aal','aal2')::text,true);
+do $$begin
+  begin
+    perform private.operator_blocked_store_ids();
+    raise exception 'store reached network billing states';
+  exception when insufficient_privilege then null;
+  end;
+end$$;
+reset role;
