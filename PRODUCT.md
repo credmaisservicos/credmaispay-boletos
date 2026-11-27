@@ -76,7 +76,7 @@ Na ficha, a loja assume a comissão por padrão. Uma unidade habilitada pode inc
 
 ## Medição de uso no piloto
 
-Em **Configurações › Funções em teste**, o administrador pode liberar a medição para unidades escolhidas. A medição de importações registra a etapa, o tipo de lote, o formato, a unidade, o papel e o horário. Serve para localizar etapas que precisam de melhoria. CPF, CNPJ de compradores, nomes, contatos, valores individuais e conteúdo dos arquivos ficam fora desses eventos. A medição começa desligada e mantém o mês corrente e os 12 meses anteriores, sem scripts de terceiros.
+Em **Configurações › Funções em teste**, o administrador pode liberar a medição para unidades escolhidas. Ela registra etapas de importações, solicitações, análise, venda de crédito e aceite, com unidade, papel, horário e dados agregáveis do fluxo. Serve para localizar etapas que precisam de melhoria. CPF, CNPJ de compradores, nomes, contatos, valores individuais e conteúdo dos arquivos ficam fora desses eventos. A medição começa desligada e mantém o mês corrente e os 12 meses anteriores, sem scripts de terceiros. [Eventos medidos](docs/qa/eventos-de-uso.md).
 
 ## Decisões técnicas
 
