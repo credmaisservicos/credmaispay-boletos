@@ -649,6 +649,32 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     }) };
   }
 
+  if (name === "store_cash_forecast" && scope) {
+    const from = String(args.p_from), to = String(args.p_to);
+    const dates = new Map<string, { day: string; advances_cents: number; fees_cents: number; estimated_cents: number; topups_cents: number; unknown_fees: number }>();
+    const add = (date: string, kind: "advances_cents" | "fees_cents" | "topups_cents", value: unknown) => {
+      if (date < from || date > to) return;
+      const row = dates.get(date) ?? { day: date, advances_cents: 0, fees_cents: 0, estimated_cents: 0, topups_cents: 0, unknown_fees: 0 };
+      row[kind] += Number(value);
+      dates.set(date, row);
+    };
+    let undated = 0, overdue = 0;
+    for (const row of mine("store_payouts").filter(row => ["awaiting_approval", "pending", "processing", "failed"].includes(String(row.status)))) {
+      const expected = Date.parse(String(row.approved_at ?? "")) + 86_400_000;
+      if (["pending", "processing"].includes(String(row.status)) && expected >= Date.now()) add(brazilDay(new Date(expected)), "advances_cents", row.amount_cents);
+      else undated += Number(row.amount_cents);
+    }
+    for (const row of mine("store_fees").filter(row => row.status === "open")) {
+      const due = String(row.due_on);
+      if (due < today()) overdue += Number(row.amount_cents);
+      else add(due, "fees_cents", row.amount_cents);
+    }
+    for (const row of mine("store_credit_topups").filter(row => row.status === "open" && row.pix_copy_paste && Date.parse(String(row.charge_expires_at)) > Date.now()))
+      add(brazilDay(row.charge_expires_at), "topups_cents", row.amount_cents);
+    return { data: { can_advances: true, can_fees: true, can_topups: true, undated_advances_cents: undated, overdue_fees_cents: overdue,
+      days: [...dates.values()].sort((a, b) => a.day.localeCompare(b.day)) } };
+  }
+
   if (name === "store_cash_register" && scope) return { data: { active: null, rows: [], count: 0, page: 1 } };
 
   if (name === "store_daily_cash" && scope && args.p_store_id === scope) {

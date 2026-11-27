@@ -10318,6 +10318,7 @@ export type Database = {
         Args: { p_from: string; p_to: string }
         Returns: { period: string; starts_on: string; ends_on: string; retail_cents: number; payout_cents: number | null; paid_cents: number; sales_cents: number }[]
       }
+      store_cash_forecast: { Args: { p_from: string; p_to: string }; Returns: Json }
       store_overdue_customers: {
         Args: { p_query?: string; p_min_days?: number | null; p_min_cents?: number | null; p_page?: number; p_export?: boolean }
         Returns: Json

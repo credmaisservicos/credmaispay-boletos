@@ -57,6 +57,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   return <div className="page-content ob-page mn-page">
     <FinanceHeading title="Mensalidade" backHref={blocked || billingCheckError ? undefined : "/loja/financeiro"} description="Pague a adesão e as mensalidades da unidade.">
       {open.length > 0 && <Link className="ob-btn is-dark" href="#pagamentos">{blocked ? "Ver cobrança de adesão" : "Ver cobranças em aberto"}</Link>}
+      {!blocked && !billingCheckError && <Link className="button-secondary" href="/loja/financeiro/projecao">Projetar pagamentos</Link>}
       <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link>
     </FinanceHeading>
     {blocked && <div className="form-error mb-4" role="alert"><strong>Loja bloqueada:</strong> a taxa de adesão está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}

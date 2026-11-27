@@ -682,7 +682,22 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         ],
         notes: ["O mês atual é exibido inicialmente. Quando o período inclui hoje, os valores de hoje ainda são parciais."],
         links: [{ href: "/loja/financeiro", label: "Visão financeira" }],
-        related: ["recebimentos", "movimento-do-dia", "saude-da-carteira"],
+        related: ["projecao-de-caixa", "recebimentos", "movimento-do-dia", "saude-da-carteira"],
+      },
+      {
+        slug: "projecao-de-caixa",
+        title: "Consultar a projeção de caixa",
+        summary: "Veja antecipações previstas, mensalidades e recargas Pix de consultas por dia ou semana.",
+        access: "financeiro",
+        keywords: "projeção caixa previsão semana antecipações mensalidade recarga consultas",
+        steps: [
+          "Em Financeiro, escolha Projeção de caixa e selecione o período.",
+          "Use Por dia ou Por semana. Compare antecipações previstas com cobranças abertas e mensalidades estimadas.",
+          "Veja as antecipações sem previsão futura e as cobranças já vencidas abaixo da projeção.",
+        ],
+        notes: ["Recargas Pix de consultas são opcionais. A data na tabela é a validade do Pix.", "Confirme os créditos no extrato e as cobranças definitivas em Mensalidade."],
+        links: [{ href: "/loja/financeiro/projecao", label: "Projeção de caixa" }],
+        related: ["recebimentos", "mensalidade"],
       },
       {
         slug: "recebimentos",
