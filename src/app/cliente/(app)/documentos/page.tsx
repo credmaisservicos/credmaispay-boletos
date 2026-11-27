@@ -1,9 +1,9 @@
 import { CalendarPlus, FileCheck2, Receipt } from "lucide-react";
-import Link from "next/link";
 import { requireCustomerOverview, purchaseOutstandingCents } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
 import { DocSearch, type DocGroup } from "./doc-search";
 import { BackToAccount } from "../back-to-account";
+import { CustomerRecordsNav } from "../customer-records-nav";
 
 /** All of the customer's documents: contracts, receipts, payoff statements, yearly statement, calendar. */
 export default async function CustomerDocumentsPage() {
@@ -27,8 +27,8 @@ export default async function CustomerDocumentsPage() {
   });
   return <>
     <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Meus documentos</h1><p>Escolha o tipo de documento ou busque pelo produto, pela loja ou pelo protocolo.</p></div>
+    <CustomerRecordsNav current="documentos" />
     <DocSearch groups={groups} />
-    <Link className="capp-back-link action-control" href="/cliente/pagamentos?status=pagos">Ver histórico e recibos em Pagamentos</Link>
     <div className="capp-finance-split">
     <section className="capp-card">
       <div className="capp-card-head"><Receipt size={18} aria-hidden /><h2>Extrato anual</h2></div>

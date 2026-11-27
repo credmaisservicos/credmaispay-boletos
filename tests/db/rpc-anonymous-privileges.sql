@@ -11,6 +11,7 @@ declare
     'public.customer_agreement_pix_target(text, uuid, integer)'::regprocedure,
     'public.customer_agreement_proposals(text)'::regprocedure,
     'public.customer_announcements_list(text)'::regprocedure,
+    'public.customer_boleto_pix(text, uuid, integer, boolean, text)'::regprocedure,
     'public.customer_answer_agreement_proposal(text, uuid, boolean)'::regprocedure,
     'public.customer_cancel_interest(text, uuid)'::regprocedure,
     'public.customer_contact_info(text)'::regprocedure,

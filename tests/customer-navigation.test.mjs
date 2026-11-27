@@ -4,6 +4,8 @@ import { historyReturnHref, paymentListHref, paymentDetailHref, purchaseListQuer
 import { loadTs } from "./_ts-module.mjs";
 import { z } from "zod";
 import { boundedInteger } from "../src/lib/customer-field-modules.mjs";
+import * as jsxRuntime from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
 
 test("purchase navigation retains only the recognized filter and bounded search", () => {
   const query = purchaseListQuery({ q: "  Óculos & sol  ", status: "quitadas", next: "https://other.test" });
@@ -79,6 +81,48 @@ test("payment details preserve purchase and period when returning to the list", 
   assert.equal(view.searchParams.get("periodo"), "2026-11");
   assert.equal(view.searchParams.get("item"), "sale-1-Entrada #1");
   assert.equal(view.hash, "#detalhe");
+});
+
+test("the account records tabs keep all three destinations and describe the active view", () => {
+  const { CustomerRecordsNav } = loadTs("src/app/cliente/(app)/customer-records-nav.tsx", { "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" } });
+  const hrefs = { historico: "/cliente/historico", pagos: "/cliente/pagamentos?status=pagos", documentos: "/cliente/documentos" };
+  const descriptions = { historico: /interesses de compra, pedidos e pós-venda/, pagos: /pagamentos confirmados e comprovantes/, documentos: /contratos, recibos e declarações/ };
+  for (const current of Object.keys(hrefs)) {
+    const html = renderToStaticMarkup(CustomerRecordsNav({ current }));
+    assert.match(html, /aria-label="Registros da sua conta"/);
+    assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]), Object.values(hrefs));
+    assert.deepEqual([...html.matchAll(/href="([^"]+)" aria-current="page"/g)].map(match => match[1]), [hrefs[current]]);
+    assert.match(html, descriptions[current]);
+  }
+});
+
+test("requesting Pix from a boleto never falls back to a new charge", async () => {
+  const saleId = "123e4567-e89b-12d3-a456-426614174000";
+  let token = null;
+  let pix = null;
+  let individualCalls = 0;
+  const boletoCalls = [];
+  const { POST } = loadTs("src/app/api/cliente/pix/route.ts", {
+    "next/server": { NextResponse: { json: Response.json } },
+    "@/lib/bank/asaas": { getBankConfig: () => ({ environment: "sandbox" }) },
+    "@/lib/bank/installment-charge": { issueInstallmentPix: async () => { individualCalls++; return { ok: false, reason: "not_found" }; } },
+    "@/lib/bank/boleto-pix": { customerBoletoPix: async (...args) => { boletoCalls.push(args); return pix; } },
+    "@/lib/customer/session": { customerToken: async () => token },
+    "@/lib/http/bounded-body": loadTs("src/lib/http/bounded-body.ts"),
+  });
+  const send = (existing_boleto) => POST(new Request("https://example.invalid/api/cliente/pix", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sale_id: saleId, number: 3, agreement: true, existing_boleto }),
+  }));
+  assert.equal((await send(true)).status, 401);
+  assert.equal(boletoCalls.length, 0);
+  token = "session-synthetic";
+  assert.equal((await send(true)).status, 409);
+  assert.deepEqual(boletoCalls, [[token, saleId, 3, true, "sandbox"]]);
+  pix = { copyPaste: "PIX-QA", expiresAt: "2099-10-10T12:00:00Z", amountCents: 100 };
+  const response = await send(true);
+  assert.deepEqual(await response.json(), pix);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(individualCalls, 0);
 });
 
 test("payment review honors both the server state and older open proof requests", () => {

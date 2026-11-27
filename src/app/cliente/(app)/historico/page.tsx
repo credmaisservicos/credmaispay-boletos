@@ -7,6 +7,7 @@ import { ListPagination, positivePage } from "@/components/list-pagination";
 import { formatDateTime } from "@/lib/ui/labels";
 import { SensitiveText } from "../sensitive-text";
 import { BackToAccount } from "../back-to-account";
+import { CustomerRecordsNav } from "../customer-records-nav";
 import { requestThreadHref } from "../navigation.mjs";
 
 type TimelineItem = {
@@ -21,7 +22,8 @@ export default async function CustomerHistoryPage({ searchParams }: { searchPara
   const result = token ? await customerRpc<TimelinePage>("customer_timeline_inbox", { p_token: token, p_page: page, p_kind: kind, p_unread:unread }) : null;
   const href = (next: number) => `/cliente/historico?${new URLSearchParams({ pagina: String(next), ...(kind ? { tipo: kind } : {}), ...(unread ? {novidades:"1"} : {}) })}`;
   return <>
-    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Meu histórico</h1><p>Consulte interesses de compra, pedidos e pós-venda em ordem de data. Em Avisos, acompanhe comunicações recentes.</p></div>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Meu histórico</h1><p>Em Avisos, acompanhe comunicações recentes.</p></div>
+    <CustomerRecordsNav current="historico" />
     {params.atualizado && <p className="capp-toast is-good" role="status">Leitura atualizada.</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">Não foi possível atualizar a leitura. Atualize o histórico e tente novamente.</p>}
     <form method="get" className="capp-card capp-form">

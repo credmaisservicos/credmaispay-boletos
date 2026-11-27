@@ -5,6 +5,9 @@ import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronRight, FileSignature,
 import { customerPaymentsAllowed, customerToken, requireCustomerOverview, openItems, paymentUpdatePendingSales, proofPendingSales, purchaseOutstandingCents, recentPayments } from "@/lib/customer/session";
 import { customerMonthSummary, customerPaymentProofs, customerPayments, paymentHref } from "@/lib/customer/payments";
 import { getBankConfig } from "@/lib/bank/asaas";
+import { customerBoletoPix } from "@/lib/bank/boleto-pix";
+import { CopyButton } from "@/components/copy-button";
+import { InstallmentPix } from "../installment-pix";
 import { Carne, Progress } from "../progress";
 import { Proposals } from "../proposals";
 import { AgreementOffers } from "../agreement-offers";
@@ -36,7 +39,8 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const late = items.filter((item) => item.late);
   const proofPending = proofPendingSales(overview);
   const updating = paymentUpdatePendingSales(overview);
-  const pixEnabled = Boolean(getBankConfig());
+  const bankConfig = getBankConfig();
+  const pixEnabled = Boolean(bankConfig);
   const actionFor = (item: (typeof items)[number]) => paymentAction(item, proofPending, updating, pixEnabled);
   const available = items.filter((item) => actionFor(item) === "ready");
   const paymentFocus = homePaymentFocus(items, proofPending, updating, pixEnabled);
@@ -45,6 +49,14 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const unavailable = paymentFocus?.kind === "awaiting" ? paymentFocus.item : undefined;
   const month = customerMonthSummary(overview, items);
   const pendingContract = overview.purchases.find((purchase) => purchase.status === "active" && purchase.contract?.status === "pending");
+  const boletoUrl = featured?.boleto_url?.startsWith("https://") ? featured.boleto_url : null;
+  const boletoLine = featured?.digitable_line;
+  const hasBoleto = Boolean(boletoUrl || boletoLine || featured?.has_boleto_charge);
+  const featuredNumber = featured?.number ?? featured?.agreementNumber;
+  const canReadPix = Boolean(featured && !pendingContract && featured.pix === undefined && featuredNumber !== undefined && token && bankConfig);
+  const boletoPix = featured && featuredNumber !== undefined && token && bankConfig && canReadPix && hasBoleto
+    ? await customerBoletoPix(token, featured.purchase.sale_id, featuredNumber, featured.agreementNumber !== undefined, bankConfig.environment) : null;
+  const showPix = canReadPix && (!hasBoleto || Boolean(boletoPix));
   const blockedPurchase = overview.purchases.find((purchase) => purchaseOutstandingCents(purchase) > 0 && !customerPaymentsAllowed(purchase));
   const requests = overview.requests.filter((request) => request.status === "open" || request.status === "answered")
     .sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at));
@@ -95,8 +107,16 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
           <div className="capp-finance-feature-head"><h3 id="customer-priority-title" className="customer-dashboard-ticket-label">{featured.label} · {featured.purchase.store}</h3><span className={`capp-pill ${featured.late ? "is-bad" : "is-info"}`}>{featured.late ? "Em atraso" : featured.label === "Entrada" ? "Entrada pendente" : "A vencer"}</span></div>
           <strong className="sensitive-value capp-home-hero-amount">{money(Number(featured.amount_cents))}</strong>
           <p className="capp-home-hero-detail">{featured.purchase.product}{featured.label !== "Entrada" && <> · {featured.late ? "Venceu" : "Vence"} em <time dateTime={featured.due_on}>{longDay(featured.due_on)}</time></>}</p>
-          <div className="capp-hero-bottom">
-            <NextLink href={paymentHref(featured)} className="capp-home-hero-cta">{featured.label === "Entrada" ? "Pagar entrada" : "Pagar esta parcela"} <ArrowUpRight size={18} aria-hidden /></NextLink>
+          <div className="capp-hero-bottom customer-dashboard-payment-actions">
+            {showPix && <InstallmentPix saleId={featured.purchase.sale_id} number={featuredNumber}
+              agreement={featured.agreementNumber !== undefined} existingBoleto={Boolean(boletoPix)} primary buttonClassName="capp-home-hero-cta"
+              label={featured.late ? "Pagar parcela em atraso com Pix" : "Pagar próxima parcela com Pix"}
+              item={`${featured.label} · ${featured.purchase.store} · ${money(featured.amount_cents)}`} />}
+            <div className="capp-pay-actions">
+              {boletoUrl && <a className={showPix ? "capp-button is-secondary" : "capp-home-hero-cta"} href={boletoUrl} target="_blank" rel="noreferrer">Abrir boleto</a>}
+              {boletoLine && !boletoUrl && <CopyButton value={boletoLine} label="Copiar código do boleto" className={showPix ? "capp-button is-secondary" : "capp-home-hero-cta"} />}
+              <NextLink href={paymentHref(featured)} className={showPix || hasBoleto ? "capp-button is-secondary" : "capp-home-hero-cta"}>{featured.label === "Entrada" ? "Pagar entrada" : "Ver detalhes da parcela"} <ArrowUpRight size={18} aria-hidden /></NextLink>
+            </div>
           </div>
         </> : paused ? <>
           <ReceiptText size={30} aria-hidden />

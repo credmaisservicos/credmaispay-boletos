@@ -16,19 +16,20 @@ const ERRORS: Record<string, string> = {
 type Props = {
   saleId?: string; number?: number; agreement?: boolean; /** Portal link route (default: the app routes). */ endpoint?: string;
   primary: boolean; label?: string; /** What is being paid, kept with the copied code for the offline page. */ item?: string;
+  existingBoleto?: boolean; buttonClassName?: string;
   /** Re-read the page until the payment arrives (off in the portal, where each read counts as a visit). */ poll?: boolean;
 };
 
 export function InstallmentPix(props: Props) {
-  return <ChargePix key={`${props.endpoint ?? "app"}:${props.saleId ?? ""}:${props.agreement === true}:${props.number ?? "payoff"}`} {...props} />;
+  return <ChargePix key={`${props.endpoint ?? "app"}:${props.saleId ?? ""}:${props.agreement === true}:${props.number ?? "payoff"}:${props.existingBoleto === true}`} {...props} />;
 }
 
-function ChargePix({ saleId, number, agreement, endpoint, primary, label = "Pagar com Pix", item = "Pix", poll = true }: Props) {
+function ChargePix({ saleId, number, agreement, endpoint, primary, label = "Pagar com Pix", item = "Pix", poll = true, existingBoleto, buttonClassName }: Props) {
   const [state, setState] = useState<{ status: "idle" | "loading" | "error"; message?: string } | { status: "ready"; copyPaste: string; expiresAt: string }>({ status: "idle" });
   const generate = async () => {
     setState({ status: "loading" });
     const url = endpoint ?? (number ? "/api/cliente/pix" : "/api/cliente/quitacao");
-    const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sale_id: saleId, number, agreement: agreement === true }) }).catch(() => null);
+    const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sale_id: saleId, number, agreement: agreement === true, ...(existingBoleto ? { existing_boleto: true } : {}) }) }).catch(() => null);
     const body = await response?.json().catch(() => null) as { copyPaste?: string; expiresAt?: string; error?: string } | null;
     if (response?.ok && body?.copyPaste && body.expiresAt && Date.parse(body.expiresAt) > Date.now()) setState({ status: "ready", copyPaste: body.copyPaste, expiresAt: body.expiresAt });
     else setState({ status: "error", message: (!number && body?.error === "not_found" ? "O valor da quitação mudou. Atualize a página." : ERRORS[body?.error ?? ""]) ?? "Não foi possível gerar o Pix agora. Tente de novo em instantes." });
@@ -38,7 +39,7 @@ function ChargePix({ saleId, number, agreement, endpoint, primary, label = "Paga
   }
   return <>
     <div className="capp-pay-actions">
-      <button type="button" className={`capp-button${primary ? "" : " is-secondary"}`} onClick={generate} disabled={state.status === "loading"}>
+      <button type="button" className={buttonClassName ?? `capp-button${primary ? "" : " is-secondary"}`} onClick={generate} disabled={state.status === "loading"}>
         <QrCode size={16} aria-hidden /> {state.status === "loading" ? "Gerando Pix…" : label}
       </button>
     </div>

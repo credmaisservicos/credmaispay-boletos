@@ -9,6 +9,7 @@ import { PayCard } from "../pay-card";
 import { PaymentHistory, PaymentTabs, type PaymentCounts } from "./payment-history";
 import { isMonthPeriod, validPaymentPeriod } from "../payment-period";
 import { paymentAction } from "../payment-state";
+import { CustomerRecordsNav } from "../customer-records-nav";
 
 type Params = { status?: string; item?: string; periodo?: string; compra?: string };
 
@@ -87,7 +88,8 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
   }
 
   return <>
-    <div className="capp-page-heading"><h1 className="capp-title">Pagamentos</h1><p>{status === "pagos" ? "Confira pagamentos confirmados, recibos e pedidos de conferência." : "Pague uma parcela ou acompanhe sua situação."}</p></div>
+    <div className="capp-page-heading"><h1 className="capp-title">Pagamentos</h1>{status !== "pagos" && <p>Pague uma parcela ou acompanhe sua situação.</p>}</div>
+    {status === "pagos" && <CustomerRecordsNav current="pagos" />}
 
     {paidDetail ? <section className="capp-finance-feature capp-finance-anchor" id="detalhe" aria-labelledby="payment-confirmed-title">
       <div className="capp-finance-feature-head"><h2 id="payment-confirmed-title">Pagamento confirmado</h2><span className="capp-pill is-good"><CheckCircle2 size={15} aria-hidden /> Recebido</span></div>
