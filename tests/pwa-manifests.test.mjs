@@ -57,3 +57,17 @@ test("both install manifests reference real, labelled phone and desktop screensh
     }
   }
 });
+
+test("the maskable icon is a separate square RGB asset used by both installed apps", async () => {
+  const iconRoot = new URL("../public/brand/", import.meta.url);
+  const ordinary = readFileSync(new URL("app-icon-512.png", iconRoot));
+  const maskable = readFileSync(new URL("app-icon-maskable.png", iconRoot));
+  assert.ok(!ordinary.equals(maskable));
+  assert.equal(maskable.toString("hex", 0, 8), "89504e470d0a1a0a");
+  assert.deepEqual([maskable.readUInt32BE(16), maskable.readUInt32BE(20), maskable[25]], [512, 512, 2]);
+  for (const manifest of [await panelManifest(host.STORE_HOST), await customerRoute.GET().json()]) {
+    assert.deepEqual(manifest.icons.find(icon => icon.purpose === "maskable"), {
+      src: "/brand/app-icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable",
+    });
+  }
+});
