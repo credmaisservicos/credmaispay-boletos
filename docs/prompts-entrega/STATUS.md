@@ -245,6 +245,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | F9-01 | Implementado localmente, homologação pendente | No modo de fila, o webhook responde após persistir os identificadores verificados. A migration `202611260434` conserva a ordem recebida de cada cobrança, separa ambientes, limita a concorrência e preserva a tentativa quando o provedor falha. O cron reutiliza a confirmação existente do Asaas. Passaram 73 testes Node, o fixture SQL e as regressões focadas. O piloto inicia desligado e aguarda prova no sandbox. [Runbook](../runbooks/README.md) |
+| F9-03 | Feito localmente | O `EXPLAIN ANALYZE` com 120 mil parcelas sintéticas manteve as mesmas 156 linhas e passou de 3.429 a 50 blocos locais. A migration `202611270435` indexa o vencimento de parcelas em aberto fora de acordos. O fixture SQL conferiu predicado e colunas. [Medição local](../qa/indice-vencimento-parcelas.md) |
 
 ### Fase 10 — Aplicativos instaláveis
 
