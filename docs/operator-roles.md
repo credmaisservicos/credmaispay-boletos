@@ -13,4 +13,4 @@ As contas entram pelo Supabase Auth. O painel exige verificação em duas etapas
 
 Em **Equipe → Acessos por função**, o administrador convida ou administra contas de Cobrança, Atendimento e Auditoria. A confirmação recente vale por cinco minutos. Cada conta tem um vínculo. Ao desativar esse vínculo, a conta perde o acesso às suas rotinas.
 
-Os papéis por função usam consultas próprias. As políticas e rotinas do operador legado continuam exigindo o vínculo de operador. O financeiro fica fora da leitura dos documentos de crédito, dos anexos desse chat e das pré-checagens e marcações desses arquivos. A revisão das superfícies antigas que exibem ou exportam CPF completo continua pendente.
+Os papéis por função usam consultas próprias. As políticas e rotinas do operador legado continuam exigindo o vínculo de operador. O financeiro fica fora da leitura dos documentos de crédito, dos anexos desse chat e das pré-checagens e marcações desses arquivos. A lista de clientes e sua prévia mostram só os dois últimos dígitos do CPF ao financeiro, com busca por nome ou telefone. A revisão das demais superfícies antigas que exibem ou exportam CPF completo continua pendente.

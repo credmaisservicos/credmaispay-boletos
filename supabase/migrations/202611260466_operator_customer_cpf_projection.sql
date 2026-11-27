@@ -1,0 +1,70 @@
+create or replace function public.operator_customer_list(p_search text, p_filter text, p_limit integer, p_offset integer)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_today date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_search text := nullif(trim(coalesce(p_search, '')), '');
+  v_digits text := regexp_replace(coalesce(p_search, ''), '\D', '', 'g');
+  v_read_cpf boolean := coalesce((select private.operator_can('credit')), false);
+  v_result jsonb;
+begin
+  if not (select private.is_operator()) then raise exception 'operator access required' using errcode = '42501'; end if;
+  with people as (
+    select c.cpf,
+      (array_agg(c.full_name order by c.created_at desc, c.id))[1] as name,
+      (array_agg(c.phone order by c.created_at desc, c.id))[1] as phone,
+      (array_agg(concat_ws('/', nullif(c.city, ''), nullif(c.state, '')) order by c.created_at desc, c.id))[1] as city,
+      (array_agg(c.birth_date order by c.created_at desc, c.id) filter (where c.birth_date is not null))[1] as birth_date,
+      array_agg(distinct c.store_id) as store_ids
+    from public.customers c
+    where v_search is null or c.full_name ilike '%' || v_search || '%'
+      or (length(v_digits) >= 3 and ((v_read_cpf and c.cpf like '%' || v_digits || '%')
+        or regexp_replace(c.phone, '\D', '', 'g') like '%' || v_digits || '%'))
+    group by c.cpf
+  ), money as (
+    select c.cpf,
+      count(distinct s.id) filter (where s.status = 'active') as purchases,
+      count(distinct s.id) filter (where s.status = 'paid') as paid_off,
+      count(i.id) filter (where i.status = 'paid' and (i.paid_at at time zone 'America/Sao_Paulo')::date <= i.due_on) as on_time,
+      coalesce(sum(i.amount_cents) filter (where i.status not in ('paid', 'cancelled')), 0) as open_cents,
+      coalesce(sum(i.amount_cents) filter (where i.status not in ('paid', 'cancelled') and i.due_on < v_today), 0) as overdue_cents
+    from public.customers c
+    join public.applications a on a.customer_id = c.id and a.status = 'sale_completed'
+    join public.sales s on s.application_id = a.id and s.status in ('active', 'paid')
+    left join public.installments i on i.sale_id = s.id
+    where c.cpf in (select cpf from people)
+    group by c.cpf
+  ), rows as (
+    select p.*, coalesce(m.purchases, 0) as purchases, coalesce(m.paid_off, 0) as paid_off,
+      coalesce(m.on_time, 0) as on_time, coalesce(m.open_cents, 0) as open_cents, coalesce(m.overdue_cents, 0) as overdue_cents
+    from people p left join money m on m.cpf = p.cpf
+  ), filtered as (
+    select * from rows
+    where case coalesce(p_filter, '')
+      when 'ativos' then open_cents > 0
+      when 'atraso' then overdue_cents > 0
+      when 'aniversariantes' then extract(month from birth_date) = extract(month from v_today)
+      when 'bons' then overdue_cents = 0 and (paid_off >= 1 or on_time >= 3)
+      else true end
+  ), paged as (
+    select *, case when p_filter = 'aniversariantes' then extract(day from birth_date) end as sort_day
+    from filtered order by sort_day nulls last, name, cpf
+    limit least(greatest(coalesce(p_limit, 50), 1), case when v_read_cpf then 50000 else 100 end)
+    offset greatest(coalesce(p_offset, 0), 0)
+  )
+  select jsonb_build_object('total', (select count(*) from filtered), 'rows', coalesce((
+    select jsonb_agg(case when v_read_cpf then to_jsonb(p)
+      else (to_jsonb(p) - 'cpf') || jsonb_build_object('cpf', '***.***.***-' || right(p.cpf, 2), 'customer_id', c.id)
+      end order by p.sort_day nulls last, p.name, p.cpf)
+    from paged p
+    left join lateral (select x.id from public.customers x where not v_read_cpf and x.cpf = p.cpf
+      order by x.created_at desc, x.id limit 1) c on true
+  ), '[]'::jsonb)) into v_result;
+  return v_result;
+end;
+$$;
+revoke all on function public.operator_customer_list(text, text, integer, integer) from public, anon, authenticated, service_role;
+grant execute on function public.operator_customer_list(text, text, integer, integer) to authenticated;
+
+notify pgrst,'reload schema';

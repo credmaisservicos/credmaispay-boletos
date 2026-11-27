@@ -6,13 +6,13 @@ import { todayInBrazil } from "@/lib/ui/labels";
 /** Minimum installments paid on or before the due date for a customer to count as a good payer. */
 export const ON_TIME_MIN = 3;
 
-export type OperatorCustomer = { cpf: string; name: string; phone: string; city: string; birthDate: string | null; stores: Set<string>; purchases: number; paidOff: number; onTime: number; open: number; overdue: number };
+export type OperatorCustomer = { cpf: string; customerId?: string | null; name: string; phone: string; city: string; birthDate: string | null; stores: Set<string>; purchases: number; paidOff: number; onTime: number; open: number; overdue: number };
 
 export const CUSTOMER_FILTERS: Record<string, string> = { ativos: "Com saldo em aberto", atraso: "Em atraso", aniversariantes: "Aniversariantes do mês", bons: "Bons pagadores" };
 
 export const isGoodPayer = (row: OperatorCustomer) => row.overdue === 0 && (row.paidOff >= 1 || row.onTime >= ON_TIME_MIN);
 
-type CustomerRow = { cpf: string; name: string; phone: string; city: string | null; birth_date: string | null; store_ids: string[]; purchases: number; paid_off: number; on_time: number; open_cents: number; overdue_cents: number };
+type CustomerRow = { cpf: string; customer_id?: string | null; name: string; phone: string; city: string | null; birth_date: string | null; store_ids: string[]; purchases: number; paid_off: number; on_time: number; open_cents: number; overdue_cents: number };
 
 /**
  * One page of customers (one per CPF) with balances and payment history, searched, filtered and paged in the
@@ -23,7 +23,7 @@ export async function loadOperatorCustomers(client: SupabaseClient, raw: string,
   const { data, error } = await client.rpc("operator_customer_list", { p_search: raw.length >= 2 ? raw : null, p_filter: filter || null, p_limit: limit, p_offset: offset });
   const result = (data ?? { total: 0, rows: [] }) as { total: number; rows: CustomerRow[] };
   const rows: OperatorCustomer[] = result.rows.map((row) => ({
-    cpf: row.cpf, name: row.name, phone: row.phone, city: row.city ?? "", birthDate: row.birth_date, stores: new Set(row.store_ids),
+    cpf: row.cpf, customerId: row.customer_id, name: row.name, phone: row.phone, city: row.city ?? "", birthDate: row.birth_date, stores: new Set(row.store_ids),
     purchases: Number(row.purchases), paidOff: Number(row.paid_off), onTime: Number(row.on_time), open: Number(row.open_cents), overdue: Number(row.overdue_cents),
   }));
   const { data: stores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", [...new Set(result.rows.flatMap((row) => row.store_ids))]);
