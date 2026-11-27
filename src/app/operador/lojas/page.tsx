@@ -1,6 +1,7 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, MessageCircle, Phone, Search, Store } from "lucide-react";
+import { z } from "zod";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { selectAllPages } from "@/lib/queries/batch";
@@ -17,7 +18,15 @@ type DirectoryStore = Partial<StoreRegistrationRow> & {
   id: string; name: string; created_at: string; active: boolean; payout_method: string | null; parent_store_id: string | null;
   city: string | null; state: string | null; address_line: string | null; address_number: string | null;
 };
-type DirectoryMetrics = { store_id: string; sold_cents: number; open_cents: number; overdue_cents: number; open_count: number; blocked: boolean };
+const nonnegativeInteger = z.int().nonnegative();
+const directoryMetrics = z.array(z.object({
+  store_id: z.uuid(),
+  sold_cents: nonnegativeInteger,
+  open_cents: nonnegativeInteger,
+  overdue_cents: nonnegativeInteger,
+  open_count: nonnegativeInteger,
+  blocked: z.boolean(),
+}));
 
 const ERRORS: Record<string, string> = { cadastro: "Não foi possível cadastrar a loja. Verifique nome e identificador e tente novamente.", convite: "Não foi possível enviar o convite. Confira o e-mail e tente novamente.", usuario: "Não foi possível alterar o acesso do usuário.", loja: "Não foi possível alterar a situação da loja." };
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
@@ -29,24 +38,24 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   const { client, membership } = await requireOperator();
   const canReviewSignups = operatorCan(membership.operator_role, "admin");
   const today = todayInBrazil();
-  const [{ data: stores, error }, signups, params] = await Promise.all([
+  const [{ data: stores, error }, snapshot, signups, params] = await Promise.all([
     selectAllPages<DirectoryStore>((from, to) => client.from("stores")
       .select("id, name, slug, active, created_at, person_type, cnpj, owner_cpf, legal_name, segment, responsible_name, responsible_phone, whatsapp, phone, email, postal_code, address_line, address_number, city, state, payout_method, parent_store_id")
       .order("name").order("id").range(from, to), Infinity),
+    Promise.resolve().then(() => client.rpc("operator_store_directory_snapshot", { p_since: addDays(today, -30) })).catch(() => null),
     canReviewSignups
       ? client.from("store_signup_requests").select("id", { count: "exact", head: true }).eq("status", "pending")
       : Promise.resolve({ count: null, error: null }),
     searchParams,
   ]);
-  const metrics = new Map<string, DirectoryMetrics>();
-  if (!error) {
-    const since = addDays(today, -30);
-    for (let start = 0; start < stores.length; start += 500) {
-      const { data, error } = await client.rpc("operator_store_directory_metrics", { p_stores: stores.slice(start, start + 500).map((store) => store.id), p_since: since });
-      if (!error) for (const metric of (data ?? []) as DirectoryMetrics[]) metrics.set(metric.store_id, metric);
-    }
-  }
-  const performanceError = metrics.size !== stores.length;
+  const parsedMetrics = directoryMetrics.safeParse(snapshot?.error ? null : snapshot?.data);
+  // The list and snapshot can observe a concurrent store creation at different times.
+  const knownIds = new Set(stores.map(store => store.id));
+  const metricRows = parsedMetrics.success ? parsedMetrics.data.filter(metric => knownIds.has(metric.store_id)) : [];
+  const metrics = new Map(metricRows.map(metric => [metric.store_id, metric]));
+  const duplicateMetrics = metrics.size !== metricRows.length;
+  if (duplicateMetrics) metrics.clear();
+  const performanceError = !parsedMetrics.success || duplicateMetrics || metrics.size !== stores.length;
   const unknownBillingIds = new Set(stores.filter((store) => store.active && !metrics.has(store.id)).map((store) => store.id));
   const info = new Map((stores ?? []).map((store) => {
     const metric = metrics.get(store.id);

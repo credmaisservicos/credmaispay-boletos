@@ -214,12 +214,12 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       picked, picked_siblings: picked ? overdue.filter((row) => row.sale_id === picked.sale_id).length : null } };
   }
 
-  if (!scope && name === "operator_store_directory_metrics") {
-    const ids = Array.isArray(args.p_stores) ? args.p_stores : [];
+  if (!scope && (name === "operator_store_directory_metrics" || name === "operator_store_directory_snapshot")) {
+    const ids = name === "operator_store_directory_snapshot" ? table("stores").map(store => store.id) : Array.isArray(args.p_stores) ? args.p_stores : [];
     return { data: ids.map((store_id) => {
       const open = table("installments").filter((row) => row.store_id === store_id && isOpen(row));
       return { store_id, blocked: false, open_cents: cents(open), overdue_cents: cents(open.filter((row) => String(row.due_on) < today())),
-        sold_cents: sum(table("sales").filter((row) => row.store_id === store_id && String(row.created_at).slice(0, 10) >= String(args.p_since)).map((row) => Number(row.sale_amount_cents))),
+        sold_cents: sum(table("sales").filter((row) => row.store_id === store_id && brazilDay(row.created_at) >= String(args.p_since)).map((row) => Number(row.sale_amount_cents))),
         open_count: table("applications").filter((row) => row.store_id === store_id && ["submitted", "in_review", "needs_information"].includes(String(row.status))).length };
     }) };
   }

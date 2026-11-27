@@ -9165,6 +9165,7 @@ export type Database = {
         Args: { p_stores: string[]; p_since: string }
         Returns: { store_id: string; sold_cents: number; open_cents: number; overdue_cents: number; open_count: number; blocked: boolean }[]
       }
+      operator_store_directory_snapshot: { Args: { p_since: string }; Returns: Json }
       operator_ratings_totals: {
         Args: { p_store_id: string | null; p_score: number | null; p_comments: boolean }
         Returns: { group_name: string; stars: number; total: number }[]

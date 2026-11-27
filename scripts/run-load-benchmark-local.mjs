@@ -37,6 +37,7 @@ const storeMetrics = "select * from public.operator_store_directory_metrics($1::
 const claimsFor = (role) => JSON.stringify({ sub: operator, role, aal: "aal2" });
 let started = false;
 let salesUsesRpc = false;
+let storesUseSnapshot = false;
 
 async function connect() {
   const db = new Client({ host, port, user: "postgres", database: "postgres", ssl: false, connectionTimeoutMillis: 7000 });
@@ -56,6 +57,11 @@ const scenarios = [
       if (page.rowCount < 1000) break;
     }
     assert.equal(ids.length, stores);
+    if (storesUseSnapshot) {
+      const { result } = await row(db, "select public.operator_store_directory_snapshot(current_date-30) result");
+      assert.deepEqual(result.map((metric) => metric.store_id), ids.sort());
+      return;
+    }
     let metrics = 0;
     for (let i = 0; i < ids.length; i += 500) {
       metrics += (await db.query("select * from public.operator_store_directory_metrics($1::uuid[],current_date-30)", [ids.slice(i, i + 500)])).rowCount;
@@ -198,6 +204,7 @@ try {
     }
     console.log(JSON.stringify({ stage: "migrations", n: migrations.length, ms: elapsedMs(beforeMigrations) }));
     ({ enabled: salesUsesRpc } = await row(admin, "select to_regprocedure('public.operator_sales_page(date,uuid,text,date,date,text,integer,boolean,timestamptz,uuid)') is not null enabled"));
+    ({ enabled: storesUseSnapshot } = await row(admin, "select to_regprocedure('public.operator_store_directory_snapshot(date)') is not null enabled"));
     await admin.query("set statement_timeout='15min'; set synchronous_commit=off");
     await admin.query("select set_config('qa.load.divisor',$1,false)", [String(divisor)]);
     const beforeSeed = performance.now();
@@ -236,7 +243,7 @@ try {
     assert.deepEqual(volume, { stores, customers, installments: sales * 10, sales, queued, operations: events, payment_events: events, webhook_queue: events });
     const objects = { stage: "seed", smoke, dbVersion: version, platform: process.platform, cpu: cpus()[0]?.model,
       cpuThreads: cpus().length, memoryGib: Number((totalmem() / 2 ** 30).toFixed(1)), concurrency, targetMs,
-      salesUsesRpc, ms: elapsedMs(beforeSeed), volume };
+      salesUsesRpc, storesUseSnapshot, ms: elapsedMs(beforeSeed), volume };
     console.log(JSON.stringify(objects));
   } finally {
     await admin.end();

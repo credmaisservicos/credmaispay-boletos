@@ -152,31 +152,69 @@ test("reconciliation failure distinguishes unknown totals from no pending money"
   assert.match(text(select), /Todos os tipos/);
   assert.doesNotMatch(text(select), /\(0\)/);
 });
-test("unknown billing state never labels an active store as financially clear", async () => {
-  const db = client({ tables: { stores: { data: [{ id: "store-1", name: "Example", active: true }], error: null } }, rpc: { operator_store_directory_metrics: failure } });
-  const tree = await page("../src/app/operador/lojas/page.tsx", db, {
-    "@/lib/ui/search-params.mjs": { queryText: () => "" },
-    "@/lib/store/registration": { registrationMissing: () => [], STORE_SEGMENTS: {} },
-    "@/lib/ui/dates": { addDays: () => "2026-10-11" },
-  });
-  const status = nodes(tree, node => node.props.className?.startsWith("status-pill"));
-  assert.equal(status.length, 1);
-  assert.doesNotMatch(status[0].props.className, /status-approved/);
-  assert.match(text(status[0]), /indisponível/i);
-  assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length > 0);
+const directoryPath = "../src/app/operador/lojas/page.tsx";
+const directoryStore = { id: "11000000-0000-4000-8000-000000000001", name: "Example", active: true };
+const directoryMetric = { store_id: directoryStore.id, blocked: false, sold_cents: 50000, open_cents: 10000, overdue_cents: 3000, open_count: 2 };
+const directoryTables = { stores: { data: [directoryStore], error: null } };
+const directoryOverrides = {
+  "@/lib/ui/search-params.mjs": { queryText: () => "" },
+  "@/lib/store/registration": { registrationMissing: () => [], STORE_SEGMENTS: {} },
+  "@/lib/ui/dates": { addDays: () => "2026-10-11" },
+};
+
+test("missing, unavailable, malformed or duplicate directory metrics remain explicit", async () => {
+  for (const response of [
+    failure,
+    { data: [], error: null },
+    { data: [{ ...directoryMetric, blocked: "false" }], error: null },
+    { data: [directoryMetric, { ...directoryMetric, blocked: true }], error: null },
+  ]) {
+    const db = client({ tables: directoryTables, rpc: { operator_store_directory_snapshot: response } });
+    const tree = await page(directoryPath, db, directoryOverrides);
+    const status = nodes(tree, node => node.props.className?.startsWith("status-pill"));
+    assert.equal(status.length, 1);
+    assert.doesNotMatch(status[0].props.className, /status-approved/);
+    assert.match(text(status[0]), /indisponível/i);
+    assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length > 0);
+    assert.doesNotMatch(text(tree), /50000|10000/);
+  }
 });
+
 test("confirmed billing states retain active and blocked labels", async () => {
   for (const blocked of [false, true]) {
-    const db = client({ tables: { stores: { data: [{ id: "store-1", name: "Example", active: true }], error: null } }, rpc: { operator_store_directory_metrics: { data: [{ store_id: "store-1", blocked, sold_cents: 0, open_cents: 0, overdue_cents: 0, open_count: 0 }], error: null } } });
-    const tree = await page("../src/app/operador/lojas/page.tsx", db, {
-      "@/lib/ui/search-params.mjs": { queryText: () => "" },
-      "@/lib/store/registration": { registrationMissing: () => [], STORE_SEGMENTS: {} },
-      "@/lib/ui/dates": { addDays: () => "2026-10-11" },
-    });
+    const db = client({ tables: directoryTables, rpc: { operator_store_directory_snapshot: { data: [{ ...directoryMetric, blocked }], error: null } } });
+    const tree = await page(directoryPath, db, directoryOverrides);
     const status = nodes(tree, node => node.props.className?.startsWith("status-pill"))[0];
     assert.equal(text(status), blocked ? "Bloqueada: adesão em atraso" : "Ativa");
     assert.equal(nodes(tree, node => node.type === "ErrorNote").length, 0);
   }
+});
+
+test("directory starts one snapshot while its store list is still loading", async () => {
+  const db = client();
+  const calls = [];
+  const render = page(directoryPath, db, {
+    ...directoryOverrides,
+    "@/lib/queries/batch": { selectAllPages: async () => {
+      calls.push("stores started");
+      await new Promise(resolve => setImmediate(resolve));
+      calls.push("stores finished");
+      return directoryTables.stores;
+    } },
+  });
+  db.rpc = async (name, args) => {
+    calls.push([name, args]);
+    const newlyCreatedStore = { ...directoryMetric, store_id: "11000000-0000-4000-8000-000000000002" };
+    return { data: [directoryMetric, newlyCreatedStore], error: null };
+  };
+  const tree = await render;
+  assert.deepEqual(calls, [
+    "stores started",
+    ["operator_store_directory_snapshot", { p_since: "2026-10-11" }],
+    "stores finished",
+  ]);
+  assert.equal(nodes(tree, node => node.type === "ErrorNote").length, 0);
+  assert.match(text(tree), /50000/);
 });
 test("financial report passes negative revenue to its chart unchanged", async () => {
   const tree = await page("../src/app/operador/relatorios/page.tsx", client({ rpc: { financial_report: { data: [{ month: "2026-11-01", credmais_revenue_cents: -150 }], error: null } } }), {
