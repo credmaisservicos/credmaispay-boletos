@@ -93,7 +93,46 @@ test("the overview distinguishes the current delinquency from monthly vintages w
 
 test("the authenticated store detail loads risk only on the overview and keeps ceiling changes admin-only", () => {
   const page = readFileSync(new URL("../src/app/operador/lojas/[id]/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /await requireOperator\(\)[\s\S]*tab === "visao" \? loadOperatorStoreRisk\(client, store\.id\)/);
+  assert.match(page, /await requireOperator\(\)[\s\S]*await loadOperatorStore\(context, id, searchParams\)/);
   assert.match(page, /<StoreRiskOverview[^\n]*settingsHref=\{canAdmin \?/);
   assert.match(page, /\{canAdmin && <section className="detail-card" id="carteira">[\s\S]*?<form action=\{saveStoreCreditPortfolio\}/);
+});
+
+test("the store loader keeps risk, contract records and signup invitations scoped to the right tab and role", async () => {
+  const { loadOperatorStore } = loadTs("src/lib/operator/load-store.ts", {
+    "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
+    "@/lib/operator/store-risk": riskSource,
+    "@/lib/store/registration": loadTs("src/lib/store/registration.ts"),
+    "@/lib/ui/labels": { todayInBrazil: () => asOf },
+    "@/lib/ui/dates": loadTs("src/lib/ui/dates.ts"),
+  });
+  const reads = [];
+  const client = {
+    from(table) {
+      const chain = { data: table === "stores" ? { id: storeId, active: true, parent_store_id: otherId } : null, error: null,
+        select() { return chain; }, eq() { return chain; }, in() { return chain; }, gte() { return chain; },
+        order() { return chain; }, limit() { return chain; }, maybeSingle() { return chain; } };
+      reads.push([table]);
+      return chain;
+    },
+    rpc(name, args) {
+      reads.push([name, args]);
+      const result = { data: null, error: null };
+      return { ...result, maybeSingle: () => result };
+    },
+  };
+  const load = async (operator_role, query) => {
+    reads.length = 0;
+    return loadOperatorStore({ client, membership: { operator_role } }, storeId, Promise.resolve(query));
+  };
+  assert.equal((await load("finance", {})).tab, "visao");
+  assert.ok(reads.some(([name, args]) => name === "operator_portfolio_report" && args.p_store_id === storeId));
+  assert.ok(!reads.some(([name]) => ["store_credit_portfolios", "operator_store_signup_invitation", "store_terms_acceptances", "store_terms_representation"].includes(name)));
+
+  assert.equal((await load("admin", { repasse: "ok" })).tab, "config");
+  assert.ok(reads.some(([name, args]) => name === "operator_store_signup_invitation" && args.p_store_id === storeId));
+  assert.ok(reads.some(([name, args]) => name === "store_credit_portfolios" && args.p_store_ids[0] === storeId));
+  assert.ok(reads.some(([name]) => name === "store_terms_acceptances"));
+  assert.ok(reads.some(([name]) => name === "store_terms_representation"));
+  assert.ok(!reads.some(([name]) => name === "operator_portfolio_report"));
 });

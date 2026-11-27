@@ -15,13 +15,12 @@ import { percentText } from "@/lib/billing/late-charges";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
 import { requireOperator } from "@/lib/operator/context";
-import { loadOperatorStoreRisk, loadStoreCreditCeiling } from "@/lib/operator/store-risk";
+import { loadOperatorStore, type OperatorStoreDetailQuery } from "@/lib/operator/load-store";
 import { canInviteStoreBranch, operatorStoreHref, operatorStoreRegistrationHref, storeDirectoryHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
-import { selectAllPages } from "@/lib/queries/batch";
 import { AUDIT_EVENT_LABELS, FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant } from "@/lib/ui/labels";
 import { addDays } from "@/lib/ui/dates";
 import { saveStoreCreditPortfolio, saveStoreNotes, setStoreUnblock } from "@/app/actions/improvements";
-import { registrationMissing, STORE_REGISTRATION_COLUMNS, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
+import { registrationMissing, STORE_SEGMENTS } from "@/lib/store/registration";
 import { formatCpf } from "@/lib/ui/labels";
 import { ErrorNote } from "@/components/ui";
 import { LineChart, SegmentBar } from "@/components/charts";
@@ -32,73 +31,28 @@ import { StoreRiskOverview } from "./store-risk-overview";
 import { StoreOnboardingProgress } from "./onboarding-progress";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 import "./ficha.css";
-import { operatorCan } from "@/lib/operator/permissions";
-import { todayInBrazil } from "@/lib/ui/labels";
-
-type BranchRow = { id: string; name: string; active: boolean; slug: string; address_line: string | null; address_number: string | null; city: string | null; state: string | null };
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; reenvio?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string; rede?: string; carteira?: string; prova?: string }>;
+  searchParams: Promise<OperatorStoreDetailQuery>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, membership } = await requireOperator();
-  const canFinance = operatorCan(membership.operator_role, "finance");
-  const canAdmin = operatorCan(membership.operator_role, "admin");
-  const today = todayInBrazil();
-  const [{ data: storeRow }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }, { data: openFee, error: openFeeError }, { data: payoutAccount, error: payoutAccountError }] = await Promise.all([
-    client.from("stores").select("id, name, slug, active, created_at, segment, payout_method, commission_rate_bps, monthly_fee_cents, monthly_fee_since, setup_fee_cents, parent_store_id").eq("id", id).maybeSingle(),
-    client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
-    client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(60),
-    searchParams,
-    client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("due_on", { ascending: false }).limit(24),
-    client.from("platform_settings").select("trial_days, setup_fee_cents, monthly_fee_cents, commission_rate_bps").eq("singleton", true).maybeSingle(),
-    client.rpc("store_billing_block", { p_store_id: id }),
-    // The oldest open fee is the one to collect; read apart so it is never cut by the 24-fee window above.
-    client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).eq("status", "open").order("due_on", { ascending: true }).limit(1).maybeSingle(),
-    client.rpc("store_payout_account", { p_store_id: id }).maybeSingle<{ payout_destination: string | null; payout_pix_key_type: string | null }>(),
-  ]);
-  if (!storeRow) notFound();
-  const store = { ...storeRow, payout_destination: payoutAccount?.payout_destination ?? null, payout_pix_key_type: payoutAccount?.payout_pix_key_type ?? null };
-  const [{ data: parentStore }, { data: registrationRow }, { data: branches, error: branchesError }, networkAdmin] = await Promise.all([
-    store.parent_store_id ? client.from("stores").select("id, name").eq("id", store.parent_store_id).maybeSingle() : { data: null },
-    client.from("stores").select(STORE_REGISTRATION_COLUMNS).eq("id", id).maybeSingle(),
-    store.parent_store_id ? { data: [], error: null } : selectAllPages<BranchRow>((from, to) =>
-      client.from("stores").select("id, name, active, slug, address_line, address_number, city, state").eq("parent_store_id", id).order("name").order("id").range(from, to)),
-    canAdmin && !store.parent_store_id ? client.rpc("operator_store_network_admin", { p_store_id: id }) : { data: null, error: null },
-  ]);
-  const registration = registrationRow as unknown as StoreRegistrationRow | null;
+  const context = await requireOperator();
+  const { client } = context;
+  const data = await loadOperatorStore(context, id, searchParams);
+  if (!data) notFound();
+  const {
+    store, query, memberships, activity, fees, billing, blocked, openFee, openFeeError, payoutAccountError,
+    parentStore, registration, branches, branchesError, networkAdmin, onboarding, training, terms, nps,
+    branchRows, termAcceptances, termProofs, controls, money, moneyError, blockHistory, monthly, ceiling,
+    signupInvite, signupInviteError, risk, emails, emailError, recentSales, recentSalesError, canAdmin, canFinance, today, tab,
+  } = data;
   const missing = registration ? registrationMissing(registration) : [];
   const fmtPhone = (value: string | null) => !value ? "—" : value.replace(/\D/g, "").replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
   const fmtCnpj = (value: string) => value.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
-  // Store panel: portfolio, delinquency and payouts (all-time), controls and block history.
-  const [{ data: onboarding }, { data: training }, { data: terms }, { data: nps }, { data: branchRows }, termAcceptances, termProofs] = await Promise.all([
-    client.from("store_onboarding").select("items, notes, updated_at").eq("store_id", id).maybeSingle(),
-    client.from("store_training").select("user_id, module").eq("store_id", id),
-    client.from("staff_terms").select("user_id").eq("store_id", id),
-    client.from("store_nps").select("score, comment, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(5),
-    client.rpc("branch_links_for_store", { p_store_id: id }),
-    canAdmin ? client.from("store_terms_acceptances").select("id,document_version,accepted_at").eq("store_id", id)
-      .order("accepted_at", { ascending: false }).limit(30) : { data: null, error: null },
-    canAdmin ? client.from("store_terms_representation").select("id,kind,status,created_at").eq("store_id", id)
-      .in("status", ["pending", "approved", "rejected"]).order("created_at", { ascending: false }).limit(25) : { data: null, error: null },
-  ]);
   const branchLinks = (branchRows ?? []) as { user_id: string; email: string; role: string; current_store: string | null }[];
   const BRANCH_MESSAGES: Record<string, string> = { ok: "Acesso de filial liberado.", removida: "Acesso removido.", ativa: "Não dá para remover: é a loja que a pessoa está usando agora.", email: "Informe um e-mail válido.", user_not_found: "Nenhum usuário com este e-mail.", not_store_user: "Este e-mail não é de um usuário de loja.", erro: "Só o administrador pode liberar filiais." };
-  // Settings actions come back with a result flag: open the settings tab so the result is next to the form.
-  const settingsResult = ["convite", "criada", "usuario", "repasse", "desbloqueio", "notas", "cadastro", "credenciamento", "filial", "condicoes", "sessoes", "loja", "erro"].some((key) => query[key as keyof typeof query]);
-  const tab = query.aba === "clientes" || query.aba === "historico" || query.aba === "config" ? query.aba : settingsResult ? "config" : "visao";
-  // Totals are summed in the database: the API caps lists at 1000 rows, which made big stores look smaller.
-  const [{ data: controls }, { data: money, error: moneyError }, { data: blockHistory }, { data: monthly }, ceiling, { data: signupInvite, error: signupInviteError }, risk] = await Promise.all([
-    client.from("store_controls").select("unblocked_until, unblock_reason, internal_notes, updated_at").eq("store_id", id).maybeSingle(),
-    client.rpc("store_money_summary", { p_store_id: id }).maybeSingle<{ sale_count: number; sold_cents: number; paid_out_cents: number; to_pay_cents: number }>(),
-    client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).in("event_type", ["store.unblocked", "store.unblock_ended", "store.status_changed", "fee.paid", "fee.paid_manual"]).order("created_at", { ascending: false }).limit(20),
-    client.rpc("operator_monthly_series", { p_months: 12, p_store_id: id }),
-    (tab === "visao" || (tab === "config" && canAdmin)) ? loadStoreCreditCeiling(client, store.id, membership.operator_role) : null,
-    tab === "config" && canAdmin && store.active ? client.rpc("operator_store_signup_invitation", { p_store_id: id }) : { data: null, error: null },
-    tab === "visao" ? loadOperatorStoreRisk(client, store.id) : null,
-  ]);
   const soldCents = Number(money?.sold_cents ?? 0);
   const paidOut = Number(money?.paid_out_cents ?? 0), toPay = Number(money?.to_pay_cents ?? 0);
   const storeMonths = ((monthly ?? []) as { month: string; sold_cents: number; overdue_cents: number }[]).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), sold: Number(row.sold_cents), overdue: Number(row.overdue_cents) }));
@@ -108,10 +62,6 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const billingStart = addDays(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(store.created_at)), Number(billing?.trial_days ?? 30));
   const feePixActive = Boolean(openFee?.pix_copy_paste) && isFutureInstant(openFee?.charge_expires_at);
 
-  // Operator-only RPC; the admin key is not used to render this page.
-  const { data: emails, error: emailError } = (memberships ?? []).length
-    ? await client.rpc("store_member_emails", { p_store_id: store.id })
-    : { data: [], error: null };
   const emailById = new Map(((emails ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
   const userLookupFailed = Boolean(emailError);
   const networkCandidates = (memberships ?? []).filter((item) => item.role === "store_admin" && item.active && emailById.has(item.user_id));
@@ -150,8 +100,6 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
 
   const initials = store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase();
   const contactPhone = phoneDigits(registration?.responsible_phone ?? registration?.whatsapp ?? registration?.phone);
-  // Sales in the last 30 days: a failed count must never raise the "no sales" alert, so it counts as "has sales".
-  const { count: recentSales, error: recentSalesError } = await client.from("sales").select("id", { count: "exact", head: true }).eq("store_id", id).in("status", ["active", "paid"]).gte("created_at", `${addDays(today, -30)}T00:00:00-03:00`);
   const alerts = storeAlerts({ active: store.active, blocked: typeof blocked === "boolean" ? blocked : null, hasPayout: Boolean(store.payout_destination), missingFields: missing.length,
     openCents: risk?.delinquency?.openCents ?? 0, overdueCents: risk?.delinquency?.overdueCents ?? 0, sold30Cents: recentSalesError || recentSales ? 1 : 0, createdOn: store.created_at.slice(0, 10), today });
   const level = storeHealthLevel(alerts);

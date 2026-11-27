@@ -13,16 +13,14 @@ import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/
 import { writeOffInstallment } from "@/app/actions/compliance";
 import { reverseWriteOff, withdrawAgreementProposal } from "@/app/actions/operator-edits";
 import { ConfirmAction } from "@/components/confirm-action";
-import { loadCpfLinks } from "@/lib/operator/customers";
+import { loadOperatorApplication, type OperatorApplicationDetailQuery } from "@/lib/operator/load-application";
 import { CancelForm } from "@/components/cancel-form";
 import { DecisionForm } from "@/components/decision-form";
 import { COMPANY_REPRESENTATION_LABEL, CompanyCreditContext, type ApprovalCompany } from "@/components/operator/company-approval";
 import { queueReturnHref, queueReturnLabel } from "@/app/operador/queue-context";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
-import { AgreementCard, type AgreementView } from "@/components/billing/agreement-card";
+import { AgreementCard } from "@/components/billing/agreement-card";
 import { AgreementForm } from "@/components/billing/agreement-form";
-import { readCollectionPolicy } from "@/lib/billing/late-charges";
-import { operatorCan } from "@/lib/operator/permissions";
 import { addDays } from "@/lib/ui/dates";
 import { PortalLinkCard } from "@/components/billing/portal-link-card";
 import { ContractCard, type SaleContract } from "@/components/billing/contract-card";
@@ -59,115 +57,37 @@ import { FieldAgentNote } from "@/components/operator/field-agent-note";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { NextStepCard } from "@/components/store/next-step-card";
 import { operatorApplicationWorkflow } from "@/lib/workflow/operator-application";
-import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, installmentDisplay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
+import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, installmentDisplay, waitLabel } from "@/lib/ui/labels";
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
 const REQUESTED_DOCUMENT_LABELS: Record<string, string> = { ...DOCUMENT_LABELS, bank_statement: "Extratos bancários", income: "Comprovante de renda", other: "Outro documento" };
 
 export default async function OperatorApplicationDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string; entrada?: string; acordo?: string; contrato?: string; contato?: string; atribuida?: string; checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string; via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string; bureau?: string; capacidade?: string; queue_return?: string; aba?: string; mensagem?: string; anexo?: string; prioridade?: string; tarefa?: string; pedir?: string }>;
+  searchParams: Promise<OperatorApplicationDetailQuery>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [{ client, membership: operatorMembership, user }, preview] = await Promise.all([requireOperator(), isPreviewMode()]);
-  const [{ data: application }, query] = await Promise.all([
-    client.from("applications").select("id, archived_at, discarded_at, protocol, store_id, status, customer_waiting, customer_id, operator_priority, proposed_cash_price_cents, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, buyer_company, sale_description, submitted_at, created_at")
-      .eq("id", id).maybeSingle(),
-    searchParams,
-  ]);
+  const [context, preview] = await Promise.all([requireOperator(), isPreviewMode()]);
+  const { client, user } = context;
+  const data = await loadOperatorApplication(context, id, searchParams);
+  if (!data) notFound();
+  const {
+    application, query, customer, store, documents, decisions, sale, commitment, signals, openedDocuments,
+    assignment, checklist, notes, flags, nextRows, aiReview, similarity, precheckRows, verifications,
+    canCredit, canFinance, hasAdvance, tabs, tab, inReview, waitingStore, canDecide, today,
+    installments, automatic, contractRow, payoffs, proposals, portalLink, restriction, contactRows, advance,
+    advanceError, linkedLate, creditExposure, storeExposure, cancellationPreview, cancelBlocker, settings,
+    replies, messageRows, audit, documentAccess, agreement, policy,
+  } = data;
+  const decision = decisions?.[0];
   const { erro, boleto, baixa, cancelado, entrada } = query;
   const queueReturn = queueReturnHref(query.queue_return);
-  if (!application) notFound();
   const company = application.buyer_company as ApprovalCompany | null;
   const companyRef = company ? sealDocument(company.cnpj) : null;
   const documentLabel = (type: string) => company && type === "other_income" ? COMPANY_REPRESENTATION_LABEL : DOCUMENT_LABELS[type] ?? type;
   const requestedLabel = (type: string) => company && (type === "income" || type === "other_income") ? COMPANY_REPRESENTATION_LABEL : REQUESTED_DOCUMENT_LABELS[type] ?? type;
   const analysisHref = `/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`;
-  const canCredit = operatorCan(operatorMembership.operator_role, "credit");
-  const canFinance = operatorCan(operatorMembership.operator_role, "finance");
-  const [
-    { data: customer }, { data: store }, { data: documents }, { data: decisions }, { data: sale },
-    { data: commitment }, { data: signals }, { count: openedDocuments },
-    { data: assignment }, { data: checklist }, { data: notes }, { data: flags },
-    { data: nextRows }, { data: aiReview }, similarity, { data: precheckRows }, { data: verifications },
-  ] = await Promise.all([
-    client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
-      .eq("id", application.customer_id).maybeSingle(),
-    client.from("stores").select("id, name, slug, segment, phone, whatsapp").eq("id", application.store_id).maybeSingle(),
-    client.from("application_documents").select("id, document_type, file_name, file_size_bytes, mime_type, statement_month, additional_statement_months, active, created_at, storage_removed_at")
-      .eq("application_id", id).neq("document_type", "prescription").order("created_at", { ascending: false }),
-    client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
-      .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
-    client.from("sales").select("id, status, installment_count, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_paid_method, payment_frequency, payout_model, late_fee_bps, late_interest_monthly_bps").eq("application_id", id).maybeSingle(),
-    company ? { data: null } : client.rpc("application_income_commitment", { p_application_id: id }),
-    company ? { data: null } : client.rpc("application_attention_signals", { p_application_id: id }),
-    client.from("audit_events").select("id", { count: "exact", head: true }).eq("application_id", id).eq("event_type", "document.accessed"),
-    client.from("application_assignments").select("user_id, assigned_at").eq("application_id", id).maybeSingle(),
-    client.from("application_checklists").select("items, updated_at").eq("application_id", id).maybeSingle(),
-    client.from("application_notes").select("id, author_id, body, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(50),
-    client.from("document_reviews").select("document_id, issue, flagged_at").eq("application_id", id),
-    client.from("applications").select("id").eq("status", "submitted").neq("id", id).order("customer_waiting", { ascending: false }).order("submitted_at", { ascending: true }).limit(1),
-    client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at, documents_ok, document_findings").eq("application_id", id).maybeSingle(),
-    !company && canCredit ? client.rpc("operator_customer_similarity_badges", { p_application_ids: [id] }) : null,
-    client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
-    client.from("customer_verifications").select("channel, destination_hint, created_at, expires_at, verified_at, attempts").eq("application_id", id).order("created_at", { ascending: false }).limit(10),
-  ]);
-  if (!customer) notFound();
-  const decision = decisions?.[0];
-  const hasAdvance = canFinance && sale?.payout_model === "advance";
-  // Preserve tab selection on return from an action and show only sections the operator can use.
-  const hasAny = (...keys: (keyof typeof query)[]) => keys.some((key) => Boolean(query[key]));
-  const saleResult = hasAny("boleto", "baixa", "cancelado", "entrada", "contrato", "acordo", "perda") || erro?.startsWith("entrada-") || ["perda", "desfazer-perda", "contrato", "acordo-baixa", "acordo-cancelar", "acordo-cobranca", "baixa", "boleto", "cancelamento", "cobranca", "parcela-cobranca", "nao-cancelavel"].includes(erro ?? "");
-  const billingResult = hasAny("contato", "cobranca", "proposta", "promessa") || ["contato", "proposta", "promessa", "retirar"].includes(erro ?? "");
-  const tabs: [string, string][] = [["analise", "Análise"]];
-  if (sale) tabs.push(["venda", "Venda e parcelas"], ["cobranca", "Cobrança"]);
-  if (hasAdvance) tabs.push(["antecipacao", "Antecipação"]);
-  tabs.push(["conversa", "Conversa"], ["historico", "Linha do tempo"]);
-  const wanted = query.aba ?? (query.mensagem || query.anexo || erro === "mensagem" ? "conversa" : saleResult ? "venda" : billingResult ? "cobranca" : "analise");
-  const tab = tabs.some(([name]) => name === wanted) ? wanted : "analise";
-  const viewSale = tab === "venda" ? sale : null;
-  const viewCollection = tab === "cobranca" ? sale : null;
-  const viewConversation = tab === "conversa" && application.status !== "draft";
-  const inReview = ["submitted", "in_review"].includes(application.status);
-  const waitingStore = application.status === "needs_information";
-  const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role, "admin"));
-  const today = todayInBrazil();
-  const [
-    { data: installments }, { data: automatic }, { data: contractRow }, { data: agreementRows }, { data: payoffs },
-    { data: proposals }, { data: portalLink }, { data: restriction }, { data: contactRows }, { data: advance, error: advanceError },
-    linkedLate, { data: creditExposure }, { data: storeExposure }, { data: cancellationPreview }, { data: cancelBlocker },
-    { data: settings }, { data: policyRow }, { data: replies }, { data: messageRows }, { data: audit }, { data: documentAccess },
-  ] = await Promise.all([
-    sale ? client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id, written_off_at, paid_method").eq("sale_id", sale.id).order("installment_number", { ascending: true }) : { data: [] },
-    viewSale ? client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", viewSale.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
-    sale ? client.from("sale_contracts").select("status, template_version, body, body_sha256, accepted_pdf_sha256, accepted_channel, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle() : { data: null },
-    viewSale ? client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
-      .eq("sale_id", viewSale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1) : { data: [] },
-    viewSale ? client.from("sale_payoffs").select("id, status, original_cents, discount_cents, amount_cents, installment_ids, charge_expires_at, paid_at, paid_amount_cents, created_at").eq("sale_id", viewSale.id).order("created_at", { ascending: false }).limit(5) : { data: [] },
-    viewCollection ? client.from("agreement_proposals").select("id, status, entry_cents, installment_count, part_cents, total_cents, first_due_on").eq("sale_id", viewCollection.id).order("created_at", { ascending: false }).limit(5) : { data: [] },
-    viewSale ? client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", viewSale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
-    company ? { data: null } : client.from("cpf_restrictions").select("reason, created_at").eq("cpf", customer.cpf).is("removed_at", null).maybeSingle(),
-    viewCollection ? client.from("collection_contacts").select("id, sale_id, installment_id, channel, outcome, promised_on, note, created_at, promise_status").eq("sale_id", viewCollection.id).order("created_at", { ascending: false }).limit(50) : { data: [] },
-    tab === "antecipacao" && hasAdvance ? client.from("store_payouts").select("provider_transfer_id").eq("store_id", application.store_id).eq("sale_id", sale.id).eq("source", "advance").order("created_at", { ascending: false }).order("id").limit(1).maybeSingle() : { data: null, error: null },
-    company ? [] : loadCpfLinks(client, customer.cpf).then((links) => links.filter((link) => link.overdue > 0)),
-    !company && !sale && canCredit ? client.rpc("cpf_credit_exposure", { p_application_id: id }) : { data: null },
-    !sale && canCredit ? client.rpc("store_credit_portfolios", { p_store_ids: [application.store_id] }) : { data: null },
-    viewSale?.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: viewSale.id }) : { data: null },
-    viewSale?.status === "active" ? client.rpc("sale_cancel_blocker", { p_sale_id: viewSale.id }) : { data: null },
-    tab === "analise" && canDecide ? client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, max_installments, max_installments_by_segment, approval_valid_days").eq("singleton", true).maybeSingle() : { data: null },
-    viewSale ? client.rpc("collection_policy_calendar") : { data: null },
-    viewConversation ? client.from("reply_templates").select("id, title, body").order("title").limit(200) : { data: [] },
-    viewConversation ? client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200) : { data: [] },
-    tab === "historico" ? client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20) : { data: [] },
-    tab === "historico" ? client.rpc("application_document_access", { p_application_id: id }) : { data: null },
-  ]);
-  const agreementRow = agreementRows?.[0];
-  const { data: agreementInstallments } = agreementRow
-    ? await client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, status, paid_at, paid_amount_cents, boleto_url, digitable_line, paid_method, payment_version").eq("agreement_id", agreementRow.id).order("number")
-    : { data: [] };
-  const agreement: AgreementView | null = agreementRow ? { ...agreementRow, installments: agreementInstallments ?? [] } as AgreementView : null;
-  const policy = readCollectionPolicy(policyRow, sale ?? null);
   const openInstallments = (installments ?? []).filter((item) => item.status !== "paid" && item.status !== "cancelled")
     .map((item) => ({ id: item.id, number: item.installment_number, dueOn: item.due_on, amountCents: Number(item.amount_cents) }));
   const contacts = (contactRows ?? []) as CollectionContact[];

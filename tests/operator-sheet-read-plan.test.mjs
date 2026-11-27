@@ -12,7 +12,7 @@ const sale = { id: "sale-qa", status: "active", installment_count: 3, payout_mod
 const day = "2026-11-27";
 const noOp = () => null;
 
-function sheet({ role = "finance", status = "sale_completed", currentSale = sale, advanceError = false } = {}) {
+function sheet({ role = "finance", status = "sale_completed", currentSale = sale, advanceError = false, accessible = true } = {}) {
   const reads = [];
   const application = { id: applicationId, protocol: "QA-044", store_id: "unit-qa", customer_id: "person-qa", status,
     proposed_sale_amount_cents: 45000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 15000,
@@ -39,7 +39,7 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
         maybeSingle() { single = true; return chain; },
         then(resolve) {
           reads.push({ table, columns, filters });
-          const value = table === "applications" ? (single ? application : []) : rows[table];
+          const value = table === "applications" ? (single && accessible ? application : null) : rows[table];
           const result = table === "store_payouts" && advanceError
             ? { data: null, error: { code: "42501" } } : { data: value ?? (single ? null : []), count: 0 };
           return Promise.resolve(result).then(resolve);
@@ -49,19 +49,25 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     },
     async rpc(name) { reads.push({ rpc: name }); return { data: null }; },
   };
+  const labels = loadTs("src/lib/ui/labels.ts");
+  const loader = loadTs("src/lib/operator/load-application.ts", {
+    "@/lib/operator/customers": { loadCpfLinks: async () => [] },
+    "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
+    "@/lib/billing/late-charges": loadTs("src/lib/billing/late-charges.ts"),
+    "@/lib/ui/labels": labels,
+  });
   const { default: Page } = loadTs("src/app/operador/solicitacoes/[id]/page.tsx", {
     "react/jsx-runtime": jsxRuntime,
     "next/link": { default: props => createElement("a", props) },
+    "next/navigation": { notFound: () => { throw new Error("not found"); } },
     "@/lib/security/document-ref.mjs": { cpfHref: () => "/operador/cpf" },
     "@/lib/operator/context": { requireOperator: async () => ({ client, user: { id: "operator-qa" }, membership: { operator_role: role } }) },
-    "@/lib/operator/customers": { loadCpfLinks: async () => [] },
-    "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
+    "@/lib/operator/load-application": loader,
     "@/lib/operator/service-rules.mjs": serviceRules,
     "@/lib/preview/client": { isPreviewMode: async () => false },
-    "@/lib/billing/late-charges": loadTs("src/lib/billing/late-charges.ts"),
     "@/lib/billing/payment-terms": loadTs("src/lib/billing/payment-terms.ts"),
     "@/lib/workflow/operator-application": loadTs("src/lib/workflow/operator-application.ts"),
-    "@/lib/ui/labels": loadTs("src/lib/ui/labels.ts"),
+    "@/lib/ui/labels": labels,
     "@/lib/ui/dates": loadTs("src/lib/ui/dates.ts"),
     "@/lib/ai/findings": loadTs("src/lib/ai/findings.ts"),
     "@/app/operador/queue-context": loadTs("src/app/operador/queue-context.ts"),
@@ -90,6 +96,12 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     params: Promise.resolve({ id: applicationId }), searchParams: Promise.resolve(searchParams),
   })) };
 }
+
+test("an inaccessible application triggers not found before related customer or sales reads", async () => {
+  const { render, reads } = sheet({ accessible: false });
+  await assert.rejects(render({}), /not found/);
+  assert.deepEqual(reads.map(read => read.table), ["applications"]);
+});
 
 test("credit analysis reads both decision settings together and does not look up proposals without a sale", async () => {
   const { render, reads } = sheet({ role: "analyst", status: "submitted", currentSale: null });
