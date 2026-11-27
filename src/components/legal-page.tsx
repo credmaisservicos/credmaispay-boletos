@@ -1,25 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
+import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
 
-export type LegalInfo = { legal_name: string | null; cnpj: string | null; phone: string | null; email: string | null };
+export type LegalInfo = { legal_name: string | null; cnpj: string | null; address: string | null; phone: string | null; email: string | null };
 
 /** Company data printed on the carnet (public RPC, no login). */
 export async function loadLegalInfo(): Promise<LegalInfo> {
-  const empty = { legal_name: null, cnpj: null, phone: null, email: null };
-  const config = getPublicSupabaseConfig();
-  if (!config) return empty;
-  try {
-    const response = await serverFetch(`${config.url}/rest/v1/rpc/public_legal_info`, {
-      method: "POST", cache: "no-store",
-      headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}`, "Content-Type": "application/json" },
-      body: "{}",
-    });
-    return response.ok ? { ...empty, ...(await response.json() as LegalInfo | null ?? {}) } : empty;
-  } catch {
-    return empty;
-  }
+  const empty = { legal_name: null, cnpj: null, address: null, phone: null, email: null };
+  const result = await readPublicRpc<LegalInfo>("public_legal_info", {});
+  return result.status === "ok" && result.data ? { ...empty, ...result.data } : empty;
 }
 
 export const companyLine = (info: LegalInfo) => [

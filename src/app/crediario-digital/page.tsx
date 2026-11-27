@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import { ArrowUpRight, CircleDot, Glasses, Wrench } from "lucide-react";
+import { companyLine, contactLine, loadLegalInfo } from "@/components/legal-page";
 import { indexPublicPage } from "@/lib/public-site";
 import styles from "./site.module.css";
 
@@ -17,7 +19,9 @@ const segments = [
   { label: "Lojas de pneus", detail: "Vendas para empresas com contratação no CNPJ da compradora.", Icon: CircleDot },
 ];
 
-export default function CrediarioDigitalPage() {
+export default async function CrediarioDigitalPage() {
+  await connection();
+  const company = await loadLegalInfo();
   return <div className={styles.site}>
     <header className={styles.top}>
       <Link href="/crediario-digital" aria-label="CredMaisPay, página inicial">
@@ -60,7 +64,12 @@ export default function CrediarioDigitalPage() {
       </section>
     </main>
     <footer className={styles.footer}>
-      <span>CredMaisPay</span>
+      <div className={styles.footerDetails}>
+        <strong>{companyLine(company)}</strong>
+        {company.address && <address>{company.address}</address>}
+        {company.phone || company.email ? <p>Atendimento · {contactLine(company)}</p> : <p>Atendimento pelo app do cliente ou pelo painel da loja.</p>}
+        <p>Confira o Custo Efetivo Total (CET) e as condições da compra antes de assinar.</p>
+      </div>
       <nav aria-label="Atalhos e informações legais">
         <Link href="/cliente">App do cliente</Link>
         <Link href="/termos">Termos de uso</Link>

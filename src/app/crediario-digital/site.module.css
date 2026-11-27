@@ -81,8 +81,10 @@
 .segments ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .segments li { padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .segments svg { display: block; margin-bottom: 12px; color: var(--blue); }
-.footer { border-top: 1px solid var(--line); color: var(--muted); }
-.footer > span { color: var(--ink); font-weight: 650; }
+.footer { align-items: flex-start; border-top: 1px solid var(--line); color: var(--muted); flex-wrap: wrap; }
+.footerDetails { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.footerDetails strong { color: var(--ink); font-weight: 650; }
+.footerDetails p, .footerDetails address { font-style: normal; margin: 0; }
 @media (max-width: 760px) {
   .site { --frame: calc(100% - 36px); }
   .hero, .segments { grid-template-columns: 1fr; }
