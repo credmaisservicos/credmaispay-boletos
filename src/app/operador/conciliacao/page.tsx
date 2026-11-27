@@ -187,7 +187,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
         <Link className="ob-btn" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link>
         <Link className="ob-btn" href={historyHref()} aria-current={history ? "page" : undefined}>Histórico</Link>
         {canFinance && <Link className="ob-btn" href="/operador/conciliacao/asaas">Avisos do Asaas</Link>}
-        {!history && !unavailable && <ActionMenu label="Mais opções" title="Conciliação">
+        {canFinance && !history && !unavailable && <ActionMenu label="Mais opções" title="Conciliação">
           <a className="button-secondary" href={"/operador/conciliacao/exportar" + (kind ? "?tipo=" + kind : "")}><Download size={14} aria-hidden="true" /> Exportar exceções (CSV)</a>
         </ActionMenu>}
       </div>

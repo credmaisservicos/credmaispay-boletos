@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { csvDateTime, csvMoney, auditedCsvResponse } from "@/lib/csv";
 import { RECONCILIATION_KINDS, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
 
@@ -9,7 +10,9 @@ type ReconciliationPage = { count: number; page: number; page_size: number; item
 /** Open alerts in the same scope as the queue. Export the complete selection or return an error. */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "finance")) {
+    return new Response("Acesso negado.", { status: 403 });
+  }
   const tipo = new URL(request.url).searchParams.get("tipo");
   const kind = isReconciliationKind(tipo) && Object.hasOwn(RECONCILIATION_KINDS, tipo) ? tipo : null;
   if (tipo && !kind) return new Response("Tipo de alerta inválido.", { status: 400 });

@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { csvDateTime, auditedCsvResponse } from "@/lib/csv";
 import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { AUDIT_EVENT_LABELS } from "@/lib/ui/labels";
@@ -10,7 +11,9 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Audit trail as CSV (same filters as the page, up to 10 000 events; operator session + RLS). */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "admin")) {
+    return new Response("Acesso negado.", { status: 403 });
+  }
   const params = new URL(request.url).searchParams;
   const store = params.get("loja"), type = params.get("tipo"), from = params.get("de"), to = params.get("ate"), person = params.get("pessoa"), group = params.get("grupo");
   const focus = readAuditFinancialScope(params.get("foco"));

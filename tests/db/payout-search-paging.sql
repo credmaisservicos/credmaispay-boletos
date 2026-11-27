@@ -77,14 +77,20 @@ reset role;
 -- An analyst retains read access across stores; payout writes are unchanged by this migration.
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',(select id from qa_payout_users where kind='operator'),'aal','aal2')::text,true);
 set local role authenticated;
-do $$declare a jsonb;e jsonb;begin
+do $$declare a jsonb;begin
  a:=public.operator_payout_page(1,'Payout Search Broad QA');if a->>'count'<>'1206' then raise exception 'operator cross-store search truncated';end if;
  a:=public.operator_payout_page(13,'Payout Search Broad QA',null,current_setting('qa.payout.store_a')::uuid);
- e:=public.operator_payout_page(1,'Payout Search Broad QA',null,current_setting('qa.payout.store_a')::uuid,null,null,true);
- if a->>'count'<>'1205' or jsonb_array_length(a->'rows')<>5 or jsonb_array_length(e->'rows')<>1205 then raise exception 'operator store filter/export pagination mismatch';end if;
+ if a->>'count'<>'1205' or jsonb_array_length(a->'rows')<>5 then raise exception 'operator store filter pagination mismatch';end if;
  a:=public.operator_payout_page(1,'Payout Search Broad QA',array['pending'],current_setting('qa.payout.store_a')::uuid);
  if a->'rows'->0->>'id'<>(select payout_id::text from qa_payout_keys where n=1) then raise exception 'pending payouts no longer oldest first';end if;
  if a->>'count'<>'1000' then raise exception 'operator pending status lost';end if;
+end$$;
+reset role;
+update public.user_memberships set operator_role='finance' where user_id=(select id from qa_payout_users where kind='operator');
+set local role authenticated;
+do $$declare e jsonb;begin
+ e:=public.operator_payout_page(1,'Payout Search Broad QA',null,current_setting('qa.payout.store_a')::uuid,null,null,true);
+ if jsonb_array_length(e->'rows')<>1205 then raise exception 'operator finance export pagination mismatch';end if;
 end$$;
 reset role;
 do $$begin

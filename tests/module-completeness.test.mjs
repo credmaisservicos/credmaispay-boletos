@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { storeContactPhone } from "../src/lib/store/list-filters.ts";
+import { operatorCan } from "../src/lib/operator/permissions.ts";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -97,7 +98,8 @@ test("financial audit CSV applies the exact reference and rejects unsupported fo
       : (...args) => { calls.push([key, ...args]); return query; },
   });
   const { GET } = load("../src/app/operador/auditoria/exportar/route.ts", {
-    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "operator" }, client: { from: () => query } }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "operator", operator_role: "admin" }, client: { from: () => query } }) },
+    "@/lib/operator/permissions": { operatorCan },
     "@/lib/csv": { auditedCsvResponse: (_client, _request, _scope, name) => new Response(name), csvDateTime: String },
     "@/lib/queries/batch": { selectAllPages: getPage => getPage(0, 999), selectByIds: async () => ({ data: [] }) },
     "@/lib/ui/labels": { AUDIT_EVENT_LABELS: eventLabels },

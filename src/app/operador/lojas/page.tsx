@@ -145,13 +145,13 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
     <header className="ob-hello">
       <h1>Lojas</h1>
       <div className="ob-acts">
-        <details className="lj-more">
+        {canReviewSignups && <details className="lj-more">
           <summary className="ob-btn">Mais ações</summary>
           <div className="ob-card lj-more-menu">
             <a className="ob-btn" href="/operador/exportar-lojas">Exportar CSV</a>
-            {canReviewSignups && <Link href="/operador/lojas/cadastros?ver=links#novo-link" className="ob-btn">Gerar link de cadastro</Link>}
+            <Link href="/operador/lojas/cadastros?ver=links#novo-link" className="ob-btn">Gerar link de cadastro</Link>
           </div>
-        </details>
+        </details>}
         {canReviewSignups && <Link href="/operador/lojas/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><Store size={14} aria-hidden="true" /></span>Cadastrar loja</Link>}
       </div>
     </header>

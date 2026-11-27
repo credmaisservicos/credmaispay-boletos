@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { textPdf } from "@/lib/pdf";
 
@@ -12,7 +13,9 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Pa
  */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "finance")) {
+    return new Response("Acesso negado.", { status: 403 });
+  }
   const url = new URL(request.url);
   const saleId = url.searchParams.get("venda") ?? "";
   const formal = url.searchParams.get("tipo") === "notificacao";

@@ -534,8 +534,10 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}#cobranca`} />
             <button className="button-primary" type="submit" name="channel" value="whatsapp">Cobrar agora no WhatsApp</button>
             <button className="button-secondary" type="submit" name="channel" value="email">Cobrar por e-mail</button>
-            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}`}>Carta (PDF)</a>
-            <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}&tipo=notificacao`}>Notificação extrajudicial</a>
+            {canFinance && <>
+              <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}`}>Carta (PDF)</a>
+              <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}&tipo=notificacao`}>Notificação extrajudicial</a>
+            </>}
           </form>}
           {sale.status === "active" && <form action={notifyStoreAboutLateCustomer} className="mb-3"><input type="hidden" name="application_id" value={application.id} /><button className="table-link" type="submit">Avisar a loja sobre o atraso (mensagem na conversa)</button></form>}
           {canFinance && <div className="mb-3"><CollectionContactForm saleId={sale.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} /></div>}

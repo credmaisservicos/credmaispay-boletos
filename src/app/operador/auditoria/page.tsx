@@ -5,6 +5,7 @@ import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { groupByDay } from "@/lib/operator/system-module";
 import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { MonthBars } from "@/components/month-bars";
@@ -38,7 +39,7 @@ function detailText(details: unknown) {
 }
 
 export default async function OperatorAuditPage({ searchParams }: { searchParams: Promise<{ loja?: string; tipo?: string; de?: string; ate?: string; pagina?: string; pessoa?: string; grupo?: string; foco?: string; referencia?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
   const params = await searchParams;
   const storeId = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
   const type = params.tipo && Object.hasOwn(AUDIT_EVENT_LABELS, params.tipo) ? params.tipo : "";
@@ -124,7 +125,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
           <p className="ob-quiet">Selecione uma loja e aplique os filtros para carregar seus usuários. O tipo de evento tem prioridade quando uma área também está selecionada.</p>
         </details>
       </form>
-      {!error && <div className="ob-acts"><a className="ob-btn is-dark" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`}><span className="ob-btn-icon"><Download size={14} aria-hidden="true" /></span>Exportar CSV{filtered ? " filtrado" : ""}</a><p className="ob-quiet">{(count ?? 0) > 10_000 ? "O recorte passa de 10 mil eventos. O arquivo traz os 10 mil mais recentes." : "O arquivo usa os filtros selecionados nesta consulta."}</p></div>}
+      {!error && operatorCan(membership.operator_role, "admin") && <div className="ob-acts"><a className="ob-btn is-dark" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`}><span className="ob-btn-icon"><Download size={14} aria-hidden="true" /></span>Exportar CSV{filtered ? " filtrado" : ""}</a><p className="ob-quiet">{(count ?? 0) > 10_000 ? "O recorte passa de 10 mil eventos. O arquivo traz os 10 mil mais recentes." : "O arquivo usa os filtros selecionados nesta consulta."}</p></div>}
       {error && <ErrorNote retry={!invalidFinancialScope}>{invalidFinancialScope ? "Recorte financeiro inválido. Revise a referência e os filtros." : "Não foi possível carregar a auditoria. Atualize o recorte antes de exportar."}</ErrorNote>}
       {!error && (events ?? []).length === 0 && <p className="empty-state">{filtered ? "Nenhum evento com esses filtros. " : "Nenhum evento registrado ainda. As ações do sistema aparecem aqui assim que acontecerem. "}{filtered && <Link className="table-link action-control" href={financial ? "/operador/auditoria?grupo=dinheiro" : "/operador/auditoria"}>Limpar filtros</Link>}</p>}
       {timeline.map((day) => <div key={day.day} className="aud-day">

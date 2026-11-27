@@ -5,6 +5,7 @@ import { LineChart } from "@/components/charts";
 import { ErrorNote } from "@/components/ui";
 import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
 import { formatCents, formatDay, formatMonth } from "@/lib/ui/labels";
 import "./relatorios.css";
@@ -19,7 +20,7 @@ const PROVISION_BUCKETS = [
 ];
 
 export default async function OperatorReportsPage({ searchParams }: { searchParams: Promise<{ periodo?: string; comparar?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
   const params = await searchParams;
   const { period, from, to } = reportPeriod(params.periodo);
   const [{ data: monthData, error: monthError }, { data: agingData, error: agingError }] = await Promise.all([
@@ -73,7 +74,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     <FinanceHeading title="Relatórios financeiros" description="Compare resultados por período e confira os recebíveis em aberto." backHref="/operador/financeiro">
       <Link className="ob-btn" href="/operador/relatorios/montar">Montar relatório</Link>
       <Link className="ob-btn" href="/operador/relatorios/atendimentos">Atendimentos</Link>
-      {!monthError && <a className="ob-btn is-dark" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}
+      {!monthError && operatorCan(membership.operator_role, "finance") && <a className="ob-btn is-dark" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}
     </FinanceHeading>
     <nav className="ob-chips" aria-label="Perguntas do relatório">
       <Link className="ob-chip" href="#rp-main-title">Qual foi o resultado?</Link>

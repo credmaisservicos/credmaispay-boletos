@@ -206,8 +206,10 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
             })}</ul>
             <div className="ob-acts">
               <Link className="ob-btn" href={`/operador/solicitacoes/${row.application_id}#acordo`}><Handshake size={14} aria-hidden="true" /> Fazer acordo</Link>
-              <a className="ob-btn" href={`/operador/cobranca/carta?venda=${row.sale_id}`}>Carta de cobrança (PDF)</a>
-              <a className="ob-btn" href={`/operador/cobranca/carta?venda=${row.sale_id}&tipo=notificacao`}>Notificação extrajudicial (PDF)</a>
+              {canSend && <>
+                <a className="ob-btn" href={`/operador/cobranca/carta?venda=${row.sale_id}`}>Carta de cobrança (PDF)</a>
+                <a className="ob-btn" href={`/operador/cobranca/carta?venda=${row.sale_id}&tipo=notificacao`}>Notificação extrajudicial (PDF)</a>
+              </>}
             </div>
           </details>
         </li>;

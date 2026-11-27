@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { auditDataExport } from "@/lib/csv";
 import { numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
 
@@ -11,7 +12,9 @@ const cell = (value: string) => {
 /** Operator-only CSV (semicolon, pt-BR decimals): monthly results, then the receivables aging. */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "finance")) {
+    return new Response("Acesso negado.", { status: 403 });
+  }
   const { from, to } = reportPeriod(new URL(request.url).searchParams.get("periodo") ?? undefined);
   const [{ data: monthData, error: monthError }, { data: agingData, error: agingError }] = await Promise.all([
     context.client.rpc("financial_report", { p_from: from, p_to: to }),

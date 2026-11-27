@@ -133,7 +133,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
             <PendingSubmit className="button-primary" pendingLabel="Registrando…">Registrar pedido</PendingSubmit>
           </form>
         </section>
-        <details className="ob-card">
+        {canAdmin && <details className="ob-card">
           <summary>Dados de acesso do titular</summary>
           <p className="ob-quiet">Exporte dados de cadastro, solicitações, decisões, vendas, parcelas, contrato, contatos de cobrança e pedidos para responder a um pedido de acesso. A exportação fica na auditoria.</p>
           <form method="post" action="/operador/lgpd/exportar" className="decision-form">
@@ -141,7 +141,7 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
             <button className="button-secondary" type="submit"><Download size={14} aria-hidden="true" /> Baixar arquivo com os dados</button>
           </form>
           <p className="ob-quiet">Exclusão: dados de contratos e pagamentos precisam ser guardados pelo prazo legal (ex.: 5 anos do Código Civil e obrigações fiscais). Nesses casos, registre o pedido e responda informando a base legal da retenção.</p>
-        </details>
+        </details>}
       </aside>
     </div>
   </div>;

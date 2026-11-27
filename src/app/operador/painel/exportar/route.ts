@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { csvMoney, auditedCsvResponse } from "@/lib/csv";
 import { addDays, daysSince } from "@/lib/ui/dates";
 import { todayInBrazil } from "@/lib/ui/labels";
@@ -8,7 +9,9 @@ const DAYS: Record<string, number> = { "30": 30, "90": 90, "365": 365 };
 /** CSV of the per-store dashboard for the chosen period (operator session + RLS). */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "finance")) {
+    return new Response("Acesso negado.", { status: 403 });
+  }
   const query = new URL(request.url).searchParams;
   const days = daysSince(query.get("desde"), todayInBrazil()) ?? DAYS[query.get("periodo") ?? "30"] ?? 30;
   const { data, error } = await context.client.rpc("operator_dashboard", { p_since: addDays(todayInBrazil(), -days) });

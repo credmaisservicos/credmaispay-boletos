@@ -8,6 +8,7 @@ import { ErrorNote } from "@/components/ui";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { telHref, whatsappHref } from "@/lib/operator/sales-customers-view";
 import { loadSales, SALES_PAGE_SIZE, type SaleFilters } from "@/lib/queries/sales";
 import { formatCents, formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
@@ -18,7 +19,7 @@ const INSTALLMENT_STATUS: Record<string, string> = { paid: "Paga", cancelled: "C
 
 /** Every sale, all stores, as a dense list with a side preview of the chosen sale; filters by store, status, period and customer/protocol, plus CSV export. */
 export default async function OperatorSalesPage({ searchParams }: { searchParams: Promise<SaleFilters & { ver?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
   const filters = await searchParams;
   const today = todayInBrazil();
   const storeFilter = filters.loja && UUID.test(filters.loja) ? filters.loja : null;
@@ -47,7 +48,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
   return <div className="page-content ob-page vd-page">
     <header className="ob-hello">
       <h1>Vendas</h1>
-      <div className="ob-acts"><a className="ob-btn" href={`/operador/vendas/exportar?${params}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a></div>
+      {operatorCan(membership.operator_role, "finance") && <div className="ob-acts"><a className="ob-btn" href={`/operador/vendas/exportar?${params}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a></div>}
     </header>
 
     <section id="lista-vendas" className="ob-card" aria-label="Lista de vendas">

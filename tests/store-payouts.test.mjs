@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { storeCan } from "../src/lib/store/permissions.ts";
+import { operatorCan } from "../src/lib/operator/permissions.ts";
 const require = createRequire(import.meta.url);
 function load(path, overrides = {}) {
   const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -157,11 +158,12 @@ test("store page preserves filters after page ten and does not display false emp
   assert.ok(nodes(failed, node => node.type === "ErrorNote" && node.props.retry).length); assert.equal(nodes(failed, node => node.props?.className === "empty-state").length, 0);
 });
 
-test("operator CSV retains read access, native context columns and rejects oversize instead of partial data", async () => {
+test("operator CSV retains finance access, native context columns and rejects oversize instead of partial data", async () => {
   const row = { store_name: "Loja A", customer_name: "Maria", protocol: "CP-1", source: "entry", amount_cents: 9500, status: "completed", attempts: 2, last_error_code: null, provider_transfer_id: "native-transfer", created_at: "2026-11-10T12:00:00Z", completed_at: "2026-11-10T13:00:00Z" };
   let denied = false, oversized = false, loaded = 0;
   const { GET } = load("../src/app/operador/repasses/exportar/route.ts", {
-    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: denied ? "store_admin" : "operator", operator_role: "analyst" }, client: { rpc: async () => ({ data: true, error: null }) } }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "operator", operator_role: denied ? "analyst" : "finance" }, client: { rpc: async () => ({ data: true, error: null }) } }) },
+    "@/lib/operator/permissions": { operatorCan },
     "@/lib/operator/payouts": { ...operator, loadOperatorPayoutPage: async (_client, filters, page, exportMode) => {
       loaded++; assert.equal(exportMode, true); assert.equal(page, 1); assert.equal(filters.q, "Maria");
       return oversized ? { rows: [], error: { code: "54000" } } : { rows: [row], error: null };

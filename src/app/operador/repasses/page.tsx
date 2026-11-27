@@ -191,7 +191,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
 
     <section className="ob-card" id="historico">
       <div className="ob-head"><div><h2>Histórico de envios</h2>{!error && <p>{total} {total === 1 ? "envio" : "envios"}{pages > 1 && " · página " + page + " de " + pages}</p>}</div>
-        {!error && <a className="ob-btn" href={"/operador/repasses/exportar?" + search({})}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}
+        {canFinance && !error && <a className="ob-btn" href={"/operador/repasses/exportar?" + search({})}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}
       </div>
       <form className="ob-list-tools" action="/operador/repasses#historico" role="search" key={search({}).toString()}>
         <label className="ob-list-field ob-list-search" htmlFor="payout-q">Buscar envio

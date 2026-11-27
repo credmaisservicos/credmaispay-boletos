@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { csvDateTime, csvMoney, auditedCsvResponse } from "@/lib/csv";
 import { loadOperatorPayoutPage, readOperatorPayoutFilters } from "@/lib/operator/payouts";
 import { PAYOUT_STATUS } from "@/lib/ui/labels";
@@ -6,7 +7,9 @@ import { PAYOUT_STATUS } from "@/lib/ui/labels";
 /** Payouts with the same filters as the page, as CSV (operator session + RLS; paged past the 1000-row limit). */
 export async function GET(request: Request) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "finance")) {
+    return new Response("Acesso negado.", { status: 403 });
+  }
   const url = new URL(request.url).searchParams;
   const filters = readOperatorPayoutFilters({ filtro: url.get("filtro") ?? undefined, loja: url.get("loja") ?? undefined, de: url.get("de") ?? undefined, ate: url.get("ate") ?? undefined, q: url.get("q") ?? undefined });
   const { rows: data, error } = await loadOperatorPayoutPage(context.client, filters, 1, true);
