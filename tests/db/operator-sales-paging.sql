@@ -15,6 +15,14 @@ declare
   v_cpf text; v_data jsonb; v_last_row jsonb; v_ids uuid[] := '{}'; v_batch uuid[];
   v_round integer;
 begin
+  if not exists (
+    select 1 from pg_proc
+    where oid='public.operator_sales_page(date,uuid,text,date,date,text,integer,boolean,timestamptz,uuid)'::regprocedure
+      and proconfig @> array['plan_cache_mode=force_custom_plan']
+  ) then
+    raise exception 'sales RPC does not isolate the specialized plan setting';
+  end if;
+
   insert into auth.users(id,email) values (v_owner,v_owner||'@example.invalid'),(v_operator,v_operator||'@example.invalid');
   insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
     values (gen_random_uuid(),v_owner,'verified','totp',now(),now()),(gen_random_uuid(),v_operator,'verified','totp',now(),now());
@@ -64,6 +72,12 @@ begin
       or item->>'openCents' is distinct from '2200' or item->>'storeName' is distinct from 'Loja Vendas QA') then
     raise exception 'sales page did not aggregate all 1200 installments across the first page';
   end if;
+  perform set_config('plan_cache_mode','force_generic_plan',true);
+  if public.operator_sales_page(p_today=>v_day,p_store_id=>v_store,p_from=>v_day,p_until=>v_day,p_query=>'cliente painel qa') is distinct from v_data
+    or current_setting('plan_cache_mode') is distinct from 'force_generic_plan' then
+    raise exception 'sales RPC changed the filtered result or session plan mode';
+  end if;
+  perform set_config('plan_cache_mode','auto',true);
 
   v_data := public.operator_sales_page(p_today=>v_day,p_store_id=>v_store,p_from=>v_day,p_until=>v_day,p_query=>'qa-vendas-',p_page=>105);
   if v_data->>'total' is distinct from '5201' or jsonb_array_length(v_data->'rows') is distinct from 1

@@ -11,14 +11,16 @@ const bin = process.env.PG_BIN;
 const modules = process.env.PG_MODULES;
 if (!bin || !modules) throw new Error("PG_BIN and PG_MODULES are required");
 const args = process.argv.slice(2);
-if (new Set(args).size !== args.length || args.some((arg) => !["--smoke", "--explain-stores"].includes(arg))) {
-  throw new Error("Usage: node scripts/run-load-benchmark-local.mjs [--smoke] [--explain-stores]");
+if (new Set(args).size !== args.length || args.some((arg) => !["--smoke", "--explain-stores", "--diagnose-sales"].includes(arg))
+  || (args.includes("--explain-stores") && args.includes("--diagnose-sales"))) {
+  throw new Error("Usage: node scripts/run-load-benchmark-local.mjs [--smoke] [--explain-stores | --diagnose-sales]");
 }
 const smoke = args.includes("--smoke");
 const explainStores = args.includes("--explain-stores");
-const divisor = smoke ? 100 : 1;
-const concurrency = smoke ? 1 : 4;
-const perWorker = smoke ? 2 : 6;
+const diagnoseSales = args.includes("--diagnose-sales");
+const divisor = smoke ? 100 : diagnoseSales ? 10 : 1;
+const concurrency = smoke && !diagnoseSales ? 1 : 4;
+const perWorker = smoke && !diagnoseSales ? 2 : 6;
 const targetMs = 1500;
 const stores = 3000 / divisor, customers = 300000 / divisor, sales = 100000 / divisor;
 const queued = 24000 / divisor, events = 20000 / divisor;
@@ -34,6 +36,8 @@ const row = async (db, text, values) => (await db.query(text, values)).rows[0];
 const elapsedMs = (start) => Math.round(performance.now() - start);
 const storePage = "select id,name,slug,active,created_at,person_type,cnpj,owner_cpf,legal_name,segment,responsible_name,responsible_phone,whatsapp,phone,email,postal_code,address_line,address_number,city,state,payout_method,parent_store_id from public.stores order by name,id limit 1000 offset $1";
 const storeMetrics = "select * from public.operator_store_directory_metrics($1::uuid[],$2::date) order by store_id";
+const salesPage = "select public.operator_sales_page(p_today=>current_date,p_page=>1) result";
+const monthlySeries = "select * from public.operator_monthly_series(12,null)";
 const claimsFor = (role) => JSON.stringify({ sub: operator, role, aal: "aal2" });
 let started = false;
 let salesUsesRpc = false;
@@ -80,7 +84,7 @@ const scenarios = [
   }],
   ["vendas/pagina-e-agregados", "authenticated", async (db) => {
     if (salesUsesRpc) {
-      const { result } = await row(db, "select public.operator_sales_page(p_today=>current_date,p_page=>1) result");
+      const { result } = await row(db, salesPage);
       assert.equal(result.total, sales);
       assert.equal(result.rows.length, 50);
     } else {
@@ -98,7 +102,7 @@ const scenarios = [
       const buyers = await db.query("select id,full_name from public.customers where id=any($1::uuid[])", [apps.rows.map((item) => item.customer_id)]);
       assert.equal(buyers.rowCount, 50);
     }
-    assert.equal((await db.query("select * from public.operator_monthly_series(12,null)")).rowCount, 12);
+    assert.equal((await db.query(monthlySeries)).rowCount, 12);
   }],
   ["fila/primeira-pagina", "authenticated", async (db) => {
     const { result } = await row(db, "select public.operator_analysis_queue(1,'todos') result");
@@ -186,6 +190,39 @@ async function explainStoreMetrics(db) {
   console.log(JSON.stringify({ stage: "explain-store-results", stores: candidate.rowCount, resultsEqual: true }));
 }
 
+async function diagnoseSalesPlans() {
+  assert.ok(salesUsesRpc, "sales diagnostics require the paginated RPC");
+  for (const mode of ["auto", "force_custom_plan", "force_generic_plan"]) {
+    const workers = [];
+    try {
+      for (let index = 0; index < concurrency; index++) {
+        const db = await connect();
+        workers.push(db);
+        await db.query("select set_config('plan_cache_mode',$1,false),set_config('request.jwt.claims',$2,false)",
+          [mode, claimsFor("authenticated")]);
+        await db.query("set role authenticated");
+      }
+      const samples = await Promise.all(workers.map(async (db) => {
+        const results = [];
+        for (let call = 0; call <= perWorker; call++) {
+          const beforePage = performance.now();
+          const { result } = await row(db, salesPage);
+          const pageMs = elapsedMs(beforePage);
+          assert.equal(result.total, sales);
+          assert.equal(result.rows.length, 50);
+          const beforeMonthly = performance.now();
+          assert.equal((await db.query(monthlySeries)).rowCount, 12);
+          results.push({ call: call + 1, pageMs, monthlyMs: elapsedMs(beforeMonthly) });
+        }
+        return results;
+      }));
+      console.log(JSON.stringify({ stage: "diagnose-sales", mode, samples }));
+    } finally {
+      await Promise.all(workers.map((db) => db.end()));
+    }
+  }
+}
+
 try {
   execFileSync(exe("initdb"), ["-D", data, "-U", "postgres", "--auth=trust", "-E", "UTF8", "--locale=C"], { stdio: "ignore" });
   execFileSync(exe("pg_ctl"), ["-D", data, "-l", join(data, "server.log"), "-o", `-p ${port} -c listen_addresses=${host} -c fsync=off`, "-w", "start"], { stdio: "ignore" });
@@ -243,25 +280,29 @@ try {
     assert.deepEqual(volume, { stores, customers, installments: sales * 10, sales, queued, operations: events, payment_events: events, webhook_queue: events });
     const objects = { stage: "seed", smoke, dbVersion: version, platform: process.platform, cpu: cpus()[0]?.model,
       cpuThreads: cpus().length, memoryGib: Number((totalmem() / 2 ** 30).toFixed(1)), concurrency, targetMs,
-      salesUsesRpc, storesUseSnapshot, ms: elapsedMs(beforeSeed), volume };
+      salesUsesRpc, storesUseSnapshot, diagnoseSales, ms: elapsedMs(beforeSeed), volume };
     console.log(JSON.stringify(objects));
   } finally {
     await admin.end();
   }
-  const workers = [];
-  try {
-    for (let i = 0; i < concurrency; i++) workers.push(await connect());
-    const exceeded = [];
-    for (const scenario of scenarios) {
-      const result = await bench(scenario, workers);
-      console.log(JSON.stringify(result));
-      if (!result.targetMet) exceeded.push(result.name);
+  if (diagnoseSales) {
+    await diagnoseSalesPlans();
+  } else {
+    const workers = [];
+    try {
+      for (let i = 0; i < concurrency; i++) workers.push(await connect());
+      const exceeded = [];
+      for (const scenario of scenarios) {
+        const result = await bench(scenario, workers);
+        console.log(JSON.stringify(result));
+        if (!result.targetMet) exceeded.push(result.name);
+      }
+      if (explainStores) await explainStoreMetrics(workers[0]);
+      console.log(JSON.stringify({ stage: "complete", exceeded }));
+      if (exceeded.length) process.exitCode = 2;
+    } finally {
+      await Promise.all(workers.map((db) => db.end()));
     }
-    if (explainStores) await explainStoreMetrics(workers[0]);
-    console.log(JSON.stringify({ stage: "complete", exceeded }));
-    if (exceeded.length) process.exitCode = 2;
-  } finally {
-    await Promise.all(workers.map((db) => db.end()));
   }
 } finally {
   if (started) execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { stdio: "ignore" });

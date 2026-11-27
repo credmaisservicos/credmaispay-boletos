@@ -82,3 +82,19 @@ A revisão `dd5f44b8` aplicou 441 migrations no mesmo ambiente PostgreSQL 17.12.
 A primeira página de Clientes cumpriu a meta com o saldo calculado após a paginação. Lojas passou a calcular os indicadores em um único agrupamento no banco e reduziu o p95 observado de 5.195,9 para 4.516,9 ms. A amostra mais rápida de Lojas ainda levou 3.750,9 ms. O teste SQL de Lojas confirmou equivalência integral com a consulta anterior em mais de mil unidades, incluindo corte de data de Brasília, venda cancelada, saldo, atraso, fila e bloqueio de adesão.
 
 Vendas ficou abaixo de 1,5 s na mediana e acima no p95. A composição da página mudou entre as rodadas e a primeira usava várias consultas diretas. A causa da variação ainda precisa de diagnóstico. Todas as verificações do executor passaram. Ele terminou com código 2 pelos p95 de Lojas e Vendas. A meta de latência e o teste com a pilha HTTP seguem abertos.
+
+## Diagnóstico dos planos de Vendas
+
+```powershell
+node scripts/run-load-benchmark-local.mjs --diagnose-sales
+```
+
+Esse modo usa 300 lojas, 30 mil clientes e 100 mil parcelas. Abre quatro sessões novas para cada configuração de `plan_cache_mode` e mede a página e a série mensal separadamente. As faixas abaixo usam as 24 amostras de cada modo após o aquecimento. Com `--smoke`, são 30 lojas, 3 mil clientes e 10 mil parcelas.
+
+| Modo da sessão | Página antes (ms) | Página com a migration 455 (ms) |
+| --- | ---: | ---: |
+| `auto` | 18–30 | 17–23 |
+| `force_custom_plan` | 17–19 | 18–25 |
+| `force_generic_plan` | 1.709–1.949 | 18–23 |
+
+A série mensal ficou entre 28 e 49 ms antes da correção e entre 28 e 40 ms depois. O plano genérico forçado reproduziu a lentidão na RPC de página. A troca automática no volume completo continua uma hipótese. A migration `202611270455` determina o plano especializado apenas dentro dessa RPC. O teste SQL de Vendas confirmou o mesmo resultado e a restauração da configuração da sessão após a chamada. O reteste em volume completo segue pendente.
