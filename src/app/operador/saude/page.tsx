@@ -53,7 +53,7 @@ export default async function OperatorHealthPage() {
   return <div className="page-content ob-page">
     {/* The panel looks again every minute: the dot stays on while the page is watching. */}
     <AutoRefresh seconds={60} />
-    <header className="ob-hello"><div><p>Sistema</p><h1>Saúde do sistema</h1></div>
+    <header className="ob-hello"><div><p>Sistema</p><h1>Monitoramento do sistema</h1></div>
       <div className="ob-acts"><Link className="ob-btn" href="/operador/entregas" prefetch={false}>Entregas e recuperação</Link>
         <Link className="ob-btn is-dark" href="/operador/saude" prefetch={false}><span className="ob-btn-icon"><RefreshCw size={14} aria-hidden="true" /></span>Atualizar agora</Link></div></header>
     <p className="ob-quiet"><span className="om-live" aria-hidden="true" /> Ao vivo, verificado em {formatDateTime(new Date(now).toISOString())}.</p>

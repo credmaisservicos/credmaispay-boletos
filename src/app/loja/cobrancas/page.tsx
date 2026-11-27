@@ -29,7 +29,7 @@ export default async function StoreLateCustomersPage({ searchParams }: { searchP
   const total = Number(rows[0]?.total_count ?? 0);
   const canSeeFinance = storeCan(membership, "financeiro_ler");
   return <div className="page-content store-list-page ob-page cb-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Em atraso</StoreCrumb><h1>Clientes em atraso</h1></div>
+    <header className="ob-hello"><div><StoreCrumb parent="Dinheiro" href="/loja/modulos#dinheiro">Em atraso</StoreCrumb><h1>Clientes em atraso</h1></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/clientes?filtro=atraso">Buscar em Clientes</Link></div>
     </header>
     <section className="ob-card" aria-labelledby="store-overdue-title">

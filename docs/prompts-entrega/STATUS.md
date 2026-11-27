@@ -167,6 +167,13 @@ Validação desta rodada: lint, tipos e build de produção local passaram, junt
 
 Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Postgres descartável. A tela de comissões foi conferida no Chromium local em 1365 e 390 px com dados de prévia. As validações do Asaas foram simuladas até esta etapa.
 
+### Fase 7 — Navegação e design
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| F7-17 / F7-18 | Feito localmente | Os caminhos de volta apontam para Dinheiro e Vendas no diretório. Ajuda e Suporte usam a mesma lista de destinos da ajuda contextual, conforme o perfil. |
+| F7-20 / F7-21 | Feito localmente | Mensalidades também aparece em Financeiro e Contatos inválidos em Cobrança. Mensagens e WhatsApp ficam em Integrações. Rede e vendas reúne Rua, Prospecção e Funil conforme o papel. Monitoramento do sistema fica em Ajustes. Mural e Metas permanecem em Mais ferramentas, com fixação e grupo visível. Passaram 17 testes Node e lint focado na rodada. |
+
 ### Fase 15 — Prioridades da segunda auditoria
 
 Retomada em `fullfocussdev/implementacao-auditoria-20261125`, HEAD inicial `13ab1341`, com os cinco documentos de planejamento ainda fora do Git. O commit `4d37280` registra o material original, e `281771e` registra o prompt específico dos contratos.

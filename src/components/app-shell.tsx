@@ -1,7 +1,7 @@
 "use client";
 
 import { storeCan, type StaffPermissions, type StoreCapability } from "@/lib/store/permissions";
-import { storeNavigation } from "@/lib/store/navigation";
+import { storeHelpNavigation, storeNavigation } from "@/lib/store/navigation";
 import { operatorCan, type OperatorRole } from "@/lib/operator/permissions";
 import { operatorHomeHref, operatorNavigation } from "@/lib/operator/navigation";
 import { addRecent, allowedVisit, readNavigationPreferences } from "@/lib/ui/navigation-preferences.mjs";
@@ -160,21 +160,15 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
     ? storeNavigation(storeMember, { blocked, multiUnit: Boolean(unitSwitcher), networkAdmin })
     : operatorNavigation(operatorRole);
 
-  const helpTabs = [
-    { href: "/loja/ajuda", label: "Central de ajuda", description: "Encontre uma orientação ou consulte o guia da tela anterior." },
-    { href: "/loja/tutorial", label: "Tutorial", description: "Leia o passo a passo de cada tarefa do painel." },
-    { href: "/loja/treinamento", label: "Treinamento", description: "Pratique as rotinas do crediário e confira o que aprendeu." },
-    { href: "/loja/novidades", label: "Recursos do painel", description: "Encontre as ferramentas, os guias e os comunicados da CredMaisPay." },
-    ...(can("suporte_ler") ? [{ href: "/loja/suporte", label: "Suporte", description: "Abra e acompanhe seus chamados à CredMaisPay." }] : []),
-  ];
-  const helpGroup: NavGroup = { label: "Ajuda", items: [{ href: "/loja/ajuda", label: "Ajuda", icon: CircleHelp, tabs: helpTabs }] };
-  const routeGroups = area === "store" && !blocked ? [...groups, helpGroup] : groups;
+  const helpGroup = area === "store" && !blocked ? storeHelpNavigation(storeMember) : null;
+  const routeGroups = helpGroup ? [...groups, helpGroup] : groups;
   const storeHelpHref = `/loja/ajuda?tela=${encodeURIComponent(pathname)}`;
   const paletteEntries: PaletteEntry[] = !blocked
     ? [...(canSell ? [{ href: "/loja/solicitacoes/nova", label: "Nova solicitação", group: "Balcão", description: "Inicie uma proposta de crediário para um cliente." }] : []),
       ...routeGroups.flatMap((group) => group.items.flatMap((item) => item.tabs.map((tab) => ({ href: tab.href, label: tab.label, group: group.label, moduleLabel: item.label, description: tab.description })))),
       ...(area === "store" ? [{ href: "/loja/modulos", label: "Todos os módulos", group: "Minha loja", description: "Veja as ferramentas disponíveis para esta unidade." }]
         : [{ href: "/operador/conta", label: "Minha conta", group: "Ajustes", description: "Configure a senha, os acessos e a verificação em duas etapas." }])]
+      .filter((entry, index, entries) => entries.findIndex(({ href }) => href === entry.href) === index)
     : [];
   const screenPaths = paletteEntries.map(({ href }) => href);
   const key = !blocked && navigationScope ? `cmp-nav:${area}:${navigationScope}:${area === "store" ? `${role}:${staffProfile}` : operatorRole}` : "";
@@ -249,14 +243,14 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           {canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={18} /><span>Nova solicitação</span></Link>}
           {area === "store" && !blocked && <Link href="/loja/modulos" className="rail-button" aria-current={pathname === "/loja/modulos" ? "page" : undefined}><LayoutGrid size={16} aria-hidden /><span>Todos os módulos</span></Link>}
           {groups.map((group) => {
-            const items = group.items.map(({ href, label, icon: Icon, tabs: itemTabs }) => {
-              const active = itemTabs.some((tab) => tab.href === current?.tab.href);
+            const items = group.items.map((item) => {
+              const { href, label, icon: Icon, tabs: itemTabs } = item;
+              const active = current?.item === item;
               const countPaths = itemTabs[0]?.href === "/operador/caixa" ? ["/operador/caixa"] : itemTabs.map((tab) => tab.href);
               const link = <Link key={href} href={href} className="rail-button" title={label} aria-current={active ? "page" : undefined}><Icon size={16} /><span>{label}</span>{badge(...countPaths)}</Link>;
               const pinned = preferences.pinned.includes(href);
               return group.tools && key ? <div key={href} className="sidebar-tool-row">{link}<button type="button" className="sidebar-tool-pin" aria-label={`${pinned ? "Desafixar" : "Fixar"} ${label}`} aria-pressed={pinned} onClick={() => togglePin(href)}><Pin size={14} aria-hidden /></button></div> : link;
             });
-            if (group.tools) return <details key={group.label} className="sidebar-more-tools" open={group === currentGroup || undefined}><summary className="rail-button">{group.label}</summary><div className="grid gap-px">{items}</div></details>;
             return <div key={group.label} className="grid gap-px"><span className="sidebar-group-label">{group.label}</span>{items}</div>;
           })}
           <span className="rail-spacer" />

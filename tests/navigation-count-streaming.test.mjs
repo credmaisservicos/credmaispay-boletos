@@ -116,7 +116,7 @@ test("a loja abre a ajuda contextual e mantém mural e metas em Mais ferramentas
   assert.match(html, /href="\/loja\/ajuda\?tela=%2Floja%2Frepasses"/);
   assert.doesNotMatch(sidebar, /href="\/loja\/(ajuda|tutorial|treinamento|suporte|novidades)"/);
   for (const path of ["/loja/mural", "/loja/desempenho"]) assert.ok(!paths.includes(path), path);
-  const tools = sidebar.match(/<details class="sidebar-more-tools">(.*?)<\/details>/s)?.[1] ?? "";
+  const tools = sidebar.split('class="sidebar-group-label">Mais ferramentas</span>')[1] ?? "";
   for (const path of ["/loja/mural", "/loja/desempenho"]) assert.ok(tools.includes(`href="${path}"`), path);
   const { AppShell: HelpShell } = loadComponent("components/app-shell.tsx", "/loja/ajuda");
   const help = renderToStaticMarkup(React.createElement(HelpShell, { area: "store", ...member }));
@@ -159,13 +159,13 @@ test("Balcão e Vendas têm atalhos próprios sem perder a ficha aberta", () => 
   assert.doesNotMatch(mobile, /<button[^>]*aria-current="location"/);
 });
 
-test("operador tem sete grupos principais e abre Mais ferramentas quando uma delas está ativa", () => {
+test("operador tem sete grupos principais e mantém Mais ferramentas visível", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/rua");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole: "admin" }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   const groups = [...sidebar.matchAll(/<span class="sidebar-group-label">([^<]+)</g)].map((match) => match[1]);
-  assert.deepEqual(groups, ["Hoje", "Crédito", "Cobrança", "Financeiro", "Rede e vendas", "Resultados", "Ajustes"]);
-  assert.match(sidebar, /<details class="sidebar-more-tools" open=""/);
+  assert.deepEqual(groups, ["Hoje", "Crédito", "Cobrança", "Financeiro", "Rede e vendas", "Resultados", "Ajustes", "Mais ferramentas"]);
+  assert.doesNotMatch(sidebar, /<details|<summary/);
   assert.match(sidebar, /<a(?=[^>]*href="\/operador\/rua")(?=[^>]*aria-current="page")/);
 });
 
@@ -173,13 +173,40 @@ test("loja exibe todos os grupos e as abas de consultas sem expansão", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/consultas");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", role: "store_admin" }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
-  assert.match(sidebar, /<details class="sidebar-more-tools">/);
+  assert.match(sidebar, />Mais ferramentas<\/span>/);
+  assert.doesNotMatch(sidebar, /<details|<summary/);
   assert.match(sidebar, /href="\/loja\/perfil"/);
   const tabs = html.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const consultations = storeNavigation({ role: "store_admin" }).flatMap(group => group.items).find(item => item.href === "/loja/consultas");
   for (const tab of consultations.tabs) assert.ok(tabs.includes(`href="${tab.href}"`), tab.href);
   assert.doesNotMatch(tabs, /<details|<summary/);
+});
+
+test("a navegação agrupa ferramentas comerciais e integrações sem mudar permissões", () => {
+  const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
+  const paths = (role, label) => operatorNavigation(role).find((group) => group.label === label).items.flatMap((item) => item.tabs.map((tab) => tab.href));
+  assert.ok(paths("admin", "Financeiro").includes("/operador/mensalidades"));
+  assert.ok(paths("admin", "Cobrança").includes("/operador/contatos-invalidos"));
+  for (const path of ["/operador/rua", "/operador/funil-comercial", "/operador/prospeccao"]) assert.ok(paths("admin", "Rede e vendas").includes(path));
+  assert.ok(!paths("analyst", "Rede e vendas").includes("/operador/funil-comercial"));
+  for (const path of ["/operador/mensagens", "/operador/whatsapp"]) {
+    assert.ok(paths("admin", "Ajustes").includes(path));
+    assert.ok(!paths("admin", "Cobrança").includes(path));
+    assert.ok(!paths("analyst", "Ajustes").includes(path));
+  }
+});
+
+test("o diretório e a ajuda contextual compartilham os destinos permitidos", () => {
+  const { storeHelpNavigation } = loadComponent("lib/store/navigation.ts");
+  const tabs = (member) => storeHelpNavigation(member).items[0].tabs.map((tab) => tab.href);
+  assert.ok(tabs({ role: "store_admin" }).includes("/loja/suporte"));
+  assert.ok(!tabs({ role: "store_staff", staff_profile: "vendedor", staff_permissions: { suporte_ler: false } }).includes("/loja/suporte"));
+  const page = readFileSync(new URL("../src/app/loja/modulos/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /storeHelpNavigation\(membership\)/);
+  for (const [source, label, area] of [["cobrancas", "Dinheiro", "dinheiro"], ["orcamentos", "Vendas", "vendas"], ["pos-venda", "Vendas", "vendas"]]) {
+    assert.ok(readFileSync(new URL(`../src/app/loja/${source}/page.tsx`, import.meta.url), "utf8").includes(`parent="${label}" href="/loja/modulos#${area}"`));
+  }
 });
 
 test("seções irmãs do operador têm descrição e o papel define a primeira área", () => {

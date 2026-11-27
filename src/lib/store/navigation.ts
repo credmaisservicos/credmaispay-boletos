@@ -14,6 +14,16 @@ const destination = (path: string, label: string, description: string): StoreDes
 const navModule = (label: string, icon: LucideIcon, ...tabs: StoreDestination[]): StoreModule => ({ href: tabs[0].href, label, icon, tabs });
 const page = (icon: LucideIcon, path: string, label: string, description: string) => navModule(label, icon, destination(path, label, description));
 
+export function storeHelpNavigation(member: StoreMember): StoreNavGroup {
+  return { label: "Ajuda", items: [navModule("Ajuda", LifeBuoy,
+    destination("/ajuda", "Central de ajuda", "Encontre uma orientação ou consulte o guia da tela anterior."),
+    destination("/tutorial", "Tutorial", "Leia o passo a passo de cada tarefa do painel."),
+    destination("/treinamento", "Treinamento", "Pratique as rotinas do crediário e confira o que aprendeu."),
+    destination("/novidades", "Recursos do painel", "Encontre as ferramentas, os guias e os comunicados da CredMaisPay."),
+    ...(storeCan(member, "suporte_ler") ? [destination("/suporte", "Suporte", "Abra e acompanhe seus chamados à CredMaisPay.")] : []),
+  )] };
+}
+
 /** Shared by the sidebar, mobile shortcuts, search and the module directory. Server routes enforce access separately. */
 export function storeNavigation(member: StoreMember, { blocked = false, multiUnit = false, networkAdmin = false } = {}): StoreNavGroup[] {
   const can = (capability: Parameters<typeof storeCan>[1]) => storeCan(member, capability);

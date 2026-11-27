@@ -52,7 +52,7 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
   const returnLabel = params.interesse ? "Voltar aos interesses" : editing ? "Voltar à lista filtrada" : "Voltar aos orçamentos";
   const formTitle = editing ? "Editar orçamento" : lead ? "Preparar orçamento para o interesse" : "Novo orçamento";
   return <div className="page-content store-list-page ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Orçamentos</StoreCrumb><h1>Orçamentos</h1><p>Combine valores com o cliente e marque o próximo contato. A análise de crédito começa na proposta.</p></div><div className="ob-acts"><a className="ob-btn" href="#interesses">Ver interesses</a></div></header>
+    <header className="ob-hello"><div><StoreCrumb parent="Vendas" href="/loja/modulos#vendas">Orçamentos</StoreCrumb><h1>Orçamentos</h1><p>Combine valores com o cliente e marque o próximo contato. A análise de crédito começa na proposta.</p></div><div className="ob-acts"><a className="ob-btn" href="#interesses">Ver interesses</a></div></header>
     <StoreToast message={params.salvo ? "Registro salvo." : null} />
     {params.erro && <ErrorNote>{params.erro === "convert" ? "Não foi possível iniciar a proposta. Confira validade, cadastro, interesse do cliente e limite atual de parcelas." : "Não foi possível salvar. Confira os campos e tente novamente."}</ErrorNote>}
     {failed && <ErrorNote retry>Não foi possível carregar os orçamentos, clientes ou condições. Tente novamente.</ErrorNote>}
