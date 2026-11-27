@@ -149,6 +149,7 @@ test("Operator Health renders the stored duration in the job tile", async () => 
     "lucide-react": { RefreshCw: () => null },
     "@/components/auto-refresh": { AutoRefresh: () => null },
     "@/components/ui": { ErrorNote: () => null },
+    "@/components/ui/page-header": loadTs("src/components/ui/page-header.tsx", { "react/jsx-runtime": jsx }),
     "@/lib/health": health,
     "@/lib/bank/asaas": { getBankConfig: () => null },
     "@/lib/ai/credit-review": { aiReviewConfigured: () => false },

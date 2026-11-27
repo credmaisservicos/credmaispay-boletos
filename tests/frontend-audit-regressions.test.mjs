@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
@@ -19,8 +20,8 @@ function loadModule(path, overrides = {}, globals = {}) {
   const load = (name) => {
     if (Object.hasOwn(overrides, name)) return overrides[name];
     if (name.endsWith(".css") || name === "server-only") return {};
-    if (name.startsWith("@/")) {
-      const file = resolveSource(name);
+    if (name.startsWith("@/") || (name.startsWith(".") && name.endsWith(".ts"))) {
+      const file = name.startsWith("@/") ? resolveSource(name) : resolve(dirname(path), name);
       if (!file) throw new Error(`unresolved ${name}`);
       if (file.endsWith(".mjs")) return require(file);
       if (!cache.has(file)) cache.set(file, loadModule(file, {}, globals));
