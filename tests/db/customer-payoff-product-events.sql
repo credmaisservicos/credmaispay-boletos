@@ -1,4 +1,35 @@
 -- requires: payment-method-exclusivity.sql
+create function pg_temp.change_payoff_session_during_attach() returns trigger language plpgsql as $$
+begin
+  case current_setting('qa.payoff.metric_case', true)
+    when 'revoked_after_attach' then
+      update public.customer_sessions set revoked_at=clock_timestamp()
+      where token_hash=encode(extensions.digest(current_setting('qa.payments.session'),'sha256'),'hex');
+    when 'expired_after_attach' then
+      update public.customer_sessions set expires_at=clock_timestamp()
+      where token_hash=encode(extensions.digest(current_setting('qa.payments.session'),'sha256'),'hex');
+    when 'operational_attach_canceled' then raise query_canceled using message='synthetic cancellation in payment attachment';
+    else null;
+  end case;
+  return new;
+end;
+$$;
+create trigger qa_payoff_change_session after insert on public.sale_payoffs
+  for each row execute function pg_temp.change_payoff_session_during_attach();
+
+create function pg_temp.cancel_payoff_metric_write() returns trigger language plpgsql as $$
+declare v_case text:=current_setting('qa.payoff.metric_case', true);
+begin
+  if (v_case='generation_canceled' and new.event='customer.pix_generated')
+    or (v_case='paid_canceled' and new.event='customer.pix_paid') then
+    raise query_canceled using message='synthetic cancellation limited to the metric write';
+  end if;
+  return new;
+end;
+$$;
+create trigger qa_payoff_cancel_metric before insert on private.product_events
+  for each row execute function pg_temp.cancel_payoff_metric_write();
+
 do $$
 declare
   v_fixture_store uuid := current_setting('qa.payments.store')::uuid;
@@ -22,17 +53,21 @@ declare
 begin
   insert into public.stores(id,name,slug) values (v_other_store,'Other payment unit',v_other_store::text);
   insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by)
-  values (v_other_store_customer,v_other_store,'Customer fixture','19100000146','','',v_owner);
+  select v_other_store_customer,v_other_store,'Customer fixture',c.cpf,'','',v_owner
+  from public.customers c where c.id=v_fixture_customer;
   insert into public.customer_sessions(cpf,token_hash,expires_at)
   values ('19100000147',v_other_hash,now()+interval '1 day');
   insert into public.feature_flag_stores(flag_key,store_id) values ('metricas_de_uso',v_fixture_store);
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
 
-  foreach v_case in array array['eligible','disabled_at_payment','disabled','different_unit','wrong_customer',
-    'foreign_charge','old_path','analytics_failed','paid_metric_failed'] loop
+  foreach v_case in array array['eligible','disabled_at_payment','disabled','outside_pilot','wrong_customer',
+    'foreign_charge','old_path','analytics_failed','revoked_after_attach','expired_after_attach',
+    'operational_attach_canceled','generation_canceled','paid_canceled','paid_metric_failed'] loop
+    perform set_config('qa.payoff.metric_case',v_case,true);
+    update public.customer_sessions set revoked_at=null,expires_at=now()+interval '1 day' where token_hash=v_hash;
     update public.feature_flags set state=case when v_case='disabled' then 'off' else 'pilot' end where key='metricas_de_uso';
-    v_store:=case when v_case='different_unit' then v_other_store else v_fixture_store end;
-    v_customer:=case when v_case='different_unit' then v_other_store_customer else v_fixture_customer end;
+    v_store:=case when v_case='outside_pilot' then v_other_store else v_fixture_store end;
+    v_customer:=case when v_case='outside_pilot' then v_other_store_customer else v_fixture_customer end;
     v_remote:='pay_metrics_'||replace(v_case,'_','');
     v_charge:='asaas:sandbox:'||v_remote;
     insert into public.applications(request_key,store_id,customer_id,proposed_sale_amount_cents,proposed_installment_count,
@@ -63,6 +98,17 @@ begin
     if v_case='old_path' then
       perform public.attach_reserved_sale_payoff_charge(v_sale,v_claim,v_charge,'pix',now()+interval '1 day',v_amount);
     else
+      if v_case='operational_attach_canceled' then
+        begin
+          perform public.attach_customer_app_sale_payoff_charge(v_hash,v_sale,v_claim,v_charge,'pix',now()+interval '1 day',v_amount);
+          raise exception 'a cancellation of the original attachment was swallowed';
+        exception when query_canceled then null;
+        end;
+        if exists(select 1 from public.sale_payoffs p where p.sale_id=v_sale) then
+          raise exception 'a canceled original attachment was persisted';
+        end if;
+        perform set_config('qa.payoff.metric_case','',true);
+      end if;
       perform public.attach_customer_app_sale_payoff_charge(
         case when v_case='wrong_customer' then v_other_hash else v_hash end,v_sale,v_claim,v_charge,'pix',now()+interval '1 day',v_amount);
     end if;
@@ -70,7 +116,7 @@ begin
       raise exception 'a fresh payment attachment could not be reused for %',v_case;
     end if;
     reset role;
-    if v_case in ('eligible','disabled_at_payment','paid_metric_failed') then
+    if v_case in ('eligible','disabled_at_payment','operational_attach_canceled','paid_canceled','paid_metric_failed') then
       v_generated:=v_generated+1;
       if not exists (select 1 from private.product_customer_app_pix_payoffs m
         join public.sale_payoffs p on p.id=m.payoff_id
@@ -93,7 +139,7 @@ begin
       raise exception 'telemetry or replay interfered with provider settlement for %',v_case;
     end if;
     reset role;
-    if v_case='eligible' then v_paid:=v_paid+1; end if;
+    if v_case in ('eligible','operational_attach_canceled') then v_paid:=v_paid+1; end if;
     if (select count(*) from private.product_events where event='customer.pix_generated')<>v_generated
       or (select count(*) from private.product_events where event='customer.pix_paid')<>v_paid
       or exists(select 1 from private.product_events where event in ('customer.pix_generated','customer.pix_paid')
