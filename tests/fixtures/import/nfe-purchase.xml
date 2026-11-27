@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe>
+    <infNFe Id="NFe35261100000000000000550010000001231000000014" versao="4.00">
+      <ide><mod>55</mod></ide>
+      <emit><CNPJ>00000000000000</CNPJ><xNome>Fornecedor sintético QA</xNome></emit>
+      <dest><CNPJ>11111111111111</CNPJ><email>comprador@example.test</email></dest>
+      <det nItem="1">
+        <prod><cProd>A-01</cProd><cEAN>0000000000001</cEAN><xProd>Caixa óptica QA</xProd><NCM>90031100</NCM><uCom>CX</uCom><qCom>3.0000</qCom><vUnCom>10.0050000000</vUnCom></prod>
+      </det>
+      <det nItem="2">
+        <prod><cProd>P-02</cProd><cEAN>SEM GTIN</cEAN><xProd>Lente fracionada QA</xProd><NCM>90031910</NCM><uCom>KG</uCom><qCom>1.2500</qCom><vUnCom>9.1200</vUnCom></prod>
+      </det>
+    </infNFe>
+  </NFe>
+  <protNFe><infProt><cStat>100</cStat></infProt></protNFe>
+</nfeProc>

@@ -622,13 +622,14 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Em Ajustar preços em lote, confira a prévia dos valores antes de aplicar. Preços bloqueados pela matriz ficam fora do reajuste.",
           "Em Importar produtos, selecione CSV, Excel (.xlsx) ou JSON. Confira cada mudança na prévia. O modo padrão cadastra novos produtos e completa campos vazios.",
           "No CSV ou Excel, confirme as colunas em Usar colunas. Salve o modelo para a próxima vez ou baixe os erros a partir da prévia.",
+          "Em Importar NF-e, escolha os XML de compra, informe a margem e confira os itens. Quem pode movimentar estoque pode incluir as entradas dos itens válidos.",
         ],
         notes: [
           "Só o responsável cadastra e edita produtos. O custo só o responsável vê.",
           "O estoque não muda na edição do produto, só na tela de Estoque.",
           "Só dá para excluir um produto nunca utilizado.",
         ],
-        links: [{ href: "/loja/produtos", label: "Produtos e planos", access: "todos" }, { href: "/loja/produtos/novo", label: "Novo produto ou serviço" }, { href: "/loja/produtos/precos", label: "Ajustar preços em lote" }, { href: "/loja/produtos/importar", label: "Importar produtos" }],
+        links: [{ href: "/loja/produtos", label: "Produtos e planos", access: "todos" }, { href: "/loja/produtos/novo", label: "Novo produto ou serviço" }, { href: "/loja/produtos/precos", label: "Ajustar preços em lote" }, { href: "/loja/produtos/importar", label: "Importar produtos" }, { href: "/loja/produtos/importar/nfe", label: "Importar NF-e" }],
         related: ["estoque", "etiquetas"],
       },
       {

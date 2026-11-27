@@ -3119,15 +3119,15 @@ export type Database = {
         Relationships: [{ foreignKeyName: "import_column_models_store_id_fkey"; columns: ["store_id"]; referencedRelation: "stores"; referencedColumns: ["id"] }]
       }
       import_jobs: {
-        Row: { id: string; store_id: string; kind: string; origin: string; mode: string; status: string; total_rows: number; created_rows: number; updated_rows: number; skipped_rows: number; rejected_rows: number; created_by: string; created_at: string; legal_basis_code: string | null; legal_basis_confirmed_at: string | null }
-        Insert: { id?: string; store_id: string; kind: string; origin: string; mode?: string; status?: string; total_rows?: number; created_rows?: number; updated_rows?: number; skipped_rows?: number; rejected_rows?: number; created_by: string; created_at?: string; legal_basis_code?: string | null; legal_basis_confirmed_at?: string | null }
-        Update: { id?: string; store_id?: string; kind?: string; origin?: string; mode?: string; status?: string; total_rows?: number; created_rows?: number; updated_rows?: number; skipped_rows?: number; rejected_rows?: number; created_by?: string; created_at?: string; legal_basis_code?: string | null; legal_basis_confirmed_at?: string | null }
+        Row: { id: string; store_id: string; kind: string; origin: string; mode: string; status: string; total_rows: number; created_rows: number; updated_rows: number; skipped_rows: number; rejected_rows: number; created_by: string; created_at: string; legal_basis_code: string | null; legal_basis_confirmed_at: string | null; nfe_margin_bps: number | null; nfe_stock_entries: number; nfe_classified_rows: number }
+        Insert: { id?: string; store_id: string; kind: string; origin: string; mode?: string; status?: string; total_rows?: number; created_rows?: number; updated_rows?: number; skipped_rows?: number; rejected_rows?: number; created_by: string; created_at?: string; legal_basis_code?: string | null; legal_basis_confirmed_at?: string | null; nfe_margin_bps?: number | null; nfe_stock_entries?: number; nfe_classified_rows?: number }
+        Update: Partial<Database["public"]["Tables"]["import_jobs"]["Insert"]>
         Relationships: [{ foreignKeyName: "import_jobs_store_id_fkey"; columns: ["store_id"]; referencedRelation: "stores"; referencedColumns: ["id"] }]
       }
       import_rows: {
-        Row: { job_id: string; store_id: string; row_number: number; source_line: number | null; fields: Json; normalized_fields: Json | null; proposed_action: string | null; status: string; error_codes: string[]; created_at: string }
-        Insert: { job_id: string; store_id: string; row_number: number; source_line?: number | null; fields: Json; normalized_fields?: Json | null; proposed_action?: string | null; status?: string; error_codes?: string[]; created_at?: string }
-        Update: { job_id?: string; store_id?: string; row_number?: number; source_line?: number | null; fields?: Json; normalized_fields?: Json | null; proposed_action?: string | null; status?: string; error_codes?: string[]; created_at?: string }
+        Row: { job_id: string; store_id: string; row_number: number; source_line: number | null; fields: Json; normalized_fields: Json | null; nfe_data: Json | null; proposed_action: string | null; status: string; error_codes: string[]; created_at: string }
+        Insert: { job_id: string; store_id: string; row_number: number; source_line?: number | null; fields: Json; normalized_fields?: Json | null; nfe_data?: Json | null; proposed_action?: string | null; status?: string; error_codes?: string[]; created_at?: string }
+        Update: Partial<Database["public"]["Tables"]["import_rows"]["Insert"]>
         Relationships: [{ foreignKeyName: "import_rows_job_id_store_id_fkey"; columns: ["job_id", "store_id"]; referencedRelation: "import_jobs"; referencedColumns: ["id", "store_id"] }]
       }
       installments: {
@@ -6346,6 +6346,7 @@ export type Database = {
           kind: string
           min_stock: number
           name: string
+          ncm: string | null
           network_price_editable: boolean
           network_source_product_id: string | null
           niche: string | null
@@ -6375,6 +6376,7 @@ export type Database = {
           kind?: string
           min_stock?: number
           name: string
+          ncm?: string | null
           network_price_editable?: boolean
           network_source_product_id?: string | null
           niche?: string | null
@@ -6404,6 +6406,7 @@ export type Database = {
           kind?: string
           min_stock?: number
           name?: string
+          ncm?: string | null
           network_price_editable?: boolean
           network_source_product_id?: string | null
           niche?: string | null
@@ -8915,6 +8918,8 @@ export type Database = {
       apply_store_customer_import: { Args: { p_job_id: string }; Returns: Json }
       save_store_import_column_model: { Args: { p_kind: string; p_name: string; p_columns: Json }; Returns: string }
       export_store_import_errors: { Args: { p_job_id: string }; Returns: { row_number: number; source_line: number | null; error_codes: string[] }[] }
+      preview_store_nfe_import: { Args: { p_rows: Json; p_margin_bps: number; p_stock?: boolean }; Returns: string }
+      apply_store_nfe_import: { Args: { p_job_id: string }; Returns: Json }
       store_customer_transfer_options: { Args: { p_customer_id: string }; Returns: Json }
       can_edit_delegated_branch_team: { Args: never; Returns: boolean }
       network_branch_team_managers: { Args: { p_store_id?: string }; Returns: { store_id: string; user_id: string; name: string; delegated: boolean }[] }
