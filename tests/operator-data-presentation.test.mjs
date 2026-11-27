@@ -28,6 +28,10 @@ function load(path, overrides = {}) {
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "@/lib/operator/page-slice") return load("../src/lib/operator/page-slice.ts");
     if (name === "@/lib/operator/finance-view") return load("../src/lib/operator/finance-view.ts");
+    if (name === "@/lib/operator/saved-list-filters") return load("../src/lib/operator/saved-list-filters.ts", {
+      "@/lib/store/list-filters": { storeFilterDay: String },
+      "@/lib/ui/labels": { formatDay: String },
+    });
     if (name === "@/lib/queries/batch") return load("../src/lib/queries/batch.ts");
     if (name === "@/lib/queries/operator-stores") return load("../src/lib/queries/operator-stores.ts");
     if (name === "@/components/list-pagination") return { ...components, positivePage: () => 1, ListPagination: "ListPagination" };
@@ -81,7 +85,7 @@ function client({ rpc = {}, tables = {} } = {}) {
 const labels = { formatCents: String, formatDateTime: String, formatDay: String, formatMonth: String, todayInBrazil: () => "2026-11-10", PAYOUT_STATUS: {} };
 function page(path, db, overrides = {}) {
   return load(path, {
-    "@/lib/operator/context": { requireOperator: async () => ({ client: db, membership: { operator_role: "admin" } }) },
+    "@/lib/operator/context": { requireOperator: async () => ({ client: db, user: { id: "operator-qa" }, membership: { operator_role: "admin" } }) },
     "@/lib/operator/permissions": { operatorCan: () => true },
     "@/lib/ui/labels": labels,
     ...overrides,
