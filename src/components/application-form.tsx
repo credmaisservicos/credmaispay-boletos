@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ReceiptText, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createDraftApplication, submitDraftApplication } from "@/app/actions/applications";
 import { calculateCommissionChoice } from "@/app/loja/simulador/sale-comparison.mjs";
 import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
-import { formatCalendarDate, formatCents, formatLocalDateTime } from "@/lib/format";
+import { formatCents, formatLocalDateTime } from "@/lib/format";
 import { addDays, monthBefore } from "@/lib/ui/dates";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { validCpf } from "@/lib/validation/cpf";
@@ -19,6 +19,7 @@ import type { PhoneFile } from "@/components/phone-upload-panel";
 import { BuyerCompanyFields } from "@/components/buyer-company-fields";
 import { useConfirmation } from "@/components/confirmation-dialog";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
+import { ApplicationReview } from "./application-review";
 import { allowedTypes, COMPANY_REPRESENTATION, maxFileSize, maxIdentityFileSize, monthLabel, STATEMENT_LAYOUTS, statementSlot, type SendState, type StatementLayout } from "./application-document-rules";
 
 const LazyApplicationDocuments = dynamic(() => import("./application-documents").then((module) => module.ApplicationDocuments), {
@@ -818,18 +819,11 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
 
       <details id="application-step-3" data-form-step="3" open={activeStep === 3} className="application-stage" tabIndex={-1} aria-label={FORM_STEPS[3]}>
         <summary onClick={(event) => { event.preventDefault(); if (reviewReady) openStep(3); else formRef.current?.requestSubmit(); }}><span>4. Revisão</span><small>{reviewReady ? "Confira os dados antes de enviar" : "Disponível após conferir as etapas anteriores"}</small></summary>
-        <section className="application-review form-panel lv-receipt">
-          <div className="lv-receipt-head"><ReceiptText size={20} aria-hidden /><h2>Confira com o cliente</h2><p>Esta é a proposta enviada à análise. A CredMaisPay confirma as condições finais.</p></div>
-          <div className="application-review-heading"><h3>{company ? "Empresa e representante" : "Cliente"}</h3><button type="button" className="button-secondary" onClick={() => openStep(0)}>{company ? "Conferir dados" : "Editar cliente"}</button></div>
-          {company && <dl><div><dt>Empresa e CNPJ</dt><dd>{formValues.buyer_legal_name} · {formValues.buyer_cnpj}</dd></div><div><dt>Endereço da empresa</dt><dd>{formValues.buyer_address}</dd></div></dl>}
-          <dl><div><dt>{company ? "Nome e CPF do representante" : "Nome e CPF"}</dt><dd>{formValues.full_name} · {formValues.cpf}</dd></div><div><dt>Nascimento</dt><dd>{formValues.birth_date ? formatCalendarDate(formValues.birth_date) : "—"}</dd></div><div><dt>Contato</dt><dd>{formValues.phone} · {formValues.email}</dd></div><div><dt>Endereço</dt><dd>{[formValues.address_line, formValues.address_number, formValues.address_complement, formValues.neighborhood, formValues.city, formValues.state, formValues.postal_code].filter(Boolean).join(", ")}</dd></div>{!company && <div><dt>Profissão / renda mensal</dt><dd>{formValues.occupation || "Não informada"} · {formValues.monthly_income ? formatCents(parseMoneyCents(formValues.monthly_income)) : "Renda não informada"}</dd></div>}</dl>
-          <div className="application-review-heading"><h3>Proposta</h3><button type="button" className="button-secondary" onClick={() => openStep(1)}>Editar proposta</button></div>
-          <dl><div><dt>Produto</dt><dd>{formValues.sale_description || "Não informado"}</dd></div><div><dt>Venda / entrada</dt><dd>{formatCents(saleAmountCents)} / {entryAmountCents > 0 ? formatCents(entryAmountCents) : "sem entrada"}</dd></div><div><dt>Parcelamento estimado</dt><dd>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatCents) : "—"} · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</dd></div><div><dt>Primeiro vencimento</dt><dd>{formValues.proposed_first_due_on ? formatCalendarDate(formValues.proposed_first_due_on) : "—"}</dd></div><div><dt>Total das parcelas</dt><dd>{quote ? formatCents(quote.totalCents) : "—"}</dd></div></dl>
-          <p className="lv-receipt-total"><span>Parcela estimada</span><strong>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatCents) : "—"}</strong></p>
-          <div className="application-review-heading"><h3>Documentos</h3><button type="button" className="button-secondary" onClick={() => openStep(2)}>Conferir documentos</button></div>
+        <ApplicationReview values={formValues} buyerType={company ? "company" : "individual"}
+          proposal={{ saleAmountCents, entryAmountCents, totalCents: quote?.totalCents ?? null, count, paymentFrequency }}
+          consentRequired={reviewReady} onEdit={openStep}>
           <DocumentChecklist items={documentItems} />
-          <label className="consent-check"><input name="consent" type="checkbox" value="yes" required={reviewReady} /><span>O cliente apresentou documento original com foto e autorizou o envio dos dados e documentos à CredMaisPay para análise, contrato e cobrança desta compra, e o contato por WhatsApp, SMS, e-mail e telefone (<a href="/privacidade" target="_blank" rel="noreferrer" className="underline">Política de privacidade</a>).</span></label>
-        </section>
+        </ApplicationReview>
       </details>
     </fieldset>
     {message && <div className="form-error" role="alert" ref={errorRef} tabIndex={-1}>{message}</div>}

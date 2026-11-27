@@ -75,6 +75,7 @@ function applicationHarness(entries = [], { unavailable = false, deferDocuments 
       require(dependency) {
         if (Object.hasOwn(overrides, dependency)) return overrides[dependency];
         if (dependency === "./application-document-rules") return load("application-document-rules.ts");
+        if (dependency === "./application-review") return load("application-review.tsx");
         return require(dependency);
       },
     });
@@ -88,6 +89,9 @@ function applicationHarness(entries = [], { unavailable = false, deferDocuments 
     const tree = nodes(ApplicationForm({ ...props, draftStorageKey, ...extra }));
     const documents = tree.find(node => node.type === LazyDocuments);
     if (documents && canLoadDocuments) tree.push(...nodes(load("application-documents.tsx").ApplicationDocuments(documents.props)));
+    const { ApplicationReview } = load("application-review.tsx");
+    const review = tree.find(node => node.type === ApplicationReview);
+    if (review) tree.push(...nodes(ApplicationReview(review.props)));
     for (const effect of [...effects]) effect();
     return tree;
   }
