@@ -815,9 +815,9 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         const group = groups.get(key) ?? { dimension, channel, label, quantity: 0, amount_cents: 0 };
         group.quantity += quantity; group.amount_cents += value; groups.set(key, group);
       };
-      const countBy = (key: (row: Row) => number) => sent.reduce((totals, row) => {
+      const countBy = (key: (row: Row) => number) => sent.reduce<Record<number, number>>((totals, row) => {
         const value = key(row); totals[value] = (totals[value] ?? 0) + 1; return totals;
-      }, {} as Record<number, number>);
+      }, {});
       const current = period(0);
       const retailCents = sum(retail.map(row => Number(row.total_cents)));
       add("segment", "credit", segment, current.sales, current.sales_cents);
