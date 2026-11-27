@@ -116,7 +116,7 @@ export function storeSaleStep({
     const action = { label: "Ver antecipação", href: `${detailHref}#antecipacao` };
     if (advance.unavailable) return { title: "Antecipação indisponível", owner: "CredMaisPay", description: "Consulte novamente a situação da antecipação.", action };
     const progress = advanceProgress({ sale, contract: { status: "accepted" }, payout: advance.status ? { status: advance.status } : null, hasPayoutAccount: !advance.missingAccount });
-    const owner = progress.key === "approval-no-account" ? "Loja" : ["completed", "cancelled"].includes(progress.key) ? null : "CredMaisPay";
+    const owner = ["approval-no-account", "released-no-account"].includes(progress.key) ? "Loja" : ["completed", "cancelled"].includes(progress.key) ? null : "CredMaisPay";
     return {
       title: "Acompanhar antecipação",
       owner,

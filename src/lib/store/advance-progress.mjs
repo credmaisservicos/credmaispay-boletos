@@ -16,8 +16,10 @@ export function advanceProgress({ sale, contract, payout, hasPayoutAccount = tru
   if (status === "completed") return { key: "completed", tone: "done", situation: "Enviada para a conta da loja", next: "Nada a fazer.", why: "O Pix foi concluído." };
   if (status === "cancelled") return { key: "cancelled", tone: "bad", situation: "Antecipação cancelada", next: "Nada a fazer.", why: "A venda foi cancelada antes do envio." };
   if (status === "failed") return { key: "review", tone: "bad", situation: "Envio em revisão", next: "A CredMaisPay está verificando. Se demorar, fale com o suporte.", why: "O banco não confirmou o Pix; nada foi perdido." };
-  if (status === "processing") return { key: "processing", tone: "wait", situation: "Enviando para a conta da loja", next: "Aguarde: o Pix chega em até 24 horas.", why: "A CredMaisPay já liberou e o Pix está a caminho." };
-  if (status === "pending") return { key: "released", tone: "wait", situation: "Liberada, aguardando envio", next: "Aguarde: o Pix sai em até 24 horas.", why: "A CredMaisPay aprovou; falta o envio para a conta da loja." };
+  if (status === "processing") return { key: "processing", tone: "wait", situation: "Transferência em processamento", next: "Aguarde a confirmação do envio pela CredMaisPay.", why: "A transferência ainda não tem confirmação do banco." };
+  if (status === "pending") return hasPayoutAccount
+    ? { key: "released", tone: "wait", situation: "Aprovada, aguardando envio", next: "A CredMaisPay envia para a conta cadastrada.", why: "A antecipação foi aprovada e aguarda a transferência." }
+    : { key: "released-no-account", tone: "wait", situation: "Aprovada, falta a conta de recebimento", next: "Peça a conferência da conta de recebimento da loja.", why: "A CredMaisPay precisa de uma conta cadastrada para enviar o valor." };
   if (status === "awaiting_approval") {
     return hasPayoutAccount
       ? { key: "approval", tone: "wait", situation: "Em aprovação pela CredMaisPay", next: "Aguarde a conferência da venda.", why: "O contrato foi aceito e a entrada, se houver, foi paga; a CredMaisPay confere antes de liberar." }

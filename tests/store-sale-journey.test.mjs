@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { storeApplicationStep, storeSaleStep } from "../src/lib/workflow/store-sale.ts";
 import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery, fichasReturnParam } from "../src/lib/store/application-list-return.ts";
+import { installmentDisplay, PAYOUT_STATUS } from "../src/lib/ui/labels.ts";
 
 const activeSale = { status: "active", entry_cents: 0, entry_status: "not_required", entry_charge_method: null };
 const detailHref = "/loja/solicitacoes/id?voltar=filtro%3Dacao";
@@ -56,8 +57,22 @@ test("depois da entrega a antecipação aponta para o valor e o responsável atu
   assert.equal(pending.action.href, `${detailHref}#antecipacao`);
   assert.equal(pending.owner, "CredMaisPay");
   assert.equal(storeSaleStep({ ...input, delivery, advance: { status: "awaiting_approval", missingAccount: true } }).owner, "Loja");
+  const approvedWithoutAccount = storeSaleStep({ ...input, delivery, advance: { status: "pending", missingAccount: true } });
+  assert.equal(approvedWithoutAccount.owner, "Loja");
+  assert.match(approvedWithoutAccount.description, /falta a conta de recebimento/);
+  assert.doesNotMatch(approvedWithoutAccount.description, /24 horas|Pix.*caminho/);
   assert.equal(storeSaleStep({ ...input, delivery, advance: { status: "completed" } }).owner, null);
   assert.equal(storeSaleStep({ ...input, advance: { status: "pending" } }).action.href, `${detailHref}#entrega`);
+});
+
+test("os estados distinguem boleto por emitir, emitido, enviado e vencido", () => {
+  const today = "2026-11-27";
+  const due = "2026-12-27";
+  assert.equal(installmentDisplay("scheduled", due, today).label, "Aguardando emissão do boleto");
+  assert.equal(installmentDisplay("issued", due, today).label, "Boleto emitido");
+  assert.equal(installmentDisplay("sent", due, today).label, "Boleto enviado ao cliente");
+  assert.equal(installmentDisplay("sent", "2026-10-27", today).label, "Vencida");
+  assert.equal(PAYOUT_STATUS.pending.label, "Aguardando envio");
 });
 
 test("entrega agendada e registrada levam ao destino correspondente", () => {

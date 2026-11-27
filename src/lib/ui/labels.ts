@@ -251,7 +251,7 @@ export const formatStatementMonths = (document: { statement_month: string | null
 
 export const PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
   awaiting_approval: { label: "Aguardando aprovação", tone: "status-pending" },
-  pending: { label: "Pendente", tone: "status-pending" },
+  pending: { label: "Aguardando envio", tone: "status-pending" },
   processing: { label: "Em processamento", tone: "status-review" },
   completed: { label: "Enviado", tone: "status-approved" },
   failed: { label: "Falhou", tone: "status-declined" },
@@ -277,9 +277,9 @@ export function waitLabel(iso: string, now = Date.now()) {
 }
 
 const INSTALLMENT_LABELS: Record<string, string> = {
-  scheduled: "Programada",
+  scheduled: "Aguardando emissão do boleto",
   issued: "Boleto emitido",
-  sent: "Enviada",
+  sent: "Boleto enviado ao cliente",
   paid: "Paga",
   overdue: "Vencida",
   failed: "Falha no envio",
