@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { PixQr } from "@/components/billing/pix-qr";
+import { formatDateTime } from "@/lib/ui/labels";
 import { PixPoll } from "./pix-poll";
 
 /** Expiration changes the available action, never the recorded payment status. */
@@ -23,7 +24,7 @@ export function PixCode({ copyPaste, expiresAt, item, poll, regenerate }: {
       <button type="button" className="capp-button" onClick={regenerate}>Gerar novo Pix</button>
     </> : <>
       <div className="capp-pay-actions"><CopyButton value={copyPaste} label="Copiar Pix copia e cola" className="capp-button" remember={item} /></div>
-      <p className="capp-pay-hint">No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. Válido até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}.</p>
+      <p className="capp-pay-hint">No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. Válido até {formatDateTime(expiresAt)}.</p>
       <details className="capp-details"><summary className="disclosure-button">Mostrar QR code para outro aparelho</summary><PixQr value={copyPaste} /></details>
     </>}
     <PixPoll automatic={poll} />

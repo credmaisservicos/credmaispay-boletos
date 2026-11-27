@@ -15,7 +15,7 @@ import { AcceptSuccess, ContractBrief } from "@/app/cliente/(app)/contract-flow"
 import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/payment-terms";
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
 import { ErrorNote } from "@/components/ui";
-import { formatCents, formatDay } from "@/lib/ui/labels";
+import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 import { CaptureForm } from "@/app/identidade/[token]/capture-form";
 import { CAPTURE_TOKEN_PATTERN } from "@/lib/identity/capture";
 import { contractIdentityCaptureEnabled, contractIdentityCookie } from "@/lib/identity/contract-capture";
@@ -164,7 +164,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
     {contract && contract.status !== "cancelled" && <section className="portal-card" id="contrato" tabIndex={-1}>
       <h2>{contract.status === "accepted" ? "Contrato assinado" : "Termo de aceite da compra"}</h2>
       {contract.status === "accepted"
-        ? contract.accepted_at && <p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> Aceito em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(contract.accepted_at))}{Number.isInteger(contract.version) && ` · Versão ${contract.version}`}.</p>
+        ? contract.accepted_at && <p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> Aceito em {formatDateTime(contract.accepted_at)}{Number.isInteger(contract.version) && ` · Versão ${contract.version}`}.</p>
         : <p>Confira os valores, leia o termo completo e confirme seu aceite. Este documento formaliza a compra e o crédito.</p>}
       {contract.status === "pending" && <ContractBrief facts={{
         cashPriceCents: contract.cash_price_cents,
@@ -198,7 +198,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         : cardLink ? <><a className="acc-btn is-primary" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p>Informe os dados do cartão somente na página oficial do Asaas.</p></> : data.entry_pix ? <div className="pix-box">
           <label htmlFor="portal-pix">Pix copia e cola</label>
           <textarea id="portal-pix" readOnly value={data.entry_pix} rows={3} />
-          <div className="inline-actions"><CopyButton value={data.entry_pix} label="Copiar código Pix" />{data.entry_pix_expires_at && <small className="text-muted">Válido até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(data.entry_pix_expires_at))}</small>}</div>
+          <div className="inline-actions"><CopyButton value={data.entry_pix} label="Copiar código Pix" />{data.entry_pix_expires_at && <small className="text-muted">Válido até {formatDateTime(data.entry_pix_expires_at)}</small>}</div>
         </div> : <p className="status-explainer !m-0">Pendente. Peça à loja a forma de pagamento da entrada.</p>}
     </section>}
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Camera, CheckCircle2, FileUp, LoaderCircle } from "lucide-react";
 import { phoneChecklist, phoneDocumentSlotsFor } from "@/lib/uploads/phone-checklist";
 import { compressImage, photoQualityWarning } from "@/lib/ui/image";
+import { formatDateTime } from "@/lib/ui/labels";
 
 const ERRORS: Record<string, string> = {
   expired: "Este link de fotos venceu. Fale com a loja (ou com quem te atendeu) para receber outro.", too_large: "Arquivo muito grande (máximo 20 MB).",
@@ -67,6 +68,6 @@ export function PhoneUploader({ token, initial, expiresAt, only = [], pdfSlots =
       {error?.slot === slot && <p className="form-error" id={`upload-error-${slot}`} role="alert">{error.message}</p>}
     </li>)}</ul>
     {sent >= slots.length && <p className="info-banner" role="status">Todos os arquivos solicitados chegaram. Pode fechar esta página. A loja vai conferir os arquivos e avisar se faltar algo.</p>}
-    <p className="form-microcopy">{sent} de {slots.length} enviados · link válido até {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(expiresAt))}.</p>
+    <p className="form-microcopy">{sent} de {slots.length} enviados · link válido até {formatDateTime(expiresAt)}.</p>
   </div>;
 }

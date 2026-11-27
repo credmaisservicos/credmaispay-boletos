@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { parseMoneyCents } from "@/lib/ui/money";
+import { money } from "../format";
 
-const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 const toCents = (value: string) => { const cents = parseMoneyCents(value); return Number.isFinite(cents) ? cents : 0; };
 
 /** Budget: income minus fixed costs and the installments of this month (calculated on the device). */

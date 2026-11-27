@@ -7,6 +7,7 @@ import { PixPoll } from "./pix-poll";
 import { dayLong, money } from "./format";
 import { entryCardLink, entryIssueMessage } from "@/lib/billing/entry-payment";
 import { formatInstallmentBreakdown } from "@/lib/billing/payment-terms";
+import { formatDateTime } from "@/lib/ui/labels";
 
 export type ContractFacts = {
   saleCents: number; entryCents: number; count: number; totalInstallmentsCents: number; installmentCents?: number;
@@ -64,7 +65,7 @@ export function AcceptSuccess({ entry, firstDue, carneHref, calendarHref, remind
       {cardLink ? <><a className="acc-btn is-primary" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p>Informe os dados do cartão somente na página oficial do Asaas.</p></> : entry.pix ? <div className="acc-pix">
         <PixQr value={entry.pix} />
         <CopyButton value={entry.pix} label="Copiar Pix copia e cola" className="capp-button" remember={`Entrada · ${money(entry.cents)}`} />
-        <p>No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. No caixa, leia o QR code.{entry.expiresAt ? ` Válido até ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(entry.expiresAt))}.` : ""}</p>
+        <p>No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. No caixa, leia o QR code.{entry.expiresAt ? ` Válido até ${formatDateTime(entry.expiresAt)}.` : ""}</p>
         <PixPoll automatic={poll} />
       </div> : <><p><Clock3 size={14} className="inline" aria-hidden /> {entryIssueMessage(entry.issue) ?? "A cobrança da entrada ainda está indisponível. Confira novamente em alguns minutos. Se continuar indisponível, fale com a loja ou com a CredMaisPay."}</p><PixPoll automatic={poll} issuing /></>}
     </div>}

@@ -5,6 +5,7 @@ import { ModalAction } from "@/components/modal-action";
 import { Link2, MessageCircle } from "lucide-react";
 import { createCustomerPortalLink, revokeCustomerPortalLinks, type PortalLinkState } from "@/app/actions/portal";
 import { CopyButton } from "@/components/copy-button";
+import { formatDateTime } from "@/lib/ui/labels";
 
 /** Share the customer portal link: generate (once visible), copy, WhatsApp, e-mail, or revoke. */
 export function PortalLinkCard({ saleId, customerPhone, active }: {
@@ -15,13 +16,12 @@ export function PortalLinkCard({ saleId, customerPhone, active }: {
   const [created, create, creating] = useActionState<PortalLinkState, FormData>(createCustomerPortalLink, {});
   const [revoked, revoke, revoking] = useActionState<PortalLinkState, FormData>(revokeCustomerPortalLinks, {});
   const phone = (customerPhone ?? "").replace(/\D/g, "");
-  const date = (iso: string) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
   const whatsapp = created.url && phone ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Olá! Este é o link do seu carnê CredMaisPay, com os boletos e a linha digitável: ${created.url}`)}` : null;
 
   return <section className="detail-card">
     <h2>Link do cliente</h2>
     <p>Página do cliente com o carnê, os boletos, a linha digitável e o valor atualizado das parcelas. Não mostra CPF nem endereço.</p>
-    {active && !created.url && <p className="status-explainer">Link ativo desde {date(active.createdAt)} · {active.views} acesso(s){active.lastViewedAt ? ` · último em ${date(active.lastViewedAt)}` : ""}. Por segurança o endereço só aparece ao gerar; gere de novo para copiar (o anterior para de funcionar).</p>}
+    {active && !created.url && <p className="status-explainer">Link ativo desde {formatDateTime(active.createdAt)} · {active.views} acesso(s){active.lastViewedAt ? ` · último em ${formatDateTime(active.lastViewedAt)}` : ""}. Por segurança o endereço só aparece ao gerar; gere de novo para copiar (o anterior para de funcionar).</p>}
     {created.url && <div className="pix-box">
       <label htmlFor={`portal-${saleId}`}>Link do carnê (pessoal)</label>
       <textarea id={`portal-${saleId}`} readOnly value={created.url} rows={2} />

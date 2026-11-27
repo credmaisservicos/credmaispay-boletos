@@ -4,9 +4,9 @@ import { useState } from "react";
 import { QrCode } from "lucide-react";
 import { PixCode } from "./pix-code";
 import { SensitiveText } from "./sensitive-text";
+import { money } from "./format";
 
 type Item = { number: number; label: string; detail: string };
-const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 const errors: Record<string, string> = {
   not_found: "Alguma parcela escolhida mudou ou ainda está vinculada a outra cobrança. Atualize a página.",
   session: "Entre com seu CPF para gerar o Pix.",
