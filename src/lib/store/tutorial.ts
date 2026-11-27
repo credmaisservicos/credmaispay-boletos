@@ -737,6 +737,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Conte o dinheiro, abra Conferir e fechar e informe o valor contado. Se houver diferença, registre o motivo.",
           "No Histórico do caixa, escolha o período. Quem tem permissão de exportação pode baixar o CSV.",
         ],
+        notes: ["O saldo esperado soma o valor inicial e as vendas em dinheiro da sessão, com os suprimentos, as saídas e as sangrias registrados."],
         links: [{ href: "/loja/caixa/operacao", label: "Caixa em dinheiro" }],
         related: ["movimento-do-dia"],
       },

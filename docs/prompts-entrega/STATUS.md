@@ -331,6 +331,8 @@ O Postgres descartável do snapshot `82ae3a42` passou em 173/173 arquivos SQL ap
 
 No snapshot `3a696907`, passaram 1.424/1.424 testes Node, lint, tipos e build. O Postgres do snapshot anterior `82a63e07` passou em 176/177 fixtures. O único desvio era o inventário de privilégios, que ainda não listava as duas RPCs de consentimento com sessão do cliente. A lista foi atualizada e o fixture confirmou as duas autorizações, sem liberar outras RPCs.
 
+O Postgres do snapshot `fd19d00b` aplicou 395 migrations e passou em 183/183 arquivos SQL. A suíte Node apontou dois carregadores de teste que precisavam do import de e-mail opcional. Os dois arquivos passaram em 70 testes focados após a correção. A verificação de tipos apontou a nota obrigatória ausente no guia do caixa, também corrigida no worktree.
+
 ### Fase 16 — Credenciamento e aceite das lojas
 
 | Tarefa | Estado | Evidência |
