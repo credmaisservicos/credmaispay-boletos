@@ -15,7 +15,7 @@ export type CommercialPage<T>={items:T[];total:number};
 export function commercialDate(value?:unknown){if(typeof value!=="string"||!value||value.startsWith('0000')||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;const date=new Date(`${value}T12:00:00Z`);return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value?value:null;}
 
 export function commercialHiddenParams(params:Record<string,string|undefined>,owned:string[]){
- const allowed=/^(?:(?:o_|i_|h_)?(?:q|filtro|de|ate|pagina)|mes|categoria|responsavel|editar|interesse|cliente_q|venda|valor|entrada|parcelas|frequencia)$/;
+ const allowed=/^(?:(?:o_|i_|h_)?(?:q|filtro|de|ate|pagina)|mes|categoria|responsavel|editar|interesse|cliente_q|venda|valor|entrada|parcelas|frequencia|pv_etapa|pv_prazo)$/;
  return Object.entries(params).filter((entry):entry is [string,string]=>typeof entry[1]==="string"&&Boolean(entry[1])&&allowed.test(entry[0])&&!owned.includes(entry[0]));
 }
 

@@ -10108,6 +10108,8 @@ export type Database = {
       }
       store_aftersales_page: {
         Args: {
+          p_aftersale?: string
+          p_deadline?: string
           p_from?: string
           p_id?: string
           p_page?: number

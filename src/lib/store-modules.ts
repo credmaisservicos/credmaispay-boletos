@@ -23,6 +23,19 @@ export const AFTERSALE_KINDS: Record<string, string> = {
   return_requested: 'Devolução solicitada', in_review: 'Em análise', resolved: 'Resolvida',
 };
 
+export const AFTERSALE_DEADLINES: Record<string, string> = {
+  late: 'Prazo vencido', today: 'Prazo para hoje', upcoming: 'Prazo futuro', none: 'Sem prazo informado',
+};
+
+export function aftersaleFilters(params: Record<string, unknown>) {
+  const stage = typeof params.pv_etapa === 'string' ? params.pv_etapa : '';
+  const deadline = typeof params.pv_prazo === 'string' ? params.pv_prazo : '';
+  return {
+    aftersale: stage === 'no_event' || Object.hasOwn(AFTERSALE_KINDS, stage) ? stage : '',
+    deadline: Object.hasOwn(AFTERSALE_DEADLINES, deadline) ? deadline : '',
+  };
+}
+
 export function nextOpticalStage(latest?: string) {
   if (!latest) return 'sent_to_lab';
   if (latest === 'sent_to_lab') return 'ready_for_pickup';

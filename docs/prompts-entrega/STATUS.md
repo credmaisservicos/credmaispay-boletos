@@ -198,6 +198,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
+| F8-07 | Feito localmente | Pós-venda filtra a situação da venda, a etapa operacional e o prazo do último evento aberto. O CSV aplica a mesma regra antes da paginação. A migration `202611260423` mantém a consulta antiga compatível. O ciclo óptico e o pós-venda do varejo pago de pneus continuam acessíveis. Passaram 33 testes Node, lint e três fixtures SQL. |
 | F8-08 | Feito localmente | A TV consulta o total de aprovações válidas no banco, sem teto de 500. O SQL validou 501 aprovações, omitiu as vencidas e as sem evidência e preservou unidade e autoria. A tela informa indisponibilidade na falha. Passaram o fixture da migration `202611260393`, 13 testes Node focados e lint. |
 | F8-28 | Parcial | O informe PDF usa o mês inteiro, os totais do extrato e a pessoa autorizada. O fechamento e a baixa interna seguem a política D1. A transferência Asaas exige destino do vendedor verificado, conciliação e homologação. |
 | F8-29 | Feito localmente | A migration `202611260422` permite meta de vendas em centavos e teto de atraso mensal por integrante. O painel distingue falta de dados de atraso zero. O cálculo preserva a carteira atribuída e conta parcelas do período já vencido, sem duplicar as substituídas por acordo. |

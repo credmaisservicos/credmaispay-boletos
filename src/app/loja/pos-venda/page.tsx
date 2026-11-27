@@ -7,25 +7,33 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
-import { AFTERSALE_KINDS, nextOpticalStage } from "@/lib/store-modules";
+import { AFTERSALE_DEADLINES, AFTERSALE_KINDS, aftersaleFilters, nextOpticalStage } from "@/lib/store-modules";
 import { StoreAftersaleForm } from "@/components/store-draft-forms";
 import { ErrorNote } from "@/components/ui";
 import { StoreToast } from "@/components/store/store-toast";
 import { EmptyGuide } from "@/components/store/empty-guide";
-import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
+import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import "./pos-venda.css";
 import { StoreCrumb } from "@/components/store/store-crumb";
 
 type Event = { id: string; sale_id: string; kind: string; scheduled_on: string | null; notes: string; created_at: string };
+type Sale = { id: string; application_id: string; sale_amount_cents: number | string; status: string; created_at: string; protocol: string; description: string | null; customer_id: string; customer_name: string; aftersale_kind: string | null; scheduled_on: string | null; deadline_state: string };
+
+function deadlineLabel(sale: Sale) {
+  const label = sale.aftersale_kind ? AFTERSALE_DEADLINES[sale.deadline_state] : null;
+  return label && sale.scheduled_on ? `${label} · ${formatDay(sale.scheduled_on)}` : label;
+}
+
 export default async function StoreAftersalesPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
   const { client, storeId, storeSegment, user, membership } = await requireStoreCan("pos_venda_ler");
   const canEdit = storeCan(membership, "pos_venda_editar");
+  const canExport = storeCan(membership, "propostas_exportar");
   const optical = storeSegment === "otica";
   const params=commercialParams(await searchParams),range=commercialRange(params.pagina),historyRange=commercialRange(params.h_pagina);
-  type Sale = { id: string; application_id: string; sale_amount_cents: number | string; status: string; created_at: string; protocol: string; description: string | null; customer_id: string; customer_name: string };
+  const { aftersale, deadline } = aftersaleFilters(params);
   const { data, error: pageError } = await client.rpc("store_aftersales_page", {
     p_page: range.page, p_query: commercialSearch(params.q), p_stage: ["active", "paid", "cancelled"].includes(params.filtro ?? "") ? params.filtro : "",
-    p_from: commercialDate(params.de), p_until: commercialDate(params.ate), p_id: commercialUuid(params.venda),
+    p_from: commercialDate(params.de), p_until: commercialDate(params.ate), p_id: commercialUuid(params.venda), p_aftersale: aftersale, p_deadline: deadline,
   });
   const result = data as { items: Sale[]; total: number; focused: Sale | null } | null;
   const salesResult = { count: result?.total ?? 0, error: pageError };
@@ -37,17 +45,16 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   if(commercialDate(params.h_de))historyQuery=historyQuery.gte("created_at",`${params.h_de}T00:00:00-03:00`);
   if(commercialDate(params.h_ate))historyQuery=historyQuery.lt("created_at",`${new Date(new Date(`${params.h_ate}T12:00:00Z`).getTime()+86400000).toISOString().slice(0,10)}T00:00:00-03:00`);
   const eventsResult=selected?await historyQuery.range(historyRange.from,historyRange.to):{data:[],error:null,count:0};
-  const { data: latestEvent, error: latestError } = selected ? await client.from("store_aftersale_events").select("kind").eq("store_id",storeId).eq("sale_id",selected.id).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(1).maybeSingle() : { data: null, error: null };
-  const latestKind = (latestEvent as { kind: string } | null)?.kind;
+  const latestKind = selected?.aftersale_kind ?? undefined;
   const nextOptical = selected && optical ? nextOpticalStage(latestKind) : null;
   const allowedOpticalKinds = nextOptical ? [nextOptical] : [];
   const events=(eventsResult.data??[]) as Event[];
   const error = pageError || !result || eventsResult.error;
   const stages = [{ key: "active", label: "Ativas" }, { key: "paid", label: "Quitadas" }, { key: "cancelled", label: "Canceladas" }] as const;
-  const registerForm = canEdit && !error && !latestError && choices.length > 0 && <StoreAftersaleForm key={`${storeId}:${user.id}:${selected?.id ?? "new"}`} choices={choices.map(sale => ({ id: sale.id, label: `${sale.customer_name} · ${sale.protocol} · ${sale.description ?? "Compra"}` }))} selectedId={selected?.id} allowedOpticalKinds={allowedOpticalKinds} requestKey={randomUUID()} today={todayInBrazil()} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />;
+  const registerForm = canEdit && !error && choices.length > 0 && <StoreAftersaleForm key={`${storeId}:${user.id}:${selected?.id ?? "new"}`} choices={choices.map(sale => ({ id: sale.id, label: `${sale.customer_name} · ${sale.protocol} · ${sale.description ?? "Compra"}` }))} selectedId={selected?.id} allowedOpticalKinds={allowedOpticalKinds} requestKey={randomUUID()} today={todayInBrazil()} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />;
   return <div className="page-content store-list-page ob-page pv-page">
     <header className="ob-hello om-rise"><div><StoreCrumb parent="Vendas" href="/loja/modulos#vendas">Pós-venda</StoreCrumb><h1>Pós-venda</h1><p>{optical ? "Acompanhe laboratório, retirada, entrega e trocas de produtos." : "Acompanhe entrega, troca ou devolução dos produtos e serviços."} Estes registros não alteram dívida, estoque nem repasse.</p></div>
-      {!pageError && <ActionMenu label="Mais opções" title="Pós-venda"><ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></ActionMenu>}</header>
+      {canExport && !pageError && <ActionMenu label="Mais opções" title="Pós-venda"><ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></ActionMenu>}</header>
     <StoreToast message={params.salvo ? "Evento registrado no histórico." : null} />
     {params.erro && <ErrorNote>Não foi possível registrar. Confira o evento, a data e a descrição e tente novamente.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível consultar as vendas ou o histórico.</ErrorNote>}
@@ -55,13 +62,17 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
     {selected && <section className="ob-card scroll-mt-24" id="registrar" aria-labelledby="pv-selected-title">
       <div className="ob-head flex-wrap"><div className="min-w-0 [overflow-wrap:anywhere]"><h2 id="pv-selected-title">{selected.customer_name} · {selected.protocol}</h2><p>{selected.description ?? "Compra"} · {formatCents(Number(selected.sale_amount_cents))}</p></div>
         <div className="ob-acts"><a className="ob-btn" href="#historico">Ver histórico</a><a className="ob-btn" href="#vendas">Escolher outra venda</a><Link className="ob-btn" href={`/loja/solicitacoes/${selected.application_id}`}>Ver solicitação</Link></div></div>
-      {latestError ? <ErrorNote retry>Não foi possível conferir a etapa atual. Atualize antes de registrar um evento.</ErrorNote> : <>
-        <p className="ob-quiet">{latestKind ? `Último evento registrado · ${AFTERSALE_KINDS[latestKind] ?? "Etapa registrada"}` : "Nenhum evento registrado para esta venda."}</p>
-        {nextOptical && <p className="ob-quiet">Próxima etapa de ótica · {AFTERSALE_KINDS[nextOptical]}</p>}
-        {registerForm && <><h3>Registrar evento</h3>{registerForm}</>}
-      </>}
+      <p className="ob-quiet">{latestKind ? `Último evento registrado · ${AFTERSALE_KINDS[latestKind] ?? "Etapa registrada"}` : "Nenhum evento registrado para esta venda."}</p>
+      {deadlineLabel(selected) && <p className="ob-quiet">{deadlineLabel(selected)}</p>}
+      {nextOptical && <p className="ob-quiet">Próxima etapa de ótica · {AFTERSALE_KINDS[nextOptical]}</p>}
+      {registerForm && <><h3>Registrar evento</h3>{registerForm}</>}
     </section>}
-    <section className="ob-card pv-filters om-rise scroll-mt-24" id="vendas"><div className="ob-head"><div><h2>Vendas da loja</h2><p>{pageError ? "Consulta indisponível." : `${salesResult.count} vendas no filtro. Abra uma venda para registrar um evento ou consultar o histórico.`}</p></div></div><CommercialFilters params={params} stages={{active:"Ativa",paid:"Quitada",cancelled:"Cancelada"}}/></section>
+    <section className="ob-card pv-filters om-rise scroll-mt-24" id="vendas"><div className="ob-head"><div><h2>Vendas da loja</h2><p>{pageError ? "Consulta indisponível." : `${salesResult.count} vendas no filtro. Abra uma venda para registrar um evento ou consultar o histórico.`}</p></div></div>
+      <CommercialFilters params={params} stages={{active:"Ativa",paid:"Quitada",cancelled:"Cancelada"}} extraKeys={["pv_etapa", "pv_prazo"]} extra={<>
+        <label className="form-field">Situação do pós-venda<select name="pv_etapa" defaultValue={aftersale}><option value="">Todas</option><option value="no_event">Sem evento</option>{Object.entries(AFTERSALE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="form-field">Prazo do último evento em aberto<select name="pv_prazo" defaultValue={deadline}><option value="">Todos</option>{Object.entries(AFTERSALE_DEADLINES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      </>} />
+    </section>
     {!error && !sales.length && <section className="ob-card"><EmptyGuide title="Nenhuma venda neste filtro" text="Ajuste os filtros para encontrar uma venda ou conclua uma venda aprovada em Solicitações." guide="pos-venda" steps={[
       { label: "Conclua uma venda aprovada", hint: "A venda aparece em Ativas", href: "/loja/solicitacoes" },
       { label: "Registre a entrega do produto", hint: "Fica no histórico da compra" },
@@ -71,7 +82,8 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
       <header><span>{stage.label}</span><b className="pv-count">{list.length}</b></header>
       <ul className="ob-list">{list.map(sale => <li key={sale.id}>
         <Link className="pv-sale" aria-current={selected?.id === sale.id ? "true" : undefined} href={`${commercialFocusHref("/loja/pos-venda",params,"venda",sale.id)}#registrar`}>
-          <span className="ob-txt"><strong>{sale.customer_name} · {sale.protocol}</strong><small>{sale.description ?? "Compra"}</small></span>
+          <span className="ob-txt"><strong>{sale.customer_name} · {sale.protocol}</strong><small>{sale.description ?? "Compra"}</small>
+            <small>{sale.aftersale_kind ? AFTERSALE_KINDS[sale.aftersale_kind] : "Sem evento"}{deadlineLabel(sale) && ` · ${deadlineLabel(sale)}`}</small></span>
           <strong>{formatCents(Number(sale.sale_amount_cents))}</strong><ChevronRight size={16} aria-hidden />
         </Link>
       </li>)}</ul>

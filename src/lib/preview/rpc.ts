@@ -965,15 +965,20 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   }
 
   if (name === "store_aftersales_page" && scope) {
+    const day = today();
     const visible = mine("sales").flatMap(sale => {
       const app = mine("applications").find(row => row.id === sale.application_id);
       const customer = app && mine("customers").find(row => row.id === app.customer_id);
       if (!app || !customer) return [];
       const event = mine("store_aftersale_events").filter(row => row.sale_id === sale.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)))[0];
-      return [{ id: sale.id, application_id: sale.application_id, status: sale.status, created_at: sale.created_at, sale_amount_cents: String(sale.sale_amount_cents), protocol: app.protocol, description: app.sale_description, customer_id: customer.id, customer_name: customer.full_name, aftersale_kind: event?.kind ?? null, scheduled_on: event?.scheduled_on ?? null }];
+      const scheduledOn = typeof event?.scheduled_on === "string" ? event.scheduled_on : null;
+      const deadline = ["picked_up", "delivered", "resolved"].includes(String(event?.kind)) ? "closed"
+        : !scheduledOn ? "none" : scheduledOn < day ? "late" : scheduledOn === day ? "today" : "upcoming";
+      return [{ id: sale.id, application_id: sale.application_id, status: sale.status, created_at: sale.created_at, sale_amount_cents: String(sale.sale_amount_cents), protocol: app.protocol, description: app.sale_description, customer_id: customer.id, customer_name: customer.full_name, aftersale_kind: event?.kind ?? null, scheduled_on: scheduledOn, deadline_state: deadline }];
     });
     const query = String(args.p_query ?? "").toLocaleLowerCase("pt-BR");
     const rows = visible.filter(row => (!query || [row.description, row.protocol, row.customer_name].some(value => String(value ?? "").toLocaleLowerCase("pt-BR").includes(query)))
+      && (!args.p_aftersale || (row.aftersale_kind ?? "no_event") === args.p_aftersale) && (!args.p_deadline || row.deadline_state === args.p_deadline)
       && (!args.p_stage || row.status === args.p_stage) && (!args.p_from || brazilDay(row.created_at) >= String(args.p_from)) && (!args.p_until || brazilDay(row.created_at) <= String(args.p_until)))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)));
     const page = Math.max(1, Math.min(1000000, Number(args.p_page) || 1)), size = Math.max(1, Math.min(5001, Number(args.p_page_size) || 20));

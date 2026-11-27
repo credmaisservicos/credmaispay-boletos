@@ -6,6 +6,7 @@ import ts from 'typescript';
 import * as commercial from '../src/lib/commercial-reporting.ts';
 import { fieldFilters } from '../src/lib/commercial-alerts.mjs';
 import { agendaFilters } from '../src/lib/store/agenda.mjs';
+import * as storeModules from '../src/lib/store-modules.ts';
 
 function load(file, imports = {}) {
   const module = { exports: {} };
@@ -21,6 +22,7 @@ function rules() { return load('../src/lib/module-exports.ts', {
   '@/lib/commercial-reporting': commercial,
   '@/lib/commercial-alerts.mjs': { fieldFilters },
   '@/lib/store/agenda.mjs': { agendaFilters },
+  '@/lib/store-modules': storeModules,
   '@/lib/ui/labels': { todayInBrazil: () => '2026-11-09' },
 }); }
 
@@ -50,6 +52,20 @@ test('withdrawn contact consent never appears in an interest CSV',()=>{
 test('store funnel preserves a requested store so the database can reject a foreign ID',()=>{
   const id='11111111-1111-4111-8111-111111111111';
   assert.equal(rules().moduleExportFilters('loja','funil',{loja:id}).store,id);
+});
+test('pós-venda mantém situação operacional e prazo na lista, retorno e CSV', () => {
+  const r = rules();
+  const values = { filtro: 'active', pv_etapa: 'sent_to_lab', pv_prazo: 'late', venda: 'focused', h_pagina: '2' };
+  assert.deepEqual({ ...r.moduleExportFilters('loja', 'pos-venda', values) }, { query: '', stage: 'active', from: null, until: null, aftersale: 'sent_to_lab', deadline: 'late' });
+  const href = new URL(r.moduleExportHref('loja', 'pos-venda', values), 'https://example.invalid');
+  assert.deepEqual(Object.fromEntries(href.searchParams), { modulo: 'pos-venda', filtro: 'active', pv_etapa: 'sent_to_lab', pv_prazo: 'late' });
+  const focus = new URL(commercial.commercialFocusHref('/loja/pos-venda', values, 'venda', 'new'), 'https://example.invalid');
+  assert.equal(focus.searchParams.get('pv_prazo'), 'late');
+  assert.equal(focus.searchParams.get('pv_etapa'), 'sent_to_lab');
+  assert.equal(focus.searchParams.has('h_pagina'), false);
+  const invalid = r.moduleExportFilters('loja', 'pos-venda', { pv_etapa: 'constructor', pv_prazo: 'invalid' });
+  assert.equal(invalid.aftersale, '');
+  assert.equal(invalid.deadline, '');
 });
 test('CSV quoting protects formula-like content after whitespace and keeps accents', () => {
   const {csvResponse}=load('../src/lib/csv.ts',{'server-only':{}});

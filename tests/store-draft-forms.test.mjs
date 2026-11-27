@@ -89,10 +89,18 @@ test("preview aftersale RPC filters name, product and protocol before pagination
   const applications = Array.from({ length: 1205 }, (_, i) => ({ id: `a${i}`, store_id: "own", customer_id: "c", protocol: `P-${i}`, sale_description: "Geladeira" }));
   applications.push({ id: "foreign", store_id: "other", customer_id: "foreign", protocol: "foreign", sale_description: "Geladeira" });
   const sales = applications.map(app => ({ id: app.id, store_id: app.store_id, application_id: app.id, sale_amount_cents: 10000, status: "active", created_at: "2026-11-10T12:00:00Z" }));
-  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "server-only": {}, "@/lib/preview/fixtures": { PREVIEW_TABLES: { customers, applications, sales } } });
+  const store_aftersale_events = [
+    { id: "qa-late", store_id: "own", sale_id: "a1204", kind: "in_review", scheduled_on: "2020-01-01", created_at: "2026-11-10T12:00:00Z" },
+    { id: "qa-done", store_id: "own", sale_id: "a1203", kind: "delivered", scheduled_on: "2020-01-01", created_at: "2026-11-10T12:00:00Z" },
+  ];
+  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "server-only": {}, "@/lib/preview/fixtures": { PREVIEW_TABLES: { customers, applications, sales, store_aftersale_events } } });
   const result = previewRpc("store_aftersales_page", { p_query: "ana", p_page: 51, p_id: "foreign" }, "own").data;
   assert.equal(result.total, 1205); assert.equal(result.items.length, 20); assert.equal(result.focused, null);
   assert.equal(previewRpc("store_aftersales_page", { p_query: "Geladeira" }, "own").data.total, 1205);
   assert.equal(previewRpc("store_aftersales_page", { p_query: "P-1204" }, "own").data.total, 1);
   assert.equal(previewRpc("store_aftersales_page", { p_query: "Ana", p_stage: "cancelled" }, "own").data.total, 0);
+  const overdue = previewRpc("store_aftersales_page", { p_aftersale: "in_review", p_deadline: "late", p_id: "a1203" }, "own").data;
+  assert.equal(overdue.total, 1);
+  assert.equal(overdue.items[0].id, "a1204");
+  assert.equal(overdue.focused.deadline_state, "closed");
 });
