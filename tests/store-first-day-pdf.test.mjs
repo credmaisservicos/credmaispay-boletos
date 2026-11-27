@@ -24,4 +24,6 @@ test("the store can download a one-page PDF matching the first-day guide", async
   const firstDay = guide.findGuide("primeiro-dia");
   assert.ok(content.includes(firstDay.title));
   for (const step of firstDay.steps) assert.ok(content.includes(step), step);
+  assert.match(content, /importe os clientes pelo modelo em Clientes/);
+  assert.match(content, /Em Produtos, abra Importar.*planilha de catálogo ou um XML de NF-e/);
 });
