@@ -81,6 +81,7 @@ export default async function StoreFinancePage({ searchParams }: { searchParams?
       ...(storeCan(membership, "propostas_criar") ? [{ label: "Simular margem e pagamentos", description: "Confira condições de crediário, Pix e cartão para uma venda.", href: "/loja/simulador#comparar-recebimentos" }] : []),
       ...(storeCan(membership, "mensalidade_ler") ? [{ label: "Consultar mensalidade e adesão", description: "Veja cobranças e o histórico de pagamentos.", href: "/loja/mensalidade" }] : []),
       ...(canReadReports ? [{ label: "Desempenho da loja", description: "Compare vendas, conversão e ticket médio por período.", href: "/loja/relatorios#resultados" },
+        { label: "Metas da unidade", description: "Acompanhe as metas de vendas e aprovação por competência.", href: "/loja/financeiro/metas" },
         { label: "Consultar clientes em atraso", description: "Oriente clientes com parcelas vencidas a usar o app.", href: "/loja/cobrancas" }] : []),
     ]} />
   </div>;

@@ -649,6 +649,16 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     }) };
   }
 
+  if (name === "store_unit_goals" && scope) {
+    const month = String(args.p_month).slice(0, 7);
+    const inMonth = (at: unknown) => Boolean(at) && brazilDay(at).slice(0, 7) === month;
+    const sales = liveSales().filter(row => inMonth(row.created_at));
+    const decisions = mine("application_decisions").filter(row => (row.action === "approved" || row.action === "rejected") && inMonth(row.created_at));
+    const goal = mine("store_goals").find(row => row.user_id == null && row.month === args.p_month);
+    return { data: { sales_cents: sum(sales.map(row => Number(row.sale_amount_cents))), target_sales_cents: goal?.target_cents ?? null,
+      decided: decisions.length, approved: decisions.filter(row => row.action === "approved").length, target_approval_bps: null } };
+  }
+
   if (name === "store_cash_forecast" && scope) {
     const from = String(args.p_from), to = String(args.p_to);
     const dates = new Map<string, { day: string; advances_cents: number; fees_cents: number; estimated_cents: number; topups_cents: number; unknown_fees: number }>();

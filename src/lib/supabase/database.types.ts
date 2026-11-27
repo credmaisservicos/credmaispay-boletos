@@ -10324,6 +10324,9 @@ export type Database = {
         Returns: Json
       }
       store_sales_report: { Args: { p_from: string; p_to: string; p_export: boolean }; Returns: Json }
+      store_unit_goals: { Args: { p_month: string }; Returns: Json }
+      save_store_unit_goals: { Args: { p_store: string; p_month: string; p_sales_cents: number | null; p_approval_bps: number | null;
+        p_expected_sales_cents: number | null; p_expected_approval_bps: number | null }; Returns: boolean }
       store_create_retail_sale: { Args: { p_customer_name: string | null; p_customer_phone: string | null; p_items: Json; p_payment_method: string; p_request_key: string }; Returns: string }
       store_create_retail_aftersale_case: { Args: { p_kind: string; p_request_key: string; p_sale_id: string; p_sale_item_id: string; p_summary: string }; Returns: string }
       store_update_retail_aftersale_case: { Args: { p_case_id: string; p_notes: string; p_request_key: string; p_status: string }; Returns: string }

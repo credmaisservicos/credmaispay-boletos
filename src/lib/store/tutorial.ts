@@ -682,7 +682,22 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         ],
         notes: ["O mês atual é exibido inicialmente. Quando o período inclui hoje, os valores de hoje ainda são parciais."],
         links: [{ href: "/loja/financeiro", label: "Visão financeira" }],
-        related: ["projecao-de-caixa", "recebimentos", "movimento-do-dia", "saude-da-carteira"],
+        related: ["projecao-de-caixa", "metas-da-unidade", "recebimentos", "movimento-do-dia", "saude-da-carteira"],
+      },
+      {
+        slug: "metas-da-unidade",
+        title: "Acompanhar as metas da unidade",
+        summary: "Veja as metas mensais de vendas e aprovação e compare com o resultado da unidade.",
+        access: "financeiro",
+        keywords: "meta unidade mês competência aprovação venda valor resultado",
+        steps: [
+          "Em Financeiro, abra Metas da unidade e escolha o mês.",
+          "Compare as vendas no crediário e a taxa de aprovação com suas respectivas metas.",
+          "Se você é responsável, abra Editar metas para ajustar o mês atual ou um mês futuro.",
+        ],
+        notes: ["A taxa usa decisões finais registradas na competência. O campo em branco retira apenas a meta correspondente."],
+        links: [{ href: "/loja/financeiro/metas", label: "Metas da unidade" }],
+        related: ["visao-financeira", "saude-da-carteira"],
       },
       {
         slug: "projecao-de-caixa",
