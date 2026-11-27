@@ -240,9 +240,34 @@ test("home omits financial reads for sellers and keeps them for financial profil
     assert.ok(reads.includes("store_home_summary"));
     assert.ok(reads.includes("store_fees"));
     // Admin-only reads (goal gauge, NPS survey, first steps) never run for staff.
-    for (const adminOnly of ["store_insights", "store_nps", "store_products"]) assert.equal(reads.includes(adminOnly), false, `${staffProfile}: ${adminOnly}`);
+    for (const adminOnly of ["store_insights", "store_nps", "store_products", "store_payout_account"]) assert.equal(reads.includes(adminOnly), false, `${staffProfile}: ${adminOnly}`);
     assert.equal(nodes(tree, (node) => node.type === "section" && node.props?.["aria-labelledby"] === "store-recent-payouts").length, Number(seesMoney));
   }
+});
+
+test("setup of a new unit starts with its receiving account and shows optional team and public form links", async () => {
+  const accounts = [];
+  const client = {
+    from() { const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve({ data: null, count: 0, error: null }) : () => query }); return query; },
+    async rpc(name, args) {
+      if (name === "store_payout_account") accounts.push(args);
+      return { data: null, error: null };
+    },
+  };
+  const page = loadPage("../src/app/loja/page.tsx", {
+    "@/lib/store/context": { requireStore: async () => ({ client, storeId: "branch-1", user: { id: "owner-1" }, membership: { role: "store_admin" }, mfaEnabled: false }), loadStoreFirstName: async () => "" },
+    "@/lib/queries/applications": { loadApplicationRows: async () => ({ rows: [], customers: new Map(), error: null }), loadApprovalValidity: async () => new Map() },
+    "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+  });
+  const tree = await page({ searchParams: Promise.resolve({}) });
+  const [setup] = nodes(tree, node => node.props["aria-labelledby"] === "store-start-title");
+  const links = nodes(setup, node => node.type === "Link").map(node => node.props.href);
+  assert.deepEqual(accounts, [{ p_store_id: "branch-1" }]);
+  assert.equal(links[0], "/loja/repasses#conta-recebimento");
+  assert.ok(links.includes("/loja/conta"));
+  assert.ok(links.includes("/loja/equipe"));
+  assert.ok(links.includes("/loja/divulgacao"));
+  assert.equal(nodes(setup, node => node.props.role === "progressbar")[0].props["aria-valuemax"], 6);
 });
 
 test("home highlights only an open counter request and keeps monthly sales before recent activity", async () => {

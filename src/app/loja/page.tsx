@@ -25,7 +25,7 @@ import "./store-dashboard.css";
 const olderThanDays = (iso: string, days: number) => Date.parse(iso) < Date.now() - days * 86_400_000;
 
 export default async function StoreHomePage({ searchParams }: { searchParams: Promise<{ permissao?: string }> }) {
-  const { client, storeId, storeName, user, membership } = await requireStore();
+  const { client, storeId, storeName, user, membership, mfaEnabled } = await requireStore();
   // Money (payouts) only for who has the financial profile; sellers see sales and pending actions.
   const seesMoney = storeCan(membership, "financeiro");
   const noPermission = Boolean((await searchParams).permissao);
@@ -100,6 +100,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("stores").select("phone, whatsapp, address_line").eq("id", storeId).maybeSingle(),
     client.from("store_products").select("id", { count: "exact", head: true }).eq("store_id", storeId),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).not("submitted_at", "is", null),
+    client.rpc("store_payout_account", { p_store_id: storeId }),
    ]) : Promise.resolve(null),
    loadStoreFirstName(),
   ]);
@@ -175,7 +176,10 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   ];
   const progress = setup ? storeSetupProgress({ addressLine: setup[0].data?.address_line, phone: setup[0].data?.phone, whatsapp: setup[0].data?.whatsapp,
     productCount: setup[1].count ?? 0, submittedApplicationsCount: setup[2].count ?? 0 }) : null;
+  const receivingAccount = setup?.[3];
   const setupSteps = progress ? [
+    { key: "recebimento", label: "Conferir a conta de recebimento", done: Boolean(receivingAccount?.data?.[0]?.payout_destination), href: "/loja/repasses#conta-recebimento", guide: "recebimentos", hint: receivingAccount?.error ? "Abra a conta de recebimento para conferir de novo." : "Confira o destino das antecipações desta unidade." },
+    { key: "seguranca", label: "Ativar a verificação em duas etapas", done: Boolean(mfaEnabled), href: "/loja/conta", guide: "verificacao-duas-etapas", hint: "Proteja o acesso às vendas e aos documentos dos clientes." },
     { key: "dados", label: "Completar os dados da loja", done: progress.storeData, href: "/loja/perfil", guide: "dados-da-loja", hint: "Endereço e WhatsApp aparecem no carnê e no link da ficha online." },
     { key: "produto", label: "Cadastrar um produto", done: progress.product, href: "/loja/produtos/novo", guide: "cadastrar-produto", hint: "Com o preço cadastrado, a simulação e a solicitação já vêm preenchidas." },
     { key: "simulacao", label: "Fazer a primeira simulação", done: progress.simulation, href: "/loja/simulador", guide: "simular-parcelas", hint: "Mostre ao cliente a entrada e as parcelas antes de pedir os documentos." },
@@ -244,6 +248,10 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <span>{step.done ? step.label : <Link href={step.href}>{step.label}</Link>}<span className="screen-reader-only">{step.done ? ", feito" : ", pendente"}</span></span>
         <Link className="ob-chip" href={`/loja/tutorial/${step.guide}`} aria-label={`Guia: ${step.label}`}><BookOpen size={16} aria-hidden /> Guia</Link>
       </li>)}</ol>
+      <div className="inline-actions mt-3" aria-label="Ações opcionais da loja">
+        <Link className="button-secondary" href="/loja/divulgacao">Copiar link da ficha online</Link>
+        <Link className="button-secondary" href="/loja/equipe">Configurar equipe (opcional)</Link>
+      </div>
     </section>}
 
     <div className="bento-attention">

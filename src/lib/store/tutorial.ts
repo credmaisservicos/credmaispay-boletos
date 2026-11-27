@@ -69,7 +69,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Use Nova solicitação e Precisa de ação no topo. Abra Todos os módulos para encontrar Simular parcelas, Ver cadastro pelo CPF e as demais rotinas.",
         ],
         notes: [
-          "O responsável vê também Primeiros passos da loja: completar os dados, convidar a equipe, divulgar o link, enviar a primeira solicitação e concluir a primeira venda.",
+          "Em Primeiros passos, confira primeiro a conta de recebimento e a verificação em duas etapas. Complete os dados, prepare o catálogo e envie a primeira solicitação. Há atalhos opcionais para divulgar a ficha online e configurar a equipe.",
           "Uma aprovação vencida não aparece como ação: faça uma nova solicitação.",
         ],
         links: [{ href: "/loja", label: "Início" }, { href: "/loja/modulos", label: "Todos os módulos" }],
