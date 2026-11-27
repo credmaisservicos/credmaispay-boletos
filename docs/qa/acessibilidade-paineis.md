@@ -14,8 +14,8 @@ Com o standalone da revisão em loopback e o modo de prévia local habilitado, e
 
 ## Achados
 
-- A verificação automática marcou o texto da aba Catálogo em Produtos. Ela lê o fundo dos elementos e seus ancestrais. Neste componente, a cápsula do item ativo é desenhada por um pseudo-elemento do navegador. A cor e a posição efetivas, inclusive durante a troca de abas, precisam de conferência visual.
+- A aba Catálogo chegou a exibir texto branco sobre fundo branco durante a troca de abas. A cor de fundo agora fica no próprio item ativo. O Edge conferiu a troca em 390, 640 e 1.280 px e a cor nos temas claro, escuro e de alto contraste em `811f1395`.
 - A seleção em lote de Fichas e Solicitações tinha uma caixa nativa de 20 × 20 px. A correção `a75544e7` mantém o controle nativo e amplia a área acionável para 44 × 44 px com uma etiqueta. Passaram 37 testes Node do recorte e lint. A nova medida no navegador ainda precisa ser conferida no mesmo build.
 - O relatório automático apontou outros controles pequenos em 22 das 33 navegações. A análise por controle precisa considerar o espaço entre alvos e as exceções para links dentro de texto. [WCAG 2.2 · Tamanho mínimo do alvo](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
 
-O ensaio com NVDA, o zoom nativo, o percurso completo por teclado, a conferência da troca de abas e os demais achados pendentes permanecem no escopo F13-03. [Critérios de aceitação](../audit/ACCEPTANCE-CRITERIA.md)
+O ensaio com NVDA, o zoom nativo, o percurso completo por teclado e os demais achados pendentes permanecem no escopo F13-03. [Critérios de aceitação](../audit/ACCEPTANCE-CRITERIA.md)

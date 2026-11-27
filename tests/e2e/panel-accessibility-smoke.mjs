@@ -34,14 +34,27 @@ try {
         const visible = nodes.filter(node => !node.ignored);
         const unnamed = visible.filter(node => actionRoles.has(node.role?.value) && !node.name?.value?.trim()).map(node => node.role.value);
         const landmarks = visible.map(node => node.role?.value).filter(role => role === "main" || role === "navigation");
+        const tableName = { "/loja/fichas": "Fichas recebidas", "/loja/solicitacoes": "Solicitações da loja" }[path];
+        const tableRoles = tableName ? {
+          named: visible.some(node => node.role?.value === "table" && node.name?.value === tableName),
+          headers: visible.filter(node => node.role?.value === "columnheader" && node.name?.value?.trim()).length,
+          rows: visible.filter(node => node.role?.value === "row").length,
+          cells: visible.filter(node => node.role?.value === "cell").length,
+        } : null;
+        const bulkSelect = path === "/loja/solicitacoes" ? visible.filter(node => node.role?.value === "checkbox"
+          && node.name?.value === "Selecionar todas as solicitações desta página").length : null;
+        const checkboxTargets = tableName ? await browser.evaluate(`Array.from(document.querySelectorAll("label.lv-check-target"))
+          .filter(node => node.getClientRects().length).every(node => { const box = node.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; })`) : null;
         await browser.tab();
         const focus = await browser.evaluate(`document.activeElement !== document.body &&
           document.activeElement.matches(':focus-visible')`);
         const audit = await browser.evaluate(AUDIT);
         const pass = document.path === path && document.headings.length > 0 && document.overflow <= 1
-          && Boolean(focus) && browser.errors.length === 0;
+          && Boolean(focus) && browser.errors.length === 0
+          && (!tableRoles || (tableRoles.named && tableRoles.headers >= 4 && tableRoles.rows > 1 && tableRoles.cells > 0 && checkboxTargets))
+          && (bulkSelect === null || bulkSelect === 1);
         if (!pass) failingRoutes++;
-        console.log(JSON.stringify({ path, width, pass, ...document, focus, landmarks, unnamed, audit, errors: browser.errors }));
+        console.log(JSON.stringify({ path, width, pass, ...document, focus, landmarks, unnamed, tableRoles, bulkSelect, checkboxTargets, audit, errors: browser.errors }));
       }
     }
   }

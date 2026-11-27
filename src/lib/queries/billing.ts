@@ -15,17 +15,17 @@ export type SaleContext = {
   late_interest_monthly_bps: number | null;
 };
 
-/** Resolves sale → application → customer for a set of sales, under the caller's RLS. */
-export async function loadSaleContexts(client: SupabaseClient, saleIds: string[]) {
-  const result = new Map<string, SaleContext>();
-  const { data: sales } = await selectByIds<Pick<SaleContext, "late_fee_bps" | "late_interest_monthly_bps"> & { id: string; application_id: string; installment_count: number; payment_frequency: PaymentFrequency }>(
+/** Resolves sale → application → customer under the caller's RLS and preserves partial errors. */
+export async function loadSaleContextResult(client: SupabaseClient, saleIds: string[]) {
+  const contexts = new Map<string, SaleContext>();
+  const { data: sales, error: salesError } = await selectByIds<Pick<SaleContext, "late_fee_bps" | "late_interest_monthly_bps"> & { id: string; application_id: string; installment_count: number; payment_frequency: PaymentFrequency }>(
     client, "sales", "id, application_id, installment_count, payment_frequency, late_fee_bps, late_interest_monthly_bps", saleIds,
   );
-  if (!sales.length) return result;
-  const { data: applications } = await selectByIds<{ id: string; customer_id: string; protocol: string }>(
+  if (!sales.length) return { contexts, error: salesError };
+  const { data: applications, error: applicationsError } = await selectByIds<{ id: string; customer_id: string; protocol: string }>(
     client, "applications", "id, customer_id, protocol", sales.map((sale) => sale.application_id),
   );
-  const { data: customers } = await selectByIds<{ id: string; full_name: string }>(
+  const { data: customers, error: customersError } = await selectByIds<{ id: string; full_name: string }>(
     client, "customers", "id, full_name", applications.map((application) => application.customer_id),
   );
 
@@ -33,7 +33,7 @@ export async function loadSaleContexts(client: SupabaseClient, saleIds: string[]
   const customerById = new Map(customers.map((customer) => [customer.id, customer.full_name]));
   for (const sale of sales) {
     const application = applicationById.get(sale.application_id);
-    result.set(sale.id, {
+    contexts.set(sale.id, {
       saleId: sale.id,
       applicationId: sale.application_id,
       protocol: application?.protocol ?? "—",
@@ -45,5 +45,9 @@ export async function loadSaleContexts(client: SupabaseClient, saleIds: string[]
       late_interest_monthly_bps: sale.late_interest_monthly_bps,
     });
   }
-  return result;
+  return { contexts, error: salesError ?? applicationsError ?? customersError };
+}
+
+export async function loadSaleContexts(client: SupabaseClient, saleIds: string[]) {
+  return (await loadSaleContextResult(client, saleIds)).contexts;
 }

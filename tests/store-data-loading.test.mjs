@@ -275,8 +275,8 @@ test("home omits financial reads for sellers and keeps them for financial profil
     const empty = { rows: [], customers: new Map(), error: null };
     const page = loadPage("../src/app/loja/page.tsx", {
       "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_staff", staff_profile: staffProfile } }), loadStoreFirstName: async () => "" },
-      "@/lib/queries/applications": { loadApplicationRows: async () => empty, loadApprovalValidity: async () => new Map() },
-      "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+      "@/lib/queries/applications": { loadApplicationRows: async () => empty, loadApprovalValidity: async () => ({ validUntil: new Map(), error: null }) },
+      "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map(), error: null }) },
     });
     const tree = await page({ searchParams: Promise.resolve({}) });
     const seesMoney = staffProfile !== "vendedor";
@@ -301,8 +301,8 @@ test("setup of a new unit starts with its receiving account and shows optional t
   };
   const page = loadPage("../src/app/loja/page.tsx", {
     "@/lib/store/context": { requireStore: async () => ({ client, storeId: "branch-1", user: { id: "owner-1" }, membership: { role: "store_admin" }, mfaEnabled: false }), loadStoreFirstName: async () => "" },
-    "@/lib/queries/applications": { loadApplicationRows: async () => ({ rows: [], customers: new Map(), error: null }), loadApprovalValidity: async () => new Map() },
-    "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+    "@/lib/queries/applications": { loadApplicationRows: async () => ({ rows: [], customers: new Map(), error: null }), loadApprovalValidity: async () => ({ validUntil: new Map(), error: null }) },
+    "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map(), error: null }) },
   });
   const tree = await page({ searchParams: Promise.resolve({}) });
   const [setup] = nodes(tree, node => node.props["aria-labelledby"] === "store-start-title");
@@ -323,8 +323,8 @@ test("home highlights only an open counter request and keeps monthly sales befor
   const rows = applications().rows.slice(0, 3).map((row, index) => ({ ...row, customer_waiting: true, status: index === 1 ? "submitted" : "sale_completed" }));
   const page = loadPage("../src/app/loja/page.tsx", {
     "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_staff", staff_profile: "vendedor" } }), loadStoreFirstName: async () => "" },
-    "@/lib/queries/applications": { loadApplicationRows: async () => ({ ...applications(), rows }), loadApprovalValidity: async () => new Map() },
-    "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+    "@/lib/queries/applications": { loadApplicationRows: async () => ({ ...applications(), rows }), loadApprovalValidity: async () => ({ validUntil: new Map(), error: null }) },
+    "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map(), error: null }) },
   });
   const tree = await page({ searchParams: Promise.resolve({}) });
   const counter = nodes(tree, node => String(node.props?.className ?? "").split(" ").includes("store-counter-focus"))[0];
@@ -344,8 +344,8 @@ test("counter card and native table show the same recent requests and actions", 
   const rows = ["approved", "needs_information", "approved"].map((status, index) => ({ ...sample[index], status, sale_description: "Óculos de demonstração" }));
   const page = loadPage("../src/app/loja/page.tsx", {
     "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_admin" } }), loadStoreFirstName: async () => "" },
-    "@/lib/queries/applications": { loadApplicationRows: async () => ({ ...results, rows, customers }), loadApprovalValidity: async () => new Map([[rows[0].id, today], [rows[2].id, "2026-01-01"]]) },
-    "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+    "@/lib/queries/applications": { loadApplicationRows: async () => ({ ...results, rows, customers }), loadApprovalValidity: async () => ({ validUntil: new Map([[rows[0].id, today], [rows[2].id, "2026-01-01"]]), error: null }) },
+    "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map(), error: null }) },
   });
   const tree = await page({ searchParams: Promise.resolve({}) });
   const [recent] = nodes(tree, node => node.props?.["aria-labelledby"] === "store-recent-applications" && node.type === "section");
@@ -361,4 +361,29 @@ test("counter card and native table show the same recent requests and actions", 
   ]);
   assert.equal(nodes(cards, node => node.type === "li").length, 3);
   assert.equal(nodes(cards, node => node.type === "dl").length, 3);
+});
+
+test("counter keeps next actions available when approval validity or sale context cannot be checked", async () => {
+  for (const failed of ["approval", "sale"]) {
+    const row = { ...applications().rows[0], status: "approved" };
+    const failure = { code: "query_unavailable" };
+    const client = {
+      from(table) {
+        const data = table === "sales" ? [{ id: "sale-1", created_at: "2026-11-21T00:00:00Z" }] : null;
+        const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve({ data, count: 0, error: null }) : () => query });
+        return query;
+      },
+      rpc: async () => ({ data: null, error: null }),
+    };
+    const page = loadPage("../src/app/loja/page.tsx", {
+      "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_admin" } }), loadStoreFirstName: async () => "" },
+      "@/lib/queries/applications": { loadApplicationRows: async () => ({ ...applications(), rows: [row] }),
+        loadApprovalValidity: async () => ({ validUntil: new Map(), error: failed === "approval" ? failure : null }) },
+      "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map(), error: failed === "sale" ? failure : null }) },
+    });
+    const tree = await page({ searchParams: Promise.resolve({}) });
+    const [pending] = nodes(tree, node => node.props.id === "pendencias");
+    assert.ok(nodes(pending, node => node.props.children === "Não foi possível carregar todas as próximas ações.").length, failed);
+    assert.equal(nodes(pending, node => node.props.children === "Nenhuma ação pendente.").length, 0, failed);
+  }
 });

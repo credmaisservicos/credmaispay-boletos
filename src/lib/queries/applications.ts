@@ -77,14 +77,14 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
 
 /** Latest approval validity (valid_until) per approved application. Expired approvals keep status "approved". */
 export async function loadApprovalValidity(client: SupabaseClient, applicationIds: string[]) {
-  const { data } = await selectByIds<{ application_id: string; valid_until: string; created_at: string }>(
+  const { data, error } = await selectByIds<{ application_id: string; valid_until: string; created_at: string }>(
     client, "application_decisions", "application_id, valid_until, created_at", applicationIds, "application_id", { action: "approved" },
   );
   const validUntil = new Map<string, string>();
   for (const approval of [...data].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
     if (!validUntil.has(approval.application_id)) validUntil.set(approval.application_id, approval.valid_until);
   }
-  return validUntil;
+  return { validUntil, error };
 }
 
 /** Text safe to embed in a PostgREST `or` filter (no separators or wildcards from the user). */

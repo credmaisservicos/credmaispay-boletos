@@ -15,7 +15,7 @@ import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
 import { LineChart } from "@/components/charts";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { isPreviewMode } from "@/lib/preview/client";
-import { loadSaleContexts } from "@/lib/queries/billing";
+import { loadSaleContextResult } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { loadStoreFirstName, requireStore } from "@/lib/store/context";
 import { MoneyHint } from "@/components/store/money-hint";
@@ -151,7 +151,10 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const payoutUnavailable = seesMoney && (Boolean(payoutSummary.error) || !Array.isArray(payoutSummary.data));
   const payouts = recentPayouts.data ?? [];
   const followSaleIds = [...(entryPending ?? []).map((row) => row.id), ...(contractPending ?? []).map((row) => row.sale_id)];
-  const [validUntil, saleContexts] = await Promise.all([loadApprovalValidity(client, approvedIds), loadSaleContexts(client, [...payouts.map((item) => item.sale_id), ...followSaleIds])]);
+  const [{ validUntil, error: approvalValidityError }, { contexts: saleContexts, error: saleContextError }] = await Promise.all([
+    loadApprovalValidity(client, approvedIds),
+    loadSaleContextResult(client, [...payouts.map((item) => item.sale_id), ...followSaleIds]),
+  ]);
 
   // Expired approvals keep status "approved" forever; they are not actionable and stay out of this list.
   type ActionItem = { row: (typeof actionable.rows)[number]; name: string; tone: "info" | "approved"; title: string; href: string; cta: string };
@@ -213,7 +216,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     { label: "Em processamento", cents: payoutTotal(["processing"]), tone: " is-mid" },
   ];
   const summaryUnavailable = Boolean(summaryError || !summary);
-  const todosUnavailable = Boolean(actionable.error || remindersError || entryPendingError || contractPendingError);
+  const todosUnavailable = Boolean(actionable.error || remindersError || entryPendingError || contractPendingError
+    || approvalValidityError || (followSaleIds.length && saleContextError));
   // Header shortcuts this profile may open (same rules as the menu); the rest of the list never reaches the browser.
   const shortcutKeys = [...(canCreate ? ["simulador"] : []), ...(storeCan(membership, "clientes_ler") ? [...(canCreate ? ["consulta"] : []), "clientes"] : []), ...(canRead ? ["fichas"] : []), ...(storeCan(membership, "produtos_ler") ? ["produtos"] : []), ...(storeCan(membership, "repasses_ler") ? ["recebimentos"] : [])];
   const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
