@@ -1,0 +1,58 @@
+# Operação do CredMaisPay Boletos
+
+## Triagem de incidente
+
+Registre início e fim em horário de Brasília, ambiente, SHA do aplicativo, rotina afetada, unidades envolvidas e protocolos internos. Guarde os registros com acesso restrito. Remova nomes, documentos, credenciais, links assinados e dados bancários dos trechos enviados ao suporte. Antes de intervir, confirme se o incidente afeta o aplicativo, o integrador ou os dois.
+
+No operador, use **Ajustes › Monitoramento do sistema** para conferir a última execução bem-sucedida e os erros de cada rotina. Compare com `/api/ready` do aplicativo e com a hora em que a fila começou a crescer. O aplicativo compartilha a VPS com outros projetos. Atue apenas nos contêineres, redes e diretórios do projeto `crediario`.
+
+| Incidente | Diagnóstico e recuperação |
+| --- | --- |
+| Asaas indisponível ou resposta incerta | Confira a configuração, a conciliação e a referência externa da operação. Preserve a operação original. Consulte-a pelo procedimento de conciliação antes de reemitir boleto, liberar outra antecipação ou registrar a baixa. Só encerre o caso quando a última resposta verificável e o razão concordarem. |
+| WhatsApp desconectado | Confira a instância configurada e os estados dos envios. Restabeleça a conexão da instância do projeto. Verifique o destino de homologação e os horários permitidos antes de retomar. Reagende pelo painel apenas mensagens cuja falha esteja confirmada. [Operação da Evolution](../operacao-whatsapp.md) |
+| Webhook do Asaas parado | Confira o último evento aceito, a URL HTTPS e o estado da fila de entrada. Compare a referência e o horário com o painel do provedor. Reconcilie pelo fluxo auditado os eventos que ficaram pendentes. Reenvios devem manter o identificador original. [Roteiro de homologação do Asaas](../qa/homologacao-asaas.md) |
+| Fila de boletos travada | Confira o cron de boletos, a fila de conciliação e a situação do contrato e da parcela. Uma criação incerta aguarda consulta ao Asaas pela referência original. Mantenha bloqueada a reemissão enquanto houver cobrança possivelmente ativa. Valide a recuperação com uma parcela controlada em homologação e confira se a fila volta a baixar. |
+| Disco do banco cheio | Confirme espaço e inodes do volume do projeto e compare o crescimento de tabelas, WAL e backups. Preserve o último backup verificado. Pause gravações opcionais do projeto se o disco estiver perto de esgotar. Libere apenas artefatos expirados do projeto previstos na retenção ou amplie o volume. Preserve arquivos do Postgres e dos demais projetos. Antes de retomar, valide a conexão, as gravações de teste autorizadas e a continuidade das rotinas. |
+| TLS, DNS ou Cloudflare | Confira separadamente os domínios do operador, lojista e API, incluindo expiração do certificado, DNS e resposta HTTPS. Compare a lista de origem com o middleware `cloudflare-only` documentado em `AGENTS.md`. Corrija somente a rota do projeto. Valide os três hosts, `/api/ready` e o bloqueio do acesso direto à origem. |
+| Credencial exposta | Restrinja o acesso afetado, preserve a trilha de auditoria e registre a janela de exposição. Gere o novo valor no provedor, ajuste os consumidores correspondentes e revogue o anterior. Para credencial sob exposição ativa, revogue imediatamente e trate a indisponibilidade como incidente. Valide o consumo pelo serviço e retire temporários. Siga o inventário de rotação abaixo. |
+
+## Rotação de credenciais
+
+O responsável pela infraestrutura mantém a data da última rotação e a próxima data em um inventário restrito. Revise a cada seis meses e ao trocar responsável ou suspeitar de exposição. Os papéis abaixo são os propostos para operar a rotina. As datas da última rotação precisam ser levantadas no ambiente autorizado.
+
+| Credencial ou conjunto | Responsável e ordem de atualização |
+| --- | --- |
+| Supabase, banco e backup | Infraestrutura. Identifique os consumidores do projeto e trate as chaves do Auth, do API Gateway e do banco em conjunto. Atualize o `app.env`, scripts e serviços autorizados. Confira sessão, API e restauração isolada. A rotação do segredo usado em referências seladas invalida os links antigos. |
+| `AUTH_SMS_HOOK_SECRET` | Infraestrutura e autenticação. Atualize a assinatura no GoTrue e no `app.env` do aplicativo. Confira um desafio no ambiente de homologação antes de finalizar a troca. |
+| `CRON_SECRET` | Infraestrutura. Atualize os chamadores configurados no host do projeto e o aplicativo. Confira a próxima execução e o respectivo heartbeat. |
+| `ASAAS_API_KEY` e `ASAAS_WEBHOOK_TOKEN` | Responsável financeiro e infraestrutura. Separe sandbox e produção. A chave sai do Asaas para o aplicativo. O token de webhook deve corresponder no provedor e no aplicativo. Confira uma operação controlada e seu evento em homologação. |
+| Evolution, webhook de respostas e Resend | Responsável de comunicação e infraestrutura. Atualize `EVOLUTION_API_KEY`, `EVOLUTION_INBOUND_TOKEN` ou `RESEND_API_KEY` conforme o serviço afetado. Confira envio, entrega e evento autenticado em homologação. |
+| OpenAI, Anthropic, Turnstile e bureau | Responsável pelas integrações. Troque a chave no serviço e no consumidor correspondente. Separe a validação por provedor, com dados sintéticos e uso autorizado. |
+| `VISION_TOKEN` | Responsável pelo worker. Atualize em `app.env` e `vision.env`. Confira `/healthz` e uma requisição autenticada de homologação. [Operação da visão](../operacao-visao.md) |
+| VAPID e `DEMO_LINK_SECRET` | Infraestrutura e aplicativo. Troque o par VAPID em conjunto e teste a inscrição de push. A troca invalida assinaturas baseadas na chave anterior. Confira se os links assinados de demonstração antigos passaram a ser recusados. |
+| Backup externo e assinatura dos apps | Infraestrutura e responsável pela publicação. Atualize a credencial de transporte ou assinatura no cofre. Guarde a chave necessária à recuperação dos backups antigos de acordo com a retenção. Confira a cadeia de assinatura pela conta apropriada. |
+
+## Revisão mensal de dependências
+
+Rode em uma cópia local isolada com o lockfile. Registre versões comparadas, vulnerabilidades aplicáveis, correções e evidência de testes no STATUS. Confira cada atualização separadamente em um commit revisado.
+
+```powershell
+pnpm.cmd outdated
+pnpm.cmd audit
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd test
+pnpm.cmd check
+```
+
+Atualizações do lockfile exigem uma imagem Linux nova. O empacotamento por cópia sobre a imagem antiga é restrito a versões com o mesmo lockfile. [Preparação da publicação](../../deploy/release/README.md)
+
+## Checklist de publicação autorizada
+
+- [ ] Preencher ambiente, SHA, horário e responsáveis.
+- [ ] Comparar o histórico de migrations do ambiente com o manifesto. Guardar a tag anterior, verificar o checksum do artefato e conferir o SHA no rótulo da imagem candidata.
+- [ ] Criar e validar o backup do banco. Registrar nome, horário e checksum. Aplicar as migrations conferidas com `psql -v ON_ERROR_STOP=1 --single-transaction`.
+- [ ] Verificar a imagem do mesmo SHA em contêiner isolado. Conferir assets, autenticação, isolamento da unidade e `/api/ready`.
+- [ ] Validar primeiro o staging e registrar os resultados. Em produção, conferir os hosts do operador, lojista e API, o estado do contêiner, as filas e os logs.
+- [ ] Se a checagem falhar, ativar a imagem anterior e validar de novo. Caso o banco também precise voltar, seguir o procedimento de restauração aprovado e preservar os eventos recebidos após o backup.
+
+Os artefatos e o procedimento de ativação estão no [guia de publicação](../../deploy/release/README.md). A lista acima é preenchida na primeira publicação autorizada do pacote.
