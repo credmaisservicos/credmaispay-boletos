@@ -21,6 +21,7 @@ import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { PullRefresh } from "@/components/store/pull-refresh";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
 import { isNicheKey, matchesTireCatalog, NICHES, productPhotoUrl, TIRE_APPLICATIONS, tireCatalogFacts } from "@/lib/store/niches";
 import { storeCan } from "@/lib/store/permissions";
@@ -50,11 +51,12 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const filter = (FILTERS as readonly string[]).includes(params.filtro ?? "") && (canReadStock || params.filtro !== "baixo") ? params.filtro! : "todos";
   const query = queryText(params.q, 80).toLowerCase();
   const categoryFilter = queryText(params.categoria, 80);
-  const [{ data: settings, error: settingsError }, { data, error, truncated }, { data: variantRows, error: variantError }] = await Promise.all([
+  const [{ data: settings, error: settingsError }, { data, error, truncated }, { data: variantRows, error: variantError }, preview] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),
     selectAllPages((from, to) => client.from("store_products").select("id, name, kind, niche, category, unit, price_cents, entry_cents, installment_count, payment_frequency, active, track_stock, stock_qty, min_stock, photo_paths, sku, brand, barcode, attributes, network_source_product_id, network_price_editable").eq("store_id", storeId).order("id").range(from, to)),
     // Every variant, page by page (the API caps a response at 1000 rows).
     selectAllPages((from, to) => client.from("product_variants").select("product_id, stock_qty, price_cents").eq("active", true).order("id").range(from, to)),
+    isPreviewMode(),
   ]);
   const rates: Record<PaymentFrequency, number> = settings
     ? { monthly: settings.default_addon_rate_bps, weekly: settings.default_weekly_rate_bps, fortnightly: settings.default_fortnightly_rate_bps }
@@ -131,6 +133,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
         {canUseProducts && <Link className="ob-btn" href="/loja/etiquetas"><Tag size={16} aria-hidden /> Etiquetas</Link>}
         {canEdit && <Link className="ob-btn" href="/loja/produtos/precos">Ajustar preços em lote</Link>}
         {canImport && <Link className="ob-btn" href="/loja/produtos/importar">Importar produtos</Link>}
+        {!preview && <a className="ob-btn" href={`/loja/produtos/exportar?${new URLSearchParams({ unidade: storeId })}`}>Exportar catálogo (CSV)</a>}
         {canEdit && <Link className="ob-btn is-dark" href="/loja/produtos/novo"><span className="ob-btn-icon"><Plus size={14} aria-hidden /></span> Novo produto ou serviço</Link>}
       </div></header>
     <PullRefresh />
