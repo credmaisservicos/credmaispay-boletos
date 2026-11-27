@@ -5,6 +5,7 @@ import test from "node:test";
 import ts from "typescript";
 import { operatorCan } from "../src/lib/operator/permissions.ts";
 import * as storeDirectory from "../src/lib/operator/store-directory.mjs";
+import * as activeUnit from "../src/lib/store/active-unit.mjs";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -13,11 +14,17 @@ function load(path, overrides = {}) {
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => {
     if (Object.hasOwn(overrides, name)) return overrides[name];
-    if (name === "react/jsx-runtime") return require(name);
+    if (name === "react" || name === "react/jsx-runtime" || name === "zod") return require(name);
     if (name === "server-only") return {};
     if (name.endsWith(".css")) return {};
     if (name === "@/lib/store/health") return load("../src/lib/store/health.ts");
     if (name === "@/lib/operator/store-directory.mjs") return storeDirectory;
+    if (name === "@/lib/store/active-unit.mjs") return activeUnit;
+    if (name === "@/lib/store/registration") return { STORE_SEGMENTS: { otica: "Ótica" } };
+    if (name === "@/lib/operator/portfolio-report") return load("../src/lib/operator/portfolio-report.ts");
+    if (name === "@/lib/preview/client") return { isPreviewMode: async () => false };
+    if (name === "./portfolio-roll-rate") return { PortfolioRollRate: "PortfolioRollRate" };
+    if (name === "./provision-form") return { ProvisionForm: "ProvisionForm" };
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "@/lib/operator/page-slice") return load("../src/lib/operator/page-slice.ts");
     if (name === "@/lib/operator/finance-view") return load("../src/lib/operator/finance-view.ts");
@@ -177,10 +184,13 @@ test("financial report passes negative revenue to its chart unchanged", async ()
   });
   const chart = nodes(tree, node => node.type === "LineChart" && node.props.title === "Resultado bruto")[0];
   assert.equal(chart.props.points[0].value, -150);
+  const tools = nodes(tree, node => node.type === "FinanceTools")[0];
+  assert.equal(tools.props.items.find(item => item.label === "Composição dos recebimentos").href,
+    "/operador/relatorios/recebimentos?de=2025-12-01&ate=2026-11-10");
 });
 test("financial report compares with the previous window of the same length and survives its failure", async () => {
   const calls = [];
-  const db = previous => ({ rpc: async (name, args) => { calls.push([name, args]); return name === "financial_report" ? args?.p_from === "2025-12-01" ? { data: [{ month: "2026-11-01", credmais_revenue_cents: 100 }], error: null } : previous : { data: [], error: null }; } });
+  const db = previous => ({ ...client(), rpc: async (name, args) => { calls.push([name, args]); return name === "financial_report" ? args?.p_from === "2025-12-01" ? { data: [{ month: "2026-11-01", credmais_revenue_cents: 100 }], error: null } : previous : { data: [], error: null }; } });
   const overrides = { "@/lib/queries/reports": { REPORT_PERIODS: [{ key: "12", label: "12 meses" }], reportPeriod: () => ({ period: { key: "12", label: "12 meses", months: 12 }, from: "2025-12-01", to: "2026-11-10" }), numericRows: rows => rows ?? [] },
     "@/lib/operator/context": { requireOperator: async () => ({ client: db({ data: [{ month: "2024-12-01", credmais_revenue_cents: 40 }], error: null }), membership: { operator_role: "finance" } }) },
     "@/lib/operator/permissions": { operatorCan }, "@/lib/ui/labels": labels };

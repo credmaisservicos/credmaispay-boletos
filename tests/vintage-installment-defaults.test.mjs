@@ -21,6 +21,8 @@ test("vintage fees require a real observed base, and invalid scoped filters cann
   assert.equal(vintage.vintageDefaultRate(0, 1), "0%");
   assert.equal(vintage.vintageDefaultRate(1, 3), "33,3%");
   assert.equal(vintage.readVintageRows([{ ...row, first_late: 3 }]), null);
+  assert.deepEqual(vintage.readVintageRows([{ ...row, first_late: "1", financed_cents: "4000" }]), [row]);
+  assert.equal(vintage.readVintageRows([{ ...row, first_late: "9007199254740993" }]), null);
 });
 
 function setup(role) {

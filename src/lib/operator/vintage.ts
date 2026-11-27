@@ -3,7 +3,7 @@ import { z } from "zod";
 import { parseUnitId } from "@/lib/store/active-unit.mjs";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 
-const count = z.int().nonnegative();
+const count = z.preprocess(value => typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value, z.int().nonnegative());
 const row = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-01$/), sales: count,
   financed_cents: count, late30_cents: count, late60_cents: count, late90_cents: count, paid_cents: count,
   first_observed: count, first_late: count, first_unverified: count, second_observed: count, second_late: count, second_unverified: count,

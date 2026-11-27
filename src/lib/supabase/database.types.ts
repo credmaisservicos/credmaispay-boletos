@@ -9278,6 +9278,7 @@ export type Database = {
         }[]
       }
       operator_treasury_summary: { Args: { p_month: string }; Returns: Json }
+      operator_receipt_components: { Args: { p_from: string; p_to: string; p_store_id: string | null; p_segment: string | null }; Returns: Json }
       orphan_customer_attachment_objects: {
         Args: { p_limit?: number }
         Returns: {
