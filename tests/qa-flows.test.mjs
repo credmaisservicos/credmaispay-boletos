@@ -199,19 +199,51 @@ test("preapproval filters reject inherited keys before querying", async () => {
   assert.equal(selected, "active");
 });
 for (const fail of ["authors", "changes"]) test(`settings history keeps a recoverable section on ${fail} read failure`, async () => {
-  const response = { data: fail === "changes" ? null : [{ id: "change-1", actor_id: "person-1", created_at: "2026-11-01T12:00:00Z", details: {} }], error: fail === "changes" ? { message: "offline" } : null };
-  const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve(response) : () => query });
+  const item = { id: "change-1", actor_id: "person-1", event_type: "settings.changed", unit_name: null, created_at: "2026-11-01T12:00:00Z", details: {} };
+  const response = { data: fail === "changes" ? null : { items: [item], count: 1 }, error: fail === "changes" ? { message: "offline" } : null };
   const Page = load("../src/app/operador/configuracoes/historico/page.tsx", {
-    "@/lib/operator/context": { requireOperatorPermission: async () => ({ client: { from: () => query, rpc: async () => ({ data: null, error: { message: "offline" } }) } }) },
+    zod: require("zod"),
+    "@/lib/operator/context": { requireOperatorPermission: async () => ({ client: { rpc: async name => name === "operator_settings_history" ? response : { data: null, error: { message: "offline" } } } }) },
     "@/lib/operator/setting-labels": { SETTING_LABELS: {}, settingValue: String, settingsDifferences: () => [["commission", { de: 500, para: 400 }]] },
     "../settings-page-heading": { SettingsPageHeading: "SettingsPageHeading" },
     "@/app/actions/settings-revert": { revertSettingsChange: () => {} },
     "@/lib/operator/settings-history": { REVERTIBLE_SETTINGS: new Set() },
     "../settings-actions": { ConfirmButton: "ConfirmButton" },
+    "@/components/list-pagination": { positivePage: () => 1, ListPagination: "ListPagination" },
+    "@/lib/ui/search-params.mjs": { queryText: storeQueryText },
   }).default;
-  const tree = await Page();
+  const tree = await Page({ searchParams: Promise.resolve({}) });
   assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length);
   if (fail === "authors") assert.equal(nodes(tree, node => node.type === "li").length, 1);
+});
+
+test("settings history keeps filters when paging and does not undo a unit fee from this screen", async () => {
+  const actor = "d49fdaaa-773e-486e-ba66-169df72300aa";
+  const item = { id: "event", actor_id: actor, event_type: "store.fees_changed", unit_name: "Filial QA", created_at: "2026-11-01T12:00:00Z", details: { commission_from: 500, commission_to: 700 } };
+  const { default: Page } = load("../src/app/operador/configuracoes/historico/page.tsx", {
+    zod: require("zod"),
+    "@/lib/operator/context": { requireOperatorPermission: async permission => {
+      assert.equal(permission, "admin");
+      return { client: { async rpc(name, params) {
+        if (name === "operator_team") return { data: [{ user_id: actor, email: "qa@example.invalid" }] };
+        assert.equal(name, "operator_settings_history");
+        assert.deepEqual(params, { p_scope: "store", p_actor: actor, p_page: 2 });
+        return { data: { items: [item], count: 31 } };
+      } } };
+    } },
+    "@/lib/operator/setting-labels": { SETTING_LABELS: { commission_rate_bps: "Comissão" }, settingValue: String },
+    "@/lib/operator/settings-history": { REVERTIBLE_SETTINGS: new Set(["commission_rate_bps"]) },
+    "@/components/list-pagination": { positivePage: Number, ListPagination: "ListPagination" },
+    "@/lib/ui/search-params.mjs": { queryText: storeQueryText },
+    "@/lib/ui/labels": { formatDateTime: String, AUDIT_EVENT_LABELS: { "store.fees_changed": "Tarifas alteradas" } },
+    "../settings-page-heading": { SettingsPageHeading: "SettingsPageHeading" },
+    "../settings-actions": { ConfirmButton: "ConfirmButton" },
+    "@/app/actions/settings-revert": { revertSettingsChange: () => {} },
+  });
+  const tree = await Page({ searchParams: Promise.resolve({ origem: "store", pessoa: actor, pagina: "2" }) });
+  assert.match(JSON.stringify(tree), /Filial QA/);
+  assert.equal(nodes(tree, node => node.type === "ConfirmButton").length, 0);
+  assert.equal(nodes(tree, node => node.type === "ListPagination")[0].props.href(1), `/operador/configuracoes/historico?pagina=1&origem=store&pessoa=${actor}`);
 });
 
 async function newApplicationPage(failure, params = {}, tables = {}, identity = { storeId: "store-1", userId: "user-1" }) {

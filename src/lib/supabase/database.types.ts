@@ -9051,6 +9051,10 @@ export type Database = {
         }
         Returns: Json
       }
+      operator_settings_history: {
+        Args: { p_scope?: string; p_actor?: string; p_page?: number }
+        Returns: Json
+      }
       operator_team: {
         Args: never
         Returns: {
