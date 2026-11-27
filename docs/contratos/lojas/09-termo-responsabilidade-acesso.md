@@ -4,6 +4,8 @@ Versão 1.0 · Vigência {{documento.vigencia}}
 
 Partes {{empresa.razao_social}} e {{pessoa.nome}}, na função {{pessoa.funcao}}
 
+Escopo do acesso · {{unidade.nome}}
+
 ## 1. Uso da conta
 
 O acesso é pessoal e limitado à função e à Unidade autorizadas. A pessoa signatária protege a senha, usa a verificação em duas etapas quando exigida e bloqueia a sessão ao se afastar do aparelho.
@@ -18,4 +20,4 @@ Perda do aparelho, exposição da senha e acesso suspeito devem ser comunicados 
 
 ## 4. Aceite
 
-O aceite de {{pessoa.nome}} em {{aceite.data}} fica associado à versão exibida e às evidências de acesso.
+O aceite de {{pessoa.nome}} fica associado à versão exibida, à data e hora e às evidências de acesso.

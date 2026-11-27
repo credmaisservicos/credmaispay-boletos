@@ -14,4 +14,4 @@ A Unidade mantém cadastro, Solicitações, equipe, clientes e financeiro própr
 
 ## 3. Representação e aceite
 
-{{responsavel.nome}}, CPF {{responsavel.cpf_mascarado}}, aceita eletronicamente pela Unidade em {{aceite.data}} e declara possuir poderes para vinculá-la ao Contrato de Credenciamento.
+{{responsavel.nome}}, CPF {{responsavel.cpf_mascarado}}, aceita eletronicamente pela Unidade e declara possuir poderes para vinculá-la ao Contrato de Credenciamento. A data e a hora constam das evidências do aceite.

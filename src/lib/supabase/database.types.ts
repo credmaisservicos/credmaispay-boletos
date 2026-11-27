@@ -10520,9 +10520,32 @@ export type Database = {
       }
       publish_store_terms: { Args: { p_id: string }; Returns: undefined }
       store_terms_publication_ready: { Args: { p_id: string }; Returns: boolean }
+      store_terms_release_sources: { Args: { p_id: string }; Returns: Json }
+      stage_store_terms_release: { Args: { p_id: string; p_actor: string; p_units: Json }; Returns: undefined }
       withdraw_store_terms_publication: { Args: { p_id: string }; Returns: undefined }
       store_terms_signing_context: { Args: never; Returns: Json }
+      store_terms_matrix_history: {
+        Args: never
+        Returns: { store_id: string; store_name: string; current_version: string | null; accepted_version: string | null; accepted_at: string | null; acceptance_id: string | null }[]
+      }
+      export_store_terms_acceptances: { Args: { p_publication_id: string }; Returns: Json }
       store_terms_required: { Args: never; Returns: boolean }
+      store_terms_upcoming_notice: { Args: never; Returns: Json }
+      store_terms_notice_banner: { Args: never; Returns: Json }
+      store_terms_closure_context: { Args: never; Returns: Json }
+      request_store_terms_closure: { Args: { p_acceptance_id: string }; Returns: boolean }
+      store_terms_closure_requests: {
+        Args: { p_publication_id: string }
+        Returns: { store_id: string; store_name: string; requested_at: string }[]
+      }
+      store_access_terms_required: { Args: never; Returns: boolean }
+      store_access_terms_context: { Args: never; Returns: Json }
+      accept_store_access_terms: { Args: { p_document_id: string; p_rendered_sha256: string }; Returns: boolean }
+      claim_store_terms_change_notice: { Args: { p_claim: string }; Returns: Json }
+      finish_store_terms_change_notice: {
+        Args: { p_offer: string; p_channel: string; p_claim: string; p_outcome: string }
+        Returns: boolean
+      }
       store_commission_in_price_available: { Args: never; Returns: boolean }
       store_terms_evidence_for_pdf: { Args: { p_id: string }; Returns: Json }
       claim_store_terms_pdf_copy: { Args: { p_claim: string }; Returns: Json }

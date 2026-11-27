@@ -2,21 +2,24 @@ import Link from "next/link";
 import { z } from "zod";
 import { proposeStoreTermsPublication, decideStoreTermsPublication } from "@/app/actions/store-terms-publication";
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
+import { storeTermsDocumentsSchema, storeTermsSourceSchema, storeTermsUnitVariables } from "@/lib/contracts/store-terms-publication";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { isPreviewMode } from "@/lib/preview/client";
-import { formatDay, todayInBrazil } from "@/lib/ui/labels";
+import { formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 
-const documentSchema = z.array(z.object({ kind: z.string(), title: z.string(), body: z.string() }));
+const closureRequestsSchema = z.array(z.object({ store_id: z.uuid(), store_name: z.string(), requested_at: z.string() }));
 const errors: Record<string, string> = {
   dados: "Confira a versão e a vigência. Mudanças de uma versão já publicada precisam de pelo menos 30 dias de antecedência.",
   versao: "Já existe uma proposta ou publicação com essa versão.",
   documentos: "Os documentos desta versão estão indisponíveis ou contêm campos inválidos.",
+  unidades: "Confira os dados e as regras do Anexo I de todas as unidades do piloto. Se houve alteração no cadastro, recarregue a proposta.",
   pendencia: "A publicação aguarda a liberação do credenciamento e a conferência dos dados contratuais.",
   decisao: "Não foi possível registrar a decisão. Confira a autoria, a vigência e a situação da proposta.",
 };
 const messages: Record<string, string> = {
   proposta: "Proposta registrada. Outro administrador deve revisar a versão.",
+  preparada: "As ofertas das unidades foram preparadas. A publicação depende da segunda aprovação e da liberação do credenciamento.",
   publicada: "Versão publicada com a vigência indicada.",
   retirada: "Proposta retirada.",
 };
@@ -31,20 +34,26 @@ export default async function StoreTermsSettings({ searchParams }: { searchParam
     requested.success ? client.from("store_terms_publications").select("*").eq("id", requested.data).maybeSingle() : { data: null, error: null },
   ]);
   const selected = detail.data;
-  const [current, readiness] = preview ? [{ data: null, error: null }, { data: false, error: null }] : await Promise.all([
+  const pending = selected && !selected.published_at && !selected.withdrawn_at;
+  const [current, readiness, sources, closures] = preview ? [
+    { data: null, error: null }, { data: false, error: null }, { data: [], error: null }, { data: null, error: null },
+  ] : await Promise.all([
     client.from("store_terms_publications").select("version,effective_on,documents").not("published_at", "is", null)
       .lt("effective_on", selected?.published_at ? selected.effective_on : "9999-12-31")
       .order("effective_on", { ascending: false }).limit(1).maybeSingle(),
-    selected && !selected.published_at && !selected.withdrawn_at
+    pending
       ? client.rpc("store_terms_publication_ready", { p_id: selected.id }) : { data: false, error: null },
+    pending ? client.rpc("store_terms_release_sources", { p_id: selected.id }) : { data: [], error: null },
+    selected?.published_at ? client.rpc("store_terms_closure_requests", { p_publication_id: selected.id }) : { data: null, error: null },
   ]);
   if (history.error || detail.error || current.error || readiness.error) throw new Error("Não foi possível carregar os contratos da loja.");
-  const documents = selected ? documentSchema.parse(selected.documents) : [];
-  const prior = current.data ? documentSchema.parse(current.data.documents) : [];
+  const units = z.array(storeTermsSourceSchema).safeParse(sources.data);
+  const closureRequests = closureRequestsSchema.safeParse(closures.data);
+  const documents = selected ? storeTermsDocumentsSchema.parse(selected.documents) : [];
+  const prior = current.data ? storeTermsDocumentsSchema.parse(current.data.documents) : [];
   const compare = new Map(prior.map(item => [item.kind, item.body]));
   const status = params.resultado && Object.hasOwn(messages, params.resultado) ? messages[params.resultado] : null;
   const error = params.erro && Object.hasOwn(errors, params.erro) ? errors[params.erro] : null;
-  const pending = selected && !selected.published_at && !selected.withdrawn_at;
   return <>
     <SettingsPageHeading section="contratos-loja" />
     {status && <p className="info-banner" role="status">{status}</p>}
@@ -75,6 +84,14 @@ export default async function StoreTermsSettings({ searchParams }: { searchParam
       {selected && <section className="detail-card is-wide">
         <h2>Versão {selected.version}</h2>
         <p>Vigência em {formatDay(selected.effective_on)}. {current.data ? `Comparação com a versão ${current.data.version}.` : "Primeira versão."}</p>
+        {selected.published_at && <p><a className="button-secondary" href={`/operador/configuracoes/contratos-loja/exportar?versao=${selected.id}`} download>Exportar aceites em CSV</a></p>}
+        {closures.error ? <p className="form-error" role="alert">Não foi possível consultar os pedidos de encerramento.</p> : closureRequests.success && !!closureRequests.data.length && <div className="mt-4">
+          <h3>Pedidos de encerramento</h3>
+          <ul className="is-list">{closureRequests.data.map(item => <li className="action-item" key={item.store_id}>
+            <div><strong>{item.store_name}</strong><small>Recebido em {formatDateTime(item.requested_at)}</small></div>
+            <Link href={`/operador/lojas/${item.store_id}#credenciamento`} className="button-secondary">Abrir loja</Link>
+          </li>)}</ul>
+        </div>}
         {documents.map(item => {
           const before = compare.get(item.kind);
           return <details key={item.kind}>
@@ -85,9 +102,32 @@ export default async function StoreTermsSettings({ searchParams }: { searchParam
             </div>
           </details>;
         })}
+        {pending && <section className="mt-4">
+          <h3>Condições das unidades do piloto</h3>
+          {sources.error || !units.success ? <p className="form-error" role="alert">Não foi possível consultar as condições.</p> : units.data.length ? units.data.map(unit => {
+            const variables: Record<string, string | undefined> = storeTermsUnitVariables(unit, selected.effective_on);
+            const missing = new Set<string>();
+            const annex = documents.find(document => document.kind === "condicoes_comerciais")?.body ?? "";
+            const previewBody = annex.replace(/\{\{([a-z0-9_.]+)\}\}/g, (_, name: string) => {
+              const value = variables[name];
+              if (value && !/\{\{|\}\}/.test(value)) return value;
+              missing.add(name);
+              return "Pendente";
+            });
+            return <details key={unit.store_id}>
+              <summary className="disclosure-button">{unit.name}{missing.size || !unit.representation_id ? " · Dados pendentes" : ""}</summary>
+              {!unit.representation_id && <p>Falta a conferência dos poderes de representação.</p>}
+              {unit.kind === "adesao_unidade" && !variables["unidade.credenciamento_versao"] && <p>Falta o aceite do credenciamento da Matriz.</p>}
+              <pre className="whitespace-pre-wrap break-words font-sans text-sm">{previewBody}</pre>
+            </details>;
+          }) : <p>Nenhuma unidade ativa no piloto.</p>}
+        </section>}
         {pending && <form action={decideStoreTermsPublication} className="decision-form">
           <input type="hidden" name="publication_id" value={selected.id} />
-          {selected.proposed_by === user.id ? <div><SettingsSubmitButton name="decision" value="withdraw" className="button-secondary">Retirar proposta</SettingsSubmitButton></div>
+          {selected.proposed_by === user.id ? <div className="flex flex-wrap gap-2">
+            {units.success && units.data.length > 0 && <SettingsSubmitButton name="decision" value="stage" className="button-primary">Preparar ofertas</SettingsSubmitButton>}
+            <SettingsSubmitButton name="decision" value="withdraw" className="button-secondary">Retirar proposta</SettingsSubmitButton>
+          </div>
             : readiness.data ? <div><SettingsSubmitButton name="decision" value="publish" className="button-primary">Aprovar e publicar</SettingsSubmitButton></div>
             : <p>A publicação aguarda a liberação do credenciamento e a conferência dos dados contratuais.</p>}
         </form>}

@@ -17,21 +17,31 @@ import { FeeBlockBanner } from "@/components/store/fee-block-banner";
 import { loadStoreNetworkAdmin, requireStore } from "@/lib/store/context";
 import { loadPlatformNotice } from "@/lib/notice";
 import { loadStoreCounts } from "@/lib/nav-counts";
+import { formatDay } from "@/lib/ui/labels";
+import { z } from "zod";
+
+const contractNotice = z.object({ version: z.string(), effective_on: z.iso.date() });
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
   const { storeName, storeId, membership, blocked, client, unit, user } = await requireStore(true);
   // Only accounts with several units get the guard and the switcher; a single-unit account keeps the plain flow.
   const counts = blocked ? Promise.resolve({}) : loadStoreCounts(client, storeId).catch(() => ({}));
-  const [notice, units, networkAdmin, terms] = await Promise.all([
+  const [notice, units, networkAdmin, terms, nextTerms] = await Promise.all([
     loadPlatformNotice(client),
     unit.multi ? client.rpc("my_units").then(({ data }) => data ?? []) : [],
     loadStoreNetworkAdmin(),
     client.rpc("store_terms_required"),
+    membership.role === "store_admin" ? client.rpc("store_terms_notice_banner") : { data: null },
   ]);
+  const upcoming = contractNotice.safeParse(nextTerms.data);
   return <AppShell area="store" navigationScope={`${user.id}:${storeId}`} storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts} networkAdmin={networkAdmin} unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} networkAdmin={networkAdmin} /> : null}>
     {unit.multi && <UnitGuard unitId={storeId} />}
     <PreviewStrip area="store" />
     <ConnectionNotice />
+    {upcoming.success && <div className="info-banner" role="status">
+      Há uma atualização do contrato da unidade prevista para {formatDay(upcoming.data.effective_on)}.
+      <Link href="/loja/contratos#alteracao-contratual" className="button-secondary ml-2">Ver mudanças</Link>
+    </div>}
     {terms.data === true && <div className="info-banner" role="status">Para enviar novas solicitações, o responsável desta unidade precisa aceitar o contrato vigente.
       {membership.role === "store_admin" && <Link href="/loja/contratos" className="button-secondary ml-2">Conferir contrato</Link>}
     </div>}

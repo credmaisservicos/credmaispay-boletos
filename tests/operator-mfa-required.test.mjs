@@ -3,7 +3,7 @@ import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
 import { enrollQaMfa } from "./e2e/_operator-mfa.mjs";
 
-function context({ role = "operator", operatorRole = "admin", factors = [], level = "aal1", owner = false } = {}) {
+function context({ role = "operator", operatorRole = "admin", factors = [], level = "aal1", owner = false, termsRequired = false } = {}) {
   const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: { role, operator_role: operatorRole, active: true } }) };
   const { getAccessContext } = loadTs("src/lib/auth/access.ts", {
     "next/navigation": { redirect: path => { throw Error(path); } },
@@ -17,6 +17,7 @@ function context({ role = "operator", operatorRole = "admin", factors = [], leve
         mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: level } }) } },
       from: () => query,
       async rpc(name) {
+        if (name === "store_access_terms_required") return { data: termsRequired };
         if (name === "store_owner_mfa_required") return { data: owner || role === "store_admin" };
         assert.equal(name, "current_unit");
         return { data: [{ store_id: "qa-store", role, units: 1 }] };
@@ -28,6 +29,16 @@ function context({ role = "operator", operatorRole = "admin", factors = [], leve
 
 test("a first-time operator goes directly to enrollment before any panel or action", async () => {
   await assert.rejects(context()(), { message: "/entrar/ativar" });
+});
+
+test("operadores e equipe do piloto aceitam o termo antes de abrir o painel", async () => {
+  const operator = context({ factors: [{ status: "verified" }], level: "aal2", termsRequired: true });
+  const employee = context({ role: "store_staff", termsRequired: true });
+  await assert.rejects(operator(), { message: "/entrar/termo-de-acesso" });
+  await assert.rejects(employee(), { message: "/entrar/termo-de-acesso?unidade=qa-store" });
+  assert.equal((await operator(undefined, { allowPendingAccessTerms: true })).membership.role, "operator");
+  assert.equal((await employee(undefined, { allowPendingAccessTerms: true })).membership.store_id, "qa-store");
+  assert.equal((await context({ role: "field_agent", termsRequired: true })()).membership.role, "field_agent");
 });
 
 test("owners of either unit must enroll while ordinary staff can keep their existing login", async () => {

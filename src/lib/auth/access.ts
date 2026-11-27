@@ -22,11 +22,15 @@ export type Membership = {
 export type UnitState = { selected: boolean; multi: boolean; needsChoice: boolean };
 const SINGLE_UNIT: UnitState = { selected: true, multi: false, needsChoice: false };
 
-export async function getAccessContext(previewRoles?: Membership["role"][]) {
+export async function getAccessContext(previewRoles?: Membership["role"][], options?: {
+  allowPendingAccessTerms?: boolean;
+  activeTermsUnit?: string;
+}) {
   // Access depends on the request session; never prerender it, even when the build has no Supabase env.
   await connection();
   if (await isPreviewMode()) return { ...(await getPreviewAccessContext(previewRoles)), unit: SINGLE_UNIT };
-  let client = await createSupabaseServerClient();
+  const activeTermsUnit = options?.allowPendingAccessTerms ? options.activeTermsUnit : undefined;
+  let client = await createSupabaseServerClient(activeTermsUnit ? { unit: activeTermsUnit } : undefined);
   if (!client) return null;
 
   const { data: { user }, error: userError } = await client.auth.getUser();
@@ -58,7 +62,8 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
     }
     // The database decides the unit of this request (the same rule its policies use) and the server mirrors it:
     // role, profile and permissions are the ones the user has in THAT unit.
-    const { requested, explicit, download } = await requestUnitSelection();
+    const { requested, explicit, download } = activeTermsUnit
+      ? { requested: activeTermsUnit, explicit: true, download: false } : await requestUnitSelection();
     let { data: rows } = await client.rpc("current_unit");
     if (!explicit && requested && rows?.[0] && !rows[0].store_id && Number(rows[0].units) <= 1) {
       // Recover a stale cookie on a fresh load. An explicit tab request always stays on that unit.
@@ -83,6 +88,18 @@ export async function getAccessContext(previewRoles?: Membership["role"][]) {
         staff_profile: row.staff_profile as Membership["staff_profile"],
         staff_permissions: row.staff_permissions as Membership["staff_permissions"],
       };
+    }
+  }
+
+  if (!options?.allowPendingAccessTerms && effective?.active && (
+    effective.role === "operator" || ((effective.role === "store_admin" || effective.role === "store_staff") && effective.store_id && !unit.needsChoice)
+  )) {
+    const { data, error } = await client.rpc("store_access_terms_required");
+    if (error || data !== false) {
+      const params = new URLSearchParams();
+      if (effective.store_id) params.set("unidade", effective.store_id);
+      if (error || data !== true) params.set("erro", "consulta");
+      redirect(`/entrar/termo-de-acesso${params.size ? `?${params}` : ""}`);
     }
   }
 

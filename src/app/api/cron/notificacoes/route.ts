@@ -16,6 +16,7 @@ import { pushFeeBlockWarning } from "@/lib/push/send";
 import { CHAT_ATTACHMENT_PATH } from "@/lib/application-chat-files.mjs";
 import { heartbeatWriteError, notificationHeartbeatError } from "@/lib/health";
 import { deliverStoreTermsCopy } from "@/lib/contracts/store-terms-pdf-copy";
+import { deliverStoreTermsChangeNotice } from "@/lib/contracts/store-terms-change-notice";
 
 type NotificationJob = {
   job_id: string;
@@ -216,6 +217,8 @@ export async function POST(request: Request) {
   await sendContractReminders(admin);
   const storeTermsCopy = await deliverStoreTermsCopy(admin).catch(() => "failed");
   routine("store_terms_copy", storeTermsCopy === "failed" || storeTermsCopy === "unknown");
+  const noticeDelivery = await deliverStoreTermsChangeNotice(admin).catch(() => "failed");
+  routine("store_terms_change_notice", noticeDelivery === "failed" || noticeDelivery === "unknown");
   let duePush = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
   let customerNotices = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
   // Web Push to customers (due in 3 days and today), independent of the e-mail/WhatsApp reminders.
