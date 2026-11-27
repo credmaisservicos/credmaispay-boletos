@@ -30,6 +30,7 @@ const EXPECTED_REDIRECTS = new Map([["/operador", "/operador/caixa"], ["/cliente
   ["/cliente/indique", "/cliente/mais"], // the demo has no customer session, so no referral program
   ["/loja/recebiveis", "/loja/repasses"], ["/operador/feriados", "/operador/configuracoes/feriados"], // saved-link aliases
 ]);
+const EXPECTED_DENIALS = new Map([["/operador/funcoes", "/acesso-negado"]]);
 const TIMEOUT_MS = 20_000;
 
 async function staticPages(dir, prefix = dir) {
@@ -80,7 +81,7 @@ mainFrameId = (await send("Page.getFrameTree")).frameTree.frame.id;
 await send("Network.setBypassServiceWorker", { bypass: true });
 await send("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: width < 700 });
 
-const results = { passed: [], failed: [], skipped: [], iframe: [] };
+const results = { passed: [], failed: [], skipped: [], denied: [], iframe: [] };
 const started = Date.now();
 for (const area of AREAS) {
   await send("Network.clearBrowserCookies");
@@ -98,19 +99,22 @@ for (const area of AREAS) {
     const finalPath = await evaluate("location.pathname").catch(() => "");
     const overflow = ready ? await evaluate("document.documentElement.scrollWidth - innerWidth") : 0;
     const { loaded: _loaded, ...seen } = visit;
-    const outcome = classifyVisit({ page, ready, finalPath, overflow, ...seen, expectedRedirect: EXPECTED_REDIRECTS.get(page) === finalPath, customer: area.customer });
+    const outcome = classifyVisit({ page, ready, finalPath, overflow, ...seen, expectedRedirect: EXPECTED_REDIRECTS.get(page) === finalPath,
+      expectedDenialPath: EXPECTED_DENIALS.get(page), customer: area.customer });
     const ms = Date.now() - t0;
     if (outcome.skipped) results.skipped.push(`${page}: ${outcome.skipped}`);
     else if (outcome.problems.length) results.failed.push(`${page}: ${outcome.problems.join(" | ")}`);
+    else if (outcome.denied) results.denied.push(`${page}: perfil do operador legado sem acesso`);
     else results.passed.push(`${page} (${ms} ms)`);
     for (const frame of outcome.iframeProblems) results.iframe.push(`${page}: ${frame}`);
   }
 }
 ws.close(); chrome.kill();
 await rm(profile, { recursive: true, force: true }).catch(() => undefined);
-console.log(`width ${width}px · ${results.passed.length} passed, ${results.failed.length} failed, ${results.skipped.length} skipped, ${results.iframe.length} iframe problems · ${Math.round((Date.now() - started) / 1000)}s`);
+console.log(`width ${width}px · ${results.passed.length} passed, ${results.failed.length} failed, ${results.denied.length} expected denials, ${results.skipped.length} skipped, ${results.iframe.length} iframe problems · ${Math.round((Date.now() - started) / 1000)}s`);
 for (const line of results.failed) console.log(`FAIL ${line}`);
 for (const line of results.iframe) console.log(`IFRAME ${line}`);
 for (const line of results.skipped) console.log(`SKIP ${line}`);
+for (const line of results.denied) console.log(`DENY ${line}`);
 if (process.env.SMOKE_VERBOSE) for (const line of results.passed) console.log(`ok   ${line}`);
 process.exit(results.failed.length || results.iframe.length ? 1 : 0);

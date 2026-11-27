@@ -32,3 +32,12 @@ test("an error after bouncing to customer login is never skipped", () => {
   assert.ok(outcome.problems.includes("HTTP 500"));
   assert.deepEqual(outcome.iframeProblems, ["iframe /documento HTTP 404"]);
 });
+
+test("a protected route must redirect to the actual 404 denial page", () => {
+  const visit = { ...clean, page: "/operador/funcoes", expectedDenialPath: "/acesso-negado" };
+  assert.deepEqual(classifyVisit({ ...visit, finalPath: "/acesso-negado", mainStatus: 404 }), {
+    problems: [], iframeProblems: [], denied: true,
+  });
+  assert.equal(classifyVisit({ ...visit, finalPath: "/operador/funcoes" }).problems.length, 1);
+  assert.equal(classifyVisit({ ...visit, finalPath: "/acesso-negado", mainStatus: 500 }).denied, undefined);
+});

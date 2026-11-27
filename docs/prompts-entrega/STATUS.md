@@ -272,7 +272,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | F11-02 | Ensaio histórico registrado | O backup de 16/11/2026 teve restauração e arquivos verificados. O script diário atual confere conteúdo do banco, Storage e catálogo de acesso em destino isolado. Novo ensaio operacional aguarda o ambiente autorizado. [Evidência histórica](../qa/2026-11-16-release-e-homologacao.md) |
 | F11-05 | Rotina documentada | O runbook registra os comandos mensais de inventário e auditoria, validação de dependências e regra para publicar quando o lockfile muda. |
 | F11-06 | Parcial | O inventário descreve consumidores, responsáveis por função, ordem de troca e prova de rotação. As datas e os responsáveis nominados precisam ser preenchidos no ambiente autorizado. |
-| F13-04 | Parcial | O roteiro local no Edge a 390 px abriu 174 telas de prévia do snapshot `0b591f01`, sem falhas nem erros de iframe. A TV da loja e a demonstração assinada exigem pareamento ou sessão. As demais larguras e os demais navegadores seguem em QA. |
+| F13-04 | Parcial | No snapshot `35346a28`, o Edge abriu 176 telas a 390 px e 176 a 1.280 px, sem falhas nem erros de iframe. A prévia do operador foi recusada em `/operador/funcoes`, como esperado para o papel sem acesso. Em cada largura, a TV da loja e a demonstração assinada ficaram fora por exigirem pareamento ou sessão. A prova offline do snapshot `0b591f01` segue registrada abaixo. Outros navegadores e sessões Auth reais seguem em QA. |
 | F13-06 | Preparo local | O runbook inclui a lista de artefato, banco, rollback, saúde e primeiro staging, vinculada ao script de empacotamento. O preenchimento aguarda publicação autorizada. |
 
 ### Fases 12 e 14 — Regularidade e remediação
