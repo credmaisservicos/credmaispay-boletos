@@ -83,6 +83,7 @@ html:root body .store-shell .page-content .data-table.bento-table :is(th, td):fi
 html:root body .store-shell .page-content .data-table.bento-table :is(th, td):last-child { padding-right: 0; text-align: right; white-space: nowrap; }
 .store-shell .bento-table td small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
 .store-shell .bento-table td.is-money { white-space: nowrap; }
+.store-shell .bento-recent-cards { display: none; margin: 0; padding: 0; list-style: none; }
 .store-shell .bento-who { display: flex; align-items: center; gap: 10px; }
 .store-shell .bento-who > span:first-child { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface-soft); color: var(--ink); font-size: 12px; font-weight: 800; }
 html:root body .store-shell .page-content .data-table.bento-table a.table-link { display: inline; height: auto; min-height: 0; padding: 0; font-weight: 700; }
@@ -149,16 +150,15 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
     "extras extras"; }
   /* Phones: only the current month keeps its value above the bar (the others stay in the bar title). */
   .store-shell .bento-hist li:not(.is-on) b { visibility: hidden; }
-  .store-shell .bento-table thead { display: none; }
-  .store-shell .bento-table :is(tbody, tr, td) { display: block; }
-  .store-shell .bento-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 12px 0; border-top: 1px solid var(--line); }
-  html:root body .store-shell .page-content .data-table.bento-table td { padding: 0; border: 0; text-align: left; }
-  /* Name first with the whole row width (the status pill beside it left the name three words tall), then status, product, value and action. */
-  .store-shell .bento-table td:nth-child(2) { grid-column: 1 / -1; grid-row: 3; }
-  .store-shell .bento-table td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
-  .store-shell .bento-table td:nth-child(4) { grid-column: 1; grid-row: 4; font-weight: 700; }
-  html:root body .store-shell .page-content .data-table.bento-table td:last-child { grid-column: 2; grid-row: 4; text-align: right; }
-  .store-shell .bento-table td:last-child:empty { display: none; }
+  .store-shell .bento-recent-table { display: none; }
+  .store-shell .bento-recent-cards { display: grid; }
+  .store-shell .bento-recent-cards li { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .store-shell .bento-recent-cards dl { display: grid; gap: 6px; margin: 0; }
+  .store-shell .bento-recent-cards dd { margin: 0; }
+  .store-shell .bento-recent-cards dl > :last-child { font-weight: 700; }
+  .store-shell .bento-recent-cards small { display: block; color: var(--muted); font-size: 12px; }
+  .store-shell .bento-recent-cards .table-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+  .store-shell .bento-recent-cards li > a { justify-self: start; min-height: 44px; white-space: normal; }
 }
 
 /* Attention strips: .ob-card stacks in a column, so the strip sets the row back (icon, text, button on one line). */

@@ -334,3 +334,31 @@ test("home highlights only an open counter request and keeps monthly sales befor
   assert.ok(sections.findIndex(node => node.props.id === "resultados") < sections.findIndex(node => node.props["aria-labelledby"] === "store-recent-applications"));
   assert.equal(nodes(tree, node => node.props?.className === "store-dashboard-sections").length, 0);
 });
+
+test("counter card and native table show the same recent requests and actions", async () => {
+  const client = {
+    from() { const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve({ data: null, count: 0, error: null }) : () => query }); return query; },
+    rpc: async () => ({ data: null, error: null }),
+  };
+  const { rows: sample, customers, ...results } = applications();
+  const rows = ["approved", "needs_information", "approved"].map((status, index) => ({ ...sample[index], status, sale_description: "Óculos de demonstração" }));
+  const page = loadPage("../src/app/loja/page.tsx", {
+    "@/lib/store/context": { requireStore: async () => ({ client, storeId: "store-1", user: { id: "user-1" }, membership: { role: "store_admin" } }), loadStoreFirstName: async () => "" },
+    "@/lib/queries/applications": { loadApplicationRows: async () => ({ ...results, rows, customers }), loadApprovalValidity: async () => new Map([[rows[0].id, today], [rows[2].id, "2026-01-01"]]) },
+    "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },
+  });
+  const tree = await page({ searchParams: Promise.resolve({}) });
+  const [recent] = nodes(tree, node => node.props?.["aria-labelledby"] === "store-recent-applications" && node.type === "section");
+  const [table] = nodes(recent, node => node.type === "DataTable");
+  assert.equal(table?.props.caption, "Até 8 solicitações mais recentes, conforme seu perfil");
+  const [cards] = nodes(recent, node => node.type === "ol" && node.props.className === "bento-recent-cards");
+  assert.ok(cards);
+  const links = (layout) => nodes(layout, node => node.props?.href?.startsWith("/loja/solicitacoes/")).map(node => node.props.href);
+  assert.deepEqual(links(table), links(cards));
+  assert.deepEqual(links(cards), [
+    "/loja/solicitacoes/application-0", "/loja/solicitacoes/application-0/venda#confirmar-venda",
+    "/loja/solicitacoes/application-1", "/loja/solicitacoes/application-1#pendencia", "/loja/solicitacoes/application-2",
+  ]);
+  assert.equal(nodes(cards, node => node.type === "li").length, 3);
+  assert.equal(nodes(cards, node => node.type === "dl").length, 3);
+});

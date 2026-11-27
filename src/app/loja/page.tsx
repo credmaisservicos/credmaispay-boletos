@@ -3,6 +3,7 @@ import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
 import { ArrowRight, BookOpen, Cake, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
+import { DataTable } from "@/components/ui/data-table";
 import { WaitTimer } from "@/components/wait-timer";
 import { CountUp } from "@/components/operator/count-up";
 import { StorePriorityList, type StorePriorityItem } from "@/components/store/priority-list";
@@ -218,6 +219,20 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const formNames = (newFormRows ?? []).slice(0, 3).map((row) => row.full_name.trim().split(/\s+/)[0]).filter(Boolean);
+  const recentRequests = recent.rows.map((row) => {
+    const readyToComplete = canComplete && row.status === "approved" && (validUntil.get(row.id) ?? "") >= today;
+    const name = recent.customers.get(row.customer_id) ?? "Cliente";
+    const href = `/loja/solicitacoes/${row.id}`;
+    return {
+      id: row.id,
+      customer: <span className="bento-who"><span aria-hidden>{initials(name)}</span><span><IntentLink href={href} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${name}`}>{name}</IntentLink><small>{row.protocol}</small></span></span>,
+      product: <>{row.sale_description ?? "Produto não informado"}<small>{row.proposed_installment_count} parcelas · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency].toLowerCase()}</small></>,
+      status: <ApplicationStatus status={row.status} store />,
+      amount: formatCents(row.proposed_sale_amount_cents),
+      action: readyToComplete ? <Link className="button-primary" href={`${href}/venda#confirmar-venda`}>Concluir venda</Link>
+        : row.status === "needs_information" ? <Link className="button-secondary" href={`${href}#pendencia`}>Ver pendência</Link> : null,
+    };
+  });
 
   // Notices in priority order (the approvals about to expire are already in "Próximas ações").
   const notices = [
@@ -327,21 +342,25 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <div className="ob-head"><div><h2 id="store-recent-applications">Solicitações recentes</h2><p>As 8 últimas, da mais nova para a mais antiga</p></div><Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={16} aria-hidden /></Link></div>
         {recent.error && <ErrorNote retry>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
         {!recent.error && recent.rows.length === 0 && <div className="bento-empty"><div className="ob-ghost">Cada solicitação enviada aparece aqui com o cliente, o produto, a situação e o valor.</div>{canCreate && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Criar primeira solicitação</Link>}</div>}
-        {recent.rows.length > 0 && <table className="data-table bento-table">
-          <caption className="screen-reader-only">Até 8 solicitações mais recentes, conforme seu perfil</caption>
-          <thead><tr><th scope="col">Cliente</th><th scope="col">Produto</th><th scope="col">Situação</th><th scope="col" className="is-money">Valor</th><th scope="col"><span className="screen-reader-only">Ação</span></th></tr></thead>
-          <tbody className="om-stagger">{recent.rows.map((row) => {
-            const readyToComplete = canComplete && row.status === "approved" && (validUntil.get(row.id) ?? "") >= today;
-            const name = recent.customers.get(row.customer_id) ?? "Cliente";
-            return <tr key={row.id}>
-              <td><span className="screen-reader-only">Cliente: </span><span className="bento-who"><span aria-hidden>{initials(name)}</span><span><IntentLink href={`/loja/solicitacoes/${row.id}`} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${name}`}>{name}</IntentLink><small>{row.protocol}</small></span></span></td>
-              <td><span className="screen-reader-only">Produto: </span>{row.sale_description ?? "Produto não informado"}<small>{row.proposed_installment_count} parcelas · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency].toLowerCase()}</small></td>
-              <td><span className="screen-reader-only">Situação: </span><ApplicationStatus status={row.status} store /></td>
-              <td className="is-money"><span className="screen-reader-only">Valor: </span>{formatCents(row.proposed_sale_amount_cents)}</td>
-              <td><span className="screen-reader-only">Ação: </span>{readyToComplete ? <Link className="button-primary" href={`/loja/solicitacoes/${row.id}/venda#confirmar-venda`}>Concluir venda</Link> : row.status === "needs_information" ? <Link className="button-secondary" href={`/loja/solicitacoes/${row.id}#pendencia`}>Ver pendência</Link> : null}</td>
-            </tr>;
-          })}</tbody>
-        </table>}
+        {recentRequests.length > 0 && <>
+          <DataTable caption="Até 8 solicitações mais recentes, conforme seu perfil" className="data-table bento-table min-w-[560px]" scrollClassName="bento-recent-table">
+            <thead><tr><th scope="col">Cliente</th><th scope="col">Produto</th><th scope="col">Situação</th><th scope="col" className="is-money">Valor</th><th scope="col"><span className="screen-reader-only">Ação</span></th></tr></thead>
+            <tbody className="om-stagger">{recentRequests.map(({ id, customer, product, status, amount, action }) => <tr key={id}>
+              <td>{customer}</td><td>{product}</td><td>{status}</td><td className="is-money">{amount}</td><td>{action}</td>
+            </tr>)}</tbody>
+          </DataTable>
+          <ol className="bento-recent-cards" role="list" aria-labelledby="store-recent-applications">
+            {recentRequests.map(({ id, customer, product, status, amount, action }) => <li key={id}>
+              {customer}
+              <dl>
+                <div><dt className="screen-reader-only">Situação</dt><dd>{status}</dd></div>
+                <div><dt className="screen-reader-only">Produto</dt><dd>{product}</dd></div>
+                <div><dt className="screen-reader-only">Valor</dt><dd>{amount}</dd></div>
+              </dl>
+              {action}
+            </li>)}
+          </ol>
+        </>}
       </section>
 
       <aside className="ob-card bento-tools" aria-label="Ferramentas de atendimento">
