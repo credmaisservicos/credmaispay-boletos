@@ -13,6 +13,10 @@ const jsx = (type, props, key) => ({ type, props, key });
 const runtime = { jsx, jsxs: jsx, Fragment: "fragment" };
 const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree?.props ? [tree, ...nodes(tree.props.children)] : [];
 const field = (tree, id) => tree.find(node => node.props.id === id);
+const { MoneyInput } = loadTs("src/components/ui/money-input.tsx", {
+  "react/jsx-runtime": runtime,
+  "@/lib/ui/money": { parseMoneyCents },
+});
 
 async function pageProps(segment, product = null, variants = []) {
   const readyProduct = { id: productId, kind: "product", unit: "un", name: "Produto de teste", price_cents: "12500", entry_cents: "0", cost_cents: null, installment_count: 6, payment_frequency: "monthly", ...product };
@@ -52,6 +56,7 @@ function productForm() {
     },
     "@/lib/billing/payment-terms": terms,
     "@/lib/ui/money": { parseMoneyCents },
+    "@/components/ui/money-input": { MoneyInput },
     "@/lib/store/catalog-fields": catalogFields,
     get "@/lib/store/niches"() { throw new Error("The client must not import the full catalog at runtime"); },
   });
@@ -112,4 +117,29 @@ test("editor keeps the item's niche, existing attributes, variants and legacy ba
     assert.equal(field(legacy, "p-category").type, "input");
     assert.equal(field(legacy, "p-category").props.value, "Categoria anterior");
   }
+});
+
+test("catalog money fields preserve optional cost, localized price, and matrix locks", async () => {
+  const props = await pageProps("pneus", { niche: "roupas", cost_cents: null }, [
+    { id: variantId, attributes: { tamanho: "P", cor: "Preto" }, sku: "TAMANHO-P", price_cents: null, stock_qty: 2 },
+  ]);
+  const render = productForm();
+  const tree = render({ ...props, networkPriceLocked: true });
+  for (const id of ["p-price", "p-entry", `v-${variantId}-price`]) {
+    const control = field(tree, id);
+    assert.equal(control.type, MoneyInput);
+    assert.equal(control.props.readOnly, true);
+  }
+  assert.equal(field(tree, "p-price").props.required, true);
+  assert.equal(field(tree, "p-entry").props.value, "0,00");
+  assert.equal(field(tree, `v-${variantId}-price`).props.value, "");
+  assert.equal(field(tree, "p-cost").props.defaultValue, "");
+  const costFree = productForm()({ ...props, product: { ...props.product, cost_cents: 0 } });
+  assert.equal(field(costFree, "p-cost").props.defaultValue, "0,00");
+  const editable = productForm();
+  const edit = editable(props);
+  const price = MoneyInput(field(edit, "p-price").props);
+  const currentTarget = { value: "1.500,05", setCustomValidity: message => assert.equal(message, "") };
+  price.props.onChange({ target: currentTarget, currentTarget });
+  assert.equal(field(editable(props), "p-price").props.value, "1.500,05");
 });

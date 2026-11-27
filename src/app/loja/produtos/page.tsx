@@ -1,4 +1,5 @@
 import { Notice } from "@/components/ui/notice";
+import { MoneyInput } from "@/components/ui/money-input";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
@@ -204,7 +205,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
           {canEdit && (!product.network_source_product_id || product.network_price_editable) && <details className="pk-price-edit"><summary className="disclosure-button">Alterar preço</summary>
             <form action={updateProductPrice} className="pk-price-form">
               <input type="hidden" name="id" value={product.id} /><input type="hidden" name="back" value={link({ pagina: page > 1 ? String(page) : "" })} />
-              <label htmlFor={`price-${product.id}`}>Novo preço à vista (R$)<input id={`price-${product.id}`} name="price" inputMode="decimal" autoComplete="off" required maxLength={15} pattern="\d{1,3}(\.?\d{3}){0,2}([.,]\d{1,2})?" defaultValue={(Number(product.price_cents) / 100).toFixed(2).replace(".", ",")} /></label>
+              <label htmlFor={`price-${product.id}`}>Novo preço à vista (R$)<MoneyInput id={`price-${product.id}`} name="price" required defaultValue={(Number(product.price_cents) / 100).toFixed(2).replace(".", ",")} /></label>
               <PendingSubmit className="button-primary">Salvar preço</PendingSubmit>
             </form>
           </details>}

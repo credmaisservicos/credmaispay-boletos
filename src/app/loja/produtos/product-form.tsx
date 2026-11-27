@@ -1,6 +1,7 @@
 "use client";
 
 import { Field } from "@/components/ui/field";
+import { MoneyInput } from "@/components/ui/money-input";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { ArrowLeft, Camera, ImagePlus, LoaderCircle, Plus, Star, Trash2 } from "lucide-react";
@@ -172,10 +173,10 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
       <h2>Preço e parcelamento</h2>
       {networkPriceLocked && <p className="ob-quiet">A Matriz define o preço do produto, das variações e a entrada.</p>}
       <div className="form-grid">
-        <Field htmlFor="p-price" label="Preço (R$)"><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" value={priceValue} readOnly={networkPriceLocked} onChange={(event) => setPriceValue(event.target.value)} /></Field>
-        <Field htmlFor="p-cost" label="Custo interno (R$)"><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></Field>
+        <Field htmlFor="p-price" label="Preço (R$)"><MoneyInput id="p-price" name="price" required placeholder="1.200,00" value={priceValue} readOnly={networkPriceLocked} onChange={(event) => setPriceValue(event.target.value)} /></Field>
+        <Field htmlFor="p-cost" label="Custo interno (R$)"><MoneyInput id="p-cost" name="cost" defaultValue={money(product?.cost_cents)} /></Field>
         <div className="pf-terms form-field-wide">
-          <Field htmlFor="p-entry" label="Entrada sugerida (R$)"><input id="p-entry" name="entry" inputMode="decimal" value={entryValue} readOnly={networkPriceLocked} onChange={(event) => setEntryValue(event.target.value)} /></Field>
+          <Field htmlFor="p-entry" label="Entrada sugerida (R$)"><MoneyInput id="p-entry" name="entry" value={entryValue} readOnly={networkPriceLocked} onChange={(event) => setEntryValue(event.target.value)} /></Field>
           <Field htmlFor="p-count" label="Parcelas"><select id="p-count" name="installment_count" value={countValue} onChange={(event) => setCountValue(event.target.value)}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></Field>
           <Field htmlFor="p-freq" label="Frequência"><select id="p-freq" name="payment_frequency" defaultValue={product?.payment_frequency ?? "monthly"}>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}</select></Field>
         </div>
@@ -213,7 +214,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
           <div className="pf-variant-fields">
           {axes.map((axis) => <div key={axis.key} className="form-field"><label htmlFor={`v-${row.key}-${axis.key}`}>{axis.label}</label><select id={`v-${row.key}-${axis.key}`} value={row.attributes[axis.key] ?? ""} onChange={(event) => updateRow(row.key, { attributes: { ...row.attributes, [axis.key]: event.target.value } })}><option value="">—</option>{axis.options.map((option) => <option key={option}>{option}</option>)}</select></div>)}
           <div className="form-field"><label htmlFor={`v-${row.key}-sku`}>SKU</label><input id={`v-${row.key}-sku`} maxLength={60} value={row.sku} onChange={(event) => updateRow(row.key, { sku: event.target.value })} /></div>
-          <div className="form-field"><label htmlFor={`v-${row.key}-price`}>Preço próprio (R$)</label><input id={`v-${row.key}-price`} inputMode="decimal" placeholder="mesmo do produto" value={row.price} readOnly={networkPriceLocked} onChange={(event) => updateRow(row.key, { price: event.target.value })} /></div>
+          <Field htmlFor={`v-${row.key}-price`} label="Preço próprio (R$)"><MoneyInput id={`v-${row.key}-price`} placeholder="mesmo do produto" value={row.price} readOnly={networkPriceLocked} onChange={(event) => updateRow(row.key, { price: event.target.value })} /></Field>
           {trackStock && (row.id
             ? <p className="form-field text-muted">Estoque: {row.current ?? 0}</p>
             : <div className="form-field"><label htmlFor={`v-${row.key}-stock`}>Estoque inicial</label><input id={`v-${row.key}-stock`} type="number" min={0} max={100000} inputMode="numeric" value={row.stock} onChange={(event) => updateRow(row.key, { stock: event.target.value })} /></div>)}

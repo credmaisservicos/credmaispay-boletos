@@ -62,7 +62,9 @@ test("a wrong unit, duplicate SKU, term conflict or incomplete receipt never loo
 
 test("branch catalog hides quick pricing and disables the locked price fields in the full editor", () => {
   const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-  assert.match(read("src/app/loja/produtos/page.tsx"), /canEdit && \(!product\.network_source_product_id \|\| product\.network_price_editable\) && <details/);
+  const catalog = read("src/app/loja/produtos/page.tsx");
+  assert.match(catalog, /canEdit && \(!product\.network_source_product_id \|\| product\.network_price_editable\) && <details/);
+  assert.match(catalog, /<form action=\{updateProductPrice\}[^>]*>[\s\S]*?<MoneyInput[^>]+name="price" required/);
   const form = read("src/app/loja/produtos/product-form.tsx");
   for (const formId of ["p-price", "p-entry", "v-"]) {
     assert.ok(form.split("\n").find(line => line.includes(formId) && line.includes("readOnly={networkPriceLocked}")));
