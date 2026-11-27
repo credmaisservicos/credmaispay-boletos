@@ -48,6 +48,10 @@ begin
       pg_temp.qa_sales_id('8001',n),'sale_completed',2400,24,100,v_day-1,v_owner,now()
     from generate_series(1,5203) as ids(n);
 
+  -- Give the referral trigger the selectivity it has on a populated database.
+  analyze public.customers;
+  analyze public.applications;
+
   insert into public.sales(id,application_id,store_id,status,sale_amount_cents,entry_cents,installment_count,
     installment_cents,total_installments_cents,created_at,created_by)
     select pg_temp.qa_sales_id('8003',n),pg_temp.qa_sales_id('8002',n),case when n=5202 then v_other_store else v_store end,
