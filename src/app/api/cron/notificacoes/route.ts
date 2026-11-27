@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { pushDueReminders } from "@/lib/push/send";
 import { deliverCustomerNotices } from "@/lib/customer/notices";
 import { DEFAULT_MESSAGES, PIX_LINK_VALIDITY, reminderTemplateKey, renderCustomerMessageBody, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
+import { collectionNoticeContact } from "@/lib/messages/collection-contact";
 import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { emailFromText, emailLayout } from "@/lib/email/layout";
 import { getBankConfig } from "@/lib/bank/asaas";
@@ -59,6 +60,7 @@ const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "curren
 const brazilHour = () => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
 const storeBase = () => process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
 type PayLinks = { boleto: string | null; pay: string | null };
+type NoticeContact = Awaited<ReturnType<typeof collectionNoticeContact>>;
 
 /** Ways to pay in the message: the registered boleto (HTTPS only) and/or the Pix payment link. One is required. */
 function linksFor(job: NotificationJob): PayLinks {
@@ -68,7 +70,7 @@ function linksFor(job: NotificationJob): PayLinks {
   return { boleto, pay };
 }
 
-function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: PayLinks) {
+function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: PayLinks, contact: NoticeContact) {
   const today = brazilToday();
   const key = reminderTemplateKey(channel, job.due_on, today, job.reminder_stage);
   const policy = readCollectionPolicy({ holidays }, job);
@@ -83,9 +85,10 @@ function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: 
     link_pix: links.pay ?? "",
     linha_digitavel: job.digitable_line ?? "",
     protocolo: job.protocol,
+    credor: contact.credor, cnpj: contact.cnpj, contato: contact.contato,
   };
   const template = templates[key];
-  return { subject: template.subject ? renderMessage(template.subject, values) : "", body: renderCustomerMessageBody(key, template.body, values) };
+  return { subject: template.subject ? renderMessage(template.subject, values) : "", body: `${renderCustomerMessageBody(key, template.body, values)}\n\n${contact.footer}` };
 }
 
 /** Late reminders show the policy and the amount updated to today (fine + interest). */
@@ -94,12 +97,12 @@ function lateSentence(job: NotificationJob, policy: CollectionPolicy, late: numb
   return `Após o vencimento incidem multa de ${percentText(policy.lateFeeBps)} e juros de ${percentText(policy.lateInterestMonthlyBps)} ao mês. Valor atualizado hoje: ${money(job.amount_cents + late)}.`;
 }
 
-async function deliverEmail(job: NotificationJob) {
+async function deliverEmail(job: NotificationJob, contact: NoticeContact) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from) throw new Error("resend_not_configured");
   const links = linksFor(job);
-  const message = messageFor(job, "email", links);
+  const message = messageFor(job, "email", links, contact);
   const overdue = job.reminder_kind.startsWith("overdue");
   // The boleto stays the button when there is one; otherwise the Pix payment link is.
   const link = (links.boleto ?? links.pay)!;
@@ -127,11 +130,11 @@ async function deliverEmail(job: NotificationJob) {
   return payload.id ?? null;
 }
 
-async function deliverWhatsApp(job: NotificationJob) {
+async function deliverWhatsApp(job: NotificationJob, contact: NoticeContact) {
   const senders = await getEvolutionConfigs();
   if (!senders.length) throw new Error("evolution_not_configured");
   const links = linksFor(job);
-  const message = messageFor(job, "whatsapp", links).body;
+  const message = messageFor(job, "whatsapp", links, contact).body;
   const number = toWhatsAppNumber(job.customer_phone);
   if (!number) throw new Error("whatsapp_invalid_number");
   const status = await sendTextWithFallback(number, message, senders);
@@ -231,7 +234,8 @@ export async function POST(request: Request) {
   const { error: promiseError } = await admin.rpc("notify_broken_promises");
   routine("broken_promises", promiseError); if (promiseError) logger.error({ code: promiseError.code }, "Failed to check broken promises");
   let overdueRemindersFailed = false;
-  const promiseReminderClaimFailed = daytime && !(await sendPromiseReminders(admin, pixAvailable));
+  const contact = await collectionNoticeContact(admin);
+  const promiseReminderClaimFailed = daytime && !(await sendPromiseReminders(admin, pixAvailable, contact));
   const channels: Array<"email" | "whatsapp"> = [];
   if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) channels.push("email");
   if (whatsappOnline) channels.push("whatsapp");
@@ -284,7 +288,7 @@ export async function POST(request: Request) {
   const jobs = (data ?? []) as NotificationJob[];
   const outcomes = await Promise.all(jobs.map(async (job) => {
     try {
-      const providerId = job.channel === "email" ? await deliverEmail(job) : await deliverWhatsApp(job);
+      const providerId = job.channel === "email" ? await deliverEmail(job, contact) : await deliverWhatsApp(job, contact);
       const { error: finishError } = await admin.rpc("finish_notification_job", {
         p_job_id: job.job_id, p_success: true, p_provider_message_id: providerId, p_error_code: null,
       });
@@ -355,7 +359,7 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
 type PromiseReminder = { contact_id: string; sale_id: string; customer_name: string; phone: string | null; email: string | null; protocol: string; open_cents: number; pay_token: string | null };
 
 /** On the promised day: reminds the customer (contacts already without opt-outs) with the Pix payment link. */
-async function sendPromiseReminders(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, pix: boolean): Promise<boolean> {
+async function sendPromiseReminders(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, pix: boolean, contact: NoticeContact): Promise<boolean> {
   const { data, error } = await admin.rpc("claim_promise_deliveries", { p_limit: 50, p_pix: pix });
   if (error) { logger.warn({ code: error.code }, "Failed to claim promise reminders"); return false; }
   for (const claim of (data ?? []) as DeliveryClaim<PromiseReminder>[]) {
@@ -369,7 +373,7 @@ ${pixLink ? "Pague por Pix, sem login:" : "Pague pelo app do cliente:"}
 
 ${link}${pixLink ? `\n\n${PIX_LINK_VALIDITY}` : ""}
 
-Se já pagou, desconsidere.`;
+Se já pagou, desconsidere.\n\n${contact.footer}`;
     const result = await sendCustomerMessageDelivery({ phone: row.phone, email: row.email, whatsappText: text, emailSubject: "Hoje é o dia combinado para o pagamento", emailText: text, emailTitle: "Pagamento combinado para hoje", emailButton: pixLink ? "Pagar com Pix" : "Abrir o app", emailTone: "warn", idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
     await finishOperationalDelivery(admin, claim, result);
   }

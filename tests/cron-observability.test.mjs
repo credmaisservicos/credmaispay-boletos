@@ -120,6 +120,7 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
     "@/lib/bank/asaas": { getBankConfig: () => null },
     "@/lib/push/send": { pushDueReminders: queue },
     "@/lib/customer/notices": { deliverCustomerNotices: queue },
+    "@/lib/messages/collection-contact": { collectionNoticeContact: async () => ({ footer: "Preferências no app" }) },
     "@/lib/contracts/store-terms-pdf-copy": { deliverStoreTermsCopy: async () => "empty" },
     "@/lib/contracts/store-terms-change-notice": loadTs("src/lib/contracts/store-terms-change-notice.ts", { zod: { z } }),
     "@/lib/whatsapp/evolution": { getEvolutionConfigs: async () => [] },

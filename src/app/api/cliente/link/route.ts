@@ -20,7 +20,7 @@ const appBase = () => (process.env.STORE_HOST ? `https://${process.env.STORE_HOS
  * previews); the database consumes it and the session opens exactly like a code sign-in.
  */
 export async function POST(request: Request) {
-  let body: { cpf?: string; token?: string; remember?: boolean; challenge?: string };
+  let body: { cpf?: string; token?: string; remember?: boolean; challenge?: string; preferencias?: boolean };
   try { body = await readBoundedJson(request, 4_096) as typeof body; }
   catch (error) {
     if (error instanceof BodyTooLargeError) return NextResponse.json({ error: "too_large" }, { status: 413 });
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
       if (lookupError) { logger.warn({}, "Customer login link contact lookup failed"); return; }
       const phones = [...new Set(((contacts ?? []) as { phone: string }[]).map((contact) => contact.phone).filter(Boolean))];
       const requestId = randomUUID();
-      const text = `CredMaisPay: toque no link para entrar no app do cliente. Vale por 10 minutos e funciona uma vez só. Não encaminhe.\n\n${base}/cliente/link#${link}`;
+      const text = `CredMaisPay: toque no link para entrar no app do cliente. Vale por 10 minutos e funciona uma vez só. Não encaminhe.\n\n${base}/cliente/link${body.preferencias === true ? "?preferencias=1" : ""}#${link}`;
       for (const [index, phone] of phones.entries()) {
         const result = await sendCustomerMessageDelivery({ phone, email: null, whatsappText: text, emailSubject: "", emailText: "", idempotencyKey: `credmaispay-login-link-${requestId}-${index}` });
         if (deliveryOutcome(result) !== "sent") logger.warn({ outcome: deliveryOutcome(result) }, "Customer login link message not confirmed");

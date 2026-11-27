@@ -6,6 +6,7 @@ import { Fingerprint, Link2, LoaderCircle } from "lucide-react";
 import { maskCpf } from "@/lib/ui/masks";
 import { LAST_CODE_KEY } from "@/components/copy-button";
 import { TurnstileChallenge } from "@/components/turnstile-challenge";
+import { CONTACT_PREFERENCES_PATH } from "@/lib/customer/contact-preferences";
 
 const ERRORS: Record<string, string> = {
   invalid_cpf: "CPF inválido. Confira os números.", too_many: "Limite de solicitações atingido. Aguarde uma hora antes de tentar novamente.",
@@ -24,6 +25,8 @@ const hiddenCpf = (cpf: string) => `***.***.${cpf.slice(6, 9)}-${cpf.slice(9, 11
 /** CPF → code sent by WhatsApp/e-mail (or a one-time WhatsApp link, or biometrics) → session. No password to remember. */
 export function LoginFlow({ returnTo, turnstileSiteKey }: { returnTo?: string | null; turnstileSiteKey?: string }) {
   const router = useRouter();
+  const openPreferences = returnTo === CONTACT_PREFERENCES_PATH;
+  const confirmContract = Boolean(returnTo && !openPreferences);
   const [cpf, setCpf] = useState("");
   const [remember, setRemember] = useState(false);
   // CPF saved on this device: the field stays hidden and only the masked end is shown.
@@ -83,7 +86,7 @@ export function LoginFlow({ returnTo, turnstileSiteKey }: { returnTo?: string | 
     setBusy(true); setMessage("");
     let data: { ok?: boolean; error?: string };
     try {
-      const response = await fetch(via === "link" ? "/api/cliente/link" : "/api/cliente/codigo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf, challenge }) });
+      const response = await fetch(via === "link" ? "/api/cliente/link" : "/api/cliente/codigo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf, challenge, ...(via === "link" && openPreferences ? { preferencias: true } : {}) }) });
       data = await response.json().catch(() => ({}));
     } catch {
       setBusy(false); setMessage("Sem conexão. Confira a internet e toque de novo."); return;
@@ -112,7 +115,7 @@ export function LoginFlow({ returnTo, turnstileSiteKey }: { returnTo?: string | 
       const response = await startAuthentication({ optionsJSON: options });
       const data = await (await fetch("/api/cliente/biometria", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response, remember: stay }) })).json() as { ok?: boolean };
       if (!data.ok) throw new Error("invalid");
-      router.replace("/cliente/inicio");
+      router.replace(returnTo ?? "/cliente/inicio");
       router.refresh();
     } catch (error) {
       setBusy(false);
@@ -179,7 +182,7 @@ export function LoginFlow({ returnTo, turnstileSiteKey }: { returnTo?: string | 
       </fieldset>
       {challengeWidget}
       <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} Receber código de acesso</button>
-      {!returnTo && <>
+      {!confirmContract && <>
         <button className="capp-button is-secondary" type="button" onClick={() => requestCode(undefined, "link")} disabled={busy}><Link2 size={16} aria-hidden /> Receber link no WhatsApp</button>
         <button className="capp-button is-secondary" type="button" onClick={passkey} disabled={busy}><Fingerprint size={16} /> Entrar com biometria</button>
       </>}
@@ -197,7 +200,7 @@ export function LoginFlow({ returnTo, turnstileSiteKey }: { returnTo?: string | 
           setCode(digits);
           if (digits.length === 6 && !busy) window.setTimeout(() => codeForm.current?.requestSubmit(), 0);
         }} />
-      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} {busy ? "Aguarde…" : returnTo ? "Confirmar e voltar ao contrato" : "Entrar no crediário"}</button></>}
+      <button className="capp-button" type="submit" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : null} {busy ? "Aguarde…" : confirmContract ? "Confirmar e voltar ao contrato" : openPreferences ? "Entrar e abrir preferências" : "Entrar no crediário"}</button></>}
       {error}
       {challengeWidget}
       {resend}

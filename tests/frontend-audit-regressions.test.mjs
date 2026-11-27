@@ -254,14 +254,14 @@ test("customer registration returns the typed values on error", async () => {
 });
 
 // 7 — a temporary failure keeps the valid login link
-async function linkPage(responses) {
+async function linkPage(responses, returnTo) {
   let timer;
   const win = fakeWindow();
   win.location = { hash: "#" + "A".repeat(43), pathname: "/cliente/link" }; win.history = { replaceState() {} };
   win.setTimeout = (fn) => (timer = fn, 1); win.clearTimeout = () => {};
   const sent = [];
   let replaced;
-  const view = mount("app/cliente/link/link-sign-in.tsx", "LinkSignIn", {}, { "next/navigation": { useRouter: () => ({ replace: (target) => { replaced = target; }, refresh() {} }) } },
+  const view = mount("app/cliente/link/link-sign-in.tsx", "LinkSignIn", { returnTo }, { "next/navigation": { useRouter: () => ({ replace: (target) => { replaced = target; }, refresh() {} }) } },
     { window: win, fetch: async (_url, options) => { sent.push(JSON.parse(options.body).token); const next = responses.shift(); return Response.json(next.body, { status: next.status }); } });
   view.render(); timer();
   return { view, sent, replaced: () => replaced };
@@ -285,6 +285,14 @@ test("login link: used, expired or invalid links end the attempt", async () => {
     page.view.render();
     assert.equal(page.view.buttons().length, 0);
   }
+});
+
+test("sign-in from a collection notice resumes authenticated contact preferences", async () => {
+  const target = "/cliente/seguranca#preferencias-de-contato";
+  const page = await linkPage([{ status: 200, body: { ok: true } }], target);
+  assert.equal(page.replaced(), undefined);
+  await page.view.buttons()[0].props.onClick();
+  assert.equal(page.replaced(), target);
 });
 
 // 8 — switching channel is blocked while a code is being sent or checked

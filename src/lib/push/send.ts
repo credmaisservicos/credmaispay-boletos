@@ -152,7 +152,7 @@ const DUE_REMINDER_BATCH_SIZE = 10;
 
 /** Customer: one advance reminder at the chosen lead time and one on the due date, claimed by the reminder cron. */
 export async function pushDueReminders(admin: Admin) {
-  // Only in the daytime (Brazil), so "vence hoje" never wakes anyone at midnight.
+  // Avoid overnight polling. The claim also checks the collection calendar in Brasília.
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const empty = { claimed: 0, sent: 0, failed: 0, unknown: 0 };
   if (!vapidPublicKey() || hour < 8 || hour >= 20) return empty;

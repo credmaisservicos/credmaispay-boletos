@@ -13,6 +13,7 @@ import { CustomerContactVerification } from "@/components/customer-contact-verif
 import { CustomerContactHistory } from "@/components/customer-contact-history";
 import { BackToAccount } from "../back-to-account";
 import { ConfirmAction } from "@/components/confirm-action";
+import { CONTACT_PREFERENCES_ANCHOR } from "@/lib/customer/contact-preferences";
 
 type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean };
 type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
@@ -85,16 +86,16 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     </section>
     <section className="grid gap-3" aria-labelledby="security-communications"><div className="capp-section-head"><h2 id="security-communications">Comunicações</h2></div>
     {query.preferencia && <p className="capp-toast is-good" role="status">Preferência salva.</p>}
-    {prefs && <section className="capp-card">
+    <section className="capp-card" id={CONTACT_PREFERENCES_ANCHOR}>
       <div className="capp-card-head"><Bell size={18} /><h3 className="flex-1 text-[length:var(--c-text-lg)] font-bold leading-tight">Como falamos com você</h3></div>
       <p className="capp-muted">Lembretes de vencimento, boletos e avisos de cobrança por WhatsApp e e-mail. Os avisos push são configurados separadamente abaixo.</p>
-      <div className="capp-list">{([["whatsapp", "WhatsApp"], ["email", "E-mail"]] as const).map(([channel, label]) => <form key={channel} action={setContactPreference} className="capp-row">
+      {prefs ? <div className="capp-list">{([["whatsapp", "WhatsApp"], ["email", "E-mail"]] as const).map(([channel, label]) => <form key={channel} action={setContactPreference} className="capp-row">
         <input type="hidden" name="channel" value={channel} /><input type="hidden" name="allowed" value={prefs[channel] ? "no" : "yes"} />
         <span className="capp-row-main"><strong>{label}</strong><small>{prefs[channel] ? "Ligado" : "Desligado"}</small></span>
         {!prefs.blocked_all && <button className="capp-button is-secondary" type="submit">{prefs[channel] ? "Desligar" : "Ligar"}</button>}
-      </form>)}</div>
-      {prefs.blocked_all && <p className="capp-muted">Os contatos foram pausados pela CredMaisPay a seu pedido. Para voltar a receber, fale com o Atendimento.</p>}
-    </section>}
+      </form>)}</div> : <p className="capp-muted" role="status">{token ? "Não foi possível carregar suas preferências. Atualize a página para tentar novamente." : "Na demonstração, as preferências de contato ficam desativadas."}</p>}
+      {prefs?.blocked_all && <p className="capp-muted">Os contatos foram pausados pela CredMaisPay a seu pedido. Para voltar a receber, fale com o Atendimento.</p>}
+    </section>
     <section className="capp-card" id="lembretes">
       <div className="capp-card-head"><Bell size={18} /><h3 className="flex-1 text-[length:var(--c-text-lg)] font-bold leading-tight">Lembretes no celular</h3></div>
       {pushKey && token && <div className="capp-list"><PushToggle area="customer" publicKey={pushKey} /></div>}

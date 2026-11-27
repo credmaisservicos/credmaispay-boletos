@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { sendCustomerMessageDelivery } from "@/lib/messages/delivery";
+import { collectionNoticeContact } from "@/lib/messages/collection-contact";
 import { operatorCan } from "@/lib/operator/permissions";
 
 type Context = NonNullable<Awaited<ReturnType<typeof getAccessContext>>>;
@@ -37,7 +38,8 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   // Good practice: only between 8h and 20h (Brasília), respecting "do not contact" requests.
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   if (hour < 8 || hour >= 20) return { ok: false, reason: "fora do horário permitido para cobrança (8h às 20h)" };
-  const { data: optouts } = await client.from("contact_optouts").select("channel").eq("cpf", customer.cpf);
+  const { data: optouts, error: optoutError } = await client.from("contact_optouts").select("channel").eq("cpf", customer.cpf);
+  if (optoutError) return { ok: false, reason: "preferências de contato indisponíveis" };
   const blocked = new Set((optouts ?? []).map((row) => row.channel));
   channels = channels.filter((channel) => !blocked.has("all") && !blocked.has(channel));
   if (!channels.length) return { ok: false, reason: "cliente pediu para não ser contatado por este canal" };
@@ -55,8 +57,9 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
   const first = customer.full_name.split(" ")[0];
   const detail = lines.map((item) => `• Parcela ${item.installment_number} — venceu ${day(item.due_on)} — ${money(item.updated)} hoje${item.digitable_line ? `\nLinha digitável: ${item.digitable_line}` : ""}${item.boleto_url ? `\nBoleto: ${item.boleto_url}` : ""}`).join("\n\n");
-  const text = `Olá, ${first}! Aqui é a CredMaisPay, sobre o seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}).\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto, total atualizado hoje de ${money(total)}:\n\n${detail}\n\nVocê também vê tudo no app do cliente: ${base}/cliente\n\nSe já pagou, desconsidere. Precisa negociar? Responda esta mensagem.`;
-  const emailText = `Olá, ${first}.\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto do seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}), total atualizado hoje de ${money(total)}.\n\n${detail}\n\n${base}/cliente\n\nSe já pagou, desconsidere. Para negociar, fale com a CredMaisPay pelo app.`;
+  const { footer } = await collectionNoticeContact(client);
+  const text = `Olá, ${first}! Aqui é a CredMaisPay, sobre o seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}).\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto, total atualizado hoje de ${money(total)}:\n\n${detail}\n\nVocê também vê tudo no app do cliente: ${base}/cliente\n\nSe já pagou, desconsidere. Para negociar, abra Atendimento no app da CredMaisPay.\n\n${footer}`;
+  const emailText = `Olá, ${first}.\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto do seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}), total atualizado hoje de ${money(total)}.\n\n${detail}\n\n${base}/cliente\n\nSe já pagou, desconsidere. Para negociar, abra Atendimento no app da CredMaisPay.\n\n${footer}`;
   const sent = await sendCustomerMessageDelivery({
     phone: channels.includes("whatsapp") ? customer.phone : null, email: channels.includes("email") ? customer.email : null,
     whatsappText: text, emailSubject: `Parcela em aberto — protocolo ${application.protocol}`, emailText,

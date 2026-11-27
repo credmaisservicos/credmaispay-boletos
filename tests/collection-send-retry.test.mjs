@@ -86,6 +86,7 @@ function collectionAction() {
     "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "operator", operator_role: "admin" } }) },
     "@/lib/billing/late-charges": { lateChargesCents: () => 0, readCollectionPolicy: () => ({}) },
     "@/lib/messages/delivery": delivery,
+    "@/lib/messages/collection-contact": { collectionNoticeContact: async () => ({ footer: "Preferências no app" }) },
     "@/lib/messages/welcome": welcome,
     "@/lib/operator/permissions": { operatorCan: () => true },
   });

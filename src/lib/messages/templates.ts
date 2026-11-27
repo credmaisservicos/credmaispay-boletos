@@ -45,6 +45,9 @@ export const MESSAGE_PLACEHOLDERS = [
   { key: "{{loja}}", label: "loja (boas-vindas)" },
   { key: "{{link_cliente}}", label: "link do carnê do cliente (boas-vindas)" },
   { key: "{{link_app}}", label: "endereço do app do cliente (boas-vindas)" },
+  { key: "{{credor}}", label: "razão social do credor homologado (cobrança)" },
+  { key: "{{cnpj}}", label: "CNPJ do credor homologado (cobrança)" },
+  { key: "{{contato}}", label: "canal de atendimento (cobrança)" },
 ] as const;
 
 export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
@@ -101,6 +104,7 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
 export type MessageValues = {
   nome: string; valor: string; vencimento: string; valor_atualizado: string; encargos: string;
   link: string; linha_digitavel: string; protocolo: string; parcela?: string; loja?: string; link_cliente?: string; link_app?: string; link_pix?: string;
+  credor?: string; cnpj?: string; contato?: string;
 };
 
 /**
@@ -108,6 +112,7 @@ export type MessageValues = {
  * line) are dropped, and runs of blank lines collapse, so optional data never leaves "Linha: ".
  */
 export function renderMessage(text: string, values: MessageValues) {
+  values = { credor: "", cnpj: "", contato: "", ...values };
   const lines = text.replace(/\r\n/g, "\n").split("\n").flatMap((line) => {
     const used = [...line.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1] as keyof MessageValues);
     const filled = line.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => name in values ? values[name as keyof MessageValues] ?? "" : whole);
@@ -145,5 +150,6 @@ export function sampleValues(): MessageValues {
     encargos: "Após o vencimento incidem multa de 2,00% e juros de 1,00% ao mês. Valor atualizado hoje: R$ 153,15.",
     link: "https://boleto.exemplo/123", linha_digitavel: "00190.00009 01234.567890 12345.678901 1 23450000015000", protocolo: "CMP-2026-000123",
     parcela: "parcela 2/6", loja: "Ótica Central", link_cliente: "https://crediario.exemplo/c/abc", link_pix: "https://crediario.exemplo/pagar/abc", link_app: "https://crediario.exemplo/cliente",
+    credor: "Credor de exemplo", cnpj: "00.000.000/0000-00", contato: "sac@example.invalid",
   };
 }
