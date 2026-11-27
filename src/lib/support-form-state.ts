@@ -29,7 +29,7 @@ export function supportProtocol(id: string) {
 }
 
 export function supportFormValues(data: FormData) {
-  return Object.fromEntries(["subject", "body", "application_id", "payout_id", "fee_id", "store_id", "category", "solicitar_resposta", "ticket_id", "return_query", "mensagens"].map(key => [key, String(data.get(key) ?? "").slice(0, 4000)]));
+  return Object.fromEntries(["subject", "body", "application_id", "payout_id", "expected_value", "fee_id", "store_id", "category", "solicitar_resposta", "ticket_id", "return_query", "mensagens"].map(key => [key, String(data.get(key) ?? "").slice(0, 4000)]));
 }
 
 /** A list context, never a path or another panel's destination. */

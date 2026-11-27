@@ -40,9 +40,9 @@ export function SupportStatus({ area, status, requested = false }: { area: Suppo
   return <span className={status === "closed" ? "status-pill" : status === "open" ? "status-pill status-pending" : "status-pill status-review"}>{label}</span>;
 }
 
-export async function SupportInbox({ client, area, query, userId, storeId, storeName, financial, selectedId, assistant }: {
+export async function SupportInbox({ client, area, query, userId, storeId, storeName, financial, payoutDisputes, selectedId, assistant }: {
   client: SupabaseClient; area: SupportArea; query: URLSearchParams; userId: string;
-  storeId?: string; storeName?: string; financial?: boolean; selectedId?: string; assistant?: ReactNode;
+  storeId?: string; storeName?: string; financial?: boolean; payoutDisputes?: boolean; selectedId?: string; assistant?: ReactNode;
 }) {
   const operator = area === "operator";
   const compact = Boolean(selectedId);
@@ -111,7 +111,7 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
       </div>
     </header>}
     {formError && <p className="form-error" role="alert">Não foi possível concluir a ação. Confira o chamado e tente novamente.</p>}
-    {creating && <NewSupportCase {...{ client, operator, userId, query, stores, storeId, storeName, financial, returnQuery, threadHref, cancelHref: href(page), selectedStore }} />}
+    {creating && <NewSupportCase {...{ client, operator, userId, query, stores, storeId, storeName, financial, payoutDisputes, returnQuery, threadHref, cancelHref: href(page), selectedStore }} />}
     {!compact && assistant}
     {!compact && <p className="form-microcopy">Prazos de resposta · Crítica em 1 hora, alta em 4 horas e normal em 1 dia útil.</p>}
     <section className="support-sheet" aria-label="Chamados">
@@ -181,14 +181,15 @@ function storeOption(store: Store) {
   return [store.name, store.city, store.parent_store_id && "Filial"].filter(Boolean).join(" · ");
 }
 
-async function NewSupportCase({ client, operator, userId, query, stores, storeId, storeName, financial, returnQuery, threadHref, cancelHref, selectedStore }: {
+async function NewSupportCase({ client, operator, userId, query, stores, storeId, storeName, financial, payoutDisputes, returnQuery, threadHref, cancelHref, selectedStore }: {
   client: SupabaseClient; operator: boolean; userId: string; query: URLSearchParams; stores: Store[];
-  storeId?: string; storeName?: string; financial?: boolean; returnQuery: string; threadHref: (id: string) => string;
+  storeId?: string; storeName?: string; financial?: boolean; payoutDisputes?: boolean; returnQuery: string; threadHref: (id: string) => string;
   cancelHref: string; selectedStore: string | null;
 }) {
-  const application = supportId(query.get("solicitacao"));
-  const payout = financial ? supportId(query.get("repasse")) : undefined;
-  const fee = financial ? supportId(query.get("mensalidade")) : undefined;
+  const disputing = !operator && query.get("contestacao") === "1";
+  const application = !disputing ? supportId(query.get("solicitacao")) : undefined;
+  const payout = (disputing ? payoutDisputes : financial) ? supportId(query.get("repasse")) : undefined;
+  const fee = !disputing && financial ? supportId(query.get("mensalidade")) : undefined;
   const reference = application
     ? { table: "applications", fields: "id, protocol, store_id", id: application, column: "application_id", category: "solicitacao", name: "Solicitação" } as const
     : payout ? { table: "store_payouts", fields: "id, created_at, store_id", id: payout, column: "payout_id", category: "repasse", name: "Repasse" } as const
@@ -196,24 +197,25 @@ async function NewSupportCase({ client, operator, userId, query, stores, storeId
     : null;
   const selected = reference ? await client.from(reference.table).select(reference.fields).eq("id", reference.id).maybeSingle<{ id: string; protocol?: string; created_at?: string; due_on?: string; store_id: string }>() : null;
   const valid = selected?.data && (operator || selected.data.store_id === storeId) ? selected.data : null;
-  const duplicate = reference && valid ? await client.from("support_tickets").select("id, subject").eq(reference.column, valid.id)
-    .eq("store_id", valid.store_id).neq("status", "closed").order("last_message_at", { ascending: false }).limit(1).maybeSingle<{ id: string; subject: string }>() : null;
+  const linkedCases = reference && valid ? client.from("support_tickets").select("id, subject").eq(reference.column, valid.id).eq("store_id", valid.store_id) : null;
+  const duplicate = linkedCases ? await (disputing ? linkedCases.not("payout_dispute_expected_cents", "is", null) : linkedCases.neq("status", "closed"))
+    .order("last_message_at", { ascending: false }).limit(1).maybeSingle<{ id: string; subject: string }>() : null;
   const refInfo = valid?.protocol ?? (valid?.due_on ? "vence " + formatDay(valid.due_on) : valid?.created_at ? "criado em " + formatDay(valid.created_at) : "");
   const current = stores.find(item => item.id === valid?.store_id);
 
   return <section className="support-sheet support-new" id="novo" aria-labelledby="new-support-title">
-    <header className="support-heading"><h2 id="new-support-title">{operator ? "Escrever para uma loja" : "Novo chamado"}</h2><Link className="button-secondary" href={cancelHref}>Cancelar</Link></header>
+    <header className="support-heading"><h2 id="new-support-title">{disputing ? "Contestar antecipação" : operator ? "Escrever para uma loja" : "Novo chamado"}</h2><Link className="button-secondary" href={cancelHref}>Cancelar</Link></header>
     {!operator && <p className="form-microcopy">Unidade atual <strong>{storeName}</strong></p>}
     {reference && valid && <p className="form-microcopy">Vínculo <strong>{reference.name} {refInfo}</strong>{current && " · " + storeOption(current)}</p>}
-    {(query.has("solicitacao") || query.has("repasse") || query.has("mensalidade")) && !valid && <p className="info-banner">Registro indisponível nesta unidade ou neste acesso. Você pode abrir um chamado geral.</p>}
+    {(disputing || query.has("solicitacao") || query.has("repasse") || query.has("mensalidade")) && !valid && <p className="info-banner">{disputing ? "Antecipação indisponível nesta unidade ou neste acesso." : "Registro indisponível nesta unidade ou neste acesso. Você pode abrir um chamado geral."}</p>}
     {duplicate?.data && <div className="info-banner">
-      Já existe um chamado em aberto para este registro. <Link href={threadHref(duplicate.data.id)} className="table-link">Continuar conversa sobre {duplicate.data.subject}</Link>
+      {disputing ? "Esta antecipação já tem uma contestação." : "Já existe um chamado em aberto para este registro."} <Link href={threadHref(duplicate.data.id)} className="table-link">{disputing ? "Acompanhar contestação" : `Continuar conversa sobre ${duplicate.data.subject}`}</Link>
     </div>}
-    <SupportTicketForm
+    {(!disputing || (valid && !duplicate?.data)) && <SupportTicketForm
       draftKey={[userId, storeId, valid?.id, returnQuery].join(":")}
-      operator={operator} link={reference && valid ? { name: reference.column, id: valid.id } : undefined}
+      operator={operator} payoutDispute={disputing} link={reference && valid ? { name: reference.column, id: valid.id } : undefined}
       stores={stores.map(item => ({ id: item.id, name: storeOption(item) }))}
       selectedStore={selectedStore ?? undefined} category={reference && valid ? reference.category : undefined} returnQuery={returnQuery}
-    />
+    />}
   </section>;
 }

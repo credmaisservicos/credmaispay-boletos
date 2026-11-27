@@ -51,6 +51,8 @@ function trackPlanningRow(byDay: Map<string, PlanningBucket>, day: string, row: 
 export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { q?: string; pagina?: string; mes?: string; visao?: string; credito?: string; creditoPagina?: string; voltarDia?: string }> }) {
   const { client, storeId, storeName, membership } = await requireStoreCan("repasses_ler");
   const canExport = storeCan(membership, "financeiro_exportar");
+  const canDispute = storeCan(membership, "suporte_ler") && storeCan(membership, "suporte_editar");
+  const payoutHelpHref = (id: string) => `/loja/suporte?novo=1&repasse=${id}${canDispute ? "&contestacao=1" : ""}#novo`;
   const params = await searchParams;
   const filters = readPayoutFilters(params);
   const rawQuery = queryText(params.q);
@@ -265,7 +267,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <div><dt>Valor líquido da loja</dt><dd>{formatCents(payout.amount_cents)}</dd></div>
             <div><dt>Concluído em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não concluído"}</dd></div>
           </dl></details>
-          <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}<Link className="button-secondary" href={"/loja/suporte?novo=1&repasse=" + payout.id + "#novo"}>Pedir ajuda com a antecipação</Link></div>
+          <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}<Link className="button-secondary" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda com a antecipação"}</Link></div>
         </li>;
       })}</ul>}
       {payouts.length > 0 && <div className="store-financial-table overflow-x-auto"><table className="data-table min-w-[720px]">
@@ -280,7 +282,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
             <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}{payout.source === "advance" && <PayoutNext status={payout.status} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}</td>
-            <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}<Link className="row-subtle-link" href={"/loja/suporte?novo=1&repasse=" + payout.id + "#novo"}>Pedir ajuda</Link></td>
+            <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}<Link className="row-subtle-link" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda"}</Link></td>
             <td><details><summary className="disclosure-button">Ver etapas</summary><PayoutHistory payout={payout} metadata={historyById.get(payout.id)} /></details></td>
           </tr>;
         })}</tbody>

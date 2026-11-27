@@ -12,6 +12,8 @@ import { listReturnQuery } from "@/lib/operator/list-return";
 
 import { addSupportAttachment, MAX_OPENING_ATTACHMENT_BYTES } from "@/lib/support-attachments";
 import { inspectUpload } from "@/lib/attachment-file.mjs";
+import { storeCan } from "@/lib/store/permissions";
+import { parseMoneyCents } from "@/lib/ui/money";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -59,6 +61,14 @@ async function requireTicketUser() {
   return { context, area: role === "operator" ? "operador" as const : "loja" as const };
 }
 
+async function openingAttachment(data: FormData) {
+  const file = data.get("file");
+  if (!(file instanceof File) || !file.size) return { attachment: null };
+  if (file.size > MAX_OPENING_ATTACHMENT_BYTES) return { message: "O anexo inicial deve ter até 5 MB. Arquivos maiores podem ser enviados pela conversa." };
+  if ("error" in await inspectUpload(file)) return { message: "Selecione um arquivo PDF, JPG ou PNG válido." };
+  return { attachment: file };
+}
+
 export async function openSupportTicket(_previous: SupportFormState, formData: FormData): Promise<SupportFormState> {
   const { context, area } = await requireTicketUser();
   const values = supportFormValues(formData);
@@ -78,12 +88,8 @@ export async function openSupportTicket(_previous: SupportFormState, formData: F
   if ((rawCategory && !category) || (payoutId && !supportId(payoutId)) || (feeId && !supportId(feeId)) || [applicationId, payoutId, feeId].filter(Boolean).length > 1) {
     return { message: "Confira a categoria e o registro vinculado.", values };
   }
-  const file = formData.get("file");
-  const attachment = file instanceof File && file.size > 0 ? file : null;
-  if (attachment) {
-    if (attachment.size > MAX_OPENING_ATTACHMENT_BYTES) return { message: "O anexo inicial deve ter até 5 MB. Arquivos maiores podem ser enviados pela conversa.", values };
-    if ("error" in await inspectUpload(attachment)) return { message: "Selecione um arquivo PDF, JPG ou PNG válido.", values };
-  }
+  const { attachment, message } = await openingAttachment(formData);
+  if (message) return { message, values };
   let ticketId: string;
   try {
    const { data, error } = await context.client.rpc("open_support_case", {
@@ -105,6 +111,43 @@ export async function openSupportTicket(_previous: SupportFormState, formData: F
     query.set("anexo", result === "not-found" ? "erro" : result);
   }
   redirect(`/${area}/suporte/${ticketId}?${query}`);
+}
+
+export async function openPayoutDispute(_previous: SupportFormState, formData: FormData): Promise<SupportFormState> {
+  const { context, area } = await requireTicketUser();
+  const membership = context.membership;
+  if (area !== "loja" || !membership?.store_id || !storeCan(membership, "suporte_ler")
+    || !storeCan(membership, "suporte_editar") || !storeCan(membership, "repasses_ler")) redirect("/acesso-negado");
+  const values = supportFormValues(formData);
+  const payoutId = supportId(field(formData, "payout_id"));
+  const reason = field(formData, "body");
+  const expected = parseMoneyCents(field(formData, "expected_value"));
+  if (!payoutId || reason.length < 5 || reason.length > 4000 || !Number.isSafeInteger(expected) || expected < 0) {
+    return { message: "Informe a antecipação, o valor esperado e o motivo da contestação (5 a 4000 caracteres).", values };
+  }
+  const { attachment, message } = await openingAttachment(formData);
+  if (message) return { message, values };
+
+  const saved = z.object({ id: z.uuid(), created: z.boolean() });
+  let ticket: z.infer<typeof saved>;
+  try {
+    const { data, error } = await context.client.rpc("open_payout_dispute", {
+      p_payout_id: payoutId, p_reason: reason, p_expected_cents: expected,
+    });
+    const parsed = saved.safeParse(data);
+    if (error || !parsed.success) return { message: error?.code === "54000" ? "Há chamados demais em aberto para esta loja." : "Não foi possível registrar a contestação. Confira a antecipação e seu acesso.", values };
+    ticket = parsed.data;
+  } catch (error) {
+    unstable_rethrow(error);
+    return { message: "Não foi possível confirmar a abertura. Confira os chamados antes de tentar novamente.", values };
+  }
+  revalidatePath("/loja/suporte");
+  const query = new URLSearchParams({ [ticket.created ? "aberto" : "existente"]: "1", retorno: supportListQuery(field(formData, "return_query"), false) });
+  if (ticket.created && attachment) {
+    const result = await addSupportAttachment(context.client, ticket.id, attachment).catch(() => "erro");
+    query.set("anexo", result === "not-found" ? "erro" : result);
+  }
+  redirect(`/loja/suporte/${ticket.id}?${query}`);
 }
 
 export async function replySupportTicket(_previous: SupportFormState, formData: FormData): Promise<SupportFormState> {

@@ -15,7 +15,7 @@ import { contactLinks } from "@/lib/operator/service-rules.mjs";
 import { storeListPage } from "@/lib/store/list-filters";
 import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, supportCategory, supportId, supportListQuery, supportPriority, supportProtocol } from "@/lib/support-form-state";
 import { supportGuideReplies } from "@/lib/support-knowledge.mjs";
-import { formatDay, formatDateTime } from "@/lib/ui/labels";
+import { formatCents, formatDay, formatDateTime } from "@/lib/ui/labels";
 
 type Area = SupportArea;
 const clock = () => Date.now();
@@ -35,7 +35,7 @@ const ERRORS: Record<string, string> = {
 /** One ticket with its messages and the reply form. */
 export async function SupportThread({ client, area, id, query, userId, financial }: {
   client: SupabaseClient; area: Area; id: string; userId: string; financial?: boolean;
-  query: { aberto?: string; enviado?: string; fechado?: string; erro?: string; mensagens?: string; retorno?: string; anexo?: string; reaberto?: string; equipe?: string; nota?: string; gestao?: string };
+  query: { aberto?: string; existente?: string; enviado?: string; fechado?: string; erro?: string; mensagens?: string; retorno?: string; anexo?: string; reaberto?: string; equipe?: string; nota?: string; gestao?: string };
 }) {
   if (!supportId(id)) notFound();
   const returnQuery = supportListQuery(typeof query.retorno === "string" ? query.retorno : "", area === "operator");
@@ -43,7 +43,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
   const messagePageSize = 100;
   const loadMessages = (page: number) => client.from("support_messages").select("id, author_id, from_operator, body, created_at", { count: "exact" }).eq("ticket_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).range((page - 1) * messagePageSize, page * messagePageSize - 1);
   const [{ data: ticket, error: ticketError }, initialMessages, { data: replies }] = await Promise.all([
-    client.from("support_tickets").select("id, store_id, application_id, subject, status, opened_by_operator, created_at, last_message_at, requested_reply_at, paused_until, rating, rating_comment, payout_id, fee_id").eq("id", id).maybeSingle(),
+    client.from("support_tickets").select("id, store_id, application_id, subject, status, opened_by_operator, created_at, last_message_at, requested_reply_at, paused_until, rating, rating_comment, payout_id, fee_id, payout_dispute_expected_cents").eq("id", id).maybeSingle(),
     loadMessages(messagePage),
     area === "operator" ? client.from("reply_templates").select("id, title, body").order("title").limit(200) : { data: [] },
   ]);
@@ -62,17 +62,20 @@ export async function SupportThread({ client, area, id, query, userId, financial
   ]);
   // Files of the conversation (both sides) and the operator-only team data. Each read fails alone: the thread still opens.
   const operatorSide = area === "operator";
+  const expectedCents = ticket.payout_dispute_expected_cents;
+  const dispute = expectedCents != null;
   const [{ data: files, error: filesError }, workflow, operatorRows, noteRows, payout, fee, events, responseDeadline] = await Promise.all([
     client.from("support_attachments").select("id, file_name, from_operator, created_at").eq("ticket_id", id).order("created_at"),
     client.from("support_tickets").select("assignee_id, category, priority").eq("id", id).maybeSingle(),
-    operatorSide ? client.from("user_memberships").select("user_id, display_name").eq("role", "operator").eq("active", true).limit(100) : null,
+    operatorSide ? client.from("user_memberships").select("user_id, display_name, operator_role").eq("role", "operator").eq("active", true).limit(100) : null,
     operatorSide ? client.from("operator_internal_notes").select("id, body, created_at, author_id").eq("entity", "support_ticket").eq("entity_id", id).order("created_at") : null,
-    (operatorSide || financial) && ticket.payout_id ? client.from("store_payouts").select("created_at").eq("id", ticket.payout_id).maybeSingle() : null,
+    (operatorSide || financial || dispute) && ticket.payout_id ? client.from("store_payouts").select("created_at, amount_cents").eq("id", ticket.payout_id).maybeSingle() : null,
     (operatorSide || financial) && ticket.fee_id ? client.from("store_fees").select("due_on").eq("id", ticket.fee_id).maybeSingle() : null,
     client.from("support_ticket_events").select("id, event_type, created_at").eq("ticket_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
     ticket.status === "open" ? client.rpc("support_response_deadline", { p_id: id }) : { data: null },
   ]);
-  const operators = (operatorRows?.data ?? []) as TeamOperator[];
+  const operators = ((operatorRows?.data ?? []) as (TeamOperator & { operator_role?: string | null })[])
+    .filter(operator => !dispute || operator.operator_role === "admin" || operator.operator_role === "finance");
   const authors = new Map(operators.map((item) => [item.user_id, item.display_name || "Operador"]));
   const base = supportPath(area);
   const phoneNote = "Olá! Aqui é a CredMaisPay, sobre o seu chamado de suporte.";
@@ -116,8 +119,10 @@ export async function SupportThread({ client, area, id, query, userId, financial
       </div>
       {application?.protocol && <Link className="table-link" href={(operatorSide ? "/operador" : "/loja") + "/solicitacoes/" + ticket.application_id}>Solicita??o {application.protocol}</Link>}
       {contextHref && <Link href={contextHref} className="table-link">{payout?.data ? "Repasse de " + formatDay(payout.data.created_at) : "Mensalidade com vencimento em " + formatDay(fee?.data?.due_on ?? null)}</Link>}
+      {dispute && <p>Valor esperado pela loja {formatCents(Number(expectedCents))}{payout?.data && ` · Valor da antecipação ${formatCents(Number(payout.data.amount_cents))}`}</p>}
     </header>
     {query.aberto && <div className="info-banner" role="status">Chamado aberto. {area === "operator" ? "A loja foi avisada." : "A CredMaisPay foi avisada e responde por aqui."}</div>}
+    {query.existente && <div className="info-banner" role="status">Esta antecipação já tem uma contestação. Use a conversa para enviar informações e arquivos.</div>}
     {query.enviado && (operatorSide ? <div className="info-banner" role="status">Mensagem enviada.</div> : <StoreToast key={ticket.last_message_at} message="Mensagem enviada." focusTargetId={messages.length ? "support-last-message" : "support-thread-title"} />)}
     {query.fechado && <div className="info-banner" role="status">Chamado encerrado. Uma nova mensagem o reabre.</div>}
     {query.reaberto && <div className="info-banner" role="status">Conversa reaberta.</div>}

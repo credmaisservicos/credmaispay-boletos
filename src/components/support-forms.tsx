@@ -3,7 +3,7 @@
 import { useActionState, useEffect } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { Send } from "lucide-react";
-import { markSupportRead, openSupportTicket, replySupportTicket } from "@/app/actions/operations";
+import { markSupportRead, openPayoutDispute, openSupportTicket, replySupportTicket } from "@/app/actions/operations";
 import { SUPPORT_CATEGORIES, supportFormValues, type SupportCategory, type SupportFormState } from "@/lib/support-form-state";
 import { QuickReplies, type ReplyVars } from "@/components/operator/quick-replies";
 
@@ -22,11 +22,12 @@ type TicketProps = {
   link?: { name: "application_id" | "payout_id" | "fee_id"; id: string };
   stores?: { id: string; name: string }[]; selectedStore?: string;
   category?: SupportCategory; initialValues?: { subject: string; body: string };
+  payoutDispute?: boolean;
 };
 export function SupportTicketForm(props: TicketProps) { return <TicketFields key={props.draftKey} {...props} />; }
 
-function TicketFields({ operator, link, stores, selectedStore, category, returnQuery, initialValues }: TicketProps) {
-  const [state, action, pending] = useSupportAction(openSupportTicket);
+function TicketFields({ operator, link, stores, selectedStore, category, returnQuery, initialValues, payoutDispute }: TicketProps) {
+  const [state, action, pending] = useSupportAction(payoutDispute ? openPayoutDispute : openSupportTicket);
   return <form action={action} className="decision-form support-ticket-form" key={JSON.stringify(state.values ?? {})}>
     <input type="hidden" name="return_query" value={returnQuery} />
     {link && <input type="hidden" name={link.name} value={link.id} />}
@@ -35,16 +36,18 @@ function TicketFields({ operator, link, stores, selectedStore, category, returnQ
       <option value="" disabled>Escolha a unidade</option>
       {(stores ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
     </select></label>}
-    <label>Categoria<select name="category" defaultValue={state.values?.category || category || "outro"}>
-      {Object.entries(SUPPORT_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-    </select></label>
-    <label>Assunto<input name="subject" required minLength={3} maxLength={140} defaultValue={state.values?.subject ?? initialValues?.subject ?? ""} /></label>
-    <label>{operator ? "Mensagem" : "O que aconteceu?"}<textarea name="body" rows={4} required maxLength={4000} defaultValue={state.values?.body ?? initialValues?.body ?? ""} /></label>
+    {payoutDispute ? <label>Valor esperado em R$<input name="expected_value" inputMode="decimal" required maxLength={16} placeholder="0,00" defaultValue={state.values?.expected_value ?? ""} /></label> : <>
+      <label>Categoria<select name="category" defaultValue={state.values?.category || category || "outro"}>
+        {Object.entries(SUPPORT_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select></label>
+      <label>Assunto<input name="subject" required minLength={3} maxLength={140} defaultValue={state.values?.subject ?? initialValues?.subject ?? ""} /></label>
+    </>}
+    <label>{payoutDispute ? "Motivo da contestação" : operator ? "Mensagem" : "O que aconteceu?"}<textarea name="body" rows={4} required minLength={payoutDispute ? 5 : undefined} maxLength={4000} defaultValue={state.values?.body ?? initialValues?.body ?? ""} /></label>
     <details className="support-tools"><summary>Anexar arquivo</summary>
       <label>Arquivo inicial<input type="file" name="file" accept="application/pdf,image/png,image/jpeg" /></label>
       <p className="form-microcopy">PDF, JPG ou PNG, até 5 MB. Na conversa, o limite é de 10 MB.</p>
     </details>
-    <button className="button-primary" type="submit" disabled={pending}><Send size={14} aria-hidden /> {pending ? "Abrindo…" : "Abrir chamado"}</button>
+    <button className="button-primary" type="submit" disabled={pending}><Send size={14} aria-hidden /> {pending ? "Abrindo…" : payoutDispute ? "Enviar contestação" : "Abrir chamado"}</button>
   </form>;
 }
 

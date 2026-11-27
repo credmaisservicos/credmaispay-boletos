@@ -6888,6 +6888,7 @@ export type Database = {
           id: string
           last_message_at: string
           opened_by_operator: boolean
+          payout_dispute_expected_cents: number | null
           response_waiting_since: string | null
           status: string
           store_id: string
@@ -6901,6 +6902,7 @@ export type Database = {
           id?: string
           last_message_at?: string
           opened_by_operator?: boolean
+          payout_dispute_expected_cents?: number | null
           response_waiting_since?: string | null
           status?: string
           store_id: string
@@ -6914,6 +6916,7 @@ export type Database = {
           id?: string
           last_message_at?: string
           opened_by_operator?: boolean
+          payout_dispute_expected_cents?: number | null
           response_waiting_since?: string | null
           status?: string
           store_id?: string
@@ -8871,6 +8874,7 @@ export type Database = {
         }
         Returns: string
       }
+      open_payout_dispute: { Args: { p_payout_id: string; p_reason: string; p_expected_cents: number }; Returns: Json }
       operator_alert_phones: { Args: never; Returns: string }
       operator_whatsapp_senders: {
         Args: never
