@@ -4,6 +4,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { storeCan, type StoreCapability } from "@/lib/store/permissions";
+import type { StorePushNoticeKind } from "@/lib/store/notification-preferences";
 import { notificationHref } from "@/lib/ui/notifications";
 import { installmentActivityHref } from "@/app/cliente/(app)/navigation.mjs";
 
@@ -12,11 +13,11 @@ export function vapidPublicKey() {
   return process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY ? process.env.VAPID_PUBLIC_KEY : null;
 }
 
-export type PushMessage = {
-  area: "store" | "operator" | "customer";
-  userIds?: string[];
-  storeId?: string;
-  customerCpf?: string;
+export type PushMessage = (
+  | { area: "store"; userIds: string[]; storeId: string; noticeKind: StorePushNoticeKind; customerCpf?: never }
+  | { area: "operator"; userIds: string[]; storeId?: never; noticeKind?: never; customerCpf?: never }
+  | { area: "customer"; customerCpf: string; userIds?: never; storeId?: never; noticeKind?: never }
+) & {
   title: string;
   body: string;
   /** Path on the same host as the subscribed app (opened by the service worker). */
@@ -37,15 +38,22 @@ export function pushDeliveryState(result: PushResult): "sent" | "retry" | "faile
  * Sends a push to the subscriptions matching the recipients chosen by the server. Never throws: a no-op without
  * VAPID keys; expired subscriptions (404/410) are removed and other failures counted.
  */
-export async function sendPush({ area, userIds, storeId, customerCpf, title, body, url }: PushMessage) {
+export async function sendPush({ area, userIds, storeId, noticeKind, customerCpf, title, body, url }: PushMessage) {
   const publicKey = vapidPublicKey();
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   // A recipient filter is required, so a push never goes to every device of an area.
   if (!publicKey || !privateKey || (!userIds?.length && !customerCpf)) return { sent: 0, failed: 0, unknown: 0, retryable: 0 };
   const admin = createSupabaseAdminClient();
   if (!admin) return { sent: 0, failed: 0, unknown: 0, retryable: 0 };
+  let recipients = userIds;
+  if (area === "store") {
+    const { data, error } = await admin.rpc("store_notification_recipients", { p_store_id: storeId, p_kind: noticeKind, p_channel: "push", p_user_ids: userIds });
+    if (error) { logger.warn({ code: error.code }, "Failed to read store push preferences"); return { sent: 0, failed: 0, unknown: 1, retryable: 0 }; }
+    if (!data?.length) return { sent: 0, failed: 0, unknown: 0, retryable: 0 };
+    recipients = data;
+  }
   let query = admin.from("push_subscriptions").select("id, endpoint, p256dh, auth, failures").eq("area", area);
-  if (userIds?.length) query = query.in("user_id", userIds);
+  if (recipients?.length) query = query.in("user_id", recipients);
   if (storeId) query = query.eq("store_id", storeId);
   if (customerCpf) query = query.eq("customer_cpf", customerCpf);
   const { data, error } = await query;
@@ -92,19 +100,19 @@ export async function pushNewApplication(applicationId: string) {
   });
 }
 
-const DECISION_TITLES: Record<string, string> = { approved: "Solicitação aprovada", rejected: "Solicitação recusada", needs_information: "Solicitação com pendência" };
+const DECISION_TITLES = { approved: "Solicitação aprovada", rejected: "Solicitação recusada", needs_information: "Solicitação com pendência" };
 
 /** Store: decision registered. Staff only get it when the store lets staff see every request, or they created it. */
-export async function pushDecision(applicationId: string, action: string) {
+export async function pushDecision(applicationId: string, action: keyof typeof DECISION_TITLES) {
   const admin = createSupabaseAdminClient();
   if (!admin || !vapidPublicKey()) return;
   const { data: application } = await admin.from("applications").select("store_id, created_by, protocol, stores(staff_sees_own_only)").eq("id", applicationId).maybeSingle();
   if (!application) return;
   const ownOnly = (application.stores as unknown as { staff_sees_own_only: boolean } | null)?.staff_sees_own_only ?? false;
-  const userIds = await storeUserIds(admin, application.store_id, ownOnly ? application.created_by : null);
+  const userIds = await storeUserIds(admin, application.store_id, ownOnly ? application.created_by : null, "propostas_ler");
   await sendPush({
-    area: "store", storeId: application.store_id, userIds, url: notificationHref({ event_type: `application.${action}`, application_id: applicationId, href: null, details: null }, "store"),
-    title: DECISION_TITLES[action] ?? "Solicitação analisada", body: `Protocolo ${application.protocol}. Toque para ver.`,
+    area: "store", storeId: application.store_id, userIds, noticeKind: `credit_${action}`, url: notificationHref({ event_type: `application.${action}`, application_id: applicationId, href: null, details: null }, "store"),
+    title: DECISION_TITLES[action], body: `Protocolo ${application.protocol}. Toque para ver.`,
   });
 }
 
@@ -127,7 +135,7 @@ export async function pushPayoutNotices(admin: Admin) {
   for (const row of (data ?? []) as { store_id: string; amount_cents: number; payout_count: number }[]) {
     const userIds = await storeUserIds(admin, row.store_id, null, "repasses_ler");
     const result = await sendPush({
-      area: "store", storeId: row.store_id, userIds, url: `/unidades/antecipacao-enviada?${new URLSearchParams({ unidade: row.store_id })}`,
+      area: "store", storeId: row.store_id, userIds, noticeKind: "payout_completed", url: `/unidades/antecipacao-enviada?${new URLSearchParams({ unidade: row.store_id })}`,
       title: "Antecipação enviada", body: `${money(row.amount_cents)} enviados para a conta da loja${Number(row.payout_count) > 1 ? ` (${row.payout_count} transferências)` : ""}.`,
     });
     sent += result.sent;
@@ -139,7 +147,7 @@ export async function pushPayoutNotices(admin: Admin) {
 export async function pushFeeBlockWarning(admin: Admin, storeId: string, title: string, body: string) {
   if (!vapidPublicKey()) return;
   const { data } = await admin.from("user_memberships").select("user_id").eq("store_id", storeId).eq("active", true).eq("role", "store_admin");
-  await sendPush({ area: "store", storeId, userIds: (data ?? []).map((row) => row.user_id), url: "/loja/mensalidade", title, body });
+  await sendPush({ area: "store", storeId, userIds: (data ?? []).map((row) => row.user_id), noticeKind: "setup_block_warning", url: "/loja/mensalidade", title, body });
 }
 
 const DUE_REMINDER_TITLES: Record<string, string> = {

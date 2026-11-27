@@ -10011,6 +10011,10 @@ export type Database = {
         Args: { p_notes: string; p_store_id: string }
         Returns: undefined
       }
+      set_store_notification_preference: {
+        Args: { p_expected_store_id: string; p_kind: string; p_channel: string; p_enabled: boolean }
+        Returns: boolean
+      }
       set_store_payout_destination: {
         Args: {
           p_destination: string
@@ -10343,6 +10347,14 @@ export type Database = {
       store_month_summary: {
         Args: { p_month: string; p_store_id: string }
         Returns: Json
+      }
+      store_notification_preferences: {
+        Args: never
+        Returns: { kind: string; channel: string }[]
+      }
+      store_notification_recipients: {
+        Args: { p_store_id: string; p_kind: string; p_channel: string; p_user_ids: string[] }
+        Returns: string[]
       }
       store_payout_by_customer: {
         Args: {

@@ -410,7 +410,12 @@ async function sendFeeBlockWarnings(admin: NonNullable<ReturnType<typeof createS
     await pushFeeBlockWarning(admin, row.store_id, `Loja será bloqueada ${when}`, `Setup de ${money(Number(row.amount_cents))} em aberto. Pague antes de ${day} para não bloquear.`);
     if (!apiKey || !from) continue;
     const { data: members } = await admin.from("user_memberships").select("user_id").eq("store_id", row.store_id).eq("role", "store_admin").eq("active", true);
-    const to = (await Promise.all((members ?? []).map(async (member) => (await admin.auth.admin.getUserById(member.user_id)).data.user?.email))).filter((email): email is string => Boolean(email));
+    if (!members?.length) continue;
+    const { data: recipients, error: preferenceError } = await admin.rpc("store_notification_recipients", {
+      p_store_id: row.store_id, p_kind: "setup_block_warning", p_channel: "email", p_user_ids: members.map((member) => member.user_id),
+    });
+    if (preferenceError) { logger.warn({ code: preferenceError.code }, "Failed to read store fee e-mail preferences"); continue; }
+    const to = (await Promise.all((recipients ?? []).map(async (userId) => (await admin.auth.admin.getUserById(userId)).data.user?.email))).filter((email): email is string => Boolean(email));
     if (!to.length) continue;
     const text = `O setup do sistema da ${row.store_name}, de ${money(Number(row.amount_cents))}, está em aberto. Sem o pagamento, a loja será bloqueada ${when} (${day}): ficam só Mensalidade e Minha conta, sem novos clientes, propostas e vendas.
 

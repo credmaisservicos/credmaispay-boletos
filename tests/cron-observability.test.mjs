@@ -93,9 +93,11 @@ test("a failed health alert is retried even when its previous successful send wa
   assert.equal(health.shouldSuppressHealthAlert({ ...previous, last_error: null }, "outro_problema", now), false);
 });
 
-async function runNotifications({ failingRpc, email = true, heartbeatThrows = false } = {}) {
+async function runNotifications({ failingRpc, email = true, heartbeatThrows = false, feeRecipients } = {}) {
   const empty = { data: null, error: null };
   const heartbeats = [];
+  const feeLookups = [], feePushes = [], emails = [];
+  const feeWarning = { fee_id: "fee-test", store_id: "store-test", store_name: "Unidade de teste", amount_cents: 9990, block_on: "2026-11-26", days_before: 1 };
   const admin = {
     rpc: async (name, args) => {
       if (name === "record_heartbeat") {
@@ -103,14 +105,32 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
         if (heartbeatThrows) throw new Error("test persistence error");
       }
       if (name === "collection_policy_calendar" && name !== failingRpc) return { data: { holidays: [] }, error: null };
+      if (feeRecipients !== undefined && name === "claim_store_fee_warnings") return { data: [feeWarning], error: null };
+      if (feeRecipients !== undefined && name === "store_notification_recipients") {
+        assert.deepEqual(args, { p_store_id: "store-test", p_kind: "setup_block_warning", p_channel: "email", p_user_ids: ["paused", "enabled"] });
+        if (feeRecipients === "error") return { error: { code: "XX000" } };
+        return { data: feeRecipients };
+      }
       return name === failingRpc ? { data: null, error: { code: "XX000" } } : empty;
     },
     from: (table) => {
       if (table === "message_templates") return { select: async () => empty };
+      if (table === "store_fees") {
+        const query = { select: () => query, eq: () => query, maybeSingle: async () => empty };
+        return query;
+      }
+      if (table === "user_memberships") {
+        const query = { select: () => query, eq: () => query, then: resolve => resolve({ data: [{ user_id: "paused" }, { user_id: "enabled" }] }) };
+        return query;
+      }
       assert.equal(table, "operational_deliveries");
       const query = { select: () => query, eq: () => query, in: () => query, or: () => query, lte: () => query, order: () => query, limit: async () => empty };
       return query;
     },
+    auth: { admin: { getUserById: async userId => {
+      feeLookups.push(userId);
+      return { data: { user: { email: `${userId}@example.invalid` } } };
+    } } },
   };
   const queue = async () => ({ claimed: 0, sent: 0, failed: 0, unknown: 0 });
   const { POST } = loadTs("src/app/api/cron/notificacoes/route.ts", {
@@ -118,7 +138,9 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
     "@/lib/billing/late-charges": { readCollectionPolicy: () => ({}) },
     "@/lib/bank/asaas": { getBankConfig: () => null },
-    "@/lib/push/send": { pushDueReminders: queue },
+    "@/lib/push/send": { pushDueReminders: queue, pushFeeBlockWarning: async (_, unit) => { feePushes.push(unit); } },
+    "@/lib/bank/store-fee-charge": { issueStoreFeeCharge: async () => {} },
+    "@/lib/email/layout": { emailFromText: text => text },
     "@/lib/customer/notices": { deliverCustomerNotices: queue },
     "@/lib/messages/collection-contact": { collectionNoticeContact: async () => ({ footer: "Preferências no app" }) },
     "@/lib/contracts/store-terms-pdf-copy": { deliverStoreTermsCopy: async () => "empty" },
@@ -126,11 +148,26 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
     "@/lib/whatsapp/evolution": { getEvolutionConfigs: async () => [] },
     "@/lib/logger": { logger: { error() {}, warn() {}, info() {} } },
     "@/lib/health": health,
+    fetch: async (url, request) => {
+      assert.equal(String(url), "https://api.resend.com/emails");
+      emails.push(JSON.parse(request.body));
+      return { ok: true };
+    },
   }, { CRON_SECRET: "test-secret", ...(email ? { RESEND_API_KEY: "test-key", RESEND_FROM_EMAIL: "test@app.test" } : {}) });
   const response = await POST(new Request("https://app.test/api/cron/notificacoes", { method: "POST", headers: { authorization: "Bearer test-secret" } }));
   assert.equal(heartbeats.length, 1);
-  return { response, body: await response.json(), heartbeat: heartbeats[0] };
+  return { response, body: await response.json(), heartbeat: heartbeats[0], emails, feeLookups, feePushes };
 }
+
+test("fee warning e-mail only resolves allowed recipients while push stays independent", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-25T15:00:00Z") });
+  for (const recipients of [["enabled"], [], "error"]) {
+    const { emails, feeLookups, feePushes } = await runNotifications({ feeRecipients: recipients });
+    assert.deepEqual(feePushes, ["store-test"]);
+    assert.deepEqual(feeLookups, recipients === "error" ? [] : recipients);
+    assert.deepEqual(emails.map(email => email.to), recipients.length === 1 ? [["enabled@example.invalid"]] : []);
+  }
+});
 
 test("isolated notification routine failures reach the result, heartbeat and HTTP status", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-25T15:00:00Z") });

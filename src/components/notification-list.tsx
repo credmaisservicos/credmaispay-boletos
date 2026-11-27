@@ -56,6 +56,7 @@ export async function NotificationList({ client, area, onlyUnread = false, archi
   return <div className={`page-content notifications-page ${area === "store" ? "store-list-page store-notifications" : ""}`}>
     <div className="page-heading"><div><p className="eyebrow">{area === "operator" ? "Painel do operador" : "Área da loja"}</p><h1>Notificações</h1><p>Avisos das movimentações, com as mais recentes primeiro. Até 50 por página.</p></div>
       {unread !== null && unread > 0 && <form action={markAllNotificationsRead}><input type="hidden" name="filtro" value={filter} /><input type="hidden" name="tipo" value={type?.key ?? ""} /><input type="hidden" name="pagina" value={page} /><PendingSubmit className="button-secondary" pendingLabel="Marcando…"><CheckCheck size={14} aria-hidden="true" /> Ler todas as ativas ({unread})</PendingSubmit><p className="form-microcopy">Inclui todos os tipos e páginas. Arquivadas não são alteradas.</p></form>}</div>
+    {area === "store" && <p className="chip-row"><Link className="filter-chip" href="/loja/notificacoes/preferencias">Preferências de aviso</Link></p>}
     {error && <ErrorNote retry>Não foi possível carregar as notificações.</ErrorNote>}
     {unreadResult.error && <ErrorNote retry>A contagem de não lidas está indisponível.</ErrorNote>}
     {failed && <p className="record-action-feedback" role="alert">Selecione pelo menos uma notificação e tente novamente. Nenhuma alteração foi confirmada.</p>}

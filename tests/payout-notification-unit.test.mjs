@@ -64,7 +64,12 @@ test("advance push only reaches staff entitled to view the branch's advance hist
   const chain = table => new Proxy({}, { get: (_, key) => key === "then"
     ? resolve => resolve({ data: tableRows[table] })
     : (...args) => { filterCalls.push([table, key, ...args]); return chain(table); } });
-  const admin = { from: chain, rpc: async () => ({ data: [{ store_id: BRANCH, amount_cents: 1000, payout_count: 1 }] }) };
+  const admin = { from: chain, rpc: async (name, args) => {
+    if (name === "claim_payout_notices") return { data: [{ store_id: BRANCH, amount_cents: 1000, payout_count: 1 }] };
+    assert.equal(name, "store_notification_recipients");
+    assert.deepEqual(args, { p_store_id: BRANCH, p_kind: "payout_completed", p_channel: "push", p_user_ids: ["manager", "cashier"] });
+    return { data: args.p_user_ids };
+  } };
   const { pushPayoutNotices } = loadTs("src/lib/push/send.ts", {
     "web-push": { default: { sendNotification: async (_, payload) => sent.push(JSON.parse(payload)) } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
