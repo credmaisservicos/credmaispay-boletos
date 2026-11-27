@@ -97,9 +97,28 @@ Esse modo usa 300 lojas, 30 mil clientes e 100 mil parcelas. Abre quatro sessõe
 | `force_custom_plan` | 17–19 | 18–25 |
 | `force_generic_plan` | 1.709–1.949 | 18–23 |
 
-A série mensal ficou entre 28 e 49 ms antes da correção e entre 28 e 40 ms depois. O plano genérico forçado reproduziu a lentidão na RPC de página. A troca automática no volume completo continua uma hipótese. A migration `202611270455` determina o plano especializado apenas dentro dessa RPC. O teste SQL de Vendas confirmou o mesmo resultado e a restauração da configuração da sessão após a chamada. O reteste em volume completo segue pendente.
+A série mensal ficou entre 28 e 49 ms antes da correção e entre 28 e 40 ms depois. O plano genérico forçado reproduziu a lentidão na RPC de página. A troca automática no volume completo continua uma hipótese. A migration `202611270455` determina o plano especializado apenas dentro dessa RPC. O teste SQL de Vendas confirmou o mesmo resultado e a restauração da configuração da sessão após a chamada.
+
 ## Diagnóstico do bloqueio por adesão
 
 Em 300 lojas, 100 mil parcelas e quatro conexões, o p95 da consulta de Lojas foi de 167,6 ms. Consultada separadamente, a checagem de bloqueio por unidade ficou em 153,1 ms. A agregação de saldos retornada em JSON ficou em 34,6 ms. Cada número usa 24 amostras próprias. O diagnóstico apontou a repetição da checagem por loja como maior custo nesse recorte.
 
-A migration `202611270456` usa uma visão privada para a mesma regra de cobrança. A consulta de rede obtém os bloqueios em lote, e as ações por unidade continuam usando a checagem individual. O fixture conferiu unidade inativa, carência a partir do lançamento, liberação manual e mensalidade. O ganho em 3.000 lojas depende da próxima rodada completa.
+A migration `202611270456` usa uma visão privada para a mesma regra de cobrança. A consulta de rede obtém os bloqueios em lote, e as ações por unidade continuam usando a checagem individual. O fixture conferiu unidade inativa, carência a partir do lançamento, liberação manual e mensalidade.
+
+## Terceira rodada completa
+
+A revisão `7a886952` aplicou 444 migrations com PostgreSQL 17.12 no mesmo computador. A árvore do executor, da massa, da preparação do banco e das migrations correspondia a esse commit. A preparação e a conferência da massa completa levaram 581,9 segundos. As quatro sessões registraram 24 amostras por cenário, 216 no total. A suíte SQL em outro cluster local continuou processando durante a medição. A validação do app terminou antes do final de Lojas e pode ter coincidido com as primeiras amostras.
+
+| Cenário | p95 inicial (ms) | p95 anterior (ms) | p50 atual (ms) | p95 atual (ms) | Máximo atual (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lojas, lista e métricas | 5.195,9 | 4.516,9 | 3.491,7 | **5.393,5** | 5.455,4 |
+| Clientes, primeira página sem filtro | 31.261,7 | 1.217,1 | 851,0 | **2.334,4** | 2.355,2 |
+| Clientes, busca pelo nome completo | 246,8 | 210,3 | 224,5 | 259,5 | 264,5 |
+| Vendas, página e agregados | 479,2 | 4.270,9 | 695,7 | **1.825,0** | 1.832,2 |
+| Fila de análise, primeira página | 239,6 | 227,4 | 233,5 | 790,3 | 808,7 |
+| Conciliação, página e resumo | 152,4 | 106,0 | 100,6 | 161,9 | 168,6 |
+| Cron de boletos, parcelas candidatas ao carnê | 922,0 | 862,5 | 598,4 | 895,5 | 1.050,1 |
+| Cron de boletos, operações incertas | 8,1 | 5,8 | 5,4 | 6,4 | 6,4 |
+| Cron de webhooks, reserva | 2,3 | 1,8 | 1,6 | 2,1 | 2,2 |
+
+As verificações do executor passaram nos nove cenários. O processo terminou com código 2. Lojas, Clientes sem filtro e Vendas ficaram acima da meta de 1,5 s. O p95 observado de Vendas caiu de 4.270,9 para 1.825,0 ms. A primeira rodada de Vendas usava várias consultas diretas, anteriores à RPC paginada. A menor amostra de Lojas levou 3.055,7 ms. Clientes sem filtro variou entre as rodadas e ficou abaixo da meta apenas na segunda. A concorrência da suíte local limita a comparação direta com as outras rodadas. O reteste desses três cenários em uma janela exclusiva e o teste da pilha HTTP seguem abertos.
