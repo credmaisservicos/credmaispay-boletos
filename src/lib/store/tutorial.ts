@@ -619,13 +619,14 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Confira o Resumo e toque em Cadastrar.",
           "Para mudar depois, use Editar, Duplicar produto, Desativar produto ou Reativar produto no menu.",
           "Em Ajustar preços em lote, confira a prévia dos valores antes de aplicar. Preços bloqueados pela matriz ficam fora do reajuste.",
+          "Em Importar produtos, cole o lote em JSON e confira cada mudança na prévia. O modo padrão cadastra novos produtos e completa campos vazios.",
         ],
         notes: [
           "Só o responsável cadastra e edita produtos. O custo só o responsável vê.",
           "O estoque não muda na edição do produto, só na tela de Estoque.",
           "Só dá para excluir um produto nunca utilizado.",
         ],
-        links: [{ href: "/loja/produtos", label: "Produtos e planos", access: "todos" }, { href: "/loja/produtos/novo", label: "Novo produto ou serviço" }, { href: "/loja/produtos/precos", label: "Ajustar preços em lote" }],
+        links: [{ href: "/loja/produtos", label: "Produtos e planos", access: "todos" }, { href: "/loja/produtos/novo", label: "Novo produto ou serviço" }, { href: "/loja/produtos/precos", label: "Ajustar preços em lote" }, { href: "/loja/produtos/importar", label: "Importar produtos" }],
         related: ["estoque", "etiquetas"],
       },
       {

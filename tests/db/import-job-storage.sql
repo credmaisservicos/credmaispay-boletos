@@ -15,7 +15,9 @@ select id::uuid,id||'@example.invalid' from unnest(array[current_setting('qa.imp
 insert into public.user_memberships(user_id,store_id,role,staff_profile,staff_permissions) values
   (current_setting('qa.import.owner')::uuid,current_setting('qa.import.a')::uuid,'store_admin',null,'{}'),
   (current_setting('qa.import.customers')::uuid,current_setting('qa.import.a')::uuid,'store_staff','vendedor','{"clientes_importar":true,"produtos_editar":false}'),
-  (current_setting('qa.import.products')::uuid,current_setting('qa.import.a')::uuid,'store_staff','vendedor','{"clientes_importar":false,"produtos_editar":true}');
+  (current_setting('qa.import.products')::uuid,current_setting('qa.import.a')::uuid,'store_staff','vendedor',
+    case when private.valid_staff_permissions('{"produtos_importar":true}') then '{"clientes_importar":false,"produtos_importar":true}'::jsonb
+      else '{"clientes_importar":false,"produtos_editar":true}'::jsonb end);
 insert into public.store_branch_access(user_id,store_id,role) values
   (current_setting('qa.import.owner')::uuid,current_setting('qa.import.b')::uuid,'store_admin');
 

@@ -44,6 +44,7 @@ export const STORE_ACTION_CAPABILITIES = [
   { key: "financeiro_exportar", label: "Exportar dados financeiros", hint: "Baixa relatórios financeiros que pode consultar." },
   { key: "produtos_ler", label: "Ver catálogo", hint: "Consulta produtos, preços e variações." },
   { key: "produtos_editar", label: "Editar catálogo", hint: "Cadastra, atualiza e arquiva produtos." },
+  { key: "produtos_importar", label: "Importar produtos", hint: "Confere e aplica lotes no catálogo da unidade." },
   { key: "estoque_ler", label: "Ver estoque", hint: "Consulta saldos e movimentos." },
   { key: "estoque_movimentar", label: "Movimentar estoque", hint: "Registra entradas, saídas e estornos." },
   { key: "etiquetas_gerar", label: "Gerar etiquetas", hint: "Prepara etiquetas de preço a partir dos produtos." },

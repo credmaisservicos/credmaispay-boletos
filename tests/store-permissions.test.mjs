@@ -55,6 +55,15 @@ test("per-unit action choices grant or remove one operation independently", () =
   assert.equal(storeCan({ ...cashier, staff_profile: "vendedor", staff_permissions: { vender: false } }, "vendas_concluir"), false);
 });
 
+test("product import is independent from catalog editing and customer import", () => {
+  const staff = { role: "store_staff", staff_profile: "gerente", staff_permissions: { produtos_editar: true } };
+  assert.equal(storeCan(staff, "produtos_importar"), false);
+  const importer = { ...staff, staff_permissions: { produtos_importar: true, clientes_importar: false } };
+  assert.equal(storeCan(importer, "produtos_importar"), true);
+  assert.equal(storeCan(importer, "produtos_editar"), false);
+  assert.equal(storeCan(importer, "clientes_importar"), false);
+});
+
 test("store admin always can, other roles never", () => {
   for (const cap of CAPS) {
     assert.equal(storeCan({ role: "store_admin", staff_permissions: { [cap]: false } }, cap), true);
@@ -88,8 +97,8 @@ test("database rule mirrors the TypeScript defaults", () => {
 
 test("both membership tables accept the same action keys as the per-unit editor", () => {
   const sql = readFileSync(new URL("../supabase/migrations/202611250275_store_staff_capabilities.sql", import.meta.url), "utf8");
-  const validator = sql.slice(0, sql.indexOf("revoke all on function private.valid_staff_permissions"));
-  const keys = validator.match(/p_permissions - array\[([^\]]+)\]/)[1].match(/'[a-z_]+'/g).map((key) => key.slice(1, -1));
+  const validator = readFileSync(new URL("../supabase/migrations/202611260419_store_product_import.sql", import.meta.url), "utf8");
+  const keys = validator.match(/p_permissions\s*-\s*array\[([^\]]+)\]/)[1].match(/'[a-z_]+'/g).map((key) => key.slice(1, -1));
   assert.deepEqual(keys.sort(), [...CAPS, ...STORE_ACTION_CAPABILITIES.map(({ key }) => key)].sort());
   assert.match(sql, /user_memberships_staff_permissions_valid check \(private\.valid_staff_permissions/);
   assert.match(sql, /store_branch_access_staff_permissions_valid check \(private\.valid_staff_permissions/);

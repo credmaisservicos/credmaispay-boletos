@@ -197,6 +197,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | F6-01 | Feito localmente | A migration `202611260418` guarda lote, origem, contagens, linhas originais e normalizadas, ação proposta e erros. A leitura respeita unidade e capacidade. O cron existente apaga os detalhes em lotes após 30 dias e preserva o registro resumido. Passaram 27 testes Node e o fixture SQL de isolamento e retenção. |
+| F6-02 | Parcial | A migration `202611260419` e Produtos › Importar catálogo fazem prévia e importam até 500 produtos por lote e unidade. O modo inicial cria e completa dados vazios. Sobrescrita exige escolha explícita, e conflitos no SKU ou no código de barras são apresentados na prévia. A aplicação revalida o lote e preserva o catálogo controlado pela matriz. Passaram 14 testes Node, cinco do guia e dois fixtures SQL. A esteira de clientes segue em F6-05 e F6-08. |
 | F6-08 | Parcial | O app registra consentimento comercial explícito, revogável e por unidade. As migrations `202611260426` e `202611260427` separam a finalidade de recompra da cobrança e exigem autorização atual para a mensagem comercial. A confirmação de base legal de cada importação segue na integração da esteira. |
 
 ### Fase 7 — Navegação e design
@@ -314,6 +315,8 @@ No Edge a 390 px, o snapshot `5845bcf4` passou em 168 telas de prévia dos quatr
 O snapshot `70cfee99` passou em 1.389/1.389 testes Node, lint, tipos e build. A rodada SQL encontrou uma regressão entre as migrations de exportação de Cobranças e Recompra. A migration `202611260424` foi corrigida para preservar a autorização anterior. Passaram dez fixtures focados após 384 migrations, incluindo as três exportações da loja e as permissões do operador.
 
 O Postgres descartável do snapshot `82ae3a42` passou em 173/173 arquivos SQL após 384 migrations. A rodada Node dessa versão apontou duas rotas de ajuda ausentes no guia e a verificação de tipos apontou três erros. O commit `d86b6332` corrigiu os pontos detectados e os testes focados de navegação, preferências, preços e revisão de equipe passaram.
+
+No snapshot `3a696907`, passaram 1.424/1.424 testes Node, lint, tipos e build. O Postgres do snapshot anterior `82a63e07` passou em 176/177 fixtures. O único desvio era o inventário de privilégios, que ainda não listava as duas RPCs de consentimento com sessão do cliente. A lista foi atualizada e o fixture confirmou as duas autorizações, sem liberar outras RPCs.
 
 ### Fase 16 — Credenciamento e aceite das lojas
 
