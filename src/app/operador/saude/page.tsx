@@ -98,7 +98,7 @@ export default async function OperatorHealthPage() {
         const waiting = !beat && limit.optional && !requiredJobs?.has(job);
         const duration = heartbeatDuration(beat?.details);
         const queueCheck = JOB_QUEUE_CHECKS[job];
-        const queueCount = checksError ? undefined : checks?.find((row) => row.check_key === queueCheck)?.item_count;
+        const queueCount = checksError ? undefined : queues.find((row) => row.check_key === queueCheck)?.item_count;
         const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([key, value]) => key !== "duration_ms" && value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
         return <li key={job} className={`sd-tile ${waiting ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
           <div className="sd-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>
