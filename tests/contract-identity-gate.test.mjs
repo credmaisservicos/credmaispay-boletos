@@ -61,3 +61,38 @@ for (const [channel, readRpc, acceptRpc] of [
     assert.deepEqual(await response.json(), { result: "identity_required" });
   });
 }
+
+test("only an HttpOnly browser challenge reaches the identity-aware portal acceptance RPC", async () => {
+  const cryptoCapture = loadTs("src/lib/identity/capture.ts");
+  const capture = loadTs("src/lib/identity/contract-capture.ts", { "@/lib/identity/capture": cryptoCapture });
+  const calls = [];
+  const admin = {
+    async rpc(name, args) {
+      calls.push([name, args]);
+      if (name === "portal_contract") return { data: { sale_id: saleId, body: "Contrato QA", sha256, version: 1, status: "pending", identity_required: true }, error: null };
+      return { data: "accepted", error: null };
+    },
+    storage: { from: () => ({ upload: async () => ({ error: null }) }) },
+  };
+  const { POST } = loadTs("src/app/api/contratos/aceite/route.ts", {
+    "next/server": { NextResponse: Response },
+    "@/lib/http/bounded-body": { readBoundedJson: (request) => request.json() },
+    "@/lib/identity/contract-capture": capture,
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
+    "@/lib/contracts/pdf": {
+      reserveContractPdf: async () => ({ status: "ready", release: async () => {} }),
+      contractPdfResponse: () => new Response("PDF fixture"),
+    },
+    "@/lib/bank/entry-charge": { issueEntryCharge: async () => null },
+  });
+  const challenge = "C".repeat(43);
+  const post = (cookie) => POST(new Request("https://example.invalid/aceite", {
+    method: "POST", headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify({ ...requestBody, identity_challenge: "Z".repeat(43) }),
+  }));
+  assert.equal((await post()).status, 409);
+  assert.deepEqual(calls.map(([name]) => name), ["portal_contract"]);
+  assert.equal((await post(`${capture.contractIdentityCookie(token)}=${challenge}`)).status, 200);
+  assert.equal(calls.at(-1)[0], "portal_accept_contract_with_identity");
+  assert.equal(calls.at(-1)[1].p_identity_challenge, challenge);
+});

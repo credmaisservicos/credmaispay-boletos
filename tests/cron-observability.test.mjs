@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
 
 const health = loadTs("src/lib/health.ts", { "server-only": {} });
@@ -120,6 +121,7 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
     "@/lib/push/send": { pushDueReminders: queue },
     "@/lib/customer/notices": { deliverCustomerNotices: queue },
     "@/lib/contracts/store-terms-pdf-copy": { deliverStoreTermsCopy: async () => "empty" },
+    "@/lib/contracts/store-terms-change-notice": loadTs("src/lib/contracts/store-terms-change-notice.ts", { zod: { z } }),
     "@/lib/whatsapp/evolution": { getEvolutionConfigs: async () => [] },
     "@/lib/logger": { logger: { error() {}, warn() {}, info() {} } },
     "@/lib/health": health,
@@ -148,6 +150,7 @@ test("isolated notification routine failures reach the result, heartbeat and HTT
     collection_policy_calendar: "collection_calendar_failed",
     schedule_overdue_reminders: "overdue_reminders_failed",
     claim_due_notification_jobs: "claim_failed",
+    claim_store_terms_change_notice: "store_terms_change_notice_failed",
   };
   for (const [failingRpc, expectedError] of Object.entries(cases)) {
     await t.test(failingRpc, async () => {

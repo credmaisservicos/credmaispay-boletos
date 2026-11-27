@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
@@ -15,6 +16,10 @@ import { PAYMENT_FREQUENCY_LABELS, isPaymentFrequency } from "@/lib/billing/paym
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
 import { ErrorNote } from "@/components/ui";
 import { formatCents, formatDay } from "@/lib/ui/labels";
+import { CaptureForm } from "@/app/identidade/[token]/capture-form";
+import { CAPTURE_TOKEN_PATTERN } from "@/lib/identity/capture";
+import { contractIdentityCaptureEnabled, contractIdentityCookie } from "@/lib/identity/contract-capture";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Meu carnê · CredMaisPay", robots: { index: false, follow: false } };
 
@@ -31,7 +36,20 @@ type PortalData = {
   agreement: { total_cents: number; installment_count: number; installments: (PortalInstallment & { is_entry: boolean })[] } | null;
 };
 
-type PortalContract = { status: string; body: string; sha256: string; accepted_at: string | null; version: number; cash_price_cents?: number | null };
+type PortalContract = { status: string; body: string; sha256: string; accepted_at: string | null; version: number; cash_price_cents?: number | null; identity_required?: boolean };
+
+async function identityStep(token: string) {
+  if (!contractIdentityCaptureEnabled()) return "unavailable";
+  const challenge = (await cookies()).get(contractIdentityCookie(token))?.value;
+  if (!challenge || !CAPTURE_TOKEN_PATTERN.test(challenge)) return "collect";
+  const admin = createSupabaseAdminClient();
+  if (!admin) return "unavailable";
+  try {
+    const { data, error } = await admin.rpc("contract_identity_portal_state", { p_token: token, p_identity_challenge: challenge });
+    if (!error && (data === "collect" || data === "retry" || data === "pending_review" || data === "ready" || data === "closed")) return data;
+  } catch { /* The identity step remains unavailable on a database outage. */ }
+  return "unavailable";
+}
 
 const cnpj = (value: string) => value.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})([0-9]{2})$/, "$1.$2.$3/$4-$5");
 const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(".", ",")}%`;
@@ -96,6 +114,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
   const expiredPix = Boolean(!cardLink && data.entry_pix && data.entry_pix_expires_at && Date.parse(data.entry_pix_expires_at) <= readAt);
   const dueDates = data.installments.map((item) => item.due_on).sort();
   const contractPending = contract?.status === "pending" && data.sale_status === "active";
+  const identity = contractPending && contract?.identity_required ? await identityStep(token) : null;
 
   return <main className="portal-page">
     <section className="portal-card portal-hero">
@@ -108,7 +127,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       {paymentUpdatePending && <p className="status-explainer" role="status">Estamos atualizando suas cobranças. Aguarde alguns minutos antes de tentar pagar novamente.</p>}
       {contractPending && <>
         <p className="status-explainer">Confira os dados da compra e revise o contrato. Após confirmar o aceite, acompanhe as parcelas e a entrada, se houver, por este link.</p>
-        <div className="inline-actions"><a href="#contrato" className="button-primary">Revisar e aceitar contrato</a></div>
+        <div className="inline-actions"><a href="#contrato" className="button-primary">{identity === "collect" || identity === "retry" ? "Confirmar identidade" : identity === null || identity === "ready" ? "Revisar e aceitar contrato" : "Revisar contrato"}</a></div>
       </>}
       {!canPay && data.sale_status === "active" && !contractPending && <p className="status-explainer" role="status">Aguarde a confirmação do contrato para liberar os pagamentos desta compra.</p>}
       {canPay && !paymentsPaused && !justAccepted && <div className="inline-actions">
@@ -146,8 +165,17 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(data.payment_frequency) ? PAYMENT_FREQUENCY_LABELS[data.payment_frequency] : null,
         feeBps: data.late_fee_bps, interestBps: data.late_interest_monthly_bps,
       }} />}
-      <ContractDocument body={contract.body} pdfHref={`/c/${token}/contrato`} accepted={contract.status === "accepted"} />
-      {contractPending && <ContractAcceptForm token={token} sha256={contract.sha256} />}
+      {identity === "collect" || identity === "retry" ? <>
+        <h3>Confirme sua identidade</h3>
+        {identity === "retry" && <p className="info-banner" role="status">Precisamos de novas fotos do documento e do rosto. Envie a captura para continuar.</p>}
+        <CaptureForm token={token} contract={{ sha256: contract.sha256 }} />
+      </> : <>
+        <ContractDocument body={contract.body} pdfHref={`/c/${token}/contrato`} accepted={contract.status === "accepted"} />
+        {identity === "pending_review" && <p className="info-banner" role="status">Recebemos seu documento e suas selfies. A assinatura fica disponível neste navegador depois da conferência. Volte ao mesmo link em até 72 horas.</p>}
+        {identity === "unavailable" && <ErrorNote retry>A conferência de identidade está indisponível. Tente novamente ou fale com a loja onde fez a compra.</ErrorNote>}
+        {identity === "closed" && <p className="form-error" role="status">Este link parou de aceitar capturas. Peça um novo link à loja onde comprou.</p>}
+        {contractPending && (identity === null || identity === "ready") && <ContractAcceptForm token={token} sha256={contract.sha256} />}
+      </>}
     </section>}
 
     {data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && !(justAccepted && entryPending && !paymentsPaused && !expiredPix) && <section className="portal-card" id="entrada">

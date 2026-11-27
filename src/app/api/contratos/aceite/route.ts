@@ -4,6 +4,7 @@ import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
 import { contractPdfResponse, reconcileContractPdfAcceptance, reserveContractPdf } from "@/lib/contracts/pdf";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { issueEntryCharge } from "@/lib/bank/entry-charge";
+import { contractIdentityChallenge } from "@/lib/identity/contract-capture";
 
 export async function POST(request: Request) {
   let body: { token?: string; full_name?: string; sha256?: string; accepted?: boolean };
@@ -18,10 +19,12 @@ export async function POST(request: Request) {
   const { data: contract, error: readError } = await admin.rpc("portal_contract", { p_token: body.token });
   if (readError) return NextResponse.json({ result: "unavailable" }, { status: 503 });
   if (!contract) return NextResponse.json({ result: "no_contract" }, { status: 404 });
-  const current = contract as { sale_id: string; body: string; sha256: string; version: number; status: string; accepted_at: string | null };
+  const current = contract as { sale_id: string; body: string; sha256: string; version: number; status: string; accepted_at: string | null; identity_required?: boolean };
   const accepted = async () => NextResponse.json({ result: "accepted", entry_charge: await issueEntryCharge(admin, current.sale_id, "customer_pix", true) });
   if (current.status === "accepted") return accepted();
   if (current.status !== "pending" || current.sha256 !== body.sha256) return NextResponse.json({ result: "text_changed" }, { status: 409 });
+  const identityChallenge = current.identity_required ? contractIdentityChallenge(request, body.token!) : null;
+  if (current.identity_required && !identityChallenge) return NextResponse.json({ result: "identity_required" }, { status: 409 });
   const reservation = await reserveContractPdf(admin, current.sale_id, current.sha256);
   if (reservation.status === "accepted") return accepted();
   if (reservation.status !== "ready") {
@@ -37,9 +40,10 @@ export async function POST(request: Request) {
     const { error: uploadError } = await admin.storage.from("sale-contracts").upload(pdfPath, pdfBytes, { contentType: "application/pdf", upsert: false, metadata: { sha256: pdfSha256 } });
     if (uploadError) return NextResponse.json({ result: "unavailable" }, { status: 503 });
     const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
-    const accept = () => admin.rpc("portal_accept_contract_with_evidence", {
+    const accept = () => admin.rpc(identityChallenge ? "portal_accept_contract_with_identity" : "portal_accept_contract_with_evidence", {
       p_token: body.token, p_full_name: acceptedName, p_sha256: current.sha256, p_accepted: true, p_accepted_at: acceptedAt,
       p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (request.headers.get("user-agent") ?? "").slice(0, 400),
+      ...(identityChallenge ? { p_identity_challenge: identityChallenge } : {}),
     });
     const reconcile = () => reconcileContractPdfAcceptance(admin, current.sale_id, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]));
     let result: Awaited<ReturnType<typeof accept>>;

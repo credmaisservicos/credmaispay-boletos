@@ -3,6 +3,7 @@ import { Calculator } from "lucide-react";
 import { adjustCapacity } from "@/app/actions/capacity";
 import { analyzeCapacity, reviewGroups, CADENCE_TEXT, CAPACITY_POLICY, CAPACITY_POLICY_TEXT, EXPENSE_CATEGORIES, FLAG_TEXT, type Group } from "@/lib/capacity/analyze";
 import { loadCapacity } from "@/lib/capacity/load";
+import { contractIdentityCaptureEnabled } from "@/lib/identity/contract-capture";
 import { isPreviewMode } from "@/lib/preview/client";
 import { formatCents, formatDateTime, formatMonth } from "@/lib/ui/labels";
 import { IdentityHistory } from "./identity-history";
@@ -129,7 +130,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
     <details className="cancel-details"><summary className="disclosure-button">Como o teto é calculado</summary>
       <ul className="insight-list">{CAPACITY_POLICY_TEXT.map((line) => <li key={line}>{line}</li>)}</ul></details>
 
-    {canCredit && <IdentityHistory checks={identity ?? []} unavailable={Boolean(identityError)} />}
+    {canCredit && <IdentityHistory checks={identity ?? []} unavailable={Boolean(identityError)} reviewEnabled={contractIdentityCaptureEnabled()} />}
     <p className="status-explainer">Serviços externos desta proposta (consulta de crédito + biometria): {formatCents(spendTotal)} de {formatCents(limit)}. {spend ? SPEND_LABELS.map(([key, label]) => `${formatCents(Number((spend as Record<string, number>)[key] ?? 0))} ${label}`).join(" · ") : ""}. A IA é contabilizada à parte.</p>
   </section>;
 }

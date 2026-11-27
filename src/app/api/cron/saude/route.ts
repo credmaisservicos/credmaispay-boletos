@@ -12,6 +12,7 @@ import { cleanupExpiredStoreSignupDocuments } from "@/lib/store/signup-document-
 import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { checkVisionReadiness } from "@/lib/vision/readiness";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
+import { CONTRACT_IDENTITY_BUCKET, isContractIdentityArtifactPath } from "@/lib/identity/contract-capture";
 
 // Reserved test domains (RFC 2606/6761): one undeliverable address makes the provider refuse the whole alert.
 const TEST_EMAIL = /@(example\.(com|net|org)|[^@]+\.(example|invalid|test|localhost))$/i;
@@ -56,6 +57,21 @@ export async function POST(request: Request) {
     p_job: "identity_capture_cleanup", p_ok: !identityCleanupError,
     p_error: identityCleanupError ? "cleanup_failed" : null, p_details: identityCleanup ?? {},
   })))) return heartbeatUnavailable();
+  let contractArtifactsRemoved = 0;
+  let contractArtifactsCleanupFailed = false;
+  try {
+    const { data, error } = await rpc.call(admin, "contract_identity_artifacts_for_cleanup", { p_limit: 200 });
+    if (error) contractArtifactsCleanupFailed = true;
+    if (Array.isArray(data) && data.length) {
+      const paths = data.filter(isContractIdentityArtifactPath);
+      contractArtifactsCleanupFailed ||= paths.length !== data.length;
+      if (paths.length) {
+        const removal = await admin.storage.from(CONTRACT_IDENTITY_BUCKET).remove(paths);
+        contractArtifactsCleanupFailed ||= Boolean(removal.error);
+        contractArtifactsRemoved = removal.error ? 0 : removal.data.length;
+      }
+    }
+  } catch { contractArtifactsCleanupFailed = true; }
   const match = /^(ok|error) (\S+)(.*)$/.exec(status);
   if (match) {
     const at = Date.parse(match[2]);
@@ -108,6 +124,7 @@ export async function POST(request: Request) {
   const requiredJobs = new Set([...(aiReviewConfigured() ? ["analise_ia"] : []), ...(asaasEnabled ? ["asaas_config"] : []), ...(visionEnabled ? ["vision"] : []), ...(bureauConfigured() ? ["bureau"] : [])]);
   const jobProblems = heartbeatProblems(heartbeats, Date.now(), requiredJobs).filter((problem) => problem.job !== "saude" && problem.job !== "asaas_config" && problem.job !== "asaas_webhook");
   if (bankConfigError) jobProblems.push({ job: "asaas_config", label: "Configuração do Asaas", problem: "configuração inválida" });
+  if (contractArtifactsCleanupFailed) jobProblems.push({ job: "contract_identity_cleanup", label: "Imagens do aceite", problem: "remoção pendente" });
   if (webhookLogError) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: "não foi possível consultar a fila local" });
   else if (localWebhookProblem) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: "há evento local sem processamento há pelo menos 15 minutos" });
   if (providerWebhookProblem) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: providerWebhookProblem });
@@ -119,7 +136,7 @@ export async function POST(request: Request) {
   const queueProblems = ((checks ?? []) as { check_key: string; item_count: number }[])
     .filter((row) => Number(row.item_count) > 0 && HEALTH_CHECKS[row.check_key]?.alert)
     .map((row) => ({ key: row.check_key, count: Number(row.item_count), ...HEALTH_CHECKS[row.check_key] }));
-  if (!(await recordHeartbeat("saude", () => admin.rpc("record_heartbeat", { p_job: "saude", p_ok: true, p_details: { job_problems: jobProblems.length, queue_problems: queueProblems.length, signup_document_cleanup: documentCleanup } })))) return heartbeatUnavailable();
+  if (!(await recordHeartbeat("saude", () => admin.rpc("record_heartbeat", { p_job: "saude", p_ok: true, p_details: { job_problems: jobProblems.length, queue_problems: queueProblems.length, signup_document_cleanup: documentCleanup, contract_identity_images_removed: contractArtifactsRemoved } })))) return heartbeatUnavailable();
 
   const signature = [...jobProblems.map((item) => `${item.job}:${item.problem}`), ...queueProblems.map((item) => item.key)].sort().join("|");
   if (!signature) {

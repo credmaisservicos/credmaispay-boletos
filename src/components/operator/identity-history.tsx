@@ -1,4 +1,5 @@
 import { ScanFace } from "lucide-react";
+import Link from "next/link";
 import { formatDateTime } from "@/lib/ui/labels";
 
 const STATUS: Record<string, string> = {
@@ -13,9 +14,10 @@ const SOURCE = { camera: "Câmera informada pelo navegador", upload: "Foto envia
 type IdentityResult = { match?: { state: string; cosine: number | null }; quality?: { state: string; document?: { reasons: string[] }; frames?: { reasons: string[] }[] }; antispoof?: { state: string }; reason?: string; capture_source?: keyof typeof SOURCE; thresholds_version?: string };
 type Check = { id: string; status: string; created_at: string; finished_at: string | null; attempts: number; unavailable_attempts: number; result: IdentityResult | null };
 
-export function IdentityHistory({ checks, unavailable }: { checks: Check[]; unavailable?: boolean }) {
+export function IdentityHistory({ checks, unavailable, reviewEnabled }: { checks: Check[]; unavailable?: boolean; reviewEnabled?: boolean }) {
   return <>
     <h3 className="insights-title"><ScanFace size={14} className="mr-1 inline" aria-hidden="true" />Identidade (comparação facial 1:1)</h3>
+    {reviewEnabled && <p><Link className="disclosure-button" href="/operador/identidade">Abrir fila de identidade no aceite</Link></p>}
     {unavailable ? <p className="status-explainer">Não foi possível carregar o histórico de verificações.</p>
       : checks.length === 0 ? <p className="status-explainer">Nenhuma captura foi pedida ao cliente. A conferência documental e humana continua normalmente.</p>
       : <ul className="insight-list" aria-label="Histórico de verificações">{checks.map((check, index) => {
