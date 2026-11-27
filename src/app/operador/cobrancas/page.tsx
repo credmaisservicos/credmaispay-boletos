@@ -17,6 +17,10 @@ import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { dueDays } from "@/lib/operator/finance-view";
 import { operatorCan } from "@/lib/operator/permissions";
+import { OperatorListSavedFilters } from "@/components/operator/list-saved-filters";
+import { BILLING_FILTER_LABELS, loadOperatorListFilters } from "@/lib/operator/saved-list-filters";
+import { parseUnitId } from "@/lib/store/active-unit.mjs";
+import { storeFilterDay } from "@/lib/store/list-filters";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { NOTIFICATION_LABELS, formatCents, formatDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
@@ -26,32 +30,35 @@ type Installment = { id: string; store_id: string; sale_id: string; installment_
 
 const OPEN = "(paid,cancelled)";
 const FILTERS: {
-  key: string;
-  label: string;
+  key: keyof typeof BILLING_FILTER_LABELS;
   /** Bucket returned by the billing_summary database function. */
   bucket: "open" | "overdue" | "week" | "no_boleto" | "paid" | "all";
   /** Same filter applied in the database, so the list is never cut by unrelated history. */
   where: { open?: true; overdue?: true; week?: true; status?: string; noBoleto?: true; ascending: boolean };
 }[] = [
-  { key: "sem-boleto", label: "Sem boleto", bucket: "no_boleto", where: { status: "scheduled", noBoleto: true, ascending: true } },
-  { key: "abertas", label: "Em aberto", bucket: "open", where: { open: true, ascending: true } },
-  { key: "vencidas", label: "Vencidas", bucket: "overdue", where: { open: true, overdue: true, ascending: true } },
-  { key: "semana", label: "Próximos 7 dias", bucket: "week", where: { open: true, week: true, ascending: true } },
-  { key: "pagas", label: "Pagas", bucket: "paid", where: { status: "paid", ascending: false } },
-  { key: "todas", label: "Todas", bucket: "all", where: { ascending: false } },
+  { key: "sem-boleto", bucket: "no_boleto", where: { status: "scheduled", noBoleto: true, ascending: true } },
+  { key: "abertas", bucket: "open", where: { open: true, ascending: true } },
+  { key: "vencidas", bucket: "overdue", where: { open: true, overdue: true, ascending: true } },
+  { key: "semana", bucket: "week", where: { open: true, week: true, ascending: true } },
+  { key: "pagas", bucket: "paid", where: { status: "paid", ascending: false } },
+  { key: "todas", bucket: "all", where: { ascending: false } },
 ];
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
 /** Find installments across stores and consult the due-date agenda when needed. */
-export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; filtro?: string; q?: string; loja?: string; dia?: string; pagina?: string }> }) {
-  const { client, membership } = await requireOperator();
+export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; filtro?: string; q?: string; loja?: string; dia?: string; pagina?: string; filtro_salvo?: string }> }) {
+  const { client, membership, user } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
   const today = todayInBrazil();
   const week = todayInBrazil(7);
   const params = await searchParams;
-  const storeFilter = params.loja && /^[0-9a-f-]{36}$/i.test(params.loja) ? params.loja : "";
-  const dayFilter = /^\d{4}-\d{2}-\d{2}$/.test(params.dia ?? "") ? params.dia! : "";
+  const storeFilter = parseUnitId(params.loja) ?? "";
+  const dayFilter = storeFilterDay(params.dia);
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[1];
+  const filterLabel = BILLING_FILTER_LABELS[filter.key];
+  const savedSelection = new URLSearchParams({ filtro: filter.key });
+  if (storeFilter) savedSelection.set("loja", storeFilter);
+  if (dayFilter) savedSelection.set("dia", dayFilter);
   const listQuery = () => {
     const where = filter.where;
     let query = client.from("installments").select("id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, paid_method");
@@ -64,11 +71,12 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     if (where.noBoleto) query = query.is("boleto_url", null);
     return query.order("due_on", { ascending: where.ascending }).order("id").limit(500);
   };
-  const [{ data: summaryRows, error: summaryError }, { data, error: listError }, { data: stores, error: storesError }] = await Promise.all([
+  const [{ data: summaryRows, error: summaryError }, { data, error: listError }, { data: stores, error: storesError }, saved] = await Promise.all([
     // Totals are aggregated in the database (responses are capped at max_rows).
     client.rpc("billing_summary", { p_store_id: storeFilter || null }),
     listQuery(),
     loadOperatorStoreOptions(client),
+    loadOperatorListFilters(client, "cobrancas", user.id),
   ]);
   const summary = new Map(((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[])
     .map((row) => [row.bucket, { count: Number(row.installment_count), cents: Number(row.amount_cents) }]));
@@ -136,17 +144,17 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     {params.erro === "baixa" && <ErrorNote>Não foi possível dar baixa. Confira a data (até hoje), se a parcela ainda está em aberto e o valor: ele não pode passar da parcela com multa e juros da data.</ErrorNote>}
 
     <section id="parcelas" className="ob-card" aria-labelledby="cb-list-title">
-      <div className="ob-head"><div><h2 id="cb-list-title">Parcelas</h2><p>{filter.label}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : " · todas as lojas"}{dayFilter ? ` · vencem em ${formatDay(dayFilter)}` : ""}</p></div><span className="ob-chip is-on">{listError ? "—" : items.length}</span></div>
+      <div className="ob-head"><div><h2 id="cb-list-title">Parcelas</h2><p>{filterLabel}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : " · todas as lojas"}{dayFilter ? ` · vencem em ${formatDay(dayFilter)}` : ""}</p></div><span className="ob-chip is-on">{listError ? "—" : items.length}</span></div>
       <form method="get" action="/operador/cobrancas#parcelas" className="ob-work-filters" role="search">
         <div className="ob-list-tools">
           <label className="ob-list-field ob-list-search">Buscar parcela
             <input name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
           </label>
           <label className="ob-list-field">Loja
-            <select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
+            <select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
           </label>
           <label className="ob-list-field">Situação
-            <select name="filtro" defaultValue={filter.key}>{FILTERS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+            <select name="filtro" defaultValue={filter.key}>{FILTERS.map((item) => <option key={item.key} value={item.key}>{BILLING_FILTER_LABELS[item.key]}</option>)}</select>
           </label>
           <button className="ob-btn is-dark" type="submit">Aplicar</button>
           {(dayFilter || rawQuery || storeFilter || filter.key !== "abertas") && <Link className="ob-btn" href="/operador/cobrancas#parcelas">Limpar</Link>}
@@ -156,9 +164,10 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
           <div className="ob-list-tools"><label className="ob-list-field">Data<input type="date" name="dia" defaultValue={dayFilter} /></label></div>
         </details>
       </form>
+      <OperatorListSavedFilters scope="cobrancas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
       {listError && <ErrorNote retry>Não foi possível carregar as parcelas.</ErrorNote>}
       {!listError && items.length === 0 && <div className="cb-empty"><strong>Nenhuma parcela neste filtro</strong><span>{listed.length === 0 && !dayFilter && !storeFilter ? "Quando uma venda for concluída, as parcelas aparecem aqui com vencimento, boleto e lembretes." : "Mude a situação, o dia ou a loja para ver as outras parcelas."}</span><Link className="ob-btn is-dark" href="/operador/cobrancas">Ver todas em aberto</Link></div>}
-      {items.length > 0 && <div className="cb-scroll"><table className="cb-table" role="table" aria-label={`Parcelas · ${filter.label}`}><thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Boleto e ações</th></tr></thead><tbody>
+      {items.length > 0 && <div className="cb-scroll"><table className="cb-table" role="table" aria-label={`Parcelas · ${filterLabel}`}><thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Boleto e ações</th></tr></thead><tbody>
         {pageItems.map((item) => {
           const sale = sales.get(item.sale_id);
           const display = installmentDisplay(item.status, item.due_on, today);

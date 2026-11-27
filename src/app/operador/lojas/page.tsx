@@ -9,6 +9,8 @@ import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "
 import { phoneDigits, storeAlerts, storeHealthLevel } from "@/lib/store/health";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
+import { OperatorListSavedFilters } from "@/components/operator/list-saved-filters";
+import { loadOperatorListFilters, STORE_FILTER_LABELS } from "@/lib/operator/saved-list-filters";
 import { groupStoreDirectory, normalizeStoreDirectorySearch, operatorStoreHref, operatorStoreRegistrationHref, storeDirectoryHref, STORE_DIRECTORY_ORDER } from "@/lib/operator/store-directory.mjs";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
@@ -34,11 +36,11 @@ const locationOf = (store: { city: string | null; state: string | null }) => sto
 const addressOf = (store: { address_line: string | null; address_number: string | null }) => store.address_line ? [store.address_line, store.address_number].filter(Boolean).join(", ") : "";
 
 /** Store network: dense list with a side preview (health, numbers and the next step) for the selected store. */
-export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string; q?: string; filtro?: string; ordem?: string; previa?: string; pagina?: string }> }) {
-  const { client, membership } = await requireOperator();
+export default async function OperatorStoresPage({ searchParams }: { searchParams: Promise<{ erro?: string; q?: string; filtro?: string; ordem?: string; previa?: string; pagina?: string; filtro_salvo?: string }> }) {
+  const { client, membership, user } = await requireOperator();
   const canReviewSignups = operatorCan(membership.operator_role, "admin");
   const today = todayInBrazil();
-  const [{ data: stores, error }, snapshot, signups, params] = await Promise.all([
+  const [{ data: stores, error }, snapshot, signups, params, saved] = await Promise.all([
     selectAllPages<DirectoryStore>((from, to) => client.from("stores")
       .select("id, name, slug, active, created_at, person_type, cnpj, owner_cpf, legal_name, segment, responsible_name, responsible_phone, whatsapp, phone, email, postal_code, address_line, address_number, city, state, payout_method, parent_store_id")
       .order("name").order("id").range(from, to), Infinity),
@@ -47,6 +49,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
       ? client.from("store_signup_requests").select("id", { count: "exact", head: true }).eq("status", "pending")
       : Promise.resolve({ count: null, error: null }),
     searchParams,
+    loadOperatorListFilters(client, "lojas", user.id),
   ]);
   const parsedMetrics = directoryMetrics.safeParse(snapshot?.error ? null : snapshot?.data);
   // The list and snapshot can observe a concurrent store creation at different times.
@@ -67,15 +70,15 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   type StoreRow = NonNullable<typeof stores>[number];
   const has = (store: StoreRow, ...keys: string[]) => (info.get(store.id)?.alerts ?? []).some((alert) => keys.includes(alert.key));
   const filters = [
-    { key: "todas", label: "Todas", test: () => true },
-    { key: "atencao", label: "Precisam de atenção", test: (store: StoreRow) => store.active && (info.get(store.id)?.alerts.length ?? 0) > 0 },
-    { key: "bloqueadas", label: "Bloqueadas", test: (store: StoreRow) => has(store, "blocked") },
-    { key: "semconta", label: "Sem conta de recebimento", test: (store: StoreRow) => store.active && has(store, "no_payout") },
-    { key: "incompleto", label: "Cadastro incompleto", test: (store: StoreRow) => store.active && has(store, "incomplete") },
-    { key: "vencido", label: "Com atraso", test: (store: StoreRow) => has(store, "overdue", "overdue_high") },
-    { key: "semvendas", label: "Sem vendas", test: (store: StoreRow) => has(store, "no_sales") },
-    { key: "inativas", label: "Suspensas", test: (store: StoreRow) => !store.active },
-  ];
+    { key: "todas", test: () => true },
+    { key: "atencao", test: (store: StoreRow) => store.active && (info.get(store.id)?.alerts.length ?? 0) > 0 },
+    { key: "bloqueadas", test: (store: StoreRow) => has(store, "blocked") },
+    { key: "semconta", test: (store: StoreRow) => store.active && has(store, "no_payout") },
+    { key: "incompleto", test: (store: StoreRow) => store.active && has(store, "incomplete") },
+    { key: "vencido", test: (store: StoreRow) => has(store, "overdue", "overdue_high") },
+    { key: "semvendas", test: (store: StoreRow) => has(store, "no_sales") },
+    { key: "inativas", test: (store: StoreRow) => !store.active },
+  ] as const;
   const rawQuery = queryText(params.q);
   const q = normalizeStoreDirectorySearch(rawQuery);
   const filter = filters.find((item) => item.key === params.filtro) ?? filters[0];
@@ -87,6 +90,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   });
   const order = params.ordem && Object.hasOwn(STORE_DIRECTORY_ORDER, params.ordem)
     ? params.ordem as keyof typeof STORE_DIRECTORY_ORDER : "nome";
+  const savedSelection = new URLSearchParams({ filtro: filter.key, ordem: order });
   const filtered = searched.filter(filter.test);
   const alertCount = (store: StoreRow) => info.get(store.id)?.alerts.length ?? 0;
   const visible = order === "nome" ? filtered : [...filtered].sort((a, b) => order === "atencao" ? alertCount(b) - alertCount(a)
@@ -187,10 +191,11 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
           <label className="lj-field lj-search">Buscar loja
             <span><Search size={16} aria-hidden="true" /><input id="store-search" name="q" type="search" maxLength={100} defaultValue={rawQuery} placeholder="Nome, cidade ou endereço" /></span>
           </label>
-          <label className="lj-field lj-filter">Situação<select id="store-filter" name="filtro" defaultValue={filter.key}>{filters.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+          <label className="lj-field lj-filter">Situação<select id="store-filter" name="filtro" defaultValue={filter.key}>{filters.map((item) => <option key={item.key} value={item.key}>{STORE_FILTER_LABELS[item.key]}</option>)}</select></label>
           <label className="lj-field lj-order">Ordenar por<select id="store-order" name="ordem" defaultValue={order}>{Object.entries(STORE_DIRECTORY_ORDER).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <button className="ob-btn is-dark lj-apply" type="submit">Aplicar</button>
         </form>
+        <OperatorListSavedFilters scope="lojas" current={savedSelection.toString()} saved={saved} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
         {error && <p className="panel-error">Não foi possível carregar as lojas.</p>}
         {!error && stores?.length === 0 && <div className="ob-ghost lj-empty"><p>Nenhuma loja ainda. Cadastre a primeira ou envie um link para a loja preencher os próprios dados.</p>{canReviewSignups && <div className="ob-acts"><Link className="ob-btn is-dark" href="/operador/lojas/nova">Cadastrar loja</Link><Link className="ob-btn" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link de cadastro</Link></div>}</div>}
         {!error && Boolean(stores?.length) && visible.length === 0 && <div className="ob-ghost lj-empty"><p>{rawQuery ? `Nenhuma loja encontrada para “${rawQuery}”.` : "Nenhuma loja neste filtro."}</p></div>}

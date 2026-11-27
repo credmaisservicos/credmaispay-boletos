@@ -12,6 +12,9 @@ import { CollectionContactForm, CollectionHistory, contactSummary, PromiseAction
 import { reverseWriteOff } from "@/app/actions/operator-edits";
 import { ConfirmAction } from "@/components/confirm-action";
 import { operatorCan } from "@/lib/operator/permissions";
+import { OperatorListSavedFilters } from "@/components/operator/list-saved-filters";
+import { loadOperatorListFilters, OVERDUE_FILTER_LABELS } from "@/lib/operator/saved-list-filters";
+import { parseUnitId } from "@/lib/store/active-unit.mjs";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
@@ -27,10 +30,10 @@ import { readRecoveryPeriod, readRecoveryView } from "./portfolio";
 import "./vencidas.css";
 
 const BUCKETS = [
-  { key: "todas", label: "Todas", min: 1, max: Infinity },
-  { key: "ate-7", label: "1 a 7 dias", min: 1, max: 7 },
-  { key: "8-30", label: "8 a 30 dias", min: 8, max: 30 },
-  { key: "mais-30", label: "Mais de 30 dias", min: 31, max: Infinity },
+  { key: "todas", min: 1, max: Infinity },
+  { key: "ate-7", min: 1, max: 7 },
+  { key: "8-30", min: 8, max: 30 },
+  { key: "mais-30", min: 31, max: Infinity },
 ] as const;
 const AGREEMENT_PAGE_SIZE = 50;
 type OverdueItem = {
@@ -47,8 +50,8 @@ type OverdueWorkbench = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Overdue installments of every store: aging funnel on top, dense list, and a side pane with the customer and the actions. */
-export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; loja?: string; sel?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string; pagina?: string; cobranca?: string; via?: string; motivo?: string; mes?: string; visao?: string; pagina_recuperacao?: string; pagina_acordos?: string }> }) {
-  const { client, membership } = await requireOperator();
+export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; loja?: string; sel?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string; pagina?: string; cobranca?: string; via?: string; motivo?: string; mes?: string; visao?: string; pagina_recuperacao?: string; pagina_acordos?: string; filtro_salvo?: string }> }) {
+  const { client, membership, user } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   const today = todayInBrazil();
@@ -57,18 +60,22 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const recoveryPage = positivePage(params.pagina_recuperacao);
   const agreementPage = positivePage(params.pagina_acordos);
   const rawQuery = queryText(params.q);
-  const storeFilter = UUID.test(params.loja ?? "") ? params.loja! : "";
+  const storeFilter = parseUnitId(params.loja) ?? "";
   const selectedId = UUID.test(params.sel ?? "") ? params.sel! : null;
   const bucket = BUCKETS.find((item) => item.key === params.faixa) ?? BUCKETS[0];
+  const bucketLabel = OVERDUE_FILTER_LABELS[bucket.key];
+  const savedSelection = new URLSearchParams({ faixa: bucket.key });
+  if (storeFilter) savedSelection.set("loja", storeFilter);
   const pageSize = 50;
   const page = positivePage(params.pagina);
-  const [{ data, error }, { data: stores, error: storesError }, { data: settings }, { data: agreementOverdue, count: agreementCount, error: agreementsError }] = await Promise.all([
+  const [{ data, error }, { data: stores, error: storesError }, { data: settings }, { data: agreementOverdue, count: agreementCount, error: agreementsError }, saved] = await Promise.all([
     client.rpc("operator_overdue_workbench", { p_query: rawQuery, p_store_id: storeFilter || null, p_min_days: bucket.min, p_max_days: Number.isFinite(bucket.max) ? bucket.max : null, p_page: page, p_selected: selectedId }),
     loadOperatorStoreOptions(client),
     client.rpc("collection_policy_calendar"),
     client.from("agreement_installments").select("id, number, is_entry, due_on, amount_cents, boleto_url, agreements!inner(sale_id, status), stores(name)", { count: "exact" })
       .eq("status", "open").eq("agreements.status", "active").lt("due_on", today)
       .order("due_on").order("id").range((agreementPage - 1) * AGREEMENT_PAGE_SIZE, agreementPage * AGREEMENT_PAGE_SIZE - 1),
+    loadOperatorListFilters(client, "vencidas", user.id),
   ]);
   const result = data as OverdueWorkbench | null;
   const agreementLate = (agreementsError ? [] : agreementOverdue ?? []).map((item) => {
@@ -164,17 +171,18 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             <select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select>
           </label>
           <label className="ob-list-field">Dias de atraso
-            <select name="faixa" defaultValue={bucket.key}>{BUCKETS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+            <select name="faixa" defaultValue={bucket.key}>{BUCKETS.map((item) => <option key={item.key} value={item.key}>{OVERDUE_FILTER_LABELS[item.key]}</option>)}</select>
           </label>
           {params.mes && <input type="hidden" name="mes" value={recoveryPeriod.month} />}
           {recoveryView && <input type="hidden" name="visao" value={recoveryView} />}
           <button className="ob-btn is-dark" type="submit">Aplicar</button>
           {(rawQuery || storeFilter || bucket.key !== "todas") && <Link className="ob-btn" href="/operador/vencidas#lista-vencidas">Limpar</Link>}
         </form>
+        <OperatorListSavedFilters scope="vencidas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
         {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
         {error && <ErrorNote retry>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
         {!error && (result?.total ?? 0) === 0 && <div className="vc-empty"><strong>{totalCount === 0 ? "Nenhuma parcela vencida" : "Nenhuma parcela neste filtro"}</strong><span>{totalCount === 0 ? "Quando uma parcela passar do vencimento sem pagamento, ela aparece aqui com os dias de atraso e o valor atualizado." : "Mude a faixa, a loja ou a busca para ver as outras parcelas."}</span>{totalCount === 0 ? <Link className="ob-btn is-dark" href="/operador/cobrancas">Ver cobranças</Link> : <Link className="ob-btn is-dark" href="/operador/vencidas">Limpar filtros</Link>}</div>}
-        {pageRows.length > 0 && <div className="vc-scroll"><table className="vc-table vc-main-table" role="table" aria-label={`Parcelas vencidas · ${bucket.label}`}>
+        {pageRows.length > 0 && <div className="vc-scroll"><table className="vc-table vc-main-table" role="table" aria-label={`Parcelas vencidas · ${bucketLabel}`}>
           <thead><tr><th scope="col">Cliente / loja</th><th scope="col">Parcela</th><th scope="col">Valor hoje</th><th scope="col">Último contato</th></tr></thead>
           <tbody>{pageRows.map(({ item, sale, late }) => {
             const last = lastContact.get(item.sale_id);

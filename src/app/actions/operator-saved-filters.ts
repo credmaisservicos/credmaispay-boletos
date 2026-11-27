@@ -1,11 +1,13 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireOperator } from "@/lib/operator/context";
 import { normalizeSavedQueueFilter } from "@/lib/operator/saved-queue-filter";
 import { normalizeSavedRequestsView } from "@/lib/operator/saved-requests-view";
+import { isOperatorListFilterScope, normalizeOperatorListFilter, operatorListFilterHref } from "@/lib/operator/saved-list-filters";
 
 const field = (formData: FormData, key: string) => {
   const value = formData.get(key);
@@ -74,4 +76,34 @@ export async function deleteRequestsView(formData: FormData) {
 
   revalidatePath("/operador/solicitacoes");
   redirect(requestsLocation(query, "removido"));
+}
+
+function listFilterTarget(formData: FormData) {
+  const scope = field(formData, "scope");
+  if (!isOperatorListFilterScope(scope)) redirect("/operador");
+  return { scope, query: normalizeOperatorListFilter(scope, field(formData, "query")) };
+}
+
+/** New list shortcuts get a label from the selected fields and never persist free text. */
+export async function saveOperatorListFilter(formData: FormData) {
+  const { client, user } = await requireOperator();
+  const { scope, query } = listFilterTarget(formData);
+  if (!query) redirect(operatorListFilterHref(scope, "", "erro"));
+  const name = createHash("sha256").update(query).digest("hex").slice(0, 40);
+  const { error } = await client.from("operator_saved_filters").insert({ user_id: user.id, page: scope, name, query });
+  if (error) redirect(operatorListFilterHref(scope, query, "erro"));
+  revalidatePath("/operador/" + scope);
+  redirect(operatorListFilterHref(scope, query, "salvo"));
+}
+
+export async function deleteOperatorListFilter(formData: FormData) {
+  const { client, user } = await requireOperator();
+  const { scope, query } = listFilterTarget(formData);
+  const id = z.uuid().safeParse(field(formData, "id"));
+  if (!id.success || query === null) redirect(operatorListFilterHref(scope, query ?? "", "erro"));
+  const { data, error } = await client.from("operator_saved_filters").delete()
+    .eq("id", id.data).eq("user_id", user.id).eq("page", scope).select("id");
+  if (error || !data?.length) redirect(operatorListFilterHref(scope, query, "erro"));
+  revalidatePath("/operador/" + scope);
+  redirect(operatorListFilterHref(scope, query, "removido"));
 }
