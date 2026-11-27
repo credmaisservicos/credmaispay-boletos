@@ -12,12 +12,14 @@ import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { telHref, whatsappHref } from "@/lib/operator/sales-customers-view";
 import { loadSales, SALES_PAGE_SIZE, type SaleFilters } from "@/lib/queries/sales";
+import type { Database } from "@/lib/supabase/database.types";
 import { formatCents, formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import "./vendas.css";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const MASKED_CPF = /^\*\*\*\.\*\*\*\.\*\*\*-\d{2}$/;
 const INSTALLMENT_STATUS: Record<string, string> = { paid: "Paga", cancelled: "Cancelada", pending: "A vencer", overdue: "Vencida" };
+type SalesMonthlyTotals = Database["public"]["Functions"]["operator_sales_monthly_totals"]["Returns"];
 
 /** Every sale, all stores, as a dense list with a side preview of the chosen sale; filters by store, status, period and customer/protocol, plus CSV export. */
 export default async function OperatorSalesPage({ searchParams }: { searchParams: Promise<SaleFilters & { ver?: string }> }) {
@@ -32,7 +34,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
     loadOperatorStoreOptions(client),
     client.rpc("operator_sales_monthly_totals", { p_months: 12, p_store_id: storeFilter }),
   ]);
-  const months = (monthly ?? []).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), value: Number(row.sold_cents), display: formatCents(Number(row.sold_cents)) }));
+  const months = ((monthly ?? []) as SalesMonthlyTotals).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), value: Number(row.sold_cents), display: formatCents(Number(row.sold_cents)) }));
   const soldCents = months.reduce((sum, month) => sum + month.value, 0);
   const { ver, ...listFilters } = filters;
   const rawParams = new URLSearchParams();
