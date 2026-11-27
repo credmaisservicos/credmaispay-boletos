@@ -698,9 +698,10 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "A loja recebe o valor da venda menos a comissão, de uma vez, por Pix, em até 24 h. A CredMaisPay fica com o acréscimo das parcelas e cobra o cliente.",
           "Situações: Em aprovação pela CredMaisPay, Pendente, Enviando para sua conta, Enviado, Cancelado e Em revisão.",
           "Sem a chave Pix da loja cadastrada aparece “Falta a conta de recebimento da loja”: envie a chave pelo suporte. Sem ela nada é enviado.",
+          "Para trocar uma chave existente, o responsável abre Conta Pix de recebimento. A troca exige dois avais e pode ser contestada em pelo menos 24 horas. Filiais que recebem pela matriz pedem a troca na unidade matriz.",
           "O CSV exporta até 10.000 linhas e não funciona com a loja bloqueada pela mensalidade.",
         ],
-        links: [{ href: "/loja/repasses", label: "Antecipações" }, { href: "/loja/repasses/exportar", label: "Exportar CSV" }, { href: "/loja/repasses/ofx", label: "Extrato OFX" }],
+        links: [{ href: "/loja/repasses", label: "Antecipações" }, { href: "/loja/repasses/conta", label: "Conta Pix de recebimento" }, { href: "/loja/repasses/exportar", label: "Exportar CSV" }, { href: "/loja/repasses/ofx", label: "Extrato OFX" }],
         related: ["movimento-do-dia", "abrir-chamado"],
       },
       {
