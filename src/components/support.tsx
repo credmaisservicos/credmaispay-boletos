@@ -81,7 +81,8 @@ export async function SupportThread({ client, area, id, query, userId, financial
   const conversationHref = (page: number) => `${base}/${id}?${new URLSearchParams({ retorno: returnQuery, ...(page > 1 ? { mensagens: String(page) } : {}) })}#conversa`;
   const mine = (fromOperator: boolean) => area === "operator" ? fromOperator : !fromOperator;
 
-  const paused = operatorSide && ticket.status !== "closed" && Boolean(ticket.paused_until && Date.parse(ticket.paused_until) > clock());
+  const now = clock();
+  const paused = operatorSide && ticket.status !== "closed" && Boolean(ticket.paused_until && Date.parse(ticket.paused_until) > now);
   const category = supportCategory(workflow?.data?.category);
   const priority = supportPriority(workflow?.data?.priority);
   const quickReplies = operatorSide ? [...supportGuideReplies(category), ...(replies ?? [])] : [];
@@ -110,7 +111,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
         <span>Atualizado em {formatDateTime(ticket.last_message_at)}</span>
         {paused && <span>Em pausa até {formatDateTime(ticket.paused_until)}</span>}
         {priority && priority !== "normal" && <span className="support-priority">Prioridade {SUPPORT_PRIORITIES[priority].toLocaleLowerCase("pt-BR")}</span>}
-        {!paused && typeof responseDeadline.data === "string" && <SupportResponseDeadline deadline={responseDeadline.data} area={area} />}
+        {!paused && typeof responseDeadline.data === "string" && <SupportResponseDeadline deadline={responseDeadline.data} area={area} now={now} />}
         {operatorSide && workflow?.data?.assignee_id && <span>Respons?vel {authors.get(workflow.data.assignee_id) ?? "Operador"}</span>}
       </div>
       {application?.protocol && <Link className="table-link" href={(operatorSide ? "/operador" : "/loja") + "/solicitacoes/" + ticket.application_id}>Solicita??o {application.protocol}</Link>}

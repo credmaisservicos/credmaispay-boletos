@@ -25,7 +25,7 @@ type Agent = { user_id: string; display_name: string | null };
 const clock = () => Date.now();
 
 export const supportPath = (area: SupportArea) => area === "operator" ? "/operador/suporte" : "/loja/suporte";
-export function SupportResponseDeadline({ deadline, area, now = Date.now() }: { deadline: string; area: SupportArea; now?: number }) {
+export function SupportResponseDeadline({ deadline, area, now }: { deadline: string; area: SupportArea; now: number }) {
   const due = Date.parse(deadline);
   if (!Number.isFinite(due)) return null;
   const wait = deadlineStatus(due, now);
