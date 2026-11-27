@@ -285,6 +285,8 @@ Validação SQL da rodada com `202611260402`, `202611260410`, `202611260411` e `
 
 Validação do snapshot `5845bcf4` em worktree descartável com o lockfile congelado. Passaram 1.367/1.367 testes Node, lint, tipos e build local. As migrations posteriores recebem testes focados registrados nas respectivas tarefas.
 
+No Edge a 390 px, o snapshot `5845bcf4` passou em 168 telas de prévia dos quatro painéis. O roteiro reconhece que a rota de adesão de filiais volta à lista de contratos quando a versão não foi informada. A TV e o link de demonstração assinado exigem pareamento ou sessão e ficaram fora desse roteiro.
+
 ### Fase 16 — Credenciamento e aceite das lojas
 
 | Tarefa | Estado | Evidência |

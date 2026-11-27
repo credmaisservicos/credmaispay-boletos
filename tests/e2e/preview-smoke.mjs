@@ -26,6 +26,7 @@ const SKIP = new Map([
 ]);
 // Redirects that are part of the page's contract in preview.
 const EXPECTED_REDIRECTS = new Map([["/operador", "/operador/caixa"], ["/cliente", "/cliente/inicio"],
+  ["/operador/configuracoes/contratos-loja/filiais", "/operador/configuracoes/contratos-loja"],
   ["/cliente/indique", "/cliente/mais"], // the demo has no customer session, so no referral program
   ["/loja/recebiveis", "/loja/repasses"], ["/operador/feriados", "/operador/configuracoes/feriados"], // saved-link aliases
 ]);
