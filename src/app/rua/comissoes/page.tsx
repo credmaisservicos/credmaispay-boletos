@@ -26,7 +26,7 @@ export default async function Commissions({searchParams}:{searchParams:Promise<{
     : statuses[item.status] ?? "Situação indisponível";
   const href=(next:number)=>`/rua/comissoes?${new URLSearchParams({mes:month,filtro:status,pessoa:agent,pagina:String(next)})}`;
   return <div className="ob-page">
-    <div className="ob-hello om-rise"><h1>Extrato de comissões</h1></div>
+    <div className="ob-hello om-rise"><h1>Extrato de comissões</h1>{result && <div className="ob-acts"><a className="ob-btn" href={`/rua/comissoes/informe?${new URLSearchParams({mes:month,...(agent ? {pessoa:agent} : {})})}`}>Baixar informe mensal em PDF</a></div>}</div>
     <FieldEarningsNav month={month} current="comissoes" />
     <form method="get" className="capp-form rua-statement-filters" aria-label="Filtrar extrato">
       <label>Mês de geração<input id="commission-month" type="month" name="mes" min="2020-01" max="2099-12" defaultValue={month} required /></label>

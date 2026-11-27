@@ -8488,6 +8488,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      field_save_goal_targets: {
+        Args: {
+          p_conversions: number
+          p_max_delinquency_bps: number | null
+          p_month: string
+          p_opportunities: number
+          p_sales_target_cents: number | null
+          p_seller: string
+          p_visits: number
+        }
+        Returns: undefined
+      }
       field_save_opportunity: {
         Args: {
           p_id: string

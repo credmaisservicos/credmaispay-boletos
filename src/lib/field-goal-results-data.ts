@@ -4,7 +4,11 @@ import { fieldGoalMonth } from "@/lib/field-goal-results.mjs";
 import { previousFieldMonth } from "@/lib/panel-completion.mjs";
 import type { FieldGoal } from "@/lib/customer-field-modules-data";
 
-export type FieldGoalResult = FieldGoal & { proposals: number; sales: number; sales_cents: number; uncontacted_14d:number };
+export type FieldGoalResult = FieldGoal & {
+  proposals: number; sales: number; sales_cents: number; uncontacted_14d: number;
+  sales_target_cents?: number | null; max_delinquency_bps?: number | null;
+  due_installments?: number; overdue_installments?: number; delinquency_bps?: number | null;
+};
 export type FieldGoalResults = {
   month: string;
   me: { id: string; kind: "coordinator" | "seller" };

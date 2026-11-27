@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as fieldRules from '../src/lib/customer-field-modules.mjs';
 import * as filters from '../src/lib/commercial-alerts.mjs';
 import * as fieldReceipt from '../src/lib/security/field-receipt.mjs';
+import { loadTs } from './_ts-module.mjs';
 
 const require = createRequire(import.meta.url);
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -16,7 +17,7 @@ const form = values => { const data = new FormData(); for (const [key, value] of
 const cases = [
   { action: 'saveOpportunity', path: '/rua/oportunidades', rpc: 'field_save_opportunity', values: { id: ID, owner_id: OTHER, full_name: 'Ana Cliente', phone: '(11) 99999-0000', store_slug: 'centro', interest: '  Sofá da sala  ', stage: 'interested', return_on: '2026-12-01', notes: '  Prefere contato à tarde.\nNão ligar cedo.  ' }, invalid: { phone: '123' } },
   { action: 'logFieldContact', path: '/rua/agenda', rpc: 'field_log_contact', values: { id: ID, kind: 'message', result: '  Enviar catálogo\nna próxima semana.  ', return_on: '2026-12-02' }, invalid: { return_on: '2026-02-31' } },
-  { action: 'saveFieldGoal', path: '/rua/metas', rpc: 'field_save_goal', values: { seller_id: OTHER, month: '2026-08', visits: '12', opportunities: '15', conversions: '4' }, invalid: { conversions: '1.5' } },
+  { action: 'saveFieldGoal', path: '/rua/metas', rpc: 'field_save_goal_targets', values: { seller_id: OTHER, month: '2026-08', visits: '12', opportunities: '15', conversions: '4', sales_target: '2.500,99', max_delinquency: '3,25' }, invalid: { conversions: '1.5' } },
 ];
 function harness({ denied = false, rpcError = null, rpcThrows = false } = {}) {
   const calls = [], roles = [], invalidated = [];
@@ -26,7 +27,7 @@ function harness({ denied = false, rpcError = null, rpcThrows = false } = {}) {
     '@/lib/security/field-receipt.mjs': fieldReceipt,
     'next/navigation': { redirect: path => { throw new Error(`REDIRECT ${path}`); } },
     '@/lib/auth/access': { requireRole: async allowed => { roles.push([...allowed]); if (denied) throw new Error('access denied'); return { user: { id: ID }, client: { rpc: async (name, args) => { calls.push({ name, args }); if (rpcThrows) throw new Error('network unavailable'); return { error: rpcError }; } } }; } },
-    '@/lib/customer/session': {}, '@/lib/ui/money': {},
+    '@/lib/customer/session': {}, '@/lib/ui/money': loadTs('src/lib/ui/money.ts'),
     '@/lib/billing/buyer-company': {},
     '@/lib/customer-field-modules.mjs': fieldRules,
     '@/lib/commercial-alerts.mjs': filters,
@@ -94,6 +95,19 @@ test('metas volta ao mês validado enviado, ignorando mês e destino forjados no
   const h = harness();
   await assert.rejects(h.actions.saveFieldGoal({}, form({ ...cases[2].values, return_to: '/operador?mes=2026-11' })), /^Error: REDIRECT \/rua\/metas\?mes=2026-08&salvo=1$/);
   assert.equal(h.calls[0].args.p_month, '2026-08-01');
+  assert.equal(h.calls[0].args.p_sales_target_cents, 250099);
+  assert.equal(h.calls[0].args.p_max_delinquency_bps, 325);
+});
+
+test('metas diferencia teto de 0%, meta vazia e percentuais fora da faixa', async () => {
+  const h = harness();
+  const values = { ...cases[2].values, sales_target: '', max_delinquency: '0' };
+  await assert.rejects(h.actions.saveFieldGoal({}, form(values)), /REDIRECT/);
+  assert.equal(h.calls[0].args.p_sales_target_cents, null);
+  assert.equal(h.calls[0].args.p_max_delinquency_bps, 0);
+  const invalid = await h.actions.saveFieldGoal({}, form({ ...values, max_delinquency: '100,01' }));
+  assert.ok(invalid.message);
+  assert.equal(h.calls.length, 1);
 });
 
 function formMarkup(component, state, props) {

@@ -43,7 +43,7 @@ export function exportCents(value: unknown) {
   const cents = BigInt(String(value)), zero=BigInt(0), hundred=BigInt(100), absolute = cents < zero ? -cents : cents;
   return `${cents < zero ? "-" : ""}${absolute / hundred},${String(absolute % hundred).padStart(2,"0")}`;
 }
-type Column = [key: string, label: string, format?: "money" | "date" | "datetime"];
+type Column = [key: string, label: string, format?: "money" | "bps" | "date" | "datetime"];
 const columns: Record<string, Column[]> = {
   custos: [["id","ID"],["competence","Competência","date"],["category","Categoria (código)"],["description","Descrição"],["amount_cents","Valor (R$)","money"],["status","Situação (código)"]],
   prospeccao: [["id","ID"],["name","Loja prospectada"],["contact","Contato comercial"],["owner_id","Responsável (ID)"],["stage","Etapa (código)"],["next_contact_on","Próximo retorno","date"]],
@@ -52,7 +52,8 @@ const columns: Record<string, Column[]> = {
   "pos-venda": [["id","Venda (ID)"],["protocol","Protocolo"],["description","Produto"],["sale_amount_cents","Valor da venda (R$)","money"],["status","Situação da venda (código)"],["created_at","Venda criada em (Brasília)","datetime"],["aftersale_kind","Último evento (código)"],["scheduled_on","Entrega agendada","date"]],
   agenda: [["id","Item"],["kind","Tipo (código)"],["customer_name","Cliente"],["title","Descrição"],["due_on","Data prevista","date"],["status","Situação (código)"]],
   oportunidades: [["id","ID"],["full_name","Nome"],["phone","Telefone"],["interest","Interesse"],["owner_name","Responsável"],["stage","Etapa (código)"],["return_on","Próximo retorno","date"],["application_id","Proposta vinculada (ID)"],["sale_status","Situação da venda (código)"]],
-  metas: [["seller_id","Vendedor (ID)"],["name","Nome"],["month","Mês","date"],["visits","Meta de visitas"],["actual_visits","Visitas registradas"],["opportunities","Meta de oportunidades"],["actual_opportunities","Oportunidades criadas"],["conversions","Meta de fichas convertidas"],["actual_conversions","Fichas com venda no mês"],["proposals","Propostas criadas no mês (sem rascunhos)"],["sales","Vendas reais no mês"],["sales_cents","Valor das vendas reais (R$)","money"],["overdue","Retornos vencidos hoje"]],
+  metas: [["seller_id","Vendedor (ID)"],["name","Nome"],["month","Mês","date"],["visits","Meta de visitas"],["actual_visits","Visitas registradas"],["opportunities","Meta de oportunidades"],["actual_opportunities","Oportunidades criadas"],["conversions","Meta de fichas convertidas"],["actual_conversions","Fichas com venda no mês"],["proposals","Propostas criadas no mês (sem rascunhos)"],["sales","Vendas reais no mês"],["sales_cents","Valor das vendas reais (R$)","money"],["overdue","Retornos vencidos hoje"],
+    ["sales_target_cents","Meta de vendas (R$)","money"],["max_delinquency_bps","Inadimplência máxima (%)","bps"],["due_installments","Parcelas do mês com vencimento passado"],["overdue_installments","Parcelas em atraso hoje"],["delinquency_bps","Inadimplência das parcelas do mês (%)","bps"]],
   funil: [["section","População"],["metric","Indicador"],["value","Quantidade"],["base","Base de interesses (somente coorte)"],["sales_cents","Valor de vendas efetivadas (R$)","money"],["from","Desde","date"],["until","Até","date"]],
 };
 export function moduleExportTable(area: ExportArea, module: string, rows: Record<string, unknown>[]) {
@@ -61,7 +62,7 @@ export function moduleExportTable(area: ExportArea, module: string, rows: Record
   return { header: fields.map(([,label])=>label), rows: rows.map(row=>fields.map(([key,,format])=>{
     if(module==="interesses"&&!row.contact_shared_at&&(key==="contact_name"||key==="contact_phone"))return "";
     const value=row[key];if(value===null||value===undefined)return "";
-    if(format==="money")return exportCents(value);
+    if(format==="money"||format==="bps")return exportCents(value);
     if(format==="date")return String(value).slice(0,10).split("-").reverse().join("/");
     if(format==="datetime")return new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(String(value)));
     return String(value);

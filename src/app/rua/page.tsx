@@ -17,7 +17,7 @@ type Panel = {
   commission: { pending_cents: number; month_cents: number; paid_cents: number };
 };
 
-const PRE_LABELS: Record<string, string> = { new: "Enviada à loja", opened: "Recebida pela loja", converted: "Loja preparando proposta", discarded: "Descartada pela loja" };
+const PRE_LABELS: Record<string, string> = { new: "Enviada à loja", opened: "Recebida pela loja", converted: "Encaminhada pela loja", discarded: "Descartada pela loja" };
 const percent = (bps: number) => `${(bps / 100).toLocaleString("pt-BR")}%`;
 
 function stage(form: Form): { label: string; tone: string } {
@@ -44,9 +44,9 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
   if (error || !data) return <section className="capp-card"><ErrorNote retry>Não foi possível carregar seu painel.</ErrorNote></section>;
   const panel = data as Panel;
   const coordinator = panel.me.kind === "coordinator";
-  // Before the migration (or in preview) the panel sample is the fallback, without "carregar mais".
+  // Preview can supply the panel sample without a paginated source.
   const paged = !formsError && Array.isArray(pagedForms);
-  const forms = paged ? (pagedForms as Form[]).slice(0, formsLimit) : panel.forms;
+  const forms = paged ? (pagedForms as Form[]).slice(0, formsLimit) : formsError ? [] : panel.forms;
   const moreForms = paged && (pagedForms as Form[]).length > formsLimit && formsLimit < FORMS_MAX;
   return <div className="ob-page">
     <div className="ob-hello om-rise">
@@ -57,9 +57,9 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
     <FieldHomeFocus />
 
     <section className="ob-card" aria-labelledby="rua-forms-title">
-      <div className="ob-head"><h2 id="rua-forms-title">Fichas enviadas</h2><span className="ob-chip is-on">{forms.length}{moreForms ? "+" : ""}</span></div>
-      {formsError && <ErrorNote retry>A lista completa está indisponível. Abaixo estão apenas as fichas que o resumo conseguiu carregar.</ErrorNote>}
-      {forms.length === 0 ? <div className="rua-empty"><strong>Nenhuma ficha ainda</strong>Toque em “Nova ficha de cliente” para enviar a primeira à loja.<Link href="/rua/nova" className="ob-btn is-dark">Nova ficha de cliente</Link></div>
+      <div className="ob-head"><h2 id="rua-forms-title">Fichas enviadas</h2>{!formsError && <span className="ob-chip is-on">{forms.length}{moreForms ? "+" : ""}</span>}</div>
+      {formsError ? <ErrorNote retry>Não foi possível consultar o andamento das fichas.</ErrorNote>
+        : forms.length === 0 ? <div className="rua-empty"><strong>Nenhuma ficha ainda</strong>Toque em “Nova ficha de cliente” para enviar a primeira à loja.<Link href="/rua/nova" className="ob-btn is-dark">Nova ficha de cliente</Link></div>
         : <div className="rua-list">{forms.map((form) => {
           const current = stage(form);
           return <div key={form.id} className="rua-row" id={`ficha-${form.id}`}>

@@ -60,11 +60,18 @@ export async function logFieldContact(_previous: FieldFormState, form: FormData)
 }
 export async function saveFieldGoal(_previous: FieldFormState, form: FormData): Promise<FieldFormState> {
  const {client}=await requireRole(["field_agent"]);
- const values = submittedValues(form, ["seller_id", "month", "visits", "opportunities", "conversions"]);
+ const values = submittedValues(form, ["seller_id", "month", "visits", "opportunities", "conversions", "sales_target", "max_delinquency"]);
  const seller=text(form,"seller_id"),month=text(form,"month"),visits=boundedInteger(text(form,"visits"),0,100000),opportunities=boundedInteger(text(form,"opportunities"),0,100000),conversions=boundedInteger(text(form,"conversions"),0,100000);
  if(!uuid(seller)||!validMonth(month)||visits===null||opportunities===null||conversions===null) return { message: "Confira o vendedor, o mês e as metas inteiras entre 0 e 100.000.", values };
+ const salesTarget = values.sales_target ? parseMoneyCents(values.sales_target) : 0;
+ const delinquency = values.max_delinquency ? parseMoneyCents(values.max_delinquency) : null;
+ if (!Number.isSafeInteger(salesTarget) || salesTarget < 0) return { message: "Informe um valor de vendas válido em reais.", values };
+ if (delinquency !== null && (!/^\d{1,3}(?:[.,]\d{1,2})?$/.test(values.max_delinquency) || !Number.isInteger(delinquency) || delinquency > 10000)) {
+  return { message: "Informe uma inadimplência máxima de 0% a 100%, com até duas casas decimais.", values };
+ }
  try {
-  const {error}=await client.rpc("field_save_goal",{p_seller:seller,p_month:`${month}-01`,p_visits:visits,p_opportunities:opportunities,p_conversions:conversions});
+  const {error}=await client.rpc("field_save_goal_targets",{p_seller:seller,p_month:`${month}-01`,p_visits:visits,p_opportunities:opportunities,p_conversions:conversions,
+   p_sales_target_cents:salesTarget || null,p_max_delinquency_bps:delinquency});
   if(error) return { message: "Não foi possível salvar as metas. Confira seu acesso à equipe e tente novamente.", values };
  } catch { return { message: "Não foi possível salvar agora. Suas metas foram mantidas; tente novamente.", values }; }
  revalidatePath("/rua/metas");redirect(`/rua/metas?mes=${month}&salvo=1`);

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import * as jsxRuntime from "react/jsx-runtime";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const id = "123e4567-e89b-12d3-a456-426614174000";
 const token = "A".repeat(43);
@@ -86,4 +89,33 @@ test("Rua opportunity attaches the company through its owner-checked RPC and pre
   const state = await rejected.action.submitOpportunityForm({}, form(company));
   assert.match(state.message, /pneus/);
   assert.equal(state.values.buyer_cnpj, company.buyer_cnpj);
+});
+
+test("Rua mostra andamento paginado e indica indisponibilidade sem atribuir a venda do resumo antigo", async () => {
+  const nothing = () => null;
+  const form = { id, name: "Comprador QA", store: "Unidade QA", agent: "Vendedor QA", created_at: "2026-11-26", pre_status: "converted", application_status: "submitted" };
+  const panel = { me: { kind: "seller", name: "Vendedor QA", rate_bps: 200 }, late: [], commission: { pending_cents: 0, month_cents: 0, paid_cents: 0 }, forms: [{ ...form, name: "Resumo antigo", sale_status: "cancelled" }] };
+  const calls = [];
+  let unavailable = false;
+  const { default: Page } = loadTs("src/app/rua/page.tsx", {
+    "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" }, "lucide-react": new Proxy({}, { get: () => nothing }),
+    "@/components/modal-action": { ModalAction: nothing }, "@/components/field-home-focus": { FieldHomeFocus: nothing },
+    "@/components/ui": { ErrorNote: ({ children }) => createElement("p", null, children) },
+    "@/lib/auth/access": { requireRole: async (roles) => {
+      assert.deepEqual(roles, ["field_agent"]);
+      return { client: { rpc: async (rpc, args) => {
+        calls.push({ rpc, args });
+        return rpc === "field_panel" ? { data: panel } : unavailable ? { error: true } : { data: [form] };
+      } } };
+    } },
+    "@/lib/ui/search-params.mjs": { queryText: value => value ?? "" },
+    "@/lib/ui/labels": { APPLICATION_STATUS_LABELS: { submitted: "Em análise" }, formatCents: String, formatDateTime: String },
+  });
+  const render = async () => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ fichas: "50" }) }));
+  assert.match(await render(), /Comprador QA.*Em análise/);
+  assert.deepEqual(calls.find(call => call.rpc === "field_forms_page").args, { p_limit: 50 });
+  unavailable = true;
+  const failed = await render();
+  assert.match(failed, /Não foi possível consultar o andamento/);
+  assert.doesNotMatch(failed, /Resumo antigo|Venda cancelada|Nenhuma ficha ainda/);
 });

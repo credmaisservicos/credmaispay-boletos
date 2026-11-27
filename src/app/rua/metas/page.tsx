@@ -6,12 +6,15 @@ import { loadFieldGoalResults } from "@/lib/field-goal-results-data";
 import { goalProgress } from "@/lib/field-goal-results.mjs";
 import { FieldModuleFeedback } from "../oportunidades/customer-field-modules-ui";
 import { FieldEarningsNav } from "../field-nav";
+import { formatCents } from "@/lib/ui/labels";
 
-function Progress({ label, actual, target }: { label: string; actual: number; target: number }) {
+const formatPercent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
+
+function Progress({ label, actual, target, format = String }: { label: string; actual: number; target: number; format?: (value: number) => string }) {
   const progress = goalProgress(actual, target);
-  return <div className="rua-meter"><div className="rua-meter-top"><span>{label}</span><strong>{actual} / {target > 0 ? target : "sem meta"}</strong></div>
+  return <div className="rua-meter"><div className="rua-meter-top"><span>{label}</span><strong>{format(actual)} / {target > 0 ? format(target) : "sem meta"}</strong></div>
     {progress.percent !== null && <div className="ob-track" role="img" aria-label={`${label}: ${progress.percent}% da meta`}><i className="om-grow" style={{ width: `${Math.min(100, progress.percent)}%` }} /></div>}
-    {progress.percent !== null && <small>{progress.remaining > 0 ? "Faltam " + progress.remaining : progress.excess > 0 ? "Meta superada em " + progress.excess : "Meta atingida"}</small>}
+    {progress.percent !== null && <small>{progress.remaining > 0 ? "Faltam " + format(progress.remaining) : progress.excess > 0 ? "Meta superada em " + format(progress.excess) : "Meta atingida"}</small>}
   </div>;
 }
 
@@ -19,7 +22,6 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
   const params = await searchParams;
   const { results, month, previousResults, previousMonth } = await loadFieldGoalResults(params.mes);
   if (!results) return <div className="ob-page"><h1>Metas e resultados</h1><FieldEarningsNav month={month} current="metas" /><section className="capp-card"><p role="alert">Não foi possível carregar as metas. Tente novamente.</p></section></div>;
-  const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   return <div className="ob-page">
     <div className="ob-hello om-rise"><div><h1>Metas e resultados</h1></div><div className="ob-acts"><a className="ob-btn" href={`/rua/exportar-modulos?modulo=metas&mes=${month}`}>Exportar CSV</a></div></div>
     <FieldEarningsNav month={month} current="metas" />
@@ -30,8 +32,13 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
       <Progress label="Visitas" actual={goal.actual_visits} target={goal.visits} />
       <Progress label="Oportunidades" actual={goal.actual_opportunities} target={goal.opportunities} />
       <Progress label="Oportunidades com venda real" actual={goal.actual_conversions} target={goal.conversions} />
+      <Progress label="Valor vendido" actual={goal.sales_cents} target={goal.sales_target_cents ?? 0} format={formatCents} />
+      <div className="rua-meter"><div className="rua-meter-top"><span>Inadimplência da carteira</span><strong>{goal.delinquency_bps == null ? "Sem base" : formatPercent.format(goal.delinquency_bps / 10000)}</strong></div>
+        <small>{goal.delinquency_bps == null ? "Nenhuma parcela do mês com vencimento já passado." : `${goal.overdue_installments} de ${goal.due_installments} parcelas vencidas seguem em aberto.`}</small>
+        {goal.max_delinquency_bps != null && <small>Teto de {formatPercent.format(goal.max_delinquency_bps / 10000)}{goal.delinquency_bps != null && (goal.delinquency_bps <= goal.max_delinquency_bps ? " · Dentro da meta" : " · Acima da meta")}</small>}
+      </div>
       <h3>Atividade real vinculada às fichas</h3>
-      <dl className="rua-facts"><div><dt>Propostas criadas</dt><dd>{goal.proposals}</dd></div><div><dt>Vendas efetivadas</dt><dd>{goal.sales}</dd></div><div><dt>Valor vendido</dt><dd>{money.format(goal.sales_cents / 100)}</dd></div></dl>
+      <dl className="rua-facts"><div><dt>Propostas criadas</dt><dd>{goal.proposals}</dd></div><div><dt>Vendas efetivadas</dt><dd>{goal.sales}</dd></div></dl>
       {results.me.kind === "coordinator" && goal.seller_id !== results.me.id && results.members.some(member => member.id === goal.seller_id) && <ModalAction label="Definir metas deste mês" title="Definir metas deste mês" triggerClassName="ob-btn">
         <FieldGoalForm goal={goal} month={month} /></ModalAction>}
     </section>)}</div>}
@@ -40,6 +47,7 @@ export default async function Goals({ searchParams }: { searchParams: Promise<{ 
       <div className="ob-fold-content">
         <p className="capp-muted">Período mensal no horário de Brasília. Visitas são contatos registrados pelo vendedor; oportunidades seguem o responsável atual na equipe de origem. A meta de conversões mede oportunidades com ao menos uma venda real vinculada no mês. Alterar a situação do contato não gera conversão.</p>
         <p className="capp-muted">Propostas contam solicitações reais vinculadas às fichas, sem rascunhos, pela data de criação da proposta. Vendas efetivadas contam vendas vinculadas não canceladas, pela data da venda. São atividades mensais independentes: uma venda pode vir de proposta de outro mês, e uma ficha pode gerar mais de uma venda. O valor vendido é o valor da venda, sem somar juros, dívida ou recebimentos. Propostas não têm meta própria. Retornos vencidos mostram a posição de hoje.</p>
+        <p className="capp-muted">A inadimplência é a proporção de parcelas do mês que já venceram e continuam em aberto hoje. Parcelas de acordos substituem as parcelas originais renegociadas. Os resultados de meses anteriores podem mudar com pagamentos ou acordos registrados depois.</p>
       </div>
     </details>
   </div>;

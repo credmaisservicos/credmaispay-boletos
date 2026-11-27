@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { logFieldContact, saveFieldGoal, saveOpportunity, type FieldFormState } from "@/app/actions/customer-field-modules";
-import type { FieldGoal, FieldOpportunity } from "@/lib/customer-field-modules-data";
+import type { FieldOpportunity } from "@/lib/customer-field-modules-data";
+import type { FieldGoalResult } from "@/lib/field-goal-results-data";
 
 type OpportunityProps = {
   me: { id: string; kind: "coordinator" | "seller" };
@@ -47,12 +48,18 @@ export function FieldContactForm({ item, returnTo }: { item: Pick<FieldOpportuni
   </form>;
 }
 
-export function FieldGoalForm({ goal, month }: { goal: Pick<FieldGoal, "seller_id" | "visits" | "opportunities" | "conversions">; month: string }) {
+export function FieldGoalForm({ goal, month }: { goal: Pick<FieldGoalResult, "seller_id" | "visits" | "opportunities" | "conversions" | "sales_target_cents" | "max_delinquency_bps">; month: string }) {
   const [state, formAction, pending] = useActionState<FieldFormState, FormData>(saveFieldGoal, {});
+  const decimal = (value?: number | null) => value == null ? "" : (value / 100).toFixed(2).replace(".", ",");
   return <form action={formAction} className="capp-form" key={JSON.stringify(state.values ?? {})}>
     {state.message && <p className="capp-toast is-bad" role="alert">{state.message}</p>}
     <input type="hidden" name="seller_id" value={goal.seller_id} /><input type="hidden" name="month" value={month} />
     {([["visits", "Visitas", goal.visits], ["opportunities", "Oportunidades", goal.opportunities], ["conversions", "Oportunidades com venda real", goal.conversions]] as const).map(([key, label, value]) => <div key={key}><label htmlFor={`${goal.seller_id}-${key}`}>{label}</label><input name={key} id={`${goal.seller_id}-${key}`} type="number" min="0" max="100000" required defaultValue={state.values?.[key] ?? value} /></div>)}
+    <label htmlFor={`${goal.seller_id}-sales-target`}>Valor de vendas desejado (R$)</label>
+    <input name="sales_target" id={`${goal.seller_id}-sales-target`} inputMode="decimal" defaultValue={state.values?.sales_target ?? decimal(goal.sales_target_cents)} />
+    <label htmlFor={`${goal.seller_id}-delinquency`}>Inadimplência máxima (%)</label>
+    <input name="max_delinquency" id={`${goal.seller_id}-delinquency`} inputMode="decimal" defaultValue={state.values?.max_delinquency ?? decimal(goal.max_delinquency_bps)} />
+    <p className="capp-muted">Deixe o campo em branco para ficar sem meta para esse indicador.</p>
     <button className="capp-button" type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar metas"}</button>
   </form>;
 }
