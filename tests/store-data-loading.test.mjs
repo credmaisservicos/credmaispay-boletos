@@ -49,6 +49,27 @@ function loadModule(path, overrides) {
 }
 const loadPage = (path, overrides) => loadModule(path, overrides).default;
 
+test("store home remembers a folded card per account and unit", () => {
+  const values = new Map();
+  const node = { open: false };
+  const { StoreHomeFold } = loadModule("../src/components/store/home-fold.tsx", {
+    react: { useRef: () => ({ current: node }), useEffect: (effect) => effect() },
+  });
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) } });
+  try {
+    const show = (owner) => StoreHomeFold({ preference: `home:${owner}:notices`, children: "Avisos" });
+    show("account-a:unit-a").props.onToggle({ currentTarget: { open: true } });
+    show("account-a:unit-b");
+    assert.equal(node.open, false);
+    show("account-a:unit-a");
+    assert.equal(node.open, true);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+    else delete globalThis.localStorage;
+  }
+});
+
 test("store TV uses the exact valid-approval count and displays unavailable on failure", async () => {
   let unavailable = false;
   const rpc = [];

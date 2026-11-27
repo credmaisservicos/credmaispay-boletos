@@ -9,6 +9,7 @@ import { StorePriorityList, type StorePriorityItem } from "@/components/store/pr
 import { CpfLookup } from "@/components/store/cpf-lookup";
 import { HomeShortcuts } from "@/components/store/home-shortcuts";
 import { QueuePauseNotice, loadQueuePause } from "@/components/store/queue-pause-notice";
+import { StoreHomeFold } from "@/components/store/home-fold";
 import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
 import { LineChart } from "@/components/charts";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
@@ -230,6 +231,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   ].filter(Boolean);
 
   const extraNotices = notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)));
+  const foldPreference = `cmp-store-home:${user.id}:${storeId}`;
   const counterName = counterRequest && !recent.error ? recent.customers.get(counterRequest.customer_id) ?? "Cliente" : null;
 
   // Sparkline (month sales) and month bars, both in ink: the current month is the solid one.
@@ -266,15 +268,17 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     <div className="bento-attention">
       {(summaryUnavailable || inReview.error || payoutUnavailable || (!seesMoney && todayApprovals.error)) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
       {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
-      <QueuePauseNotice client={client} />
-      {notices.filter((notice) => notice && ["setup", "fees"].includes(String(notice.key)))}
       {!terms && <form action={acceptStaffTerms} className="detail-card terms-card"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
     </div>
 
     <div className={`bento-grid${seesMoney ? " has-money" : ""}`}>
       <h2 className="screen-reader-only">O movimento da loja hoje, {formatDay(today)}</h2>
       <section className="ob-card ob-dark bento-focus" aria-labelledby="store-counter-title">
-        <div className="ob-head"><h2 id="store-counter-title">Agora no balcão</h2>{counterRequest && !recent.error ? <WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /> : <span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span>}</div>
+        <div className="ob-head"><h2 id="store-counter-title">Agora no balcão</h2>{recent.error ? <span className="ob-quiet">Atualização indisponível</span> : counterRequest ? <WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /> : <span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span>}</div>
+        <div className="bento-attention">
+          <QueuePauseNotice client={client} />
+          {notices.filter((notice) => notice && ["setup", "fees"].includes(String(notice.key)))}
+        </div>
         {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus">
           <div className="bento-counter-title"><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong className="ob-dark-title">{counterName}</strong></div>
           <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
@@ -347,7 +351,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         </dl></>}
       </aside>
 
-      <details id="resultados" className="ob-card ob-fold bento-chart">
+      <StoreHomeFold id="resultados" className="ob-card ob-fold bento-chart" preference={`${foldPreference}:historico`}>
         <summary className="disclosure-button">Vendas por mês</summary>
         <div className="ob-fold-content">
           {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${row.label}: ${formatCents(row.value)}`} data-tip={`${row.label}
@@ -355,18 +359,18 @@ ${formatCents(row.value)}`}>
             <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
           {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
         </div>
-      </details>
+      </StoreHomeFold>
 
       <section className="ob-card bento-extras" aria-labelledby="store-extras-title">
         <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2><Link href="/loja/modulos" className="ob-chip">Todos os módulos <ArrowRight size={16} aria-hidden /></Link></div>
         {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="bento-row"><span>Prontos para nova compra <small>{repurchaseCount} cliente(s) com bom histórico</small></span><ArrowRight size={15} aria-hidden /></Link>}
-        <details className="bento-fold"><summary>Resultados do dia <span>Atividade e totais</span></summary><dl className="bento-legend">
+        <StoreHomeFold preference={`${foldPreference}:dia`}><summary>Resultados do dia <span>Atividade e totais</span></summary><dl className="bento-legend">
           <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
           {seesMoney && <div><dt>Solicitações aprovadas hoje</dt><dd>{todayApprovals.error ? "Indisponível" : todayApprovals.count ?? 0}</dd></div>}
           <div><dt>Vendas concluídas · todo o histórico</dt><dd><Link href="/loja/solicitacoes?filtro=vendidas">{completed.error ? "Indisponível" : completed.count ?? 0}</Link></dd></div>
           {seesMoney && <><div><dt>Antecipações geradas hoje</dt><dd>{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount}`}</dd></div><div><dt>Antecipações concluídas · total</dt><dd><Link href="/loja/repasses">{payoutUnavailable ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
-        </dl></details>
-        {seesMoney && <details className="bento-fold" open={Boolean(recentPayouts.error)}><summary>Antecipações recentes <span>Últimos 6 registros</span></summary><section aria-labelledby="store-recent-payouts"><h3 id="store-recent-payouts" className="screen-reader-only">Antecipações recentes</h3>
+        </dl></StoreHomeFold>
+        {seesMoney && <StoreHomeFold preference={`${foldPreference}:antecipacoes`} forceOpen={Boolean(recentPayouts.error)}><summary>Antecipações recentes <span>Últimos 6 registros</span></summary><section aria-labelledby="store-recent-payouts"><h3 id="store-recent-payouts" className="screen-reader-only">Antecipações recentes</h3>
           {recentPayouts.error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
           {!recentPayouts.error && payouts.length === 0 && <p className="ob-quiet">Nenhuma antecipação ainda. Ela aparece quando a venda é concluída (contrato aceito e entrada paga).</p>}
           {payouts.length > 0 && <ul className="bento-list">{payouts.map((payout) => {
@@ -374,11 +378,11 @@ ${formatCents(row.value)}`}>
             const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
             return <li key={payout.id}><span><strong>{sale?.customerName ?? "Cliente"}</strong><small>{payoutSourceLabel(payout.source)}{sale?.protocol ? ` · ${sale.protocol}` : ""} · {formatDateTime(payout.created_at)}</small></span><span><strong>{formatCents(payout.amount_cents)}</strong><span className={`status-pill ${status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span></span></li>;
           })}</ul>}
-          </section><details className="bento-fold-inner"><summary>Evolução das antecipações</summary><LineChart title="Antecipações geradas" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></details>
-        </details>}
-        {canSell && <details className="bento-fold"><summary>Contatos para acompanhar <span>Orçamentos, retornos e interesses</span></summary><StoreCommercialAlerts /></details>}
-        {extraNotices.length > 0 && <details className="bento-fold"><summary>Novidades e oportunidades <span>Comunicados e oportunidades</span></summary><div className="bento-notices">{extraNotices}</div></details>}
-        {askNps && terms && <details className="bento-fold"><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></details>}
+          </section><StoreHomeFold className="bento-fold-inner" preference={`${foldPreference}:evolucao`}><summary>Evolução das antecipações</summary><LineChart title="Antecipações geradas" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></StoreHomeFold>
+        </StoreHomeFold>}
+        {canSell && <StoreHomeFold preference={`${foldPreference}:contatos`}><summary>Contatos para acompanhar <span>Orçamentos, retornos e interesses</span></summary><StoreCommercialAlerts /></StoreHomeFold>}
+        {extraNotices.length > 0 && <StoreHomeFold preference={`${foldPreference}:novidades`}><summary>Novidades e oportunidades <span>Comunicados e oportunidades</span></summary><div className="bento-notices">{extraNotices}</div></StoreHomeFold>}
+        {askNps && terms && <StoreHomeFold preference={`${foldPreference}:avaliacao`}><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></StoreHomeFold>}
       </section>
     </div>
     <section className="ob-card bento-shortcuts" aria-labelledby="store-favorites-title">
