@@ -24,7 +24,7 @@ for (const [path, capability] of Object.entries(routes)) {
     const route = loadTs(`src/app/operador/${path}/route.ts`, {
       "@/lib/auth/access": { getAccessContext: async () => ({ membership, client }) },
       "@/lib/operator/permissions": permissions,
-      "@/lib/queries/sales": { loadSales: touched },
+      "@/lib/queries/sales": { loadSalesExport: touched },
       "@/lib/queries/reports": { reportPeriod: () => ({}) },
       "@/lib/queries/batch": { selectAllPages: touched },
       "@/lib/operator/payouts": { readOperatorPayoutFilters: () => ({}), loadOperatorPayoutPage: touched },

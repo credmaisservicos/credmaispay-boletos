@@ -138,6 +138,31 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   const liveSales = () => mine("sales").filter((row) => row.status !== "cancelled");
   const appOf = (sale: Row) => table("applications").find((row) => row.id === sale.application_id);
 
+  if (name === "operator_sales_page" && !scope) {
+    const query = String(args.p_query ?? "").toLocaleLowerCase("pt-BR"), digits = query.replace(/\D/g, "");
+    const active = table("sales").filter(sale => inScope(sale) && (!args.p_status || sale.status === args.p_status)
+      && (!args.p_from || brazilDay(sale.created_at) >= String(args.p_from))
+      && (!args.p_until || brazilDay(sale.created_at) <= String(args.p_until)))
+      .map(sale => {
+        const app = appOf(sale), customer = table("customers").find(row => row.id === app?.customer_id && row.store_id === sale.store_id);
+        const store = table("stores").find(row => row.id === sale.store_id);
+        return { sale, app, customer, store };
+      }).filter(({ app, customer }) => !query || [app?.protocol, customer?.full_name].some(value => String(value ?? "").toLocaleLowerCase("pt-BR").includes(query))
+        || (digits.length >= 3 && String(customer?.cpf ?? "").includes(digits)))
+      .sort((a, b) => String(b.sale.created_at).localeCompare(String(a.sale.created_at)) || String(b.sale.id).localeCompare(String(a.sale.id)));
+    const exporting = args.p_export === true;
+    const start = exporting ? Math.max(0, active.findIndex(({ sale }) => sale.id === args.p_after_id) + 1) : (Math.max(1, Number(args.p_page) || 1) - 1) * 50;
+    const rows = active.slice(start, start + (exporting ? 500 : 50)).map(({ sale, app, customer, store }) => {
+      const { id, store_id, application_id, status, sale_amount_cents, entry_cents, installment_count, total_installments_cents, entry_status, created_at } = sale;
+      const parts = table("installments").filter(part => part.sale_id === id && part.store_id === store_id);
+      const open = parts.filter(isOpen);
+      return { id, store_id, application_id, status, sale_amount_cents, entry_cents, installment_count, total_installments_cents, entry_status, created_at,
+        customerName: customer?.full_name ?? "Cliente", protocol: app?.protocol ?? "", storeName: store?.name ?? "Loja",
+        paidCount: parts.filter(part => part.status === "paid").length, overdueCount: open.filter(part => String(part.due_on) < String(args.p_today)).length, openCents: cents(open) };
+    });
+    return { data: { total: exporting ? null : active.length, rows } };
+  }
+
   if (!scope && name === "operator_ratings_totals") {
     const scores = table("customer_ratings").filter((row) => inScope(row)
       && (args.p_score == null || args.p_score === row.store_stars || args.p_score === row.service_stars)
