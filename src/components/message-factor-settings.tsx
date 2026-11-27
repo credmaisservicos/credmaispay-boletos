@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
-import { removeAccountFactor } from "@/app/actions/account-security";
+import { beginAccountFactor, removeAccountFactor } from "@/app/actions/account-security";
 import { sendMessageCode, type MessageChannel } from "@/lib/auth/mfa-channel";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { maskPhone } from "@/lib/ui/masks";
@@ -28,16 +28,14 @@ export function MessageFactorSettings({ initialFactor, guided = false }: { initi
     const client = createSupabaseBrowserClient();
     if (!client) return;
     setBusy(true);
-    // Leftover unverified phone factors (abandoned setups) are removed so a new one can be created.
-    const { data: factors } = await client.auth.mfa.listFactors();
-    for (const factor of factors?.all ?? []) {
-      if (factor.status !== "verified" && factor.factor_type === "phone") await client.auth.mfa.unenroll({ factorId: factor.id });
+    try {
+      const result = await beginAccountFactor("phone", digits);
+      const challengeId = result?.type === "phone" ? await sendMessageCode(client, result.factorId, channel) : null;
+      if (result && challengeId) setPending({ factorId: result.factorId, challengeId, channel });
+      else setMessage({ tone: "error", text: "Não foi possível enviar o código. Confira o número e tente novamente." });
+    } finally {
+      setBusy(false);
     }
-    const { data, error } = await client.auth.mfa.enroll({ factorType: "phone", phone: `+55${digits}`, friendlyName: `Mensagem ${new Date().toISOString().slice(0, 10)}` });
-    const challengeId = !error && data ? await sendMessageCode(client, data.id, channel) : null;
-    setBusy(false);
-    if (!data || !challengeId) { setMessage({ tone: "error", text: "Não foi possível enviar o código. Confira o número e tente novamente." }); return; }
-    setPending({ factorId: data.id, challengeId, channel });
   }
 
   async function confirm(event: FormEvent<HTMLFormElement>) {

@@ -4,6 +4,40 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { isPreviewMode } from "@/lib/preview/client";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export async function beginAccountFactor(factorType: "totp" | "phone", phone?: string) {
+  if (factorType !== "totp" && (factorType !== "phone" || typeof phone !== "string" || !/^\d{11}$/.test(phone))) return null;
+  if (await isPreviewMode()) return null;
+  // First activation happens before the account passes the panel's second-factor gate.
+  const client = await createSupabaseServerClient({ unit: null });
+  if (!client) return null;
+  const { data: { user }, error: userError } = await client.auth.getUser();
+  if (userError || !user) return null;
+  const { data: membership, error: membershipError } = await client.from("user_memberships")
+    .select("role,active").eq("user_id", user.id).maybeSingle();
+  if (membershipError || !membership?.active || !["operator", "operator_function", "store_admin", "store_staff"].includes(membership.role)) return null;
+
+  const factors = user.factors ?? [];
+  if (factors.some(factor => factor.status === "verified" && factor.factor_type === factorType)) return null;
+  if (factors.some(factor => factor.status === "verified")) {
+    const path = membership.role === "operator" ? "/operador/conta" : membership.role === "operator_function" ? "/inicio" : "/loja/conta";
+    await requireFreshMfa(client, path);
+  }
+  for (const factor of factors) {
+    if (factor.status === "unverified" && factor.factor_type === factorType) {
+      await client.auth.mfa.unenroll({ factorId: factor.id });
+    }
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (factorType === "phone") {
+    const { data, error } = await client.auth.mfa.enroll({ factorType, phone: `+55${phone}`, friendlyName: `Mensagem ${today}` });
+    return error || !data ? null : { factorId: data.id, type: factorType };
+  }
+  const { data, error } = await client.auth.mfa.enroll({ factorType, friendlyName: `App autenticador ${today}` });
+  return error || !data?.totp ? null : { factorId: data.id, type: factorType, qrCode: data.totp.qr_code, secret: data.totp.secret };
+}
 
 async function account() {
   if (await isPreviewMode()) return null;

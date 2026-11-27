@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
-import { removeAccountFactor } from "@/app/actions/account-security";
+import { beginAccountFactor, removeAccountFactor } from "@/app/actions/account-security";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Enrollment = { factorId: string; qrCode: string; secret: string };
@@ -26,18 +26,14 @@ export function TwoFactorSettings({ initialFactor }: { initialFactor: { id: stri
 
   async function start() {
     setMessage(null);
-    const client = createSupabaseBrowserClient();
-    if (!client) return;
     setBusy(true);
-    // Leftover unverified factors (abandoned setups) are removed so a new one can be created.
-    const { data: factors } = await client.auth.mfa.listFactors();
-    for (const factor of factors?.all ?? []) {
-      if (factor.status !== "verified") await client.auth.mfa.unenroll({ factorId: factor.id });
+    try {
+      const result = await beginAccountFactor("totp");
+      if (result?.type === "totp") setEnrollment(result);
+      else setMessage({ tone: "error", text: "Não foi possível iniciar a configuração. Tente novamente." });
+    } finally {
+      setBusy(false);
     }
-    const { data, error } = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: `App autenticador ${new Date().toISOString().slice(0, 10)}` });
-    setBusy(false);
-    if (error || !data) { setMessage({ tone: "error", text: "Não foi possível iniciar a configuração. Tente novamente." }); return; }
-    setEnrollment({ factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
   }
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
