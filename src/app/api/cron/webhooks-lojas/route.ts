@@ -3,6 +3,9 @@ import { bearerMatches } from "@/lib/security/secret";
 import { readStoreWebhookSecret, storeWebhookKey } from "@/lib/store/webhook-key";
 import { sendStoreWebhook } from "@/lib/store/webhook-transport";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { Database } from "@/lib/supabase/database.types";
+
+type ClaimedWebhook = Database["public"]["Functions"]["claim_store_webhooks"]["Returns"][number];
 
 export async function POST(request: Request) {
   if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -16,7 +19,7 @@ export async function POST(request: Request) {
     await admin.rpc("record_heartbeat", { p_job: "store_webhooks", p_ok: false, p_error: "claim_unavailable" });
     return NextResponse.json({ error: "claim_unavailable" }, { status: 503 });
   }
-  const results = await Promise.all(data.map(async (delivery) => {
+  const results = await Promise.all(data.map(async (delivery: ClaimedWebhook) => {
     const secret = readStoreWebhookSecret(key, delivery.store_id, delivery.endpoint_id, delivery.secret_box);
     const outcome = secret ? await sendStoreWebhook({ url: delivery.endpoint_url, body: JSON.stringify(delivery.event), secret })
       : { ok: false as const, status: null, error: "invalid_secret" };
