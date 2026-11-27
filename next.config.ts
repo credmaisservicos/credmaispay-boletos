@@ -3,7 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Self-contained server for the Docker image (see Dockerfile).
   output: "standalone",
-  outputFileTracingIncludes: { "/operador/configuracoes/contratos-loja": ["./docs/contratos/lojas/*.md"] },
+  outputFileTracingIncludes: {
+    "/operador/configuracoes/contratos-loja": ["./docs/contratos/lojas/*.md"],
+    "/operador/configuracoes/contratos-loja/minutas": ["./docs/contratos/minutas/*.pdf"],
+  },
   // The panels must never be embedded in another site (clickjacking).
   async headers() {
     return [{

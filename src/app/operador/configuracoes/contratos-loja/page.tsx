@@ -61,6 +61,14 @@ export default async function StoreTermsSettings({ searchParams }: { searchParam
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="settings-section-body">
       <section className="detail-card is-wide">
+        <h2>Minutas para conferência</h2>
+        <p>Para revisão interna. A liberação para aceite depende da confirmação da credora e da aprovação das condições de cada unidade.</p>
+        <div className="flex flex-wrap gap-2">
+          <a className="button-secondary" href="/operador/configuracoes/contratos-loja/minutas?contrato=credmaispay-loja">CredMaisPay e loja (PDF)</a>
+          <a className="button-secondary" href="/operador/configuracoes/contratos-loja/minutas?contrato=loja-cliente">Loja e cliente (PDF)</a>
+        </div>
+      </section>
+      <section className="detail-card is-wide">
         <h2>Preparar nova versão</h2>
         <p>O sistema guarda os documentos desta versão para a revisão de outro administrador.</p>
         {preview ? <p>As ações ficam disponíveis no ambiente autenticado.</p> : <SettingsForm formKey="storeTermsPublication" action={proposeStoreTermsPublication} className="decision-form">
