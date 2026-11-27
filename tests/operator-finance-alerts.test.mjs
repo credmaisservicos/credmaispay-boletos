@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { operatorCan } from "../src/lib/operator/permissions.ts";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -82,7 +83,7 @@ test("reconciliation CSV walks every page and keeps a known zero amount", async 
   let count = 101;
   const { GET } = load("../src/app/operador/conciliacao/exportar/route.ts", {
     "@/lib/auth/access": { getAccessContext: async () => ({
-      membership: { active: true, role: "operator" },
+      membership: { active: true, role: "operator", operator_role: "finance" },
       client: { rpc: async (name, args) => {
         calls.push([name, args]);
         const items = args.p_page === 1
@@ -92,6 +93,7 @@ test("reconciliation CSV walks every page and keeps a known zero amount", async 
       } },
     }) },
     "@/lib/csv": { csvDateTime: String, csvMoney: String, auditedCsvResponse: (_client, _request, _scope, _name, _columns, rows) => { csvRows = rows; return new Response("ok"); } },
+    "@/lib/operator/permissions": { operatorCan },
     "@/lib/operator/reconciliation": reconciliation,
   });
   const result = await GET(new Request("https://test/operador/conciliacao/exportar?tipo=unknown_charge"));

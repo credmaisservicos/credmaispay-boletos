@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { operatorCan } from "../src/lib/operator/permissions.ts";
 import * as storeDirectory from "../src/lib/operator/store-directory.mjs";
 
 const require = createRequire(import.meta.url);
@@ -181,11 +182,12 @@ test("financial report compares with the previous window of the same length and 
   const calls = [];
   const db = previous => ({ rpc: async (name, args) => { calls.push([name, args]); return name === "financial_report" ? args?.p_from === "2025-12-01" ? { data: [{ month: "2026-11-01", credmais_revenue_cents: 100 }], error: null } : previous : { data: [], error: null }; } });
   const overrides = { "@/lib/queries/reports": { REPORT_PERIODS: [{ key: "12", label: "12 meses" }], reportPeriod: () => ({ period: { key: "12", label: "12 meses", months: 12 }, from: "2025-12-01", to: "2026-11-10" }), numericRows: rows => rows ?? [] },
-    "@/lib/operator/context": { requireOperator: async () => ({ client: db({ data: [{ month: "2024-12-01", credmais_revenue_cents: 40 }], error: null }) }) }, "@/lib/ui/labels": labels };
+    "@/lib/operator/context": { requireOperator: async () => ({ client: db({ data: [{ month: "2024-12-01", credmais_revenue_cents: 40 }], error: null }), membership: { operator_role: "finance" } }) },
+    "@/lib/operator/permissions": { operatorCan }, "@/lib/ui/labels": labels };
   const tree = await load("../src/app/operador/relatorios/page.tsx", overrides).default({ searchParams: Promise.resolve({ comparar: "1" }) });
   assert.ok(calls.some(([, args]) => args?.p_from === "2024-12-01" && args?.p_to === "2025-11-30"), "previous window ends the day before the current one");
   assert.equal(nodes(tree, node => node.type === "LineChart" && node.props.title === "Resultado bruto")[0].props.points[0].compare, 40);
-  overrides["@/lib/operator/context"] = { requireOperator: async () => ({ client: db({ data: null, error: { message: "x" } }) }) };
+  overrides["@/lib/operator/context"] = { requireOperator: async () => ({ client: db({ data: null, error: { message: "x" } }), membership: { operator_role: "finance" } }) };
   const failed = await load("../src/app/operador/relatorios/page.tsx", overrides).default({ searchParams: Promise.resolve({ comparar: "1" }) });
   assert.equal(nodes(failed, node => node.type === "LineChart" && node.props.title === "Resultado bruto")[0].props.points[0].compare, undefined);
 });
