@@ -13,7 +13,9 @@ import { PreviewStrip } from "@/components/preview-strip";
 import { ConnectionNotice } from "@/components/store/connection-notice";
 import { UnitGuard } from "@/components/store/unit-guard";
 import { UnitSwitcher } from "@/components/store/unit-switcher";
+import { StoreTourMount, StoreTourProvider } from "@/components/store/store-tour-launcher";
 import { switcherUnits } from "@/lib/store/units.mjs";
+import { storeCan } from "@/lib/store/permissions";
 import { FeeBlockBanner } from "@/components/store/fee-block-banner";
 import { loadStoreNetworkAdmin, requireStore } from "@/lib/store/context";
 import { loadPlatformNotice } from "@/lib/notice";
@@ -38,7 +40,13 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   ]);
   const upcoming = contractNotice.safeParse(nextTerms.data);
   const storeTourEnabled = !preview && !blocked && !unit.needsChoice && !billingCheckError && !terms.error && terms.data === false;
-  return <AppShell area="store" navigationScope={`${user.id}:${storeId}`} storeId={storeId} storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts} networkAdmin={networkAdmin} storeTourEnabled={storeTourEnabled} unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} networkAdmin={networkAdmin} /> : null}>
+  const navigationScope = `${user.id}:${storeId}`;
+  return <StoreTourProvider unitKey={navigationScope} enabled={!blocked}><AppShell area="store" navigationScope={navigationScope} storeId={storeId} storeName={storeName} role={membership.role}
+    staffProfile={"staff_profile" in membership ? membership.staff_profile : null}
+    staffPermissions={"staff_permissions" in membership ? membership.staff_permissions : null}
+    blocked={blocked} notice={notice} counts={counts} networkAdmin={networkAdmin}
+    unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} networkAdmin={networkAdmin} /> : null}
+    storeTour={!blocked && <StoreTourMount key={navigationScope} canSell={storeCan(membership, "propostas_criar")} scope={storeTourEnabled ? navigationScope : undefined} />}>
     <RegisterServiceWorker area="panel" />
     {unit.multi && <UnitGuard unitId={storeId} />}
     <PreviewStrip area="store" />
@@ -51,5 +59,5 @@ export default async function StoreLayout({ children }: { children: ReactNode })
       {membership.role === "store_admin" && <Link href="/loja/contratos" className="button-secondary ml-2">Conferir contrato</Link>}
     </div>}
     <div className="loja-wave"><Suspense fallback={null}><FeeBlockBanner client={client} storeId={storeId} blocked={blocked} /></Suspense>{children}</div>
-  </AppShell>;
+  </AppShell></StoreTourProvider>;
 }

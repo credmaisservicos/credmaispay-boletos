@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { z } from "zod";
+import { InstallApp } from "@/app/cliente/install-app";
 import { ErrorNote } from "@/components/ui";
 import { CarnetDocument, type CarnetBeneficiary, type CarnetCustomer, type CarnetInstallment, type CarnetSale, type CarnetStoreProfile } from "@/components/billing/carnet-document";
 import { AppShell } from "@/components/app-shell";
 import { PreviewStrip } from "@/components/preview-strip";
+import { TopbarTools } from "@/components/shell/topbar-tools";
 import { requireRole } from "@/lib/auth/access";
 import { requireStore } from "@/lib/store/context";
 
@@ -61,7 +63,11 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
   const backHref = area === "operator" ? `/operador/solicitacoes/${sale.application_id}` : `/loja/solicitacoes/${sale.application_id}`;
   const storeProfile = store as CarnetStoreProfile;
 
-  return <AppShell area={area} storeName={area === "store" ? store.name : undefined} role={membership.role}>
+  return <AppShell area={area} storeName={area === "store" ? store.name : undefined} role={membership.role}
+    operatorRole={membership.operator_role}
+    staffProfile={"staff_profile" in membership ? membership.staff_profile : null}
+    staffPermissions={"staff_permissions" in membership ? membership.staff_permissions : null}
+    operatorTools={area === "operator" && <><InstallApp variant="compact" /><TopbarTools /></>}>
     <PreviewStrip area={area} />
     <div className="page-content">
       <nav className="chip-row no-print !px-0" aria-label="Formato de impressão">

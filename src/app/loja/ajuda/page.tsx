@@ -7,7 +7,7 @@ import { storeCan } from "@/lib/store/permissions";
 import { formatCents } from "@/lib/ui/labels";
 import { findGuide, guideForPath, START_HERE } from "@/lib/store/tutorial";
 import { EmptyGuide } from "@/components/store/empty-guide";
-import { RestartTourButton } from "@/components/store/store-tour";
+import { RestartTourButton } from "@/components/store/store-tour-launcher";
 import { InstallApp } from "@/app/cliente/install-app";
 import { helpGuidesForPath } from "@/lib/support-knowledge.mjs";
 

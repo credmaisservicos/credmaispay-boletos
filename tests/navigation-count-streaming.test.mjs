@@ -8,6 +8,16 @@ import { renderToPipeableStream, renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const nativeRequire = createRequire(import.meta.url);
+
+test("the shared shell passes navigation across a server boundary", () => {
+  const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+  const shell = read("components/app-shell.tsx");
+  const client = read("components/shell/app-shell-client.tsx");
+  assert.match(shell, /import "server-only"[\s\S]*<AppShellClient/);
+  assert.doesNotMatch(client, /@\/lib\/(store|operator)\/navigation|@\/app\/cliente\/install-app|store-tour/);
+  assert.match(read("app/operador/layout.tsx"), /operatorTools=\{<><InstallApp variant="compact" \/><TopbarTools \/><\/>\}/);
+});
+
 function loadComponent(relative, pathname = "/loja") {
   const file = new URL(`../src/${relative}`, import.meta.url);
   const source = ts.transpileModule(readFileSync(file, "utf8"), {
@@ -15,6 +25,7 @@ function loadComponent(relative, pathname = "/loja") {
   }).outputText;
   const output = { exports: {} };
   const localRequire = (name) => {
+    if (name === "server-only") return {};
     if (name === "next/link") return { default: ({ children, ...props }) => React.createElement("a", props, children), __esModule: true };
     if (name === "next/image") return { default: (props) => React.createElement("img", { ...props, priority: undefined }), __esModule: true };
     if (name === "next/navigation") return { usePathname: () => pathname };
@@ -25,6 +36,7 @@ function loadComponent(relative, pathname = "/loja") {
     if (name === "@/lib/operator/navigation") return loadComponent("lib/operator/navigation.ts");
     if (name === "@/lib/ui/navigation-preferences.mjs") return nativeRequire("../src/lib/ui/navigation-preferences.mjs");
     if (name === "@/app/actions/auth") return { signOut: "/sair" };
+    if (name === "@/components/shell/app-shell-client") return loadComponent("components/shell/app-shell-client.tsx", pathname);
     if (name === "@/components/shell/navigation-count") return loadComponent("components/shell/navigation-count.tsx");
     if (name.startsWith("@/")) return new Proxy({}, { get: () => () => null });
     return nativeRequire(name);
@@ -32,6 +44,23 @@ function loadComponent(relative, pathname = "/loja") {
   new Function("require", "module", "exports", source)(localRequire, output, output.exports);
   return output.exports;
 }
+
+test("the server shell only renders the active panel's tools and icons", () => {
+  const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/conciliacao");
+  const slots = { operatorTools: React.createElement("span", null, "Ferramentas do operador"), unitSwitcher: React.createElement("span", null, "Trocar unidade"), storeTour: React.createElement("span", null, "Tour da loja") };
+  const operator = renderToStaticMarkup(React.createElement(AppShell, { ...slots, area: "operator", operatorRole: "finance" }));
+  assert.match(operator, />Ferramentas do operador</);
+  assert.doesNotMatch(operator, /Trocar unidade|Tour da loja/);
+  assert.match(operator, /class="rail-button"[^>]*>\s*<svg[^>]* width="16"/);
+  assert.match(operator, /class="tab-icon"[^>]*>\s*<svg[^>]* width="20"/);
+  const store = renderToStaticMarkup(React.createElement(AppShell, { ...slots, area: "store", role: "store_admin", networkAdmin: true }));
+  assert.match(store, /href="\/unidades"/);
+  assert.match(store, /Trocar unidade[\s\S]*Tour da loja/);
+  assert.doesNotMatch(store, /Ferramentas do operador/);
+  const blocked = renderToStaticMarkup(React.createElement(AppShell, { ...slots, area: "store", role: "store_admin", blocked: true }));
+  assert.match(blocked, /href="\/loja\/mensalidade"/);
+  assert.doesNotMatch(blocked, /Tour da loja|href="\/loja\/solicitacoes/);
+});
 
 test("conteúdo da loja chega antes dos contadores e os indicadores aparecem quando disponíveis", async () => {
   const { AppShell } = loadComponent("components/app-shell.tsx");

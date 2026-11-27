@@ -42,6 +42,7 @@ function mount(file, name, props, overrides = {}, globals = {}) {
     useRef(initial) { const i = cursor++; if (!(i in values)) values[i] = { current: initial }; return values[i]; },
     useEffect(fn) { const i = cursor++; if (!effects[i]) { effects[i] = true; fn(); } },
     useCallback(fn) { cursor++; return fn; }, useId() { cursor++; return "id"; },
+    createContext(value) { return { value }; }, use(context) { return context.value; },
   };
   const jsx = (type, p) => ({ type, props: p });
   const exports = loadModule(src(file), { react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" }, "lucide-react": {}, "next/image": { default: () => null }, ...overrides }, globals);
@@ -49,7 +50,7 @@ function mount(file, name, props, overrides = {}, globals = {}) {
   const text = (node) => node == null || typeof node === "boolean" ? "" : typeof node !== "object" ? String(node) : Array.isArray(node) ? node.map(text).join("") : text(node.props?.children);
   let tree;
   const render = () => { cursor = 0; tree = exports[name](props); return walk(tree); };
-  return { render, text: () => text(tree), values, buttons: () => render().filter((node) => node.type === "button"), label: (node) => text(node) };
+  return { render, exports, text: () => text(tree), values, buttons: () => render().filter((node) => node.type === "button"), label: (node) => text(node) };
 }
 const fakeWindow = () => {
   const target = new EventTarget();
@@ -60,6 +61,62 @@ const fakeWindow = () => {
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const CPF = "11144477735";
 const CNPJ = "12.ABC.345/01DE-35";
+
+test("the store tour waits to load until a manual request or eligible dashboard", () => {
+  let pathname = "/loja/ajuda";
+  const props = { unitKey: "seller:unit-1", enabled: true };
+  const provider = mount("components/store/store-tour-launcher.tsx", "StoreTourProvider", props, {
+    "next/dynamic": { default: () => "lazy-tour" }, "next/navigation": { usePathname: () => pathname },
+  });
+  const { RestartTourButton, StoreTourMount } = provider.exports;
+  const refreshProvider = () => {
+    const element = provider.render()[0];
+    element.type.value = element.props.value;
+  };
+  const tour = (scope = props.unitKey) => StoreTourMount({ canSell: false, scope });
+  refreshProvider();
+  assert.equal(tour(), null);
+  RestartTourButton({}).props.onClick();
+  refreshProvider();
+  assert.deepEqual(tour(), { type: "lazy-tour", props: { canSell: false, scope: "seller:unit-1", autoOpen: false, manualRequest: 1, manualOpenerId: "id" } });
+
+  props.unitKey = "seller:unit-2";
+  refreshProvider();
+  assert.equal(tour(), null);
+  props.unitKey = "seller:unit-1";
+  refreshProvider();
+  assert.equal(tour(), null);
+
+  RestartTourButton({}).props.onClick();
+  pathname = "/loja/solicitacoes";
+  refreshProvider();
+  assert.equal(tour(), null);
+  pathname = "/loja/ajuda";
+  refreshProvider();
+  assert.equal(tour(), null);
+
+  pathname = "/loja";
+  refreshProvider();
+  assert.equal(StoreTourMount({ canSell: false }), null);
+  assert.equal(tour().props.autoOpen, true);
+  props.enabled = false;
+  refreshProvider();
+  assert.equal(tour(), null);
+  assert.equal(RestartTourButton({}), null);
+});
+
+test("closing a manually started tour restores focus to the trigger even after delayed loading", () => {
+  const focus = [];
+  const document = {
+    activeElement: { focus: () => focus.push("other") },
+    getElementById: id => id === "launcher" ? { focus: () => focus.push("launcher") } : null,
+    querySelectorAll: () => [],
+  };
+  const view = mount("components/store/store-tour.tsx", "StoreTour", { canSell: false, manualRequest: 1, manualOpenerId: "launcher" }, {}, { window: fakeWindow(), document });
+  view.render();
+  view.buttons().find(button => view.label(button) === "Fechar").props.onClick();
+  assert.deepEqual(focus, ["launcher"]);
+});
 
 test("the help tour uses visible controls and skips steps without a reachable target", () => {
   const window = fakeWindow();
@@ -75,9 +132,8 @@ test("the help tour uses visible controls and skips steps without a reachable ta
     "#help-search": [target()],
   };
   const document = { querySelectorAll: selector => targets[selector] ?? [] };
-  const view = mount("components/store/store-tour.tsx", "StoreTour", { canSell: true }, {}, { window, document });
+  const view = mount("components/store/store-tour.tsx", "StoreTour", { canSell: true, manualRequest: 1 }, {}, { window, document });
   view.render();
-  window.dispatchEvent(new Event("cmp-store-tour-start"));
   for (const title of ["Conheça o painel da loja", "Encontre as tarefas da loja", "Nova solicitação", "Central de ajuda"]) {
     assert.equal(view.render().find(node => node.type === "h2").props.children, title);
     view.buttons().find(button => ["Próximo", "Concluir"].includes(view.label(button))).props.onClick();
@@ -87,7 +143,7 @@ test("the help tour uses visible controls and skips steps without a reachable ta
 
 test("store tour waits for the real dashboard and visible targets and opens once per user and unit", () => {
   const persisted = new Map();
-  function boot(scope, { autoOpen = true, storage = true } = {}) {
+  function boot(scope, { autoOpen = true, storage = true, manualRequest = 0 } = {}) {
     const window = fakeWindow();
     window.innerWidth = 390; window.innerHeight = 844;
     window.localStorage = { getItem: key => persisted.get(key), setItem: (key, value) => { if (!storage) throw Error("storage blocked"); persisted.set(key, value); } };
@@ -98,13 +154,13 @@ test("store tour waits for the real dashboard and visible targets and opens once
       querySelector: selector => selector.includes(".store-home") ? dashboard : selector.includes("dialog") ? modal : null,
       querySelectorAll: selector => visible && selector === ".mobile-tabbar" ? [target] : [],
     };
-    const view = mount("components/store/store-tour.tsx", "StoreTour", { canSell: false, autoOpen, scope }, {}, {
+    const view = mount("components/store/store-tour.tsx", "StoreTour", { canSell: false, autoOpen, scope, manualRequest }, {}, {
       window, document,
       MutationObserver: class { constructor(fn) { mutation = fn; } observe() {} disconnect() {} },
       requestAnimationFrame: callback => { callback(); return 1; }, cancelAnimationFrame() {},
     });
     view.render();
-    return { view, window, ready: (home, target, otherModal = false) => { dashboard = home; visible = target; modal = otherModal; mutation?.(); } };
+    return { view, ready: (home, target, otherModal = false) => { dashboard = home; visible = target; modal = otherModal; mutation?.(); } };
   }
   const first = boot("seller:unit-1");
   first.ready(true, false);
@@ -117,8 +173,8 @@ test("store tour waits for the real dashboard and visible targets and opens once
   const seen = boot("seller:unit-1");
   seen.ready(true, true);
   assert.equal(seen.view.render().length, 0);
-  seen.window.dispatchEvent(new Event("cmp-store-tour-start"));
-  assert.ok(seen.view.render().length);
+  const manual = boot("seller:unit-1", { autoOpen: false, manualRequest: 1 });
+  assert.ok(manual.view.render().length);
   const other = boot("seller:unit-2");
   other.ready(true, true);
   assert.ok(other.view.render().length);

@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-const START_EVENT = "cmp-store-tour-start";
-
 type Step = { title: string; text: string; targets: string[]; sell?: boolean };
 
 const STEPS: Step[] = [
@@ -13,11 +11,6 @@ const STEPS: Step[] = [
   { title: "Simular parcelas", text: "Confira as parcelas com o cliente antes de abrir uma solicitação.", targets: ['.ls-help-shortcuts a[href="/loja/simulador"]', '.sidebar-nav a[href="/loja/simulador"]'], sell: true },
   { title: "Central de ajuda", text: "Quando tiver uma dúvida, procure um guia da tela, abra o tutorial, o treinamento ou o suporte.", targets: ["#help-search", ".store-help-fab"] },
 ];
-
-/** Opens the optional tour from the help page. */
-export function RestartTourButton({ className = "ob-btn" }: { className?: string }) {
-  return <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(START_EVENT))}>Fazer tour do painel</button>;
-}
 
 /** The first element that is on screen and reachable (closed mobile drawers are inert or off screen). */
 function findTarget(selectors: string[]) {
@@ -33,13 +26,14 @@ function findTarget(selectors: string[]) {
 /**
  * Guided tour of the store's panel, with focus kept in a dialog and a ring around the highlighted control.
  */
-export function StoreTour({ canSell, scope, autoOpen = false }: { canSell: boolean; scope?: string; autoOpen?: boolean }) {
+export function StoreTour({ canSell, scope, autoOpen = false, manualRequest = 0, manualOpenerId }: { canSell: boolean; scope?: string; autoOpen?: boolean; manualRequest?: number; manualOpenerId?: string }) {
   const [steps, setSteps] = useState<Step[]>([]);
   const [index, setIndex] = useState<number | null>(null);
   const [box, setBox] = useState<DOMRect | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const next = useRef<HTMLButtonElement>(null);
+  const openedRequest = useRef(0);
 
   useEffect(() => {
     const key = scope ? `cmp-store-tour:${scope}` : null;
@@ -52,13 +46,17 @@ export function StoreTour({ canSell, scope, autoOpen = false }: { canSell: boole
         return true;
       } catch { return false; }
     };
-    const start = (available: Step[]) => {
-      returnFocus.current = document.activeElement as HTMLElement | null;
+    const start = (available: Step[], opener?: HTMLElement | null) => {
+      returnFocus.current = opener ?? document.activeElement as HTMLElement | null;
       setSteps(available);
       setIndex(0);
     };
-    const manual = () => { remember(); start(availableSteps()); };
-    window.addEventListener(START_EVENT, manual);
+    if (manualRequest > openedRequest.current) {
+      openedRequest.current = manualRequest;
+      remember();
+      start(availableSteps(), manualOpenerId ? document.getElementById(manualOpenerId) : null);
+      return;
+    }
 
     let observer: MutationObserver | undefined;
     let frame: number | undefined;
@@ -75,11 +73,10 @@ export function StoreTour({ canSell, scope, autoOpen = false }: { canSell: boole
       frame = requestAnimationFrame(automatically);
     }
     return () => {
-      window.removeEventListener(START_EVENT, manual);
       observer?.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [autoOpen, canSell, scope]);
+  }, [autoOpen, canSell, scope, manualRequest, manualOpenerId]);
 
   const step = index === null ? null : steps[Math.min(index, steps.length - 1)];
   useEffect(() => {

@@ -2,7 +2,9 @@ import { OperatorDeadlineAlerts } from "@/components/operator/deadline-alerts";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
+import { InstallApp } from "@/app/cliente/install-app";
 import { AppShell } from "@/components/app-shell";
+import { TopbarTools } from "@/components/shell/topbar-tools";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import { PreviewStrip } from "@/components/preview-strip";
 import { loadPlatformNotice } from "@/lib/notice";
@@ -25,7 +27,8 @@ export default async function OperatorLayout({ children }: { children: ReactNode
   const operatorRole = context.membership?.operator_role;
   const counts = loadOperatorCounts(context.client, context.user.id, operatorRole === "admin").catch(() => ({}));
   const notice = await loadPlatformNotice(context.client);
-  return <AppShell area="operator" navigationScope={context.user.id} role="operator" operatorRole={operatorRole} notice={notice} counts={counts}>
+  return <AppShell area="operator" navigationScope={context.user.id} role="operator" operatorRole={operatorRole} notice={notice} counts={counts}
+    operatorTools={<><InstallApp variant="compact" /><TopbarTools /></>}>
     <RegisterServiceWorker area="panel" />
     <PreviewStrip area="operator" />
     <OperatorDeadlineAlerts />

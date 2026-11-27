@@ -25,7 +25,7 @@ test("a failed settings action restores the unsaved-change warning after submiss
 });
 
 test("store request search has one unique and associated label id", () => {
-  const shell = read("src/components/app-shell.tsx");
+  const shell = read("src/components/shell/app-shell-client.tsx");
   const page = read("src/app/loja/solicitacoes/page.tsx");
   const occurrences = `${shell}\n${page}`.match(/id="store-search"/g) ?? [];
   assert.equal(occurrences.length, 1, "the shared topbar ID must occur only once");
@@ -49,7 +49,7 @@ test("sale status distinguishes a failed contract lookup from a missing contract
 });
 
 test("closing the mobile drawer restores focus to the control that opened it", () => {
-  const source = read("src/components/app-shell.tsx");
+  const source = read("src/components/shell/app-shell-client.tsx");
   expectMatch(source, /useEffect\(\(\) => \{\s*if \(!menuOpen\) \{[\s\S]*?menuTriggerRef\.current\?\.focus\(\)/, "restore focus after React removes inert from the controls");
   expectMatch(source, /className="sidebar-overlay"[^\n]*onClick=\{closeMenu\}/, "use the focus-restoring close path for the overlay");
 });

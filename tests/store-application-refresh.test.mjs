@@ -64,6 +64,7 @@ test("an update to the extra unit refreshes only that tab and the subscription r
 test("the shell passes the server-validated unit and still offers manual refresh", () => {
   const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   assert.match(read("src/app/loja/layout.tsx"), /requireStore\(true\)[\s\S]*?<AppShell[^\n]*storeId=\{storeId\}/);
-  assert.match(read("src/components/app-shell.tsx"), /<RealtimeRefresh area=\{area\} storeId=\{!blocked && can\("propostas_ler"\) \? storeId : undefined\}/);
+  assert.match(read("src/components/app-shell.tsx"), /realtimeStoreId=\{isStore && !blocked && storeCan\(member, "propostas_ler"\) \? storeId : undefined\}/);
+  assert.match(read("src/components/shell/app-shell-client.tsx"), /<RealtimeRefresh area=\{area\} storeId=\{realtimeStoreId\}/);
   assert.match(read("src/components/realtime-refresh.tsx"), /void refresh\(\); \}\}>Atualizar painel<\/button>/);
 });
