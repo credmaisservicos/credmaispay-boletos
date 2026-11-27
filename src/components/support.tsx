@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { closeSupportTicket, manageSupportCase, reopenSupportTicket, updateSupportTicket } from "@/app/actions/operations";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ListPagination } from "@/components/list-pagination";
+import { OperatorCustomerDuplicateReview } from "@/components/operator/customer-duplicate-review";
 import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type InternalNote, type TeamOperator } from "@/components/operator/service-panels";
 import { PendingSubmit } from "@/components/pending-submit";
 import { StoreToast } from "@/components/store/store-toast";
@@ -12,6 +13,7 @@ import { SupportReplyForm, SupportConversationView } from "@/components/support-
 import { SupportResponseDeadline, SupportStatus, supportPath, type SupportArea } from "@/components/support-inbox";
 import { ErrorNote } from "@/components/ui";
 import { contactLinks } from "@/lib/operator/service-rules.mjs";
+import { DUPLICATE_REVIEW_SUBJECT } from "@/lib/store/customer-duplicate-review";
 import { storeListPage } from "@/lib/store/list-filters";
 import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, supportCategory, supportId, supportListQuery, supportPriority, supportProtocol } from "@/lib/support-form-state";
 import { supportGuideReplies } from "@/lib/support-knowledge.mjs";
@@ -121,6 +123,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
       {contextHref && <Link href={contextHref} className="table-link">{payout?.data ? "Repasse de " + formatDay(payout.data.created_at) : "Mensalidade com vencimento em " + formatDay(fee?.data?.due_on ?? null)}</Link>}
       {dispute && <p>Valor esperado pela loja {formatCents(Number(expectedCents))}{payout?.data && ` · Valor da antecipação ${formatCents(Number(payout.data.amount_cents))}`}</p>}
     </header>
+    {operatorSide && ticket.subject === DUPLICATE_REVIEW_SUBJECT && <OperatorCustomerDuplicateReview client={client} ticketId={id} />}
     {query.aberto && <div className="info-banner" role="status">Chamado aberto. {area === "operator" ? "A loja foi avisada." : "A CredMaisPay foi avisada e responde por aqui."}</div>}
     {query.existente && <div className="info-banner" role="status">Esta antecipação já tem uma contestação. Use a conversa para enviar informações e arquivos.</div>}
     {query.enviado && (operatorSide ? <div className="info-banner" role="status">Mensagem enviada.</div> : <StoreToast key={ticket.last_message_at} message="Mensagem enviada." focusTargetId={messages.length ? "support-last-message" : "support-thread-title"} />)}

@@ -67,6 +67,8 @@ Em **Minhas unidades → Catálogo**, a administração da Matriz seleciona prod
 
 A administração da Matriz entra na filial de origem e abre **Clientes → Ficha do cliente → Transferir cadastro para outra filial**. O cliente entra na própria conta no App do Cliente e responde em **Segurança e privacidade → Transferências entre filiais**. Ele pode retirar a autorização até a loja concluir o pedido. A conclusão cria no destino um cadastro com nome, CPF, telefone e e-mail, e arquiva a ficha da origem. Compras, contratos, documentos, referências e histórico permanecem na origem. Se o CPF já estiver cadastrado no destino, o pedido fica disponível para revisão sem alterar os cadastros. Migration `202611260414_network_customer_transfer.sql`.
 
+Na ficha do cliente, **Pedir revisão de duplicados** abre um chamado após a loja selecionar outro cadastro da mesma unidade e informar o motivo. A equipe de análise pode comparar as duas fichas a partir do chamado e responder à unidade. Se o mesmo par já tiver um chamado, o painel abre a conversa existente. O pedido preserva os cadastros, vínculos e históricos. Migration `202611260416_customer_duplicate_review_requests.sql`.
+
 ## Auditoria
 
 Todo vínculo criado, alterado ou removido gera `audit_events` (`store.unit_access_insert|update|delete`), por trigger. Pedido: `store.unit_requested`; aprovação: `store.created` com `unit_of_owner`.

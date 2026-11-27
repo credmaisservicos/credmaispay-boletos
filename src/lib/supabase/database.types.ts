@@ -8854,6 +8854,8 @@ export type Database = {
       set_network_branch_team_delegation: { Args: { p_store_id: string; p_user_id: string; p_enabled: boolean }; Returns: undefined }
       save_delegated_branch_staff_permissions: { Args: { p_user_id: string; p_permissions: Json }; Returns: undefined }
       request_store_customer_transfer: { Args: { p_customer_id: string; p_destination_store_id: string }; Returns: string }
+      request_customer_duplicate_review: { Args: { p_customer_id: string; p_other_id: string; p_reason: string }; Returns: Json }
+      operator_customer_duplicate_review: { Args: { p_ticket_id: string }; Returns: Json }
       finish_store_customer_transfer: { Args: { p_customer_id: string; p_transfer_id: string; p_action: string }; Returns: string }
       customer_network_transfers: { Args: { p_token: string }; Returns: Json }
       respond_customer_network_transfer: { Args: { p_token: string; p_transfer_id: string; p_accept: boolean; p_version: number }; Returns: string }

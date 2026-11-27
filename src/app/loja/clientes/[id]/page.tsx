@@ -17,6 +17,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { CustomerFile } from "@/components/customer-file";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { StoreCustomerNetworkTransfer } from "@/components/store/customer-network-transfer";
+import { DUPLICATE_REVIEW_CAPABILITIES } from "@/lib/store/customer-duplicate-review";
 import { sealQuery } from "@/lib/security/document-ref.mjs";
 import { StoreToast } from "@/components/store/store-toast";
 import { ErrorNote } from "@/components/ui";
@@ -96,6 +97,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         {canSell && !customer.archived_at && <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={14} aria-hidden /></span> Nova solicitação</Link>}
         {canSell && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="ob-btn"><Calculator size={16} aria-hidden /> Simular parcelas</Link>}
         {canManage && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
+        {DUPLICATE_REVIEW_CAPABILITIES.every(capability => storeCan(membership, capability)) && <Link className="ob-btn" href={`/loja/clientes/${customer.id}/duplicados`}>Pedir revisão de duplicados</Link>}
       </div></header>
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
     <StoreToast message={query.nota === "feito" ? "Lembrete marcado como feito." : query.nota === "desfeito" ? "Lembrete restaurado." : query.nota === "reaberto" ? "Lembrete reaberto." : query.cadastro ? "Cadastro atualizado." : query.nota || query.etiquetas || query.referencia ? "Cliente atualizado." : null}
