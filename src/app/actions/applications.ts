@@ -473,6 +473,7 @@ export async function completeSale(formData: FormData) {
   });
   let saleId = completedSaleId;
   if (error) {
+    if (error.code === "P0D02") redirect(resultHref("erro=conta-recebimento", true));
     if (error.message.includes("sale contract required") || error.message.includes("business contract template incompatible")
       || error.message.includes("customer price contract template incomplete")) redirect(resultHref("erro=contrato"));
     // A retry after a committed sale may receive a stale-status error; confirm the result with this store session.

@@ -17,6 +17,7 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ErrorNote } from "@/components/ui";
 import { formatInstallmentBreakdown, frequencyLabel } from "@/lib/billing/payment-terms";
+import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { applicationListHref, applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
@@ -73,6 +74,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const reuseDue = proposedDue >= today && proposedDue <= lastDue;
   const approvalValid = application.status === "approved" && decision?.action === "approved" && decision.valid_until >= today;
   if (!sale && !approvalValid) redirect(detailHref);
+  const payoutCheck = !sale && canSensitive && !(await isPreviewMode())
+    ? client.rpc("store_payout_verification_required") : Promise.resolve({ data: false, error: null });
   const [{ data: customer }, { data: contract, error: contractError }, { data: holidays }, { data: firstInstallment, error: firstInstallmentError }, { data: delivery, error: deliveryError }] = await Promise.all([
     client.from("customers").select("full_name, phone, email").eq("id", application.customer_id).maybeSingle(),
     sale && canReadContract ? client.from("sale_contracts").select("status, accepted_at, accepted_name").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -80,6 +83,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     sale ? client.from("installments").select("due_on, status, boleto_url, digitable_line").eq("sale_id", sale.id).order("installment_number").limit(1).maybeSingle() : Promise.resolve({ data: null, error: null }),
     sale ? client.from("sale_deliveries").select("delivered_on, scheduled_on").eq("sale_id", sale.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
+  const payoutVerification = await payoutCheck;
+  const payoutBlocked = !sale && canSensitive && (payoutVerification.error || payoutVerification.data !== false);
   if (!customer && !storeCan(membership, "clientes_ler")) return <div className="page-content ob-page lv-page">
     <header className="ob-hello"><div><StoreCrumb parent="Solicitações" href={applicationListHref(listQuery)}>Venda</StoreCrumb><h1>Venda {application.protocol}</h1></div></header>
     <p className="info-banner">Uma pessoa com acesso ao cadastro do cliente pode acompanhar esta venda.</p>
@@ -136,12 +141,19 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     </div>}
     {query.erro && Object.hasOwn(ENTRY_ERRORS, query.erro) && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
     {sale && <p className="screen-reader-only" role="status">{sale.status === "cancelled" ? "Venda cancelada." : !canReadContract ? "Contrato com acesso restrito." : contractError ? "Status do contrato indisponível." : accepted ? "Contrato aceito." : contract?.status === "pending" ? "Aguardando aceite do contrato." : contract?.status === "cancelled" ? "Contrato cancelado." : "Contrato ainda não gerado."}{entryNeeded && ` ${entryPaid ? "Entrada paga." : sale.entry_status === "cancelled" ? "Entrada cancelada." : sale.entry_charge_method === "store_pix" ? "Envio da entrada pendente." : "Entrada pendente."}`}</p>}
-    {nextSaleStep && <SaleNextAction step={nextSaleStep} />}
+    {nextSaleStep && !payoutBlocked && <SaleNextAction step={nextSaleStep} />}
     <div className="lv-split">
     <div className="lv-stack">
 
     {!sale && decision && !canSensitive && <section className="ob-card"><h2>Confirmar a venda</h2><p className="status-explainer">Seu acesso não permite concluir a venda. Peça ao responsável da loja ou a quem tem essa permissão.</p></section>}
-    {!sale && decision && canSensitive && <section className="ob-card ob-dark" id="confirmar-venda" tabIndex={-1}>
+    {payoutBlocked && <section className="ob-card" id="confirmar-venda">
+      <h2>Confirmar a venda</h2>
+      {payoutVerification.error || typeof payoutVerification.data !== "boolean" ? <ErrorNote retry>Não foi possível conferir a conta de recebimento. Atualize a página para continuar.</ErrorNote>
+        : <p role="alert">A conta de recebimento precisa ser conferida antes de concluir a venda.
+          {membership.role === "store_admin" ? <> Consulte o <Link className="table-link" href="/loja/conta#credenciamento">status do credenciamento</Link> e fale com a CredMaisPay.</>
+            : " Peça ao responsável da unidade para conferir o cadastro com a CredMaisPay."}</p>}
+    </section>}
+    {!sale && decision && canSensitive && !payoutBlocked && <section className="ob-card ob-dark" id="confirmar-venda" tabIndex={-1}>
       <h2>Confirmar a venda</h2>
       <p>Aprovação válida até {formatDay(decision.valid_until)}. Confira as condições com o cliente.</p>
       <dl className="lv-facts">

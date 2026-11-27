@@ -12,6 +12,7 @@ import { QueuePauseNotice, loadQueuePause } from "@/components/store/queue-pause
 import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
 import { LineChart } from "@/components/charts";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
+import { isPreviewMode } from "@/lib/preview/client";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadApplicationRows, loadApprovalValidity } from "@/lib/queries/applications";
 import { loadStoreFirstName, requireStore } from "@/lib/store/context";
@@ -100,7 +101,15 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     client.from("stores").select("phone, whatsapp, address_line").eq("id", storeId).maybeSingle(),
     client.from("store_products").select("id", { count: "exact", head: true }).eq("store_id", storeId),
     client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).not("submitted_at", "is", null),
-    client.rpc("store_payout_account", { p_store_id: storeId }),
+    isPreviewMode().then(async preview => {
+      if (!preview) {
+        const { data, error } = await client.rpc("store_onboarding_status");
+        const verified = typeof data === "object" && data !== null && "payout_status" in data && data.payout_status === "verified";
+        return { verified, error, href: "/loja/conta#credenciamento" };
+      }
+      const { data, error } = await client.rpc("store_payout_account", { p_store_id: storeId });
+      return { verified: Boolean(data?.[0]?.payout_destination), error, href: "/loja/repasses#conta-recebimento" };
+    }),
    ]) : Promise.resolve(null),
    loadStoreFirstName(),
   ]);
@@ -178,7 +187,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     productCount: setup[1].count ?? 0, submittedApplicationsCount: setup[2].count ?? 0 }) : null;
   const receivingAccount = setup?.[3];
   const setupSteps = progress ? [
-    { key: "recebimento", label: "Conferir a conta de recebimento", done: Boolean(receivingAccount?.data?.[0]?.payout_destination), href: "/loja/repasses#conta-recebimento", guide: "recebimentos", hint: receivingAccount?.error ? "Abra a conta de recebimento para conferir de novo." : "Confira o destino das antecipações desta unidade." },
+    { key: "recebimento", label: "Conferir a conta de recebimento", done: receivingAccount?.verified === true, href: receivingAccount?.href ?? "/loja/conta#credenciamento", guide: "recebimentos", hint: receivingAccount?.error ? "Abra o credenciamento para consultar de novo." : "Confira a conta cadastrada para receber antecipações." },
     { key: "seguranca", label: "Ativar a verificação em duas etapas", done: Boolean(mfaEnabled), href: "/loja/conta", guide: "verificacao-duas-etapas", hint: "Proteja o acesso às vendas e aos documentos dos clientes." },
     { key: "dados", label: "Completar os dados da loja", done: progress.storeData, href: "/loja/perfil", guide: "dados-da-loja", hint: "Endereço e WhatsApp aparecem no carnê e no link da ficha online." },
     { key: "produto", label: "Cadastrar um produto", done: progress.product, href: "/loja/produtos/novo", guide: "cadastrar-produto", hint: "Com o preço cadastrado, a simulação e a solicitação já vêm preenchidas." },
