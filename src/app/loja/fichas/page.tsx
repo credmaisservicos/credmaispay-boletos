@@ -169,9 +169,12 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     {(filesError || relatedUnavailable) && <ErrorNote retry>Não foi possível consultar todos os documentos ou vínculos com solicitações. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
     {!error && rows.length === 0 && <section className="ob-card lv-empty"><ClipboardList size={24} aria-hidden /><div><h2>{activeFilters.length ? "Nenhuma ficha neste filtro" : "Nenhuma ficha para atender"}</h2><p className="ob-quiet">{activeFilters.length ? "Ajuste ou limpe os filtros acima para ver outras fichas." : "As fichas preenchidas pelo link ou pelo cartaz da loja aparecem aqui."}</p></div>{!activeFilters.length && <Link className="ob-btn is-dark" href="/loja/divulgacao">Divulgar link da loja</Link>}</section>}
     {bulkAvailable && <BulkFichas back={returnQuery} canDiscard={canComplement} assignees={assignmentOptions} />}
-    {rows.length > 0 && <div className="overflow-x-auto ob-card lv-table-card"><table className="data-table store-cards">
-      <thead><tr><th>Cliente</th><th>Produto e valor</th><th>Recebida</th>{canReadDocuments && <th>Documentos</th>}<th><span className="screen-reader-only">Ações</span></th></tr></thead>
-      <tbody className="om-stagger">{rows.map((row) => {
+    {rows.length > 0 && <div className="overflow-x-auto ob-card lv-table-card"><table className="data-table store-cards" role="table" aria-label="Fichas recebidas">
+      <thead role="rowgroup" className="store-card-table-head"><tr role="row">
+        <th role="columnheader" scope="col">Cliente</th><th role="columnheader" scope="col">Produto e valor</th><th role="columnheader" scope="col">Recebida</th>
+        {canReadDocuments && <th role="columnheader" scope="col">Documentos</th>}<th role="columnheader" scope="col"><span className="screen-reader-only">Ações</span></th>
+      </tr></thead>
+      <tbody role="rowgroup" className="om-stagger">{rows.map((row) => {
       const application = applicationFor(row);
       const status = application && row.status !== "discarded" ? STATUS.converted : STATUS[row.status] ?? { label: "Situação não reconhecida", tone: "status-review" };
       const slots = row.upload_session_id ? photoSlots.get(row.upload_session_id) : undefined;
@@ -184,14 +187,14 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       ].filter(Boolean);
       const phone = storeContactPhone(row.phone);
       const converted = Boolean(application) || row.status === "converted";
-      return <tr key={row.id}>
-        <td>{bulkAvailable && !converted && ["new", "opened"].includes(row.status) && <input className="lv-check" type="checkbox" form="fichas-bulk" name="ids" value={row.id} aria-label={`Marcar ficha de ${row.full_name}`} />}<strong className="row-title">{row.full_name}</strong><small>CPF {hideCpf(row.cpf)}</small>{canSell && <details><summary className="row-subtle-link">Ver CPF completo</summary><small>{formatCpf(row.cpf)}</small></details>}<span className="inline-actions mt-1">{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}<span className={`status-pill ${status.tone}`}>{status.label}</span></span>
+      return <tr role="row" key={row.id}>
+        <td role="cell">{bulkAvailable && !converted && ["new", "opened"].includes(row.status) && <label className="lv-check-target"><input className="lv-check" type="checkbox" form="fichas-bulk" name="ids" value={row.id} aria-label={`Marcar ficha de ${row.full_name}`} /></label>}<strong className="row-title">{row.full_name}</strong><small>CPF {hideCpf(row.cpf)}</small>{canSell && <details><summary className="row-subtle-link">Ver CPF completo</summary><small>{formatCpf(row.cpf)}</small></details>}<span className="inline-actions mt-1">{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}<span className={`status-pill ${status.tone}`}>{status.label}</span></span>
           {row.status === "discarded" && <small>Fora da fila. Restaure só se o cliente quiser continuar.</small>}</td>
-        <td data-label="Produto e valor">{row.product || "Produto não informado"}<small>{row.amount_cents !== null ? formatCents(Number(row.amount_cents)) : "Valor não informado"}{row.preferred_visit ? ` · visita: ${row.preferred_visit}` : ""}</small></td>
-        <td data-label="Recebida"><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><small>{row.source ? sourceLabel(row.source) : "Link direto"}</small></td>
-        {canReadDocuments && <td data-label="Documentos"><span className="inline-flex items-center gap-1"><Camera size={14} aria-hidden />{filesError ? "Indisponível" : photos === 0 ? "Nenhum arquivo enviado" : `${photos} ${photos === 1 ? "arquivo recebido" : "arquivos recebidos"}`}</span>
+        <td role="cell" data-label="Produto e valor">{row.product || "Produto não informado"}<small>{row.amount_cents !== null ? formatCents(Number(row.amount_cents)) : "Valor não informado"}{row.preferred_visit ? ` · visita: ${row.preferred_visit}` : ""}</small></td>
+        <td role="cell" data-label="Recebida"><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><small>{row.source ? sourceLabel(row.source) : "Link direto"}</small></td>
+        {canReadDocuments && <td role="cell" data-label="Documentos"><span className="inline-flex items-center gap-1"><Camera size={14} aria-hidden />{filesError ? "Indisponível" : photos === 0 ? "Nenhum arquivo enviado" : `${photos} ${photos === 1 ? "arquivo recebido" : "arquivos recebidos"}`}</span>
           {!converted && row.status !== "discarded" && <small>{filesError ? "Tente novamente antes de orientar o cliente." : photos === 0 ? "Peça os documentos ou fotografe na loja." : missingDocs.length ? `Confira as pendências: ${missingDocs.join(", ")}.` : "Revise os arquivos antes de enviar."}</small>}</td>}
-        <td className="text-right"><div className="inline-actions !flex-wrap">
+        <td role="cell" className="text-right"><div className="inline-actions !flex-wrap">
           {application ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}${returnParam ? `?${returnParam}` : ""}`}>Ver solicitação</Link>
             : converted ? <Link className="button-secondary" href={`/loja/solicitacoes?q=${encodeURIComponent(row.full_name)}`}>Buscar solicitação</Link>
             : !relatedUnavailable && (row.status === "discarded"

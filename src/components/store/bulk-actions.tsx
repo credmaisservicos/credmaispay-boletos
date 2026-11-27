@@ -16,7 +16,7 @@ export function BulkCheck({ id, draft, label }: { id: string; draft: boolean; la
   </label>;
 }
 
-/** Header checkbox: selects or clears every row of the page. */
+/** Selects or clears every row of the page. */
 export function BulkSelectAll() {
   const [state, setState] = useState({ all: false, some: false });
   useEffect(() => {
@@ -24,9 +24,10 @@ export function BulkSelectAll() {
     document.addEventListener("change", sync);
     return () => document.removeEventListener("change", sync);
   }, []);
-  return <label className="lv-check-target">
+  return <label className="lv-check-target lv-check-all">
     <input className="lv-check" type="checkbox" checked={state.all} ref={(input) => { if (input) input.indeterminate = state.some; }} aria-label="Selecionar todas as solicitações desta página"
       onChange={(event) => { for (const box of boxes()) box.checked = event.target.checked; document.dispatchEvent(new Event("change")); }} />
+    <span>Selecionar todas</span>
   </label>;
 }
 

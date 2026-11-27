@@ -209,25 +209,30 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         : <div className="empty-state"><p>{rawQuery ? "Nenhuma solicitação corresponde à busca. Confira o número ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."} Ajuste ou limpe os filtros acima.</p></div>)}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3">
         {listAvailable && rows.length > 0 && <StoreResultSummary page={page} count={rows.length} total={count} />}
+        {canSell && rows.length > 0 && <BulkSelectAll />}
         {storeCan(membership, "propostas_exportar") && listAvailable && <a className="button-secondary ml-auto" href={`/loja/solicitacoes/exportar?${hrefFor(group.key).split("?")[1] ?? ""}`}><Download size={16} aria-hidden /> Exportar CSV</a>}
       </div>
       {rows.length > 0 && storeCan(membership, "propostas_exportar") && storeCan(membership, "propostas_complementar") && <BulkActions query={hrefFor(group.key).split("?")[1] ?? ""} />}
-      {rows.length > 0 && <PreviewRows><div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards lv-preview-table min-w-[760px]">
-        <thead><tr>{canSell && <th className="lv-check-cell"><BulkSelectAll /></th>}<th>Cliente / protocolo</th><th>Valor e parcelas</th><th>Status</th><th>Criada em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
-        <tbody>{rows.map((row) => {
+      {rows.length > 0 && <PreviewRows><div className="overflow-x-auto px-3 pb-3"><table className="data-table store-cards lv-preview-table min-w-[760px]" role="table" aria-label="Solicitações da loja">
+        <thead role="rowgroup" className="store-card-table-head"><tr role="row">
+          {canSell && <th role="columnheader" scope="col" className="lv-check-cell"><span className="screen-reader-only">Seleção</span></th>}
+          <th role="columnheader" scope="col">Cliente / protocolo</th><th role="columnheader" scope="col">Valor e parcelas</th>
+          <th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Criada em</th><th role="columnheader" scope="col"><span className="screen-reader-only">Ações</span></th>
+        </tr></thead>
+        <tbody role="rowgroup">{rows.map((row) => {
           const cpf = row.cpf;
           const status = row.display_status;
           const action = actionFor(row);
-          return <tr key={row.id} data-preview={previewHref(row.id)} data-tone={applicationTone(status)} className={[preview?.id === row.id ? "is-active" : "", isWaiting(row) ? "is-waiting" : ""].filter(Boolean).join(" ") || undefined}>
-            {canSell && <td className="lv-check-cell"><BulkCheck id={row.id} draft={row.status === "draft" && !row.discarded_at} label={`Selecionar ${row.customer_name ?? "cliente"}, ${row.protocol}`} /></td>}
-            <td>{row.discarded_at ? <strong className="row-title">{row.customer_name ?? "Cliente"}</strong> : <IntentLink href={detailHref(row.id)} className="row-title">{row.customer_name ?? "Cliente"}</IntentLink>}<small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""} · <Link href={`/loja/clientes/${row.customer_id}`} className="row-subtle-link">ver cliente</Link></small>{isWaiting(row) && <span className="lv-waiting"><span className="om-live" aria-hidden="true" /><WaitTimer since={row.submitted_at ?? row.created_at} /></span>}</td>
-            <td data-label="Valor e parcelas"><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
-            <td data-label="Situação">{statusBadge(row)}
+          return <tr role="row" key={row.id} data-preview={previewHref(row.id)} data-tone={applicationTone(status)} className={[preview?.id === row.id ? "is-active" : "", isWaiting(row) ? "is-waiting" : ""].filter(Boolean).join(" ") || undefined}>
+            {canSell && <td role="cell" className="lv-check-cell"><BulkCheck id={row.id} draft={row.status === "draft" && !row.discarded_at} label={`Selecionar ${row.customer_name ?? "cliente"}, ${row.protocol}`} /></td>}
+            <td role="cell">{row.discarded_at ? <strong className="row-title">{row.customer_name ?? "Cliente"}</strong> : <IntentLink href={detailHref(row.id)} className="row-title">{row.customer_name ?? "Cliente"}</IntentLink>}<small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""} · <Link href={`/loja/clientes/${row.customer_id}`} className="row-subtle-link">ver cliente</Link></small>{isWaiting(row) && <span className="lv-waiting"><span className="om-live" aria-hidden="true" /><WaitTimer since={row.submitted_at ?? row.created_at} /></span>}</td>
+            <td role="cell" data-label="Valor e parcelas"><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
+            <td role="cell" data-label="Situação">{statusBadge(row)}
               {status === "approved" && daysLeft(row) !== null && <small className={daysLeft(row)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row)} dia(s)`}</small>}
               {row.status === "sale_completed" && Number(row.entry_cents ?? 0) > 0 && <small className={row.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>{row.entry_charge_method === "store_pix" && row.entry_status !== "paid" ? "Envio da entrada pendente" : `Entrada ${row.entry_status === "paid" ? "paga" : "pendente"}`}</small>}
               {row.status === "sale_completed" && row.contract_status && row.contract_status !== "cancelled" && <small className={row.contract_status === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {row.contract_status === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>
-            <td data-label="Criada em" className="text-muted">{formatDateTime(row.created_at)}</td>
-            <td className="text-right"><div className="inline-actions !flex-wrap">{row.discarded_at ? <IntentLink href={detailHref(row.id)} className="button-secondary">Ver rascunho</IntentLink> : !["Abrir", "Ver solicitação"].includes(action.label) && <IntentLink href={action.href} className={action.label === "Concluir venda" ? "button-primary" : "button-secondary"}>{action.label}</IntentLink>}<Link href={previewHref(row.id)} scroll={false} className="button-secondary" data-preview-id={row.id} aria-label={`Prévia de ${row.customer_name ?? "cliente"}, ${row.protocol}`}><Eye size={16} aria-hidden /> Prévia</Link>{storeCan(membership, "propostas_complementar") && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
+            <td role="cell" data-label="Criada em" className="text-muted">{formatDateTime(row.created_at)}</td>
+            <td role="cell" className="text-right"><div className="inline-actions !flex-wrap">{row.discarded_at ? <IntentLink href={detailHref(row.id)} className="button-secondary">Ver rascunho</IntentLink> : !["Abrir", "Ver solicitação"].includes(action.label) && <IntentLink href={action.href} className={action.label === "Concluir venda" ? "button-primary" : "button-secondary"}>{action.label}</IntentLink>}<Link href={previewHref(row.id)} scroll={false} className="button-secondary" data-preview-id={row.id} aria-label={`Prévia de ${row.customer_name ?? "cliente"}, ${row.protocol}`}><Eye size={16} aria-hidden /> Prévia</Link>{storeCan(membership, "propostas_complementar") && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
           </tr>;
         })}</tbody>
       </table></div></PreviewRows>}
