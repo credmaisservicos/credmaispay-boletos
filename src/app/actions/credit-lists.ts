@@ -21,6 +21,8 @@ async function creditOperator() {
   if (!operatorCan(context.membership.operator_role, "credit")) redirect("/acesso-negado");
   return context;
 }
+type Client = Awaited<ReturnType<typeof creditOperator>>["client"];
+
 // CPF restrictions -------------------------------------------------------------------------------
 
 type NewRestriction = { cpf: string; category: string; reason: string; expiresOn: string | null };
