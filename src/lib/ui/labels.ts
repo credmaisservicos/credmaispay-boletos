@@ -135,6 +135,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "agreement.cancelled": "Acordo cancelado",
   "operator.assigned": "Operador adicionado",
   "operator.access_changed": "Acesso de operador alterado",
+  "security.access_reviewed": "Revisão de acessos registrada",
   "contract.accepted": "Contrato aceito pelo cliente",
   "customer.request": "Pedido do cliente pelo app",
   "cpf.lookup": "Consulta rápida de CPF",

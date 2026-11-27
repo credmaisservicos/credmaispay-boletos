@@ -9171,6 +9171,8 @@ export type Database = {
         Args: { p_operation: string; p_authorization: string; p_instruction: string; p_remote_id: string; p_amount_cents: number; p_code: string; p_expiry: string }
         Returns: string
       }
+      access_review_status: { Args: { p_area: string }; Returns: Json }
+      record_access_review: { Args: { p_area: string }; Returns: boolean }
       operator_team: {
         Args: never
         Returns: {

@@ -26,7 +26,7 @@ const contractNotice = z.object({ version: z.string(), effective_on: z.iso.date(
 export default async function StoreLayout({ children }: { children: ReactNode }) {
   const { storeName, storeId, membership, blocked, billingCheckError, client, unit, user } = await requireStore(true);
   // Only accounts with several units get the guard and the switcher; a single-unit account keeps the plain flow.
-  const counts = blocked ? Promise.resolve({}) : loadStoreCounts(client, storeId).catch(() => ({}));
+  const counts = blocked ? Promise.resolve({}) : loadStoreCounts(client, storeId, membership.role === "store_admin").catch(() => ({}));
   const [notice, units, networkAdmin, terms, nextTerms, preview] = await Promise.all([
     loadPlatformNotice(client),
     unit.multi ? client.rpc("my_units").then(({ data }) => data ?? []) : [],

@@ -85,8 +85,7 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
       page(Megaphone, "/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
       ...(admin && networkAdmin ? [navModule("Matriz e filiais", Building2, { href: "/unidades", label: "Matriz e filiais", description: "Acompanhe a rede, escolha uma unidade ou gerencie as equipes." })]
         : admin && multiUnit ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),
-      ...(admin && multiUnit ? [
-        page(Users, "/equipe", "Equipe e acessos", "Confira quem tem acesso às unidades.")] : []),
+      ...(admin ? [page(Users, "/equipe", "Equipe e acessos", "Confira quem tem acesso à unidade e revise as permissões.")] : []),
       navModule("Avisos", Bell,
         destination("/notificacoes", "Notificações", "Abra avisos de propostas, vendas e atendimentos."),
         destination("/comunicados", "Comunicados", "Leia os avisos enviados pela CredMaisPay.")),

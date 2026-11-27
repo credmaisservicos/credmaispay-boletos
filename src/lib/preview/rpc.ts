@@ -556,6 +556,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   if (name === "unit_staff_scope") return { data: [{ user_id: "00000000-0000-4000-8000-0000000000d2", other_units: 1 }] };
   if (name === "unit_linked_access") return { data: [{ user_id: "00000000-0000-4000-8000-0000000000d2", email: "bruno@exemplo.invalid", role: "store_staff", staff_profile: "vendedor", staff_permissions: {}, display_name: "Bruno (exemplo)", active: true, linked_at: new Date(Date.now() - 5 * 86_400_000).toISOString(), last_sign_in_at: null }] };
 
+  if (name === "access_review_status") return { data: { reviewed_at: null, due_at: null, due: true } };
   if (name === "store_billing_block") return { data: false };
   if (name === "record_data_export") return { data: args.p_full_document !== true };
   if (name === "store_effective_fees") return { data: [{ commission_rate_bps: 500, monthly_fee_cents: 9990 }] };

@@ -67,7 +67,7 @@ test("diretório da loja respeita o perfil da unidade e a situação de acesso",
   const full = paths(owner, { multiUnit: true });
   assert.equal(new Set(full).size, full.length);
   for (const path of ["simulador", "consulta", "consultas", "consultas/recarga", "caixa", "equipe", "produtos/estoque", "etiquetas"]) assert.ok(full.includes(`/loja/${path}`));
-  assert.ok(!paths(owner).includes("/loja/equipe"));
+  assert.ok(paths(owner).includes("/loja/equipe"));
   assert.deepEqual(paths(owner, { blocked: true }), ["/loja/mensalidade", "/loja/suporte"]);
   const cashier = paths({ role: "store_staff", staff_profile: "caixa" });
   for (const path of ["caixa", "consultas/recarga", "consultas/historico", "produtos"]) assert.ok(cashier.includes(`/loja/${path}`));

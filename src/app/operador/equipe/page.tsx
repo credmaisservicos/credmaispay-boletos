@@ -8,6 +8,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { ModalAction } from "@/components/modal-action";
 import { PendingSubmit } from "@/components/pending-submit";
 import { CountUp } from "@/components/operator/count-up";
+import { AccessReviewCard } from "@/components/access-review-card";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { OPERATOR_ROLE_LABELS, type OperatorRole } from "@/lib/operator/permissions";
@@ -30,7 +31,7 @@ const MESSAGES: Record<string, string> = {
 type Member = { user_id: string; email: string; operator_role: OperatorRole; active: boolean; last_sign_in_at: string | null; mfa_enabled: boolean; created_at: string };
 
 /** Dense team list with the permissions of each role beside it. Admin only; every action re-checks admin. */
-export default async function OperatorTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; "2fa"?: string; sessoes?: string; filtro?: string }> }) {
+export default async function OperatorTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; "2fa"?: string; sessoes?: string; filtro?: string; revisao?: string }> }) {
   const { client, user } = await requireOperatorPermission("admin");
   const [{ data, error }, params] = await Promise.all([client.rpc("operator_team"), searchParams]);
   const all = (data ?? []) as Member[];
@@ -61,6 +62,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
     {params.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora (o acesso já aberto vale até expirar).</div>}
     {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a equipe.</ErrorNote>}
+    <AccessReviewCard client={client} area="operator" result={params.revisao} />
 
     <div className="eq-layout">
       <section className="ob-card" aria-labelledby="eq-people">

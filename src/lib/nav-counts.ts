@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadAccessReview } from "@/lib/access-review";
 
 /** Pending items per menu page, counted with the signed-in user's client (RLS decides what each one sees). */
 export type NavCounts = Record<string, number>;
@@ -8,9 +9,9 @@ const count = async (query: PromiseLike<{ count: number | null }>) => (await que
 /** Rows returned by an RPC, or none when it fails (a badge must never break the page). */
 const rpcRows = async (query: PromiseLike<{ data: unknown }>) => { const { data } = await query; return Array.isArray(data) ? data : []; };
 
-export async function loadOperatorCounts(client: SupabaseClient, userId: string): Promise<NavCounts> {
+export async function loadOperatorCounts(client: SupabaseClient, userId: string, administrator = false): Promise<NavCounts> {
   const head = { count: "exact" as const, head: true };
-  const [fila, tickets, requests, cancellations, tasks, contracts, failedPayouts, advances, lgpd, messages, reconciliation, prospects] = await Promise.all([
+  const [fila, tickets, requests, cancellations, tasks, contracts, failedPayouts, advances, lgpd, messages, reconciliation, prospects, review] = await Promise.all([
     count(client.from("applications").select("id", head).eq("status", "submitted")),
     count(client.from("support_tickets").select("id", head).eq("status", "open")),
     count(client.from("customer_requests").select("id", head).eq("status", "open")),
@@ -23,6 +24,7 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string)
     rpcRows(client.rpc("operator_inbox_messages")),
     rpcRows(client.rpc("operator_reconciliation_summary")),
     count(client.from("operator_prospects").select("id", head).not("stage", "in", "(closed,lost)").lte("next_contact_on", new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()))),
+    administrator ? loadAccessReview(client, "operator") : null,
   ]);
   // Same source rules as the inbox; badges count all records, while the inbox identifies its loaded source limits.
   const money = (reconciliation as { kind: string; item_count: number }[]).filter((row) => row.kind !== "payout_stuck").reduce((sum, row) => sum + Number(row.item_count), 0);
@@ -30,15 +32,17 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string)
   return {
     "/operador/caixa": inbox, "/operador/pendencias": tasks, "/operador/fila": fila, "/operador/repasses": failedPayouts + advances,
     "/operador/suporte": tickets, "/operador/atendimentos": requests, "/operador/cancelamentos": cancellations, "/operador/contratos": contracts,
+    "/operador/equipe": review?.due ? 1 : 0,
   };
 }
 
-export async function loadStoreCounts(client: SupabaseClient, storeId: string): Promise<NavCounts> {
-  const [forms, { data: actions }, { data: commercial }] = await Promise.all([
+export async function loadStoreCounts(client: SupabaseClient, storeId: string, administrator = false): Promise<NavCounts> {
+  const [forms, { data: actions }, { data: commercial }, review] = await Promise.all([
     count(client.from("pre_applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "new")),
     // Requests waiting for the store: information asked or approval still valid (expired approvals left out).
     client.rpc("store_pending_actions", { p_store_id: storeId }),
     client.rpc("store_commercial_alerts"),
+    administrator ? loadAccessReview(client, "store") : null,
   ]);
-  return { "/loja/fichas": forms, "/loja/solicitacoes": Number(actions ?? 0), "/loja/orcamentos": Number(commercial?.total ?? 0) };
+  return { "/loja/fichas": forms, "/loja/solicitacoes": Number(actions ?? 0), "/loja/orcamentos": Number(commercial?.total ?? 0), "/loja/equipe": review?.due ? 1 : 0 };
 }
