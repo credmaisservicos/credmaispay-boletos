@@ -7,6 +7,7 @@ import ts from "typescript";
 import * as terms from "../src/lib/billing/payment-terms.ts";
 import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { UFS } from "../src/lib/ui/cep.ts";
+import { monthBefore } from "../src/lib/ui/dates.ts";
 import { calculateCommissionChoice } from "../src/app/loja/simulador/sale-comparison.mjs";
 
 const require = createRequire(import.meta.url);
@@ -14,8 +15,10 @@ const LEGACY = "credmaispay-ficha-rascunho";
 const scope = (store, user, origin = "nova") => `${LEGACY}:v2:${store}:${user}:${origin}`;
 const saved = (at = Date.now()) => JSON.stringify({ at, values: { full_name: "Cliente de teste", cpf: "529.982.247-25" } });
 const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree && typeof tree === "object" ? [tree, ...nodes(tree.props?.children)] : [];
+const step = (tree, number) => tree.find(node => node.props.id === `application-step-${number}`);
+const open = (tree, number) => step(tree, number).props.children[0].props.onClick({ preventDefault() {} });
 
-function applicationHarness(entries = [], { unavailable = false } = {}) {
+function applicationHarness(entries = [], { unavailable = false, deferDocuments = false } = {}) {
   const storage = new Map(entries), reads = [], removed = [], confirmations = [];
   const hooks = [], effects = [];
   let cursor = 0;
@@ -27,26 +30,29 @@ function applicationHarness(entries = [], { unavailable = false } = {}) {
   };
   const jsx = (type, props, key) => ({ type, props: props ?? {}, key });
   const fakeComponent = new Proxy({}, { get: (_, name) => String(name) });
+  const inputs = {};
+  class TestInput {
+    validity = { valid: true };
+    setCustomValidity() {}
+  }
+  const LazyDocuments = Symbol("LazyDocuments");
+  let canLoadDocuments = !deferDocuments;
   const overrides = {
     react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
+    "next/dynamic": { default: () => LazyDocuments },
     "next/link": { default: "link" }, "next/navigation": { useRouter: () => ({ push() { throw new Error("No navigation in draft tests"); } }) },
     "lucide-react": fakeComponent,
     "@/app/actions/applications": {}, "@/lib/billing/payment-terms": terms,
     "@/app/loja/simulador/sale-comparison.mjs": { calculateCommissionChoice },
-    "@/lib/ui/dates": { addDays: value => value, monthBefore: () => "2026-10" },
+    "@/lib/ui/dates": { addDays: value => value, monthBefore },
     "@/lib/ui/masks": { formatBytes: String, maskCep: String, maskCpf: String, maskPhone: String },
-    "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": { UFS }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/ui/field-checks": { customerFieldError: () => "" }, "@/lib/ui/image": {},
+    "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": { UFS, validPhone: () => true }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/ui/field-checks": { customerFieldError: () => "" }, "@/lib/ui/image": {},
     "@/components/phone-upload-panel": { PhoneUploadPanel: "phone-upload" },
     "@/components/confirmation-dialog": { useConfirmation: () => ({ ask: (request) => confirmations.push(request), dialog: null }) },
     "@/components/buyer-company-fields": { BuyerCompanyFields: "buyer-company-fields" },
     "@/lib/billing/buyer-company": { parseBuyerCompany: () => ({ ok: true, value: null }) },
   };
-  const module = { exports: {} };
-  const source = readFileSync(new URL("../src/components/application-form.tsx", import.meta.url), "utf8");
-  const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(output, {
-    module, exports: module.exports,
-    require: name => Object.hasOwn(overrides, name) ? overrides[name] : require(name),
+  const context = {
     localStorage: {
       getItem(key) { reads.push(key); if (unavailable) throw new Error("Storage disabled"); return storage.get(key) ?? null; },
       removeItem(key) { removed.push(key); storage.delete(key); },
@@ -56,15 +62,43 @@ function applicationHarness(entries = [], { unavailable = false } = {}) {
     window: { setTimeout(callback) { callback(); return 1; }, clearTimeout() {}, addEventListener() {}, removeEventListener() {}, confirm: () => true },
     document: { addEventListener() {}, removeEventListener() {} },
     requestAnimationFrame: () => 1, cancelAnimationFrame() {},
-  });
+    HTMLInputElement: TestInput, HTMLSelectElement: class {}, FormData: class extends Map { constructor() { super(); } },
+  };
+  const modules = new Map();
+  function load(name) {
+    if (modules.has(name)) return modules.get(name);
+    const module = { exports: {} };
+    const source = readFileSync(new URL(`../src/components/${name}`, import.meta.url), "utf8");
+    const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+    vm.runInNewContext(output, { ...context, module, exports: module.exports,
+      require(dependency) {
+        if (Object.hasOwn(overrides, dependency)) return overrides[dependency];
+        if (dependency === "./application-document-rules") return load("application-document-rules.ts");
+        return require(dependency);
+      },
+    });
+    modules.set(name, module.exports);
+    return module.exports;
+  }
+  const { ApplicationForm } = load("application-form.tsx");
   const props = { defaultPaymentRatesBps: terms.DEFAULT_PAYMENT_RATES_BPS, today: "2026-11-08" };
   function render(draftStorageKey, extra = {}) {
     cursor = 0; effects.length = 0;
-    const tree = module.exports.ApplicationForm({ ...props, draftStorageKey, ...extra });
+    const tree = nodes(ApplicationForm({ ...props, draftStorageKey, ...extra }));
+    const documents = tree.find(node => node.type === LazyDocuments);
+    if (documents && canLoadDocuments) tree.push(...nodes(load("application-documents.tsx").ApplicationDocuments(documents.props)));
     for (const effect of [...effects]) effect();
-    return nodes(tree);
+    return tree;
   }
-  return { storage, reads, removed, confirmations, render, mount(key, extra) { render(key, extra); return render(key, extra); } };
+  return { storage, reads, removed, confirmations, render, loadDocuments() { canLoadDocuments = true; },
+    trySubmit(tree, requestSubmit) {
+      const form = tree.find(node => node.type === "form");
+      const stub = { elements: Object.assign([], { namedItem: name => inputs[name] ??= new TestInput() }), querySelector: () => null, requestSubmit };
+      form.props.ref.current = stub;
+      return form.props.onSubmit({ currentTarget: stub, preventDefault() {} });
+    },
+    mount(key, extra) { render(key, extra); return render(key, extra); },
+  };
 }
 const recover = tree => tree.find(node => node.type === "button" && node.props.children === "Recuperar");
 const discard = tree => tree.find(node => node.type === "button" && node.props.children === "Descartar");
@@ -117,7 +151,8 @@ test("commission requires an explicit choice and preserves a submitted quote", (
 test("combined statements show one PDF field and prepare the same slot for phone upload", () => {
   const key = scope("store-a", "user-a");
   const app = applicationHarness();
-  const initial = app.mount(key);
+  open(app.mount(key), 2);
+  const initial = app.render(key);
   initial.find(node => node.type === "select" && node.props.id === "statement-layout").props.onChange({ currentTarget: { value: "combined" } });
   const tree = app.render(key);
   const statementFields = tree.filter(node => node.type?.name === "FileField" && /^bank_statement_/.test(node.props.name) && !node.props.hidden);
@@ -125,6 +160,63 @@ test("combined statements show one PDF field and prepare the same slot for phone
   const phone = tree.find(node => node.type === "phone-upload");
   assert.deepEqual(Array.from(phone.props.pdfSlots), ["bank_statement_1"]);
   assert.equal(phone.props.slots.includes("bank_statement_2"), false);
+});
+
+test("documents load on first visit and keep the same native input mounted when changing steps", () => {
+  const key = scope("store-a", "user-a");
+  const app = applicationHarness();
+  const initial = app.mount(key);
+  assert.equal(initial.some(node => node.props.id === "statement-layout" || node.type === "phone-upload"), false);
+  open(initial, 2);
+  const visited = app.render(key);
+  const statement = tree => tree.find(node => node.type?.name === "FileField" && node.props.name === "bank_statement_1");
+  assert.equal(step(visited, 2).props.open, true);
+  const selected = statement(visited);
+  assert.ok(selected);
+  selected.props.onPick("bank_statement_1", true, "", false, "application/pdf");
+  open(visited, 1);
+  const back = app.render(key);
+  assert.equal(step(back, 2).props.open, false);
+  assert.equal(statement(back).type, selected.type);
+  assert.equal(statement(back).key, selected.key);
+  open(back, 2);
+  const reopened = app.render(key);
+  assert.equal(step(reopened, 2).props.open, true);
+  assert.ok(reopened.some(node => node.props.items?.some(item => item.label === "Extratos dos 3 meses" && item.progress === "1/3")));
+});
+
+test("review requested before the document chunk resumes validation when it mounts", async () => {
+  const key = scope("store-a", "user-a");
+  const app = applicationHarness([], { deferDocuments: true });
+  const tree = app.mount(key);
+  let resumed = 0;
+  await app.trySubmit(tree, () => resumed++);
+  assert.equal(step(app.render(key), 2).props.open, true);
+  assert.equal(resumed, 0);
+  app.loadDocuments();
+  app.render(key);
+  assert.equal(resumed, 1);
+  app.render(key);
+  assert.equal(resumed, 1);
+});
+
+test("leaving the loading document step cancels the queued review", async () => {
+  const key = scope("store-a", "user-a");
+  const app = applicationHarness([], { deferDocuments: true });
+  let resumed = 0;
+  await app.trySubmit(app.mount(key), () => resumed++);
+  const loading = app.render(key);
+  assert.equal(step(loading, 2).props.open, true);
+  open(loading, 1);
+  app.loadDocuments();
+  assert.equal(step(app.render(key), 1).props.open, true);
+  assert.equal(resumed, 0);
+});
+
+test("a requested resubmission opens its documents first and only shows the requested group", () => {
+  const tree = applicationHarness().mount(scope("store-a", "user-a"), { existingDocuments: [], requestedDocuments: ["identity"] });
+  assert.equal(step(tree, 2).props.open, true);
+  assert.deepEqual(tree.filter(node => node.type?.name === "FileField").map(node => node.props.name), ["identity"]);
 });
 
 test("another account cannot be offered an unidentified legacy draft", () => {
@@ -209,7 +301,8 @@ test("changing the buyer type does not reclassify an earlier attachment", () => 
   const buyerType = tree => tree.find(node => node.type === "select" && node.props.name === "buyer_type");
   const document = tree => tree.find(node => node.type?.name === "FileField" && node.props.name === "other_income");
   const phone = tree => tree.find(node => node.type === "phone-upload");
-  const company = app.mount(key, props);
+  open(app.mount(key, props), 2);
+  const company = app.render(key, props);
   assert.equal(document(company).props.phone, true);
   assert.equal(phone(company).key, "company");
   buyerType(company).props.onChange({ currentTarget: { value: "individual" } });
