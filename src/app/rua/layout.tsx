@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
+import { RegisterServiceWorker } from "@/components/register-service-worker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { requireRole } from "@/lib/auth/access";
 import { FieldModuleNav } from "./field-nav";
@@ -19,6 +20,7 @@ export const viewport: Viewport = { themeColor: "#0a0a0a" };
 export default async function FieldLayout({ children }: { children: ReactNode }) {
   await requireRole(["field_agent"]);
   return <div className="capp rua">
+    <RegisterServiceWorker area="panel" />
     <PendingFeedback />
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <header className="capp-top">

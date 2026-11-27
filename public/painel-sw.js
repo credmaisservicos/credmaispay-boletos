@@ -1,6 +1,18 @@
-// Store/operator panel service worker (scope "/"): only Web Push, no caching (pages always come from the network).
-self.addEventListener("install", () => { self.skipWaiting(); });
+// Only the static offline notice is cached. Authenticated pages always come from the network.
+const OFFLINE = "/painel-offline.html";
+const OFFLINE_CACHE = "painel-offline-v1";
+self.addEventListener("install", (event) => {
+  const notice = new Request(new URL(OFFLINE, self.location.origin), { credentials: "omit", cache: "reload" });
+  event.waitUntil(caches.open(OFFLINE_CACHE).then((cache) => cache.add(notice)).then(() => self.skipWaiting()));
+});
 self.addEventListener("activate", (event) => { event.waitUntil(self.clients.claim()); });
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET" || request.mode !== "navigate") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || !/^\/(loja|operador|rua|unidades)(\/|$)/.test(url.pathname)) return;
+  event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE, { cacheName: OFFLINE_CACHE })) ?? Response.error()));
+});
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* not JSON */ }

@@ -44,8 +44,6 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
 
   useEffect(() => {
     if ("serviceWorker" in navigator && location.pathname.startsWith("/cliente")) navigator.serviceWorker.register("/cliente-sw.js", { scope: "/cliente" }).catch(() => undefined);
-    // Store panel: the push-only worker (no fetch handler, nothing cached), so authenticated pages never go offline.
-    else if ("serviceWorker" in navigator && location.pathname.startsWith("/loja")) navigator.serviceWorker.register("/painel-sw.js", { scope: "/" }).catch(() => undefined);
     if (runsAsInstalledApp()) {
       if (!setupPage) return;
       const timer = window.setTimeout(() => setMode("installed"), 0);

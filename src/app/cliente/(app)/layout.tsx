@@ -16,7 +16,7 @@ import { PendingFeedback } from "@/components/pending-feedback";
 import { ConnectionNotice } from "@/components/store/connection-notice";
 import { NoticeIndicator } from "./notice-indicator";
 import { ReloadButton } from "./reload-button";
-import { CustomerServiceWorker } from "../service-worker";
+import { RegisterServiceWorker } from "@/components/register-service-worker";
 import "@/styles/operator-motion.css";
 import "@/styles/cliente-home.css";
 import "./customer-finance.css";
@@ -55,7 +55,7 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
     </main>
   </div>;
   return <div className={`capp${hidden ? " hide-values" : ""}`} data-font={large ? "large" : undefined}>
-    <CustomerServiceWorker />
+    <RegisterServiceWorker area="customer" />
     <PendingFeedback />
     <a href="#conteudo-cliente" className="capp-skip-link">Pular para o conteúdo</a>
     {header}

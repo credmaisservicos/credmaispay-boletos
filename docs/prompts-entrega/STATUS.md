@@ -231,6 +231,12 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | F8-29 | Feito localmente | A migration `202611260422` permite meta de vendas em centavos e teto de atraso mensal por integrante. O painel distingue falta de dados de atraso zero. O cálculo preserva a carteira atribuída e conta parcelas do período já vencido, sem duplicar as substituídas por acordo. |
 | F8-30 | Feito localmente | A migration `202611260421` preserva o andamento por ficha. Usa o vínculo registrado e mantém a ficha avulsa em seu próprio estado quando a mesma pessoa tem mais de uma possível origem. O painel pagina e sinaliza erro de leitura. Passaram os dois fixtures SQL e 35 testes Node na rodada da Rua. |
 
+### Fase 10 — Aplicativos instaláveis
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| F10-03 | Feito no navegador, aparelho pendente | Loja, operador, Rua e Unidades registram o service worker ao abrir o painel, inclusive em modo instalado. O cache guarda só o aviso estático. Navegação normal e erros HTTP continuam na rede, e ações e APIs ficam fora do fallback. Passaram 17 testes Node, incluindo reabertura de notificação de filial. A TWA aguarda teste em aparelho real. |
+
 ### Fases 11 e 13 — Operação e prontidão
 
 | Tarefa | Estado | Evidência |

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
 import StoreLayout from "@/app/loja/layout";
 import { getAccessContext } from "@/lib/auth/access";
+import { RegisterServiceWorker } from "@/components/register-service-worker";
 import "@/styles/units.css";
 
 export default async function UnitsLayout({ children }: { children: ReactNode }) {
@@ -11,6 +12,7 @@ export default async function UnitsLayout({ children }: { children: ReactNode })
     return <StoreLayout><div className="units-page units-in-store">{children}</div></StoreLayout>;
   }
   return <div className="units-page">
+    <RegisterServiceWorker area="panel" />
     <header className="units-top"><strong>CredMaisPay</strong><form action={signOut}><button className="button-secondary" type="submit">Sair</button></form></header>
     <main id="conteudo">{children}</main>
   </div>;
