@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Megaphone } from "lucide-react";
 import { editCustomerAnnouncement, duplicateAnnouncement } from "@/app/actions/admin-management";
 import { ActionMenu } from "@/components/action-menu";
@@ -5,6 +6,7 @@ import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import { createCustomerAnnouncement, deleteCustomerAnnouncement } from "@/app/actions/wave5";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorNote } from "@/components/ui";
+import { ListPagination, positivePage } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -18,19 +20,25 @@ const brDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Ame
 const TONES: Record<string, string> = { info: "Informação", aviso: "Atenção", promo: "Novidade / promoção" };
 
 /** Announcements shown to every customer in the app (home banner and the Avisos screen). */
-export default async function CustomerAnnouncementsPage({ searchParams }: { searchParams: Promise<{ criado?: string; removido?: string; editado?: string; duplicado?: string; erro?: string }> }) {
+export default async function CustomerAnnouncementsPage({ searchParams }: { searchParams: Promise<{ criado?: string; removido?: string; editado?: string; duplicado?: string; erro?: string; pagina?: string }> }) {
   const { client, membership } = await requireOperator();
   const canEdit = operatorCan(membership.operator_role, "admin");
   const params = await searchParams;
-  const { data, error } = await client.from("customer_announcements").select("id, title, body, tone, visible_from, visible_until, created_at").order("visible_from", { ascending: false }).limit(100);
   const now = new Date().toISOString();
-  const rowsAll = data ?? [];
-  const live = rowsAll.find((row) => row.visible_from <= now && (!row.visible_until || row.visible_until > now)) ?? null;
-  const scheduledCount = rowsAll.filter((row) => row.visible_from > now).length;
+  const page = positivePage(params.pagina), pageSize = 50;
+  const [{ data, count, error }, { data: visible, count: liveCount, error: liveError }, { count: scheduledCount, error: scheduledError }] = await Promise.all([
+    client.from("customer_announcements").select("id, title, body, tone, visible_from, visible_until", { count: "exact" })
+      .order("visible_from", { ascending: false }).order("id").range((page - 1) * pageSize, page * pageSize - 1),
+    client.from("customer_announcements").select("title, body, tone", { count: "exact" })
+      .lte("visible_from", now).or(`visible_until.is.null,visible_until.gt.${now}`).order("visible_from", { ascending: false }).order("id").limit(1),
+    client.from("customer_announcements").select("id", { count: "exact", head: true }).gt("visible_from", now),
+  ]);
+  const live = visible?.[0] ?? null;
+  const emptyPage = page > 1 && (error?.code === "PGRST103" || (!error && !data?.length));
   return <div className="page-content ob-page av-page">
     <header className="ob-hello task-workspace">
       <div><p>O aviso mais recente aparece no início do app; todos ficam na tela Avisos. Use para horário de atendimento, feriados, alerta de golpe e novidades.</p><h1>Avisos no app do cliente</h1></div>
-      <ul className="av-counts" aria-label="Resumo dos avisos"><li><b><CountUp value={live ? 1 : 0} /></b><span>no ar</span></li><li><b><CountUp value={scheduledCount} /></b><span>agendados</span></li><li><b><CountUp value={rowsAll.length} /></b><span>no total</span></li></ul>
+      <ul className="av-counts" aria-label="Resumo dos avisos"><li><b>{liveCount == null ? "—" : <CountUp value={liveCount} />}</b><span>no ar</span></li><li><b>{scheduledCount == null ? "—" : <CountUp value={scheduledCount} />}</b><span>agendados</span></li><li><b>{count == null ? "—" : <CountUp value={count} />}</b><span>no total</span></li></ul>
     </header>
     {params.duplicado && <div className="info-banner" role="status">Novo aviso agendado.</div>}
     {params.criado && <div className="info-banner" role="status">Aviso publicado.</div>}
@@ -51,12 +59,14 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
         <button className="button-primary" type="submit"><Megaphone size={14} /> Publicar aviso</button>
         <p className="form-microcopy !m-0">Datas do horário de Brasília. Sem início definido, o aviso aparece na hora para todos os clientes. Sem data final, fica disponível até ser removido.</p>
       </form> : null}
-      <CustomerNoticePreview live={live ? { title: live.title, body: live.body, tone: live.tone } : null} />
+      {liveError ? <ErrorNote retry>Não foi possível carregar o aviso no ar.</ErrorNote> : <CustomerNoticePreview live={live} />}
       </div>
     </div>
-    {error && <ErrorNote retry>Não foi possível carregar os avisos.</ErrorNote>}
-    {!error && (data ?? []).length === 0 && <div className="ob-card av-empty"><strong>Nenhum aviso publicado.</strong><span>{canEdit ? "Escreva o primeiro no formulário acima e veja na prévia como o cliente vai ver." : "Quando um administrador publicar, o aviso aparece aqui."}</span></div>}
-    {(["no ar", "agendado", "encerrado"] as const).map((group) => { const rows = (data ?? []).filter((row) => (row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar") === group); return rows.length === 0 && group !== "no ar" ? null : <section key={group} className="ob-card notice-group" aria-label={group}><div className="watch-head"><h2>{group === "no ar" ? "No ar agora" : group === "agendado" ? "Agendados" : "Encerrados"}</h2><span>{rows.length}</span></div>{rows.length === 0 ? <p className="board-empty">Nenhum aviso no ar.</p> : <ul className="action-list">{rows.map((row) => {
+    {emptyPage ? <p className="ob-quiet">Nenhum aviso nesta página. <Link className="table-link" href="/operador/avisos-clientes">Primeira página</Link></p>
+      : error && <ErrorNote retry>Não foi possível carregar os avisos.</ErrorNote>}
+    {scheduledError && <ErrorNote retry>Não foi possível contar os avisos agendados.</ErrorNote>}
+    {!error && !emptyPage && count === 0 && <div className="ob-card av-empty"><strong>Nenhum aviso publicado.</strong><span>{canEdit ? "Escreva o primeiro no formulário acima e veja na prévia como o cliente vai ver." : "Quando um administrador publicar, o aviso aparece aqui."}</span></div>}
+    {(["no ar", "agendado", "encerrado"] as const).map((group) => { const rows = (data ?? []).filter((row) => (row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar") === group); return rows.length === 0 ? null : <section key={group} className="ob-card notice-group" aria-label={group}><div className="watch-head"><h2>{group === "no ar" ? "No ar agora" : group === "agendado" ? "Agendados" : "Encerrados"}</h2><span>{rows.length}</span></div><ul className="action-list">{rows.map((row) => {
       const state = row.visible_from > now ? "agendado" : row.visible_until && row.visible_until <= now ? "encerrado" : "no ar";
       return <li key={row.id} className="action-item">
         <div className="min-w-0"><strong>{row.title}</strong> <span className="tag-pill">{TONES[row.tone] ?? row.tone}</span> <span className="tag-pill">{state === "no ar" ? "Aparecendo agora" : state === "agendado" ? "Agendado" : "Encerrado"}</span><small>De {formatDateTime(row.visible_from)}{row.visible_until ? ` até ${formatDateTime(row.visible_until)}` : " · sem data final"}</small><span className="block whitespace-pre-line text-sm">{row.body}</span></div>
@@ -76,6 +86,8 @@ export default async function CustomerAnnouncementsPage({ searchParams }: { sear
           <ConfirmAction action={deleteCustomerAnnouncement} hidden={{ id: row.id }} label="Remover" warning="O aviso sai do app de todos os clientes." confirmLabel="Confirmo a remoção do aviso" />
         </ActionMenu>}
       </li>;
-    })}</ul>}</section>; })}
+    })}</ul></section>; })}
+    {!error && !emptyPage && count != null && <ListPagination page={page} count={count} pageSize={pageSize}
+      href={(next) => `/operador/avisos-clientes?pagina=${next}`} label="Páginas de avisos no app do cliente" />}
   </div>;
 }
