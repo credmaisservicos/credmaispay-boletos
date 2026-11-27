@@ -93,16 +93,21 @@ export async function POST(request: Request) {
   const admin = createSupabaseAdminClient();
   if (!config || !admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
 
+  const started = performance.now();
   const results: string[] = [];
   // Grouped transfers always run (retries of stuck ones); new groups are only made when the setting is on.
   let payoutError = await sendBatches(admin, config, results);
+  const batchAttempts = results.length;
   const { data: settings, error: settingsError } = await admin.from("platform_settings").select("payout_daily_batch").eq("singleton", true).maybeSingle();
   // Setting unreadable: single payouts as before (a payout already in a grouped transfer is never claimed alone).
   const grouped = !settingsError && settings?.payout_daily_batch === true;
   const { data, error } = grouped ? { data: [], error: null } : await admin.rpc("claim_store_payouts", { p_limit: 10 });
   if (error) {
     logger.error({ code: error.code }, "Failed to claim store payouts");
-    await admin.rpc("record_heartbeat", { p_job: "repasses", p_ok: false, p_error: "claim_failed" });
+    await admin.rpc("record_heartbeat", {
+      p_job: "repasses", p_ok: false, p_error: "claim_failed",
+      p_details: { claimed: null, grouped, batch_attempts: batchAttempts, duration_ms: Math.floor(performance.now() - started) },
+    });
     return NextResponse.json({ error: "claim_failed" }, { status: 500 });
   }
   const payouts = (data ?? []) as ClaimedPayout[];
@@ -126,7 +131,16 @@ export async function POST(request: Request) {
 
   // "Repasse enviado" push for every payout or grouped transfer completed (now or by the bank webhook).
   const pushed = await pushPayoutNotices(admin);
-  const { error: heartbeatError } = await admin.rpc("record_heartbeat", { p_job: "repasses", p_ok: payoutError === null, p_error: payoutError, p_details: { claimed: payouts.length, grouped, sent: results.length, pushed } });
+  const outcomes = {
+    completed: results.filter((item) => item === "completed").length,
+    processing: results.filter((item) => item === "processing").length,
+    failed: results.filter((item) => item === "failed").length,
+  };
+  const { error: heartbeatError } = await admin.rpc("record_heartbeat", {
+    p_job: "repasses", p_ok: payoutError === null, p_error: payoutError,
+    p_details: { claimed: payouts.length, grouped, sent: results.length, pushed, batch_attempts: batchAttempts,
+      ...outcomes, duration_ms: Math.floor(performance.now() - started) },
+  });
   if (heartbeatError) logger.error({ code: heartbeatError.code }, "Failed to record payout heartbeat");
   const errorCode = payoutError ?? (heartbeatError ? "heartbeat_failed" : null);
   return NextResponse.json({
@@ -134,8 +148,6 @@ export async function POST(request: Request) {
     ...(errorCode ? { error: errorCode } : {}),
     claimed: payouts.length,
     grouped,
-    completed: results.filter((item) => item === "completed").length,
-    processing: results.filter((item) => item === "processing").length,
-    failed: results.filter((item) => item === "failed").length,
+    ...outcomes,
   }, { status: errorCode ? 503 : 200 });
 }

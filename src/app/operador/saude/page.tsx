@@ -2,7 +2,7 @@ import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ErrorNote } from "@/components/ui";
-import { aiBatchSummary, asaasConfigurationProblem, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { aiBatchSummary, asaasConfigurationProblem, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -88,11 +88,14 @@ export default async function OperatorHealthPage() {
         const beat = byJob.get(job);
         const problem = problems.get(job);
         const waiting = !beat && limit.optional && !requiredJobs?.has(job);
-        const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([, value]) => value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
+        const duration = heartbeatDuration(beat?.details);
+        const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([key, value]) => key !== "duration_ms" && value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
         return <li key={job} className={`sd-tile ${waiting ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
           <div className="sd-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>
           <span className="sd-state">{waiting ? "Aguardando configuração" : problem ?? "Em dia"}</span>
-          <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div></dl>
+          <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div>
+            {duration && <div><dt>Duração da última execução</dt><dd>{duration}</dd></div>}
+          </dl>
           <small>Esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}</small>
           {job === "analise_ia" && beat?.details && aiBatchSummary(beat.details).map(line => <small key={line}>{line}</small>)}
           {info && <details className="sd-info"><summary>Detalhes técnicos</summary><small>{info.slice(0, 300)}</small></details>}

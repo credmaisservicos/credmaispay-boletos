@@ -74,6 +74,12 @@ export function asaasConfigurationProblem(enabled: boolean, configured: boolean)
 
 export type Heartbeat = { job: string; last_run_at: string; last_ok_at: string | null; last_error: string | null; details: Record<string, unknown> };
 
+export function heartbeatDuration(details?: Heartbeat["details"]) {
+  const ms = details?.duration_ms;
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return null;
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} s`;
+}
+
 export function aiBatchSummary(details: Heartbeat["details"]) {
   return [["extratos", "Extratos"], ["parecer", "Parecer"]].flatMap(([key, label]) => {
     const sampled = details[`${key}_amostrados`];

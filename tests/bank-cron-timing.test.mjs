@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import * as jsx from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
+import test from "node:test";
+import { loadTs } from "./_ts-module.mjs";
+
+const health = loadTs("src/lib/health.ts", { "server-only": {} });
+const empty = { data: null, error: null };
+const unavailable = { data: null, error: { code: "XX000" } };
+
+function setup(t, path, overrides, handleRpc = () => empty) {
+  const beats = [];
+  let now = 500;
+  let failHeartbeat = false;
+  t.mock.method(performance, "now", () => now);
+  const admin = {
+    rpc: async (name, args) => {
+      if (name === "record_heartbeat") {
+        beats.push(args);
+        if (failHeartbeat) throw new Error("heartbeat persistence unavailable");
+        return empty;
+      }
+      return handleRpc(name, args);
+    },
+    from() {
+      const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: { payout_daily_batch: false }, error: null }) };
+      return query;
+    },
+  };
+  const { POST } = loadTs(`src/app/api/cron/${path}/route.ts`, {
+    "next/server": { NextResponse: { json: Response.json } },
+    "@/lib/security/secret": { bearerMatches: (value) => value === "Bearer fixture" },
+    "@/lib/ui/labels": { todayInBrazil: () => "2026-11-27" },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
+    "@/lib/health": health,
+    "@/lib/logger": { logger: { error() {} } },
+    ...overrides((ms) => { now += ms; }),
+  });
+  return {
+    beats,
+    failHeartbeat() { failHeartbeat = true; },
+    post: (authorized = true) => POST(new Request(`https://example.invalid/api/cron/${path}`, {
+      method: "POST", headers: { authorization: authorized ? "Bearer fixture" : "Bearer invalid" },
+    })),
+  };
+}
+
+test("Boletos records elapsed work and the batch counts without changing its JSON response", async (t) => {
+  const app = setup(t, "boletos", (advance) => ({
+    "@/lib/bank/boleto-charge": { syncCarnetBoletos: async () => { advance(124.6); return { issued: 3, cancelled: 1, failed: 0 }; } },
+    "@/lib/bank/pix-automatic": { cancelAuthorizationsOfCancelledSales: async () => ({ cancelled: 2, failed: 0 }) },
+    "@/lib/bank/entry-charge": { retryPendingEntryCharges: async () => ({ failed: 1 }) },
+    "@/lib/bank/asaas-charge-recovery": { recoverUncertainCharges: async () => ({ failed: 0 }) },
+  }));
+  assert.equal((await app.post(false)).status, 401);
+  assert.deepEqual(app.beats, []);
+  const response = await app.post();
+  const body = { issued: 3, cancelled: 1, authorizations_cancelled: 2, entry_charges: { failed: 1 }, uncertain_charges: { failed: 0 }, failed: 1 };
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), body);
+  assert.deepEqual(app.beats, [{ p_job: "boletos", p_ok: false, p_error: "falhas_na_emissao", p_details: { ...body, duration_ms: 124 } }]);
+});
+
+test("Pix Automático records measured elapsed work including a run with no new debits", async (t) => {
+  const app = setup(t, "pix-automatico", (advance) => ({
+    "@/lib/bank/pix-automatic": { issueAutomaticInstallments: async () => { advance(22); return { created: 0, failed: 0 }; } },
+  }));
+  const response = await app.post();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { created: 0, failed: 0 });
+  assert.deepEqual(app.beats, [{ p_job: "pix_automatico", p_ok: true, p_error: null, p_details: { created: 0, failed: 0, duration_ms: 22 } }]);
+});
+
+test("Repasses keeps grouped transfer attempts separate from individual claims and preserves its response", async (t) => {
+  const group = { batch_id: "batch1", store_id: "fixture", amount_cents: 100, payout_method: "pix", payout_count: 2 };
+  const individual = { payout_id: "payout1", store_id: "fixture", amount_cents: 200, payout_method: "pix" };
+  let claimError = false;
+  let sent = 0;
+  const app = setup(t, "repasses", (advance) => ({
+    "@/lib/bank/asaas": {
+      getBankConfig: () => ({}),
+      createPixPayout: async () => {
+        advance(1.5);
+        return { status: sent++ % 2 === 0 ? "processing" : "completed" };
+      },
+    },
+    "@/lib/push/send": { pushPayoutNotices: async () => { advance(1200); return 4; } },
+  }), (name) => {
+    if (name === "claim_store_payout_batches") return { data: [group], error: null };
+    if (name === "claim_store_payouts") return claimError ? unavailable : { data: [individual], error: null };
+    return empty;
+  });
+  const response = await app.post();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, claimed: 1, grouped: false, completed: 1, processing: 1, failed: 0 });
+  assert.deepEqual(app.beats[0].p_details, {
+    claimed: 1, grouped: false, sent: 2, pushed: 4, batch_attempts: 1, completed: 1, processing: 1, failed: 0, duration_ms: 1203,
+  });
+
+  claimError = true;
+  const failed = await app.post();
+  assert.equal(failed.status, 500);
+  assert.deepEqual(await failed.json(), { error: "claim_failed" });
+  assert.deepEqual(app.beats[1], {
+    p_job: "repasses", p_ok: false, p_error: "claim_failed",
+    p_details: { claimed: null, grouped: false, batch_attempts: 1, duration_ms: 1 },
+  });
+});
+
+test("Asaas separates completed claims from an unavailable claim and keeps the same HTTP contract", async (t) => {
+  const event = { event_id: "event1", lease_id: "lease1" };
+  let claimError = false;
+  const app = setup(t, "asaas-webhooks", (advance) => ({
+    "@/lib/bank/asaas": { getBankConfig: () => ({ environment: "sandbox" }) },
+    "@/lib/bank/asaas-webhook": { processAsaasWebhook: async ({ finish }) => { advance(4); await finish("settled"); } },
+  }), name => name === "claim_asaas_webhooks" ? (claimError ? unavailable : { data: [event], error: null }) : { data: true, error: null });
+  const response = await app.post();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { claimed: 1, completed: 1, failed: 0 });
+  assert.deepEqual(app.beats[0].p_details, { claimed: 1, completed: 1, failed: 0, duration_ms: 4 });
+
+  claimError = true;
+  app.failHeartbeat();
+  const failed = await app.post();
+  assert.equal(failed.status, 503);
+  assert.deepEqual(await failed.json(), { error: "claim_unavailable" });
+  assert.deepEqual(app.beats[1], {
+    p_job: "asaas_webhook_worker", p_ok: false, p_error: "claim_unavailable",
+    p_details: { claimed: null, completed: 0, failed: 0, duration_ms: 0 },
+  });
+});
+
+test("Health displays milliseconds and localized seconds and hides absent or invalid values", () => {
+  assert.equal(health.heartbeatDuration({ duration_ms: 0 }), "0 ms");
+  assert.equal(health.heartbeatDuration({ duration_ms: 999 }), "999 ms");
+  assert.equal(health.heartbeatDuration({ duration_ms: 1385 }), "1,39 s");
+  assert.equal(health.heartbeatDuration({ duration_ms: null }), null);
+  assert.equal(health.heartbeatDuration({ duration_ms: Infinity }), null);
+  assert.equal(health.heartbeatDuration({ duration_ms: -10 }), null);
+  assert.equal(health.heartbeatDuration({ duration_ms: "1200" }), null);
+  assert.equal(health.heartbeatDuration(), null);
+});
+
+test("Operator Health renders the stored duration in the job tile", async () => {
+  const last = "2026-11-27T13:10:00.000Z";
+  const { default: Page } = loadTs("src/app/operador/saude/page.tsx", {
+    "react/jsx-runtime": jsx,
+    "next/link": { default: function Link({ href, children }) { return jsx.jsx("a", { href, children }); } },
+    "lucide-react": { RefreshCw: () => null },
+    "@/components/auto-refresh": { AutoRefresh: () => null },
+    "@/components/ui": { ErrorNote: () => null },
+    "@/lib/health": health,
+    "@/lib/bank/asaas": { getBankConfig: () => null },
+    "@/lib/ai/credit-review": { aiReviewConfigured: () => false },
+    "@/lib/ui/labels": { formatDateTime: () => "27/11/2026" },
+    "@/lib/operator/context": { requireOperator: async () => ({
+      client: {
+        rpc: async () => empty,
+        from(table) {
+          const data = table === "system_heartbeats" ? [
+            { job: "boletos", last_run_at: last, last_ok_at: last, last_error: null, details: { issued: 2, duration_ms: 1240 } },
+            { job: "pix_automatico", last_run_at: last, last_ok_at: last, last_error: null, details: {} },
+          ] : null;
+          const query = {
+            select: () => query, order: () => query, limit: () => query, eq: () => query, is: () => query,
+            then: (resolve) => resolve({ data, error: null }),
+          };
+          return query;
+        },
+      },
+    }) },
+  });
+  const html = renderToStaticMarkup(await Page());
+  const tile = html.match(/<strong>Boletos do carnê<\/strong>.*?<\/li>/)?.[0] ?? "";
+  assert.match(tile, /<dt>Duração da última execução<\/dt><dd>1,24 s<\/dd>/);
+  assert.match(html, /<strong>Débitos do Pix Automático<\/strong>/);
+  assert.equal(html.match(/Duração da última execução/g)?.length, 1);
+});

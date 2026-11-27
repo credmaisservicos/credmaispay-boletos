@@ -12,11 +12,15 @@ export async function POST(request: Request) {
   if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  const started = performance.now();
   const [carnet, authorizations, entryCharges, recovery] = await Promise.all([
     syncCarnetBoletos(todayInBrazil()), cancelAuthorizationsOfCancelledSales(), retryPendingEntryCharges(admin), recoverUncertainCharges(admin),
   ]);
   const result = { ...carnet, authorizations_cancelled: authorizations.cancelled, entry_charges: entryCharges,
     uncertain_charges: recovery, failed: carnet.failed + authorizations.failed + entryCharges.failed + recovery.failed };
-  const { error } = await admin.rpc("record_heartbeat", { p_job: "boletos", p_ok: !result.failed, p_error: result.failed ? "falhas_na_emissao" : null, p_details: result });
+  const { error } = await admin.rpc("record_heartbeat", {
+    p_job: "boletos", p_ok: !result.failed, p_error: result.failed ? "falhas_na_emissao" : null,
+    p_details: { ...result, duration_ms: Math.floor(performance.now() - started) },
+  });
   return NextResponse.json(result, { status: result.failed || error ? 503 : 200 });
 }
