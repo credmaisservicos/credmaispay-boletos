@@ -332,7 +332,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {cancelado && <div className="info-banner">Cancelamento registrado na auditoria. Boletos e cobranças abertas no Asaas foram cancelados automaticamente.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique o status atual.</div>}
     {erro === "cobranca" && <div className="form-error mb-4" role="alert">A venda continua ativa. Uma cobrança do Asaas não foi cancelada e confirmada; confira o financeiro antes de tentar novamente.</div>}
-    {erro === "parcela-cobranca" && <div className="form-error mb-4" role="alert">A parcela continua aberta. Confira se há uma cobrança aguardando confirmação, pagamento em conjunto, acordo ou Pix Automático ativo antes de tentar novamente.</div>}
+    {erro === "parcela-cobranca" && <div className="form-error mb-4" role="alert">A parcela continua aberta. Confira se há cobrança aguardando confirmação, pagamento em conjunto, acordo ou débito do Pix Automático agendado ou inconclusivo.</div>}
     {erro === "nao-cancelavel" && <div className="form-error mb-4" role="alert">Esta venda não pode mais ser cancelada porque já foi entregue ou a antecipação foi enviada à loja.</div>}
     <ReversalNotice baixa={baixa} erro={erro} />
     {baixa && baixa !== "desfeita" && <div className="info-banner">Pagamento registrado manualmente. Os lembretes pendentes foram cancelados e o boleto aberto no Asaas é cancelado automaticamente.</div>}
