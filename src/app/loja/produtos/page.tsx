@@ -13,6 +13,7 @@ import { CountUp } from "@/components/operator/count-up";
 import { toggleProduct } from "@/app/actions/store-tools";
 import { adjustStock, updateProductPrice } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { StoreToast } from "@/components/store/store-toast";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { PendingSubmit } from "@/components/pending-submit";
@@ -183,12 +184,12 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
           {product.niche === "pneus" && <p className="pk-meta">{tireCatalogFacts(product.attributes).join(" · ")}</p>}
           <div className="pk-tags">
             <span className="tag-pill">{product.kind === "service" ? "Serviço" : "Produto"}</span>
-            {canReadStock && product.track_stock && (variantError ? <span className="status-pill status-review">Estoque indisponível</span>
-              : product.stock <= 0 ? <span className="status-pill status-declined">Sem estoque</span>
-              : product.stock <= product.min_stock ? <span className="status-pill status-pending">Estoque baixo · {product.stock} {unitShort(product.unit)}</span>
-              : <span className="status-pill status-info">Estoque · {product.stock} {unitShort(product.unit)}</span>)}
+            {canReadStock && product.track_stock && (variantError ? <StatusBadge tone="review" label="Estoque indisponível" />
+              : product.stock <= 0 ? <StatusBadge tone="declined" label="Sem estoque" />
+              : product.stock <= product.min_stock ? <StatusBadge tone="pending" label={`Estoque baixo · ${product.stock} ${unitShort(product.unit)}`} />
+              : <StatusBadge tone="info" label={`Estoque · ${product.stock} ${unitShort(product.unit)}`} />)}
             {!variantError && variantStock.has(product.id) && <span className="tag-pill">{variantPricing.has(product.id) ? "Preço por variação" : "Tem variações"}</span>}
-            {!product.active && <span className="status-pill status-cancelled">Inativo</span>}
+            {!product.active && <StatusBadge tone="cancelled" label="Inativo" />}
           </div>
           {order === "vendidos" && !sold?.error && <p className="pk-meta">{soldCount.get(product.id) ?? 0} venda(s) em 90 dias</p>}
         </div>

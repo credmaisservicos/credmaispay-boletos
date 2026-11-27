@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ClipboardList, MessageCircle, Phone, Search, Store } from "lucide-react";
 import { z } from "zod";
 import { ErrorNote } from "@/components/ui";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { selectAllPages } from "@/lib/queries/batch";
 import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
@@ -147,7 +148,10 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
       <Link className="lj-row-main lj-preview-link" href={storeDirectoryHref(returnQuery, store.id)} scroll={false} aria-current={selected?.id === store.id ? "true" : undefined}>{rowTitle}</Link>
       <Link className="lj-row-mobile" href={operatorStoreHref(store.id, { voltar: returnQuery })}>{rowTitle}<ArrowRight size={16} aria-hidden="true" /></Link>
       {!contextOnly && <div className="lj-state">
-        {!store.active ? <span className="status-pill status-declined">Inativa</span> : unknownBillingIds.has(store.id) ? <span className="status-pill status-review">Situação financeira indisponível</span> : blocked ? <span className="status-pill status-declined">Bloqueada: adesão em atraso</span> : <span className="status-pill status-approved">Ativa</span>}
+        {!store.active ? <StatusBadge tone="declined" label="Inativa" />
+          : unknownBillingIds.has(store.id) ? <StatusBadge tone="review" label="Situação financeira indisponível" />
+          : blocked ? <StatusBadge tone="declined" label="Bloqueada por atraso na adesão" />
+          : <StatusBadge tone="approved" label="Ativa" />}
         {firstAlert && <small className={firstAlert.tone === "bad" ? "lj-warning" : undefined}>{firstAlert.label}{otherAlerts > 0 && ` · +${otherAlerts} ${otherAlerts === 1 ? "alerta" : "alertas"}`}</small>}
       </div>}
       {!contextOnly && comparison && <small className="lj-compare">{comparison}</small>}

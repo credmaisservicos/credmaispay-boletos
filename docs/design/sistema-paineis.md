@@ -30,6 +30,7 @@ Os tokens estão em `src/styles/tokens.css`. Use a variável do sistema para sup
 - `src/styles/operator-motion.css` traz as animações. `src/components/operator/count-up.tsx` faz o número que sobe.
 - Os kits podem ser importados por qualquer painel. Para a loja e o cliente, importe-os no layout do painel, se ainda não estiverem lá.
 - Use o componente `PageHeader` para cabeçalhos dos painéis. Ele mantém o título principal, a unidade ou data de referência e o grupo de ações no mesmo eixo. Adicione a trilha de navegação no início quando ela ajudar a voltar à lista, como em Importar produtos.
+- Use `StatusBadge` quando o estado precisar ser lido durante a varredura de uma lista. Dê um nome explícito ao estado, como “Sem conta de recebimento”. A cor reforça o texto.
 
 ## Como escolher o que aparece na tela
 

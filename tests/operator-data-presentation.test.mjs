@@ -175,10 +175,10 @@ test("missing, unavailable, malformed or duplicate directory metrics remain expl
   ]) {
     const db = client({ tables: directoryTables, rpc: { operator_store_directory_snapshot: response } });
     const tree = await page(directoryPath, db, directoryOverrides);
-    const status = nodes(tree, node => node.props.className?.startsWith("status-pill"));
+    const status = nodes(tree, node => node.type === "StatusBadge");
     assert.equal(status.length, 1);
-    assert.doesNotMatch(status[0].props.className, /status-approved/);
-    assert.match(text(status[0]), /indisponível/i);
+    assert.equal(status[0].props.tone, "review");
+    assert.match(status[0].props.label, /indisponível/i);
     assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length > 0);
     assert.doesNotMatch(text(tree), /50000|10000/);
   }
@@ -188,8 +188,9 @@ test("confirmed billing states retain active and blocked labels", async () => {
   for (const blocked of [false, true]) {
     const db = client({ tables: directoryTables, rpc: { operator_store_directory_snapshot: { data: [{ ...directoryMetric, blocked }], error: null } } });
     const tree = await page(directoryPath, db, directoryOverrides);
-    const status = nodes(tree, node => node.props.className?.startsWith("status-pill"))[0];
-    assert.equal(text(status), blocked ? "Bloqueada: adesão em atraso" : "Ativa");
+    const status = nodes(tree, node => node.type === "StatusBadge")[0];
+    assert.equal(status.props.label, blocked ? "Bloqueada por atraso na adesão" : "Ativa");
+    assert.equal(status.props.tone, blocked ? "declined" : "approved");
     assert.equal(nodes(tree, node => node.type === "ErrorNote").length, 0);
   }
 });

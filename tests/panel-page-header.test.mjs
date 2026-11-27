@@ -16,3 +16,9 @@ test("a panel page keeps the title, unit and actions in the same accessible orde
   assert.equal(renderToStaticMarkup(createElement(PageHeader, { title: "Monitoramento" })),
     '<header class="ob-hello"><div><h1>Monitoramento</h1></div></header>');
 });
+
+test("panel badges include a text state alongside the visual tone", () => {
+  const { StatusBadge } = loadTs("src/components/ui/status-badge.tsx", { "react/jsx-runtime": jsx });
+  const html = renderToStaticMarkup(createElement(StatusBadge, { tone: "pending", label: "Estoque baixo · 2 un." }));
+  assert.equal(html, '<span class="status-pill status-pending">Estoque baixo · 2 un.</span>');
+});
