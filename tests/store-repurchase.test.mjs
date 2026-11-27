@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as jsxRuntime from 'react/jsx-runtime';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { loadTs } from './_ts-module.mjs';
 import { queryText } from '../src/lib/ui/search-params.mjs';
 import { z } from 'zod';
@@ -29,7 +31,7 @@ test('CSV da recompra exige autorização e auditoria e omite CPF e telefone', a
         calls.push({ name, args });
         if (name === 'store_billing_block') return { data: false };
         if (name === 'record_data_export') return { data: auditAvailable };
-        return { data: [{ customer_id: 'secret_id', full_name: 'Pessoa QA', phone: 'TELEFONE_QA', cpf: 'CPF_QA', paid: 2, total: 2, purchases: 1, open_cents: 0, last_sale_at: '2026-09-03T10:00:00Z', contacted_at: '2026-09-10T10:00:00Z' }] };
+        return { data: [{ customer_id: 'secret_id', full_name: 'Pessoa QA', phone: 'TELEFONE_QA', cpf: 'CPF_QA', paid: 2, total: 2, purchases: 1, open_cents: 0, last_sale_at: '2026-09-03T10:00:00Z', contacted_at: '2026-09-10T10:00:00Z', whatsapp_invite_available: 'PERMISSAO_QA' }] };
       },
     } }) },
     '@/lib/store/permissions': { storeCan: (_membership, capability) => capability === 'clientes_ler' || authorized },
@@ -43,7 +45,7 @@ test('CSV da recompra exige autorização e auditoria e omite CPF e telefone', a
   assert.equal(response.status, 200);
   const csv = await response.text();
   assert.match(csv, /Pessoa QA/);
-  assert.doesNotMatch(csv, /TELEFONE_QA|CPF_QA|secret_id/);
+  assert.doesNotMatch(csv, /TELEFONE_QA|CPF_QA|secret_id|PERMISSAO_QA/);
   assert.equal(calls.at(-1).name, 'record_data_export');
   assert.equal(calls.at(-1).args.p_scope, 'loja/recompra');
   assert.equal(calls.at(-1).args.p_row_count, 1);
@@ -71,4 +73,68 @@ test('marcação exige edição de clientes, não recebe loja pelo formulário e
   form.set('customer_id', 'invalid');
   await assert.rejects(markRepurchaseContacted(form), /erro=contato$/);
   assert.equal(calls.length, 1);
+});
+
+test('convite consulta novamente a autorização antes de abrir o WhatsApp', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const unit = '22222222-2222-4222-8222-222222222222';
+  const calls = [];
+  let authorized = false;
+  const listFilters = loadTs('src/lib/store/list-filters.ts', { '../ui/search-params.mjs': { queryText } });
+  const { openRepurchaseInvitation } = loadTs('src/app/loja/recompra/actions.ts', {
+    zod: { z }, 'next/navigation': { redirect(path) { throw Error(path); } },
+    '@/lib/store/list-filters': listFilters,
+    '@/lib/store/repurchase': loadTs('src/lib/store/repurchase.ts', { './list-filters': listFilters }),
+    '@/lib/store/context': { requireStoreCan: async capability => {
+      assert.equal(capability, 'clientes_ler');
+      return { storeId: unit, client: { async rpc(name, args) {
+        calls.push({ name, args });
+        return { data: authorized ? { phone: '11900009999', store_name: 'Unidade QA' } : null };
+      } } };
+    } },
+  });
+  const form = new FormData();
+  for (const [name, value] of Object.entries({ customer_id: id, unidade: unit, contato: 'pendente', phone: '11999999999', store_name: 'Unidade forjada' })) form.set(name, value);
+  await assert.rejects(openRepurchaseInvitation(form), /contato=pendente&erro=convite$/);
+  assert.deepEqual(calls[0], { name: 'store_repurchase_invitation', args: { p_customer_id: id } });
+  authorized = true;
+  await assert.rejects(openRepurchaseInvitation(form), error => {
+    const url = new URL(error.message);
+    assert.equal(url.origin, 'https://wa.me');
+    assert.equal(url.pathname, '/5511900009999');
+    assert.match(url.searchParams.get('text'), /Unidade QA/);
+    assert.doesNotMatch(url.searchParams.get('text'), /forjada|parcelas|pagamentos|CPF/);
+    return true;
+  });
+  form.set('unidade', 'foreign');
+  await assert.rejects(openRepurchaseInvitation(form), /erro=convite$/);
+  assert.equal(calls.length, 2);
+});
+
+test('lista mantém a conversa individual sem texto quando não há convite autorizado', async () => {
+  const list = loadTs('src/lib/store/list-filters.ts', { '../ui/search-params.mjs': { queryText } });
+  const base = { purchases: 1, paid: 1, total: 2, open_cents: 2000, last_sale_at: '2026-09-03', contacted_at: null };
+  const rows = [
+    { ...base, customer_id: '1', full_name: 'Pessoa QA', phone: '11900009991', whatsapp_invite_available: false },
+    { ...base, customer_id: '2', full_name: 'Outra pessoa QA', phone: '11900009992', whatsapp_invite_available: true },
+  ];
+  const empty = () => null;
+  const { default: Page } = loadTs('src/app/loja/recompra/page.tsx', {
+    'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, 'lucide-react': { MessageCircle: empty, Search: empty },
+    '@/components/operator/count-up': { CountUp: empty }, '@/components/list-pagination': { ListPagination: empty },
+    '@/components/store/preapproval-badge': { PreapprovalBadge: empty }, '@/components/store/store-crumb': { StoreCrumb: empty },
+    '@/components/pending-submit': { PendingSubmit: ({ children }) => jsxRuntime.jsx('button', { children }) },
+    '@/lib/ui/labels': { formatCents: String, formatDateTime: String },
+    '@/lib/store/list-filters': list,
+    '@/lib/store/repurchase': loadTs('src/lib/store/repurchase.ts', { './list-filters': list }),
+    '@/lib/store/permissions': { storeCan: () => false },
+    './actions': { openRepurchaseInvitation() {} },
+    '@/lib/store/context': { requireStoreCan: async () => ({ storeId: 'unit', membership: { role: 'store_admin' }, client: {
+      rpc: async name => ({ data: name === 'store_repurchase_list' ? rows : [] }),
+    } }) },
+  });
+  const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+  assert.match(html, /href="https:\/\/wa\.me\/5511900009991".*Abrir conversa no WhatsApp/);
+  assert.match(html, /<form[^>]*>.*name="customer_id" value="2".*Abrir convite no WhatsApp/);
+  assert.doesNotMatch(html, /wa\.me.*\?text=|wa\.me\/5511900009992/);
 });

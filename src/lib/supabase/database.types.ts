@@ -8337,6 +8337,7 @@ export type Database = {
         }
         Returns: Json
       }
+      customer_repurchase_consents: { Args: { p_token: string }; Returns: Json }
       customer_request_agreement_offer: {
         Args: { p_count: number; p_sale_id: string; p_token: string }
         Returns: string
@@ -8402,6 +8403,10 @@ export type Database = {
       }
       customer_set_push_pref: {
         Args: { p_days_before: number; p_token: string }
+        Returns: string
+      }
+      customer_set_repurchase_consent: {
+        Args: { p_token: string; p_store_id: string; p_version: number; p_expected_revision: number; p_allowed: boolean }
         Returns: string
       }
       customer_timeline_inbox: {
@@ -10445,6 +10450,7 @@ export type Database = {
           total: number
         }[]
       }
+      store_repurchase_invitation: { Args: { p_customer_id: string }; Returns: Json }
       store_repurchase_list: { Args: never; Returns: Json }
       store_mark_repurchase_contacted: { Args: { p_customer_id: string }; Returns: boolean }
       store_save_quotation: {

@@ -1,6 +1,6 @@
 import { storeQueryText } from "./list-filters";
 
-export type RepurchaseCandidate = { customer_id: string; full_name: string; phone: string; purchases: number; paid: number; total: number; open_cents: number; last_sale_at: string; contacted_at?: string | null };
+export type RepurchaseCandidate = { customer_id: string; full_name: string; phone: string; purchases: number; paid: number; total: number; open_cents: number; last_sale_at: string; contacted_at?: string | null; whatsapp_invite_available?: boolean };
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
 
 export function repurchaseFilters(params: Record<string, unknown>) {

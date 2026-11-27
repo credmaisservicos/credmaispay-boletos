@@ -15,6 +15,7 @@ import { BackToAccount } from "../back-to-account";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CONTACT_PREFERENCES_ANCHOR } from "@/lib/customer/contact-preferences";
 import { CustomerTransferConsents } from "./transfer-consents";
+import { CustomerRepurchaseConsents } from "./repurchase-consents";
 
 type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean };
 type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
@@ -30,9 +31,9 @@ const lifetime = (session: Session) => !session.expires_at ? "" : session.rememb
 const device = (agent: string | null) => !agent ? "Aparelho" : /iphone|ipad/i.test(agent) ? "iPhone / iPad" : /android/i.test(agent) ? "Android" : /windows/i.test(agent) ? "Computador Windows" : /mac/i.test(agent) ? "Mac" : "Navegador";
 
 /** Connected devices, sign out of the others and download of the customer's own data (LGPD). */
-export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string; erro?: string; transferencia?: string }> }) {
+export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string; erro?: string; transferencia?: string; recompra?: string }> }) {
   const token = await customerToken();
-  const [sessionRows, passkeyRows, prefs, pushPrefs, lgpdRows, query, contactInfo, transfers] = await Promise.all([
+  const [sessionRows, passkeyRows, prefs, pushPrefs, lgpdRows, query, contactInfo, transfers, repurchaseConsents] = await Promise.all([
     customerRpc<Session[]>("customer_sessions_list", { p_token: token }),
     customerRpc<{ id: string; device_name: string | null; created_at: string; last_used_at: string | null }[]>("customer_passkeys_list", { p_token: token }),
     customerRpc<{ whatsapp: boolean; email: boolean; blocked_all: boolean }>("customer_contact_prefs", { p_token: token }),
@@ -41,6 +42,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     searchParams,
     loadCustomerContacts(),
     token ? customerRpc<unknown>("customer_network_transfers", { p_token: token }) : null,
+    token ? customerRpc<unknown>("customer_repurchase_consents", { p_token: token }) : null,
   ]);
   const sessions = sessionRows ?? [];
   const passkeys = passkeyRows ?? [];
@@ -104,6 +106,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
       <PushReminderPreference daysBefore={pushPrefs?.days_before ?? null} unavailable={pushUnavailable} />
       {pushPrefs?.blocked_all && <p className="capp-muted">Os contatos estão pausados a seu pedido. Os lembretes push também ficam pausados, mesmo com uma antecedência salva. Para voltar a receber, fale com o Atendimento.</p>}
     </section>
+    {token && <CustomerRepurchaseConsents data={repurchaseConsents} outcome={query.recompra} />}
     </section>
     <section className="grid gap-3" aria-labelledby="security-data"><div className="capp-section-head"><h2 id="security-data">Meus dados</h2></div>
     <section className="capp-card">

@@ -23,7 +23,7 @@ test("security page starts independent reads together and retains the customer t
   vm.runInNewContext(output, { module, exports: module.exports, require: (name) => overrides[name] ?? {} });
   const result = module.exports.default({ searchParams: Promise.resolve({}) });
   await new Promise(setImmediate);
-  assert.deepEqual(requests.map(({ name }) => name).sort(), ["customer_contact_info", "customer_contact_prefs", "customer_lgpd_requests", "customer_network_transfers", "customer_passkeys_list", "customer_push_prefs", "customer_sessions_list"]);
+  assert.deepEqual(requests.map(({ name }) => name).sort(), ["customer_contact_info", "customer_contact_prefs", "customer_lgpd_requests", "customer_network_transfers", "customer_passkeys_list", "customer_push_prefs", "customer_repurchase_consents", "customer_sessions_list"]);
   assert.ok(requests.every(({ args }) => args.p_token === "customer-token"));
   for (const resolve of pending) resolve();
   assert.ok((await result).props.children);
