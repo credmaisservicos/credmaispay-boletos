@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, CircleDot, Glasses, Wrench } from "lucide-react";
+import { indexPublicPage } from "@/lib/public-site";
 import styles from "./site.module.css";
 
 export const metadata: Metadata = {
+  ...indexPublicPage("/crediario-digital"),
   title: "Crediário para lojas | CredMaisPay",
   description: "Crediário com análise de crédito, pagamento parcelado e antecipação para lojas parceiras.",
 };

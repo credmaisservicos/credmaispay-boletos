@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { ThemeSync } from "@/components/theme-sync";
 import { THEME_INIT_SCRIPT } from "@/lib/ui/theme";
+import { publicSite } from "@/lib/public-site";
 import "./globals.css";
 import "@/styles/action-controls.css";
 import "@/styles/record-actions.css";
@@ -13,6 +14,8 @@ import "@/styles/task-layout.css";
 const manrope = localFont({ src: "./fonts/manrope-latin.woff2", weight: "200 800", variable: "--font-manrope", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: publicSite,
+  robots: { index: false, follow: false },
   title: "CredMaisPay Boletos",
   description: "Análise de solicitações e acompanhamento de boletos.",
   applicationName: "CredMaisPay Boletos",

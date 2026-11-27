@@ -7,8 +7,9 @@ import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
 import { ErrorNote } from "@/components/ui";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { queryText } from "@/lib/ui/search-params.mjs";
+import { indexPublicPage } from "@/lib/public-site";
 
-export const metadata: Metadata = { title: "Lojas parceiras · CredMaisPay" };
+export const metadata: Metadata = { ...indexPublicPage("/lojas"), title: "Lojas parceiras · CredMaisPay" };
 
 type Partner = { name: string; city: string | null; state: string | null; segment: string | null; slug: string };
 

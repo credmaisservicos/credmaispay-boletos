@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { LegalPage, companyLine, contactLine, loadLegalInfo } from "@/components/legal-page";
+import { indexPublicPage } from "@/lib/public-site";
 
-export const metadata: Metadata = { title: "Termos de uso · CredMaisPay" };
+export const metadata: Metadata = { ...indexPublicPage("/termos"), title: "Termos de uso · CredMaisPay" };
 
 export default async function TermsPage() {
   await connection();

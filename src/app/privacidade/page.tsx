@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { LegalPage, companyLine, contactLine, loadLegalInfo } from "@/components/legal-page";
+import { indexPublicPage } from "@/lib/public-site";
 
-export const metadata: Metadata = { title: "Política de privacidade · CredMaisPay" };
+export const metadata: Metadata = { ...indexPublicPage("/privacidade"), title: "Política de privacidade · CredMaisPay" };
 
 export default async function PrivacyPage() {
   await connection();
