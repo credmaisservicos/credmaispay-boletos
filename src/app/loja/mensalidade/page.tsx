@@ -120,7 +120,9 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
             <td data-label="Valor" className="font-bold">{formatCents(Number(fee.amount_cents))}</td>
             <td data-label="Vencimento">{formatDay(fee.due_on)}</td>
             <td data-label="Situação"><span className={`status-pill ${overdue ? "status-declined" : status.tone}`}>{overdue ? "Em atraso" : status.label}</span></td>
-            <td data-label="Pago em" className="text-muted">{fee.paid_at ? formatDateTime(fee.paid_at) : "—"}<Link className="row-subtle-link" href={"/loja/suporte?novo=1&mensalidade=" + fee.id + "#novo"}>Pedir ajuda</Link></td>
+            <td data-label="Pago em" className="text-muted">{fee.paid_at ? formatDateTime(fee.paid_at) : "—"}
+              {fee.kind === "monthly" && fee.status === "paid" && fee.paid_at && <a className="row-subtle-link" href={`/loja/mensalidade/${fee.id}/recibo?unidade=${storeId}`} download>Recibo em PDF</a>}
+              <Link className="row-subtle-link" href={"/loja/suporte?novo=1&mensalidade=" + fee.id + "#novo"}>Pedir ajuda</Link></td>
           </tr>;
         })}</tbody>
       </table></div>}

@@ -49,6 +49,7 @@ export function withUnitHeader(headers, unit) {
 export function isStoreDownload(pathname) {
   return /^\/loja\/(?:[a-z-]+\/exportar|exportar-modulos|repasses\/ofx|certificado)\/?$/.test(pathname)
     || /^\/loja\/repasses\/[^/]+\/comprovante\/?$/.test(pathname)
+    || /^\/loja\/mensalidade\/[^/]+\/recibo\/?$/.test(pathname)
     || /^\/loja\/orcamentos\/[^/]+\/pdf\/?$/.test(pathname)
     || /^\/api\/(?:documentos\/[^/]+|consultas\/[^/]+\/pdf|contratos-loja\/[^/]+)\/?$/.test(pathname);
 }

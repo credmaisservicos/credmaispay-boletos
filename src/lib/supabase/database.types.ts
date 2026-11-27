@@ -9138,6 +9138,7 @@ export type Database = {
         Args: { p_done: boolean; p_expected_updated_at: string; p_id: string }
         Returns: undefined
       }
+      store_monthly_fee_receipt: { Args: { p_fee_id: string }; Returns: Json }
       operator_task_queue_save: {
         Args: {
           p_assignee_id: string
