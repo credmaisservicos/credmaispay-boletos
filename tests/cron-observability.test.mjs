@@ -7,6 +7,16 @@ import * as customerEmail from "../src/lib/customer/email.ts";
 
 const health = loadTs("src/lib/health.ts", { "server-only": {} });
 
+test("AI health marks a saturated sample and separates unavailable OCR counts from zero", () => {
+  assert.deepEqual(health.aiBatchSummary({ extratos_amostrados: null, parecer_amostrados: 50, parecer_limite_amostra: 50, parecer_reservados: 3, parecer_ms: 1500 }), [
+    "Extratos · amostra da fila indisponível", "Parecer · 50 na amostra (limite atingido), 3 reservados, 1,5 s",
+  ]);
+  assert.deepEqual(health.aiBatchSummary({ extratos_amostrados: 0, extratos_limite_amostra: 40, extratos_reservados: 0, extratos_ms: 5 }), [
+    "Extratos · 0 na amostra, 0 reservados, 0,01 s",
+  ]);
+  assert.deepEqual(health.aiBatchSummary({ reviewed: 20 }), []);
+});
+
 test("monthly worker claims a bounded batch and uses one total for the operator report", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-02T12:00:00Z") });
   const summary = { submitted: 3001, approved: 3000, sales: 2000, sales_cents: 500000, payouts_cents: 400000, forms: 4000 };

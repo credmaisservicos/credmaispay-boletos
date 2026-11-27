@@ -74,6 +74,19 @@ export function asaasConfigurationProblem(enabled: boolean, configured: boolean)
 
 export type Heartbeat = { job: string; last_run_at: string; last_ok_at: string | null; last_error: string | null; details: Record<string, unknown> };
 
+export function aiBatchSummary(details: Heartbeat["details"]) {
+  return [["extratos", "Extratos"], ["parecer", "Parecer"]].flatMap(([key, label]) => {
+    const sampled = details[`${key}_amostrados`];
+    const limit = details[`${key}_limite_amostra`];
+    const claimed = details[`${key}_reservados`];
+    const duration = details[`${key}_ms`];
+    if (sampled === null) return [`${label} · amostra da fila indisponível`];
+    if (typeof sampled !== "number" || typeof limit !== "number" || typeof claimed !== "number" || typeof duration !== "number") return [];
+    const capped = sampled === limit ? " (limite atingido)" : "";
+    return [`${label} · ${sampled} na amostra${capped}, ${claimed} reservados, ${(duration / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} s`];
+  });
+}
+
 /** Return a safe error code when a heartbeat write fails, including a rejected request. */
 export async function heartbeatWriteError(
   write: () => PromiseLike<{ error: { code?: string } | null }>,

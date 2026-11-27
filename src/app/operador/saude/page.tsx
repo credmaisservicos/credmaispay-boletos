@@ -2,7 +2,7 @@ import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ErrorNote } from "@/components/ui";
-import { asaasConfigurationProblem, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { aiBatchSummary, asaasConfigurationProblem, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -94,6 +94,7 @@ export default async function OperatorHealthPage() {
           <span className="sd-state">{waiting ? "Aguardando configuração" : problem ?? "Em dia"}</span>
           <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div></dl>
           <small>Esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}</small>
+          {job === "analise_ia" && beat?.details && aiBatchSummary(beat.details).map(line => <small key={line}>{line}</small>)}
           {info && <details className="sd-info"><summary>Detalhes técnicos</summary><small>{info.slice(0, 300)}</small></details>}
         </li>;
       })}</ul>
