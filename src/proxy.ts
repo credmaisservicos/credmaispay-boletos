@@ -128,6 +128,8 @@ function allowsBrowserWrite(request: NextRequest) {
   if (isSafeMethod(request.method) || /^\/api\/(webhooks|cron)(\/|$)/.test(path)
     || !/^\/(api|c|pagar)(\/|$)/.test(path)) return true;
   const origin = request.headers.get("origin");
+  if (!origin && path === "/api/v1/produtos" && request.method === "POST" && !request.headers.has("cookie")
+    && /^Bearer cmp_(live|test)_[A-Za-z0-9_-]{43}$/i.test(request.headers.get("authorization") ?? "")) return true;
   if (!origin) return false;
   if ([process.env.STORE_HOST, process.env.ADMIN_HOST].some(host => host && origin === `https://${host.toLowerCase()}`)) return true;
   const localHost = request.headers.get("host") ?? request.nextUrl.host;

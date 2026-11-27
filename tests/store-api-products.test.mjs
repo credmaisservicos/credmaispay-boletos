@@ -11,13 +11,16 @@ const apiHttp = loadTs("src/lib/store/api-http.ts", { "server-only": {} });
 
 function fixture({ authorization = auth, response = { data: product } } = {}) {
   const calls = [];
-  const { GET } = loadTs("src/app/api/v1/produtos/route.ts", {
+  const { GET, POST } = loadTs("src/app/api/v1/produtos/route.ts", {
     zod,
+    "@/lib/http/bounded-body": loadTs("src/lib/http/bounded-body.ts"),
     "@/lib/store/api-auth": { authorizeStoreApi: async (_request, scope) => { calls.push(["auth", scope]); return authorization; } },
     "@/lib/store/api-http": apiHttp,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (...args) => { calls.push(args); return response; } }) },
   });
-  return { calls, get: query => GET(new Request(`https://example.invalid/api/v1/produtos?${query}`)) };
+  return { calls, get: query => GET(new Request(`https://example.invalid/api/v1/produtos?${query}`)),
+    post: (body, key, query = "") => POST(new Request(`https://example.invalid/api/v1/produtos?${query}`, { method: "POST",
+      body: JSON.stringify(body), headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) } })) };
 }
 
 test("catalog read uses the authenticated key and does not serialize unapproved fields", async () => {
@@ -48,4 +51,47 @@ test("malformed SKU, missing product and permission revoked after authentication
   assert.equal((await fixture().get("sku=00123&sku=00234")).status, 400);
   assert.equal((await fixture({ response: { data: null } }).get("sku=00123")).status, 404);
   assert.equal((await fixture({ response: { error: { code: "42501" } } }).get("sku=00123")).status, 403);
+});
+
+test("product writes require idempotency and return the same compact result on replay", async () => {
+  const result = { import_id: product.id, created: 1, updated: 0, skipped: 0, rejected: 0, errors: [] };
+  const qa = fixture({ response: { data: { status: "completed", replayed: true, result } } });
+  const body = { sku: "00123", name: "Pneu QA", price_cents: 9900 };
+  assert.equal((await qa.post(body, null)).status, 400);
+  assert.equal(qa.calls.length, 1);
+  assert.equal((await qa.post(Array.from({ length: 501 }, () => body), "job-qa")).status, 400);
+  assert.equal((await qa.post({ name: "a".repeat(270000) }, "job-qa")).status, 413);
+  const response = await qa.post(body, "job-qa");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Idempotency-Replayed"), "true");
+  assert.deepEqual(await response.json(), result);
+  assert.deepEqual(qa.calls.at(-1), ["import_store_api_products", {
+    p_key_id: keyId, p_idempotency_key: "job-qa", p_rows: [body], p_mode: "fill_missing",
+  }]);
+  assert.ok(qa.calls.filter(([operation]) => operation === "auth").every(([, scope]) => scope === "produtos:gravar"));
+  const conflict = fixture({ response: { data: { status: "conflict" } } });
+  const conflictResponse = await conflict.post([body], "job-qa", "modo=overwrite");
+  assert.equal(conflictResponse.status, 409);
+  assert.equal((await conflictResponse.json()).code, "idempotency_conflict");
+});
+
+test("only the bearer-only product import has a server-to-server exception to origin checks", async () => {
+  class NextResponse extends Response {
+    static next() { return new NextResponse(); }
+  }
+  const { proxy } = loadTs("src/proxy.ts", {
+    "next/server": { NextResponse },
+    "@/lib/supabase/env": { getPublicSupabaseConfig: () => null },
+    "@/lib/preview/demo-link": { demoTokenSecondsLeft: () => 0 },
+    "@/lib/preview/policy.mjs": { shouldUsePreview: () => false },
+  }, { NODE_ENV: "production", STORE_HOST: "crediario.sejacredmais.com" });
+  const send = (path, headers) => {
+    const nextUrl = new URL(`https://crediario.sejacredmais.com${path}`);
+    return proxy({ method: "POST", nextUrl, headers: new Headers(headers), cookies: { get: () => undefined, has: () => false } });
+  };
+  const authorization = `Bearer cmp_test_${"d".repeat(43)}`;
+  assert.equal((await send("/api/v1/produtos", { authorization })).status, 200);
+  assert.equal((await send("/api/v1/produtos", { authorization, cookie: "session=synthetic" })).status, 403);
+  assert.equal((await send("/api/v1/produtos", { authorization, origin: "https://other.sejacredmais.com" })).status, 403);
+  assert.equal((await send("/api/cliente/codigo", { authorization })).status, 403);
 });

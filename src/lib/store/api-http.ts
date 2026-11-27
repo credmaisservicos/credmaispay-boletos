@@ -9,6 +9,12 @@ const problems = {
   invalid_query: { status: 400, title: "Parâmetros inválidos" },
   product_not_found: { status: 404, title: "Produto não encontrado" },
   resource_not_found: { status: 404, title: "Registro não encontrado" },
+  idempotency_key_required: { status: 400, title: "Informe um Idempotency-Key válido" },
+  idempotency_conflict: { status: 409, title: "A chave de idempotência já foi usada para outro conteúdo" },
+  import_outdated: { status: 409, title: "O catálogo mudou durante a importação" },
+  invalid_body: { status: 400, title: "Dados de importação inválidos" },
+  body_too_large: { status: 413, title: "Arquivo de importação excede o limite" },
+  media_type: { status: 415, title: "Envie os dados como application/json" },
 } as const;
 
 export function apiProblem(code: keyof typeof problems, headers?: Record<string, string>) {
