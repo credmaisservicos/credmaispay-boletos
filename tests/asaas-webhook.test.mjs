@@ -14,6 +14,8 @@ function setup({ configured = true, valid = true, event = "PAYMENT_CONFIRMED", p
   const module = { exports: {} };
   const overrides = { "next/server": { NextResponse: { json: Response.json } }, "@/lib/bank/asaas": { getBankConfig: () => configured ? { environment: "production", apiKey: "api" } : null, verifyAsaasWebhook: () => valid, internalChargeId: (id, environment) => `asaas:${environment}:${id}`, amountToCents: value => Math.round(Number(value) * 100) }, "@/lib/bank/asaas-api": { getPayment: async () => { if (!payment) throw Error("Unexpected provider call"); return payment; }, getTransfer: () => { throw transferError ?? new Error("Unexpected provider call"); } }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => { calls.push("admin"); return client; } }, "@/lib/http/bounded-body": { readBoundedJson: request => request.json(), BodyTooLargeError: class extends Error {} }, "@/lib/logger": { logger: { error: (fields, message) => logs.push({ fields, message }), warn: (fields, message) => logs.push({ fields, message }) } } };
   overrides["@/lib/bank/asaas-api"].confirmedRefundCents = bankApi.confirmedRefundCents;
+  overrides["@/lib/bank/pix-automatic-fallback"] = { PIX_INSTRUCTION_REFUSED: "PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_REFUSED",
+    publishAutomaticPixFallback: async (_admin, _config, type, id) => { calls.push(["automaticFallback", type, id]); return "ready"; } };
   const processor = loadTs("src/lib/bank/asaas-webhook.ts", overrides);
   overrides["@/lib/bank/asaas-webhook"] = processor;
   new Function("require", "module", "exports", "process", js)(name => overrides[name] ?? {}, module, module.exports, { env: { ASAAS_WEBHOOK_TOKEN: "x".repeat(40) } });
@@ -52,6 +54,16 @@ test("an explicitly empty Asaas webhook event list is unhealthy; a missing legac
 });
 test("Asaas webhook fails closed without configuration", async () => { const s = setup({ configured: false }); assert.equal((await s.post({})).status, 503); assert.deepEqual(s.calls, []); });
 test("Asaas webhook authenticates before any privileged access", async () => { const s = setup({ valid: false }); assert.equal((await s.post({})).status, 401); assert.deepEqual(s.calls, []); });
+test("an automatic debit refusal identifies the instruction and never settles the payment", async () => {
+  const event = "PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_REFUSED";
+  const s = setup({ event });
+  const id = "80488f08-dd75-4bf3-85a3-bf4ee1e8986e";
+  s.rows.asaas_webhook_log.remote_id = id;
+  const response = await s.post({ id: "evt_1", event, paymentInstruction: { id } });
+  assert.deepEqual(await response.json(), { outcome: "ready" });
+  assert.ok(s.calls.some(call => Array.isArray(call) && call[0] === "automaticFallback" && call[2] === id));
+  assert.ok(!s.calls.includes("record_provider_payment"));
+});
 test("Asaas webhook rejects malformed events", async () => { for (const body of [null, [], {}, { id: "evt" }, { id: "evt", event: 5 }]) { const s = setup(); assert.equal((await s.post(body)).status, 400); assert.ok(!s.calls.includes("record_provider_payment")); } });
 test("authenticated events outside the handled families or without an object are acknowledged and ignored", async () => { for (const body of [{ id: "evt", event: "ACCOUNT_STATUS_UPDATED", accountStatus: {} }, { id: "evt", event: "INVOICE_CREATED", invoice: { id: "inv_1" } }, { id: "evt", event: "PAYMENT_RECEIVED" }, { id: "evt", event: "TRANSFER_DONE", transfer: {} }]) { const s = setup(); const r = await s.post(body); assert.equal(r.status, 200); assert.equal((await r.json()).outcome, "ignored"); assert.deepEqual(s.calls, []); assert.ok(!s.writes.length); } });
 test("confirmed funds are recorded without a financial settlement", async () => { const s = setup({ payment: { id: "pay_1", customer: "cus_1", billingType: "PIX", value: 10, status: "CONFIRMED", externalReference: "cmp_1" } }); s.rows.asaas_operations = { id: "op" }; const r = await s.post({ id: "evt_1", event: "PAYMENT_CONFIRMED", payment: { id: "pay_1" } }); assert.equal(r.status, 200); assert.equal((await r.json()).outcome, "awaiting_available_balance"); assert.ok(s.calls.includes("asaas_webhook_log")); assert.ok(!s.calls.includes("record_provider_payment")); });

@@ -9063,6 +9063,10 @@ export type Database = {
         Returns: Json
       }
       operator_store_signup_invitation: { Args: { p_store_id: string; p_claim?: boolean }; Returns: Json }
+      attach_automatic_pix_fallback: {
+        Args: { p_operation: string; p_authorization: string; p_instruction: string; p_remote_id: string; p_amount_cents: number; p_code: string; p_expiry: string }
+        Returns: string
+      }
       operator_team: {
         Args: never
         Returns: {

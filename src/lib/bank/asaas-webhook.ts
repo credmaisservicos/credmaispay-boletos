@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { internalChargeId, amountToCents, recoverTransfer, isUnpaidCancellation } from "@/lib/bank/asaas";
 import { asaasRequest, confirmedRefundCents, getPayment, getPixAutomaticAuthorization, getTransfer, type BankConfig } from "@/lib/bank/asaas-api";
+import { PIX_INSTRUCTION_REFUSED, publishAutomaticPixFallback } from "@/lib/bank/pix-automatic-fallback";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
@@ -46,6 +47,9 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
   if (logged.event_type !== type || logged.remote_id !== remoteId) return anomaly("event_id_payload_mismatch");
   if (logged.processed_at && !reprocessing) return json({ outcome: "duplicate" });
   try {
+    if (type === PIX_INSTRUCTION_REFUSED || type === "PAYMENT_OVERDUE") {
+      return done(await publishAutomaticPixFallback(admin, config, type, remoteId));
+    }
     if (type.startsWith("PAYMENT_")) {
       if (!["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS",
         "PAYMENT_DELETED", "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE",
@@ -147,7 +151,7 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
       }
       return done(String(outcome));
     }
-    if (type.startsWith("PIX_AUTOMATIC_")) {
+    if (type.startsWith("PIX_AUTOMATIC_RECURRING_AUTHORIZATION_")) {
       // Pix Automático authorizations: the status is read from the API and recorded; the sale flow uses it.
       const authorization = await getPixAutomaticAuthorization(config, remoteId);
       const { data: known, error: knownError } = await admin.from("pix_automatic_authorizations").select("id").eq("environment", config.environment).eq("remote_id", remoteId).maybeSingle();

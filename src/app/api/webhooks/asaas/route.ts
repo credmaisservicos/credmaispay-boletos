@@ -14,7 +14,9 @@ export async function POST(request: Request) {
   catch (error) { return json({ error: "invalid_body" }, { status: error instanceof BodyTooLargeError ? 413 : 400 }); }
   const rawEventId = text(body.id), type = text(body.event);
   const eventId = rawEventId && rawEventId.length <= 180 ? `${config.environment}:${rawEventId}` : null;
-  const object = type?.startsWith("PAYMENT_") ? body.payment : type?.startsWith("TRANSFER_") ? body.transfer : type?.startsWith("PIX_AUTOMATIC_") ? body.authorization : null;
+  const object = type?.startsWith("PAYMENT_") ? body.payment : type?.startsWith("TRANSFER_") ? body.transfer
+    : type?.startsWith("PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_") ? body.paymentInstruction
+    : type?.startsWith("PIX_AUTOMATIC_RECURRING_AUTHORIZATION_") ? body.authorization : null;
   const remoteId = object && typeof object === "object" ? text((object as Record<string, unknown>).id) : null;
   if (!type) return json({ error: "invalid_event" }, { status: 400 });
   // The account is subscribed to many more events than this app uses; a 4xx/5xx here would pause the sequential queue.
