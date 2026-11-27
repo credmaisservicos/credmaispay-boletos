@@ -15,7 +15,7 @@ export const NOTIFICATION_TYPES = [
   { key: "financeiro", label: "Financeiro", events: ["payout.created", "payout.completed", "payout.failed", "payment.review", "fee.created", "fee.block_warning", "fee.tariff_scheduled", "fee.tariff_blocked", "agreement.created", "agreement.offer_requested", "agreement.proposal_accepted", "collection.promise_broken", "credit.low_balance", "entry.pix_expired"] },
   { key: "vendas", label: "Vendas", events: ["sale.completed", "sale.cancelled", "sale.cancellation_requested", "sale.cancellation_decided"] },
   { key: "atendimento", label: "Atendimento", events: ["application.message", "support.message", "customer.request", "customer.rating", "customer.unrecognized"] },
-  { key: "gestao", label: "Gestão e avisos", events: ["store.signup_submitted", "store.onboarding_idle", "store.payout_changed", "sensitive.action", "lgpd.request", "lgpd.due", "task.due", "material.new", "announcement.new"] },
+  { key: "gestao", label: "Gestão e avisos", events: ["store.signup_submitted", "store.onboarding_idle", "store.payout_changed", "sensitive.action", "lgpd.request", "lgpd.due", "task.due", "material.new", "announcement.new", "import.completed"] },
 ] as const;
 
 export function notificationTypeFilter(value: unknown) {
@@ -91,6 +91,7 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "store.onboarding_idle": return `${typeof details.store === "string" ? details.store : "A unidade"} está há pelo menos 7 dias sem avanço no credenciamento e ainda não fez a primeira venda.`;
     case "credit.low_balance": return `Saldo de consultas baixo: ${money(details.balance_cents)}. Recarregue para continuar consultando.`;
     case "upload.received": return "Chegou uma foto de documento enviada pelo celular.";
+    case "import.completed": return `A importação de ${details.kind === "products" ? "produtos" : "clientes"} foi ${details.status === "failed" ? "interrompida" : "concluída"}. Abra para conferir o resultado.`;
     case "support.message": return `${details.opened ? "Novo chamado" : "Nova mensagem no chamado"}: ${typeof details.subject === "string" ? details.subject : "suporte"}.`;
     default: return "Há uma atualização para você.";
   }

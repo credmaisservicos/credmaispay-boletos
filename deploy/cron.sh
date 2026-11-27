@@ -19,6 +19,7 @@ call() (
 
 call /api/cron/notificacoes &
 call /api/cron/resumos &
+call /api/cron/importacoes &
 # AI opinion on new applications (and automatic approval of easy cases) with the selected provider only.
 MODEL=$(grep -E "^AI_REVIEW_MODEL=" "$ENVF" | cut -d= -f2-)
 case "$MODEL" in

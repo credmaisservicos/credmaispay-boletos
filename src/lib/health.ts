@@ -25,6 +25,7 @@ export const HEARTBEAT_LIMITS: Record<string, { label: string; maxAgeMinutes: nu
   backup: { label: "Backup diário do banco", maxAgeMinutes: 26 * 60 },
   saude: { label: "Verificação de saúde", maxAgeMinutes: 30 },
   retencao: { label: "Retenção de arquivos aprovada", maxAgeMinutes: 30 },
+  importacoes: { label: "Importações em segundo plano", maxAgeMinutes: 10 },
   analise_ia: { label: "Parecer da IA nas fichas", maxAgeMinutes: 10, optional: true },
   vision: { label: "OCR e validação de identidade", maxAgeMinutes: 30, optional: true },
   asaas_config: { label: "Configuração do Asaas", maxAgeMinutes: 15, optional: true },

@@ -3122,8 +3122,8 @@ export type Database = {
         Relationships: [{ foreignKeyName: "import_column_models_store_id_fkey"; columns: ["store_id"]; referencedRelation: "stores"; referencedColumns: ["id"] }]
       }
       import_jobs: {
-        Row: { id: string; store_id: string; kind: string; origin: string; mode: string; status: string; total_rows: number; created_rows: number; updated_rows: number; skipped_rows: number; rejected_rows: number; created_by: string; created_at: string; legal_basis_code: string | null; legal_basis_confirmed_at: string | null; nfe_margin_bps: number | null; nfe_stock_entries: number; nfe_classified_rows: number }
-        Insert: { id?: string; store_id: string; kind: string; origin: string; mode?: string; status?: string; total_rows?: number; created_rows?: number; updated_rows?: number; skipped_rows?: number; rejected_rows?: number; created_by: string; created_at?: string; legal_basis_code?: string | null; legal_basis_confirmed_at?: string | null; nfe_margin_bps?: number | null; nfe_stock_entries?: number; nfe_classified_rows?: number }
+        Row: { id: string; store_id: string; kind: string; origin: string; mode: string; status: string; total_rows: number; created_rows: number; updated_rows: number; skipped_rows: number; rejected_rows: number; created_by: string; created_at: string; legal_basis_code: string | null; legal_basis_confirmed_at: string | null; nfe_margin_bps: number | null; nfe_stock_entries: number; nfe_classified_rows: number; parent_job_id: string | null; received_rows: number; prepared_at: string | null; queued_at: string | null; error_code: string | null }
+        Insert: { id?: string; store_id: string; kind: string; origin: string; mode?: string; status?: string; total_rows?: number; created_rows?: number; updated_rows?: number; skipped_rows?: number; rejected_rows?: number; created_by: string; created_at?: string; legal_basis_code?: string | null; legal_basis_confirmed_at?: string | null; nfe_margin_bps?: number | null; nfe_stock_entries?: number; nfe_classified_rows?: number; parent_job_id?: string | null; received_rows?: number; prepared_at?: string | null; queued_at?: string | null; error_code?: string | null }
         Update: Partial<Database["public"]["Tables"]["import_jobs"]["Insert"]>
         Relationships: [{ foreignKeyName: "import_jobs_store_id_fkey"; columns: ["store_id"]; referencedRelation: "stores"; referencedColumns: ["id"] }]
       }
@@ -8929,6 +8929,13 @@ export type Database = {
       apply_store_customer_import: { Args: { p_job_id: string }; Returns: Json }
       save_store_import_column_model: { Args: { p_kind: string; p_name: string; p_columns: Json }; Returns: string }
       export_store_import_errors: { Args: { p_job_id: string }; Returns: { row_number: number; source_line: number | null; error_codes: string[] }[] }
+      export_store_import_error_report: { Args: { p_job_id: string }; Returns: Json }
+      start_store_bulk_import: { Args: { p_job_id: string; p_kind: string; p_origin: string; p_mode: string; p_total_rows: number; p_basis_confirmed: boolean }; Returns: string }
+      append_store_bulk_import: { Args: { p_job_id: string; p_offset: number; p_rows: Json }; Returns: number }
+      prepare_store_bulk_import: { Args: { p_job_id: string }; Returns: undefined }
+      queue_store_bulk_import: { Args: { p_job_id: string }; Returns: undefined }
+      read_store_bulk_import: { Args: { p_job_id: string; p_after?: number }; Returns: Json }
+      process_store_bulk_import_batch: { Args: Record<PropertyKey, never>; Returns: Json }
       preview_store_nfe_import: { Args: { p_rows: Json; p_margin_bps: number; p_stock?: boolean }; Returns: string }
       get_store_nfe_margin_default: { Args: Record<PropertyKey, never>; Returns: number | null }
       set_store_nfe_margin_default: { Args: { p_store_id: string; p_margin_bps: number | null }; Returns: boolean }

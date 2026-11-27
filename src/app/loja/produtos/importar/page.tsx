@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
 import { PendingSubmit } from "@/components/pending-submit";
+import { BulkImportRecent } from "@/components/store/bulk-import-recent";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
 import { isPreviewMode } from "@/lib/preview/client";
@@ -57,7 +58,8 @@ function ProductImportRow({ row }: { row: Row }) {
 }
 
 export default async function ProductImportPage({ searchParams }: { searchParams: Promise<{ lote?: string; erro?: string }> }) {
-  const [{ client, storeId, storeName }, params, preview] = await Promise.all([requireStoreCan("produtos_importar"), searchParams, isPreviewMode()]);
+  const [context, params, preview] = await Promise.all([requireStoreCan("produtos_importar"), searchParams, isPreviewMode()]);
+  const { client, storeId, storeName } = context;
   const jobId = z.uuid().safeParse(params.lote);
   const [[jobResult, rowResult], metricsEnabled] = await Promise.all([
     jobId.success && !preview ? Promise.all([
@@ -107,5 +109,6 @@ export default async function ProductImportPage({ searchParams }: { searchParams
       </label>
       <ProductImportInput unitId={storeId} />
     </form> : <p className="ob-card">{errors.demonstracao}</p>}
+    {!preview && !job && <BulkImportRecent context={context} kind="products" />}
   </div>;
 }

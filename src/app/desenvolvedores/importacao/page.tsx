@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { IMPORT_COLUMN_FIELDS, IMPORT_MAX_ROWS, type ImportKind } from "@/lib/store/import-file";
+import { BULK_IMPORT_MAX_ROWS, IMPORT_COLUMN_FIELDS, IMPORT_MAX_ROWS, type ImportKind } from "@/lib/store/import-file";
 import { IMPORT_EXAMPLES, IMPORT_FIELDS_HELP, IMPORT_TEMPLATES } from "@/lib/store/import-guide";
 import { NFE_IMPORT_PATH, NFE_MAX_FILES } from "@/lib/store/nfe-import";
 import styles from "../../crediario-digital/site.module.css";
@@ -51,6 +51,7 @@ export default function FileImportGuidePage() {
           <li>Gere a prévia e confira os campos que mudariam. O modo padrão cadastra novos registros e completa campos vazios. A opção <strong>Sobrescrever os campos informados</strong> altera também valores já preenchidos.</li>
           <li>Aplique apenas as linhas válidas. Use <strong>Baixar erros (CSV)</strong> para localizar as demais no arquivo original. As linhas de prévia ficam disponíveis por até 30 dias.</li>
         </ol>
+        <p className="mt-4 leading-relaxed">Para arquivos de 501 a {BULK_IMPORT_MAX_ROWS.toLocaleString("pt-BR")} linhas, abra <strong>Importar de 501 a 20.000 linhas</strong> no painel. Depois de conferir e confirmar, acompanhe o progresso em <strong>Importações em segundo plano recentes</strong>. O painel avisa quando o lote terminar ou se precisar de atenção.</p>
       </section>
       {categories.map(({ kind, title, slug, description, panel }) => <section key={kind} id={slug} className="scroll-mt-4 space-y-4" aria-labelledby={`${slug}-titulo`}>
         <h2 id={`${slug}-titulo`} className="text-2xl font-semibold">{title}</h2><p className="text-[var(--muted)]">{description}</p>

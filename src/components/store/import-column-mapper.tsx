@@ -2,11 +2,11 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { listImportColumnModels, saveImportColumnModel } from "@/app/actions/import-column-models";
-import { IMPORT_COLUMN_FIELDS, checkImportRows, importColumnModel, mapImportSpreadsheet, suggestImportColumns,
+import { IMPORT_COLUMN_FIELDS, checkBulkImportCount, checkImportRows, importColumnModel, mapImportSpreadsheet, suggestImportColumns,
   type ImportColumnModel, type ImportInputRow, type ImportKind, type SpreadsheetRow } from "@/lib/store/import-file";
 
-export function ImportColumnMapper({ unitId, kind, records, onReady }: {
-  unitId: string; kind: ImportKind; records: SpreadsheetRow[]; onReady: (rows: ImportInputRow[] | null) => void;
+export function ImportColumnMapper({ unitId, kind, records, onReady, background = false }: {
+  unitId: string; kind: ImportKind; records: SpreadsheetRow[]; background?: boolean; onReady: (rows: ImportInputRow[] | null) => void;
 }) {
   const header = records[0].cells;
   const [selection, setSelection] = useState(() => suggestImportColumns(kind, header));
@@ -33,7 +33,8 @@ export function ImportColumnMapper({ unitId, kind, records, onReady }: {
   function useColumns() {
     setError("");
     try {
-      const rows = checkImportRows(mapImportSpreadsheet(kind, records, selection));
+      const mapped = mapImportSpreadsheet(kind, records, selection);
+      const rows = background ? checkBulkImportCount(mapped) : checkImportRows(mapped);
       setMessage(`${rows.length} ${rows.length === 1 ? "linha preparada" : "linhas preparadas"}.`); onReady(rows);
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Confira as colunas."); onReady(null); }
   }

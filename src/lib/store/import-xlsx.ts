@@ -1,11 +1,9 @@
 import ExcelJS from "exceljs";
-import { IMPORT_MAX_ROWS, type SpreadsheetRow } from "./import-file.ts";
+import { IMPORT_MAX_COLUMNS, IMPORT_MAX_ROWS, type SpreadsheetRow } from "./import-file.ts";
 
-const maxExpandedBytes = 8 * 1024 * 1024;
 const maxEntries = 128;
-const maxColumns = 128;
 
-function validateWorkbookArchive(bytes: ArrayBuffer) {
+function validateWorkbookArchive(bytes: ArrayBuffer, maxExpandedBytes: number) {
   const zip = new DataView(bytes);
   const minFooter = Math.max(0, zip.byteLength - 65_557);
   for (let footer = zip.byteLength - 22; footer >= minFooter; footer -= 1) {
@@ -27,8 +25,8 @@ function validateWorkbookArchive(bytes: ArrayBuffer) {
   throw new Error("O arquivo Excel está inválido ou possui muitas partes.");
 }
 
-export async function readImportXlsx(bytes: ArrayBuffer): Promise<SpreadsheetRow[]> {
-  validateWorkbookArchive(bytes);
+export async function readImportXlsx(bytes: ArrayBuffer, maxRows = IMPORT_MAX_ROWS): Promise<SpreadsheetRow[]> {
+  validateWorkbookArchive(bytes, (maxRows > IMPORT_MAX_ROWS ? 32 : 8) * 1024 * 1024);
   const workbook = new ExcelJS.Workbook();
   try { await workbook.xlsx.load(bytes); }
   catch { throw new Error("Não foi possível abrir o arquivo Excel. Salve novamente em formato .xlsx."); }
@@ -38,7 +36,7 @@ export async function readImportXlsx(bytes: ArrayBuffer): Promise<SpreadsheetRow
   sheets[0].eachRow((row, line) => {
     const cells: string[] = [];
     row.eachCell((cell, column) => {
-      if (column > maxColumns) throw new Error("O arquivo Excel possui colunas demais. Copie somente a tabela de dados.");
+      if (column > IMPORT_MAX_COLUMNS) throw new Error("O arquivo Excel possui colunas demais. Copie somente a tabela de dados.");
       if (cell.type === ExcelJS.ValueType.Formula || cell.type === ExcelJS.ValueType.Error) throw new Error(`Linha ${line} do Excel tem uma fórmula ou erro. Cole seus valores antes de importar.`);
       const value = cell.value;
       if (value instanceof Date) cells[column - 1] = value.toISOString().slice(0, 10);
@@ -46,7 +44,7 @@ export async function readImportXlsx(bytes: ArrayBuffer): Promise<SpreadsheetRow
       else cells[column - 1] = cell.text.trim();
     });
     if (cells.some(Boolean)) rows.push({ line, cells });
-    if (rows.length > IMPORT_MAX_ROWS + 1) throw new Error("Divida o arquivo em lotes com até 500 linhas.");
+    if (rows.length > maxRows + 1) throw new Error(`Divida o arquivo em lotes com até ${maxRows.toLocaleString("pt-BR")} linhas.`);
   });
   return rows;
 }
