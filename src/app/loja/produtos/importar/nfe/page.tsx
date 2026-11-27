@@ -84,7 +84,7 @@ export default async function ImportNfePage({ searchParams }: { searchParams: Pr
           <input type="hidden" name="unidade" value={storeId} /><input type="hidden" name="lote" value={job.id} />
           <PendingSubmit className="button-primary" pendingLabel="Aplicando…">Aplicar itens válidos</PendingSubmit>
         </form>}
-        {!expired && job.rejected_rows > 0 && rows.length > 0 && <a className="button-secondary" href={importErrorsHref(job.id)}>Baixar erros (CSV)</a>}
+        {!expired && job.rejected_rows > 0 && rows.length > 0 && <a className="button-secondary" href={importErrorsHref(job.id, storeId)}>Baixar erros (CSV)</a>}
         <Link className="button-secondary" href={NFE_IMPORT_PATH}>Novo lote</Link>
       </div>
     </section> : demo ? <p className="ob-card">{errors.demo}</p> : <>

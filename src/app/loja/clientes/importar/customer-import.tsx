@@ -112,7 +112,7 @@ export function CustomerImport({ unitId }: { unitId: string }) {
     </section>}
     {preview && <section className="ob-card">
       <div className="ob-head"><div><h2 ref={result ? undefined : heading} tabIndex={-1}>Prévia do lote</h2><p>{preview.total} linhas · {preview.rejected} rejeitadas · {mode === "overwrite" ? "Sobrescrever campos informados" : "Cadastrar e completar campos vazios"}</p></div>
-        {preview.rejected > 0 && <a className="ob-chip" href={importErrorsHref(preview.jobId)}>Baixar erros (CSV)</a>}
+        {preview.rejected > 0 && <a className="ob-chip" href={importErrorsHref(preview.jobId, unitId)}>Baixar erros (CSV)</a>}
       </div>
       {!result && <div className="ob-acts">
         {preview.rejected < preview.total && <button className="ob-btn is-dark" type="button" disabled={pending} onClick={() => run(async () => {

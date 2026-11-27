@@ -64,6 +64,9 @@ test("downloads resolvem a unidade explícita sem depender do cookie compartilha
   const quoteHeaders = unitScope.storeDownloadHeaders(quote, {});
   assert.equal(quoteHeaders.get(unitScope.STORE_DOWNLOAD_HEADER), "1");
   assert.equal(quoteHeaders.get(ACTIVE_UNIT_HEADER), B);
+  const importErrors = new URL(`https://example.test/loja/importacoes/${A}/erros?unidade=${B}`);
+  assert.equal(unitScope.storeDownloadHeaders(importErrors, {}).get(unitScope.STORE_DOWNLOAD_HEADER), "1");
+  assert.equal(unitScope.storeDownloadHeaders(importErrors, {}).get(ACTIVE_UNIT_HEADER), B);
   assert.equal(unitScope.requireDownloadUnit(false, 2), true);
   assert.equal(unitScope.requireDownloadUnit(false, Number.NaN), true);
   assert.equal(unitScope.requireDownloadUnit(false, 1), false);

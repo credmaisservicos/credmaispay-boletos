@@ -95,7 +95,7 @@ export default async function ProductImportPage({ searchParams }: { searchParams
         : expired ? <ErrorNote>{errors.desatualizado}</ErrorNote> : rows.length > 0 && <ol>{rows.map(row => <ProductImportRow key={row.row_number} row={row} />)}</ol>}
       {job.status === "staged" && !expired && !rowResult?.error && job.rejected_rows > 0 && <p>{job.rejected_rows} {job.rejected_rows === 1 ? "linha rejeitada" : "linhas rejeitadas"}. Confira os motivos na prévia.</p>}
       <div className="inline-actions">
-        {!expired && job.rejected_rows > 0 && rows.length > 0 && <a className="button-secondary" href={importErrorsHref(job.id)}>Baixar erros (CSV)</a>}
+        {!expired && job.rejected_rows > 0 && rows.length > 0 && <a className="button-secondary" href={importErrorsHref(job.id, storeId)}>Baixar erros (CSV)</a>}
         {canApply && <form action={applyProductImport}>
           <input type="hidden" name="unidade" value={storeId} /><input type="hidden" name="lote" value={job.id} />
           <PendingSubmit className="button-primary" pendingLabel="Aplicando…">Aplicar linhas válidas</PendingSubmit>

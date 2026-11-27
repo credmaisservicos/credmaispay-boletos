@@ -51,6 +51,7 @@ export function isStoreDownload(pathname) {
     || /^\/loja\/repasses\/[^/]+\/comprovante\/?$/.test(pathname)
     || /^\/loja\/mensalidade\/[^/]+\/recibo\/?$/.test(pathname)
     || /^\/loja\/orcamentos\/[^/]+\/pdf\/?$/.test(pathname)
+    || /^\/loja\/importacoes\/[^/]+\/erros\/?$/.test(pathname)
     || /^\/api\/(?:documentos\/[^/]+|consultas\/[^/]+\/pdf|contratos-loja\/[^/]+)\/?$/.test(pathname);
 }
 

@@ -58,7 +58,10 @@ test("the report is gated by the audited RPC and emits only line numbers and err
         assert.equal(name, "export_store_import_error_report"); assert.deepEqual(args, { p_job_id: jobId }); return rpc;
       } } }) },
     });
-    const response = await GET(new Request(`https://app.test${errors.importErrorsHref(jobId)}`), { params: Promise.resolve({ id: jobId }) });
+    const href = errors.importErrorsHref(jobId, "00000000-0000-4000-8000-000000000002");
+    const request = new Request(`https://app.test${href}`);
+    assert.equal(new URL(request.url).searchParams.get("unidade"), "00000000-0000-4000-8000-000000000002");
+    const response = await GET(request, { params: Promise.resolve({ id: jobId }) });
     assert.equal(response.status, expected);
     assert.equal(response.headers.get("cache-control"), "no-store");
     const body = await response.text();

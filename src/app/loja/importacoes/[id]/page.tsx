@@ -63,7 +63,7 @@ export default async function BulkImportPage({ params, searchParams }: { params:
       {reviewing && valid === 0 && <p>Todas as linhas foram rejeitadas. Corrija o arquivo antes de criar outro lote.</p>}
       <div className="inline-actions">
         <ImportProgress unitId={storeId} kind={job.kind} jobId={id} canQueue={canQueue} running={running} />
-        {job.rejected_rows > 0 && job.rows.length > 0 && <a className="button-secondary" href={importErrorsHref(id)}>Baixar erros (CSV)</a>}
+        {job.rejected_rows > 0 && job.rows.length > 0 && <a className="button-secondary" href={importErrorsHref(id, storeId)}>Baixar erros (CSV)</a>}
         <Link className="button-secondary" href={back}>Voltar para importações</Link>
       </div>
     </section>

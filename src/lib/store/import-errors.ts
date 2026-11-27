@@ -32,6 +32,6 @@ export function describeImportError(code: string) {
   return Object.hasOwn(messages, code) ? messages[code] : "Confira os dados da linha.";
 }
 
-export function importErrorsHref(jobId: string) {
-  return `/loja/importacoes/${jobId}/erros`;
+export function importErrorsHref(jobId: string, storeId: string) {
+  return `/loja/importacoes/${jobId}/erros?unidade=${encodeURIComponent(storeId)}`;
 }
