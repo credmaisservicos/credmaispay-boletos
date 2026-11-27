@@ -270,6 +270,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | F11-04 | Feito localmente | O [runbook de operação](../runbooks/README.md) documenta triagem e recuperação para Asaas, WhatsApp, webhook, boletos, disco, HTTPS e credencial exposta. Os cinco links para procedimentos locais foram conferidos. |
+| F11-01 | Parcial | A cópia externa usa OpenPGP com chave pública validada por impressão digital, SSH com chave de host já conferida e retenção de sete diários, quatro semanais e doze mensais. Quatro testes locais provaram criptografia e recuperação com GnuPG real, recusa por hash, reenvio e retenção. A cópia e a restauração externas aguardam destino e chave autorizados. [Roteiro de backup externo](../runbooks/backup-externo.md) |
 | F11-02 | Ensaio histórico registrado | O backup de 16/11/2026 teve restauração e arquivos verificados. O script diário atual confere conteúdo do banco, Storage e catálogo de acesso em destino isolado. Novo ensaio operacional aguarda o ambiente autorizado. [Evidência histórica](../qa/2026-11-16-release-e-homologacao.md) |
 | F11-05 | Rotina documentada | O runbook registra os comandos mensais de inventário e auditoria, validação de dependências e regra para publicar quando o lockfile muda. |
 | F11-06 | Parcial | O inventário descreve consumidores, responsáveis por função, ordem de troca e prova de rotação. As datas e os responsáveis nominados precisam ser preenchidos no ambiente autorizado. |

@@ -156,8 +156,8 @@ test("backup retention runs after a complete local snapshot and before fallible 
   const script = readFileSync(new URL("../deploy/backup.sh", import.meta.url), "utf8");
   const complete = script.indexOf('"$snapshot/COMPLETE"');
   const retention = script.indexOf('find "$DIR" -mindepth');
-  const offsite = script.indexOf('rsync -a');
-  assert.ok(complete >= 0 && retention > complete && offsite > retention, "completed local backups must be retained even when rsync fails");
+  const offsite = script.indexOf('python3 "$APP/backup-offsite.py"');
+  assert.ok(complete >= 0 && retention > complete && offsite > retention, "completed local backups must be retained even when offsite transfer fails");
 });
 
 for (const workflow of ["docker", "vision"]) {

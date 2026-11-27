@@ -38,6 +38,7 @@ docker inspect crediario_supabase-storage-1 | python3 -c 'import json,sys; c=jso
 tar --format=pax --xattrs --xattrs-include='user.supabase.*' -czf "$snapshot/storage.tar.gz" -C "$storage" . || fail storage_archive
 tar -tzf "$snapshot/storage.tar.gz" > "$snapshot/storage-files.txt" || fail storage_archive_invalid
 config_files=(app.env docker-compose.yml cron.sh backup.sh backup-verify.py)
+[[ ! -f "$APP/backup-offsite.py" ]] || config_files+=(backup-offsite.py)
 [[ ! -f "$APP/backup.env" ]] || config_files+=(backup.env)
 tar -czf "$snapshot/app-config.tar.gz" -C "$APP" "${config_files[@]}" || fail configuration_archive
 tar -tzf "$snapshot/app-config.tar.gz" >/dev/null || fail configuration_archive_invalid
@@ -79,16 +80,15 @@ printf 'completed_at=%s\nrestore=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$restor
 find "$DIR" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' -mtime +14 -exec rm -rf -- {} +
 find "$DIR" -maxdepth 1 -type f -name 'crediario-*.dump' -mtime +14 -delete
 
-# Optional external copy over SSH; no credentials are stored in the repository.
+# Optional encrypted copy over verified SSH.
 offsite=not_configured
 if [[ -f "$APP/backup.env" ]]; then
   [[ "$(stat -c %a "$APP/backup.env")" = 600 && "$(stat -c %u "$APP/backup.env")" = 0 ]] || fail unsafe_backup_configuration
   source "$APP/backup.env"
 fi
 if [[ -n "${BACKUP_OFFSITE_DEST:-}" ]]; then
-  [[ "$BACKUP_OFFSITE_DEST" =~ ^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:/[A-Za-z0-9._/-]+$ ]] || fail invalid_offsite_destination
-  command -v rsync >/dev/null || fail rsync_unavailable
-  rsync -a --protect-args -- "$snapshot/" "${BACKUP_OFFSITE_DEST%/}/snapshot-$ts/" > "$snapshot/offsite.log" 2>&1 || fail offsite_copy
+  export BACKUP_OFFSITE_DEST BACKUP_OFFSITE_GPG_HOME BACKUP_OFFSITE_RECIPIENT
+  python3 "$APP/backup-offsite.py" send "$snapshot" > "$snapshot/offsite.log" 2>&1 || fail offsite_copy
   offsite=ok
 fi
 
