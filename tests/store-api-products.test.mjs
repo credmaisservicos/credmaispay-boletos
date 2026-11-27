@@ -11,16 +11,22 @@ const apiHttp = loadTs("src/lib/store/api-http.ts", { "server-only": {} });
 
 function fixture({ authorization = auth, response = { data: product } } = {}) {
   const calls = [];
-  const { GET, POST } = loadTs("src/app/api/v1/produtos/route.ts", {
+  const mocks = {
     zod,
+    "server-only": {},
     "@/lib/http/bounded-body": loadTs("src/lib/http/bounded-body.ts"),
     "@/lib/store/api-auth": { authorizeStoreApi: async (_request, scope) => { calls.push(["auth", scope]); return authorization; } },
     "@/lib/store/api-http": apiHttp,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (...args) => { calls.push(args); return response; } }) },
-  });
+  };
+  const write = loadTs("src/lib/store/api-write.ts", mocks);
+  const { GET, POST } = loadTs("src/app/api/v1/produtos/route.ts", { ...mocks, "@/lib/store/api-write": write });
+  const { POST: postCustomer } = loadTs("src/app/api/v1/clientes/route.ts", { "@/lib/store/api-write": write });
   return { calls, get: query => GET(new Request(`https://example.invalid/api/v1/produtos?${query}`)),
     post: (body, key, query = "") => POST(new Request(`https://example.invalid/api/v1/produtos?${query}`, { method: "POST",
-      body: JSON.stringify(body), headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) } })) };
+      body: JSON.stringify(body), headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) } })),
+    customer: (body, confirm) => postCustomer(new Request("https://example.invalid/api/v1/clientes", { method: "POST", body: JSON.stringify(body),
+      headers: { "content-type": "application/json", "idempotency-key": "customer-qa", ...(confirm ? { "x-legal-basis-confirmed": "true" } : {}) } })) };
 }
 
 test("catalog read uses the authenticated key and does not serialize unapproved fields", async () => {
@@ -75,7 +81,7 @@ test("product writes require idempotency and return the same compact result on r
   assert.equal((await conflictResponse.json()).code, "idempotency_conflict");
 });
 
-test("only the bearer-only product import has a server-to-server exception to origin checks", async () => {
+test("only bearer-only API imports have a server-to-server exception to origin checks", async () => {
   class NextResponse extends Response {
     static next() { return new NextResponse(); }
   }
@@ -91,7 +97,23 @@ test("only the bearer-only product import has a server-to-server exception to or
   };
   const authorization = `Bearer cmp_test_${"d".repeat(43)}`;
   assert.equal((await send("/api/v1/produtos", { authorization })).status, 200);
+  assert.equal((await send("/api/v1/clientes", { authorization })).status, 200);
   assert.equal((await send("/api/v1/produtos", { authorization, cookie: "session=synthetic" })).status, 403);
   assert.equal((await send("/api/v1/produtos", { authorization, origin: "https://other.sejacredmais.com" })).status, 403);
   assert.equal((await send("/api/cliente/codigo", { authorization })).status, 403);
+});
+
+test("customer imports require affirmative legal basis and report only compact results", async () => {
+  const result = { import_id: product.id, created: 1, updated: 0, skipped: 0, rejected: 0, errors: [] };
+  const qa = fixture({ response: { data: { status: "completed", replayed: false, result } } });
+  const body = { cpf: "19100000191", full_name: "Cliente QA", phone: "11900000000" };
+  const denied = await qa.customer(body, false);
+  assert.equal(denied.status, 400);
+  assert.equal((await denied.json()).code, "legal_basis_required");
+  assert.deepEqual(qa.calls, [["auth", "clientes:gravar"]]);
+  const response = await qa.customer(body, true);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), result);
+  assert.deepEqual(qa.calls.at(-1), ["import_store_api_customers", { p_key_id: keyId, p_idempotency_key: "customer-qa", p_rows: [body],
+    p_mode: "fill_missing", p_basis_confirmed: true }]);
 });

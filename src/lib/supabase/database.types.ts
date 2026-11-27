@@ -8931,6 +8931,7 @@ export type Database = {
       authorize_store_api_request: { Args: { p_key_hash: string; p_origin_hash: string; p_environment: string; p_scope: string }; Returns: Json }
       read_store_api_product: { Args: { p_key_id: string; p_sku: string }; Returns: Json | null }
       import_store_api_products: { Args: { p_key_id: string; p_idempotency_key: string; p_rows: Json; p_mode: string }; Returns: Json }
+      import_store_api_customers: { Args: { p_key_id: string; p_idempotency_key: string; p_rows: Json; p_mode: string; p_basis_confirmed: boolean }; Returns: Json }
       lookup_store_api_resource: { Args: { p_key_id: string; p_resource: string; p_lookup: string }; Returns: Json | null }
       list_store_api_resources: { Args: { p_key_id: string; p_resource: string; p_since: string; p_limit: number;
         p_before_at: string | null; p_before_id: string | null }; Returns: Json }
