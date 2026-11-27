@@ -1,4 +1,5 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { SearchForm } from "@/components/search-form";
 import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
@@ -128,6 +129,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
       <div><p>Avisam o analista; nunca recusam sozinhas. As lojas não veem esta lista.</p><h1>Restrições de CPF</h1></div>
       {canEdit && <a className="ob-btn is-dark" href="#rs-incluir">+ Incluir CPF</a>}
     </header>
+    <OperatorRelatedNav current="restricoes" />
     {params.salvo && <div className="info-banner" role="status">CPF incluído na lista.</div>}
     {params.editado && <div className="info-banner" role="status">Restrição atualizada.</div>}
     {params.removido && <div className="info-banner" role="status">CPF retirado da lista. O histórico fica guardado.</div>}

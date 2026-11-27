@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { AlertTriangle, ArrowRight, Banknote, CheckCircle2, Clock3, Download, FileText, Headset, Inbox, Scale, Search, Store, TrendingUp, Wallet } from "lucide-react";
 import { FunnelChart, LineChart, RankBars, RingChart } from "@/components/charts";
 import { MonthBars } from "@/components/month-bars";
@@ -123,6 +124,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   return <div className="page-content operator-dashboard">
     <header className="page-heading"><div><h1>Painel gerencial</h1></div>
       <nav className="dashboard-actions" aria-label="Atalhos do painel"><ActionMenu label="Mais ações" title="Ações do painel">{operatorCan(role, "finance") && <a className="button-secondary" href={`/operador/painel/exportar?${new URLSearchParams(periodQuery)}`}><Download size={18} aria-hidden="true" /> Exportar CSV</a>}<Link className="button-secondary" href="/operador/fila"><FileText size={18} aria-hidden="true" />{operatorCan(role, "credit") ? "Analisar solicitações" : "Consultar solicitações"}</Link><Link className="button-secondary" href="/operador/busca"><Search size={18} aria-hidden="true" /> Localizar cliente</Link>{operatorCan(role, "finance") && <Link className="button-secondary" href="/operador/cobrancas"><Banknote size={18} aria-hidden="true" /> Registrar pagamento</Link>}{operatorCan(role, "admin") && <Link className="button-secondary" href="/operador/lojas/nova"><Store size={18} aria-hidden="true" /> Cadastrar loja</Link>}</ActionMenu><Link className="button-primary" href="/operador/caixa"><Inbox size={18} aria-hidden="true" /> Abrir caixa de entrada</Link></nav></header>
+    <OperatorRelatedNav current="painel" />
     {failed.length > 0 && <ErrorNote retry>Não foi possível consultar: {failed.join(", ")}. “—” indica um dado indisponível.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível consultar os indicadores e a carteira. Os valores ficam indisponíveis até os dados carregarem.</ErrorNote>}
     <section aria-labelledby="dashboard-priorities">

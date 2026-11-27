@@ -1,4 +1,5 @@
 import { ModalAction } from "@/components/modal-action";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { ConfirmAction } from "@/components/confirm-action";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -87,7 +88,8 @@ export default async function OperatorTaskQueuePage({ searchParams }: { searchPa
   return <div className="page-content ob-page queue-page">
     <div className="ob-hello"><h1>Fila de pendências</h1>
       <div className="ob-acts">
-        <Link className="ob-btn" href="/operador/tarefas">Meus lembretes</Link><a className="ob-btn is-dark" href="#nova-tarefa"><span className="ob-btn-icon" aria-hidden="true">+</span>Nova tarefa</a></div></div>
+        <a className="ob-btn is-dark" href="#nova-tarefa"><span className="ob-btn-icon" aria-hidden="true">+</span>Nova tarefa</a></div></div>
+    <OperatorRelatedNav current="pendencias" />
     {params.salvo === "1" && <p className="info-banner" role="status">Tarefa atualizada. Ela pode ter saído do filtro atual.</p>}
     {params.concluidas && <p className="info-banner" role="status">{params.concluidas} tarefa(s) concluída(s){Number(params.falhas) > 0 && `; ${params.falhas} não puderam ser concluídas (alteradas por outra ação ou sem permissão)`}.</p>}
     {params.excluida === "1" && <p className="info-banner" role="status">Tarefa excluída.</p>}

@@ -1,4 +1,5 @@
 import { ModalAction } from "@/components/modal-action";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import Link from "next/link";
 import { recoverOperationalDelivery } from "@/app/actions/delivery-recovery";
 import { PendingSubmit } from "@/components/pending-submit";
@@ -46,10 +47,10 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
   return <div className="page-content ob-page">
     <header className="ob-hello"><h1>Entregas e recuperação</h1>
       <div className="ob-acts">
-        <Link href="/operador/cobrancas/lembretes" className="ob-btn">Avisos automáticos</Link>
-        {canRecover && <><Link href="/operador/mensagens" className="ob-btn">Mensagens automáticas</Link><Link href="/operador/whatsapp" className="ob-btn">WhatsApp</Link></>}
+        {canRecover && <Link href="/operador/whatsapp" className="ob-btn">WhatsApp</Link>}
         <Link href="/operador/saude" className="ob-btn">Saúde do sistema</Link>
       </div></header>
+    <OperatorRelatedNav current="envios" role={membership.operator_role} />
     {params.atualizada && <p className="info-banner" role="status">Conferência registrada. Os lembretes liberados seguem na próxima rotina. O reenvio do link de aceite está na venda.</p>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.salvar}</ErrorNote>}
     <section className="ob-card" aria-label="Lista de entregas">

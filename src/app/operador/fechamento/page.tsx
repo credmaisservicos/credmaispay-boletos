@@ -1,4 +1,5 @@
 import { PendingSubmit } from "@/components/pending-submit";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import Link from "next/link";
 import { Suspense } from "react";
 import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
@@ -44,6 +45,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
 
   return <div className="page-content ob-page fc-page">
     <FinanceHeading title="Fechamento mensal" description="Confira os registros do mês e exporte o demonstrativo para o contador." backHref="/operador/financeiro" />
+    <OperatorRelatedNav current="fechamento" role={membership.operator_role} />
     <nav className="ob-card fc-bar" aria-label="Período e exportação do fechamento">
       {month > "2020-01" && <Link className="ob-btn" href={`/operador/fechamento?mes=${previous}`}><ChevronLeft size={16} aria-hidden="true" /> {shortLabel(previous)}</Link>}
       <form method="get" className="fc-month"><label htmlFor="fc-month">Mês do fechamento</label><input id="fc-month" type="month" name="mes" defaultValue={month} min="2020-01" max={current} className="month-input" /><button className="ob-chip" type="submit">Ver mês</button></form>

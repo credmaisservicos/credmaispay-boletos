@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { MessageCircle, Mail } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { CountUp } from "@/components/operator/count-up";
@@ -12,7 +13,7 @@ const MOMENTS = [["Boas-vindas com o carnê", "welcome"], ["Lembrete de vencimen
 
 /** Admin edits the reminder texts sent to customers. Saved texts replace the defaults key by key. */
 export default async function MessageTemplatesPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string; texto?: string }> }) {
-  const { client } = await requireOperatorPermission("admin");
+  const { client, membership } = await requireOperatorPermission("admin");
   const [{ data, error }, params] = await Promise.all([client.from("message_templates").select("key, subject, body, updated_at"), searchParams]);
   const saved = new Map(((data ?? []) as { key: MessageKey; subject: string | null; body: string; updated_at: string }[]).map((row) => [row.key, row]));
   const isKey = (value: unknown): value is MessageKey => MESSAGE_KEYS.some((item) => item.key === value);
@@ -23,6 +24,7 @@ export default async function MessageTemplatesPage({ searchParams }: { searchPar
 
   return <div className="page-content ob-page">
     <header className="ob-hello"><div><p>Sistema</p><h1>Mensagens automáticas</h1></div></header>
+    <OperatorRelatedNav current="mensagens" role={membership.operator_role} />
     <p className="ob-quiet">Edite as mensagens automáticas por e-mail e WhatsApp. Se o modelo omitir dados essenciais, o sistema acrescenta os valores, os links disponíveis e o protocolo da compra conforme o tipo de mensagem.</p>
     {params.salvo && <div className="info-banner" role="status">Modelo salvo. Vale para os próximos envios.</div>}
     {params.erro && <div className="form-error" role="alert">{params.erro === "dados" ? "O texto precisa ter de 20 a 4000 caracteres, e o assunto do e-mail de 3 a 200." : "Não foi possível salvar o modelo. Atualize a página e tente de novo."}</div>}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TaskCard } from "@/components/operator/task-card";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
@@ -54,6 +55,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   return <div className="page-content ob-page reminders-page">
     <div className="ob-hello"><div><h1>Meus lembretes</h1></div>
       <div className="ob-acts"><nav className="ob-chips" aria-label="Filtros"><Link className="ob-chip" href="/operador/tarefas" aria-current={done ? undefined : "page"}>Agenda</Link><Link className="ob-chip" href="/operador/tarefas?filtro=feitas" aria-current={done ? "page" : undefined}>Concluídos</Link></nav></div></div>
+    <OperatorRelatedNav current="tarefas" />
     {params.tarefa && <div className="info-banner" role="status">Lembrete criado.</div>}
     {params.editada && <div className="info-banner" role="status">Lembrete atualizado.</div>}
     {params.feita && <div className="info-banner reminders-feedback" role="status"><span>Lembrete concluído.{params.repetido && <> O próximo já foi criado. <Link className="table-link" href="/operador/tarefas#rem-next-title">Consultar a agenda</Link></>}{params.repetir && " Não foi possível criar o próximo da repetição."}</span><Link className="button-secondary" href="/operador/tarefas?filtro=feitas">Ver concluídos</Link></div>}

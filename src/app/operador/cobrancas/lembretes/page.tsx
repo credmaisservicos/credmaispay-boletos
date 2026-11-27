@@ -1,4 +1,5 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import Link from "next/link";
 import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
@@ -120,6 +121,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
 
   return <div className="page-content ob-page lm-page">
     <FinanceHeading title="Avisos automáticos" description="Acompanhe os lembretes e confira falhas por canal." backHref="/operador/financeiro" />
+    <OperatorRelatedNav current="lembretes" role={membership.operator_role} />
     {params.reagendado && <div className="info-banner">Notificação recolocada na fila. O cron vai tentar enviá-la na próxima execução.</div>}
     {params.erro && <ErrorNote>Não foi possível reagendar a notificação. Atualize os dados e tente novamente.</ErrorNote>}
     {countsUnavailable && <ErrorNote retry>Parte das contagens de avisos está indisponível.</ErrorNote>}

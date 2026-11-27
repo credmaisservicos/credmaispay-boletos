@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { ErrorNote, PeriodFilter } from "@/components/ui";
 import { CountUp } from "@/components/operator/count-up";
 import { CsvButton } from "@/components/operator/csv-button";
@@ -70,9 +71,9 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
       <div><p>Funil completo, desempenho por loja, horários, cidades, segmentos, acordos, cancelamentos e alertas.</p><h1>Indicadores da operação</h1></div>
       <div className="ob-acts">
         <CsvButton filename={`indicadores-por-loja-${days}d.csv`} label="Exportar lojas (CSV)" rows={[["Loja", "Fichas", "Enviadas", "Aprovadas", "Recusadas"], ...byStore.map((row) => [row.store, String(row.forms), String(row.submitted), String(row.approved), String(row.rejected)])]} />
-        <Link className="ob-btn is-dark" href="/operador/tv">Painel para TV</Link>
       </div>
     </header>
+    <OperatorRelatedNav current="indicadores" />
     <PeriodFilter path="/operador/indicadores" params={order ? { ordem: order, direcao: direction } : {}} active={String(days)} options={[7, 30, 90].map((n) => ({ key: String(n), label: `${n} dias` }))} />
     {failedBlocks.length > 0 && <ErrorNote retry>Não foi possível consultar: {failedBlocks.join(", ")}. Esses blocos aparecem vazios até os dados carregarem.</ErrorNote>}
 

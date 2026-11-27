@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
@@ -32,6 +33,7 @@ export default async function OperatorFinancePage() {
 
   return <div className="page-content ob-page">
     <FinanceHeading title="Financeiro de hoje" description="Posição atual das pendências de pagamentos e transferências às lojas." />
+    <OperatorRelatedNav current="financeiro" role={membership.operator_role} />
     {(!reviewRows || !payoutsAvailable) && <ErrorNote retry>Parte do resumo financeiro está indisponível. As ferramentas abaixo continuam acessíveis.</ErrorNote>}
     <FinanceSummary label="Pendências financeiras" metrics={[
       { label: "Ocorrências para conciliar", value: openReviews ?? "Indisponível", detail: "Divergências abertas de pagamentos e repasses.", href: "/operador/conciliacao" },

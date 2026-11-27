@@ -1,4 +1,5 @@
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { Save, Megaphone } from "lucide-react";
 import { savePlatformNotice } from "@/app/actions/improvements";
 import { requireOperatorPermission } from "@/lib/operator/context";
@@ -6,13 +7,14 @@ import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page
 import { NoticePreview } from "../live-previews";
 
 export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
-  const { client } = await requireOperatorPermission("admin");
+  const { client, membership } = await requireOperatorPermission("admin");
   const { data: settings, error: loadError } = await client.from("platform_settings").select("notice_text, notice_until").eq("singleton", true).maybeSingle();
   if (loadError || !settings) throw new Error("Não foi possível carregar as configurações.");
   const params = await searchParams;
   const until = settings.notice_until ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(settings.notice_until)) : "";
   return <>
     <SettingsPageHeading section="avisos" />
+    <OperatorRelatedNav current="avisos" role={membership.operator_role} />
     {params.aviso && <div className="info-banner" role="status">Aviso atualizado. Ele aparece no topo dos dois painéis.</div>}
     {params.erro === "aviso" && <div className="form-error" role="alert">Use até 300 caracteres e uma data válida para o prazo de exibição, ou deixe a data vazia.</div>}
     <div className="settings-section-body">

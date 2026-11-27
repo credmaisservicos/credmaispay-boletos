@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CountUp } from "@/components/operator/count-up";
@@ -15,7 +16,7 @@ type StoreResult = { store_id: string; name: string; received_cents: number; pay
 
 /** Treasury as a money panel: the Asaas balance now, the projected inflow drawn as a line, what came in this month and what is already committed. Read only. */
 export default async function TreasuryPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
-  const { client } = await requireOperatorPermission("finance");
+  const { client, membership } = await requireOperatorPermission("finance");
   const params = await searchParams;
   const current = todayInBrazil().slice(0, 7);
   const month = operatorMonthRange(params.mes ?? "") ? params.mes! : current;
@@ -38,6 +39,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
 
   return <div className="page-content ob-page ts-page">
     <FinanceHeading title="Tesouraria" description="Consulte o saldo disponível, os compromissos e os recebimentos registrados." backHref="/operador/financeiro" />
+    <OperatorRelatedNav current="tesouraria" role={membership.operator_role} />
     <section className="ob-card ts-period" aria-labelledby="ts-period-title"><div className="ob-head"><div><h2 id="ts-period-title">Período dos registros internos</h2><p>{monthLabel} · saldo e operações em acompanhamento são atuais</p></div></div>
       <nav className="ob-acts" aria-label="Mês da tesouraria">
         <Link className="ob-arrow" href={`/operador/tesouraria?mes=${shiftMonth(month, -1)}`} aria-label="Mês anterior"><ChevronLeft size={16} aria-hidden="true" /></Link>

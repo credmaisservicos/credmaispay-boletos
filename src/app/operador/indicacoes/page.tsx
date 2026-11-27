@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { Gift } from "lucide-react";
 import { setReferralStatus } from "@/app/actions/referrals";
 import { ErrorNote } from "@/components/ui";
@@ -32,7 +33,6 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
   const { data, error } = await client.rpc("operator_referrals", { p_status: filter === "todas" ? null : filter, p_page: page });
   const result = (data ?? { counts: {}, total: 0, rows: [] }) as Result;
   const canGrant = operatorCan(membership.operator_role, "finance");
-  const canConfigure = operatorCan(membership.operator_role, "admin");
   const hrefFor = (next: { filtro?: string; pagina?: number }) => `/operador/indicacoes?filtro=${next.filtro ?? filter}${next.pagina && next.pagina > 1 ? `&pagina=${next.pagina}` : ""}`;
 
   const count = (key: string) => Number(result.counts[key] ?? 0);
@@ -44,9 +44,9 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
       <div><p>Clientes que indicaram amigos pelo app. A indicação vale quando o indicado faz a primeira compra no crediário; depois de dar o benefício, marque aqui.</p><h1>Indique e ganhe</h1></div>
       <div className="ob-acts">
         <CsvButton filename={`indicacoes-${filter}.csv`} label="Exportar esta página" rows={[["Quem indicou", "CPF", "Código", "Indicado", "Loja", "Situação", "Ficha", "Compra", "Benefício", "Observação"], ...result.rows.map((row) => [row.referrer_name, formatCpf(row.referrer_cpf), row.code, row.referred_name, row.store, (STATUS[row.status] ?? { label: row.status }).label, formatDateTime(row.created_at), row.qualified_at ? formatDateTime(row.qualified_at) : "", row.rewarded_at ? formatDateTime(row.rewarded_at) : "", row.note ?? ""])]} />
-        {canConfigure && <Link className="ob-btn is-dark" href="/operador/configuracoes/indicacoes">Configurar benefício</Link>}
       </div>
     </header>
+    <OperatorRelatedNav current="indicacoes" role={membership.operator_role} />
     {params.erro && <ErrorNote>Não foi possível atualizar a indicação. Só indicações que já viraram compra podem receber o benefício.</ErrorNote>}
     {params.salvo === "recompensada" && <div className="info-banner" role="status">Benefício marcado como concedido.</div>}
     {params.salvo === "cancelada" && <div className="info-banner" role="status">Indicação cancelada.</div>}

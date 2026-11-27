@@ -1,4 +1,5 @@
 import { editStoreAnnouncement, duplicateAnnouncement } from "@/app/actions/admin-management";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { ActionMenu } from "@/components/action-menu";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import { cancelStoreAnnouncement } from "@/app/actions/operator-edits";
@@ -53,6 +54,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     <header className="ob-hello">
       <div><p>Avisos que aparecem no painel das lojas (com notificação na hora) e, se quiser, por e-mail.</p><h1>Comunicados</h1></div>
     </header>
+    <OperatorRelatedNav current="comunicados" role={membership.operator_role} />
     {params.enviado && <div className="info-banner" role="status">Comunicado publicado{Number(params.emails) ? ` e enviado por e-mail para ${params.emails} loja(s)` : ""}.</div>}
     {params.duplicado && <div className="info-banner" role="status">Nova publicação agendada. Leituras e notificações anteriores não foram copiadas.</div>}
     {params.editado && <div className="info-banner" role="status">Comunicado atualizado.</div>}

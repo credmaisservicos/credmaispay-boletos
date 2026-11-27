@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import Link from "next/link";
 import { AlarmClock, ArrowRight, Banknote, CheckCircle2, Clock3, FileText, Headset, LifeBuoy, MessagesSquare, Play, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
@@ -163,6 +164,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
         <Link className="ob-btn is-dark" href={next?.href ?? "/operador/fila"} prefetch={false}><span className="ob-btn-icon"><Play size={14} aria-hidden="true" /></span>{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link>
       </div>
     </header>
+    <OperatorRelatedNav current="hoje" />
     {flash && <p className="info-banner" role="status">{FLASH[flash]}</p>}
     {params.erro && ERRORS[params.erro] && <p className="form-error" role="alert">{ERRORS[params.erro]}</p>}
     {failedSources.length > 0 && <ErrorNote retry>Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores abaixo podem estar incompletos.</ErrorNote>}

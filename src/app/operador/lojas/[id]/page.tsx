@@ -267,14 +267,10 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <MonthBars title="Vencido por mês" caption="Parcelas em aberto, pelo mês em que venceram" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.overdue, display: formatCents(row.overdue) }))} />
             </div>
           </details>
-          {/* Internal notes carry agreements and alerts: shown to whoever opens the store; edited in Configurações. */}
-          {controls?.internal_notes?.trim() && <section className="ob-card" aria-labelledby="fc-notes-title">
-            <div className="ob-head"><div><h2 id="fc-notes-title">Notas internas</h2><p>Visíveis só para a CredMaisPay.{controls.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p></div><Link className="ob-chip" href={`${tabHref("config")}#notas`}>Editar</Link></div>
-            <p className="whitespace-pre-line break-words">{controls.internal_notes}</p>
-          </section>}
           <details className="ob-card fc-more">
             <summary>Atalhos desta loja</summary>
             <nav className="ob-chips" aria-label="Atalhos desta loja">
+              {controls?.internal_notes?.trim() && <Link className="ob-chip" href={`${tabHref("config")}#notas`}>Ver notas internas</Link>}
               {inviteHref && !branches?.length && !branchesError && <Link className="ob-chip" href={inviteHref}>Convidar filial</Link>}
               {([[`/operador/solicitacoes?loja=${store.id}`, "Solicitações"], [`/operador/fila?loja=${store.id}`, "Fila de análise"], [`/operador/cobrancas?loja=${store.id}`, "Cobranças"], [`/operador/repasses?loja=${store.id}`, "Antecipações"], [`/operador/mensalidades?loja=${store.id}&filtro=todas`, "Mensalidades"]] as const).map(([href, title]) => <Link key={href} className="ob-chip" href={href}>{title}</Link>)}
             </nav>

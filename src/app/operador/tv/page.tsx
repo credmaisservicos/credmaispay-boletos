@@ -1,4 +1,5 @@
 import { AutoRefresh } from "@/components/auto-refresh";
+import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { CountUp } from "@/components/operator/count-up";
 import { TvRotator } from "@/components/operator/tv-rotator";
 import { requireOperator } from "@/lib/operator/context";
@@ -47,6 +48,7 @@ export default async function OperatorTvPage() {
   return <div className="tvw">
     <AutoRefresh seconds={60} />
     <header className="tvw-top"><strong>CredMaisPay · agora</strong><span><span className="om-live" aria-hidden="true" /> atualiza a cada minuto · <time className="tvw-clock" dateTime={now.toISOString()}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(now)}</time></span></header>
+    <OperatorRelatedNav current="tv" />
     {failed && <p className="tvw-empty" role="alert">Parte dos números não carregou. O painel tenta de novo no próximo minuto.</p>}
     <TvRotator scenes={scenes} />
   </div>;
