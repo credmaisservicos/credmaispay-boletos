@@ -7,7 +7,8 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
-import { findOrInviteUser } from "@/lib/auth/invite";
+import { findOrInviteUser, sendUserInvite } from "@/lib/auth/invite";
+import { requireFreshMfa } from "@/lib/auth/step-up";
 import { verifyExternalSignupPixOwner } from "@/lib/bank/store-signup-pix";
 import { logger } from "@/lib/logger";
 import { storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
@@ -92,6 +93,17 @@ function emailResponsible(email: string, storeName: string, outcome: { received:
 /** Host of the public signup pages (store panel host). */
 function storeHost() {
   return process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL?.replace(/\/+$/, "") || "https://crediario.sejacredmais.com";
+}
+
+function emailApprovedStore(requestId: string, email: string, storeName: string) {
+  after(async () => {
+    const result = await sendCustomerMessage({
+      email, whatsappText: "", idempotencyKey: `credmaispay-signup-approved-${requestId}`,
+      emailSubject: "Loja aprovada na CredMaisPay", emailTone: "good",
+      emailText: `A loja ${storeName} foi aprovada.\n\n1. Entre com este e-mail em ${storeHost()}/entrar. Se for seu primeiro acesso, use o convite para criar a senha.\n2. Ative a verificação em duas etapas e confira os dados da unidade e a conta de recebimento.\n3. Siga o roteiro em ${storeHost()}/loja/tutorial/primeiro-dia. Faça a primeira solicitação com o acompanhamento da equipe CredMaisPay.`,
+    }).catch(() => null);
+    if (!result?.email) logger.warn({ requestId }, "Store approval email was not confirmed");
+  });
 }
 function signupUrl(token: string) { return `${storeHost()}/cadastro-loja/${token}`; }
 
@@ -377,7 +389,40 @@ export async function approveStoreSignup(formData: FormData) {
   }
   const { error: memberError } = await context.client.rpc("assign_store_membership", { p_user_id: invited.userId, p_store_id: storeId, p_role: "store_admin" });
   if (memberError) redirect(`${created}&erro=convite`);
+  emailApprovedStore(id.data, email.data, signup?.name || "cadastrada");
   redirect(`${created}&convite=1`);
+}
+
+export async function resendApprovedStoreInvite(formData: FormData) {
+  const { client } = await requireAdmin();
+  const id = z.uuid().safeParse(formData.get("store_id"));
+  if (!id.success) redirect("/operador/lojas?erro=convite");
+  const path = `/operador/lojas/${id.data}?aba=config`;
+  await requireFreshMfa(client, `${path}#convite-do-cadastro`);
+  const finish = (status: string): never => redirect(`${path}&reenvio=${status}#convite-do-cadastro`);
+  const { data, error } = await client.rpc("operator_store_signup_invitation", { p_store_id: id.data, p_claim: true });
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) return finish("erro");
+  if (data.state === "active" || data.state === "conflict" || data.state === "cooldown") return finish(data.state);
+  const target = z.object({ state: z.enum(["pending", "link"]), email: z.email(), request_id: z.uuid(),
+    store_name: z.string(), user_id: z.uuid().nullable(), assigned: z.boolean() }).safeParse(data);
+  if (!target.success) return finish("erro");
+
+  let userId = target.data.user_id;
+  if (target.data.state === "pending") {
+    const admin = createSupabaseAdminClient();
+    if (!admin) return finish("erro");
+    const invite = await sendUserInvite(admin, target.data.email, "store");
+    if (!invite.ok || (userId && invite.userId !== userId)) return finish("erro");
+    userId = invite.userId;
+  }
+  if (!userId) return finish("erro");
+  if (!target.data.assigned) {
+    const { error: membershipError } = await client.rpc("assign_store_membership", { p_user_id: userId, p_store_id: id.data, p_role: "store_admin" });
+    if (membershipError) return finish("erro");
+  }
+  emailApprovedStore(target.data.request_id, target.data.email, target.data.store_name);
+  revalidatePath(`/operador/lojas/${id.data}`);
+  return finish(target.data.state === "link" ? "vinculado" : "enviado");
 }
 
 export async function rejectStoreSignup(formData: FormData) {

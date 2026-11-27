@@ -35,6 +35,27 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
     summary: "Como o painel funciona, a tela inicial e onde encontrar cada coisa.",
     guides: [
       {
+        slug: "primeiro-dia",
+        title: "Roteiro do primeiro dia",
+        summary: "Do convite à primeira solicitação acompanhada pela CredMaisPay.",
+        access: "todos",
+        keywords: "convite ativação recebimento 2FA importar homologação",
+        steps: [
+          "Abra o convite no e-mail do cadastro, defina a senha e entre na unidade certa.",
+          "Em Minha conta, ative a verificação em duas etapas com o celular do titular do acesso.",
+          "Confira os dados da unidade. O responsável deve validar a conta de recebimento antes de usar o crediário.",
+          "Com permissão, baixe o modelo em Clientes, na opção Importar planilha. Inclua os produtos necessários no catálogo.",
+          "Combine um teste em homologação com a CredMaisPay. Use cliente e documentos fictícios.",
+          "No painel da loja, envie a primeira solicitação real com o acompanhamento da equipe CredMaisPay. Após a aprovação, acompanhe aceite, entrega e antecipação.",
+        ],
+        notes: ["Cada funcionário usa a própria conta. Os dados do cliente e o código recebido no celular são pessoais."],
+        links: [
+          { href: "/loja/tutorial/primeiro-dia-pdf", label: "Baixar roteiro em PDF" },
+          { href: "/loja/conta", label: "Minha conta" },
+          { href: "/loja/ajuda", label: "Ajuda da loja" },
+        ],
+      },
+      {
         slug: "visao-geral",
         title: "Como funciona o crediário CredMaisPay",
         summary: "A loja vende; a CredMaisPay analisa o crédito, cobra as parcelas e antecipa a parte da loja.",

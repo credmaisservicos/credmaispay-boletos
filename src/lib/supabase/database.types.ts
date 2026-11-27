@@ -9055,6 +9055,7 @@ export type Database = {
         Args: { p_scope?: string; p_actor?: string; p_page?: number }
         Returns: Json
       }
+      operator_store_signup_invitation: { Args: { p_store_id: string; p_claim?: boolean }; Returns: Json }
       operator_team: {
         Args: never
         Returns: {

@@ -25,6 +25,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
   const commission = ready ? `${(Number(storeFees?.commission_rate_bps ?? settings!.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}%` : null;
   const monthly = ready ? Number(storeFees?.monthly_fee_cents ?? settings!.monthly_fee_cents) : null;
   const sections: HelpSection[] = [
+    { title: "Comece por aqui", items: [{ q: "Roteiro do primeiro dia", a: "Ative o acesso, confira a conta de recebimento e acompanhe sua primeira solicitação.", href: "/loja/tutorial/primeiro-dia", link: "Abrir roteiro" }] },
     { title: "Venda no crediário", items: [
       { q: "1. Simule", a: "Mostre as parcelas ao cliente antes de preencher a solicitação. A aprovação depende da análise.", href: "/loja/simulador", link: "Simular parcelas" },
       { q: "2. Envie a solicitação", a: "Confira os dados, RG/CNH, endereço, extratos de três meses e comprovante de renda. Você pode reunir meses no mesmo PDF.", href: "/loja/solicitacoes/nova", link: "Nova solicitação" },

@@ -2,6 +2,7 @@ import { saveOnboarding } from "@/app/actions/wave3";
 import { grantBranchAccess, revokeBranchAccess } from "@/app/actions/wave6";
 import { setStoreNetworkAdmin } from "@/app/actions/operator-store-network";
 import { reviewStoreTermsRepresentation } from "@/app/actions/store-terms-representation";
+import { resendApprovedStoreInvite } from "@/app/actions/store-signup";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -35,7 +36,7 @@ type BranchRow = { id: string; name: string; active: boolean; slug: string; addr
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string; rede?: string; carteira?: string; prova?: string }>;
+  searchParams: Promise<{ erro?: string; unidade?: string; convite?: string; reenvio?: string; loja?: string; criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string; cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string; pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string; rede?: string; carteira?: string; prova?: string }>;
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -121,8 +122,20 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   // Settings actions come back with a result flag: open the settings tab so the result is next to the form.
   const settingsResult = ["convite", "criada", "usuario", "repasse", "desbloqueio", "notas", "cadastro", "credenciamento", "filial", "condicoes", "sessoes", "loja", "erro"].some((key) => query[key as keyof typeof query]);
   const tab = query.aba === "clientes" || query.aba === "historico" || query.aba === "config" ? query.aba : settingsResult ? "config" : "visao";
-  const { data: portfolios, error: portfolioError } = tab === "config" && canAdmin
-    ? await client.rpc("store_credit_portfolios", { p_store_ids: [id] }) : { data: null, error: null };
+  const [{ data: portfolios, error: portfolioError }, { data: signupInvite, error: signupInviteError }] = tab === "config" && canAdmin
+    ? await Promise.all([client.rpc("store_credit_portfolios", { p_store_ids: [id] }),
+      store.active ? client.rpc("operator_store_signup_invitation", { p_store_id: id }) : { data: null, error: null }])
+    : [{ data: null, error: null }, { data: null, error: null }];
+  const signupInviteState = signupInvite && typeof signupInvite === "object" && !Array.isArray(signupInvite) ? signupInvite.state : null;
+  const signupInviteEmail = signupInvite && typeof signupInvite === "object" && !Array.isArray(signupInvite) && typeof signupInvite.email === "string" ? signupInvite.email : null;
+  const signupInviteFeedback: Record<string, string> = {
+    enviado: "Convite solicitado ao serviço de acesso. O responsável pode conferir a caixa de entrada e o spam.",
+    vinculado: "A conta confirmada foi vinculada. O responsável pode entrar com o e-mail do cadastro.",
+    active: "O responsável já confirmou o e-mail. Ele pode entrar ou solicitar uma nova senha.",
+    conflict: "O e-mail já tem um vínculo diferente ou desativado. Confira os acessos antes de enviar.",
+    cooldown: "Já houve uma tentativa recente. Aguarde dois minutos e confira o e-mail antes de reenviar.",
+    erro: "O envio ou vínculo não pôde ser confirmado. Confira o cadastro e tente novamente.",
+  };
   const portfolio = portfolios?.[0];
   const customerPage = Math.max(1, Math.min(Number(query.pagina) || 1, 100000));
   const voltar = storeDirectoryQuery(query.voltar);
@@ -196,11 +209,11 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         </nav>
       </div>
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
-      {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e criada. O responsável recebeu o convite por e-mail para criar a senha. {query.pix === "1" ? "A chave Pix informada no cadastro já é a conta de recebimento das antecipações." : <>Falta 1 passo: cadastre a <a className="underline" href={`${tabHref("config")}#conta`}>conta de recebimento das antecipações</a>.</>}</div>}
+      {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e acesso vinculado. O responsável entra com o e-mail do cadastro. No primeiro acesso, use o convite para criar a senha. {query.pix === "1" ? "A chave Pix informada no cadastro já é a conta de recebimento das antecipações." : <>Confira a <a className="underline" href={`${tabHref("config")}#conta`}>conta de recebimento das antecipações</a>.</>}</div>}
       {query.pix === "erro" && <div className="form-error" role="alert">A chave Pix do cadastro não foi aceita como conta de recebimento. Confira e cadastre em Configurações.</div>}
       {query.pix === "pendente" && <div className="form-error" role="alert">A titularidade da chave Pix do cadastro ficou pendente. O recebimento por essa chave ainda está indisponível.</div>}
       {query.criada && query.unidade && <div className="info-banner" role="status">Unidade aprovada e vinculada ao acesso do dono, sem convite novo. {query.pix === "1" ? "A chave Pix do cadastro já é a conta de recebimento." : "Cadastre a conta de recebimento das antecipações."} A cobrança (taxa de adesão e mensalidade) segue a data de início desta unidade, sem alterar as outras.</div>}
-      {query.criada && !query.convite && !query.unidade && <div className="info-banner" role="status">Loja cadastrada. {query.pix === "1" ? "Falta 1 passo: convide o responsável no quadro “Convidar usuário” (a chave Pix do cadastro já é a conta de recebimento)." : "Faltam 2 passos: 1) convide o responsável no quadro “Convidar usuário”; 2) cadastre a conta de recebimento das antecipações."}</div>}
+      {query.criada && !query.convite && !query.unidade && <div className="info-banner" role="status">Loja cadastrada. Confira o <a className="underline" href="#convite-do-cadastro">acesso do responsável cadastrado</a>{query.pix !== "1" && <> e a <a className="underline" href="#conta">conta de recebimento</a></>}.</div>}
       {query.convite && !query.criada && <div className="info-banner" role="status">Acesso atribuído. Se a pessoa ainda não tinha conta ou ainda não aceitou o convite anterior, ela recebe um e-mail de convite para criar a senha.</div>}
       {query.loja && <div className="info-banner">Status da loja atualizado.</div>}
       {query.usuario && <div className="info-banner">Acesso do usuário atualizado.</div>}
@@ -287,6 +300,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       <nav className="ob-chips fc-jump" aria-label="Ir para a seção">{([["conta", "Conta de recebimento"], ["condicoes", "Condições"], ["carteira", "Teto da carteira"], ["mensalidade", "Mensalidade"], ["usuarios", "Usuários"], ["cadastro", "Dados cadastrais"], ["credenciamento", "Credenciamento"], ["filiais", "Acessos externos"], ["notas", "Notas"], ["status", "Status"]] as const).filter(([anchor]) => anchor !== "carteira" || canAdmin).map(([anchor, label]) => <a key={anchor} className="ob-chip" href={`#${anchor}`}>{label}</a>)}</nav>
       <div className="detail-main store-detail-layout fc-config">
         <div className="grid gap-3">
+          {canAdmin && (signupInviteState || signupInviteError || query.reenvio) && <section className="detail-card" id="convite-do-cadastro">
+            <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Acesso do responsável cadastrado</h2>
+              {signupInviteEmail && <p>E-mail aprovado no cadastro <strong>{signupInviteEmail}</strong></p>}</div></div>
+            {query.reenvio && Object.hasOwn(signupInviteFeedback, query.reenvio) && <p role="status" className="status-explainer">{signupInviteFeedback[query.reenvio]}</p>}
+            {signupInviteError ? <ErrorNote retry>Não foi possível conferir a situação do convite.</ErrorNote>
+              : signupInviteState === "pending" || signupInviteState === "link" ? <form action={resendApprovedStoreInvite} className="decision-form">
+                <input type="hidden" name="store_id" value={store.id} />
+                <SettingsSubmitButton type="submit" className="button-secondary" pendingLabel="Verificando acesso…">{signupInviteState === "link" ? "Vincular conta do responsável" : "Reenviar convite"}</SettingsSubmitButton>
+              </form> : !query.reenvio && (signupInviteState === "active" || signupInviteState === "conflict") && <p className="status-explainer">{signupInviteFeedback[signupInviteState]}</p>}
+          </section>}
           <section className="detail-card">
             <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar usuário</h2><p>Para alguém que já acessa outra loja, use “Acesso de usuários de outras lojas”.</p></div></div>
             {!canAdmin ? <p className="status-explainer">Só administradores convidam usuários.</p> : !store.active ? <p className="decision-reason">Ative esta loja antes de convidar usuários.</p> : <form action={inviteStoreMember} className="decision-form">
