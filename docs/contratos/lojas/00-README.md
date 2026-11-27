@@ -27,7 +27,7 @@ Versão 1.0. Vigência e partes constam no documento emitido para cada unidade.
 | `anexo1.adesao`, `anexo1.mensalidade`, `anexo1.dias_gratis`, `anexo1.comissao`, `anexo1.prazo_bloqueio_adesao` | Condições da Unidade ou padrão da plataforma. A carência usa `billing_start_on` e a data local do cadastro. A cobrança segue `set_store_fees_with_setup` e `generate_monthly_fees`. O bloqueio de Setup segue `private.store_is_blocked` e `setup_block_days`. |
 | `anexo1.segmento`, `anexo1.b2b`, `anexo1.horario_analise`, `anexo1.validade_aprovacao` | `stores.segment`, fluxo de compradora em `buyer_company`, horário e validade em `platform_settings`. |
 | `anexo1.pix_tipo`, `anexo1.pix_mascarado`, `anexo1.pix_titular` | `private.store_terms_source_rows` confere chaves CPF e CNPJ pelo documento cadastrado do titular da Unidade ou da Matriz. Chaves de e-mail, telefone e aleatórias ainda dependem de prova de titularidade persistida. A chave vem mascarada. |
-| `anexo1.prazo_antecipacao` | `PRODUCT.md` informa envio em até 24 horas. Nascimento e aprovação: `private.ensure_store_advance`, `approve_store_advance` e cron de repasses. Aplicação contratual configurável é F16-12. |
+| `anexo1.prazo_antecipacao` | `PRODUCT.md` informa envio em até 24 horas. Nascimento e aprovação: `private.ensure_store_advance`, `approve_store_advance` e cron de repasses. `claim_store_payout_batches` aguarda o mínimo do lote configurado e ainda não aplica um prazo máximo. A regra para lotes abaixo do mínimo depende do Financeiro. |
 | `anexo1.prazo_aviso_mudanca` | `private.store_terms_change_notice_days` fornece os 30 dias usados para validar a vigência e medir a antecedência dos avisos. |
 | `anexo1.prazo_contestacao`, `anexo1.prazo_troca_pix`, `anexo1.prazo_aviso_devolucao`, `anexo1.prazo_devolucao_antecipacao`, `anexo1.prazo_sigilo`, `anexo1.prazo_encerramento`, `anexo1.prazo_consulta`, `anexo1.prazo_aviso_incidente`, `anexo1.prazo_aviso_api`, `anexo1.canal_contestacao` | F16-12 deve prover valor e regra de aplicação em conjunto com F4-04, F4-05 e F16-07 a F16-10. A prévia do Anexo I mostra os campos pendentes. A preparação das ofertas exige todas as fontes do pacote. |
 | `documento.versao`, `documento.vigencia`, `documento.hash`, `aceite.data`, `aceite.documentos_url`, `aceite.painel_url` | Versão, data, hash e rotas autorizadas da contratação. O hash impresso identifica o texto. O hash dos bytes do PDF é verificado separadamente no download. |
@@ -43,11 +43,11 @@ Versão 1.0. Vigência e partes constam no documento emitido para cada unidade.
 - Dados pessoais, retenção, provedores e acesso ficam sob as regras de `PRODUCT.md`, do Anexo IV e de `docs/legal/evidencias-aceite-eletronico.md`.
 - As variáveis reconhecidas e o hash do texto são conferidos em `src/lib/contracts/store-terms.ts`. A suíte `tests/store-terms-rendering.test.mjs` valida as variáveis e verifica valores comerciais fixos.
 
-A D16 define quem pode aparecer como credora. A publicação e a operação de aceite dependem das tarefas F16, da confirmação da identidade da credora e do piloto da Unidade.
+A D16 registra a empresa indicada pelo usuário. A publicação e o aceite real dependem das tarefas F16, da conferência cadastral e do papel da empresa na operação, além da validação do piloto. [Identificação da empresa](../README.md#identificação-da-credora-e-publicação)
 
 ## Dados que o operador precisa conferir para publicar
 
-- Em Configurações › Contato, preencher e conferir `beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `support_email` e `support_phone`. Usar os dados da credora definida na D16.
+- Em Configurações › Contato, conferir `beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `support_email` e `support_phone` contra o cadastro e os documentos da operação. Para a minuta, a entidade indicada na D16 é CREDMAIS SECURITIZADORA DE CREDITO S/A, CNPJ 67.859.471/0001-20.
 - Em cada Unidade, conferir o documento, a razão social ou o nome do titular, o endereço e o nome, CPF, e-mail e celular do representante. Conferir os poderes de representação na documentação do credenciamento.
 - Em condições comerciais, conferir adesão, mensalidade, carência, comissão, aprovação e entrega da antecipação. Conferir a titularidade do Pix e, para Filiais, a origem do destino de recebimento.
 - Na publicação, conferir a comparação entre versões, a vigência e os avisos de alteração. A confirmação depende de dois operadores autorizados, conforme F16-03.

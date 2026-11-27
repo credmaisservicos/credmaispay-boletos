@@ -243,7 +243,7 @@ Antes de habilitar o credenciamento em ambiente real, concluir as tarefas acima,
 
 A preparação e os fluxos de F16-02 a F16-11 tiveram 14 arquivos SQL aprovados no Postgres descartável. A publicação do pacote contratual continua condicionada a D16, às fontes de F16-12 e à homologação dos canais.
 
-Em D16, o usuário indicou a CredMais como credora. A razão social e o CNPJ ainda precisam ser confirmados para identificar a pessoa jurídica nas versões reais. O cadastro de beneficiário no repositório começa com os dois campos vazios. Nenhum contrato foi publicado com dados presumidos.
+Em D16, o usuário indicou **CREDMAIS SECURITIZADORA DE CREDITO S/A**, CNPJ **67.859.471/0001-20**, Praia Grande/SP. A identificação informada foi registrada nos documentos de preparação. Continuam pendentes o comprovante cadastral, o endereço completo e a verificação de quem concede o crédito no modelo aplicável. A conferência do papel da empresa é relevante porque a legislação define a securitização pela aquisição de recebíveis. Nenhuma configuração de produção, oferta contratual ou liberação foi gravada. [Registro dos contratos](../contratos/README.md#identificação-da-credora-e-publicação)
 
 Validação da rodada até `202611260331`: lint, tipos, build, 1.238/1.238 testes Node e 113/113 arquivos SQL após 312 migrations no Postgres descartável. As telas do operador e da loja abriram no Edge em 1.365 e 390 px, sem rolagem horizontal nem exceção de JavaScript. O pacote standalone contém os 13 arquivos Markdown. As duas entregas de código foram testadas com provedores simulados. A revisão independente confirmou e cobriu os ajustes de cancelamento de rascunho, escopo do PDF pela aba e prontidão de todas as unidades antes da publicação.
 
