@@ -4,9 +4,10 @@ import { fieldHref } from "@/lib/commercial-alerts.mjs";
 import { FieldAlertSummary } from "@/components/commercial-alerts";
 import { FieldListFilters, FieldListPagination, FieldContactHistory } from "@/components/commercial-alerts-field";
 import Link from "next/link";
-import { Phone } from "lucide-react";
+import { MessageCircle, Phone } from "lucide-react";
 import { FieldContactForm } from "../field-forms";
 import { loadFieldModules, FIELD_STAGES, type FieldOpportunity } from "@/lib/customer-field-modules-data";
+import { phoneDigits } from "@/lib/store/health";
 import { FieldModuleFeedback } from "../oportunidades/customer-field-modules-ui";
 
 const noon = (day: string) => new Date(`${day}T12:00:00Z`);
@@ -25,13 +26,18 @@ export default async function Agenda({searchParams}:{searchParams:Promise<Record
   {id:"none",title:"Sem data de retorno",hint:"Defina a data para não perder o contato.",items:pending.filter(o=>!o.return_on)},
  ];
  const week=Array.from({length:7},(_,index)=>{const date=noon(panel.today);date.setUTCDate(date.getUTCDate()+index);const key=date.toISOString().slice(0,10);return {key,weekday:new Intl.DateTimeFormat("pt-BR",{weekday:"short",timeZone:"UTC"}).format(date).replace(".",""),number:key.slice(8),count:pending.filter(o=>o.return_on===key).length};});
- const card=(item:FieldOpportunity)=><article className="rua-item" key={item.id} id={item.id}>
+ const card=(item:FieldOpportunity)=>{
+  const phone=phoneDigits(item.phone);
+  return <article className="rua-item" key={item.id} id={item.id}>
   <div><h3>{item.full_name}</h3><p>{item.interest} · {item.owner_name}</p></div>
   <p><span className={`rua-pill${item.return_on&&item.return_on<panel.today?" is-bad":""}`}>{item.return_on?`${item.return_on<panel.today?"Retorno vencido: ":"Retorno: "}${brDay(item.return_on)}`:"Sem data de retorno"}</span> {FIELD_STAGES[item.stage]}</p>
-  <div className="rua-actions"><a href={`tel:${item.phone}`} className="ob-btn is-dark" aria-label={`Ligar para ${item.full_name}`}><Phone size={16} aria-hidden /> Ligar</a>
+  <div className="rua-actions">
+   {phone&&<a href={`tel:+${phone}`} className="ob-btn is-dark" aria-label={`Ligar para ${item.full_name}`}><Phone size={16} aria-hidden /> Ligar</a>}
+   {phone&&<a href={`https://wa.me/${phone}`} className="ob-btn" target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp com ${item.full_name}`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>}
    <ModalAction label="Registrar retorno" title="Registrar resultado ou reagendar" triggerClassName="ob-btn"><FieldContactForm item={{id:item.id,return_on:item.return_on}} returnTo={fieldHref("/rua/agenda",{...filters,focus:item.id})} /></ModalAction>
    <Link className="rua-link" href={`${fieldHref("/rua/agenda",{...filters,focus:item.id,historyPage:1})}#historico`}>Histórico</Link></div>
- </article>;
+  </article>;
+ };
  return <div className="ob-page">
  <div className="ob-hello om-rise"><div><p>{brDay(panel.today)}</p><h1>Agenda comercial</h1></div><div className="ob-acts"><Link href="/rua/oportunidades" className="ob-btn">Gerenciar contatos</Link></div></div>
  <FieldModuleFeedback error={params.erro} saved={params.salvo}/>
