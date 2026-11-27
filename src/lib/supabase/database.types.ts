@@ -3110,9 +3110,9 @@ export type Database = {
         Relationships: [{ foreignKeyName: "import_jobs_store_id_fkey"; columns: ["store_id"]; referencedRelation: "stores"; referencedColumns: ["id"] }]
       }
       import_rows: {
-        Row: { job_id: string; store_id: string; row_number: number; fields: Json; normalized_fields: Json | null; proposed_action: string | null; status: string; error_codes: string[]; created_at: string }
-        Insert: { job_id: string; store_id: string; row_number: number; fields: Json; normalized_fields?: Json | null; proposed_action?: string | null; status?: string; error_codes?: string[]; created_at?: string }
-        Update: { job_id?: string; store_id?: string; row_number?: number; fields?: Json; normalized_fields?: Json | null; proposed_action?: string | null; status?: string; error_codes?: string[]; created_at?: string }
+        Row: { job_id: string; store_id: string; row_number: number; source_line: number | null; fields: Json; normalized_fields: Json | null; proposed_action: string | null; status: string; error_codes: string[]; created_at: string }
+        Insert: { job_id: string; store_id: string; row_number: number; source_line?: number | null; fields: Json; normalized_fields?: Json | null; proposed_action?: string | null; status?: string; error_codes?: string[]; created_at?: string }
+        Update: { job_id?: string; store_id?: string; row_number?: number; source_line?: number | null; fields?: Json; normalized_fields?: Json | null; proposed_action?: string | null; status?: string; error_codes?: string[]; created_at?: string }
         Relationships: [{ foreignKeyName: "import_rows_job_id_store_id_fkey"; columns: ["job_id", "store_id"]; referencedRelation: "import_jobs"; referencedColumns: ["id", "store_id"] }]
       }
       installments: {

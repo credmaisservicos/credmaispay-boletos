@@ -14,7 +14,7 @@ export const IMPORT_COLUMN_FIELDS: Record<ImportKind, Record<string, string>> = 
   customers: {
     full_name: "Nome completo", cpf: "CPF", phone: "Telefone com DDD", email: "E-mail", birth_date: "Data de nascimento", postal_code: "CEP",
     address_line: "Endereço", address_number: "Número", address_complement: "Complemento", neighborhood: "Bairro", city: "Cidade", state: "UF",
-    occupation: "Profissão", monthly_income_cents: "Renda mensal em centavos", person_type: "Tipo de pessoa", cnpj: "CNPJ",
+    occupation: "Profissão", monthly_income_cents: "Renda mensal em centavos", person_type: "Tipo de pessoa", cnpj: "CNPJ", observation: "Observação interna",
   },
   products: { name: "Nome", brand: "Marca", sku: "SKU", barcode: "Código de barras", description: "Descrição", price_cents: "Preço em centavos", cost_cents: "Custo em centavos" },
 };
@@ -26,6 +26,7 @@ const columns: Record<ImportKind, Record<string, string>> = {
     complemento: "address_complement", addresscomplement: "address_complement", bairro: "neighborhood", neighborhood: "neighborhood", cidade: "city", city: "city",
     uf: "state", estado: "state", state: "state", profissao: "occupation", occupation: "occupation", rendamensalcentavos: "monthly_income_cents",
     monthlyincomecents: "monthly_income_cents", tipopessoa: "person_type", persontype: "person_type", cnpj: "cnpj",
+    observacao: "observation", observacoes: "observation", observation: "observation", nota: "observation",
   },
   products: {
     name: "name", nome: "name", produto: "name", marca: "brand", brand: "brand", sku: "sku", codigodebarras: "barcode", barcode: "barcode", ean: "barcode", gtin: "barcode",
@@ -80,7 +81,7 @@ export function mapImportSpreadsheet(kind: ImportKind, records: SpreadsheetRow[]
   const knownColumns = mapping.filter(Boolean);
   if (new Set(knownColumns).size !== knownColumns.length) throw new Error("Use uma coluna por campo.");
   return body.map(record => {
-    const row: ImportInputRow = kind === "customers" ? { line: record.line } : {};
+    const row: ImportInputRow = { line: record.line };
     mapping.forEach((key, index) => {
       if (!key || !record.cells[index]) return;
       const cell = record.cells[index];

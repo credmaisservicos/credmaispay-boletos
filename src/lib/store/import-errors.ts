@@ -15,6 +15,8 @@ const messages: Record<string, string> = {
   contact_verification_required: "O destino de contato exige verificação.",
   record_unavailable: "Cadastro arquivado ou fora do seu acesso.",
   duplicate_cpf: "CPF repetido no arquivo.",
+  invalid_observation: "A observação tem de ser texto com até 1.000 caracteres.",
+  observation_access_required: "Seu perfil precisa de permissão para ler e editar clientes para registrar a observação.",
 };
 
 export function describeImportError(code: string) {

@@ -29,7 +29,7 @@ const labels = {
   name: "Nome", brand: "Marca", sku: "SKU", barcode: "Código de barras", description: "Descrição", price_cents: "Preço", cost_cents: "Custo",
 };
 
-type Row = Pick<Tables<"import_rows">, "row_number" | "fields" | "normalized_fields" | "proposed_action" | "error_codes">;
+type Row = Pick<Tables<"import_rows">, "row_number" | "source_line" | "fields" | "normalized_fields" | "proposed_action" | "error_codes">;
 const object = (value: Json | undefined) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const lookup = (messages: Record<string, string>, key: string) => Object.hasOwn(messages, key) ? messages[key] : undefined;
 
@@ -42,7 +42,7 @@ function ProductImportRow({ row }: { row: Row }) {
   const display = (value: Json | undefined) => typeof value === "number" ? formatCents(value) : typeof value === "string" ? value : "—";
   const changes = Object.entries(labels).filter(([key]) => (before[key] ?? null) !== (after[key] ?? null));
   return <li className="break-words border-t border-[var(--line)] py-2">
-    <span className="font-medium">Linha {row.row_number}{typeof name === "string" ? ` · ${name.slice(0, 120)}` : ""}</span>
+    <span className="font-medium">Linha {row.source_line ?? row.row_number}{typeof name === "string" ? ` · ${name.slice(0, 120)}` : ""}</span>
     <span className="block text-sm">{row.proposed_action ? lookup(actions, row.proposed_action) : row.error_codes.map(describeImportError).join(" ")}</span>
     {changes.length > 0 && <details className="mt-1 text-sm">
       <summary>Ver campos</summary>
@@ -58,7 +58,7 @@ export default async function ProductImportPage({ searchParams }: { searchParams
   const jobId = z.uuid().safeParse(params.lote);
   const [jobResult, rowResult] = jobId.success && !preview ? await Promise.all([
     client.from("import_jobs").select("id, mode, status, total_rows, created_rows, updated_rows, skipped_rows, rejected_rows").eq("store_id", storeId).eq("kind", "products").eq("id", jobId.data).maybeSingle(),
-    client.from("import_rows").select("row_number, fields, normalized_fields, proposed_action, error_codes, import_jobs!inner(kind)")
+    client.from("import_rows").select("row_number, source_line, fields, normalized_fields, proposed_action, error_codes, import_jobs!inner(kind)")
       .eq("store_id", storeId).eq("job_id", jobId.data).eq("import_jobs.kind", "products").order("row_number").limit(PRODUCT_IMPORT_MAX_ROWS),
   ]) : [null, null];
   const job = jobResult?.data;

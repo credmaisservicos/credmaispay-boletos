@@ -26,8 +26,10 @@ function RowChanges({ plan }: { plan: Json }) {
   const change = jsonObject(plan);
   const before = jsonObject(change.before), after = jsonObject(change.next);
   const keys = Object.entries(labels).filter(([key]) => (before[key] ?? null) !== (after[key] ?? null));
-  return keys.length ? <details className="text-sm"><summary>Conferir campos</summary><ul className="space-y-1">
+  const observation = typeof change.observation === "string" ? change.observation : null;
+  return keys.length || observation ? <details className="text-sm"><summary>Conferir campos</summary><ul className="space-y-1">
     {keys.map(([key, label]) => <li key={key}>{label} · {Object.hasOwn(before, key) && <>{display(before[key])} → </>}{display(after[key])}</li>)}
+    {observation && <li className="break-words">Observação a adicionar · {observation}</li>}
   </ul></details> : null;
 }
 

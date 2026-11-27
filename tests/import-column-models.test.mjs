@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import { importColumnModel, mapImportSpreadsheet, suggestImportColumns } from "../src/lib/store/import-file.ts";
+import { importColumnModel, mapImportSpreadsheet, parseImportCsv, suggestImportColumns } from "../src/lib/store/import-file.ts";
 import * as errors from "../src/lib/store/import-errors.ts";
 import { loadTs } from "./_ts-module.mjs";
 
@@ -19,6 +19,15 @@ test("saved headers match after reordering, accents and case, and preserve inten
   ], selection), [{ line: 4, phone: "11990000000", full_name: "Cadastro QA", cpf: "00000000000" }]);
   assert.throws(() => importColumnModel(["Identificação", "Identificacao"], ["cpf", "full_name"]), /cabeçalhos repetidos/);
   assert.throws(() => mapImportSpreadsheet("products", [{ line: 1, cells: ["SKU", "EAN"] }, { line: 2, cells: ["A", "B"] }], ["sku", "cpf"]), /campos escolhidos/);
+});
+
+test("internal observations are opt-in customer columns and product spreadsheets keep physical line positions", () => {
+  assert.deepEqual(parseImportCsv("customers", "CPF;Observações\n00000000000;Nota fictícia QA"), [{
+    line: 2, cpf: "00000000000", observation: "Nota fictícia QA",
+  }]);
+  assert.deepEqual(parseImportCsv("products", "Nome;Preço em centavos;Observações\n\nProduto QA;1050;Campo de cliente"), [{
+    line: 3, name: "Produto QA", price_cents: 1050,
+  }]);
 });
 
 test("model actions reauthorize the kind and unit and return only normalized model metadata", async () => {

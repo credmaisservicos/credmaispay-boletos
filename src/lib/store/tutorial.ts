@@ -498,7 +498,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Na planilha, confira a ligação das colunas e toque em Usar colunas. Confirme a base legal, gere a prévia e aplique as linhas válidas.",
           "Use Salvar modelo para reutilizar a ligação na unidade. Baixar erros (CSV) indica as linhas que precisam de correção no arquivo original.",
         ],
-        notes: ["CSV, Excel (.xlsx) e JSON aceitam até 500 cadastros PF por lote. Por padrão, os CPFs já cadastrados recebem apenas os campos vazios.", "Cadastrar não abre proposta de crédito."],
+        notes: ["CSV, Excel (.xlsx) e JSON aceitam até 500 cadastros PF por lote. Por padrão, os CPFs já cadastrados recebem apenas os campos vazios.", "Com permissão de edição, a coluna Observação interna acrescenta uma nota à ficha e preserva as notas anteriores.", "Cadastrar não abre proposta de crédito."],
         links: [{ href: "/loja/clientes/cadastros", label: "Cadastro de clientes pelo link" }, { href: "/loja/clientes/novo", label: "Cadastrar cliente" }, { href: "/loja/clientes/importar", label: "Importar clientes" }],
         related: ["ficha-do-cliente", "nova-solicitacao"],
       },

@@ -39,10 +39,10 @@ export function ProductImportInput({ unitId }: { unitId: string }) {
     {error && <p className="form-error" role="alert">{error}</p>}
     {records && <ImportColumnMapper unitId={unitId} kind="products" records={records} onReady={rows => { setData(rows ? JSON.stringify(rows) : ""); setOrigin("spreadsheet"); }} />}
     <label className="form-field">Dados em JSON
-      <textarea name="dados" rows={8} required readOnly={reading} value={data} onChange={event => { setData(event.target.value); setOrigin("json"); }}
+      <textarea name="dados" rows={8} required readOnly={reading || Boolean(records)} value={data} onChange={event => setData(event.target.value)}
         maxLength={IMPORT_MAX_BYTES} spellCheck={false} aria-describedby="product-import-format" placeholder={example} />
     </label>
     <p id="product-import-format" className="text-sm text-muted">Selecione CSV, Excel (.xlsx) ou JSON. Você também pode colar JSON. Use até {IMPORT_MAX_ROWS} produtos e 256 KB, com preço e custo em centavos. Campos JSON aceitos <code>name</code>, <code>brand</code>, <code>sku</code>, <code>barcode</code>, <code>description</code>, <code>price_cents</code> e <code>cost_cents</code>.</p>
-    <div><PendingSubmit className="button-primary" pendingLabel="Gerando prévia…" disabled={reading}>Gerar prévia</PendingSubmit></div>
+    <div><PendingSubmit className="button-primary" pendingLabel="Gerando prévia…" disabled={reading || Boolean(records && !data)}>Gerar prévia</PendingSubmit></div>
   </>;
 }

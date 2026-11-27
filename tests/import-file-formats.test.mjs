@@ -15,7 +15,7 @@ test("file readers preserve Brazilian text in UTF-8 and Latin-1 and keep ids and
     origin: "spreadsheet", rows: [{ line: 2, full_name: "Cliente São José QA", cpf: "00000000000", phone: "11990000000", address_line: "Rua QA, 10" }],
   });
   assert.deepEqual(await readImportFile("products", await fixture("products-latin1.csv")), {
-    origin: "spreadsheet", rows: [{ name: "Armação QA", sku: "QA-01", barcode: "00001234", price_cents: 12990 }],
+    origin: "spreadsheet", rows: [{ line: 2, name: "Armação QA", sku: "QA-01", barcode: "00001234", price_cents: 12990 }],
   });
 });
 
