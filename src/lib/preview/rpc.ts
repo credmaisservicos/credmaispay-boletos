@@ -252,7 +252,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: units.filter(unit => !args.p_store || unit.store_id === args.p_store).map(unit => {
       const totals = snapshot.totals.filter(row => row.store_id === unit.store_id);
       const metric = (category: string, statuses?: string[]) => totals.filter(row => row.category === category && (!statuses || statuses.includes(row.status)))
-        .reduce((acc, row) => ({ count: acc.count + row.count, cents: acc.cents + BigInt(row.cents) }), { count: 0, cents: 0n });
+        .reduce((acc, row) => ({ count: acc.count + row.count, cents: acc.cents + BigInt(row.cents) }), { count: 0, cents: BigInt(0) });
       const sale = metric("vendas", ["active", "paid"]), retail = metric("balcao"), advance = metric("antecipacoes", ["completed"]);
       const decisions = table("application_decisions").filter(row => row.store_id === unit.store_id &&
         (row.action === "approved" || row.action === "rejected") && inPeriod(brazilDay(row.created_at)));

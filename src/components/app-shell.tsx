@@ -161,7 +161,7 @@ export function AppShell({ children, area, storeName, storeId, role, staffProfil
     ? storeNavigation(storeMember, { blocked, multiUnit: Boolean(unitSwitcher), networkAdmin })
     : operatorNavigation(operatorRole);
 
-  const helpGroup = area === "store" && !blocked ? storeHelpNavigation(storeMember) : null;
+  const helpGroup: NavGroup | null = area === "store" && !blocked ? storeHelpNavigation(storeMember) : null;
   const routeGroups = helpGroup ? [...groups, helpGroup] : groups;
   const storeHelpHref = `/loja/ajuda?tela=${encodeURIComponent(pathname)}`;
   const paletteEntries: PaletteEntry[] = !blocked

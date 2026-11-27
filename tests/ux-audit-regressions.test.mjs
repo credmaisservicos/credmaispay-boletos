@@ -61,7 +61,7 @@ test("team of an extra unit lists linked people read only and the SQL is guarded
 test("switching unit asks before leaving a filled request and only then writes the tab unit", () => {
   assert.match(read("src/components/store/unit-select-button.tsx"), /data-unit-switch/);
   const form = read("src/components/application-form.tsx");
-  assert.match(form, /closest\("\[data-unit-switch\]"\)/);
+  assert.match(form, /form\.matches\("\[data-unit-switch\]"\)/);
   assert.match(form, /document\.addEventListener\("submit", onSubmit, true\)/);
   assert.match(form, /event\.stopPropagation\(\)/);
 });

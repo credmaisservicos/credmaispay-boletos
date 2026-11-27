@@ -23,7 +23,8 @@ export function networkApprovalRate(approved: number, decided: number) {
 
 export function exactNetworkMoney(value: string | bigint, decimal = ".") {
   const amount = BigInt(value);
-  return `${amount / 100n}${decimal}${String(amount % 100n).padStart(2, "0")}`;
+  const centsPerReal = BigInt(100);
+  return `${amount / centsPerReal}${decimal}${String(amount % centsPerReal).padStart(2, "0")}`;
 }
 
 const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:T]/g, "").slice(0, 14);
@@ -37,7 +38,7 @@ export function networkCreditsOfx(scope: OfxScope, rows: z.infer<typeof networkC
     const memo = `${memoLabels[row.source]} - ${row.store_name}`.replace(/[<>&\u0000-\u001f\u007f]/g, " ").slice(0, 100);
     return `<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>${stamp(row.completed_at)}<TRNAMT>${exactNetworkMoney(row.amount_cents)}<FITID>${row.id}<MEMO>${memo}</STMTTRN>`;
   }).join("\n");
-  const credits = rows.reduce((sum, row) => sum + BigInt(row.amount_cents), 0n);
+  const credits = rows.reduce((sum, row) => sum + BigInt(row.amount_cents), BigInt(0));
   // The OFX account identifies this report. Its balance is the sum of the exported credits.
   return `OFXHEADER:100
 DATA:OFXSGML
