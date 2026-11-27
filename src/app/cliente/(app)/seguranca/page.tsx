@@ -14,6 +14,7 @@ import { CustomerContactHistory } from "@/components/customer-contact-history";
 import { BackToAccount } from "../back-to-account";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CONTACT_PREFERENCES_ANCHOR } from "@/lib/customer/contact-preferences";
+import { CustomerTransferConsents } from "./transfer-consents";
 
 type Session = { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean };
 type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
@@ -29,9 +30,9 @@ const lifetime = (session: Session) => !session.expires_at ? "" : session.rememb
 const device = (agent: string | null) => !agent ? "Aparelho" : /iphone|ipad/i.test(agent) ? "iPhone / iPad" : /android/i.test(agent) ? "Android" : /windows/i.test(agent) ? "Computador Windows" : /mac/i.test(agent) ? "Mac" : "Navegador";
 
 /** Connected devices, sign out of the others and download of the customer's own data (LGPD). */
-export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string; erro?: string }> }) {
+export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string; erro?: string; transferencia?: string }> }) {
   const token = await customerToken();
-  const [sessionRows, passkeyRows, prefs, pushPrefs, lgpdRows, query, contactInfo] = await Promise.all([
+  const [sessionRows, passkeyRows, prefs, pushPrefs, lgpdRows, query, contactInfo, transfers] = await Promise.all([
     customerRpc<Session[]>("customer_sessions_list", { p_token: token }),
     customerRpc<{ id: string; device_name: string | null; created_at: string; last_used_at: string | null }[]>("customer_passkeys_list", { p_token: token }),
     customerRpc<{ whatsapp: boolean; email: boolean; blocked_all: boolean }>("customer_contact_prefs", { p_token: token }),
@@ -39,6 +40,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     customerRpc<LgpdRequest[]>("customer_lgpd_requests", { p_token: token }),
     searchParams,
     loadCustomerContacts(),
+    token ? customerRpc<unknown>("customer_network_transfers", { p_token: token }) : null,
   ]);
   const sessions = sessionRows ?? [];
   const passkeys = passkeyRows ?? [];
@@ -109,6 +111,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
       <p className="capp-muted">Baixe uma cópia dos seus dados: cadastro, compras, parcelas, pedidos e avaliações. Para corrigir ou pedir exclusão, use Seus direitos (LGPD), logo abaixo.</p>
       <a className="capp-button is-secondary" href="/api/cliente/meus-dados">Baixar meus dados</a>
     </section>
+    {token && <CustomerTransferConsents data={transfers} outcome={query.transferencia} />}
     <section className="capp-card" id="lgpd">
       <div className="capp-card-head"><Scale size={18} /><h3 className="flex-1 text-[length:var(--c-text-lg)] font-bold leading-tight">Seus direitos (LGPD)</h3></div>
       <p className="capp-muted">Peça acesso aos seus dados, a correção de algo errado, a exclusão ou a revogação de um consentimento. A CredMaisPay responde em até 15 dias.</p>

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { CUSTOMER_COOKIE, CUSTOMER_COOKIE_OPTIONS, LEGACY_CUSTOMER_COOKIE, customerRpc, customerToken } from "@/lib/customer/session";
 import { vapidPublicKey } from "@/lib/push/send";
+import { TRANSFER_CONSENT_VERSION } from "@/lib/store/customer-network-transfer";
 
 /** Changes push timing only; the database derives the CPF from the validated customer session. */
 export async function setPushReminderPreference(_previousState: string | null, formData: FormData): Promise<string> {
@@ -30,6 +31,23 @@ export async function requestLgpd(formData: FormData) {
   if (result === "invalid_session") redirect("/cliente");
   revalidatePath("/cliente/seguranca");
   redirect(`/cliente/seguranca?lgpd=${result ?? "invalid"}#lgpd`);
+}
+
+export async function respondToCustomerTransfer(formData: FormData) {
+  const token = await customerToken();
+  if (!token) redirect("/cliente");
+  const path = "/cliente/seguranca";
+  const id = z.uuid().safeParse(formData.get("transfer"));
+  const decision = z.enum(["accept", "decline"]).safeParse(formData.get("decision"));
+  if (!id.success || !decision.success || formData.get("version") !== String(TRANSFER_CONSENT_VERSION) ||
+    (decision.data === "accept" && formData.get("agree") !== "yes")) redirect(`${path}?transferencia=invalid#transferencias`);
+  const result = await customerRpc<string>("respond_customer_network_transfer", {
+    p_token: token, p_transfer_id: id.data, p_accept: decision.data === "accept", p_version: TRANSFER_CONSENT_VERSION,
+  });
+  if (result === "invalid_session") redirect("/cliente");
+  const code = z.enum(["consented", "declined", "invalid", "unavailable"]).safeParse(result);
+  revalidatePath(path);
+  redirect(`${path}?transferencia=${code.success ? code.data : "error"}#transferencias`);
 }
 
 /** Customer disconnects one of the own devices (the database checks the session and that the device is theirs). */

@@ -16,6 +16,7 @@ import { noteUndoRemaining } from "@/lib/store/note-undo";
 import { PendingSubmit } from "@/components/pending-submit";
 import { CustomerFile } from "@/components/customer-file";
 import { StoreCrumb } from "@/components/store/store-crumb";
+import { StoreCustomerNetworkTransfer } from "@/components/store/customer-network-transfer";
 import { sealQuery } from "@/lib/security/document-ref.mjs";
 import { StoreToast } from "@/components/store/store-toast";
 import { ErrorNote } from "@/components/ui";
@@ -31,7 +32,7 @@ const TABS = [["resumo", "Resumo"], ["compras", "Compras"], ["contatos", "Contat
 const NOTE_KINDS: Record<string, string> = { nota: "Nota", ligacao: "Ligação", whatsapp: "WhatsApp", visita: "Visita à loja", retorno: "Retornar contato" };
 
 /** Customer file for the store: registration, financial summary, purchases and history (this store only). */
-export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; nota?: string; etiquetas?: string; referencia?: string; cadastro?: string; erro?: string; voltar?: string; origem?: string; pagina?: string; desfazer?: string; versao?: string }> }) {
+export default async function StoreCustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; nota?: string; etiquetas?: string; referencia?: string; cadastro?: string; erro?: string; voltar?: string; origem?: string; pagina?: string; desfazer?: string; versao?: string; transferencia?: string }> }) {
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -116,6 +117,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     </section>}
     {tab === "resumo" && <>
     <CustomerFile client={client} customerIds={[customer.id]} area="store" section="resumo" />
+    {canManage && <StoreCustomerNetworkTransfer client={client} customerId={customer.id} outcome={query.transferencia} />}
     <details className="ob-card cf-registration">
       <summary className="disclosure-button"><UserRound size={15} className="mr-1 inline" aria-hidden /> Dados cadastrais</summary>
       {canManage && <p className="ob-quiet">Use Ações para editar o cadastro.</p>}

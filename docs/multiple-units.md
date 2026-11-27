@@ -61,6 +61,10 @@ A administração autorizada da matriz usa o **Resumo da rede** para comparar ve
 
 Em **Minhas unidades → Catálogo**, a administração da Matriz seleciona produtos ativos e publica em uma filial ativa da rede. A filial recebe uma cópia vinculada com suas variações e estoque inicial zero. Custo, fotos, estoque e histórico são próprios de cada unidade. A Matriz escolhe se a filial pode ajustar o preço, a entrada e o preço das variações. Uma nova publicação usa a cópia que já existe, preserva seu estoque e atualiza essa permissão. Quando somente a Matriz pode ajustar o preço, a publicação aplica os valores atuais da Matriz novamente. Se um SKU já estiver em uso na filial, a seleção inteira volta para conferência. Migration `202611260413_store_network_catalog.sql`.
 
+## Transferência de cadastro entre filiais
+
+A administração da Matriz entra na filial de origem e abre **Clientes → Ficha do cliente → Transferir cadastro para outra filial**. O cliente entra na própria conta no App do Cliente e responde em **Segurança e privacidade → Transferências entre filiais**. Ele pode retirar a autorização até a loja concluir o pedido. A conclusão cria no destino um cadastro com nome, CPF, telefone e e-mail, e arquiva a ficha da origem. Compras, contratos, documentos, referências e histórico permanecem na origem. Se o CPF já estiver cadastrado no destino, o pedido fica disponível para revisão sem alterar os cadastros. Migration `202611260414_network_customer_transfer.sql`.
+
 ## Auditoria
 
 Todo vínculo criado, alterado ou removido gera `audit_events` (`store.unit_access_insert|update|delete`), por trigger. Pedido: `store.unit_requested`; aprovação: `store.created` com `unit_of_owner`.
