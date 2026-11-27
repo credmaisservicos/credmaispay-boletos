@@ -74,6 +74,10 @@ Na ficha, a loja assume a comissão por padrão. Uma unidade habilitada pode inc
 - Decisão de crédito humana (aprovação automática opcional, desligada por padrão). IA e bureau são apoio, não decisores.
 - Interface em português do Brasil, painéis separados por host.
 
+## Medição de uso no piloto
+
+Em **Configurações › Funções em teste**, o administrador pode liberar a medição para unidades escolhidas. A medição de importações registra a etapa, o tipo de lote, o formato, a unidade, o papel e o horário. Serve para localizar etapas que precisam de melhoria. CPF, CNPJ de compradores, nomes, contatos, valores individuais e conteúdo dos arquivos ficam fora desses eventos. A medição começa desligada e mantém o mês corrente e os 12 meses anteriores, sem scripts de terceiros.
+
 ## Decisões técnicas
 
 Next.js 16 com Supabase auto-hospedado em VPS (Easypanel). O app é compilado localmente e empacotado em uma imagem Docker a partir do build validado. Integrações: Anthropic/OpenAI (parecer), ecredpro (bureau), Resend (e-mail), Evolution API (WhatsApp), Asaas (boletos, Pix, webhook e antecipações), Web Push e WebAuthn. Detalhes de execução e produção em `AGENTS.md`.

@@ -6,6 +6,7 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
 import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
+import { isEnabled } from "@/lib/store/feature-flags";
 import { PRODUCT_IMPORT_MAX_ROWS, PRODUCT_IMPORT_PATH } from "@/lib/store/product-import";
 import { describeImportError, importErrorsHref } from "@/lib/store/import-errors";
 import { NFE_IMPORT_PATH } from "@/lib/store/nfe-import";
@@ -57,11 +58,14 @@ function ProductImportRow({ row }: { row: Row }) {
 export default async function ProductImportPage({ searchParams }: { searchParams: Promise<{ lote?: string; erro?: string }> }) {
   const [{ client, storeId, storeName }, params, preview] = await Promise.all([requireStoreCan("produtos_importar"), searchParams, isPreviewMode()]);
   const jobId = z.uuid().safeParse(params.lote);
-  const [jobResult, rowResult] = jobId.success && !preview ? await Promise.all([
-    client.from("import_jobs").select("id, mode, status, total_rows, created_rows, updated_rows, skipped_rows, rejected_rows").eq("store_id", storeId).eq("kind", "products").neq("origin", "nfe").eq("id", jobId.data).maybeSingle(),
-    client.from("import_rows").select("row_number, source_line, fields, normalized_fields, proposed_action, error_codes, import_jobs!inner(kind, origin)")
-      .eq("store_id", storeId).eq("job_id", jobId.data).eq("import_jobs.kind", "products").neq("import_jobs.origin", "nfe").order("row_number").limit(PRODUCT_IMPORT_MAX_ROWS),
-  ]) : [null, null];
+  const [[jobResult, rowResult], metricsEnabled] = await Promise.all([
+    jobId.success && !preview ? Promise.all([
+      client.from("import_jobs").select("id, mode, status, total_rows, created_rows, updated_rows, skipped_rows, rejected_rows").eq("store_id", storeId).eq("kind", "products").neq("origin", "nfe").eq("id", jobId.data).maybeSingle(),
+      client.from("import_rows").select("row_number, source_line, fields, normalized_fields, proposed_action, error_codes, import_jobs!inner(kind, origin)")
+        .eq("store_id", storeId).eq("job_id", jobId.data).eq("import_jobs.kind", "products").neq("import_jobs.origin", "nfe").order("row_number").limit(PRODUCT_IMPORT_MAX_ROWS),
+    ]) : [null, null] as const,
+    !preview && isEnabled(client, "metricas_de_uso", storeId),
+  ]);
   const job = jobResult?.data;
   const rows: Row[] = rowResult?.data ?? [];
   const message = typeof params.erro === "string" ? lookup(errors, params.erro) : undefined;
@@ -72,6 +76,7 @@ export default async function ProductImportPage({ searchParams }: { searchParams
     <header className="ob-hello"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Importar</StoreCrumb><h1>Importar produtos</h1><p>{storeName}</p></div>
       {!preview && <div className="ob-acts"><Link className="button-secondary" href={NFE_IMPORT_PATH}>Importar NF-e</Link></div>}
     </header>
+    {metricsEnabled && <p className="status-explainer">Esta unidade mede as etapas da importação para melhorar o serviço. <Link className="table-link" href="/privacidade">Política de privacidade</Link></p>}
     {message && <ErrorNote>{message}</ErrorNote>}
     {jobResult?.error ? <ErrorNote retry>Não foi possível consultar o lote.</ErrorNote> : params.lote && !job && <ErrorNote>{errors.lote}</ErrorNote>}
     {job ? <section className="ob-card grid gap-4" aria-labelledby="product-import-status">
