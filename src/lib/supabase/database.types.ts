@@ -10404,6 +10404,8 @@ export type Database = {
           total: number
         }[]
       }
+      store_repurchase_list: { Args: never; Returns: Json }
+      store_mark_repurchase_contacted: { Args: { p_customer_id: string }; Returns: boolean }
       store_save_quotation: {
         Args: {
           p_amount_cents: number

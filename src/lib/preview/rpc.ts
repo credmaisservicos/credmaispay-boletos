@@ -766,7 +766,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: { days, open_cents: cents(open), overdue_cents: cents(overdue), late_customers: lateCustomers.size, periods: [period(0), period(1)] } };
   }
 
-  if (name === "store_repurchase_candidates" && scope) {
+  if ((name === "store_repurchase_candidates" || name === "store_repurchase_list") && scope) {
     const day = today();
     const byCustomer = new Map<unknown, Row[]>();
     for (const sale of mine("sales").filter((row) => row.status === "active")) {
@@ -782,6 +782,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       return [{
         customer_id: customerId, full_name: customer.full_name, phone: customer.phone, purchases: sales.length, paid, total: items.length,
         open_cents: cents(items.filter(isOpen)), last_sale_at: sales.map((row) => String(row.created_at)).sort().at(-1),
+        ...(name === "store_repurchase_list" ? { contacted_at: null } : {}),
       }];
     }) };
   }
