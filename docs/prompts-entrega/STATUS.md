@@ -266,10 +266,19 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | F11-04 | Feito localmente | O [runbook de operação](../runbooks/README.md) documenta triagem e recuperação para Asaas, WhatsApp, webhook, boletos, disco, HTTPS e credencial exposta. Os cinco links para procedimentos locais foram conferidos. |
+| F11-02 | Ensaio histórico registrado | O backup de 16/11/2026 teve restauração e arquivos verificados. O script diário atual confere conteúdo do banco, Storage e catálogo de acesso em destino isolado. Novo ensaio operacional aguarda o ambiente autorizado. [Evidência histórica](../qa/2026-11-16-release-e-homologacao.md) |
 | F11-05 | Rotina documentada | O runbook registra os comandos mensais de inventário e auditoria, validação de dependências e regra para publicar quando o lockfile muda. |
 | F11-06 | Parcial | O inventário descreve consumidores, responsáveis por função, ordem de troca e prova de rotação. As datas e os responsáveis nominados precisam ser preenchidos no ambiente autorizado. |
 | F13-04 | Parcial | O roteiro local no Edge a 390 px abriu 174 telas de prévia do snapshot `0b591f01`, sem falhas nem erros de iframe. A TV da loja e a demonstração assinada exigem pareamento ou sessão. As demais larguras e os demais navegadores seguem em QA. |
 | F13-06 | Preparo local | O runbook inclui a lista de artefato, banco, rollback, saúde e primeiro staging, vinculada ao script de empacotamento. O preenchimento aguarda publicação autorizada. |
+
+### Fases 12 e 14 — Regularidade e remediação
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| F12-01 | Identificação informada, D16 aberta | A CREDMAIS SECURITIZADORA DE CREDITO S/A, CNPJ 67.859.471/0001-20, foi registrada para preparar os documentos. O endereço cadastral completo e a comprovação do arranjo de concessão do crédito seguem pendentes. [Identificação da credora](../contratos/README.md#identificação-da-credora-e-publicação) |
+| F14-18 / F14-19 / F14-20 / F14-21 / F14-22 / F14-24 / F14-25 | Roteiro de medição pronto | As consultas agregadas e os critérios de seleção estão no [roteiro de remediação](../release/remediacao-dados.md). Quantificar a base real e decidir correções depende do ambiente autorizado e da D20. |
+| F14-23 / F14-26 / F14-27 | Consultas verificadas localmente | O roteiro usa a data efetiva do calendário, o histórico imutável das cobranças conciliáveis e uma impressão SHA-256 de versão e evidência dos contratos aceitos. As três consultas executaram no Postgres descartável, em transação somente leitura, após 411 migrations. As contagens reais e a comparação antes e depois dependem da execução autorizada. |
 
 ### Fase 15 — Prioridades da segunda auditoria
 

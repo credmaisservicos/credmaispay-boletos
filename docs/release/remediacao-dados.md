@@ -87,18 +87,18 @@ group by f.status;
 
 ## F14-23 / F1-05 — Multa cobrada em vencimento de fim de semana ou feriado
 
-Medir pelos pagamentos feitos no primeiro dia útil depois de um vencimento em sábado, domingo ou feriado, com valor pago acima do valor da parcela. A tabela de feriados deve ser conferida na migration de feriados antes de rodar (verificar o nome real da tabela).
+Medir pagamentos feitos entre a data original e o primeiro dia útil de vencimentos em fins de semana ou feriados. A consulta usa o calendário cadastrado e a mesma data efetiva do cálculo de acréscimos. O excedente identifica candidatos à revisão do pagamento e do contrato.
 
 ```sql
 select count(*) as parcelas,
-       sum(i.paid_amount_cents - i.amount_cents) as excedente_centavos
+       coalesce(sum(i.paid_amount_cents - i.amount_cents), 0) as excedente_centavos
 from public.installments i
+cross join lateral (select private.collection_effective_due_on(i.due_on) as dia_util offset 0) d
 where i.status = 'paid'
-  and extract(isodow from i.due_on) in (6, 7)
+  and d.dia_util > i.due_on
   and i.paid_amount_cents > i.amount_cents
   and (i.paid_at at time zone 'America/Sao_Paulo')::date
-      <= i.due_on + (8 - extract(isodow from i.due_on))::int;
--- verificar: nomes de paid_amount_cents/paid_at e acrescentar feriados da tabela própria.
+      between i.due_on and d.dia_util;
 ```
 
 ## F14-24 / F1-08 — Aprovações vencidas ainda `approved`
@@ -125,6 +125,37 @@ select count(*) as clientes, count(distinct store_id) as lojas
 from public.customers
 where cpf ~ '^[0-9]{11}$'
   and email = 'sem-email+' || cpf || '@cliente.invalid';
+```
+
+## F14-26 / F1-07 — Pagamentos de cobranças anteriores após acordo
+
+Considere os eventos `installment_cancelled` do Asaas ainda abertos na conciliação. O vínculo vem do histórico persistido de cobranças. A primeira categoria abrange parcelas originais associadas a um acordo e a segunda abrange boletos de acordos cancelados. Eventos sem vínculo comprovado continuam na fila de conciliação para análise individual.
+
+```sql
+with casos as (
+  select 'parcela_original' as tipo, e.amount_cents, e.received_at
+  from public.provider_webhook_events e
+  join public.bank_charge_history h on h.charge_id = e.charge_id and h.target_kind = 'installment'
+  join public.installments i on i.id = h.target_id and i.store_id = h.store_id
+  join public.agreements a on a.id = i.agreement_id and a.store_id = h.store_id
+  where e.provider = 'asaas' and e.outcome = 'installment_cancelled'
+    and coalesce(e.provider_paid_at, e.received_at) >= a.created_at
+    and not exists (select from public.reconciliation_reviews r
+      where r.kind = 'payment' and r.ref = e.id::text and r.reopened_at is null)
+  union all
+  select 'boleto_de_acordo', e.amount_cents, e.received_at
+  from public.provider_webhook_events e
+  join public.bank_charge_history h on h.charge_id = e.charge_id and h.target_kind = 'agreement_installment'
+  join public.agreement_installments i on i.id = h.target_id and i.store_id = h.store_id
+  join public.agreements a on a.id = i.agreement_id and a.store_id = h.store_id
+  where e.provider = 'asaas' and e.outcome = 'installment_cancelled'
+    and a.status = 'cancelled'
+    and not exists (select from public.reconciliation_reviews r
+      where r.kind = 'payment' and r.ref = e.id::text and r.reopened_at is null)
+)
+select tipo, count(*) as pagamentos, count(amount_cents) as pagamentos_com_valor,
+       sum(amount_cents) as centavos, min(received_at) as registro_mais_antigo
+from casos group by tipo order by tipo;
 ```
 
 ## F15-01 — Parcelas pagas com estorno ou chargeback no Asaas
@@ -173,7 +204,10 @@ where s.status = 'active'
 Rodar antes e depois de qualquer correção e comparar.
 
 ```sql
-select count(*) as contratos, md5(string_agg(body_sha256, ',' order by sale_id)) as impressao
+select count(*) as contratos,
+       encode(extensions.digest(coalesce(string_agg(jsonb_build_array(
+         sale_id, template_version, body_sha256, accepted_sha256, extract(epoch from accepted_at)
+       )::text, ',' order by sale_id), ''), 'sha256'), 'hex') as impressao
 from public.sale_contracts
 where status = 'accepted';
 ```
