@@ -8951,6 +8951,15 @@ export type Database = {
         Args: { p_customer_id: string }
         Returns: Json
       }
+      operator_customer_similarity_badges: {
+        Args: { p_application_ids: string[] }
+        Returns: { application_id: string; group_id: string; reason: string }[]
+      }
+      operator_customer_similarity_comparison: {
+        Args: { p_group_id: string; p_page?: number; p_application_id?: string }
+        Returns: Json
+      }
+      operator_customer_similarity_groups: { Args: { p_page?: number; p_dismissed?: boolean }; Returns: Json }
       operator_customer_list: {
         Args: {
           p_filter: string
@@ -8998,6 +9007,8 @@ export type Database = {
         }[]
       }
       operator_insights: { Args: { p_days: number }; Returns: Json }
+      operator_link_customer_similarity: { Args: { p_group_id: string; p_customer_id: string; p_other_customer_id: string }; Returns: boolean }
+      operator_review_customer_similarity: { Args: { p_group_id: string; p_revision: string; p_undo?: boolean }; Returns: boolean }
       operator_invalid_contacts: {
         Args: never
         Returns: {
@@ -9463,6 +9474,7 @@ export type Database = {
         }
         Returns: string
       }
+      refresh_customer_similarity_signals: { Args: { p_limit?: number }; Returns: number }
       record_external_reconciliation: {
         Args: {
           p_evidence: string

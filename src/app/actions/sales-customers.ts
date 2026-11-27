@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
 import { SIMILAR_LINK_REASON } from "@/lib/operator/sales-customers-view";
+import { customerComparisonHref } from "@/lib/operator/customer-similarity";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -46,4 +48,34 @@ export async function linkSimilarCustomers(formData: FormData) {
   revalidatePath(BACK);
   revalidatePath("/operador/cpf/r/[ref]", "page");
   redirect(`${BACK}?vinculado=1`);
+}
+
+export async function reviewCustomerSimilarity(form: FormData) {
+  const context = await requireCreditOperator();
+  const group = z.uuid().safeParse(form.get("group_id"));
+  const revision = z.uuid().safeParse(form.get("revision"));
+  const undo = form.get("undo") === "1";
+  if (!group.success || !revision.success || (!undo && form.get("confirmed") !== "on")) redirect(`${BACK}?erro=separar`);
+  const { data, error } = await context.client.rpc("operator_review_customer_similarity", { p_group_id: group.data, p_revision: revision.data, p_undo: undo });
+  if (error || data !== true) redirect(`${BACK}?erro=separar`);
+  revalidatePath(BACK);
+  redirect(`${BACK}?${undo ? "devolvido" : "separado"}=1`);
+}
+
+export async function linkCustomerSimilarity(form: FormData) {
+  const context = await requireCreditOperator();
+  const group = z.uuid().safeParse(form.get("group_id"));
+  const customer = z.uuid().safeParse(form.get("customer_id"));
+  const other = z.uuid().safeParse(form.get("other_customer_id"));
+  if (!group.success || !customer.success || !other.success || customer.data === other.data || form.get("confirmed") !== "on") {
+    redirect(`${BACK}?erro=vincular`);
+  }
+  const href = customerComparisonHref(group.data);
+  const { data, error } = await context.client.rpc("operator_link_customer_similarity", {
+    p_group_id: group.data, p_customer_id: customer.data, p_other_customer_id: other.data,
+  });
+  if (error || data !== true) redirect(`${href}&erro=${error?.code === "23505" ? "vinculo-duplicado" : "vincular"}`);
+  revalidatePath(BACK);
+  revalidatePath("/operador/cpf/r/[ref]", "page");
+  redirect(`${href}&vinculado=1`);
 }

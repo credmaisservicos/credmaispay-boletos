@@ -1,4 +1,5 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
+import { customerComparisonHref } from "@/lib/operator/customer-similarity";
 import { ActionMenu } from "@/components/action-menu";
 import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
@@ -83,7 +84,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   // Second round: details of the rows on screen and of the "waiting for the store" lane.
   const lane=(waitingApps??[]) as {id:string;protocol:string;customer_id:string;store_id:string}[];
   const pageIds=pageRows.map(row=>row.id);
-  const [{data:customerRows},{data:applicationContexts},{data:viewerRows},{data:requestRows},{data:firstSeen,error:submissionsError},{data:visibleStores},{data:creditPortfolios}]=await Promise.all([
+  const [{data:customerRows},{data:applicationContexts},{data:viewerRows},{data:requestRows},{data:firstSeen,error:submissionsError},{data:visibleStores},{data:creditPortfolios},similarity]=await Promise.all([
     selectByIds<{id:string;full_name:string;cpf:string}>(client,"customers","id, full_name, cpf",[...pageRows.map(row=>row.customer_id),...lane.map(row=>row.customer_id)]),
     selectByIds<{ id: string; operator_priority: boolean; field_agent_id: string | null; buyer_company: { legal_name: string } | null; proposed_entry_cents: number }>(raw,"applications","id, operator_priority, field_agent_id, buyer_company, proposed_entry_cents",pageIds),
     pageIds.length?raw.from("application_viewers").select("application_id,user_id,seen_at").in("application_id",pageIds).neq("user_id",user.id).gte("seen_at",new Date(clock()-VIEWER_WINDOW_MS).toISOString()).limit(200):Promise.resolve({data:[]}),
@@ -91,7 +92,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     selectByIds<{id:string;submitted_at:string|null}>(client,"applications","id, submitted_at",decisionsError ? [] : decidedToday.map(row=>row.application_id)),
     selectByIds<{id:string;name:string;phone:string|null;whatsapp:string|null}>(client,"stores","id, name, phone, whatsapp",[...pageRows,...lane].map(row=>row.store_id)),
     canCredit && pageRows.length ? client.rpc("store_credit_portfolios", { p_store_ids: [...new Set(pageRows.map(row => row.store_id))] }) : { data: null },
+    canCredit && pageIds.length ? client.rpc("operator_customer_similarity_badges", { p_application_ids: pageIds }) : null,
   ]);
+  const groupOf = new Map<string, string>();
+  for (const row of (Array.isArray(similarity?.data) ? similarity.data as { application_id: string; group_id: string }[] : [])) {
+    if (!groupOf.has(row.application_id)) groupOf.set(row.application_id, row.group_id);
+  }
   const portfolioOf = new Map(((creditPortfolios ?? []) as { store_id: string; open_cents: number; limit_cents: number }[])
     .map(row => [row.store_id, row]));
   const storeById=new Map(visibleStores.map(store=>[store.id,store]));
@@ -203,6 +209,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         </SearchForm>
         {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
         {!result && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
+        {similarity?.error && <p className="ob-quiet" role="status">Sinais de cadastros parecidos indisponíveis.</p>}
         {result?.count === 0 && <div className="qb-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>{totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"}</strong><span>{totalOpen === 0 ? "As próximas fichas enviadas pelas lojas aparecem aqui." : "Ajuste a busca ou limpe os filtros da fila."}</span>{currentHref !== "/operador/fila" && <Link className="qb-btn" href="/operador/fila">Limpar filtros</Link>}</div>}
         {rows.length > 0 && <>
           {canCredit && <form className="qb-bar" id="queue-bulk" action={assignFromQueue}>{returnField}
@@ -228,6 +235,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             const waitingForStore = row.status === "needs_information";
             const rowAction = canDecide ? row.status === "in_review" ? "Continuar análise" : "Analisar" : waitingForStore ? "Ver pendência" : "Abrir ficha";
             const rowHref = canDecide ? sequenceHref(row.id) : detailHref(row.id) + (waitingForStore ? "#pendencia" : "");
+            const similarityGroup = groupOf.get(row.id);
             return <li key={row.id} className={`qb-flight${inStore ? " is-hot" : ""}`}>
               <div className="qb-who">
                 {canCredit && <label className="qb-pick"><input type="checkbox" form="queue-bulk" name="application_id" value={row.id} /><span className="screen-reader-only">Selecionar {title}</span></label>}
@@ -243,6 +251,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                     {priority && <span className="qb-tag">Prioridade</span>}
                     {AI_TAG[row.recommendation ?? ""] && <span className="qb-tag">{AI_TAG[row.recommendation ?? ""]}</span>}
                     {aboveStoreLimit && <span className="qb-tag">Acima do teto da loja</span>}
+                    {similarityGroup && <Link className="qb-tag table-link" href={customerComparisonHref(similarityGroup, row.id)}>Cadastro parecido</Link>}
                   </span></div>
               </div>
               <div><span className="screen-reader-only">Valor da venda: </span><b>{formatCents(row.proposed_sale_amount_cents)}</b><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {frequencyLabel(row.proposed_payment_frequency)}</small></div>

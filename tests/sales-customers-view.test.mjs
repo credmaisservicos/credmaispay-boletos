@@ -58,6 +58,7 @@ function actions({ role = "admin", fail = null } = {}) {
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "operator", operator_role: role }, client, user: { id: "u1" } }) },
     "@/lib/operator/permissions": load("../src/lib/operator/permissions.ts"),
     "@/lib/operator/sales-customers-view": view,
+    "@/lib/operator/customer-similarity": load("../src/lib/operator/customer-similarity.ts"),
   };
   return { calls, ...load("../src/app/actions/sales-customers.ts", imports) };
 }

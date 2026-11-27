@@ -1,4 +1,5 @@
 import { cpfHref, sealDocument } from "@/lib/security/document-ref.mjs";
+import { customerComparisonHref, SIMILARITY_LABELS, type SimilarityReason } from "@/lib/operator/customer-similarity";
 import { ModalAction } from "@/components/modal-action";
 import { maskCep, maskPhone } from "@/lib/ui/masks";
 import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
@@ -152,7 +153,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     client.rpc("application_document_access", { p_application_id: id }),
   ]);
   // Analysis aids: assignment, checklist, internal notes, document flags, CPF credit limit, next in queue.
-  const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditExposure }, { data: storeExposure }, { data: nextRows }, { data: aiReview }] = await Promise.all([
+  const [{ data: assignment }, { data: checklist }, { data: notes }, { data: flags }, { data: creditExposure }, { data: storeExposure }, { data: nextRows }, { data: aiReview }, similarity] = await Promise.all([
     client.from("application_assignments").select("user_id, assigned_at").eq("application_id", id).maybeSingle(),
     client.from("application_checklists").select("items, updated_at").eq("application_id", id).maybeSingle(),
     client.from("application_notes").select("id, author_id, body, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(50),
@@ -161,7 +162,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     !sale && canCredit ? client.rpc("store_credit_portfolios", { p_store_ids: [application.store_id] }) : { data: null },
     client.from("applications").select("id").eq("status", "submitted").neq("id", id).order("customer_waiting", { ascending: false }).order("submitted_at", { ascending: true }).limit(1),
     client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at, documents_ok, document_findings").eq("application_id", id).maybeSingle(),
+    !company && canCredit ? client.rpc("operator_customer_similarity_badges", { p_application_ids: [id] }) : null,
   ]);
+  const similarityGroups = Array.isArray(similarity?.data) ? similarity.data as { group_id: string; reason: SimilarityReason }[] : [];
   const flagByDocument = new Map((flags ?? []).map((row) => [row.document_id, row]));
   const [{ data: precheckRows }, { data: cancellationPreview }] = await Promise.all([
     client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
@@ -301,6 +304,13 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {erro === "prioridade" && <div className="form-error mb-4" role="alert">Não foi possível mudar a prioridade. Atualize a página e confira o status.</div>}
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link action-control" href="/operador/restricoes">Ver lista</Link></div>}
     {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`${cpfHref(customer.cpf)}#mesma-pessoa`}>Ver vínculos</Link></div>}
+    {similarity?.error && <p className="ob-quiet" role="status">Sinais de cadastros parecidos indisponíveis.</p>}
+    {similarityGroups.length > 0 && <aside className="info-banner" aria-label="Cadastro parecido">
+      <strong>Cadastro parecido</strong><p>Confira os documentos dos cadastros indicados antes de decidir.</p>
+      <ul className="flex flex-wrap gap-2">{similarityGroups.map(group => <li key={group.group_id}>
+        <Link className="ob-chip" href={customerComparisonHref(group.group_id, application.id)}>{SIMILARITY_LABELS[group.reason]}</Link>
+      </li>)}</ul>
+    </aside>}
     {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">{waitingStore ? "Pedido enviado. A ficha fica aguardando a loja." : "Decisão registrada e enviada à loja."}{nextId && <Link href={analysisHref} className="button-primary">Analisar a próxima</Link>}</div>}
     {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
     {query.perda && <div className="info-banner" role="status">{query.perda === "desfeita" ? "Baixa como perda desfeita. A parcela voltou à carteira normal." : "Parcela baixada como perda. A dívida continua em aberto e pode ser cobrada; um pagamento depois conta como perda recuperada."}</div>}

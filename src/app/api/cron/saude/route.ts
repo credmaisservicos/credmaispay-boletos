@@ -42,6 +42,12 @@ export async function POST(request: Request) {
   try { status = (await readBoundedText(request, 2_048)).trim().slice(0, 200); }
   catch (error) { return NextResponse.json({ error: error instanceof BodyTooLargeError ? "too_large" : "invalid_body" }, { status: error instanceof BodyTooLargeError ? 413 : 400 }); }
   const documentCleanup = await cleanupExpiredStoreSignupDocuments(admin);
+  let similarCustomersRefreshed: number | null = null;
+  try {
+    const { data, error } = await admin.rpc("refresh_customer_similarity_signals", { p_limit: 200 });
+    if (!error && typeof data === "number" && Number.isInteger(data) && data >= 0) similarCustomersRefreshed = data;
+    else logger.error({ code: error?.code ?? "invalid_count" }, "Customer similarity index refresh failed");
+  } catch { logger.error({}, "Customer similarity index refresh unavailable"); }
   const rpc = admin.rpc as unknown as (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
   let identityCleanup: unknown = null;
   let identityCleanupError: string | null = null;
@@ -131,6 +137,7 @@ export async function POST(request: Request) {
   if (bankConfigError) jobProblems.push({ job: "asaas_config", label: "Configuração do Asaas", problem: "configuração inválida" });
   if (contractArtifactsCleanupFailed) jobProblems.push({ job: "contract_identity_cleanup", label: "Imagens do aceite", problem: "remoção pendente" });
   if (whatsappLinksCleanupFailed) jobProblems.push({ job: "whatsapp_links_cleanup", label: "Vínculos de resposta do WhatsApp", problem: "remoção pendente" });
+  if (similarCustomersRefreshed === null) jobProblems.push({ job: "customer_similarity", label: "Cadastros parecidos", problem: "índice indisponível" });
   if (webhookLogError) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: "não foi possível consultar a fila local" });
   else if (localWebhookProblem) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: "há evento local sem processamento há pelo menos 15 minutos" });
   if (providerWebhookProblem) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: providerWebhookProblem });
@@ -142,7 +149,7 @@ export async function POST(request: Request) {
   const queueProblems = ((checks ?? []) as { check_key: string; item_count: number }[])
     .filter((row) => Number(row.item_count) > 0 && HEALTH_CHECKS[row.check_key]?.alert)
     .map((row) => ({ key: row.check_key, count: Number(row.item_count), ...HEALTH_CHECKS[row.check_key] }));
-  if (!(await recordHeartbeat("saude", () => admin.rpc("record_heartbeat", { p_job: "saude", p_ok: true, p_details: { job_problems: jobProblems.length, queue_problems: queueProblems.length, signup_document_cleanup: documentCleanup, contract_identity_images_removed: contractArtifactsRemoved } })))) return heartbeatUnavailable();
+  if (!(await recordHeartbeat("saude", () => admin.rpc("record_heartbeat", { p_job: "saude", p_ok: true, p_details: { job_problems: jobProblems.length, queue_problems: queueProblems.length, signup_document_cleanup: documentCleanup, contract_identity_images_removed: contractArtifactsRemoved, similar_customers_refreshed: similarCustomersRefreshed } })))) return heartbeatUnavailable();
 
   const signature = [...jobProblems.map((item) => `${item.job}:${item.problem}`), ...queueProblems.map((item) => item.key)].sort().join("|");
   if (!signature) {
