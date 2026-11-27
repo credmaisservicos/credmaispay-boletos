@@ -8940,6 +8940,10 @@ export type Database = {
           overdue_cents: number
         }[]
       }
+      operator_collection_productivity: {
+        Args: { p_from: string; p_to: string }
+        Returns: { user_id: string; display_name: string; active: boolean; contacts: number; promises: number; recovered_installments: number; recovered_cents: number }[]
+      }
       operator_customer_contact_info: {
         Args: { p_customer_id: string }
         Returns: Json
@@ -9085,6 +9089,7 @@ export type Database = {
         Returns: { group_name: string; stars: number; total: number }[]
       }
       operator_cpf_principal: { Args: { p_cpf: string }; Returns: number }
+      operator_queue_deadline_alerts: { Args: never; Returns: Json }
       operator_reconciliation: {
         Args: { p_kind?: string; p_limit?: number }
         Returns: {
