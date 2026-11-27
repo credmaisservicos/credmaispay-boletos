@@ -118,6 +118,85 @@ test('customer RPC payloads hide the store-owned entry charge', () => {
   assert.equal((migration.match(/coalesce\((?:s|v_sale)\.entry_charge_method, 'customer_pix'\) in \('customer_pix', 'card'\)/g) ?? []).length, 3);
 });
 const noComponent = () => null;
+const paymentReceipt = {
+  item_id: ID, kind: 'parcela', number: 1, is_entry: false, paid_amount_cents: 12345, paid_at: '2026-11-26T13:45:00Z',
+};
+const receiptLookup = (...receipts) => ({ status: 'ok', data: { status: 'ok', receipts } });
+const receiptLabels = { formatCents: cents => `BRL ${cents}`, formatDateTime: date => date };
+
+async function payPage(data, receiptResult, link = token) {
+  const calls = [];
+  const { default: PayLinkPage } = load('app/pagar/[token]/page.tsx', {
+    'next/image': { default: noComponent },
+    'next/server': { connection: async () => {} },
+    '@/components/ui': { ErrorNote: ({ children }) => React.createElement('p', null, children) },
+    '@/lib/bank/asaas': { getBankConfig: () => null },
+    '@/lib/customer/payment-link-receipts': loadTs('src/lib/customer/payment-link-receipts.ts'),
+    '@/lib/ui/labels': receiptLabels,
+    '@/lib/supabase/public-rpc-view': { readPublicRpc: async (name, args) => {
+      calls.push({ name, args });
+      return name === 'pay_link_view' ? { status: 'ok', data } : receiptResult;
+    } },
+  });
+  return { html: renderToStaticMarkup(await PayLinkPage({ params: Promise.resolve({ token: link }) })), calls };
+}
+
+test('link de pagamento permite baixar o recibo confirmado e aponta a via completa para o app', async () => {
+  const base = { store_name: 'Loja QA', protocol: 'QA', installments: [], agreement_installments: [], open_cents: 0, payment_paused: false };
+  const paid = await payPage(base, receiptLookup(paymentReceipt));
+  assert.match(paid.html, /Recibos de pagamentos confirmados/);
+  assert.ok(paid.html.includes(`/pagar/${token}/recibo?item=${ID}&amp;tipo=parcela`));
+  assert.match(paid.html, /href="\/cliente\/documentos"/);
+  assert.doesNotMatch((await payPage(base, receiptLookup())).html, /Baixar recibo/);
+  assert.match((await payPage(base, { status: 'unavailable' })).html, /Não foi possível consultar os recibos/);
+  assert.match((await payPage(null, { status: 'ok', data: { status: 'expired' } })).html, /Link de pagamento expirado/);
+  assert.equal((await payPage(null, receiptLookup(paymentReceipt), 'short')).calls.length, 0);
+});
+
+test('via pública gera PDF mínimo para o item exato e diferencia expiração e falha de leitura', async () => {
+  const calls = [];
+  let result = receiptLookup({ ...paymentReceipt, cpf: 'CPF_FIXTURE', customer_name: 'NOME_FIXTURE', bank: 'BANCO_FIXTURE' });
+  const { GET } = loadTs('src/app/pagar/[token]/recibo/route.ts', {
+    zod: require('zod'),
+    '@/lib/customer/payment-link-receipts': loadTs('src/lib/customer/payment-link-receipts.ts'),
+    '@/lib/pdf': loadTs('src/lib/pdf.ts'),
+    '@/lib/ui/labels': receiptLabels,
+    '@/lib/supabase/public-rpc-view': { readPublicRpc: async (name, args) => { calls.push({ name, args }); return result; } },
+  });
+  const get = (item = ID, kind = 'parcela', link = token) => GET(new Request(`https://portal.example.invalid/pagar/${link}/recibo?item=${item}&tipo=${kind}`), { params: Promise.resolve({ token: link }) });
+  const response = await get();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/pdf');
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+  const pdf = Buffer.from(await response.arrayBuffer()).toString('latin1');
+  assert.match(pdf, /^%PDF-1\.4/);
+  assert.match(pdf, /Parcela 1/);
+  assert.match(pdf, /BRL 12345/);
+  assert.doesNotMatch(pdf, /CPF_FIXTURE|NOME_FIXTURE|BANCO_FIXTURE/);
+  assert.deepEqual(calls[0], { name: 'pay_link_receipts', args: { p_token: token, p_item_id: ID, p_kind: 'parcela' } });
+  assert.equal((await get('invalid-uuid')).status, 404);
+  assert.equal((await get(ID, 'entrada')).status, 404);
+  assert.equal((await get(ID, 'parcela', 'short')).status, 404);
+  assert.equal(calls.length, 1);
+  result = receiptLookup({ ...paymentReceipt, item_id: '12345678-1234-4123-8123-123456789999' });
+  assert.equal((await get()).status, 404);
+  result = receiptLookup();
+  assert.equal((await get()).status, 404);
+  result = { status: 'ok', data: { status: 'expired' } };
+  assert.equal((await get()).status, 410);
+  result = { status: 'unavailable' };
+  assert.equal((await get()).status, 503);
+});
+
+test('PDF completo continua sujeito à sessão nativa do cliente', async () => {
+  const { GET } = loadTs('src/app/api/cliente/documento/route.ts', {
+    '@/lib/customer/session': { loadCustomerOverview: async () => null },
+    '@/lib/pdf': { textPdf: () => { throw new Error('sem sessão'); } },
+  });
+  assert.equal((await GET(new Request(`https://portal.example.invalid/api/cliente/documento?tipo=recibo&compra=${ID}&parcela=1&token=${token}`))).status, 401);
+});
+
 test('PayCard esconde Pix por flag do banco mesmo sem URL e conserva boleto disponível', () => {
   const { PayCard } = load('app/cliente/(app)/pay-card.tsx', {
     '@/lib/bank/asaas': { getBankConfig: () => ({}) },

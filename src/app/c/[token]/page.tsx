@@ -79,12 +79,20 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
   ]) : [null, null];
   const data = lookup?.status === "ok" ? lookup.data : null;
   const contract = contractLookup?.status === "ok" ? contractLookup.data : null;
+  const expired = lookup?.status === "ok" && !data
+    ? await readPublicRpc<{ whatsapp: string | null }>("expired_portal_store_contact", { p_token: token })
+    : null;
+  const expiredNumber = expired?.status === "ok" ? expired.data?.whatsapp ?? "" : "";
 
   if (!data) return <main className="portal-page">
     <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
-      {lookup?.status === "unavailable" ? <>
+      {lookup?.status === "unavailable" || expired?.status === "unavailable" ? <>
         <h1>Não foi possível carregar o carnê</h1>
         <ErrorNote retry>O serviço está indisponível. Tente abrir este mesmo link novamente.</ErrorNote>
+      </> : expired?.status === "ok" && expired.data ? <>
+        <h1>Link de aceite expirado</h1>
+        <p>Peça um novo link à loja onde fez a compra para continuar.</p>
+        {/^55[0-9]{10,11}$/.test(expiredNumber) && <div className="inline-actions"><a className="button-primary" href={`https://wa.me/${expiredNumber}`} target="_blank" rel="noreferrer">Falar com a loja no WhatsApp</a></div>}
       </> : <><h1>Link indisponível</h1><p>Este link expirou, foi substituído ou não existe. Peça um novo link à loja onde você comprou ou à CredMaisPay.</p></>}
     </section>
   </main>;

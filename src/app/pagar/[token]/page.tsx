@@ -7,12 +7,13 @@ import { CopyButton } from "@/components/copy-button";
 import { BundlePix } from "@/app/cliente/(app)/bundle-pix";
 import { InstallmentPix } from "@/app/cliente/(app)/installment-pix";
 import { getBankConfig } from "@/lib/bank/asaas";
+import { paymentLinkReceiptLabel, type PaymentLinkReceipts } from "@/lib/customer/payment-link-receipts";
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
 import { ErrorNote } from "@/components/ui";
 import { FinanceSummary } from "@/components/finance-workspace";
-import { formatCents, formatDay } from "@/lib/ui/labels";
+import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 
-export const metadata: Metadata = { title: "Pagar parcela · CredMaisPay", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Pagar parcela · CredMaisPay", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 type Item = { number: number; due_on: string; amount_cents: number; updated_cents: number; boleto_url: string | null; digitable_line: string | null };
 type PayLink = {
@@ -41,14 +42,19 @@ function BoletoActions({ boleto, line }: { boleto: string | null; line: string |
 export default async function PayLinkPage({ params }: { params: Promise<{ token: string }> }) {
   await connection();
   const { token } = await params;
-  const lookup = /^[A-Za-z0-9_-]{43}$/.test(token) ? await readPublicRpc<PayLink>("pay_link_view", { p_token: token }) : null;
+  const [lookup, receiptLookup] = /^[A-Za-z0-9_-]{43}$/.test(token) ? await Promise.all([
+    readPublicRpc<PayLink>("pay_link_view", { p_token: token }),
+    readPublicRpc<PaymentLinkReceipts>("pay_link_receipts", { p_token: token }),
+  ]) : [null, null];
   const data = lookup?.status === "ok" ? lookup.data : null;
+  const receipts = receiptLookup?.status === "ok" ? receiptLookup.data : null;
   if (!data) return <main className="portal-page">
     <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
       {lookup?.status === "unavailable" ? <>
         <h1>Não foi possível carregar os pagamentos</h1>
         <ErrorNote retry>Tente abrir este mesmo link novamente. Você também pode consultar os pagamentos no app.</ErrorNote>
-      </> : <><h1>Link indisponível</h1><p>Este link de pagamento expirou ou não existe. Entre no app do cliente com o seu CPF para ver e pagar as suas parcelas.</p></>}
+      </> : receipts?.status === "expired" ? <><h1>Link de pagamento expirado</h1><p>No app do cliente, você pode consultar os recibos e pagar as parcelas em aberto.</p></>
+        : <><h1>Link indisponível</h1><p>Entre no app do cliente com o seu CPF para consultar as suas parcelas e recibos.</p></>}
       <div className="inline-actions"><a className="button-primary" href="/cliente">Abrir o app do cliente</a></div></section>
   </main>;
 
@@ -82,7 +88,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       {overdue.length > 0 && <p className="status-explainer">{overdue.length} parcela(s) vencida(s) da compra original. Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês.</p>}
       {!data.installments.length && !data.agreement_installments.length && <p role="status">Nenhuma parcela em aberto nesta compra.</p>}
       {canPay && !first && (data.installments.length > 0 || data.agreement_installments.length > 0) && <p className="status-explainer">Ainda não há uma forma de pagamento disponível neste link. Consulte a situação no app ou fale com a CredMaisPay.</p>}
-      {canPay && !pix && <p className="status-explainer">O Pix está indisponível agora. Use o boleto, se houver, ou fale com a CredMaisPay.</p>}
+      {canPay && !pix && (installments.length > 0 || agreements.length > 0) && <p className="status-explainer">O Pix está indisponível agora. Use o boleto, se houver, ou fale com a CredMaisPay.</p>}
     </section>
 
     {pix && bundleItems.length >= 2 && <section className="portal-card">
@@ -116,6 +122,22 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
           {canPay && <BoletoActions boleto={item.boleto_url} line={item.digitable_line} />}
         </li>;
       })}</ul>
+    </section>}
+
+    {receipts?.status === "ok" && receipts.receipts.length > 0 && <section className="portal-card">
+      <h2>Recibos de pagamentos confirmados</h2>
+      <ul className="portal-installments">{receipts.receipts.map((receipt) => {
+        const label = paymentLinkReceiptLabel(receipt);
+        return <li key={`${receipt.kind}-${receipt.item_id}`}>
+          <strong>{label}</strong>
+          <p>{formatCents(receipt.paid_amount_cents)} · {formatDateTime(receipt.paid_at)}</p>
+          <a className="table-link" href={`/pagar/${token}/recibo?item=${receipt.item_id}&tipo=${receipt.kind}`} aria-label={`Baixar recibo de ${label.toLocaleLowerCase("pt-BR")}`}>Baixar recibo</a>
+        </li>;
+      })}</ul>
+      <p><a className="table-link" href="/cliente/documentos">Acessar os recibos completos no app</a></p>
+    </section>}
+    {receiptLookup?.status === "unavailable" && <section className="portal-card">
+      <ErrorNote retry>Não foi possível consultar os recibos. Você também pode buscá-los no <a href="/cliente/documentos">app do cliente</a>.</ErrorNote>
     </section>}
 
     <section className="portal-card portal-contact">
