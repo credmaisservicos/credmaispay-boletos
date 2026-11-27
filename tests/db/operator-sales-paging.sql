@@ -11,6 +11,7 @@ declare
   v_midnight timestamptz := (v_day+1)::timestamp at time zone 'America/Sao_Paulo';
   v_end_of_day timestamptz := v_midnight - interval '1 microsecond';
   v_first uuid := pg_temp.qa_sales_id('8003',5201); v_last uuid := pg_temp.qa_sales_id('8003',1);
+  v_customer uuid := pg_temp.qa_sales_id('8001',5201);
   v_cpf text; v_data jsonb; v_last_row jsonb; v_ids uuid[] := '{}'; v_batch uuid[];
   v_round integer;
 begin
@@ -25,13 +26,13 @@ begin
   -- Deliberately invalid check digit keeps these synthetic numbers outside the set of real CPFs.
   insert into public.customers(id,store_id,full_name,cpf,phone,email,created_by)
     select pg_temp.qa_sales_id('8001',n),case when n=5202 then v_other_store else v_store end,
-      'Cliente PAINEL QA '||n,source.digits||((digit.first_digit+1)%10)::text||'0','','',v_owner
+      'Cliente PAINEL QA '||n,source.digits||((digit.first_digit+1)%10)::text||'0',case when n=5201 then '11900123456' else '' end,'',v_owner
     from generate_series(1,5203) as ids(n)
     cross join lateral (select lpad(n::text,9,'0') as digits) source
     cross join lateral (
       select (sum(substring(source.digits,g,1)::int*(11-g))*10)%11%10 as first_digit from generate_series(1,9) as part(g)
     ) digit;
-  select cpf into v_cpf from public.customers where id=pg_temp.qa_sales_id('8001',5201);
+  select cpf into v_cpf from public.customers where id=v_customer;
 
   insert into public.applications(id,request_key,protocol,store_id,customer_id,status,proposed_sale_amount_cents,
     proposed_installment_count,proposed_installment_cents,proposed_first_due_on,created_by,consent_at)
@@ -74,9 +75,17 @@ begin
     raise exception 'store filter did not isolate the selected unit';
   end if;
   v_data := public.operator_sales_page(p_today=>v_day,p_store_id=>v_store,p_query=>v_cpf,p_status=>'active');
-  if v_data->>'total' is distinct from '1' or (v_data#>>'{rows,0,id}')::uuid is distinct from v_first
-    or (v_data#>'{rows,0}') ? 'cpf' or strpos(v_data::text,v_cpf)>0 then
-    raise exception 'CPF filter did not return its record or exposed document data';
+  if v_data->>'total' is distinct from '0' or jsonb_array_length(v_data->'rows') is distinct from 0 then
+    raise exception 'finance used the CPF filter in the sales list';
+  end if;
+  v_data := public.operator_sales_page(p_today=>v_day,p_store_id=>v_store,p_query=>v_cpf,p_export=>true);
+  if jsonb_array_length(v_data->'rows') is distinct from 0 then
+    raise exception 'finance used the CPF filter in the sales export';
+  end if;
+  v_data := public.operator_finance_customer(v_customer);
+  if v_data->>'cpf' is distinct from '***.***.***-'||right(v_cpf,2) or v_data->>'phone' is distinct from '11900123456'
+    or strpos(v_data::text,v_cpf)>0 then
+    raise exception 'finance preview lost safe contact data or exposed full CPF';
   end if;
   v_data := public.operator_sales_page(p_today=>v_day,p_store_id=>v_store,p_query=>'qa-vendas-',p_status=>'cancelled');
   if v_data->>'total' is distinct from '1' or (v_data#>>'{rows,0,id}')::uuid is distinct from v_last then
@@ -111,6 +120,11 @@ begin
   set local role authenticated;
   if public.operator_sales_page(p_today=>v_day,p_store_id=>v_other_store,p_until=>v_day,p_query=>'QA-VENDAS-')->>'total' is distinct from '1' then
     raise exception 'analyst lost existing numbered-page access';
+  end if;
+  v_data := public.operator_sales_page(p_today=>v_day,p_store_id=>v_store,p_query=>v_cpf,p_status=>'active');
+  if v_data->>'total' is distinct from '1' or (v_data#>>'{rows,0,id}')::uuid is distinct from v_first
+    or (v_data#>'{rows,0}') ? 'cpf' or strpos(v_data::text,v_cpf)>0 then
+    raise exception 'credit search lost the CPF filter or exposed full CPF in the sales list';
   end if;
   begin
     perform public.operator_sales_page(v_day,p_export=>true);

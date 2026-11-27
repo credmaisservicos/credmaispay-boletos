@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as jsxRuntime from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
 import * as documentRef from "../src/lib/security/document-ref.mjs";
 import { loadTs } from "./_ts-module.mjs";
 
@@ -115,4 +117,68 @@ test("ambiguous store filters fail before querying or auditing a report", async 
   assert.equal((await fixture.GET()).status, 400);
   assert.equal(fixture.calls.length, 0);
   assert.equal(fixture.audits.length, 0);
+});
+
+test("sales preview keeps finance contact and opaque links without reading or reflecting the full CPF", async () => {
+  const cpf = "00000012300";
+  const phone = "11900012345";
+  const customerId = "d0db7e15-bee4-4a89-b341-0e1d0206744b";
+  const row = sale(123);
+  let role = "finance";
+  let financeReads = 0;
+  const silent = () => null;
+  const { default: Page } = loadTs("src/app/operador/vendas/page.tsx", {
+    "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" },
+    "lucide-react": { Download: silent, MessageCircle: silent, Phone: silent },
+    "@/lib/security/document-ref.mjs": { ...documentRef, cpfHref: () => {
+      assert.equal(role, "analyst");
+      return "/operador/cpf/r/sealed-credit-only";
+    } },
+    "@/components/search-form": { SearchForm: ({ children }) => jsxRuntime.jsx("form", { children }) },
+    "@/components/charts": { LineChart: silent }, "@/components/ui": { ErrorNote: silent },
+    "@/components/list-pagination": { ListPagination: silent },
+    "@/components/action-menu": { ActionMenu: ({ children }) => children },
+    "@/lib/operator/context": { requireOperator: async () => ({ membership: { operator_role: role }, client: {
+      rpc: async (name, args) => {
+        if (name === "operator_monthly_series") return { data: [], error: null };
+        assert.equal(name, "operator_finance_customer");
+        assert.equal(role, "finance");
+        assert.deepEqual(args, { p_customer_id: customerId });
+        financeReads++;
+        return { data: { cpf: "***.***.***-00", phone }, error: null };
+      },
+      from: (name) => {
+        if (name === "customers") assert.equal(role, "analyst", "finance must not read raw customers");
+        const data = name === "applications" ? { customer_id: customerId } : { cpf, phone };
+        return { select() { return this; }, eq() { return this; }, order() { return this; }, limit: () => ({ data: [] }), maybeSingle: () => ({ data }) };
+      },
+    } }) },
+    "@/lib/operator/permissions": permissions,
+    "@/lib/queries/operator-stores": { loadOperatorStoreOptions: async () => ({ data: [] }) },
+    "@/lib/operator/sales-customers-view": { telHref: phone => phone && `tel:+55${phone}`, whatsappHref: phone => phone && `https://wa.me/55${phone}` },
+    "@/lib/queries/sales": { loadSales: async () => ({ rows: [row], total: 1, page: 1 }), SALES_PAGE_SIZE: 50 },
+    "@/lib/ui/labels": { todayInBrazil: () => today, formatCents: String, formatCpf: String, formatDateTime: String, formatDay: String },
+  });
+  const render = async filters => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ ...filters, ver: row.id }) }));
+  for (const filters of [{ ref: documentRef.sealDocument(cpf) }, { q: cpf }]) {
+    const finance = await render(filters);
+    assert.doesNotMatch(finance, new RegExp(cpf));
+    assert.match(finance, /Cliente ou protocolo/);
+    assert.match(finance, /CPF \*\*\*\.\*\*\*\.\*\*\*-00/);
+    assert.ok(finance.includes(`/operador/cpf/r/${customerId}`));
+    assert.ok(finance.includes(`tel:+55${phone}`));
+    assert.ok(finance.includes(`https://wa.me/55${phone}`));
+    assert.match(finance, /Exportar CSV/);
+  }
+  const byName = await render({ q: "Cliente QA", ref: "invalido" });
+  assert.match(byName, /value="Cliente QA"/);
+  assert.match(byName, /exportar\?q=Cliente\+QA/);
+  assert.doesNotMatch(byName, /ref=invalido/);
+  assert.equal(financeReads, 3);
+  role = "analyst";
+  const analyst = await render({ ref: documentRef.sealDocument(cpf) });
+  assert.match(analyst, /Cliente, CPF ou protocolo/);
+  assert.match(analyst, new RegExp(`CPF ${cpf}`));
+  assert.ok(analyst.includes("/operador/cpf/r/sealed-credit-only"));
+  assert.doesNotMatch(analyst, /Exportar CSV/);
 });
