@@ -97,7 +97,7 @@ test("a captura avisa antes de cada foto e libera a câmera antes de enviar", as
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   });
   const module = { exports: {} };
-  const states = [true, true, "camera", 0, null, ""];
+  const states = [true, false, true, "camera", 0, null, ""];
   const refs = [];
   const steps = [];
   let stateIndex = 0;
@@ -130,7 +130,7 @@ test("a captura avisa antes de cada foto e libera a câmera antes de enviar", as
     "Vamos tirar três fotos. Olhe para a câmera.", "Foto 1 de 3.", "captura", "Foto 2 de 3.", "captura",
     "Foto 3 de 3.", "captura", "câmera desligada", "Enviando as fotos.", "envio", "Fotos recebidas.",
   ]);
-  assert.equal(states[2], "done");
+  assert.equal(states[3], "done");
 });
 
 test("a captura abre uma única câmera e termina o stream recebido depois de sair da página", async () => {
