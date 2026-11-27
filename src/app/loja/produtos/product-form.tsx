@@ -1,5 +1,6 @@
 "use client";
 
+import { Field } from "@/components/ui/field";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { ArrowLeft, Camera, ImagePlus, LoaderCircle, Plus, Star, Trash2 } from "lucide-react";
@@ -142,7 +143,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
         </div>
       </fieldset>
       <div className="form-grid">
-        <div className="form-field form-field-wide"><label htmlFor="p-name">Nome {isService ? "do serviço" : "do produto"}</label><input id="p-name" name="name" required minLength={2} maxLength={120} value={nameValue} onChange={(event) => setNameValue(event.target.value)} placeholder={isService ? "Ex.: instalação" : opticalStore ? "Ex.: armação de acetato" : niche === "pneus" ? "Ex.: pneu 205/55 R16" : undefined} /></div>
+        <Field htmlFor="p-name" label={<>Nome {isService ? "do serviço" : "do produto"}</>} wide><input id="p-name" name="name" required minLength={2} maxLength={120} value={nameValue} onChange={(event) => setNameValue(event.target.value)} placeholder={isService ? "Ex.: instalação" : opticalStore ? "Ex.: armação de acetato" : niche === "pneus" ? "Ex.: pneu 205/55 R16" : undefined} /></Field>
         <div className="form-field"><label htmlFor="p-niche">Nicho</label>{opticalStore ? <><input id="p-niche" value="Ótica" readOnly /><input type="hidden" name="niche" value="otica" /></> : <select id="p-niche" name="niche" value={niche ?? ""} onChange={(event) => changeNiche(event.target.value)}>
           <option value="">Sem nicho (campos básicos)</option>{NICHE_KEYS.map((key) => {
             const choice = niches[key];
@@ -151,10 +152,10 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
         <div className="form-field"><label htmlFor="p-category">Categoria</label>{definition
           ? <select id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Escolha</option>{definition.categories.map((item) => <option key={item}>{item}</option>)}</select>
           : <input id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={80} placeholder="Ex.: acessórios" />}</div>
-        {!isService && <div className="form-field"><label htmlFor="p-brand">Marca</label><input id="p-brand" name="brand" list="p-brands" maxLength={80} defaultValue={product?.brand ?? ""} />{definition?.brands && <datalist id="p-brands">{definition.brands.map((brand) => <option key={brand} value={brand} />)}</datalist>}</div>}
-        <div className="form-field"><label htmlFor="p-unit">Unidade</label><select id="p-unit" name="unit" value={unit} onChange={(event) => setUnit(event.target.value)}>{UNIT_KEYS.map((key) => <option key={key} value={key}>{PRODUCT_UNITS[key]}</option>)}</select></div>
+        {!isService && <Field htmlFor="p-brand" label="Marca"><input id="p-brand" name="brand" list="p-brands" maxLength={80} defaultValue={product?.brand ?? ""} />{definition?.brands && <datalist id="p-brands">{definition.brands.map((brand) => <option key={brand} value={brand} />)}</datalist>}</Field>}
+        <Field htmlFor="p-unit" label="Unidade"><select id="p-unit" name="unit" value={unit} onChange={(event) => setUnit(event.target.value)}>{UNIT_KEYS.map((key) => <option key={key} value={key}>{PRODUCT_UNITS[key]}</option>)}</select></Field>
         <div className="pf-identifiers form-field-wide">
-          <div className="form-field"><label htmlFor="p-sku">Código interno (SKU)</label><input id="p-sku" name="sku" maxLength={60} defaultValue={product?.sku ?? ""} /></div>
+          <Field htmlFor="p-sku" label="Código interno (SKU)"><input id="p-sku" name="sku" maxLength={60} defaultValue={product?.sku ?? ""} /></Field>
           {!isService && <div className="form-field">
             <label htmlFor="p-barcode">Código de barras</label>
             <div className="pf-code">
@@ -163,7 +164,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
             </div>
           </div>}
         </div>
-        <div className="form-field form-field-wide"><label htmlFor="p-description">Descrição (opcional)</label><textarea id="p-description" name="description" rows={3} maxLength={2000} defaultValue={product?.description ?? ""} /></div>
+        <Field htmlFor="p-description" label="Descrição (opcional)" wide><textarea id="p-description" name="description" rows={3} maxLength={2000} defaultValue={product?.description ?? ""} /></Field>
       </div>
     </section>
 
@@ -171,12 +172,12 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
       <h2>Preço e parcelamento</h2>
       {networkPriceLocked && <p className="ob-quiet">A Matriz define o preço do produto, das variações e a entrada.</p>}
       <div className="form-grid">
-        <div className="form-field"><label htmlFor="p-price">Preço (R$)</label><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" value={priceValue} readOnly={networkPriceLocked} onChange={(event) => setPriceValue(event.target.value)} /></div>
-        <div className="form-field"><label htmlFor="p-cost">Custo (R$, só o responsável vê)</label><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></div>
+        <Field htmlFor="p-price" label="Preço (R$)"><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" value={priceValue} readOnly={networkPriceLocked} onChange={(event) => setPriceValue(event.target.value)} /></Field>
+        <Field htmlFor="p-cost" label="Custo (R$, só o responsável vê)"><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></Field>
         <div className="pf-terms form-field-wide">
-          <div className="form-field"><label htmlFor="p-entry">Entrada sugerida (R$)</label><input id="p-entry" name="entry" inputMode="decimal" value={entryValue} readOnly={networkPriceLocked} onChange={(event) => setEntryValue(event.target.value)} /></div>
-          <div className="form-field"><label htmlFor="p-count">Parcelas</label><select id="p-count" name="installment_count" value={countValue} onChange={(event) => setCountValue(event.target.value)}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></div>
-          <div className="form-field"><label htmlFor="p-freq">Frequência</label><select id="p-freq" name="payment_frequency" defaultValue={product?.payment_frequency ?? "monthly"}>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}</select></div>
+          <Field htmlFor="p-entry" label="Entrada sugerida (R$)"><input id="p-entry" name="entry" inputMode="decimal" value={entryValue} readOnly={networkPriceLocked} onChange={(event) => setEntryValue(event.target.value)} /></Field>
+          <Field htmlFor="p-count" label="Parcelas"><select id="p-count" name="installment_count" value={countValue} onChange={(event) => setCountValue(event.target.value)}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></Field>
+          <Field htmlFor="p-freq" label="Frequência"><select id="p-freq" name="payment_frequency" defaultValue={product?.payment_frequency ?? "monthly"}>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}</select></Field>
         </div>
       </div>
     </section>

@@ -1,3 +1,4 @@
+import { Field } from "@/components/ui/field";
 import { useState, type ChangeEvent } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle } from "lucide-react";
 import { addDays } from "@/lib/ui/dates";
@@ -54,14 +55,14 @@ export function ApplicationCustomer({ initialValues, today, buyerType, allowComp
           </div>
           {company && <BuyerCompanyFields prefix="buyer-company" values={initialValues} readOnly={resubmission} />}
         </>}
-        <div className="form-field form-field-wide"><label htmlFor="full_name">{company ? "Nome completo do representante" : "Nome completo"}</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
+        <Field htmlFor="full_name" label={company ? "Nome completo do representante" : "Nome completo"} wide><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></Field>
         <div className="form-field"><label htmlFor="cpf">{company ? "CPF do representante" : "CPF"}</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); checkField(event.currentTarget, false); }} onBlur={(event) => checkField(event.currentTarget, true)} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} aria-invalid={ariaInvalid("cpf")} aria-describedby={describedBy("cpf")} /><FieldCheck id="cpf-check" error={checks.cpf} ok="CPF válido" /></div>
-        <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></div>
+        <Field htmlFor="birth_date" label="Data de nascimento"><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></Field>
         <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); checkField(event.currentTarget, false); }} onBlur={(event) => checkField(event.currentTarget, true)} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} aria-invalid={ariaInvalid("phone")} aria-describedby={describedBy("phone", "phone-hint")} /><FieldCheck id="phone-check" error={checks.phone} ok="Celular válido" /><small id="phone-hint">Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
         <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" onBlur={(event) => setEmailHint(emailSuggestion(event.currentTarget.value))} />{emailHint && <small className="field-warning">Quis dizer <button type="button" className="table-link" onClick={(event) => { const input = event.currentTarget.form?.elements.namedItem("email"); if (input instanceof HTMLInputElement) input.value = emailHint; setEmailHint(""); onEdit(); }}>{emailHint}</button>?</small>}</div>
         {!company && <>
-          <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
-          <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="text" placeholder="1.500,00" defaultValue={v("monthly_income")} onChange={(event) => onIncomeChange(event.target.value)} inputMode="decimal" /></div>
+          <Field htmlFor="occupation" label="Profissão"><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></Field>
+          <Field htmlFor="monthly_income" label="Renda mensal (R$)"><input id="monthly_income" name="monthly_income" type="text" placeholder="1.500,00" defaultValue={v("monthly_income")} onChange={(event) => onIncomeChange(event.target.value)} inputMode="decimal" /></Field>
         </>}
       </div>
       {!company && <details className="form-field" open={Object.keys(initialValues).some((key) => key.startsWith("exp_"))}>
@@ -91,12 +92,12 @@ export function ApplicationCustomer({ initialValues, today, buyerType, allowComp
           {cepLookup === "loading" && !checks.postal_code
             ? <small id="postal_code-check" className="field-check" aria-live="polite"><LoaderCircle size={13} className="spin" aria-hidden /> Buscando o endereço…</small>
             : <FieldCheck id="postal_code-check" error={checks.postal_code ?? (cepLookup ? "" : undefined)} ok={cepLookup === "found" ? "CEP encontrado. Confira o endereço." : "CEP válido"} hint={cepLookup === "missing" ? "Não achamos este CEP na consulta. Preencha o endereço." : undefined} />}</div>
-        <div className="form-field"><label htmlFor="address_line">Rua ou avenida</label><input id="address_line" name="address_line" defaultValue={v("address_line")} required maxLength={180} autoComplete="address-line1" /></div>
-        <div className="form-field"><label htmlFor="address_number">Número</label><input id="address_number" name="address_number" defaultValue={v("address_number")} required maxLength={30} /></div>
-        <div className="form-field"><label htmlFor="address_complement">Complemento</label><input id="address_complement" name="address_complement" defaultValue={v("address_complement")} maxLength={100} autoComplete="address-line2" /></div>
-        <div className="form-field"><label htmlFor="neighborhood">Bairro</label><input id="neighborhood" name="neighborhood" defaultValue={v("neighborhood")} required maxLength={100} /></div>
-        <div className="form-field"><label htmlFor="city">Cidade</label><input id="city" name="city" defaultValue={v("city")} required maxLength={100} autoComplete="address-level2" /></div>
-        <div className="form-field"><label htmlFor="state">UF</label><select id="state" name="state" defaultValue={v("state")} required autoComplete="address-level1"><option value="">UF</option>{UFS.map((uf) => <option key={uf}>{uf}</option>)}</select></div>
+        <Field htmlFor="address_line" label="Rua ou avenida"><input id="address_line" name="address_line" defaultValue={v("address_line")} required maxLength={180} autoComplete="address-line1" /></Field>
+        <Field htmlFor="address_number" label="Número"><input id="address_number" name="address_number" defaultValue={v("address_number")} required maxLength={30} /></Field>
+        <Field htmlFor="address_complement" label="Complemento"><input id="address_complement" name="address_complement" defaultValue={v("address_complement")} maxLength={100} autoComplete="address-line2" /></Field>
+        <Field htmlFor="neighborhood" label="Bairro"><input id="neighborhood" name="neighborhood" defaultValue={v("neighborhood")} required maxLength={100} /></Field>
+        <Field htmlFor="city" label="Cidade"><input id="city" name="city" defaultValue={v("city")} required maxLength={100} autoComplete="address-level2" /></Field>
+        <Field htmlFor="state" label="UF"><select id="state" name="state" defaultValue={v("state")} required autoComplete="address-level1"><option value="">UF</option>{UFS.map((uf) => <option key={uf}>{uf}</option>)}</select></Field>
       </div>
     </section>
   </>;

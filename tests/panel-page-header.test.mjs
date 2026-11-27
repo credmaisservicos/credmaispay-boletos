@@ -22,3 +22,14 @@ test("panel badges include a text state alongside the visual tone", () => {
   const html = renderToStaticMarkup(createElement(StatusBadge, { tone: "pending", label: "Estoque baixo · 2 un." }));
   assert.equal(html, '<span class="status-pill status-pending">Estoque baixo · 2 un.</span>');
 });
+
+test("form fields keep the visible label, control and description on the same grid item", () => {
+  const { Field } = loadTs("src/components/ui/field.tsx", { "react/jsx-runtime": jsx });
+  const html = renderToStaticMarkup(createElement(Field, { htmlFor: "name", label: "Nome do produto", wide: true },
+    createElement("input", { id: "name", name: "name", required: true, "aria-describedby": "name-help" }),
+    createElement("small", { id: "name-help" }, "Use o nome do catálogo."),
+  ));
+  assert.match(html, /^<div class="form-field form-field-wide"><label for="name">Nome do produto<\/label><input /);
+  assert.match(html, /aria-describedby="name-help"/);
+  assert.match(html, /<small id="name-help">Use o nome do catálogo\.<\/small><\/div>$/);
+});

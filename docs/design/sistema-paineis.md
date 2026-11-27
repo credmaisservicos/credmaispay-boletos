@@ -31,6 +31,7 @@ Os tokens estão em `src/styles/tokens.css`. Use a variável do sistema para sup
 - Os kits podem ser importados por qualquer painel. Para a loja e o cliente, importe-os no layout do painel, se ainda não estiverem lá.
 - Use o componente `PageHeader` para cabeçalhos dos painéis. Ele mantém o título principal, a unidade ou data de referência e o grupo de ações no mesmo eixo. Adicione a trilha de navegação no início quando ela ajudar a voltar à lista, como em Importar produtos.
 - Use `StatusBadge` quando o estado precisar ser lido durante a varredura de uma lista. Dê um nome explícito ao estado, como “Sem conta de recebimento”. A cor reforça o texto.
+- Use `Field` para alinhar o rótulo e um controle na mesma célula. Aponte `htmlFor` para o `id` do controle e mantenha o texto de ajuda ligado por `aria-describedby` quando houver.
 
 ## Como escolher o que aparece na tela
 
