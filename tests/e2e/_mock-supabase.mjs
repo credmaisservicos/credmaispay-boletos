@@ -23,6 +23,8 @@ export function startMockSupabase(port, behavior = {}) {
     const url = request.url ?? "";
     calls.push({ method: request.method, url });
     const json = (status, body) => { response.writeHead(status, { ...cors, "Content-Type": "application/json" }); response.end(JSON.stringify(body)); };
+    const mocked = behavior.handle?.(request.method, new URL(url, "http://127.0.0.1"), raw ? JSON.parse(raw) : null);
+    if (mocked) return json(mocked.status ?? 200, mocked.body);
     if (url.startsWith("/rest/v1/rpc/upload_session_info")) {
       const token = JSON.parse(raw || "{}").p_token ?? "";
       return json(200, token.startsWith("B") ? null : { session_id: "sess-1", store_name: "Loja Demonstração", expires_at: new Date(Date.now() + 3600_000).toISOString(), files: token.startsWith("C") ? [{ slot: "identity", created_at: new Date().toISOString() }] : [] });
