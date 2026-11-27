@@ -28,3 +28,34 @@ test("dark and contrast palettes override the bento palette at the root and insi
   assert.match(contrast, /--ink:\s*#000000;/);
   assert.match(contrast, /--brand:\s*#0033cc;.*--on-brand:\s*#ffffff;/);
 });
+
+test("the shared scale is defined once and applied to real CSS", () => {
+  const tokens = read("src/styles/tokens.css");
+  const globals = read("src/app/globals.css");
+  for (let step = 1; step <= 12; step++) {
+    assert.ok(tokens.includes(`--space-${step}: ${step * 4}px;`), `space step ${step}`);
+  }
+  for (const [name, value] of [
+    ["radius-small", "8px"], ["radius-control", "12px"], ["radius-card", "20px"], ["radius-pill", "999px"],
+    ["text-compact", "12px"], ["text-display", "32px"], ["motion-fast", "150ms"], ["motion-drawer", "220ms"],
+  ]) {
+    assert.ok(tokens.includes(`--${name}: ${value};`), `token ${name}`);
+    assert.ok(globals.includes(`var(--${name})`), `CSS use of ${name}`);
+  }
+  for (const [alias, token] of [
+    ["spacing-panel-card", "space-6"], ["radius-panel-control", "radius-control"],
+    ["text-panel-compact", "text-compact"], ["ease-panel", "motion-ease"],
+  ]) assert.ok(globals.includes(`--${alias}: var(--${token});`), `Tailwind alias ${alias}`);
+});
+
+test("responsive tokens retain the current control, upload and keyboard-hint cutoffs", () => {
+  const tokens = read("src/styles/tokens.css");
+  const globals = read("src/app/globals.css");
+  assert.ok(/@media \(max-width: 560px\)\s*\{\s*:root\s*\{\s*--upload-mode-columns: 1fr/.test(tokens));
+  assert.ok(/@media \(max-width: 850px\)\s*\{\s*:root\s*\{\s*--control-height: var\(--space-12\)/.test(tokens));
+  assert.ok(/@media \(max-width: 1100px\)\s*\{\s*:root\s*\{\s*--topbar-shortcut-display: none/.test(tokens));
+  assert.ok(/\.upload-mode \{[^}]*grid-template-columns: var\(--upload-mode-columns\)/.test(globals));
+  assert.ok(/\.topbar-search kbd \{[^}]*display: var\(--topbar-shortcut-display\)/.test(globals));
+  assert.ok(/@media \(max-width: 1100px\)\s*\{\s*\.font-steps \{ display: none;/.test(globals));
+  assert.ok(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*transition-duration: \.01ms !important/.test(globals));
+});
