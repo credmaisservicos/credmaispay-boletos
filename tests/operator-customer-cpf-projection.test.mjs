@@ -25,6 +25,7 @@ test("finance browser list and preview use masked CPF and an opaque customer ref
     },
     "@/components/search-form": { SearchForm: ({ children }) => jsxRuntime.jsx("form", { children }) },
     "@/components/ui": { ErrorNote: silent }, "@/components/list-pagination": { ListPagination: silent },
+    "@/components/ui/data-table": loadTs("src/components/ui/data-table.tsx", { "react/jsx-runtime": jsxRuntime }),
     "@/lib/operator/context": { requireOperator: async () => ({ membership: { operator_role: role }, client: {} }) },
     "@/lib/operator/permissions": permissions,
     "@/lib/operator/customers": { CUSTOMER_FILTERS: {}, ON_TIME_MIN: 3, isGoodPayer: () => false, loadOperatorCustomers: async () => ({ rows: [row], total: 1, storeName: new Map() }) },

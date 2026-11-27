@@ -138,6 +138,7 @@ test("sales preview keeps finance contact and opaque links without reading or re
     "@/components/charts": { LineChart: silent }, "@/components/ui": { ErrorNote: silent },
     "@/components/list-pagination": { ListPagination: silent },
     "@/components/action-menu": { ActionMenu: ({ children }) => children },
+    "@/components/ui/data-table": loadTs("src/components/ui/data-table.tsx", { "react/jsx-runtime": jsxRuntime }),
     "@/lib/operator/context": { requireOperator: async () => ({ membership: { operator_role: role }, client: {
       rpc: async (name, args) => {
         if (name === "operator_monthly_series") return { data: [], error: null };

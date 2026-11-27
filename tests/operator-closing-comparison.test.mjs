@@ -134,6 +134,7 @@ test("the closing view shows matched totals and gives each missing record a scop
     "react/jsx-runtime": jsx, "next/link": { default: "a" },
     "@/components/list-pagination": { positivePage: () => 1, ListPagination: () => null },
     "@/components/ui": { ErrorNote: "div" },
+    "@/components/ui/data-table": loadTs("src/components/ui/data-table.tsx", { "react/jsx-runtime": jsx }),
     "@/lib/ui/labels": { formatCents: (value) => String(value), formatDateTime: String },
     "@/lib/operator/closing-reconciliation": {
       CLOSING_CATEGORIES: { recebimentos: { label: "Recebimentos", basis: "Por referência" } },
