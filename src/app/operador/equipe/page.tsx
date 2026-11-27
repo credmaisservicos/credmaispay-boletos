@@ -50,7 +50,10 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
   const withoutMfa = active.filter((member) => !member.mfa_enabled).length;
   const invited = active.filter((member) => !member.last_sign_in_at).length;
   return <div className="page-content ob-page">
-    <header className="ob-hello"><div><p>Sistema</p><h1>Equipe CredMaisPay</h1><Link className="ob-chip" href="/operador/equipe/cobranca">Produtividade e prazos</Link></div>
+    <header className="ob-hello"><div><p>Sistema</p><h1>Equipe CredMaisPay</h1><div className="ob-acts">
+      <Link className="ob-chip" href="/operador/equipe/cobranca">Produtividade e prazos</Link>
+      <Link className="ob-chip" href="/operador/equipe/funcoes">Acessos por função</Link>
+    </div></div>
       <ul className="eq-numbers" aria-label="Resumo da equipe">
         <li><strong className="ob-big"><CountUp value={active.length} /></strong><span>ativos</span></li>
         <li><strong className={`ob-big${withoutMfa ? " eq-warn" : ""}`}><CountUp value={withoutMfa} /></strong><span>sem 2FA</span></li>

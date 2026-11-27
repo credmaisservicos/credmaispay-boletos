@@ -50,6 +50,7 @@ test("post-login routing follows the verified role and requires an active member
   const StartPage = page("app/inicio/page.tsx", {
     "next/navigation": { redirect },
     "@/lib/auth/access": { getAccessContext: async () => context },
+    "@/lib/operator/function-roles": { OPERATOR_FUNCTION_HOME: "/operador/funcoes" },
     "@/lib/operator/navigation": {
       operatorHomeHref(role, query) {
         assert.equal(role, "finance");
@@ -62,6 +63,8 @@ test("post-login routing follows the verified role and requires an active member
   await assert.rejects(start, moved("/entrar"));
   context = { membership: null };
   await assert.rejects(start, moved("/acesso-negado"));
+  context = { membership: null, operatorFunction: "auditor" };
+  await assert.rejects(start, moved("/operador/funcoes"));
   context = { membership: { active: false, role: "operator" } };
   await assert.rejects(start, moved("/acesso-negado"));
   context = { membership: { active: true, role: "operator", operator_role: "finance" } };

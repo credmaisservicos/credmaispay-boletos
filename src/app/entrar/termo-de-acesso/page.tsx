@@ -16,8 +16,8 @@ export default async function StoreAccessTermsPage({ searchParams }: { searchPar
   const unit = z.uuid().safeParse(query.unidade);
   const access = await getAccessContext(undefined, { allowPendingAccessTerms: true, activeTermsUnit: unit.success ? unit.data : undefined });
   if (!access) redirect("/entrar");
-  if (!access.membership?.active) redirect("/acesso-negado");
-  if (access.membership.role !== "operator" && !access.membership.store_id) redirect("/unidades");
+  if (!access.membership?.active && !access.operatorFunction) redirect("/acesso-negado");
+  if (!access.operatorFunction && access.membership?.role !== "operator" && !access.membership?.store_id) redirect("/unidades");
   const { data, error } = await access.client.rpc("store_access_terms_context");
   if (!error && data === null && !query.erro) redirect("/inicio");
   const term = accessTerms.safeParse(data);

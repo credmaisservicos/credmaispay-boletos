@@ -1,0 +1,16 @@
+# Papéis do operador
+
+As contas entram pelo Supabase Auth. O painel exige verificação em duas etapas. Quando o Termo de Responsabilidade de Acesso está em vigor para a operação, a conta aceita a versão vigente antes de acessar os módulos.
+
+| Papel | Consultas e ações |
+| --- | --- |
+| Administrador | Gere equipe e configurações. Tem as capacidades de crédito e financeiro. Ações sensíveis mantêm a confirmação recente e a aprovação dupla exigidas pela rotina. |
+| Analista | Analisa solicitações, registra decisões e consulta documentos de crédito por acesso auditado. |
+| Financeiro | Opera pagamentos, acordos, cancelamentos, antecipações e mensalidades conforme as permissões existentes. O chat de crédito fica disponível em texto. |
+| Cobrança | Consulta vendas com parcelas vencidas na área de funções. Registra contato, retorno ou promessa na parcela vencida. |
+| Atendimento | Consulta e responde chamados de acesso, cadastro, sistema e outros assuntos operacionais. Chamados vinculados à solicitação, a repasses ou à mensalidade seguem seus fluxos com os responsáveis. O painel mascara CPF em texto e abre a conversa do chamado. |
+| Auditor | Consulta o registro de eventos e os documentos da solicitação pela área de funções. A abertura de um arquivo é auditada e usa link de curta duração. |
+
+Em **Equipe → Acessos por função**, o administrador convida ou administra contas de Cobrança, Atendimento e Auditoria. A confirmação recente vale por cinco minutos. Cada conta tem um vínculo. Ao desativar esse vínculo, a conta perde o acesso às suas rotinas.
+
+Os papéis por função usam consultas próprias. As políticas e rotinas do operador legado continuam exigindo o vínculo de operador. O financeiro fica fora da leitura dos documentos de crédito, dos anexos desse chat e das pré-checagens e marcações desses arquivos. A revisão das superfícies antigas que exibem ou exportam CPF completo continua pendente.

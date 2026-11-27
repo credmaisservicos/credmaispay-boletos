@@ -13,14 +13,15 @@ export default async function EnrollRequiredSecondFactor() {
   const { data: membership } = await client.from("user_memberships").select("role,active").eq("user_id", user.id).maybeSingle();
   if (!membership?.active) redirect("/acesso-negado");
   if ((user.factors ?? []).some(factor => factor.status === "verified")) redirect("/inicio");
-  if (membership.role !== "operator") {
+  const operator = membership.role === "operator" || membership.role === "operator_function";
+  if (!operator) {
     if (membership.role !== "store_admin" && membership.role !== "store_staff") redirect("/inicio");
     const { data: required, error: policyError } = await client.rpc("store_owner_mfa_required");
     if (policyError || typeof required !== "boolean") redirect("/entrar?erro=configuracao");
     if (!required) redirect("/inicio");
   }
 
-  return <AuthCard title="Ative a verificação em duas etapas" description={membership.role === "operator"
+  return <AuthCard title="Ative a verificação em duas etapas" description={operator
     ? "Confirme um método para abrir seu painel de operador."
     : "Confirme um método para acessar o painel da loja como responsável."}>
     <div className="grid gap-3">

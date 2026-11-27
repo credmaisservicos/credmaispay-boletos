@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requestUnitSelection } from "@/lib/store/active-unit";
 import { requireDownloadUnit, unitState } from "@/lib/store/active-unit.mjs";
 import { operatorRoleOf } from "@/lib/operator/permissions";
+import { operatorFunction } from "@/lib/operator/function-roles";
 
 export type Membership = {
   role: "operator" | "store_admin" | "store_staff" | "field_agent";
@@ -24,11 +25,12 @@ const SINGLE_UNIT: UnitState = { selected: true, multi: false, needsChoice: fals
 
 export async function getAccessContext(previewRoles?: Membership["role"][], options?: {
   allowPendingAccessTerms?: boolean;
+  allowScopedPasswordSetup?: boolean;
   activeTermsUnit?: string;
 }) {
   // Access depends on the request session; never prerender it, even when the build has no Supabase env.
   await connection();
-  if (await isPreviewMode()) return { ...(await getPreviewAccessContext(previewRoles)), unit: SINGLE_UNIT };
+  if (await isPreviewMode()) return { ...(await getPreviewAccessContext(previewRoles)), unit: SINGLE_UNIT, operatorFunction: null };
   const activeTermsUnit = options?.allowPendingAccessTerms ? options.activeTermsUnit : undefined;
   let client = await createSupabaseServerClient(activeTermsUnit ? { unit: activeTermsUnit } : undefined);
   if (!client) return null;
@@ -50,7 +52,19 @@ export async function getAccessContext(previewRoles?: Membership["role"][], opti
     .eq("user_id", user.id)
     .maybeSingle();
 
+  if (!membershipError && membership?.active && membership.role === "operator_function") {
+    if (!mfaEnabled && options?.allowScopedPasswordSetup) {
+      return { client, user, mfaEnabled, membership: null, unit: SINGLE_UNIT, operatorFunction: null, scopedPasswordSetup: true as const };
+    }
+    if (!mfaEnabled) redirect("/entrar/ativar");
+    const { data, error } = await client.rpc("operator_function_profile");
+    const profile = data as { function?: unknown; needs_mfa?: unknown; terms_required?: unknown } | null;
+    const scopedRole = !error && profile?.needs_mfa === false && typeof profile.terms_required === "boolean" ? operatorFunction(profile.function) : null;
+    if (scopedRole && !options?.allowPendingAccessTerms && profile?.terms_required === true) redirect("/entrar/termo-de-acesso");
+    return { client, user, mfaEnabled, membership: null, unit: SINGLE_UNIT, operatorFunction: scopedRole };
+  }
   let effective = membershipError || !membership ? null : membership as Membership;
+  if (effective && !["operator", "store_admin", "store_staff", "field_agent"].includes(effective.role)) effective = null;
   if (effective?.role === "operator" && !operatorRoleOf(effective)) effective = null;
   if (effective?.active && effective.role === "operator" && !mfaEnabled) redirect("/entrar/ativar");
   let unit = SINGLE_UNIT;
@@ -103,11 +117,11 @@ export async function getAccessContext(previewRoles?: Membership["role"][], opti
     }
   }
 
-  return { client, user, mfaEnabled, membership: effective, unit };
+  return { client, user, mfaEnabled, membership: effective, unit, operatorFunction: null };
 }
 
-export async function requireRole(roles: Membership["role"][]) {
-  const context = await getAccessContext(roles);
+export async function requireRole(roles: Membership["role"][], access?: Awaited<ReturnType<typeof getAccessContext>>) {
+  const context = access === undefined ? await getAccessContext(roles) : access;
   if (!context) redirect("/entrar");
   if (!context.membership?.active) redirect("/acesso-negado");
   if (!roles.includes(context.membership.role)) redirect("/inicio");

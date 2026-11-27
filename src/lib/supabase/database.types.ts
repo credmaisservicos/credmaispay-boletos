@@ -7079,6 +7079,7 @@ export type Database = {
           active: boolean
           created_at: string
           display_name: string | null
+          operator_function: string | null
           operator_role: string | null
           role: string
           staff_profile: string | null
@@ -7089,6 +7090,7 @@ export type Database = {
           active?: boolean
           created_at?: string
           display_name?: string | null
+          operator_function?: string | null
           operator_role?: string | null
           role: string
           staff_profile?: string | null
@@ -7099,6 +7101,7 @@ export type Database = {
           active?: boolean
           created_at?: string
           display_name?: string | null
+          operator_function?: string | null
           operator_role?: string | null
           role?: string
           staff_profile?: string | null
@@ -8998,6 +9001,14 @@ export type Database = {
         Returns: { month: string; invoice_count: number; paid_count: number; paid_cents: number }[]
       }
       operator_field_summary: { Args: never; Returns: Json }
+      operator_function_profile: { Args: never; Returns: Json }
+      operator_function_team: { Args: never; Returns: { user_id: string; email: string; operator_function: string; active: boolean }[] }
+      operator_function_collection: { Args: { p_page?: number }; Returns: Json }
+      operator_function_support: { Args: { p_page?: number; p_ticket_id?: string }; Returns: Json }
+      operator_function_audit: { Args: { p_page?: number; p_application_id?: string }; Returns: Json }
+      operator_function_reply_support: { Args: { p_ticket_id: string; p_body: string }; Returns: boolean }
+      authorize_operator_function_audit_document: { Args: { p_document_id: string }; Returns: string | null }
+      set_operator_function_access: { Args: { p_user_id: string; p_function: string; p_active: boolean }; Returns: boolean }
       operator_inbox_messages: {
         Args: never
         Returns: {
