@@ -887,6 +887,22 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         related: ["perfis-de-acesso", "metas-e-ranking"],
       },
       {
+        slug: "chaves-de-api",
+        title: "Preparar chaves de integração",
+        summary: "Crie uma chave com permissões para os sistemas da unidade e revogue as chaves que não usa mais.",
+        access: "responsavel",
+        keywords: "api integração chave token revogar homologação",
+        steps: [
+          "Abra Minha loja, Integrações, e confirme o código da verificação em duas etapas.",
+          "Em Nova chave, informe o nome do sistema e selecione o ambiente e as permissões que ele precisa.",
+          "Copie o valor completo assim que a chave for criada. Guarde no cofre da sua integração. Depois, a lista mostra só o prefixo.",
+          "Use Revogar chave e confirme se a integração deixar de usar a chave ou perder acesso ao segredo.",
+        ],
+        notes: ["A chave é vinculada à unidade selecionada. As chamadas dependem da liberação da API."],
+        links: [{ href: "/loja/integracoes", label: "Integrações", access: "responsavel" }],
+        related: ["verificacao-duas-etapas"],
+      },
+      {
         slug: "mural-da-equipe",
         title: "Deixar recados no mural da equipe",
         summary: "Recados internos da loja, com avisos fixados no topo.",

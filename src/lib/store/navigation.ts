@@ -1,6 +1,6 @@
 import {
   Bell, Building2, Calculator, CalendarClock, FileText, History, Home, Inbox, LifeBuoy,
-  LineChart, Megaphone, Monitor, Package, Receipt, Search, SearchCheck, ShoppingBag, UserRound, Users, Wallet,
+  KeyRound, LineChart, Megaphone, Monitor, Package, Receipt, Search, SearchCheck, ShoppingBag, UserRound, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { storeCan, type StaffPermissions } from "./permissions";
@@ -85,7 +85,10 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
       page(Megaphone, "/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
       ...(admin && networkAdmin ? [navModule("Matriz e filiais", Building2, { href: "/unidades", label: "Matriz e filiais", description: "Acompanhe a rede, escolha uma unidade ou gerencie as equipes." })]
         : admin && multiUnit ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),
-      ...(admin ? [page(Users, "/equipe", "Equipe e acessos", "Confira quem tem acesso à unidade e revise as permissões.")] : []),
+      ...(admin ? [
+        page(Users, "/equipe", "Equipe e acessos", "Confira quem tem acesso à unidade e revise as permissões."),
+        page(KeyRound, "/integracoes", "Integrações", "Crie e revogue chaves de API desta unidade."),
+      ] : []),
       navModule("Avisos", Bell,
         destination("/notificacoes", "Notificações", "Abra avisos de propostas, vendas e atendimentos."),
         destination("/comunicados", "Comunicados", "Leia os avisos enviados pela CredMaisPay.")),
