@@ -383,6 +383,47 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     })) };
   }
 
+  if (name === "operator_service_report" && scope === null) {
+    type TimedRow = Row & { author: unknown; ms: number | null };
+    const since = Date.parse(`${addDays(today(), -30)}T00:00:00-03:00`);
+    const recent = (name: string) => table(name).filter(row => Date.parse(String(row.created_at)) >= since);
+    const elapsed = (start: unknown, end: unknown) => typeof end === "string" ? Date.parse(end) - Date.parse(String(start)) : null;
+    const replies = new Map<unknown, Row>();
+    for (const message of table("support_messages").filter(row => row.from_operator).sort((a, b) =>
+      String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)))) {
+      if (!replies.has(message.ticket_id)) replies.set(message.ticket_id, message);
+    }
+    const requests = recent("customer_requests").map<TimedRow>(row => ({ ...row, author: row.responded_by, ms: elapsed(row.created_at, row.responded_at) }));
+    const tickets = recent("support_tickets").map<TimedRow>(row => {
+      const reply = row.opened_by_operator ? undefined : replies.get(row.id);
+      return { ...row, author: reply?.author_id, ms: elapsed(row.created_at, reply?.created_at) };
+    });
+    const availableTimes = (rows: TimedRow[]) => rows.flatMap(row => row.ms === null ? [] : [row.ms]);
+    const average = (times: number[]) => times.length ? sum(times) / times.length : null;
+    const summarize = (rows: TimedRow[]) => {
+      const times = availableTimes(rows);
+      const status = (value: string) => rows.filter(row => row.status === value).length;
+      return { total: rows.length, open: status("open"), answered: status("answered"), closed: status("closed"), response_count: times.length, average_ms: average(times) };
+    };
+    const agents = [...new Set([...requests, ...tickets].filter(row => row.author && row.ms !== null).map(row => String(row.author)))].sort().map(id => {
+      const requestTimes = availableTimes(requests.filter(row => row.author === id));
+      const ticketTimes = availableTimes(tickets.filter(row => row.author === id));
+      return { label: id === PREVIEW_OPERATOR_ID ? "administrador@exemplo.com.br" : `Operador …${id.slice(-6)}`,
+        requests: requestTimes.length, request_average_ms: average(requestTimes), tickets: ticketTimes.length, ticket_average_ms: average(ticketTimes) };
+    }).sort((a, b) => b.requests + b.tickets - (a.requests + a.tickets));
+    const rank = (column: "category" | "store_id") => {
+      const totals = new Map<string, number>();
+      for (const ticket of tickets) if (!ticket.opened_by_operator) {
+        const key = String(ticket[column] ?? "outro");
+        totals.set(key, (totals.get(key) ?? 0) + 1);
+      }
+      return [...totals].map(([key, total]) => ({ key, total })).sort((a, b) => b.total - a.total || a.key.localeCompare(b.key)).slice(0, 8);
+    };
+    const stores = new Map(table("stores").map(row => [String(row.id), [row.name, row.city].filter(Boolean).join(" · ")]));
+    return { data: { requests: summarize(requests), tickets: summarize(tickets), agents, categories: rank("category"),
+      stores: rank("store_id").map(({ key, total }) => ({ label: stores.get(key) || "Loja", total })) } };
+  }
+
   // Read-only fixtures for the customer list; never used for authenticated production data.
   if (name === "store_customer_neighborhoods" && scope) {
     return { data: [...new Set(mine("customers").map((row) => String(row.neighborhood ?? "").trim()).filter(Boolean))].sort().map((neighborhood) => ({ neighborhood })) };
