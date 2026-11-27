@@ -21,6 +21,7 @@ try {
   await browser.send("Network.setBypassServiceWorker", { bypass: true });
   await browser.viewport(390, 844);
   await browser.open("/loja/solicitacoes/nova");
+  await browser.send("Page.bringToFront");
   assert.match(await browser.text("h1"), /solicitação/i);
   assert.equal(await browser.evaluate("document.querySelectorAll('[data-application-documents]').length"), 0);
 
@@ -30,6 +31,9 @@ try {
     for (let i = 0; i < 50 && !await browser.evaluate(`document.activeElement.id === 'application-step-${step}'`); i++) await browser.pause(100);
     assert.equal(await browser.evaluate("document.activeElement.id"), `application-step-${step}`, "keyboard focus moves into the opened step");
   };
+  await browser.type("#full_name", "Cliente fictício QA");
+  await openStep(1);
+  await browser.type("#proposed_sale_amount", "1.500,01");
   await openStep(2);
   for (let i = 0; i < 50 && !await browser.evaluate(`!!document.querySelector(${JSON.stringify(selector)})`); i++) await browser.pause(100);
   assert.equal(await browser.evaluate("document.querySelector('#application-step-2').open"), true);
@@ -42,8 +46,12 @@ try {
   await openStep(2);
   assert.equal(await browser.evaluate("document.querySelector('#application-step-2').open"), true);
   assert.equal(await browser.evaluate(`window.qaDocumentInput === document.querySelector(${JSON.stringify(selector)}) && window.qaDocumentInput.files[0]?.name`), filename);
+  assert.deepEqual(await browser.evaluate(`(() => {
+    const data = new FormData(document.querySelector('.application-form'));
+    return [data.get('full_name'), data.get('proposed_sale_amount'), data.get('identity')?.name];
+  })()`), ["Cliente fictício QA", "1.500,01", filename]);
   assert.deepEqual(browser.errors, []);
-  console.log("A etapa carregou sob demanda e conservou o arquivo após voltar da Proposta.");
+  console.log("Cliente, preço e arquivo ficaram no formulário ao trocar de etapa. Documentos carregaram sob demanda.");
 } finally {
   await browser?.close();
   if (scratch.startsWith(scratchPrefix)) await rm(scratch, { recursive: true, force: true });

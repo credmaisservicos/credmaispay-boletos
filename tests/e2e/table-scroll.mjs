@@ -31,14 +31,23 @@ async function openTable(path, selector, width) {
 
 async function printTable(selector) {
   await browser.send("Emulation.setEmulatedMedia", { media: "print" });
-  const styles = await browser.evaluate(`(() => {
-    const table = document.querySelector(${JSON.stringify(selector)});
-    const region = table.parentElement;
-    return { overflowX: getComputedStyle(region).overflowX, maxHeight: getComputedStyle(region).maxHeight,
-      display: getComputedStyle(table).display, minWidth: getComputedStyle(table).minWidth };
-  })()`);
-  await browser.send("Emulation.setEmulatedMedia", { media: "" });
-  return styles;
+  try {
+    // CDP acknowledges the emulation command before the style tree reflects the media change.
+    const styles = await browser.evaluate(`new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const table = document.querySelector(${JSON.stringify(selector)});
+        const region = table.parentElement;
+        resolve({ print: matchMedia('print').matches, overflowX: getComputedStyle(region).overflowX,
+          maxHeight: getComputedStyle(region).maxHeight, display: getComputedStyle(table).display,
+          minWidth: getComputedStyle(table).minWidth });
+      }));
+    })`);
+    const { print, ...tableStyles } = styles;
+    assert.equal(print, true, `Edge must apply print media before checking ${selector}`);
+    return tableStyles;
+  } finally {
+    await browser.send("Emulation.setEmulatedMedia", { media: "" });
+  }
 }
 
 try {
