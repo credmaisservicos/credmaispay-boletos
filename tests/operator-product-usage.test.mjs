@@ -9,7 +9,7 @@ import { loadTs } from "./_ts-module.mjs";
 const { loadProductUsage } = loadTs("src/lib/operator/product-usage.ts", { "server-only": {}, zod });
 const period = { from: "2026-11-01", to: "2026-11-27" };
 const active = "00000000-0000-4000-8000-000000000001";
-const usage = { counts: { "analysis.decided": 3, "application.abandoned": 2 }, timings: { "analysis.decided": { samples: 2, p50: 10, p90: 38 } },
+const usage = { counts: { "analysis.decided": 3, "application.abandoned": 2, "customer.pix_generated": 4, "customer.pix_paid": 3 }, timings: { "analysis.decided": { samples: 2, p50: 10, p90: 38 } },
   contract_counts: { offered: 4, accepted: 3 }, adoption: { rollout: "pilot", enabled_units: 1, events_units: 1 }, inactive_units: 2 };
 
 test("requests only aggregate product usage scoped to dates and the selected unit", async () => {
@@ -26,7 +26,7 @@ test("unavailable or inconsistent usage never turns into a successful zero repor
   }
 });
 
-test("product usage displays the count of drafts without first send in 24 hours", async () => {
+test("product usage displays draft abandonment and the two counts of payoff Pix activity", async () => {
   const { default: Page } = loadTs("src/app/operador/configuracoes/uso-do-produto/page.tsx", {
     zod, "react/jsx-runtime": jsxRuntime,
     "next/link": { default: props => createElement("a", props) },
@@ -42,4 +42,7 @@ test("product usage displays the count of drafts without first send in 24 hours"
   });
   const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ loja: active }) }));
   assert.match(html, /<dt>Sem envio em 24 h<\/dt><dd class="tabular-nums">2<\/dd>/);
+  assert.match(html, /<h3 class="font-semibold">Pix de quitação no app<\/h3>/);
+  assert.match(html, /<dt>Códigos Pix gerados<\/dt><dd class="tabular-nums">4<\/dd>/);
+  assert.match(html, /<dt>Pagamentos confirmados<\/dt><dd class="tabular-nums">3<\/dd>/);
 });

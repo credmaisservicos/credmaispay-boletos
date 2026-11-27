@@ -14,6 +14,7 @@ const groups = [
   { name: "Análise", events: { "analysis.queued": "Entradas na fila", "analysis.opened": "Análises assumidas", "analysis.decided": "Decisões registradas" } },
   { name: "Vendas e aceite", events: { "sale.completed": "Vendas concluídas", "contract.link_sent": "Entregas de link confirmadas", "contract.accepted": "Contratos aceitos" } },
   { name: "Importações", events: { "import.started": "Iniciadas", "import.completed": "Concluídas", "import.with_errors": "Com erros" } },
+  { name: "Pix de quitação no app", events: { "customer.pix_generated": "Códigos Pix gerados", "customer.pix_paid": "Pagamentos confirmados" } },
 ] as const;
 const timingLabels = { "analysis.decided": "Da fila à decisão", "contract.accepted": "Da aprovação ao aceite" } as const;
 const rolloutLabels = { off: "Desligada", pilot: "Em piloto", on: "Todas as unidades" } as const;
