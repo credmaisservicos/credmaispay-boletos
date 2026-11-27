@@ -7,7 +7,7 @@ import { lateChargesCents, percentText, readCollectionPolicy, type CollectionPol
 import { logger } from "@/lib/logger";
 import { pushDueReminders } from "@/lib/push/send";
 import { deliverCustomerNotices } from "@/lib/customer/notices";
-import { DEFAULT_MESSAGES, renderCustomerMessageBody, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
+import { DEFAULT_MESSAGES, PIX_LINK_VALIDITY, reminderTemplateKey, renderCustomerMessageBody, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
 import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { emailFromText, emailLayout } from "@/lib/email/layout";
 import { getBankConfig } from "@/lib/bank/asaas";
@@ -31,6 +31,7 @@ type NotificationJob = {
   digitable_line: string | null;
   protocol: string;
   reminder_kind: string;
+  reminder_stage: number | null;
   late_fee_bps: number | null;
   late_interest_monthly_bps: number | null;
   /** Payment link token (Pix without login), created by the database for this message; null without the bank Pix. */
@@ -55,20 +56,6 @@ let templates: Record<MessageKey, MessageTemplate> = { ...DEFAULT_MESSAGES };
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
-/** Template for the job: reminder up to the due date, overdue after it. */
-let overdueDays: number[] = [3, 7];
-
-/** Overdue stage from the reminder kind (overdue_N): 1st, 2nd or 3rd+ day of the overdue schedule. */
-function templateKey(job: NotificationJob, channel: "email" | "whatsapp"): MessageKey {
-  if (job.due_on >= brazilToday()) return `${channel}_reminder`;
-  const days = Number(job.reminder_kind.replace(/^overdue_/, ""));
-  const stage = overdueDays.indexOf(days);
-  // Stage texts are used when saved by an admin, or by default for the 2nd and 3rd+ reminders.
-  if (stage === 1) return `${channel}_overdue_2`;
-  if (stage >= 2) return `${channel}_overdue_3`;
-  return `${channel}_overdue`;
-}
-
 const brazilHour = () => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
 const storeBase = () => process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
 type PayLinks = { boleto: string | null; pay: string | null };
@@ -82,9 +69,10 @@ function linksFor(job: NotificationJob): PayLinks {
 }
 
 function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: PayLinks) {
-  const key = templateKey(job, channel);
+  const today = brazilToday();
+  const key = reminderTemplateKey(channel, job.due_on, today, job.reminder_stage);
   const policy = readCollectionPolicy({ holidays }, job);
-  const late = lateChargesCents(job.amount_cents, job.due_on, brazilToday(), policy);
+  const late = lateChargesCents(job.amount_cents, job.due_on, today, policy);
   const values: MessageValues = {
     nome: job.customer_name.split(" ")[0] || "cliente",
     valor: money(job.amount_cents),
@@ -121,7 +109,7 @@ async function deliverEmail(job: NotificationJob) {
     button: { label: links.boleto ? "Abrir boleto" : "Pagar com Pix", url: link },
     tone: overdue ? "warn" : "brand",
     note: links.boleto ? "Pague somente pelo boleto enviado pela CredMaisPay. Se já pagou, desconsidere."
-      : "Pague somente pelo link enviado pela CredMaisPay. O link vale por 7 dias. Se já pagou, desconsidere.",
+      : "Pague somente pelo link enviado pela CredMaisPay. Se já pagou, desconsidere.",
   });
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -203,7 +191,6 @@ export async function POST(request: Request) {
   const { data: settings, error: calendarError } = await admin.rpc("collection_policy_calendar");
   const calendarUnavailable = Boolean(calendarError || !settings);
   routine("collection_calendar", calendarUnavailable);
-  overdueDays = ((settings?.overdue_reminder_days ?? [3, 7]) as number[]).map(Number);
   holidays = readCollectionPolicy(settings).holidays;
   // Custom templates saved by an admin replace the defaults key by key.
   const { data: customTemplates } = await admin.from("message_templates").select("key, subject, body");
@@ -374,15 +361,16 @@ async function sendPromiseReminders(admin: NonNullable<ReturnType<typeof createS
   for (const claim of (data ?? []) as DeliveryClaim<PromiseReminder>[]) {
     if (!await beginOperationalDelivery(admin, claim)) continue;
     const row = claim.payload;
-    const link = row.pay_token && storeBase() ? `${storeBase()}/pagar/${row.pay_token}` : `${storeBase()}/cliente`;
+    const pixLink = Boolean(row.pay_token && storeBase());
+    const link = pixLink ? `${storeBase()}/pagar/${row.pay_token}` : `${storeBase()}/cliente`;
     const text = `Olá, ${row.customer_name.split(" ")[0] || "cliente"}! Hoje é o dia combinado com a CredMaisPay para o pagamento da sua compra (protocolo ${row.protocol}). Valor em aberto hoje: ${money(Number(row.open_cents))}.
 
-${row.pay_token ? "Pague por Pix, sem login:" : "Pague pelo app do cliente:"}
+${pixLink ? "Pague por Pix, sem login:" : "Pague pelo app do cliente:"}
 
-${link}
+${link}${pixLink ? `\n\n${PIX_LINK_VALIDITY}` : ""}
 
 Se já pagou, desconsidere.`;
-    const result = await sendCustomerMessageDelivery({ phone: row.phone, email: row.email, whatsappText: text, emailSubject: "Hoje é o dia combinado para o pagamento", emailText: text, emailTitle: "Pagamento combinado para hoje", emailButton: row.pay_token ? "Pagar com Pix" : "Abrir o app", emailTone: "warn", idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
+    const result = await sendCustomerMessageDelivery({ phone: row.phone, email: row.email, whatsappText: text, emailSubject: "Hoje é o dia combinado para o pagamento", emailText: text, emailTitle: "Pagamento combinado para hoje", emailButton: pixLink ? "Pagar com Pix" : "Abrir o app", emailTone: "warn", idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
     await finishOperationalDelivery(admin, claim, result);
   }
   return true;

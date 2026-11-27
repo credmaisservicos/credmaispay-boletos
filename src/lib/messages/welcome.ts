@@ -1,8 +1,11 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { DEFAULT_MESSAGES, renderCustomerMessageBody, renderMessage, type MessageKey, type MessageValues } from "@/lib/messages/templates";
 import { sendCustomerMessageDelivery, type ChannelDelivery, type CustomerMessage } from "@/lib/messages/delivery";
+import { beginOperationalDelivery, finishOperationalDelivery } from "@/lib/messages/operational";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /** Sends a WhatsApp (if the instance is online) and an e-mail to the customer. Failures never throw. */
 export async function sendCustomerMessage(message: CustomerMessage) {
@@ -27,12 +30,25 @@ export async function sendSaleLinks(client: SupabaseClient, saleId: string, link
       protocolo: application?.protocol ?? "", loja: store?.name ?? "a loja", link_cliente: link, link_app: `${portalBase}/cliente`,
     };
     const email = template("email_welcome"), whatsapp = template("whatsapp_welcome");
+    const destination = channel === "whatsapp" ? customer.phone : customer.email;
+    if (!destination) return "skipped";
+    const token = new URL(link).pathname.split("/").at(-1);
+    if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return "failed";
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const { data: claim, error } = await client.rpc("claim_sale_link_delivery", { p_sale_id: saleId, p_channel: channel, p_token_hash: tokenHash });
+    if (error || !claim) return "failed";
+    if (claim.status === "sent") return "accepted";
+    if (claim.status === "failed" || claim.status === "closed" || claim.status === "cancelled") return "failed";
+    if (claim.status !== "reserved" || !claim.delivery_id || !claim.delivery_token) return "unknown";
+    const admin = createSupabaseAdminClient();
+    if (!admin || !await beginOperationalDelivery(admin, claim)) return "unknown";
     const result = await sendCustomerMessageDelivery({
-      phone: channel === "whatsapp" ? customer.phone : null, email: channel === "email" ? customer.email : null,
-      idempotencyKey: `credmaispay-sale-links-${saleId}-${channel}-${Date.now()}`,
+      phone: channel === "whatsapp" ? destination : null, email: channel === "email" ? destination : null,
+      idempotencyKey: `credmaispay-sale-links-${saleId}-${channel}-${claim.delivery_id}`,
       whatsappText: renderCustomerMessageBody("whatsapp_welcome", whatsapp.body, values), emailSubject: renderMessage(email.subject ?? "Seu contrato CredMaisPay", values), emailText: renderCustomerMessageBody("email_welcome", email.body, values),
       emailTitle: "Sua compra foi aprovada", emailButton: "Abrir contrato", emailTone: "good",
     });
+    await finishOperationalDelivery(admin, claim, result);
     return result[channel];
   } catch {
     logger.warn({ saleId, channel }, "Contract link message could not be confirmed");

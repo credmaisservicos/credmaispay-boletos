@@ -7,6 +7,14 @@ export type MessageKey = "email_reminder" | "email_overdue" | "whatsapp_reminder
   | "email_overdue_2" | "whatsapp_overdue_2" | "email_overdue_3" | "whatsapp_overdue_3"
   | "email_paid" | "whatsapp_paid" | "email_welcome" | "whatsapp_welcome";
 export type MessageTemplate = { subject: string | null; body: string };
+export const PIX_LINK_VALIDITY = "O link de pagamento por Pix vale por 7 dias.";
+
+export function reminderTemplateKey(channel: "email" | "whatsapp", dueOn: string, today: string, stage: number | null): MessageKey {
+  if (dueOn >= today) return `${channel}_reminder`;
+  if (stage === 2) return `${channel}_overdue_2`;
+  if (stage === 3) return `${channel}_overdue_3`;
+  return `${channel}_overdue`;
+}
 
 export const MESSAGE_KEYS: { key: MessageKey; channel: "email" | "whatsapp"; label: string; hint: string }[] = [
   { key: "email_reminder", channel: "email", label: "E-mail: lembrete de vencimento", hint: "Enviado dias antes e no dia do vencimento." },
@@ -125,6 +133,7 @@ export function renderCustomerMessageBody(key: MessageKey, text: string, values:
     else append(values.valor, "Valor: ");
     append(values.link);
     append(values.link_pix, "Prefere Pix? Pague sem login: ");
+    if (values.link_pix) append(PIX_LINK_VALIDITY);
   }
   append(values.protocolo, "Protocolo: ");
   return body;

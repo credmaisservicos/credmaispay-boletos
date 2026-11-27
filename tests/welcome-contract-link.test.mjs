@@ -12,6 +12,8 @@ function loadSendSaleLinks(sendCustomerMessageDelivery) {
     "@/lib/logger": { logger: { warn() {} } },
     "@/lib/messages/templates": templatesModule,
     "@/lib/messages/delivery": { sendCustomerMessageDelivery },
+    "@/lib/messages/operational": { beginOperationalDelivery: async () => true, finishOperationalDelivery: async () => {} },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({}) },
   }).sendSaleLinks;
 }
 
@@ -22,8 +24,9 @@ const rows = {
     stores: { name: "Loja QA" },
 };
 
-function welcomeClient(templates) {
+function welcomeClient(templates, rpc = async () => ({ data: { status: "reserved", delivery_id: "claim", delivery_token: "secret" }, error: null })) {
   return {
+    rpc,
     from(table) {
       const query = {
         select() { return this; },
@@ -76,4 +79,26 @@ test("an ambiguous provider error does not try the other contact", async () => {
   const sendSaleLinks = loadSendSaleLinks(async () => { attempts++; throw new Error("temporary failure"); });
   assert.equal(await sendSaleLinks(welcomeClient([]), "sale", portalUrl, "https://crediario.example", "email"), "unknown");
   assert.equal(attempts, 1);
+});
+
+test("repeated send for the same link uses one delivery while a replacement gets its own key", async () => {
+  const sent = [];
+  const seen = new Set();
+  const client = welcomeClient([], async (name, args) => {
+    assert.equal(name, "claim_sale_link_delivery");
+    const key = [args.p_sale_id, args.p_channel, args.p_token_hash].join("/");
+    if (seen.has(key)) return { data: { status: "sent" }, error: null };
+    seen.add(key);
+    return { data: { status: "reserved", delivery_id: String(seen.size), delivery_token: "secret" }, error: null };
+  });
+  const sendSaleLinks = loadSendSaleLinks(async (message) => {
+    sent.push(message.idempotencyKey);
+    return { whatsapp: "accepted", email: "skipped" };
+  });
+  for (const link of [portalUrl, portalUrl, `https://crediario.example/c/${"R".repeat(43)}`]) {
+    assert.equal(await sendSaleLinks(client, "sale", link, "https://crediario.example", "whatsapp"), "accepted");
+  }
+  assert.equal(sent.length, 2);
+  assert.notEqual(sent[0], sent[1]);
+  assert.ok(sent.every((key) => key.includes("sale-whatsapp") && !key.includes(token)));
 });

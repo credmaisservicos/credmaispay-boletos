@@ -17,7 +17,7 @@ const FILTERS = {
   historico: { label: "Histórico", states: ["sent", "cancelled"] },
 };
 const STATES: Record<string, string> = { pending: "Nova tentativa liberada", reserved: "Reservada, sem envio iniciado", sending: "Envio iniciado", sent: "Aceita ou conferida", failed: "Falha confirmada", unknown: "Resultado desconhecido", cancelled: "Encerrada sem reenvio" };
-const KINDS: Record<string, string> = { promise: "Promessa de pagamento", contract: "Lembrete de contrato", monthly: "Resumo mensal" };
+const KINDS: Record<string, string> = { promise: "Promessa de pagamento", contract: "Lembrete de contrato", welcome: "Link de aceite", monthly: "Resumo mensal" };
 const CHANNELS: Record<string, string> = { accepted: "aceito pelo provedor", failed: "falhou antes da aceitação", unknown: "resultado desconhecido", skipped: "sem destinatário" };
 const ERRORS: Record<string, string> = { dados: "Confira os dados, escreva de 10 a 1.000 caracteres e confirme a operação.", alterada: "A rotina ou outro administrador atualizou esta entrega. Confira a situação atual antes de tentar novamente.", salvar: "Não foi possível registrar a recuperação. Atualize a página e tente novamente." };
 const FAILURE: Record<string, string> = { no_recipient: "Nenhum destinatário disponível.", provider_rejected: "Canal indisponível, destinatário ausente ou pedido rejeitado antes da aceitação.", provider_unknown: "O provedor pode ter aceitado a mensagem. Conferência obrigatória antes de liberar outra tentativa.", interrupted: "A rotina perdeu a confirmação. Se o envio já havia começado, confira no provedor.", not_applicable: "Lembrete encerrado porque a promessa ou o contrato deixou de ser aplicável." };
@@ -41,7 +41,7 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
   ]);
   const storeNames = new Map(stores.map((row) => [row.id, row.name]));
   const promiseSales = new Map(contacts.map((row) => [row.id, row.sale_id]));
-  const sales = await loadSaleContexts(client, visible.map((row) => row.kind === "contract" ? row.reference_id ?? "" : promiseSales.get(row.reference_id ?? "") ?? ""));
+  const sales = await loadSaleContexts(client, visible.map((row) => row.kind === "contract" || row.kind === "welcome" ? row.reference_id ?? "" : promiseSales.get(row.reference_id ?? "") ?? ""));
   const canRecover = operatorCan(membership.operator_role, "admin");
   return <div className="page-content ob-page">
     <header className="ob-hello"><h1>Entregas e recuperação</h1>
@@ -50,7 +50,7 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
         {canRecover && <><Link href="/operador/mensagens" className="ob-btn">Mensagens automáticas</Link><Link href="/operador/whatsapp" className="ob-btn">WhatsApp</Link></>}
         <Link href="/operador/saude" className="ob-btn">Saúde do sistema</Link>
       </div></header>
-    {params.atualizada && <p className="info-banner" role="status">Conferência registrada. Uma tentativa liberada será processada pela próxima rotina, enquanto o lembrete ainda for aplicável.</p>}
+    {params.atualizada && <p className="info-banner" role="status">Conferência registrada. Os lembretes liberados seguem na próxima rotina. O reenvio do link de aceite está na venda.</p>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.salvar}</ErrorNote>}
     <section className="ob-card" aria-label="Lista de entregas">
       <form action="/operador/entregas" method="get" className="ob-list-tools" aria-label="Filtrar entregas">
@@ -62,7 +62,7 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
       {error && <ErrorNote retry>Não foi possível carregar as entregas. Atualize a página.</ErrorNote>}
       {!error && rows.length === 0 && <p className="empty-state">{filter === "pendentes" ? "Nenhuma entrega precisa de atenção. Quando uma falhar, ela aparece aqui para você conferir e reenviar." : "Nenhuma entrega nesta página."}</p>}
       <ul className="ent-list">{visible.map((row) => {
-        const saleId = row.kind === "contract" ? row.reference_id : promiseSales.get(row.reference_id ?? "");
+        const saleId = row.kind === "contract" || row.kind === "welcome" ? row.reference_id : promiseSales.get(row.reference_id ?? "");
         const sale = saleId ? sales.get(saleId) : null;
         const bad = row.status === "unknown" || row.status === "failed";
         return <li key={row.id} className={`ent-item${bad ? " is-bad" : ""}`}>

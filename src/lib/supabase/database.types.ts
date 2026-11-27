@@ -3380,6 +3380,7 @@ export type Database = {
           last_error_code: string | null
           provider_message_id: string | null
           reminder_kind: string
+          reminder_stage: number | null
           scheduled_on: string
           sent_at: string | null
           status: string
@@ -3396,6 +3397,7 @@ export type Database = {
           last_error_code?: string | null
           provider_message_id?: string | null
           reminder_kind?: string
+          reminder_stage?: number | null
           scheduled_on: string
           sent_at?: string | null
           status?: string
@@ -3412,6 +3414,7 @@ export type Database = {
           last_error_code?: string | null
           provider_message_id?: string | null
           reminder_kind?: string
+          reminder_stage?: number | null
           scheduled_on?: string
           sent_at?: string | null
           status?: string
@@ -7654,9 +7657,14 @@ export type Database = {
           pay_token: string
           protocol: string
           reminder_kind: string
+          reminder_stage: number | null
           late_fee_bps: number | null
           late_interest_monthly_bps: number | null
         }[]
+      }
+      claim_sale_link_delivery: {
+        Args: { p_sale_id: string; p_channel: string; p_token_hash: string }
+        Returns: Json
       }
       claim_expired_store_signup_document_uploads: {
         Args: { p_limit?: number }
