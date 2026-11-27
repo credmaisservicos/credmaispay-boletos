@@ -495,7 +495,8 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Em Clientes, toque em Cadastrar cliente, preencha nome, CPF, telefone e e-mail e toque em Salvar cadastro.",
           "Para importar, toque em Importar planilha e em Baixar modelo.",
           "Preencha nome, cpf e telefone (email e nascimento são opcionais) e salve como .csv.",
-          "Escolha a planilha e confirme a base legal da loja. Gere a prévia, confira as linhas e aplique as que estão válidas.",
+          "Na planilha, confira a ligação das colunas e toque em Usar colunas. Confirme a base legal, gere a prévia e aplique as linhas válidas.",
+          "Use Salvar modelo para reutilizar a ligação na unidade. Baixar erros (CSV) indica as linhas que precisam de correção no arquivo original.",
         ],
         notes: ["CSV, Excel (.xlsx) e JSON aceitam até 500 cadastros PF por lote. Por padrão, os CPFs já cadastrados recebem apenas os campos vazios.", "Cadastrar não abre proposta de crédito."],
         links: [{ href: "/loja/clientes/cadastros", label: "Cadastro de clientes pelo link" }, { href: "/loja/clientes/novo", label: "Cadastrar cliente" }, { href: "/loja/clientes/importar", label: "Importar clientes" }],
@@ -620,6 +621,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Para mudar depois, use Editar, Duplicar produto, Desativar produto ou Reativar produto no menu.",
           "Em Ajustar preços em lote, confira a prévia dos valores antes de aplicar. Preços bloqueados pela matriz ficam fora do reajuste.",
           "Em Importar produtos, selecione CSV, Excel (.xlsx) ou JSON. Confira cada mudança na prévia. O modo padrão cadastra novos produtos e completa campos vazios.",
+          "No CSV ou Excel, confirme as colunas em Usar colunas. Salve o modelo para a próxima vez ou baixe os erros a partir da prévia.",
         ],
         notes: [
           "Só o responsável cadastra e edita produtos. O custo só o responsável vê.",

@@ -2,13 +2,15 @@
 
 import { useState, type ChangeEvent } from "react";
 import { PendingSubmit } from "@/components/pending-submit";
-import { IMPORT_FILE_ACCEPT, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, readImportFile, type ImportOrigin } from "@/lib/store/import-file";
+import { ImportColumnMapper } from "@/components/store/import-column-mapper";
+import { IMPORT_FILE_ACCEPT, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, readImportSource, type ImportOrigin, type SpreadsheetRow } from "@/lib/store/import-file";
 
 const example = '[{"name":"Produto exemplo","sku":"EX-01","price_cents":12990}]';
 
-export function ProductImportInput() {
+export function ProductImportInput({ unitId }: { unitId: string }) {
   const [data, setData] = useState("");
   const [origin, setOrigin] = useState<ImportOrigin>("json");
+  const [records, setRecords] = useState<SpreadsheetRow[] | null>(null);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
 
@@ -16,10 +18,12 @@ export function ProductImportInput() {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    setReading(true); setError(""); setData("");
+    setReading(true); setError(""); setData(""); setRecords(null);
     try {
-      const parsed = await readImportFile("products", file);
-      setData(JSON.stringify(parsed.rows)); setOrigin(parsed.origin);
+      const parsed = await readImportSource("products", file);
+      setOrigin(parsed.origin);
+      if (parsed.origin === "json") setData(JSON.stringify(parsed.rows));
+      else setRecords(parsed.records);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Não foi possível ler o arquivo.");
       input.value = "";
@@ -33,6 +37,7 @@ export function ProductImportInput() {
     </label>
     {reading && <p role="status">Lendo o arquivo…</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
+    {records && <ImportColumnMapper unitId={unitId} kind="products" records={records} onReady={rows => { setData(rows ? JSON.stringify(rows) : ""); setOrigin("spreadsheet"); }} />}
     <label className="form-field">Dados em JSON
       <textarea name="dados" rows={8} required readOnly={reading} value={data} onChange={event => { setData(event.target.value); setOrigin("json"); }}
         maxLength={IMPORT_MAX_BYTES} spellCheck={false} aria-describedby="product-import-format" placeholder={example} />

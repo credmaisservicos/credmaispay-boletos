@@ -3097,6 +3097,12 @@ export type Database = {
           },
         ]
       }
+      import_column_models: {
+        Row: { id: string; store_id: string; kind: string; name: string; columns: Json; created_by: string; updated_by: string; created_at: string; updated_at: string }
+        Insert: { id?: string; store_id: string; kind: string; name: string; columns: Json; created_by: string; updated_by: string; created_at?: string; updated_at?: string }
+        Update: Partial<Database["public"]["Tables"]["import_column_models"]["Insert"]>
+        Relationships: [{ foreignKeyName: "import_column_models_store_id_fkey"; columns: ["store_id"]; referencedRelation: "stores"; referencedColumns: ["id"] }]
+      }
       import_jobs: {
         Row: { id: string; store_id: string; kind: string; origin: string; mode: string; status: string; total_rows: number; created_rows: number; updated_rows: number; skipped_rows: number; rejected_rows: number; created_by: string; created_at: string; legal_basis_code: string | null; legal_basis_confirmed_at: string | null }
         Insert: { id?: string; store_id: string; kind: string; origin: string; mode?: string; status?: string; total_rows?: number; created_rows?: number; updated_rows?: number; skipped_rows?: number; rejected_rows?: number; created_by: string; created_at?: string; legal_basis_code?: string | null; legal_basis_confirmed_at?: string | null }
@@ -8892,6 +8898,8 @@ export type Database = {
       apply_store_product_import: { Args: { p_job_id: string }; Returns: Json }
       preview_store_customer_import: { Args: { p_rows: Json; p_basis_confirmed: boolean; p_mode?: string; p_origin?: string }; Returns: string }
       apply_store_customer_import: { Args: { p_job_id: string }; Returns: Json }
+      save_store_import_column_model: { Args: { p_kind: string; p_name: string; p_columns: Json }; Returns: string }
+      export_store_import_errors: { Args: { p_job_id: string }; Returns: { row_number: number; source_line: number | null; error_codes: string[] }[] }
       store_customer_transfer_options: { Args: { p_customer_id: string }; Returns: Json }
       can_edit_delegated_branch_team: { Args: never; Returns: boolean }
       network_branch_team_managers: { Args: { p_store_id?: string }; Returns: { store_id: string; user_id: string; name: string; delegated: boolean }[] }

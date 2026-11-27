@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ExcelJS from "exceljs";
-import { IMPORT_MAX_BYTES, readImportFile } from "../src/lib/store/import-file.ts";
+import { IMPORT_MAX_BYTES, checkImportRows, mapImportSpreadsheet, readImportSource } from "../src/lib/store/import-file.ts";
 
 const fixture = async name => new File([await readFile(new URL(`./fixtures/import/${name}`, import.meta.url))], name);
+const readImportFile = async (kind, file) => {
+  const source = await readImportSource(kind, file);
+  return source.origin === "json" ? source : { origin: source.origin, rows: checkImportRows(mapImportSpreadsheet(kind, source.records)) };
+};
 
 test("file readers preserve Brazilian text in UTF-8 and Latin-1 and keep ids and cents exact", async () => {
   assert.deepEqual(await readImportFile("customers", await fixture("customers-utf8.csv")), {

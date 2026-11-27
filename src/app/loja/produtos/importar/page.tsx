@@ -7,6 +7,7 @@ import { ErrorNote } from "@/components/ui";
 import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
 import { PRODUCT_IMPORT_MAX_ROWS, PRODUCT_IMPORT_PATH } from "@/lib/store/product-import";
+import { describeImportError, importErrorsHref } from "@/lib/store/import-errors";
 import type { Json, Tables } from "@/lib/supabase/database.types";
 import { formatCents } from "@/lib/ui/labels";
 import { applyProductImport, previewProductImport } from "./actions";
@@ -22,17 +23,6 @@ const errors: Record<string, string> = {
   lote: "Lote indisponível nesta unidade.",
   desatualizado: "A prévia expirou ou o catálogo mudou. Gere uma nova prévia para continuar.",
   aplicar: "O lote não foi aplicado. Tente novamente.",
-};
-const issues: Record<string, string> = {
-  unsupported_fields: "Há campos que este importador ainda não aceita.",
-  invalid_fields: "Há um campo com tipo, formato ou valor inválido.",
-  missing_identity: "Informe SKU, código de barras ou nome.",
-  missing_new_product_fields: "Para cadastrar um produto, informe nome e preço em centavos.",
-  ambiguous_identity: "Os identificadores apontam para mais de um produto.",
-  inactive_or_service: "O identificador já pertence a um item arquivado ou a um serviço.",
-  network_price_locked: "A Matriz controla o preço deste produto.",
-  price_below_entry: "O preço tem de ser maior que a entrada cadastrada.",
-  duplicate_in_batch: "Outra linha deste lote aponta para o mesmo produto.",
 };
 const actions: Record<string, string> = { create: "Cadastrar", update: "Atualizar", skip: "Sem alteração" };
 const labels = {
@@ -53,7 +43,7 @@ function ProductImportRow({ row }: { row: Row }) {
   const changes = Object.entries(labels).filter(([key]) => (before[key] ?? null) !== (after[key] ?? null));
   return <li className="break-words border-t border-[var(--line)] py-2">
     <span className="font-medium">Linha {row.row_number}{typeof name === "string" ? ` · ${name.slice(0, 120)}` : ""}</span>
-    <span className="block text-sm">{row.proposed_action ? lookup(actions, row.proposed_action) : row.error_codes.map(code => lookup(issues, code) ?? "Confira os dados da linha.").join(" ")}</span>
+    <span className="block text-sm">{row.proposed_action ? lookup(actions, row.proposed_action) : row.error_codes.map(describeImportError).join(" ")}</span>
     {changes.length > 0 && <details className="mt-1 text-sm">
       <summary>Ver campos</summary>
       <dl className="space-y-1 pt-1">{changes.map(([key, label]) => <div key={key} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
@@ -89,6 +79,7 @@ export default async function ProductImportPage({ searchParams }: { searchParams
         : expired ? <ErrorNote>{errors.desatualizado}</ErrorNote> : rows.length > 0 && <ol>{rows.map(row => <ProductImportRow key={row.row_number} row={row} />)}</ol>}
       {job.status === "staged" && !expired && !rowResult?.error && job.rejected_rows > 0 && <p>{job.rejected_rows} {job.rejected_rows === 1 ? "linha rejeitada" : "linhas rejeitadas"}. Confira os motivos na prévia.</p>}
       <div className="inline-actions">
+        {!expired && job.rejected_rows > 0 && rows.length > 0 && <a className="button-secondary" href={importErrorsHref(job.id)}>Baixar erros (CSV)</a>}
         {canApply && <form action={applyProductImport}>
           <input type="hidden" name="unidade" value={storeId} /><input type="hidden" name="lote" value={job.id} />
           <PendingSubmit className="button-primary" pendingLabel="Aplicando…">Aplicar linhas válidas</PendingSubmit>
@@ -100,7 +91,7 @@ export default async function ProductImportPage({ searchParams }: { searchParams
       <label className="form-field">Modo de importação
         <select name="modo" defaultValue="fill_missing"><option value="fill_missing">Cadastrar e completar campos vazios</option><option value="overwrite">Sobrescrever os campos informados</option></select>
       </label>
-      <ProductImportInput />
+      <ProductImportInput unitId={storeId} />
     </form> : <p className="ob-card">{errors.demonstracao}</p>}
   </div>;
 }
