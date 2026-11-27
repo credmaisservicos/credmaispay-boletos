@@ -49,6 +49,7 @@ select set_config('request.headers','{}',true);
 set local role authenticated;
 do $$begin
   if (select private.current_store_id()) is distinct from current_setting('qa.mu.sa')::uuid then raise exception 'default unit is not the first unit'; end if;
+  if (select array_agg(id) from public.stores) is distinct from array[current_setting('qa.mu.sa')::uuid] then raise exception 'default unit saw other stores'; end if;
   if (select count(*) from public.customers)<>1 or not exists(select 1 from public.customers where id=current_setting('qa.mu.ca')::uuid) then raise exception 'no header: not only unit A customers (%)',(select count(*) from public.customers); end if;
 end$$;
 reset role;
@@ -59,6 +60,7 @@ set local role authenticated;
 do $$declare denied boolean:=false; begin
   if (select private.current_store_id()) is distinct from current_setting('qa.mu.sb')::uuid then raise exception 'header B not honoured'; end if;
   if not (select private.is_store_admin()) then raise exception 'owner is not admin in B'; end if;
+  if (select array_agg(id) from public.stores) is distinct from array[current_setting('qa.mu.sb')::uuid] then raise exception 'selected branch saw other stores'; end if;
   if (select count(*) from public.customers)<>1 or not exists(select 1 from public.customers where id=current_setting('qa.mu.cb')::uuid) then raise exception 'unit B sees other data'; end if;
   -- An operation aimed at A while the request is on B is refused (the wrong-tab case).
   begin
@@ -75,13 +77,14 @@ set local role authenticated;
 do $$begin
   if (select private.current_store_id()) is not null then raise exception 'foreign unit accepted by header'; end if;
   if (select private.is_store_admin()) or (select private.store_can('vender')) then raise exception 'rights granted on a foreign unit'; end if;
+  if exists(select 1 from public.stores) then raise exception 'foreign unit header exposed the store directory'; end if;
   if (select count(*) from public.customers)<>0 then raise exception 'foreign unit customers leaked: %',(select count(*) from public.customers); end if;
 end$$;
 reset role;
 select set_config('request.headers',jsonb_build_object('x-active-store',gen_random_uuid())::text,true);
 set local role authenticated;
 do $$begin
-  if (select private.current_store_id()) is not null or (select count(*) from public.customers)<>0 then raise exception 'unknown unit accepted'; end if;
+  if (select private.current_store_id()) is not null or exists(select 1 from public.stores) or (select count(*) from public.customers)<>0 then raise exception 'unknown unit accepted'; end if;
 end$$;
 reset role;
 select set_config('request.headers','{"x-active-store":"not-a-uuid"}',true);
@@ -96,7 +99,7 @@ select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting(
 select set_config('request.headers',jsonb_build_object('x-active-store',current_setting('qa.mu.sb'))::text,true);
 set local role authenticated;
 do $$declare denied boolean:=false; begin
-  if (select private.current_store_id()) is not null or (select count(*) from public.customers)<>0 then raise exception 'staff of A entered B'; end if;
+  if (select private.current_store_id()) is not null or exists(select 1 from public.stores) or (select count(*) from public.customers)<>0 then raise exception 'staff of A entered B'; end if;
   begin insert into public.store_branch_access(user_id,store_id,role) values(current_setting('qa.mu.staffa')::uuid,current_setting('qa.mu.sb')::uuid,'store_admin');
   exception when insufficient_privilege then denied:=true; end;
   if not denied then raise exception 'authenticated user wrote a unit link'; end if;
@@ -198,6 +201,9 @@ reset role;
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.mu.op'),'role','authenticated','aal','aal2')::text,true);
 set local role authenticated;
 do $$declare v_store uuid; begin
+  if (select count(*) from public.stores where id in (current_setting('qa.mu.sa')::uuid,current_setting('qa.mu.sb')::uuid,current_setting('qa.mu.sc')::uuid))<>3 then
+    raise exception 'operator directory lost stores outside the active unit';
+  end if;
   v_store:=public.approve_store_signup(current_setting('qa.mu.req')::uuid,'unidade-nova-qa-'||left(current_setting('qa.mu.req'),8));
   perform set_config('qa.mu.new',v_store::text,true);
 end$$;
@@ -318,4 +324,7 @@ end$$;
 -- 13. The persistent switch is gone and storage follows the unit in the path, not the header.
 do $$begin
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('switch_store','my_branches')) then raise exception 'persistent switch still exists'; end if;
+end$$;
+do $$begin
+  if has_column_privilege('anon','public.stores','id','select') then raise exception 'anonymous access to the store directory'; end if;
 end$$;

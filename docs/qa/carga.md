@@ -122,3 +122,15 @@ A revisão `7a886952` aplicou 444 migrations com PostgreSQL 17.12 no mesmo compu
 | Cron de webhooks, reserva | 2,3 | 1,8 | 1,6 | 2,1 | 2,2 |
 
 As verificações do executor passaram nos nove cenários. O processo terminou com código 2. Lojas, Clientes sem filtro e Vendas ficaram acima da meta de 1,5 s. O p95 observado de Vendas caiu de 4.270,9 para 1.825,0 ms. A primeira rodada de Vendas usava várias consultas diretas, anteriores à RPC paginada. A menor amostra de Lojas levou 3.055,7 ms. Clientes sem filtro variou entre as rodadas e ficou abaixo da meta apenas na segunda. A concorrência da suíte local limita a comparação direta com as outras rodadas. O reteste desses três cenários em uma janela exclusiva e o teste da pilha HTTP seguem abertos.
+
+## Diagnóstico da política de leitura de Lojas
+
+O teste isolou a paginação do diretório e a parte das métricas que consulta a tabela de lojas. Aplicou as 444 migrations de `7a886952` em um cluster descartável e carregou as 3.000 lojas da massa sintética, sem carregar clientes, vendas ou parcelas. Em quatro sessões com a mesma conta fictícia de operador, mediu 24 amostras por recorte antes e depois de avaliar `private.is_operator()` uma vez por instrução SQL.
+
+| Recorte | p95 anterior (ms) | p95 com a migration 459 (ms) |
+| --- | ---: | ---: |
+| Paginação das 3.000 lojas | 2.414,6 | 46,6 |
+| RPC de métricas | 814,4 | 31,6 |
+| Paginação e métricas | 3.079,8 | 76,4 |
+
+A migration `202611270459` mantém o operador com acesso ao diretório e a sessão de loja limitada à unidade ativa. Os testes SQL cobriram unidade padrão, troca permitida de unidade, unidade alheia, equipe sem vínculo e acesso anônimo. O teste de carga completo ainda precisa medir o custo das agregações sobre um milhão de parcelas.
