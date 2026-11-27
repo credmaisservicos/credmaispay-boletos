@@ -1,5 +1,5 @@
 import { CalendarPlus, FileCheck2, Receipt } from "lucide-react";
-import { requireCustomerOverview, purchaseOutstandingCents } from "@/lib/customer/session";
+import { requireCustomerOverview, purchaseOutstandingCents, purchaseReceiptDate } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
 import { DocSearch, type DocGroup } from "./doc-search";
 import { BackToAccount } from "../back-to-account";
@@ -18,7 +18,8 @@ export default async function CustomerDocumentsPage() {
       docs: [
         ...(purchase.contract?.status === "pending" && purchase.status !== "cancelled" ? [{ href: `/cliente/compras/${purchase.sale_id}#contrato`, label: "Ler e aceitar contrato", kind: "contract" as const }] : []),
         ...(purchase.contract ? [{ href: `/api/cliente/contrato/${purchase.sale_id}`, label: purchase.contract.status === "accepted" ? `Contrato aceito em PDF${purchase.contract.accepted_at ? ` · ${dayLong(localDay(purchase.contract.accepted_at))}` : ""}` : purchase.contract.status === "pending" ? "Contrato para aceite em PDF" : "Contrato em PDF", kind: "contract" as const }] : []),
-          ...(purchase.entry_status === "paid" && purchase.entry_cents > 0 ? [{ href: `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&entrada=1`, label: `Recibo da entrada${purchase.entry_paid_at ? ` · ${dayLong(localDay(purchase.entry_paid_at))}` : ""}`, kind: "receipt" as const }] : []),
+        ...(purchaseReceiptDate(purchase) ? [{ href: `/api/cliente/documento?tipo=compra&compra=${purchase.sale_id}`, label: "Comprovante da compra em PDF", kind: "receipt" as const }] : []),
+        ...(purchase.entry_status === "paid" && purchase.entry_cents > 0 ? [{ href: `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&entrada=1`, label: `Recibo da entrada${purchase.entry_paid_at ? ` · ${dayLong(localDay(purchase.entry_paid_at))}` : ""}`, kind: "receipt" as const }] : []),
         ...paid.map((item) => ({ href: `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&parcela=${item.number}`, label: `Recibo da parcela ${item.number}${item.paid_at ? ` · ${dayLong(localDay(item.paid_at))}` : ""}`, kind: "receipt" as const })),
         ...(purchase.agreement?.installments ?? []).filter((item) => item.status === "paid").map((item) => ({ href: `/api/cliente/documento?tipo=recibo&compra=${purchase.sale_id}&acordo=${item.number}`, label: `${item.is_entry ? "Recibo da entrada do acordo" : `Recibo da parcela ${item.number} do acordo`}${item.paid_at ? ` · ${dayLong(localDay(item.paid_at))}` : ""}`, kind: "receipt" as const })),
         ...(done ? [{ href: `/api/cliente/documento?tipo=quitacao&compra=${purchase.sale_id}`, label: "Declaração de quitação", kind: "payoff" as const }] : []),

@@ -206,6 +206,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | F8-01 | Feito localmente | Fichas online permite atribuir e descartar as marcadas de uma página, com confirmação do descarte. A migration `202611260394` valida o lote em uma transação, impede fichas de outra unidade ou com solicitação enviada e audita alterações. Passaram o teste SQL, 70 testes Node focados e lint. |
+| F8-02 | Feito localmente | O cliente baixa o comprovante em PDF de uma compra vinculada e aceita. O documento mostra as condições registradas e distingue entrada prevista e confirmada. O resumo da loja mostra a taxa original, a data do aceite e a comissão gravada para quem tem acesso financeiro. Passaram 28 testes Node, incluindo leitura do PDF e negação de acesso sem vínculo. |
 | F8-03 | Feito localmente | Além da transferência com consentimento em F5-04, a loja pode pedir revisão de dois cadastros da própria unidade. A migration `202611260416` verifica o alcance da equipe, reúne pedidos repetidos do mesmo par e oferece a comparação ao operador de crédito em um chamado. O fluxo passa pela decisão do operador e preserva os cadastros até ela. Passaram 34 testes Node e o fixture SQL. |
 | F8-04 | Parcial | Produtos oferece reajuste em lote com prévia em centavos. A migration `202611260417` verifica a unidade, o preço anterior, a entrada e as travas da matriz. O lote é atômico e auditado, preservando o preço próprio de variações. Passaram 24 testes Node e o fixture SQL. A publicação do catálogo já está em F5-03. Importação e exportação seguem em F6. |
 | F8-05 | Feito localmente | Orçamento ativo oferece texto para copiar no WhatsApp e PDF privado com as condições gravadas. O download confere sessão, unidade ativa, permissão, mensalidade e validade. O SQL confirma cliente, valores, frequência e vínculo na conversão, e preserva dados de PJ já informados no rascunho quando a ação é repetida. Passaram os testes Node, o fixture SQL e lint focado. |
@@ -293,6 +294,8 @@ Validação do snapshot `5845bcf4` em worktree descartável com o lockfile conge
 No Edge a 390 px, o snapshot `5845bcf4` passou em 168 telas de prévia dos quatro painéis. O roteiro reconhece que a rota de adesão de filiais volta à lista de contratos quando a versão não foi informada. A TV e o link de demonstração assinado exigem pareamento ou sessão e ficaram fora desse roteiro.
 
 O snapshot `70cfee99` passou em 1.389/1.389 testes Node, lint, tipos e build. A rodada SQL encontrou uma regressão entre as migrations de exportação de Cobranças e Recompra. A migration `202611260424` foi corrigida para preservar a autorização anterior. Passaram dez fixtures focados após 384 migrations, incluindo as três exportações da loja e as permissões do operador.
+
+O Postgres descartável do snapshot `82ae3a42` passou em 173/173 arquivos SQL após 384 migrations. A rodada Node dessa versão apontou duas rotas de ajuda ausentes no guia e a verificação de tipos apontou três erros. O commit `d86b633b` corrigiu os pontos detectados e os testes focados de navegação, preferências, preços e revisão de equipe passaram.
 
 ### Fase 16 — Credenciamento e aceite das lojas
 

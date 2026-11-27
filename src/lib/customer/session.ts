@@ -93,6 +93,14 @@ export type CustomerPurchase = {
   installments: CustomerInstallment[];
   agreement: { total_cents: number; status: string; created_at?: string; installments: { number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents?: number | null; boleto_url: string | null; digitable_line: string | null; updated_cents?: number | null }[] } | null;
 };
+
+export function purchaseReceiptDate(purchase: CustomerPurchase) {
+  const accepted = purchase.contract?.accepted_at;
+  if (!accepted || purchase.contract?.status !== "accepted" || !Number.isFinite(Date.parse(accepted))) return null;
+  if (purchase.status !== "active" && purchase.status !== "paid") return null;
+  const amounts = [purchase.sale_amount_cents, purchase.entry_cents, purchase.total_installments_cents, purchase.entry_cents + purchase.total_installments_cents];
+  return amounts.every((cents) => Number.isSafeInteger(cents) && cents >= 0) && purchase.sale_amount_cents > 0 ? accepted : null;
+}
 export type CustomerRequest = { id: string; kind: string; message: string; status: string; response: string | null; created_at: string; responded_at: string | null; protocol: string | null; sale_id?: string | null };
 export type CustomerOverview = {
   cpf: string; name: string; today: string; late_fee_bps?: number; late_interest_monthly_bps?: number; support: { phone: string | null; email: string | null; legal_name: string | null } | null;

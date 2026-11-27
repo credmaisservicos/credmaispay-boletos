@@ -14,11 +14,13 @@ import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 
+const percentage = (basisPoints: number) => `${(basisPoints / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
 /** Printable sale summary for the customer, with the entry receipt when it was paid. */
 export default async function SaleSummaryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ origem?: string; voltar?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, storeName, membership } = await requireStoreCan("propostas_ler");
+  const { client, storeName, membership, storeId } = await requireStoreCan("propostas_ler");
   const query = await searchParams;
   const returnParam = applicationReturnParam(applicationListQuery(query.voltar));
   const detailHref = `/loja/solicitacoes/${id}${returnParam ? `?${returnParam}` : ""}`;
@@ -29,7 +31,7 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
   if (!application) notFound();
   const [{ data: customer }, { data: sale, error: saleError }] = await Promise.all([
     client.from("customers").select("full_name, cpf, phone").eq("id", application.customer_id).maybeSingle(),
-    client.from("sales").select("id, created_at, cash_price_cents, sale_amount_cents, entry_cents, entry_status, entry_paid_at, installment_count, installment_cents, total_installments_cents, payment_frequency, status").eq("application_id", id).maybeSingle(),
+    client.from("sales").select("id, created_at, cash_price_cents, sale_amount_cents, entry_cents, entry_status, entry_paid_at, installment_count, installment_cents, total_installments_cents, payment_frequency, status, addon_rate_bps, commission_cents, commission_rate_bps, payout_model").eq("application_id", id).eq("store_id", storeId).maybeSingle(),
   ]);
   if (saleError) return <div className="page-content ob-page lv-page">
     <header className="ob-hello"><div><StoreCrumb parent={parentLabel} href={parentHref}>Resumo</StoreCrumb><h1>Resumo da compra</h1></div></header>
@@ -38,7 +40,11 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
   // Not sold yet: the summary only exists after the sale, so go back to the request.
   if (!sale) redirect(detailHref);
   if (!customer) notFound();
-  const { data: installments, error: installmentsError } = await client.from("installments").select("installment_number, due_on, amount_cents, status").eq("sale_id", sale.id).order("installment_number");
+  const [{ data: installments, error: installmentsError }, { data: acceptedContract, error: contractError }] = await Promise.all([
+    client.from("installments").select("installment_number, due_on, amount_cents, status").eq("sale_id", sale.id).order("installment_number"),
+    client.from("sale_contracts").select("accepted_at").eq("store_id", storeId).eq("sale_id", sale.id).eq("status", "accepted").maybeSingle(),
+  ]);
+  const canReviewCommission = sale.payout_model === "advance" && storeCan(membership, "repasses_ler");
 
   const paid = (installments ?? []).filter((item) => item.status === "paid").length;
   const nextDue = (installments ?? []).find((item) => item.status !== "paid" && item.status !== "cancelled");
@@ -85,6 +91,15 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
         </section>}
       </article>
       <aside className="lv-sticky lv-stack no-print" aria-label="Resumo rápido">
+        <section className="ob-card" aria-labelledby="sale-pricing-title">
+          <h2 id="sale-pricing-title">Histórico das condições da venda</h2>
+          <ol className="ob-list">
+            <li><strong>{formatDateTime(sale.created_at)} · Venda registrada</strong><p>Acréscimo do parcelamento registrado na venda: {percentage(sale.addon_rate_bps)}.</p>
+              {canReviewCommission && <p>Comissão registrada na venda: {percentage(sale.commission_rate_bps)} · {formatCents(sale.commission_cents)}.</p>}</li>
+            {acceptedContract?.accepted_at && <li><strong>{formatDateTime(acceptedContract.accepted_at)} · Contrato aceito</strong></li>}
+          </ol>
+          {contractError && <ErrorNote retry>Não foi possível consultar a data do aceite.</ErrorNote>}
+        </section>
         {!installmentsError && Boolean(installments?.length) && <section className="ob-card">
           <h2>Situação das parcelas</h2>
           <dl className="lv-facts lv-facts-col">

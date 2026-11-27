@@ -1,4 +1,4 @@
-import { loadCustomerOverview, purchaseOutstandingCents } from "@/lib/customer/session";
+import { loadCustomerOverview, purchaseOutstandingCents, purchaseReceiptDate } from "@/lib/customer/session";
 import { textPdf } from "@/lib/pdf";
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
@@ -20,6 +20,30 @@ export async function GET(request: Request) {
   const support = overview.support?.legal_name ?? "CredMaisPay";
   const footer = `${support} · documento gerado em ${day(new Date().toISOString())}`;
   const respond = (body: Uint8Array, name: string) => new Response(Buffer.from(body), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
+
+  if (kind === "compra") {
+    const purchase = overview.purchases.find((item) => item.sale_id === url.searchParams.get("compra"));
+    if (!purchase) return new Response("Compra não encontrada.", { status: 404 });
+    const accepted = purchaseReceiptDate(purchase);
+    if (!accepted) return new Response("O comprovante exige uma compra vigente e contrato aceito.", { status: 409 });
+    return respond(textPdf({
+      title: "Comprovante de compra no crediário",
+      body: [
+        `Compra: ${purchase.product} · Protocolo ${purchase.protocol}`,
+        `Loja: ${purchase.store}`,
+        `Contato responsável: ${overview.name}`,
+        `Venda registrada em ${day(purchase.created_at)} · Aceite em ${day(accepted)}`,
+        "",
+        `Valor da compra antes dos acréscimos do parcelamento: ${money(purchase.sale_amount_cents)}`,
+        purchase.entry_cents > 0 ? `Entrada prevista: ${money(purchase.entry_cents)}${purchase.entry_status === "paid" ? " · pagamento registrado" : " · aguarda confirmação no sistema"}` : "Sem entrada",
+        `Parcelas contratadas: ${purchase.installment_count} · Total parcelado: ${money(purchase.total_installments_cents)}`,
+        `Total da compra com parcelamento: ${money(purchase.entry_cents + purchase.total_installments_cents)}`,
+        "",
+        "Consulte os vencimentos e os recibos de cada pagamento no app da CredMaisPay.",
+      ].join("\n"),
+      footer,
+    }), `compra-${purchase.sale_id}.pdf`);
+  }
 
   if (kind === "recibo" && (url.searchParams.has("entrada") || url.searchParams.has("acordo"))) {
     const purchase = overview.purchases.find((item) => item.sale_id === url.searchParams.get("compra"));

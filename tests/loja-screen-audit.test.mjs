@@ -31,6 +31,15 @@ test("uma ficha convertida mantém o retorno à fila e protege o CPF na lista", 
   assert.match(source, /canSell.*Ver CPF completo.*formatCpf\(row\.cpf\)/);
 });
 
+test("histórico da venda usa as taxas gravadas e mostra comissão apenas ao financeiro autorizado", () => {
+  const summary = store("solicitacoes/[id]/resumo/page.tsx");
+  assert.match(summary, /percentage\(sale\.addon_rate_bps\)/);
+  assert.match(summary, /const canReviewCommission = sale\.payout_model === "advance" && storeCan\(membership, "repasses_ler"\)/);
+  assert.match(summary, /canReviewCommission && .*percentage\(sale\.commission_rate_bps\)/);
+  assert.match(summary, /acceptedContract\?\.accepted_at &&/);
+  assert.doesNotMatch(summary, /platform_settings/);
+});
+
 test("recebimentos distingue o valor bruto da venda do total líquido", () => {
   const source = store("repasses/page.tsx");
   assert.match(source, /payout\.source === "advance" \? "Valor da venda antes da comissão"/);

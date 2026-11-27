@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { extractText } from "unpdf";
 import { loadTs } from "./_ts-module.mjs";
 
 const saleId = "11111111-1111-4111-8111-111111111111";
@@ -18,7 +19,7 @@ const purchase = {
   agreement: null,
 };
 
-function documents(purchases) {
+function documents(purchases, { realPdf = false } = {}) {
   const pdfs = [];
   const session = loadTs("src/lib/customer/session.ts", { react: { cache: (fn) => fn } });
   const { GET } = loadTs("src/app/api/cliente/documento/route.ts", {
@@ -26,7 +27,7 @@ function documents(purchases) {
       ...session,
       loadCustomerOverview: async () => ({ cpf: "00000000000", name: "Cliente de exemplo", today: "2026-11-25", purchases }),
     },
-    "@/lib/pdf": { textPdf: (document) => { pdfs.push(document); return new Uint8Array([1]); } },
+    "@/lib/pdf": realPdf ? loadTs("src/lib/pdf.ts") : { textPdf: (document) => { pdfs.push(document); return new Uint8Array([1]); } },
   });
   return {
     pdfs,
@@ -86,4 +87,40 @@ test("lote sem compras elegíveis continua sem declaração", async () => {
   assert.equal((await request("quitacao")).status, 409);
   assert.equal((await request("nada-consta")).status, 409);
   assert.equal(pdfs.length, 0);
+});
+
+test("comprovante de compra mostra as condições aceitas e identifica a entrada ainda pendente", async () => {
+  const { pdfs, request } = documents([{ ...purchase, sale_amount_cents: 18000, entry_cents: 4000, entry_status: "pending",
+    total_installments_cents: 15000, frequency: "monthly", contract: { status: "accepted", accepted_at: "2026-11-01T14:00:00Z" } }]);
+  const response = await request("compra");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/pdf");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.match(pdfs[0].body, /Entrada prevista: R\$\s40,00/);
+  assert.match(pdfs[0].body, /Total da compra com parcelamento: R\$\s190,00/);
+  assert.doesNotMatch(pdfs[0].body, /quitou|CPF|Recebemos/);
+});
+
+test("comprovante de compra exige vínculo ativo e contrato aceito", async () => {
+  const accepted = { ...purchase, sale_amount_cents: 18000, total_installments_cents: 18000,
+    contract: { status: "accepted", accepted_at: "2026-11-01T14:00:00Z" } };
+  assert.equal((await documents([]).request("compra")).status, 404);
+  for (const row of [{ ...accepted, status: "cancelled" }, { ...accepted, contract: { status: "pending" } }]) {
+    const { pdfs, request } = documents([row]);
+    assert.equal((await request("compra")).status, 409);
+    assert.deepEqual(pdfs, []);
+  }
+});
+
+test("comprovante de compra privado gera um PDF legível com o protocolo e o total registrado", async () => {
+  const { request } = documents([{ ...purchase, sale_amount_cents: 15000, total_installments_cents: 15000,
+    contract: { status: "accepted", accepted_at: "2026-11-01T14:00:00Z" } }], { realPdf: true });
+  const response = await request("compra");
+  assert.equal(response.status, 200);
+  const pdf = await extractText(new Uint8Array(await response.arrayBuffer()), { mergePages: false });
+  assert.equal(pdf.totalPages, 1);
+  const content = pdf.text.join(" ");
+  assert.match(content, /Comprovante de compra/);
+  assert.match(content, /EXEMPLO-1/);
+  assert.match(content, /Total da compra com parcelamento: R\$\s*150,00/);
 });
