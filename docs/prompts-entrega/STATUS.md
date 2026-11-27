@@ -292,6 +292,8 @@ Validação do snapshot `5845bcf4` em worktree descartável com o lockfile conge
 
 No Edge a 390 px, o snapshot `5845bcf4` passou em 168 telas de prévia dos quatro painéis. O roteiro reconhece que a rota de adesão de filiais volta à lista de contratos quando a versão não foi informada. A TV e o link de demonstração assinado exigem pareamento ou sessão e ficaram fora desse roteiro.
 
+O snapshot `70cfee99` passou em 1.389/1.389 testes Node, lint, tipos e build. A rodada SQL encontrou uma regressão entre as migrations de exportação de Cobranças e Recompra. A migration `202611260424` foi corrigida para preservar a autorização anterior. Passaram dez fixtures focados após 384 migrations, incluindo as três exportações da loja e as permissões do operador.
+
 ### Fase 16 — Credenciamento e aceite das lojas
 
 | Tarefa | Estado | Evidência |

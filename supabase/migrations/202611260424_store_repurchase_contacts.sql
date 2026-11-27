@@ -58,7 +58,11 @@ $$;
 revoke all on function public.store_mark_repurchase_contacted(uuid) from public,anon;
 grant execute on function public.store_mark_repurchase_contacted(uuid) to authenticated;
 
-create or replace function public.record_data_export(p_scope text,p_filters text[],p_row_count integer,
+alter function public.record_data_export(text,text[],integer,boolean,uuid,jsonb) rename to record_data_export_before_repurchase;
+alter function public.record_data_export_before_repurchase(text,text[],integer,boolean,uuid,jsonb) set schema private;
+revoke all on function private.record_data_export_before_repurchase(text,text[],integer,boolean,uuid,jsonb) from public,anon,authenticated,service_role;
+
+create function public.record_data_export(p_scope text,p_filters text[],p_row_count integer,
   p_full_document boolean default false,p_operator_store uuid default null,p_period jsonb default '{}'::jsonb)
 returns boolean language plpgsql security definer set search_path='' as $$
 declare v_store uuid; v_filters text[];
@@ -78,14 +82,9 @@ begin
       'row_count',p_row_count,'period','{}'::jsonb,'full_document',false));
     return true;
   end if;
-  if p_scope in ('operador/vendas','operador/repasses','operador/relatorios','operador/painel','operador/conciliacao')
-    and not (select private.operator_can('finance')) then
-    raise exception 'export access required' using errcode='42501';
-  end if;
-  if p_scope in ('operador/auditoria','operador/lojas') and not (select private.operator_can('admin')) then
-    raise exception 'export access required' using errcode='42501';
-  end if;
-  return private.record_data_export(p_scope,p_filters,p_row_count,p_full_document,p_operator_store,p_period);
+  return private.record_data_export_before_repurchase(p_scope,p_filters,p_row_count,p_full_document,p_operator_store,p_period);
 end;
 $$;
+revoke all on function public.record_data_export(text,text[],integer,boolean,uuid,jsonb) from public,anon,service_role;
+grant execute on function public.record_data_export(text,text[],integer,boolean,uuid,jsonb) to authenticated;
 notify pgrst,'reload schema';

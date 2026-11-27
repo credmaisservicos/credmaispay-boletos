@@ -3,7 +3,7 @@
 // applies every migration in its own transaction and runs each tests/db/*.sql (with its "-- requires:" fixtures)
 // inside a transaction that is always rolled back. The cluster is deleted at the end. Never points at a real database.
 //
-// Usage: PG_BIN=<folder with initdb.exe/pg_ctl.exe> PG_MODULES=<node_modules holding "pg"> node scripts/run-sql-tests-local.mjs [filter]
+// Usage: PG_BIN=<folder with initdb.exe/pg_ctl.exe> PG_MODULES=<node_modules holding "pg"> node scripts/run-sql-tests-local.mjs [filter ...]
 // Example binaries: npm i --ignore-scripts @embedded-postgres/windows-x64@17 pg@8 in a scratch folder.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -15,7 +15,7 @@ const bin = process.env.PG_BIN, modules = process.env.PG_MODULES;
 if (!bin || !modules) throw new Error("PG_BIN and PG_MODULES are required");
 const { Client } = createRequire(join(resolve(modules), "noop.js"))("pg");
 const root = resolve(import.meta.dirname, "..");
-const filter = process.argv[2] ?? "";
+const filters = process.argv.slice(2);
 const port = 54329;
 const data = mkdtempSync(join(tmpdir(), "cmp-pg-"));
 const exe = (name) => join(bin, process.platform === "win32" ? `${name}.exe` : name);
@@ -53,7 +53,7 @@ try {
   }
   console.log(`${migrations.length} migrations applied`);
   await admin.end();
-  const tests = readdirSync(join(root, "tests/db")).filter((name) => name.endsWith(".sql") && name.includes(filter)).sort();
+  const tests = readdirSync(join(root, "tests/db")).filter((name) => name.endsWith(".sql") && (!filters.length || filters.some((filter) => name.includes(filter)))).sort();
   for (const name of tests) {
     const client = await connect();
     try {
