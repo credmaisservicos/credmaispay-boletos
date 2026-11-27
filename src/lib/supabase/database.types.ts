@@ -8930,6 +8930,9 @@ export type Database = {
       revoke_store_api_key: { Args: { p_store_id: string; p_key_id: string }; Returns: boolean }
       authorize_store_api_request: { Args: { p_key_hash: string; p_origin_hash: string; p_environment: string; p_scope: string }; Returns: Json }
       read_store_api_product: { Args: { p_key_id: string; p_sku: string }; Returns: Json | null }
+      lookup_store_api_resource: { Args: { p_key_id: string; p_resource: string; p_lookup: string }; Returns: Json | null }
+      list_store_api_resources: { Args: { p_key_id: string; p_resource: string; p_since: string; p_limit: number;
+        p_before_at: string | null; p_before_id: string | null }; Returns: Json }
       purge_store_api_request_buckets: { Args: never; Returns: number }
       store_customer_transfer_options: { Args: { p_customer_id: string }; Returns: Json }
       can_edit_delegated_branch_team: { Args: never; Returns: boolean }

@@ -8,6 +8,7 @@ const problems = {
   api_unavailable: { status: 503, title: "API indisponível" },
   invalid_query: { status: 400, title: "Parâmetros inválidos" },
   product_not_found: { status: 404, title: "Produto não encontrado" },
+  resource_not_found: { status: 404, title: "Registro não encontrado" },
 } as const;
 
 export function apiProblem(code: keyof typeof problems, headers?: Record<string, string>) {
