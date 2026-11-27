@@ -8,7 +8,8 @@ const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort(
 
 test("dark theme: warning, deadline badges and skip link keep 4.5:1 with the semantic pairs", () => {
   const globals = read("src/app/globals.css");
-  const dark = globals.slice(globals.indexOf('html[data-theme="dark"] {'));
+  const tokens = read("src/styles/tokens.css");
+  const dark = tokens.slice(tokens.indexOf('html[data-theme="dark"]:root')).split("}")[0];
   const token = (name) => dark.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))[1];
   for (const [text, fill] of [["warn", "warn-soft"], ["good", "good-soft"], ["bad", "bad-soft"], ["ink", "surface"]]) assert.ok(contrast(token(text), token(fill)) >= 4.5, `${text} on ${fill}`);
   // Skip link: ink fill with surface text, so the pair inverts with the theme (white on a light --ink was ~1:1).

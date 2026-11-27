@@ -1,11 +1,5 @@
-/* Black-and-white identity: white base, black for actions, the current item and "today"; areas are
-   divided by hairlines instead of floating cards. Loaded last by src/app/layout.tsx, so these rules
-   win over globals.css at the same specificity. Store-only overrides stay in loja-mobile.css. */
+/* Shared component styles. The palette lives in tokens.css and panel overrides follow in skin.css. */
 
-:root {
-  --radius-control: 10px;
-  --hatch: repeating-linear-gradient(135deg, var(--ink) 0 1.5px, transparent 1.5px 5px);
-}
 body { font-feature-settings: "ss01", "cv11"; }
 ::selection { color: var(--on-brand); background: var(--brand); }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -845,8 +839,6 @@ html:root :is(.health-delta.is-bad, .commitment.is-bad strong, .commitment.is-ba
 
 /* Owner (operator) panel, first module of the card redesign: soft grey canvas, rounded white cards, and colour
    only in the charts (blue, teal, amber, orange). Other areas keep the hairline layout until their turn. */
-:is(.operator-shell, .store-shell) { --chart-1: #2f6bff; --chart-2: #12a594; --chart-3: #f5b83d; --chart-4: #e2653a; --chart-5: #7c5cf0; --panel-canvas: #f4f4f2; }
-html[data-theme="dark"] :is(.operator-shell, .store-shell) { --chart-1: #6f97ff; --chart-2: #3cc7b0; --chart-3: #f5c45e; --chart-4: #f08a63; --chart-5: #a08cff; --panel-canvas: transparent; }
 :is(.operator-shell, .store-shell) .page-content { background: var(--panel-canvas); }
 html:root :is(.operator-shell, .store-shell) .page-content :is(.panel, .detail-card, .form-panel) { padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); animation: op-rise .45s ease-out both; }
 html:root :is(.operator-shell, .store-shell) .page-content .metric-card { padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); animation: op-rise .45s ease-out both; }

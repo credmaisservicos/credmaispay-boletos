@@ -14,7 +14,7 @@ test("layout failures and unit navigation have recovery on the same route", () =
 });
 
 test("touch filters and search fields share the minimum target size", () => {
-  assert.match(source("app/globals.css"), /--hit: 44px/);
+  assert.match(source("styles/tokens.css"), /--hit: 44px/);
   const controls = source("styles/action-controls.css");
   const coarse = controls.slice(controls.indexOf("@media (pointer: coarse)"));
   assert.match(coarse, /\.filter-chip.*[\s\S]*min-height: var\(--hit\)/);
@@ -22,18 +22,20 @@ test("touch filters and search fields share the minimum target size", () => {
 });
 
 test("field borders have at least 3:1 contrast against the theme surfaces", () => {
-  const css = source("styles/skin.css");
+  const css = source("styles/tokens.css");
   const luminance = (hex) => hex.match(/.{2}/g).reduce((sum, byte, index) => {
     const color = Number.parseInt(byte, 16) / 255;
     return sum + [0.2126, 0.7152, 0.0722][index] * (color <= 0.04045 ? color / 12.92 : ((color + 0.055) / 1.055) ** 2.4);
   }, 0);
 
-  for (const theme of css.split("}").filter((block) => block.includes("--canvas:"))) {
+  const themes = css.split("}").filter((block) => block.includes("--canvas:"));
+  assert.equal(themes.length, 3);
+  for (const theme of themes) {
     const border = luminance(theme.match(/--line-strong: #([a-f\d]{6})/)?.[1] ?? "");
     for (const [, background] of theme.matchAll(/--(?:canvas|surface|surface-soft): #([a-f\d]{6})/g)) {
       const opposite = luminance(background);
       assert.ok((Math.max(border, opposite) + 0.05) / (Math.min(border, opposite) + 0.05) >= 3);
     }
   }
-  assert.match(css, /select, textarea\) \{ border-color: var\(--line-strong\)/);
+  assert.match(source("styles/skin.css"), /select, textarea\) \{ border-color: var\(--line-strong\)/);
 });

@@ -5,6 +5,7 @@ import { ThemeSync } from "@/components/theme-sync";
 import { THEME_INIT_SCRIPT } from "@/lib/ui/theme";
 import { publicSite } from "@/lib/public-site";
 import "./globals.css";
+import "@/styles/tokens.css";
 import "@/styles/action-controls.css";
 import "@/styles/record-actions.css";
 import "@/styles/mono.css";

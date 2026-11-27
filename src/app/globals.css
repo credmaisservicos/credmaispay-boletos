@@ -1,47 +1,5 @@
 @import "tailwindcss";
 
-:root {
-  color-scheme: light;
-  --font-ui: var(--font-manrope, -apple-system), BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --text-caption: .8125rem;
-  --text-small: .875rem;
-  --text-body: 1rem;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --radius-control: 12px;
-  --radius-card: 18px;
-  --control-height: 44px;
-  --canvas: #ffffff;
-  --surface: #ffffff;
-  --surface-soft: #f5f5f4;
-  --ink: #0a0a0a;
-  --muted: #5e5e5b;
-  --line: #e4e4e2;
-  --brand: #0a0a0a;
-  --on-brand: #ffffff;
-  --brand-soft: #f1f1ef;
-  --brand-deep: #0a0a0a;
-  --cyan: #a5a5a5;
-  --lime: #f0f0f0;
-  --good: #126b45;
-  --good-soft: #e9f7ef;
-  --warn: #875600;
-  --warn-soft: #fff5df;
-  --bad: #b53636;
-  --bad-soft: #fff0ef;
-  --c-bg: var(--canvas);
-  --c-card: var(--surface);
-  --c-line: var(--line);
-  --c-ink: var(--ink);
-  --c-muted: var(--muted);
-  --c-brand: var(--brand);
-  --c-brand-2: #0a0a0a;
-  --c-soft: var(--lime);
-}
-
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -1817,7 +1775,6 @@ html[data-theme="dark"] .module-tabs a[aria-current="page"] { background: #39393
 @media (max-width: 900px) { .tv-link { display: none !important; } }
 /* Touch and compact viewports share the same target size. */
 @media (max-width: 480px), (pointer: coarse) {
-  :root { --hit: 44px; }
   .filter-chip { min-height: var(--hit); }
   .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { min-height: var(--hit); }
   .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) { font-size: 16px; }
@@ -2004,7 +1961,6 @@ button[data-pending]::after { content: ""; width: 12px; height: 12px; margin-lef
 .portal-page .capp-button { min-height: 48px; }
 html[data-theme="contrast"] .portal-card { border: 2px solid var(--line); }
 @media (max-width: 850px) {
-  :root { --control-height: 48px; }
   .form-field :is(input, select, textarea), .decision-form :is(input, select, textarea) { font-size: var(--text-body); }
   .theme-picker select { font-size: var(--text-body); }
 }
