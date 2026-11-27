@@ -6888,6 +6888,7 @@ export type Database = {
           id: string
           last_message_at: string
           opened_by_operator: boolean
+          response_waiting_since: string | null
           status: string
           store_id: string
           subject: string
@@ -6900,6 +6901,7 @@ export type Database = {
           id?: string
           last_message_at?: string
           opened_by_operator?: boolean
+          response_waiting_since?: string | null
           status?: string
           store_id: string
           subject: string
@@ -6912,6 +6914,7 @@ export type Database = {
           id?: string
           last_message_at?: string
           opened_by_operator?: boolean
+          response_waiting_since?: string | null
           status?: string
           store_id?: string
           subject?: string
