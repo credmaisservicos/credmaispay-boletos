@@ -8947,6 +8947,15 @@ export type Database = {
       get_store_api_monthly_usage: { Args: { p_store_id: string }; Returns: { month_start: string; live_requests: number; test_requests: number }[] }
       create_store_api_key: { Args: { p_store_id: string; p_request_id: string; p_name: string; p_environment: string; p_scopes: string[] }; Returns: string | null }
       revoke_store_api_key: { Args: { p_store_id: string; p_key_id: string }; Returns: boolean }
+      list_store_webhooks: { Args: { p_store_id: string }; Returns: { id: string; endpoint_url: string; enabled: boolean; created_at: string }[] }
+      install_store_webhook: { Args: { p_store_id: string; p_request_id: string; p_url: string; p_secret_box: string; p_confirmed: boolean }; Returns: boolean }
+      disable_store_webhook: { Args: { p_store_id: string; p_endpoint_id: string }; Returns: boolean }
+      list_store_webhook_deliveries: { Args: { p_store_id: string }; Returns: { delivery_id: string; event_type: string; status: string; attempt: number;
+        created_at: string; next_attempt_at: string; last_status: number | null; last_error: string | null; can_retry: boolean }[] }
+      retry_store_webhook: { Args: { p_store_id: string; p_delivery_id: string }; Returns: boolean }
+      claim_store_webhooks: { Args: { p_limit?: number }; Returns: { delivery_id: string; lease_id: string; store_id: string;
+        endpoint_id: string; endpoint_url: string; secret_box: string; event: Json }[] }
+      finish_store_webhook: { Args: { p_delivery_id: string; p_lease_id: string; p_http_status: number | null; p_error: string | null }; Returns: boolean }
       authorize_store_api_request: { Args: { p_key_hash: string; p_origin_hash: string; p_environment: string; p_scope: string }; Returns: Json }
       read_store_api_product: { Args: { p_key_id: string; p_sku: string }; Returns: Json | null }
       import_store_api_products: { Args: { p_key_id: string; p_idempotency_key: string; p_rows: Json; p_mode: string }; Returns: Json }

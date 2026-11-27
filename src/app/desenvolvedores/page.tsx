@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { API_COLLECTION_PATH, API_PDF_PATH, apiExample, apiGuideSections } from "@/lib/store/api-guide";
+import { API_COLLECTION_PATH, API_PDF_PATH, apiExample, apiGuideSections, webhookGuide } from "@/lib/store/api-guide";
 import { API_CONTRACT_PATH, API_VERSION, apiOperations } from "@/lib/store/api-openapi";
 import styles from "../crediario-digital/site.module.css";
 import "./developers.css";
@@ -28,6 +28,7 @@ export default function DeveloperGuidePage() {
           <a className={styles.secondary} href={API_PDF_PATH} download>Baixar PDF</a>
           <a className={styles.secondary} href={API_COLLECTION_PATH} download>Baixar coleção</a>
           <Link className={styles.secondary} href="/desenvolvedores/importacao">Importação por arquivo</Link>
+          <a className={styles.secondary} href="#webhooks">Webhooks</a>
         </nav>
       </header>
       <section className="grid gap-4 md:grid-cols-2" aria-label="Orientações de integração">
@@ -57,6 +58,17 @@ export default function DeveloperGuidePage() {
             <pre className="api-guide-code rounded-xl bg-[var(--surface-2)] p-3 text-sm"><code>{JSON.stringify(operation.responseExample, null, 2)}</code></pre>
           </article>;
         })}
+      </section>
+      <section className="api-guide-operation min-w-0 space-y-3 rounded-2xl border border-[var(--line)] bg-white p-5 sm:p-6" aria-labelledby="webhooks">
+        <h2 id="webhooks" className="text-2xl font-semibold">Webhooks de saída</h2>
+        {webhookGuide.paragraphs.map(text => <p className="leading-relaxed text-[var(--muted)]" key={text}>{text}</p>)}
+        <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label="Eventos de saída">
+          {webhookGuide.types.map(type => <li key={type}><code>{type}</code></li>)}
+        </ul>
+        <h3 className="font-medium">Evento de exemplo</h3>
+        <pre className="api-guide-code rounded-xl bg-[var(--surface-2)] p-3 text-sm"><code>{JSON.stringify(webhookGuide.example, null, 2)}</code></pre>
+        <h3 className="font-medium">Verificação em JavaScript</h3>
+        <pre className="api-guide-code rounded-xl bg-[var(--surface-2)] p-3 text-sm"><code>{webhookGuide.verification}</code></pre>
       </section>
     </main>
   </div>;

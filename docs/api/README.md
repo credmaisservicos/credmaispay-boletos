@@ -10,3 +10,15 @@ A documentação da CredMaisPay fica em `/desenvolvedores`. O portal, o PDF, o [
 - Mudanças incompatíveis usam uma nova versão de URL. O aviso de descontinuação será comunicado com pelo menos 90 dias de antecedência, com a data e o caminho de migração.
 
 O texto acima prepara os termos de uso para a habilitação. A D19 define limites e condições comerciais. A homologação precisa confirmar as rotas, o isolamento da base de teste, a remoção de CPF dos logs de acesso e a autenticação por chave nesse ambiente.
+
+## Webhooks de saída
+
+O [contrato OpenAPI](openapi.json) descreve aprovação e recusa da solicitação, aceite do contrato, pagamento de parcela e confirmação do envio de antecipação. Cada evento tem `id`, `type`, `unit_id`, `created_at` e referências em `data`. Use `id` para deduplicar com o registro de recebimento. O mesmo `id` acompanha as novas tentativas.
+
+O responsável confirma o destino em Minha loja › Integrações com verificação em duas etapas. Guarde o segredo mostrado uma vez. O destino precisa aceitar HTTPS na porta 443 com certificado válido. A entrega envia `X-CredMaisPay-Signature` no formato `t=<Unix em segundos>,v1=<hexadecimal>`. Calcule `HMAC-SHA256(segredo como texto UTF-8, t + '.' + corpo original)`. Compare em tempo constante, confira a atualidade do carimbo e só então leia o JSON. O prazo do carimbo é independente da idade do evento. A assinatura é refeita a cada tentativa.
+
+Responda com HTTP 2xx após gravar o evento ou confirmar que o mesmo ID já foi gravado. As novas tentativas esperam até 1 min, 5 min, 15 min, 1 h, 3 h, 6 h e 12 h entre envios, dentro de 24 h. Erros de destino inválido ou chave inválida pedem correção antes do reenvio. Substituir o destino gera novo segredo e mantém o histórico do anterior na mesma unidade. Entregas pendentes do destino antigo ficam desativadas. Uma entrega já em transmissão pode terminar.
+
+Em homologação e produção, a rotina exige `STORE_WEBHOOKS_ENABLED=true`, o ambiente correspondente em `STORE_API_ENVIRONMENT` e `STORE_WEBHOOK_ENCRYPTION_KEY` com 32 bytes em hexadecimal. Guarde a chave de criptografia no servidor e no material de recuperação protegido. A chave é usada para abrir os segredos assinadores guardados no banco. Depois de trocar a chave, os destinos que usavam a anterior precisam ser cadastrados de novo. O script `deploy/cron.sh` chama `/api/cron/webhooks-lojas` quando habilitado.
+
+Referências [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0.html#openapi-object) e [criptografia autenticada no Node.js](https://nodejs.org/api/crypto.html).

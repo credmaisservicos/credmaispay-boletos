@@ -15,7 +15,7 @@ const result = z.discriminatedUnion("result", [
   z.object({ result: z.literal("unavailable") }),
 ]);
 
-function apiEnvironment(supabaseUrl: string) {
+export function apiEnvironment(supabaseUrl: string) {
   const environment = process.env.STORE_API_ENVIRONMENT;
   if (environment !== "test" && environment !== "live") return null;
   try {

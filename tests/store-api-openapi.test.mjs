@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import test from "node:test";
 import { extractText, getDocumentProxy } from "unpdf";
 import * as guide from "../src/lib/store/api-guide.ts";
@@ -15,6 +16,13 @@ test("versioned OpenAPI and the served contract match the runtime schemas", asyn
   assert.deepEqual(await GET().json(), source);
   assert.equal(source.openapi, "3.1.0");
   assert.deepEqual(source.security, [{ storeBearer: [] }]);
+  assert.deepEqual(Object.keys(source.webhooks).sort(), ["antecipacao.enviada", "contrato.aceito", "parcela.paga", "solicitacao.aprovada", "solicitacao.recusada"]);
+  for (const [event, webhook] of Object.entries(source.webhooks)) {
+    assert.deepEqual(webhook.post.security, [{ webhookSignature: [] }]);
+    const { example, schema } = webhook.post.requestBody.content["application/json"];
+    assert.equal(example.type, event);
+    assert.deepEqual(Object.keys(example.data).sort(), [...schema.properties.data.required].sort());
+  }
 });
 
 test("the published collection matches the contract and contains no credentials", async () => {
@@ -38,7 +46,8 @@ test("the downloadable guide contains all operations and demo access stays read-
   const response = GET();
   assert.equal(response.headers.get("Content-Type"), "application/pdf");
   const { text, totalPages } = await extractText(await getDocumentProxy(await response.arrayBuffer()), { mergePages: false });
-  assert.equal(totalPages, apiOperations.length + 1);
+  assert.equal(totalPages, apiOperations.length + 2);
+  assert.match(text.at(-1).replace(/\s+/g, " "), /X-CredMaisPay-Signature/);
   for (const [index, operation] of apiOperations.entries()) assert.ok(text[index + 1].replace(/\s+/g, " ").includes(operation.name.toUpperCase()), operation.id);
   for (const path of ["/desenvolvedores", guide.API_PDF_PATH, guide.API_COLLECTION_PATH, "/api/v1/openapi.json"]) {
     assert.equal(isAllowedPreviewRequest("GET", path), true);
@@ -60,4 +69,16 @@ test("each operation has a matching route, valid examples, permissions and appro
     for (const parameter of operation.parameters) if (parameter.example !== undefined) assert.ok(parameter.schema.safeParse(parameter.example).success, operation.id);
     if (operation.method === "post") assert.ok(documented.parameters.some(parameter => parameter.name === "Idempotency-Key" && parameter.required));
   }
+});
+
+test("the receiver example accepts an authentic event and rejects stale or altered payloads", async () => {
+  const { validSignature } = await import(`data:text/javascript,${encodeURIComponent(guide.webhookGuide.verification)}`);
+  const secret = "ab".repeat(32);
+  const raw = Buffer.from(JSON.stringify(guide.webhookGuide.example));
+  const time = Math.floor(Date.now() / 1000);
+  const header = (timestamp) => `t=${timestamp},v1=${createHmac("sha256", secret).update(timestamp + ".").update(raw).digest("hex")}`;
+  assert.equal(validSignature(header(time), raw, secret), true);
+  assert.equal(validSignature(header(time - 360), raw, secret), false);
+  assert.equal(validSignature(header(time), Buffer.from(`${raw.toString()} `), secret), false);
+  assert.equal(validSignature(null, raw, secret), false);
 });

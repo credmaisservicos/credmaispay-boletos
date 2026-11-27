@@ -1,4 +1,4 @@
-import { API_DEPRECATION, API_DOCS_PATH, API_VERSION, apiOperations, buildApiOpenApi } from "./api-openapi.ts";
+import { API_DEPRECATION, API_DOCS_PATH, API_VERSION, apiOperations, buildApiOpenApi, webhookEventData, webhookExample } from "./api-openapi.ts";
 
 export const API_PDF_PATH = `${API_DOCS_PATH}/guia.pdf`;
 export const API_COLLECTION_PATH = `${API_DOCS_PATH}/colecao.json`;
@@ -19,9 +19,28 @@ export const apiGuideSections = [
   { title: "Erros e versões", paragraphs: [
     "Os erros usam application/problem+json com status e code. Em caso de 401, confira a credencial. Em caso de 403, confira o escopo com o responsável. Em caso de 503, confirme se o ambiente está habilitado.",
     API_DEPRECATION,
-    `Versão ${API_VERSION}. Contrato inicial de consultas e importações. O envio de webhooks está em preparação.`,
+    `Histórico da versão ${API_VERSION}. Contrato inicial de consultas e importações, com cinco tipos de webhook de saída. Consulte o OpenAPI para ver os formatos.`,
   ] },
 ] as const;
+
+export const webhookGuide = {
+  paragraphs: [
+    "Em Minha loja › Integrações, confirme o endereço HTTPS público na porta 443 com a verificação em duas etapas. Guarde o segredo de assinatura em um cofre. O painel o mostra uma vez. Clientes e documentos não entram no corpo do webhook.",
+    "Leia X-CredMaisPay-Signature no formato t=<segundos Unix>,v1=<hexadecimal>. Calcule HMAC-SHA256 de t + '.' + corpo UTF-8 original. Use o segredo como texto UTF-8 e compare em tempo constante. Rejeite assinaturas antigas ou inválidas antes de usar o JSON.",
+    "Use o id do evento para ignorar duplicatas. Responda com HTTP 2xx após gravar o recebimento. As tentativas automáticas usam espera crescente por até 24 horas. O histórico permite reenviar falhas com o mesmo id.",
+  ],
+  types: Object.keys(webhookEventData),
+  example: webhookExample("solicitacao.aprovada"),
+  verification: `import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function validSignature(header, rawBody, signingSecret) {
+  const match = /^t=(\\d{1,12}),v1=([a-f0-9]{64})$/.exec(header ?? "");
+  if (!match || Math.abs(Date.now() / 1000 - Number(match[1])) > 300) return false;
+  const expected = createHmac("sha256", signingSecret)
+    .update(match[1] + ".").update(rawBody).digest();
+  return timingSafeEqual(expected, Buffer.from(match[2], "hex"));
+}`,
+};
 
 export function apiExample(operation: (typeof apiOperations)[number]) {
   const headers = operation.parameters.filter(parameter => parameter.in === "header" && parameter.example)
@@ -44,11 +63,12 @@ export function apiExample(operation: (typeof apiOperations)[number]) {
 export function apiGuidePdfContent() {
   return {
     body: apiGuideSections.flatMap(section => [section.title, ...section.paragraphs]).join("\n\n"),
-    sections: apiOperations.map((operation, index) => {
+    sections: [...apiOperations.map((operation, index) => {
       const example = apiExample(operation);
       return [`${index + 1}. ${operation.name.toUpperCase()}`, `${example.method} ${operation.path} · ${operation.scope}`, operation.description,
         `curl\n${example.curl}`, `JavaScript\n${example.javascript}`, `Resposta de exemplo\n${JSON.stringify(operation.responseExample, null, 2)}`].join("\n\n");
-    }),
+    }), ["WEBHOOKS DE SAÍDA", ...webhookGuide.paragraphs, webhookGuide.types.join(" · "), JSON.stringify(webhookGuide.example, null, 2),
+      "Verificação em JavaScript", webhookGuide.verification].join("\n\n")],
   };
 }
 

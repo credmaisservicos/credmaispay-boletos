@@ -24,6 +24,18 @@ const writeParams = [param("Idempotency-Key", "header", idempotencyParam, true, 
   param("modo", "query", modeParam, false, "fill_missing", "Completar campos vazios é o padrão. Para sobrescrever os campos informados, use overwrite.")];
 const writeErrors = ["idempotency_key_required", "idempotency_conflict", "import_outdated", "invalid_query", "invalid_body", "body_too_large", "media_type"] as const;
 const importExample = { import_id: unitId, created: 1, updated: 0, skipped: 0, rejected: 0, errors: [] };
+const application = { application_id: productId, protocol: exampleProtocol };
+export const webhookEventData = {
+  "solicitacao.aprovada": application,
+  "solicitacao.recusada": application,
+  "contrato.aceito": { sale_id: saleId },
+  "parcela.paga": { sale_id: saleId, installment_id: productId },
+  "antecipacao.enviada": { sale_id: saleId, advance_id: productId },
+} as const;
+
+export function webhookExample(type: keyof typeof webhookEventData) {
+  return { id: "01000000-0000-4000-8000-000000000004", type, unit_id: unitId, created_at: exampleDate, data: webhookEventData[type] };
+}
 
 export const apiOperations: Operation[] = [
   { id: "getProduct", method: "get", path: "/api/v1/produtos", name: "Consultar produto", scope: "produtos:ler",
@@ -92,8 +104,18 @@ export function buildApiOpenApi() {
         ...(operation.method === "post" ? { headers: { "Idempotency-Replayed": { description: "Presente quando o resultado original é repetido", schema: { type: "string", const: "true" } } } } : {}) },
       ...problemResponses([...standardErrors, ...operation.errors]) } };
   }
+  const webhooks = Object.fromEntries((Object.keys(webhookEventData) as (keyof typeof webhookEventData)[]).map(type => {
+    const example = webhookExample(type);
+    const details = z.object(Object.fromEntries(Object.keys(example.data).map(key => [key, key === "protocol" ? z.string() : z.uuid()])));
+    const schema = z.object({ id: z.uuid(), type: z.literal(type), unit_id: z.uuid(), created_at: instant, data: details });
+    return [type, { post: { summary: type, security: [{ webhookSignature: [] }],
+      requestBody: { required: true, content: { "application/json": { schema: jsonSchema(schema, "input"), example } } },
+      responses: { "2XX": { description: "Evento recebido" }, default: { description: "O evento não foi recebido. Consulte o histórico de entregas." } },
+    } }];
+  }));
   return { openapi: "3.1.0", info: { title: "API CredMaisPay", version: API_VERSION, description: "Contrato para integração por unidade. A execução depende da habilitação do ambiente." },
     servers: [{ url: "https://staging.example.invalid", description: "Substitua pelo endereço autorizado de homologação" }],
-    security: [{ storeBearer: [] }], components: { securitySchemes: { storeBearer: { type: "http", scheme: "bearer" } },
-      schemas: { ProblemDetails: jsonSchema(problemDetails, "output") } }, paths, "x-deprecation-policy": API_DEPRECATION };
+    security: [{ storeBearer: [] }], components: { securitySchemes: { storeBearer: { type: "http", scheme: "bearer" },
+      webhookSignature: { type: "apiKey", in: "header", name: "X-CredMaisPay-Signature", description: "HMAC-SHA256 sobre o carimbo de tempo em segundos, um ponto e o corpo UTF-8 original." } },
+      schemas: { ProblemDetails: jsonSchema(problemDetails, "output") } }, paths, webhooks, "x-deprecation-policy": API_DEPRECATION };
 }
