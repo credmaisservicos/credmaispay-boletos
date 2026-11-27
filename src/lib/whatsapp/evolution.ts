@@ -5,6 +5,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 export type EvolutionConfig = { baseUrl: string; apiKey: string; instance: string };
 type EvolutionApiConfig = Pick<EvolutionConfig, "baseUrl" | "apiKey">;
 export type EvolutionSendStatus = "accepted" | "failed" | "unknown";
+type EvolutionSentText = { key?: { id?: string; fromMe?: boolean; remoteJid?: string }; messageId?: string };
+type EvolutionSendReceipt = { status: EvolutionSendStatus; receipt?: { instance: string; id: string; jid: string } };
 
 export function getEvolutionApiConfig(): EvolutionApiConfig | null {
   const baseUrl = process.env.EVOLUTION_API_URL?.replace(/\/+$/, "");
@@ -98,29 +100,39 @@ export async function deleteEvolutionInstance(instance: string) {
   await call(api, `/instance/delete/${encodeURIComponent(instance)}`, { method: "DELETE" });
 }
 
-export async function sendText(config: EvolutionConfig, number: string, text: string) {
-  const payload = await call<{ key?: { id?: string }; messageId?: string }>(config, `/message/sendText/${encodeURIComponent(config.instance)}`, {
+function sendTextMessage(config: EvolutionConfig, number: string, text: string) {
+  return call<EvolutionSentText>(config, `/message/sendText/${encodeURIComponent(config.instance)}`, {
     method: "POST",
     body: { number, text },
   });
+}
+
+export async function sendText(config: EvolutionConfig, number: string, text: string) {
+  const payload = await sendTextMessage(config, number, text);
   return payload.key?.id ?? payload.messageId ?? null;
 }
 
 /** Fail over only before a send or after an explicit provider rejection; an ambiguous send is never duplicated. */
-export async function sendTextWithFallback(number: string, text: string, configs?: EvolutionConfig[]): Promise<EvolutionSendStatus> {
+export async function sendTextWithFallbackReceipt(number: string, text: string, configs?: EvolutionConfig[]): Promise<EvolutionSendReceipt> {
   const senders = configs ?? await getEvolutionConfigs();
   for (const config of senders) {
     try {
       if (await getConnectionState(config) !== "open") continue;
     } catch { continue; }
     try {
-      await sendText(config, number, text);
-      return "accepted";
+      const { key } = await sendTextMessage(config, number, text);
+      const receipt = key?.fromMe === true && typeof key.id === "string" && /^[A-Za-z0-9._:-]{1,160}$/.test(key.id) && key.remoteJid === `${number}@s.whatsapp.net`
+        ? { instance: config.instance, id: key.id, jid: key.remoteJid } : undefined;
+      return { status: "accepted", receipt };
     } catch (error) {
       const status = error instanceof Error ? Number(error.message.match(/^evolution_http_(\d+)$/)?.[1]) : 0;
       if ([400, 401, 403, 404, 405, 413, 415, 422, 429].includes(status)) continue;
-      return "unknown";
+      return { status: "unknown" };
     }
   }
-  return "failed";
+  return { status: "failed" };
+}
+
+export async function sendTextWithFallback(number: string, text: string, configs?: EvolutionConfig[]): Promise<EvolutionSendStatus> {
+  return (await sendTextWithFallbackReceipt(number, text, configs)).status;
 }

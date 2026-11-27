@@ -9,7 +9,8 @@ import { pushDueReminders } from "@/lib/push/send";
 import { deliverCustomerNotices } from "@/lib/customer/notices";
 import { DEFAULT_MESSAGES, PIX_LINK_VALIDITY, reminderTemplateKey, renderCustomerMessageBody, renderMessage, type MessageKey, type MessageTemplate, type MessageValues } from "@/lib/messages/templates";
 import { collectionNoticeContact } from "@/lib/messages/collection-contact";
-import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, sendTextWithFallbackReceipt, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
+import { evolutionCollectionInboundConfig } from "@/lib/whatsapp/collection-inbound";
 import { emailFromText, emailLayout } from "@/lib/email/layout";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
@@ -130,15 +131,24 @@ async function deliverEmail(job: NotificationJob, contact: NoticeContact) {
   return payload.id ?? null;
 }
 
-async function deliverWhatsApp(job: NotificationJob, contact: NoticeContact) {
+async function deliverWhatsApp(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, job: NotificationJob, contact: NoticeContact) {
   const senders = await getEvolutionConfigs();
   if (!senders.length) throw new Error("evolution_not_configured");
   const links = linksFor(job);
   const message = messageFor(job, "whatsapp", links, contact).body;
   const number = toWhatsAppNumber(job.customer_phone);
   if (!number) throw new Error("whatsapp_invalid_number");
-  const status = await sendTextWithFallback(number, message, senders);
+  const inbound = evolutionCollectionInboundConfig();
+  const { status, receipt } = inbound ? await sendTextWithFallbackReceipt(number, message, senders) : { status: await sendTextWithFallback(number, message, senders), receipt: undefined };
   if (status !== "accepted") throw new Error(status === "unknown" ? "delivery_result_unknown" : "whatsapp_unavailable");
+  if (receipt && inbound?.instances.has(receipt.instance)) {
+    try {
+      const { data, error } = await admin.rpc("record_evolution_collection_link", {
+        p_job_id: job.job_id, p_instance: receipt.instance, p_message_id: receipt.id, p_jid: receipt.jid,
+      });
+      if (error || data !== true) logger.warn({ code: error?.code ?? "not_recorded" }, "WhatsApp reply correlation unavailable");
+    } catch { logger.warn({}, "WhatsApp reply correlation unavailable"); }
+  }
   return null;
 }
 
@@ -288,7 +298,7 @@ export async function POST(request: Request) {
   const jobs = (data ?? []) as NotificationJob[];
   const outcomes = await Promise.all(jobs.map(async (job) => {
     try {
-      const providerId = job.channel === "email" ? await deliverEmail(job, contact) : await deliverWhatsApp(job, contact);
+      const providerId = job.channel === "email" ? await deliverEmail(job, contact) : await deliverWhatsApp(admin, job, contact);
       const { error: finishError } = await admin.rpc("finish_notification_job", {
         p_job_id: job.job_id, p_success: true, p_provider_message_id: providerId, p_error_code: null,
       });

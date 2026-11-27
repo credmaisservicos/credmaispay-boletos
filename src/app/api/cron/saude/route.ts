@@ -72,6 +72,11 @@ export async function POST(request: Request) {
       }
     }
   } catch { contractArtifactsCleanupFailed = true; }
+  let whatsappLinksCleanupFailed = false;
+  try {
+    const { error } = await rpc.call(admin, "purge_expired_evolution_collection_links", { p_limit: 200 });
+    whatsappLinksCleanupFailed = Boolean(error);
+  } catch { whatsappLinksCleanupFailed = true; }
   const match = /^(ok|error) (\S+)(.*)$/.exec(status);
   if (match) {
     const at = Date.parse(match[2]);
@@ -125,6 +130,7 @@ export async function POST(request: Request) {
   const jobProblems = heartbeatProblems(heartbeats, Date.now(), requiredJobs).filter((problem) => problem.job !== "saude" && problem.job !== "asaas_config" && problem.job !== "asaas_webhook");
   if (bankConfigError) jobProblems.push({ job: "asaas_config", label: "Configuração do Asaas", problem: "configuração inválida" });
   if (contractArtifactsCleanupFailed) jobProblems.push({ job: "contract_identity_cleanup", label: "Imagens do aceite", problem: "remoção pendente" });
+  if (whatsappLinksCleanupFailed) jobProblems.push({ job: "whatsapp_links_cleanup", label: "Vínculos de resposta do WhatsApp", problem: "remoção pendente" });
   if (webhookLogError) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: "não foi possível consultar a fila local" });
   else if (localWebhookProblem) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: "há evento local sem processamento há pelo menos 15 minutos" });
   if (providerWebhookProblem) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: providerWebhookProblem });
