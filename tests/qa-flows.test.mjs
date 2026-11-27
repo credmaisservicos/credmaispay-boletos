@@ -571,6 +571,7 @@ async function receivedForms(source = "equipe_rua", origin) {
     "@/lib/store/permissions": { storeCan },
     "@/lib/queries/applications": { searchTerm: () => null },
     "@/lib/ui/masks": load("../src/lib/ui/masks.ts"),
+    "./bulk-fichas": { BulkFichas: "BulkFichas" },
     "@/app/actions/store-edits": {}, "@/app/actions/store-tools": {},
     "@/lib/store/context": { requireStoreCan: async capability => {
       assert.equal(capability, "propostas_ler");

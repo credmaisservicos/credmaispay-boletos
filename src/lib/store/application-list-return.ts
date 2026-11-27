@@ -54,7 +54,7 @@ export function fichasListQuery(value: unknown, sealSearch: (path: string, filte
   return sealSearch(FICHAS_PATH, filters) ?? filters.toString();
 }
 
-export function fichasListHref(query: string, notice?: "erro" | "restaurada") {
+export function fichasListHref(query: string, notice?: "erro" | "restaurada" | "lote_atribuido" | "lote_descartado") {
   const params = new URLSearchParams(query);
   if (notice) params.set(notice, "1");
   return params.size ? `${FICHAS_PATH}?${params}` : FICHAS_PATH;

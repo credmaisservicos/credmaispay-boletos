@@ -262,7 +262,8 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "ficha online link cliente preencheu descartar whatsapp origem",
         steps: [
-          "Abra Solicitações › Fichas online.",
+          "Abra Balcão › Fichas online.",
+          "Para cuidar de várias fichas abertas, marque as da mesma página e escolha Atribuir responsável ou Descartar da fila, conforme seu acesso.",
           "Filtre por Para atender, Somente novas, Em atendimento, Todas ou Descartadas.",
           "Toque em Conferir e criar solicitação: a ficha abre em Nova solicitação para você revisar e enviar.",
           "Use Chamar no WhatsApp para falar com o cliente, ou Descartar se não for seguir.",

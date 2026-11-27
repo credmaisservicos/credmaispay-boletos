@@ -9917,6 +9917,7 @@ export type Database = {
         Args: { p_id: string; p_source: string; p_visit: string }
         Returns: undefined
       }
+      bulk_store_pre_applications: { Args: { p_ids: string[]; p_action: string; p_user_id?: string }; Returns: number }
       set_pre_application_status: {
         Args: { p_id: string; p_status: string }
         Returns: undefined

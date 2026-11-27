@@ -120,6 +120,27 @@ export async function assignStorePreApplication(formData: FormData) {
   redirect(fichasListHref(back));
 }
 
+export async function bulkStorePreApplications(formData: FormData) {
+  const context = await storeContext();
+  const { fichasListHref, fichasListQuery } = await import("@/lib/store/application-list-return");
+  const back = fichasListQuery(formData.get("voltarFichas"), sealQuery);
+  const ids = z.array(z.uuid()).min(1).max(50).safeParse(formData.getAll("ids"));
+  const action = field(formData, "operation");
+  const assignee = z.uuid().safeParse(field(formData, "user_id"));
+  if (!ids.success || new Set(ids.data).size !== ids.data.length || !["assign", "discard"].includes(action)) redirect(fichasListHref(back, "erro"));
+  if (action === "assign") {
+    if (!storeCan(context.membership!, "propostas_atribuir")) redirect("/acesso-negado");
+    if (!assignee.success) redirect(fichasListHref(back, "erro"));
+  } else {
+    if (!storeCan(context.membership!, "propostas_complementar")) redirect("/acesso-negado");
+    if (field(formData, "confirm") !== "yes") redirect(fichasListHref(back, "erro"));
+  }
+  const { data, error } = await context.client.rpc("bulk_store_pre_applications", { p_ids: ids.data, p_action: action, ...(action === "assign" && assignee.success ? { p_user_id: assignee.data } : {}) });
+  if (error || data !== ids.data.length) redirect(fichasListHref(back, "erro"));
+  revalidatePath("/loja/fichas");
+  redirect(fichasListHref(back, action === "assign" ? "lote_atribuido" : "lote_descartado"));
+}
+
 // ---- 11. Cancellation / return request --------------------------------------------------------
 export async function requestSaleCancellation(formData: FormData) {
   const context = await storeContext();

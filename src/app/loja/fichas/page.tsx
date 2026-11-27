@@ -21,6 +21,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
+import { BulkFichas } from "./bulk-fichas";
 
 type PreApplication = { id: string; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null; source: string | null; preferred_visit: string | null; assigned_staff_id: string | null };
 
@@ -36,7 +37,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 /** Forms filled by customers on the store's public page (data + document photos). */
-export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; q?: string; origem?: string | string[]; ordem?: string; de?: string; ate?: string; ref?: string; ficha?: string }> }) {
+export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; lote_atribuido?: string; lote_descartado?: string; q?: string; origem?: string | string[]; ordem?: string; de?: string; ate?: string; ref?: string; ficha?: string }> }) {
   const { client, storeId, storeName, membership } = await requireStoreCan("propostas_ler");
   const params = await searchParams;
   const canSell = storeCan(membership, "propostas_criar");
@@ -125,6 +126,8 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   const relatedUnavailable = Boolean(customersError || applicationsError);
   const cpfOfCustomer = new Map((customers ?? []).map((row) => [row.id, row.cpf]));
   const applicationFor = (row: PreApplication) => (applications ?? []).find((app) => cpfOfCustomer.get(app.customer_id) === row.cpf && app.submitted_at >= row.created_at);
+  const bulkAvailable = !error && !relatedUnavailable && (canComplement || assignmentOptions.length > 0)
+    && rows.some((row) => ["new", "opened"].includes(row.status) && !applicationFor(row));
 
   return <div className="page-content store-list-page ob-page lv-page">
     <header className="ob-hello">
@@ -132,7 +135,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       {(error || rows.length > 0 || activeFilters.length > 0) && <div className="ob-acts"><Link className="ob-btn" href="/loja/divulgacao"><Megaphone size={15} aria-hidden /> Link e cartaz da loja</Link></div>}
     </header>
     {params.erro && <ErrorNote>Não foi possível atualizar a ficha. Confira a situação na lista antes de tentar de novo.</ErrorNote>}
-    <StoreToast message={params.restaurada ? "Ficha restaurada. Ela voltou para “Para atender”." : null} />
+    <StoreToast message={params.restaurada ? "Ficha restaurada. Ela voltou para “Para atender”." : params.lote_atribuido === "1" ? "Responsável atribuído às fichas marcadas." : params.lote_descartado === "1" ? "Fichas marcadas movidas para Descartadas." : null} />
     <section className="panel" aria-labelledby="forms-filter-title">
       <h2 id="forms-filter-title" className="screen-reader-only">Buscar fichas</h2>
       <SearchForm key={link({ pagina: "" })} to="/loja/fichas" className="ob-work-filters" role="search">
@@ -165,6 +168,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     {error && <ErrorNote retry>Não foi possível carregar as fichas. Tente novamente para consultar a fila.</ErrorNote>}
     {(filesError || relatedUnavailable) && <ErrorNote retry>Não foi possível consultar todos os documentos ou vínculos com solicitações. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
     {!error && rows.length === 0 && <section className="ob-card lv-empty"><ClipboardList size={24} aria-hidden /><div><h2>{activeFilters.length ? "Nenhuma ficha neste filtro" : "Nenhuma ficha para atender"}</h2><p className="ob-quiet">{activeFilters.length ? "Ajuste ou limpe os filtros acima para ver outras fichas." : "As fichas preenchidas pelo link ou pelo cartaz da loja aparecem aqui."}</p></div>{!activeFilters.length && <Link className="ob-btn is-dark" href="/loja/divulgacao">Divulgar link da loja</Link>}</section>}
+    {bulkAvailable && <BulkFichas back={returnQuery} canDiscard={canComplement} assignees={assignmentOptions} />}
     {rows.length > 0 && <div className="overflow-x-auto ob-card lv-table-card"><table className="data-table store-cards">
       <thead><tr><th>Cliente</th><th>Produto e valor</th><th>Recebida</th>{canReadDocuments && <th>Documentos</th>}<th><span className="screen-reader-only">Ações</span></th></tr></thead>
       <tbody className="om-stagger">{rows.map((row) => {
@@ -181,7 +185,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       const phone = storeContactPhone(row.phone);
       const converted = Boolean(application) || row.status === "converted";
       return <tr key={row.id}>
-        <td><strong className="row-title">{row.full_name}</strong><small>CPF {hideCpf(row.cpf)}</small>{canSell && <details><summary className="row-subtle-link">Ver CPF completo</summary><small>{formatCpf(row.cpf)}</small></details>}<span className="inline-actions mt-1">{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}<span className={`status-pill ${status.tone}`}>{status.label}</span></span>
+        <td>{bulkAvailable && !converted && ["new", "opened"].includes(row.status) && <input className="lv-check" type="checkbox" form="fichas-bulk" name="ids" value={row.id} aria-label={`Marcar ficha de ${row.full_name}`} />}<strong className="row-title">{row.full_name}</strong><small>CPF {hideCpf(row.cpf)}</small>{canSell && <details><summary className="row-subtle-link">Ver CPF completo</summary><small>{formatCpf(row.cpf)}</small></details>}<span className="inline-actions mt-1">{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}<span className={`status-pill ${status.tone}`}>{status.label}</span></span>
           {row.status === "discarded" && <small>Fora da fila. Restaure só se o cliente quiser continuar.</small>}</td>
         <td data-label="Produto e valor">{row.product || "Produto não informado"}<small>{row.amount_cents !== null ? formatCents(Number(row.amount_cents)) : "Valor não informado"}{row.preferred_visit ? ` · visita: ${row.preferred_visit}` : ""}</small></td>
         <td data-label="Recebida"><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><small>{row.source ? sourceLabel(row.source) : "Link direto"}</small></td>
