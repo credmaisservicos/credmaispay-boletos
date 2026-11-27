@@ -6,17 +6,18 @@ import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
 import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
-import { PRODUCT_IMPORT_MAX_BYTES, PRODUCT_IMPORT_MAX_ROWS, PRODUCT_IMPORT_PATH } from "@/lib/store/product-import";
+import { PRODUCT_IMPORT_MAX_ROWS, PRODUCT_IMPORT_PATH } from "@/lib/store/product-import";
 import type { Json, Tables } from "@/lib/supabase/database.types";
 import { formatCents } from "@/lib/ui/labels";
 import { applyProductImport, previewProductImport } from "./actions";
+import { ProductImportInput } from "./product-import-input";
 
 export const metadata: Metadata = { title: "Importar produtos · CredMaisPay" };
 
 const errors: Record<string, string> = {
   demonstracao: "Entre no painel da loja para importar produtos.",
   unidade: "A unidade ativa mudou. Confira o nome da unidade e comece uma nova prévia.",
-  formato: "Confira o JSON, o tamanho do lote e o modo escolhido.",
+  formato: "Confira o formato, o tamanho do lote e o modo escolhido.",
   previa: "A prévia não foi criada. Tente novamente.",
   lote: "Lote indisponível nesta unidade.",
   desatualizado: "A prévia expirou ou o catálogo mudou. Gere uma nova prévia para continuar.",
@@ -37,7 +38,6 @@ const actions: Record<string, string> = { create: "Cadastrar", update: "Atualiza
 const labels = {
   name: "Nome", brand: "Marca", sku: "SKU", barcode: "Código de barras", description: "Descrição", price_cents: "Preço", cost_cents: "Custo",
 };
-const example = '[{"name":"Produto exemplo","sku":"EX-01","price_cents":12990}]';
 
 type Row = Pick<Tables<"import_rows">, "row_number" | "fields" | "normalized_fields" | "proposed_action" | "error_codes">;
 const object = (value: Json | undefined) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -100,11 +100,7 @@ export default async function ProductImportPage({ searchParams }: { searchParams
       <label className="form-field">Modo de importação
         <select name="modo" defaultValue="fill_missing"><option value="fill_missing">Cadastrar e completar campos vazios</option><option value="overwrite">Sobrescrever os campos informados</option></select>
       </label>
-      <label className="form-field">Dados em JSON
-        <textarea name="dados" rows={8} required maxLength={PRODUCT_IMPORT_MAX_BYTES} spellCheck={false} aria-describedby="product-import-format" placeholder={example} />
-      </label>
-      <p id="product-import-format" className="text-sm text-muted">Cole uma lista com até {PRODUCT_IMPORT_MAX_ROWS} produtos e 256 KB. Campos aceitos: <code>name</code>, <code>brand</code>, <code>sku</code>, <code>barcode</code>, <code>description</code>, <code>price_cents</code> e <code>cost_cents</code>. Informe preço e custo em centavos.</p>
-      <div><PendingSubmit className="button-primary" pendingLabel="Gerando prévia…">Gerar prévia</PendingSubmit></div>
+      <ProductImportInput />
     </form> : <p className="ob-card">{errors.demonstracao}</p>}
   </div>;
 }

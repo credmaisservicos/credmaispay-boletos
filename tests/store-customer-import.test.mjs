@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import { parseCustomerImportCsv } from "../src/app/loja/clientes/importar/csv-model.ts";
+import { parseImportCsv } from "../src/lib/store/import-file.ts";
 import { loadTs } from "./_ts-module.mjs";
 
 const jobId = "00000000-0000-4000-8000-000000000001";
 const lines = [{ line: 2, cpf: "00000000000", full_name: "Cliente QA" }];
+const parseCustomerImportCsv = text => parseImportCsv("customers", text);
 
 function fixture({ demo = false, applyError = null } = {}) {
   const calls = [];
@@ -56,7 +57,7 @@ test("customer staging requires a declaration and active-unit match and paginate
   const first = (await actions.previewCustomerImport("unit-qa", lines, "fill_missing", true)).data;
   assert.equal(first.rows.length, 25);
   assert.equal(first.nextAfter, 25);
-  assert.ok(calls.some(([name, args]) => name === "preview_store_customer_import" && args.p_basis_confirmed === true && args.p_mode === "fill_missing"));
+  assert.ok(calls.some(([name, args]) => name === "preview_store_customer_import" && args.p_basis_confirmed === true && args.p_mode === "fill_missing" && args.p_origin === "spreadsheet"));
   assert.ok(calls.some(([table, key, value]) => table === "import_rows" && key === "import_jobs.created_by" && value === "owner-qa"));
   const next = (await actions.readCustomerImportPreview("unit-qa", jobId, 25)).data;
   assert.equal(next.rows[0].row_number, 26);

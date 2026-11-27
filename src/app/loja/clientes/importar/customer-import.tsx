@@ -5,8 +5,9 @@ import { useEffect, useRef, useState, useTransition, type ChangeEvent } from "re
 import { Download } from "lucide-react";
 import type { Json } from "@/lib/supabase/database.types";
 import { formatCents } from "@/lib/ui/labels";
+import { IMPORT_FILE_ACCEPT, readImportFile, type ImportInputRow, type ImportOrigin } from "@/lib/store/import-file";
 import { applyCustomerImport, previewCustomerImport, readCustomerImportPreview } from "./actions";
-import { CUSTOMER_TEMPLATE, parseCustomerImportCsv, type CustomerImportInput } from "./csv-model";
+import { CUSTOMER_TEMPLATE } from "./csv-model";
 
 type Preview = NonNullable<Awaited<ReturnType<typeof previewCustomerImport>>["data"]>;
 type Result = NonNullable<Awaited<ReturnType<typeof applyCustomerImport>>["data"]>;
@@ -36,7 +37,8 @@ function RowChanges({ plan }: { plan: Json }) {
 }
 
 export function CustomerImport({ unitId }: { unitId: string }) {
-  const [rows, setRows] = useState<CustomerImportInput[]>([]);
+  const [rows, setRows] = useState<ImportInputRow[]>([]);
+  const [origin, setOrigin] = useState<ImportOrigin>("spreadsheet");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [mode, setMode] = useState("fill_missing");
@@ -56,13 +58,10 @@ export function CustomerImport({ unitId }: { unitId: string }) {
     if (!file) return;
     setReading(true);
     try {
-      if (file.size > 262_144) throw new Error("Selecione uma planilha com até 256 KB.");
-      const parsed = parseCustomerImportCsv(await file.text());
-      if (!parsed.length) throw new Error("Nenhum cadastro foi encontrado. Confira o cabeçalho ou use o modelo CSV.");
-      if (parsed.length > 500) throw new Error("Divida o arquivo em planilhas com até 500 linhas.");
-      setRows(parsed);
+      const parsed = await readImportFile("customers", file);
+      setRows(parsed.rows); setOrigin(parsed.origin);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível ler a planilha.");
+      setError(caught instanceof Error ? caught.message : "Não foi possível ler o arquivo.");
       input.value = "";
       inputRef.current?.focus();
     } finally { setReading(false); }
@@ -81,20 +80,20 @@ export function CustomerImport({ unitId }: { unitId: string }) {
       {["Planilha", "Conferência", "Resultado"].map((label, index) => <li key={label} className={index + 1 < step ? "is-done" : index + 1 === step ? "is-current" : undefined} aria-current={index + 1 === step ? "step" : undefined}>{label}</li>)}
     </ol>
     <section className="ob-card">
-      <div className="ob-head"><div><h2>Selecione a planilha</h2><p id="ci-file-hint">Até 500 linhas e 256 KB em CSV. Para novos cadastros PF, inclua nome, CPF e telefone. E-mail e data de nascimento são opcionais.</p></div>
+      <div className="ob-head"><div><h2>Selecione o arquivo</h2><p id="ci-file-hint">CSV, Excel (.xlsx) ou JSON. Até 500 linhas e 256 KB. Para novos cadastros PF, inclua nome, CPF e telefone. Guarde CPF e telefone como texto para preservar zeros.</p></div>
         <a className="ob-chip" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={14} aria-hidden /> Baixar modelo CSV</a></div>
-      <label className="store-filter-field" htmlFor="ci-file">Planilha CSV
-        <input id="ci-file" ref={inputRef} className="ci-file" type="file" accept=".csv,text/csv,text/plain" disabled={reading || pending} aria-describedby="ci-file-hint" onChange={readFile} />
+      <label className="store-filter-field" htmlFor="ci-file">Arquivo de clientes
+        <input id="ci-file" ref={inputRef} className="ci-file" type="file" accept={IMPORT_FILE_ACCEPT} disabled={reading || pending} aria-describedby="ci-file-hint" onChange={readFile} />
       </label>
-      {reading && <p className="ob-quiet" role="status">Lendo a planilha…</p>}
+      {reading && <p className="ob-quiet" role="status">Lendo o arquivo…</p>}
       {rows.length > 0 && !preview && <div className="grid gap-3 pt-3">
         <label className="form-field">Modo de importação<select value={mode} disabled={pending} onChange={event => setMode(event.target.value)}>
           <option value="fill_missing">Cadastrar e completar campos vazios</option><option value="overwrite">Sobrescrever os campos informados</option>
         </select></label>
         <label className="flex items-start gap-2"><input className="mt-1" type="checkbox" checked={confirmed} disabled={pending} onChange={event => setConfirmed(event.target.checked)} />
-          Confirmo que a loja tem base legal para tratar os dados pessoais desta planilha.</label>
+          Confirmo que a loja tem base legal para tratar os dados pessoais deste arquivo.</label>
         <div><button className="ob-btn is-dark" type="button" disabled={pending || !confirmed} onClick={() => run(async () => {
-          const response = await previewCustomerImport(unitId, rows, mode, confirmed);
+          const response = await previewCustomerImport(unitId, rows, mode, confirmed, origin);
           if (response.error) setError(response.error); else setPreview(response.data ?? null);
         })}>{pending ? "Gerando…" : "Gerar prévia"}</button></div>
       </div>}

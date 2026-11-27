@@ -18,8 +18,9 @@ export async function previewProductImport(formData: FormData) {
   if (formData.get("unidade") !== context.storeId) redirect(importLink({ erro: "unidade" }));
   const rows = parseProductImportRows(formData.get("dados"));
   const mode = z.enum(["fill_missing", "overwrite"]).safeParse(formData.get("modo"));
-  if (!rows || !mode.success) redirect(importLink({ erro: "formato" }));
-  const { data, error } = await context.client.rpc("preview_store_product_import", { p_rows: rows, p_mode: mode.data });
+  const origin = z.enum(["json", "spreadsheet"]).safeParse(formData.get("origem") ?? "json");
+  if (!rows || !mode.success || !origin.success) redirect(importLink({ erro: "formato" }));
+  const { data, error } = await context.client.rpc("preview_store_product_import", { p_rows: rows, p_mode: mode.data, p_origin: origin.data });
   if (error || !data) redirect(importLink({ erro: error?.code === "22023" ? "formato" : "previa" }));
   redirect(importLink({ lote: data }));
 }

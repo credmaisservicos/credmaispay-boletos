@@ -8,6 +8,7 @@ import type { Json, Tables } from "@/lib/supabase/database.types";
 
 const pageSize = 25;
 const modeSchema = z.enum(["fill_missing", "overwrite"]);
+const originSchema = z.enum(["spreadsheet", "json"]);
 const batchSchema = z.array(z.record(z.string(), z.union([z.string(), z.number().finite(), z.null()]))).min(1).max(500);
 const resultSchema = z.object({ created: z.number(), updated: z.number(), skipped: z.number(), rejected: z.number() });
 
@@ -38,17 +39,18 @@ async function readPreview(context: Awaited<ReturnType<typeof requireStoreCan>>,
     nextAfter: (rows.data?.length ?? 0) > pageSize ? page[page.length - 1].row_number : null } };
 }
 
-export async function previewCustomerImport(unitId: string, uploaded: unknown, mode: string, basisConfirmed: boolean): Promise<ActionResult<Preview>> {
+export async function previewCustomerImport(unitId: string, uploaded: unknown, mode: string, basisConfirmed: boolean, origin = "spreadsheet"): Promise<ActionResult<Preview>> {
   const authorized = await access(unitId);
   if (authorized.error) return { error: authorized.error };
   if (basisConfirmed !== true) return { error: "Confirme a base legal antes de gerar a prévia." };
   const rows = batchSchema.safeParse(uploaded);
   const selected = modeSchema.safeParse(mode);
-  if (!rows.success || !selected.success || new TextEncoder().encode(JSON.stringify(rows.data)).byteLength > 262_144) {
-    return { error: "Selecione uma planilha válida com até 500 linhas e 256 KB." };
+  const source = originSchema.safeParse(origin);
+  if (!rows.success || !selected.success || !source.success || new TextEncoder().encode(JSON.stringify(rows.data)).byteLength > 262_144) {
+    return { error: "Selecione um arquivo válido com até 500 linhas e 256 KB." };
   }
   const { data, error } = await authorized.context.client.rpc("preview_store_customer_import", {
-    p_rows: rows.data as Json, p_basis_confirmed: true, p_mode: selected.data,
+    p_rows: rows.data as Json, p_basis_confirmed: true, p_mode: selected.data, p_origin: source.data,
   });
   if (error || !data) return { error: "Não foi possível gerar a prévia. Confira os dados e tente novamente." };
   return readPreview(authorized.context, data, 0);

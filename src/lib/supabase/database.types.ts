@@ -8885,9 +8885,9 @@ export type Database = {
       publish_store_network_catalog: { Args: { p_branch_id: string; p_product_ids: string[]; p_price_editable: boolean }; Returns: Json }
       adjust_store_product_prices: { Args: { p_adjustment_bps: number; p_items: Json }; Returns: Json }
       purge_expired_import_rows: { Args: { p_limit?: number }; Returns: number }
-      preview_store_product_import: { Args: { p_rows: Json; p_mode?: string }; Returns: string }
+      preview_store_product_import: { Args: { p_rows: Json; p_mode?: string; p_origin?: string }; Returns: string }
       apply_store_product_import: { Args: { p_job_id: string }; Returns: Json }
-      preview_store_customer_import: { Args: { p_rows: Json; p_basis_confirmed: boolean; p_mode?: string }; Returns: string }
+      preview_store_customer_import: { Args: { p_rows: Json; p_basis_confirmed: boolean; p_mode?: string; p_origin?: string }; Returns: string }
       apply_store_customer_import: { Args: { p_job_id: string }; Returns: Json }
       store_customer_transfer_options: { Args: { p_customer_id: string }; Returns: Json }
       can_edit_delegated_branch_team: { Args: never; Returns: boolean }

@@ -497,7 +497,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Preencha nome, cpf e telefone (email e nascimento são opcionais) e salve como .csv.",
           "Escolha a planilha e confirme a base legal da loja. Gere a prévia, confira as linhas e aplique as que estão válidas.",
         ],
-        notes: ["Até 500 cadastros PF por lote. Por padrão, os CPFs já cadastrados recebem apenas os campos vazios.", "Cadastrar não abre proposta de crédito."],
+        notes: ["CSV, Excel (.xlsx) e JSON aceitam até 500 cadastros PF por lote. Por padrão, os CPFs já cadastrados recebem apenas os campos vazios.", "Cadastrar não abre proposta de crédito."],
         links: [{ href: "/loja/clientes/cadastros", label: "Cadastro de clientes pelo link" }, { href: "/loja/clientes/novo", label: "Cadastrar cliente" }, { href: "/loja/clientes/importar", label: "Importar clientes" }],
         related: ["ficha-do-cliente", "nova-solicitacao"],
       },
@@ -619,7 +619,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Confira o Resumo e toque em Cadastrar.",
           "Para mudar depois, use Editar, Duplicar produto, Desativar produto ou Reativar produto no menu.",
           "Em Ajustar preços em lote, confira a prévia dos valores antes de aplicar. Preços bloqueados pela matriz ficam fora do reajuste.",
-          "Em Importar produtos, cole o lote em JSON e confira cada mudança na prévia. O modo padrão cadastra novos produtos e completa campos vazios.",
+          "Em Importar produtos, selecione CSV, Excel (.xlsx) ou JSON. Confira cada mudança na prévia. O modo padrão cadastra novos produtos e completa campos vazios.",
         ],
         notes: [
           "Só o responsável cadastra e edita produtos. O custo só o responsável vê.",
