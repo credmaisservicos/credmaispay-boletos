@@ -21,10 +21,6 @@ async function creditOperator() {
   if (!operatorCan(context.membership.operator_role, "credit")) redirect("/acesso-negado");
   return context;
 }
-type Client = Awaited<ReturnType<typeof creditOperator>>["client"];
-
-const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T12:00:00-03:00`) + days * 86_400_000).toISOString().slice(0, 10);
-
 // CPF restrictions -------------------------------------------------------------------------------
 
 type NewRestriction = { cpf: string; category: string; reason: string; expiresOn: string | null };
@@ -107,26 +103,29 @@ export async function assignApplications(formData: FormData) {
 
 // Pre-approvals ----------------------------------------------------------------------------------
 
-type OfferRow = { id: string; amount_cents: number; max_installments: number | null; valid_until: string };
-async function activeOffers(client: Client, selected: string[]) {
-  const { data } = await client.from("cpf_preapprovals").select("id, amount_cents, max_installments, valid_until").in("id", selected).is("revoked_at", null);
-  return (data ?? []) as OfferRow[];
-}
+const offerSelection = z.array(z.tuple([z.uuid(), z.iso.date()])).min(1).max(100)
+  .refine(offers => new Set(offers.map(([id]) => id)).size === offers.length);
 
-/** Adds 30 days (counted from today when already past) to the selected active offers. */
-export async function extendPreapprovals(formData: FormData) {
+async function changePreapprovalBatch(formData: FormData, operation: "extend" | "revoke") {
   const context = await creditOperator();
   const to = back(formData, "/operador/pre-aprovados");
-  const selected = ids(formData);
-  if (!selected.success || !selected.data.length) redirect(withParam(to, "erro=selecao"));
-  const today = todayInBrazil();
-  let done = 0;
-  for (const offer of await activeOffers(context.client, selected.data)) {
-    const { error } = await context.client.rpc("update_preapproval", { p_id: offer.id, p_amount_cents: offer.amount_cents, p_max_installments: offer.max_installments, p_valid_until: addDays(offer.valid_until > today ? offer.valid_until : today, 30) });
-    if (!error) done += 1;
-  }
+  const selected = offerSelection.safeParse([...new Set(formData.getAll("selection"))]
+    .map(value => typeof value === "string" ? value.split(":") : null));
+  if (!selected.success) redirect(withParam(to, "erro=selecao"));
+  const { data, error } = await context.client.rpc("operator_change_preapproval_batch", {
+    p_ids: selected.data.map(([id]) => id), p_validities: selected.data.map(([, validity]) => validity), p_operation: operation,
+  });
+  if (error || !data) redirect(withParam(to, "erro=preaprovado"));
   revalidatePath("/operador/pre-aprovados");
-  redirect(withParam(to, done ? `preaprovado=prorrogado&n=${done}` : "erro=preaprovado"));
+  redirect(withParam(to, `preaprovado=${operation === "extend" ? "prorrogado" : "revogado"}&n=${data}`));
+}
+
+export async function extendPreapprovals(formData: FormData) {
+  await changePreapprovalBatch(formData, "extend");
+}
+
+export async function revokePreapprovals(formData: FormData) {
+  await changePreapprovalBatch(formData, "revoke");
 }
 
 /** Changes limit, installment cap and validity of one active offer. */
@@ -142,21 +141,6 @@ export async function editPreapproval(formData: FormData) {
   if (error) redirect(withParam(to, "erro=preaprovado"));
   revalidatePath("/operador/pre-aprovados");
   redirect(withParam(to, "preaprovado=editado"));
-}
-
-/** Revokes the selected offers through the existing function. */
-export async function revokePreapprovals(formData: FormData) {
-  const context = await creditOperator();
-  const to = back(formData, "/operador/pre-aprovados");
-  const selected = ids(formData);
-  if (!selected.success || !selected.data.length) redirect(withParam(to, "erro=selecao"));
-  let done = 0;
-  for (const id of selected.data) {
-    const { error } = await context.client.rpc("revoke_cpf_preapproval", { p_id: id });
-    if (!error) done += 1;
-  }
-  revalidatePath("/operador/pre-aprovados");
-  redirect(withParam(to, done ? `preaprovado=revogado&n=${done}` : "erro=preaprovado"));
 }
 
 // Reminders to a store (support ticket) ---------------------------------------------------------

@@ -126,7 +126,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
         const person = personOf.get(row.cpf);
         return <li key={row.id} className={`pa-coupon om-lift${active ? "" : " is-off"}${active && left <= 7 ? " is-soon" : ""}`}>
           <div className="pa-coupon-main">
-            <div className="pa-coupon-top"><small>{person ? storeName.get(person.store_id) ?? "Loja" : "Sem cadastro em loja"}</small>{canCredit && active && <label className="pa-pick"><input type="checkbox" form="pa-bulk" name="id" value={row.id} aria-label={`Selecionar ${row.full_name ?? row.cpf}`} /></label>}</div>
+            <div className="pa-coupon-top"><small>{person ? storeName.get(person.store_id) ?? "Loja" : "Sem cadastro em loja"}</small>{canCredit && active && <label className="pa-pick"><input type="checkbox" form="pa-bulk" name="selection" value={`${row.id}:${row.valid_until}`} aria-label={`Selecionar ${row.full_name ?? row.cpf}`} /></label>}</div>
             <strong className="pa-amount">{formatCents(Number(row.amount_cents))}</strong>
             <Link className="row-title" href={`${cpfHref(row.cpf)}#pre-aprovado`}>{row.full_name ?? "CPF sem cadastro"}</Link>
             <small className="text-muted">CPF {formatCpf(row.cpf)} · {row.max_installments ? `em até ${row.max_installments}x` : "parcelas pela regra da loja"}{row.note ? ` · ${row.note}` : ""}</small>
@@ -135,7 +135,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
           </div>
           <div className="pa-coupon-stub"><b>{row.revoked_at ? "—" : active ? left : 0}</b>dias</div>
           {canCredit && <div className="pa-coupon-acts">
-            {active && <form action={extendPreapprovals}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit">Prorrogar 30 dias</button></form>}
+            {active && <form action={extendPreapprovals}><input type="hidden" name="selection" value={`${row.id}:${row.valid_until}`} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit">Prorrogar 30 dias</button></form>}
             {active && <ModalAction label="Editar limite" title="Editar limite" triggerClassName="ob-chip">
               <form action={editPreapproval} className="boleto-form"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="return_to" value={self} />
                 <label>Valor (R$)<input name="amount" required inputMode="decimal" defaultValue={(Number(row.amount_cents) / 100).toFixed(2).replace(".", ",")} /></label>

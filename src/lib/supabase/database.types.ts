@@ -9131,6 +9131,7 @@ export type Database = {
         }
         Returns: Json
       }
+      operator_change_preapproval_batch: { Args: { p_ids: string[]; p_validities: string[]; p_operation: string }; Returns: number }
       operator_preapproval_list: {
         Args: {
           p_filter?: string
