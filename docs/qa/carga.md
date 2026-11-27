@@ -21,7 +21,8 @@ O [executor](../../scripts/run-load-benchmark-local.mjs) abre a porta local 5433
 - O cronômetro vai do primeiro envio SQL à conclusão da leitura das respostas pelo executor. As operações de reserva de webhooks também incluem abertura da transação e rollback. As listas usam o papel autenticado com permissões de operador e as seleções dos crons usam o papel de serviço. O executor fornece as declarações de sessão de teste no banco.
 - O cluster descartável roda com `fsync` desligado. A carga inicial também desliga o commit síncrono. A medição do webhook usa transações revertidas e não representa a latência de uma gravação durável.
 - A carga confirma lotes de até 1.500 clientes ou vendas por transação para liberar os bloqueios por CPF do gatilho de retenção. Ela mantém os gatilhos e os limites de bloqueio ativos.
-- O diretório de lojas lê todas as páginas de mil unidades e consulta as métricas em grupos de 500, como a tela atual. O cenário de vendas inclui contagem, página, enriquecimento e série mensal. Em revisões com a migration `202611270448`, o executor chama a RPC de vendas para compor a página. A conciliação soma página e resumo. A fila de crédito mede a RPC da página.
+- O diretório de lojas lê todas as páginas de mil unidades e consulta as métricas. A partir da migration `202611270453`, o executor chama uma RPC que devolve um objeto de métricas por unidade em um único array JSON. O executor faz a leitura das páginas e a chamada de métricas em sequência na conexão de cada sessão. A tela dispara as duas operações em paralelo. Revisões anteriores usam chamadas de métricas em grupos de 500 unidades.
+- O cenário de vendas inclui contagem, página, enriquecimento e série mensal. A partir da migration `202611270448`, o executor chama a RPC de vendas para compor a página. A conciliação soma página e resumo. A fila de crédito mede a RPC da página.
 - O roteiro cobre a camada SQL e a comunicação local com o Postgres. Carga HTTP com Auth, PostgREST, Next.js e múltiplas jornadas em paralelo, assim como entrega dos crons e vazão com provedores, seguem pendentes.
 
 ## Rodada de 27/11/2026
@@ -50,7 +51,7 @@ A execução reduzida posterior confirmou os nove cenários com a nova RPC de Ve
 node scripts/run-load-benchmark-local.mjs --smoke --explain-stores
 ```
 
-O modo opcional roda depois das medições de latência. Executa `EXPLAIN ANALYZE` com buffers sobre a página de lojas e sobre o SQL interno da RPC migrada. A comparação cria um índice parcial em `installments(store_id) INCLUDE (amount_cents,due_on)` para estados em aberto apenas no banco descartável. Confere se todas as métricas retornadas ficam iguais. Sem `--smoke`, o mesmo modo explica um lote de até 500 lojas sobre a massa completa.
+O modo opcional roda depois das medições de latência. Executa `EXPLAIN ANALYZE` com buffers sobre a página de lojas e sobre o SQL interno da RPC de métricas da primeira rodada. A comparação cria um índice parcial em `installments(store_id) INCLUDE (amount_cents,due_on)` para estados em aberto apenas no banco descartável. Confere se todas as métricas retornadas ficam iguais. Sem `--smoke`, o mesmo modo explica um lote de até 500 lojas sobre a massa completa.
 
 Na rodada diagnóstica com 30 lojas e dez mil parcelas, o banco aplicou 439 migrations. A função de métricas é a mesma da rodada completa.
 
@@ -60,4 +61,24 @@ Na rodada diagnóstica com 30 lojas e dez mil parcelas, o banco aplicou 439 migr
 | Métricas com os índices atuais | 23,001 | 6.370 | 5.012 |
 | Métricas com o índice parcial de cobertura | 22,257 | 6.374 | 5.016 |
 
-O plano de métricas percorreu as parcelas em 30 `Bitmap Heap Scan`. O índice parcial foi escolhido e a leitura do heap permaneceu. Os valores das 30 lojas ficaram iguais. O ganho observado ficou abaixo de 1 ms na consulta reduzida. Uma mudança de índice ou do agrupamento das métricas ainda precisa ser verificada no cenário completo.
+O plano de métricas percorreu as parcelas em 30 `Bitmap Heap Scan`. O índice parcial foi escolhido e a leitura do heap permaneceu. Os valores das 30 lojas ficaram iguais. O ganho observado ficou abaixo de 1 ms na consulta reduzida. O índice experimental ficou restrito ao diagnóstico.
+
+## Reteste com paginação de Clientes e métricas de Lojas
+
+A revisão `dd5f44b8` aplicou 441 migrations no mesmo ambiente PostgreSQL 17.12. A preparação e a conferência da massa completa levaram 586,2 segundos. O executor usou as RPCs novas de Clientes, Vendas e Lojas, com quatro sessões e 24 amostras por cenário. Uma suíte SQL em outro cluster local foi encerrada nos primeiros segundos do cenário de Lojas. As demais medições ocorreram após o encerramento dessa suíte e do navegador.
+
+| Cenário | p50 (ms) | p95 (ms) | Máximo (ms) |
+| --- | ---: | ---: | ---: |
+| Lojas, lista e métricas | 3.897,7 | **4.516,9** | 4.535,8 |
+| Clientes, primeira página sem filtro | 874,5 | 1.217,1 | 1.228,7 |
+| Clientes, busca pelo nome completo | 204,1 | 210,3 | 217,5 |
+| Vendas, página e agregados | 552,3 | **4.270,9** | 4.522,4 |
+| Fila de análise, primeira página | 215,9 | 227,4 | 227,5 |
+| Conciliação, página e resumo | 91,4 | 106,0 | 106,9 |
+| Cron de boletos, parcelas candidatas ao carnê | 559,2 | 862,5 | 864,1 |
+| Cron de boletos, operações incertas | 5,3 | 5,8 | 5,8 |
+| Cron de webhooks, reserva | 1,5 | 1,8 | 2,1 |
+
+A primeira página de Clientes cumpriu a meta com o saldo calculado após a paginação. Lojas passou a calcular os indicadores em um único agrupamento no banco e reduziu o p95 observado de 5.195,9 para 4.516,9 ms. A amostra mais rápida de Lojas ainda levou 3.750,9 ms. O teste SQL de Lojas confirmou equivalência integral com a consulta anterior em mais de mil unidades, incluindo corte de data de Brasília, venda cancelada, saldo, atraso, fila e bloqueio de adesão.
+
+Vendas ficou abaixo de 1,5 s na mediana e acima no p95. A composição da página mudou entre as rodadas e a primeira usava várias consultas diretas. A causa da variação ainda precisa de diagnóstico. Todas as verificações do executor passaram. Ele terminou com código 2 pelos p95 de Lojas e Vendas. A meta de latência e o teste com a pilha HTTP seguem abertos.
