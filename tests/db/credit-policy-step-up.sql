@@ -1,16 +1,19 @@
 do $$
 declare
   v_admin uuid:=gen_random_uuid();
+  v_reviewer uuid:=gen_random_uuid();
   v_change uuid:=gen_random_uuid();
   v_cpf text:='39211234012';
   v_claims jsonb;
   v_validity integer;
+  v_recent jsonb;
+  v_request uuid;
 begin
   select approval_valid_days into v_validity from public.platform_settings where singleton;
-  insert into auth.users(id,email) values(v_admin,v_admin||'@example.invalid');
-  insert into public.user_memberships(user_id,role,operator_role) values(v_admin,'operator','admin');
+  insert into auth.users(id,email) values(v_admin,v_admin||'@example.invalid'),(v_reviewer,v_reviewer||'@example.invalid');
+  insert into public.user_memberships(user_id,role,operator_role) values(v_admin,'operator','admin'),(v_reviewer,'operator','admin');
   insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
-  values(gen_random_uuid(),v_admin,'verified','totp',now(),now());
+  values(gen_random_uuid(),v_admin,'verified','totp',now(),now()),(gen_random_uuid(),v_reviewer,'verified','totp',now(),now());
   v_claims:=jsonb_build_object('role','authenticated','aal','aal2','sub',v_admin,
     'amr',jsonb_build_array(jsonb_build_object('method','mfa/totp','timestamp',floor(extract(epoch from now()))-301)));
   perform set_config('request.jwt.claims',v_claims::text,true);
@@ -32,9 +35,18 @@ begin
     raise exception 'expired confirmation could restore a credit setting';
   exception when invalid_authorization_specification then null; end;
 
-  perform set_config('request.jwt.claims',jsonb_set(v_claims,'{amr,0,timestamp}',to_jsonb(floor(extract(epoch from now()))))::text,true);
+  v_recent:=jsonb_set(v_claims,'{amr,0,timestamp}',to_jsonb(floor(extract(epoch from now()))));
+  perform set_config('request.jwt.claims',v_recent::text,true);
   perform public.set_approval_validity(9);
   perform public.set_auto_approval(false,50000,3);
+  select id into v_request from public.pending_financial_setting_approvals(0) where action='setting:automatic' and requested_by_me;
+  if v_request is not null then
+    perform set_config('request.jwt.claims',(v_recent||jsonb_build_object('sub',v_reviewer))::text,true);
+    if public.approve_financial_settings(v_request) is distinct from 'approved' then
+      raise exception 'second admin could not confirm the automatic approval policy';
+    end if;
+    perform set_config('request.jwt.claims',v_recent::text,true);
+  end if;
   begin
     perform public.set_auto_approval(true,-1,3);
     raise exception 'negative automatic approval ceiling accepted';

@@ -1093,6 +1093,8 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
     }
     case "pending_advance_approvals":
     case "pending_ledger_approvals":
+    case "pending_financial_setting_approvals":
+    case "platform_tariff_schedule":
       return [];
     case "operator_advance_queue": {
       const size = Math.min(Math.max(Number(args.p_size) || 6, 1), 50);

@@ -572,12 +572,13 @@ export async function saveDefaultAddonRate(formData: FormData) {
   const fortnightly = rateSchema.safeParse(value(formData, "fortnightly_percent"));
   if (!monthly.success || !weekly.success || !fortnightly.success) redirect("/operador/configuracoes/taxas?erro=taxa");
   await requireFreshMfa(context.client, "/operador/configuracoes/taxas");
-  const { error } = await context.client.rpc("set_default_payment_rates", {
+  const { data, error } = await context.client.rpc("set_default_payment_rates", {
     p_monthly_rate_bps: monthly.data,
     p_weekly_rate_bps: weekly.data,
     p_fortnightly_rate_bps: fortnightly.data,
   });
   if (error) redirect("/operador/configuracoes/taxas?erro=taxa");
+  if (data === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
   revalidatePath("/operador/configuracoes", "layout");
   revalidatePath("/operador/fila");
   redirect("/operador/configuracoes/taxas?salvo=1");

@@ -104,8 +104,9 @@ export async function savePlatformFees(formData: FormData) {
     redirect("/operador/configuracoes/tarifas?erro=tarifas");
   }
   await requireFreshMfa(context.client, "/operador/configuracoes/tarifas");
-  const { error } = await context.client.rpc("set_platform_fees", { p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup, p_trial_days: trialDays, p_setup_block_days: blockDays });
+  const { data, error } = await context.client.rpc("set_platform_fees", { p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup, p_trial_days: trialDays, p_setup_block_days: blockDays });
   if (error) redirect("/operador/configuracoes/tarifas?erro=tarifas");
+  if (data === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
   revalidatePath("/operador/configuracoes", "layout");
   redirect("/operador/configuracoes/tarifas?tarifas=1");
 }
@@ -149,8 +150,9 @@ export async function saveCollectionPolicy(formData: FormData) {
     redirect("/operador/configuracoes/cobranca?erro=cobranca");
   }
   await requireFreshMfa(context.client, "/operador/configuracoes/cobranca");
-  const { error } = await context.client.rpc("set_collection_policy", { p_late_fee_bps: fee, p_late_interest_monthly_bps: interest, p_reminder_days_before: before, p_overdue_reminder_days: after });
+  const { data, error } = await context.client.rpc("set_collection_policy", { p_late_fee_bps: fee, p_late_interest_monthly_bps: interest, p_reminder_days_before: before, p_overdue_reminder_days: after });
   if (error) redirect("/operador/configuracoes/cobranca?erro=cobranca");
+  if (data === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
   revalidatePath("/operador/configuracoes", "layout");
   revalidatePath("/operador/vencidas");
   redirect("/operador/configuracoes/cobranca?cobranca=1");

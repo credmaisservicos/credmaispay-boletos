@@ -37,8 +37,9 @@ export async function saveAutoApproval(formData: FormData) {
   const minPaid = Number(field(formData, "auto_min_paid"));
   if (!Number.isSafeInteger(maxCents) || maxCents > 10_000_000 || !Number.isInteger(minPaid) || minPaid < 1 || minPaid > 100) redirect("/operador/configuracoes/aprovacao-automatica?erro=automatica");
   await requireFreshMfa(context.client, "/operador/configuracoes/aprovacao-automatica");
-  const { error } = await context.client.rpc("set_auto_approval", { p_enabled: formData.get("auto_enabled") === "on", p_max_cents: maxCents, p_min_paid: minPaid });
+  const { data, error } = await context.client.rpc("set_auto_approval", { p_enabled: formData.get("auto_enabled") === "on", p_max_cents: maxCents, p_min_paid: minPaid });
   if (error) redirect("/operador/configuracoes/aprovacao-automatica?erro=automatica");
+  if (data === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
   revalidatePath("/operador/configuracoes", "layout");
   redirect("/operador/configuracoes/aprovacao-automatica?automatica=1");
 }

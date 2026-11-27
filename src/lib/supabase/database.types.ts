@@ -8685,6 +8685,12 @@ export type Database = {
         Args: { p_id: string }
         Returns: Json
       }
+      pending_financial_setting_approvals: {
+        Args: { p_page?: number }
+        Returns: { id: string; action: string; store_name: string | null; requested_at: string; requested_by_me: boolean; review_details: Json }[]
+      }
+      approve_financial_settings: { Args: { p_id: string }; Returns: string }
+      revert_platform_settings: { Args: { p_event: string; p_keys: string[] }; Returns: string }
       pending_asaas_refund_approvals: {
         Args: { p_events: string[] }
         Returns: {
@@ -9684,7 +9690,7 @@ export type Database = {
       schedule_overdue_reminders: { Args: { p_pix?: boolean }; Returns: number }
       set_agreement_max_discount: {
         Args: { p_bps: number }
-        Returns: undefined
+        Returns: string
       }
       set_agreement_offer_rules: {
         Args: {
@@ -9699,7 +9705,7 @@ export type Database = {
       set_approval_validity: { Args: { p_days: number }; Returns: undefined }
       set_auto_approval: {
         Args: { p_enabled: boolean; p_max_cents: number; p_min_paid: number }
-        Returns: undefined
+        Returns: string
       }
       set_beneficiary_contact: {
         Args: {
@@ -9740,7 +9746,7 @@ export type Database = {
           p_overdue_reminder_days: number[]
           p_reminder_days_before: number
         }
-        Returns: undefined
+        Returns: string
       }
       set_cpf_credit_limit: {
         Args: { p_cpf: string; p_limit_cents: number; p_reason: string }
@@ -9760,7 +9766,7 @@ export type Database = {
       }
       set_default_addon_rate: {
         Args: { p_rate_bps: number }
-        Returns: undefined
+        Returns: string
       }
       set_default_payment_rates: {
         Args: {
@@ -9768,7 +9774,7 @@ export type Database = {
           p_monthly_rate_bps: number
           p_weekly_rate_bps: number
         }
-        Returns: undefined
+        Returns: string
       }
       set_field_agent: {
         Args: {
@@ -9820,7 +9826,7 @@ export type Database = {
           p_setup_fee_cents: number
           p_trial_days: number
         }
-        Returns: undefined
+        Returns: string
       }
       set_platform_notice: {
         Args: { p_text: string; p_until: string }
@@ -9875,7 +9881,7 @@ export type Database = {
           p_monthly_fee_cents: number
           p_store_id: string
         }
-        Returns: undefined
+        Returns: string
       }
       set_store_fees_with_setup: {
         Args: {
@@ -9884,7 +9890,7 @@ export type Database = {
           p_setup_fee_cents: number | null
           p_store_id: string
         }
-        Returns: undefined
+        Returns: string
       }
       set_store_membership_active: {
         Args: { p_active: boolean; p_user_id: string }

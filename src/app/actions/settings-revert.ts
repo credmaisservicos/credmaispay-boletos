@@ -22,8 +22,35 @@ export async function revertSettingsChange(formData: FormData) {
   const parsed = input.safeParse({ event: formData.get("event"), keys: formData.getAll("keys").map(String) });
   if (!parsed.success || parsed.data.keys.some((key) => !REVERTIBLE_SETTINGS.has(key))) redirect(`${back}?erro=desfazer`);
   await requireFreshMfa(context.client, back);
-  const { error } = await context.client.rpc("revert_platform_settings", { p_event: parsed.data.event, p_keys: parsed.data.keys });
+  const { data, error } = await context.client.rpc("revert_platform_settings", { p_event: parsed.data.event, p_keys: parsed.data.keys });
   if (error) redirect(`${back}?erro=desfazer`);
+  if (data === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
+  if (data === "protected_terms" || data === "scheduled_exists") redirect(`/operador/configuracoes/tarifas?erro=${data}`);
   revalidatePath("/operador/configuracoes", "layout");
   redirect(`${back}?desfeito=1`);
+}
+
+export async function approveFinancialSetting(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role, "admin")) redirect("/acesso-negado");
+  const back = "/operador/financeiro/aprovacoes";
+  const id = z.uuid().safeParse(formData.get("approval_id"));
+  if (!id.success) redirect(`${back}?erro=changed`);
+  await requireFreshMfa(context.client, back);
+  const { data, error } = await context.client.rpc("approve_financial_settings", { p_id: id.data });
+  if (error) redirect(`${back}?erro=unavailable`);
+  if (data === "protected_terms" || data === "scheduled_exists") redirect(`/operador/configuracoes/tarifas?erro=${data}`);
+  if (data === "scheduled") {
+    revalidatePath(back);
+    revalidatePath("/operador/configuracoes/tarifas");
+    redirect("/operador/configuracoes/tarifas?agendada=1");
+  }
+  if (data !== "approved") redirect(`${back}?erro=${data === "own_request" ? "own_request" : "changed"}`);
+  revalidatePath("/operador/configuracoes", "layout");
+  revalidatePath("/operador/lojas/[id]", "page");
+  revalidatePath("/operador/fila");
+  revalidatePath("/operador/vencidas");
+  revalidatePath(back);
+  redirect(`${back}?resultado=aplicada`);
 }

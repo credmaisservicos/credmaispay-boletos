@@ -9,6 +9,8 @@ const { requireFreshMfa } = loadTs("src/lib/auth/step-up.ts", {
   "./step-up-target": loadTs("src/lib/auth/step-up-target.ts"),
 });
 const storeId = "00000000-0000-4000-8000-000000000319";
+const dualSettingsActions = new Set(["saveAutoApproval", "saveDefaultAddonRate", "savePlatformFees", "saveCollectionPolicy",
+  "saveStoreFees", "saveAgreementMaxDiscount", "revertSettingsChange"]);
 
 for (const [area, action, rpc, fields] of [
   ["flow", "saveApprovalValidity", "set_approval_validity", { approval_valid_days: "9" }],
@@ -17,6 +19,7 @@ for (const [area, action, rpc, fields] of [
   ["settings-revert", "revertSettingsChange", "revert_platform_settings", {
     event: "00000000-0000-4000-8000-000000000123", keys: "approval_valid_days",
   }],
+  ["settings-revert", "approveFinancialSetting", "approve_financial_settings", { approval_id: storeId }],
   ["applications", "saveDefaultAddonRate", "set_default_payment_rates", {
     monthly_percent: "5", weekly_percent: "2", fortnightly_percent: "3",
   }],
@@ -32,14 +35,17 @@ for (const [area, action, rpc, fields] of [
 ]) {
   test(`${action} requires recent MFA before writing credit policy`, async () => {
     const calls = [];
+    const inputs = [];
     const now = Math.floor(Date.now() / 1000);
     let timestamp = now - 301;
+    const confirms = action === "approveFinancialSetting";
+    let result = confirms ? "approved" : undefined;
     const settings = { select: () => settings, eq: () => settings, maybeSingle: async () => ({ data: { max_installments_by_segment: {} } }) };
     const context = {
       membership: { active: true, role: "operator", operator_role: "admin" },
       client: {
         auth: { getClaims: async () => ({ data: { claims: { aal: "aal2", amr: [{ method: "mfa/totp", timestamp }] } } }) },
-        rpc: async name => { calls.push(name); return { error: null }; },
+        rpc: async (name, args) => { calls.push(name); inputs.push(args); return { data: result, error: null }; },
         from: () => settings,
       },
     };
@@ -63,7 +69,12 @@ for (const [area, action, rpc, fields] of [
     await assert.rejects(actions[action](form), { message: /^\/entrar\/verificar\?confirmar=1/ });
     assert.deepEqual(calls, []);
     timestamp = now - 1;
-    await assert.rejects(actions[action](form), { message: /^\/operador\/.*=1(?:#.*)?$/ });
+    await assert.rejects(actions[action](form), { message: confirms ? "/operador/financeiro/aprovacoes?resultado=aplicada" : /^\/operador\/.*=1(?:#.*)?$/ });
     assert.deepEqual(calls, [rpc]);
+    if (dualSettingsActions.has(action)) {
+      result = "awaiting_second";
+      await assert.rejects(actions[action](form), { message: "/operador/financeiro/aprovacoes?resultado=solicitada" });
+      assert.deepEqual(calls, [rpc, rpc]);
+    }
   });
 }

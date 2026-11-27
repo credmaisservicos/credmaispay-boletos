@@ -17,6 +17,15 @@ async function call(method, path, { token, key = ANON, body, headers = {} } = {}
 }
 const service = (m, p, b, h) => call(m, p, { key: SECRET, token: SECRET, body: b, headers: h });
 const rpc = (s, n, a) => call("POST", `/rest/v1/rpc/${n}`, { token: s.access_token, body: a });
+async function changeSetting(first, reviewer, rpcName, args, action, expected) {
+  const requested = await rpc(first, rpcName, args);
+  if (requested.data === "unchanged") return true;
+  if (!requested.ok || requested.data !== "awaiting_second") return false;
+  const pending = await rpc(first, "pending_financial_setting_approvals", { p_page: 0 });
+  const item = pending.data?.find?.(row => row.action === action && row.requested_by_me
+    && Object.entries(expected).every(([key, value]) => row.review_details?.after?.[key] === value));
+  return Boolean(item && (await rpc(reviewer, "approve_financial_settings", { p_id: item.id })).data === "approved");
+}
 const get = (s, path) => call("GET", `/rest/v1/${path}`, { token: s.access_token });
 const day = (o = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + o * 86400000));
 async function makeUser(label) {
@@ -43,9 +52,10 @@ const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA
 const months = [1, 2, 3].map((b) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - b); return d.toISOString().slice(0, 8) + "01"; });
 
 console.log("\n## Onda 8");
-let token = null, originalMax = null, adminSession = null;
+let token = null, originalMax = null, adminSession = null, reviewerSession = null;
 try {
   const admin = await makeOperator("admin21", "admin"), analyst = await makeOperator("analista21", "analyst"), finance = await makeOperator("financeiro21", "finance");
+  const reviewer = await makeOperator("revisor21", "admin"); reviewerSession = reviewer.session;
   const A = admin.session, AN = analyst.session, F = finance.session; adminSession = A;
   const storeId = (await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: `loja-teste-qa-${tag}` })).data;
   const storeB = (await rpc(A, "create_store", { p_name: `Loja Teste QA B ${tag}`, p_slug: `loja-teste-qa-b-${tag}` })).data;
@@ -59,7 +69,9 @@ try {
 
   // Per-store fees
   check("analista não muda condições da loja", !(await rpc(AN, "set_store_fees", { p_store_id: storeId, p_commission_rate_bps: 500, p_monthly_fee_cents: 0 })).ok);
-  check("admin define comissão e isenção", (await rpc(A, "set_store_fees", { p_store_id: storeId, p_commission_rate_bps: 500, p_monthly_fee_cents: 0 })).ok);
+  check("dois administradores definem comissão e isenção", await changeSetting(A, reviewerSession, "set_store_fees",
+    { p_store_id: storeId, p_commission_rate_bps: 500, p_monthly_fee_cents: 0 }, "setting:unit_tariffs",
+    { commission_rate_bps: 500, monthly_fee_cents: 0 }));
   const fees = (await rpc(S, "store_effective_fees", {})).data?.[0];
   check("loja vê as próprias condições", fees?.commission_rate_bps === 500 && Number(fees?.monthly_fee_cents) === 0, JSON.stringify(fees));
 
@@ -101,13 +113,14 @@ try {
   // Agreement discount cap
   originalMax = (await service("GET", "/rest/v1/platform_settings?singleton=eq.true&select=agreement_max_discount_bps")).data?.[0]?.agreement_max_discount_bps ?? 10000;
   check("analista não muda o teto", !(await rpc(AN, "set_agreement_max_discount", { p_bps: 100 })).ok);
-  check("admin define teto de desconto", (await rpc(A, "set_agreement_max_discount", { p_bps: 2000 })).ok);
+  check("dois administradores definem teto de desconto", await changeSetting(A, reviewerSession, "set_agreement_max_discount",
+    { p_bps: 2000 }, "setting:discount", { agreement_max_discount_bps: 2000 }));
   const agreement = (bps) => rpc(F, "create_agreement", { p_sale_id: saleId, p_installment_ids: [inst[2].id], p_discount_bps: bps, p_entry_cents: 0, p_installment_count: 2, p_first_due_on: day(5), p_note: "QA" });
   const above = await agreement(5000);
   check("acordo acima do teto recusado", !above.ok, JSON.stringify(above.data));
   check("acordo dentro do teto aceito", (await agreement(1500)).ok);
   const changes = (await get(AN, "security_events?event_type=eq.settings.changed&order=created_at.desc&limit=5&select=details,actor_id")).data ?? [];
-  check("mudança de configuração registrada", changes.some((e) => e.actor_id === admin.id && e.details?.agreement_max_discount_bps?.para === 2000));
+  check("mudança de configuração registrada", originalMax === 2000 || changes.some((e) => e.actor_id === reviewer.id && e.details?.agreement_max_discount_bps?.para === 2000));
   check("loja não vê eventos da plataforma", ((await get(S, "security_events?store_id=is.null&select=id")).data ?? []).length === 0);
 
   // Ending sessions
@@ -162,7 +175,8 @@ try {
 } catch (error) {
   check("execução", false, error instanceof Error ? error.message : String(error));
 } finally {
-  if (originalMax !== null && adminSession) await rpc(adminSession, "set_agreement_max_discount", { p_bps: originalMax });
+  if (originalMax !== null && adminSession && reviewerSession) check("restaura teto de desconto", await changeSetting(adminSession, reviewerSession,
+    "set_agreement_max_discount", { p_bps: originalMax }, "setting:discount", { agreement_max_discount_bps: originalMax }));
   if (token) await call("POST", "/rest/v1/rpc/customer_logout", { body: { p_token: token } });
   // Alerts this run sent to real operators (no QA store): settings changes and the LGPD request.
   await service("DELETE", `/rest/v1/user_notifications?created_at=gte.${encodeURIComponent(startedAt)}&store_id=is.null&event_type=eq.sensitive.action&details->>action=in.(settings.changed,lgpd.anonymized)`);

@@ -45,8 +45,9 @@ export async function saveAgreementMaxDiscount(formData: FormData) {
   const bps = percentToBps(field(formData, "max_discount_percent"));
   if (!Number.isInteger(bps)) redirect("/operador/configuracoes/descontos?erro=desconto");
   await requireFreshMfa(context.client, "/operador/configuracoes/descontos");
-  const { error } = await context.client.rpc("set_agreement_max_discount", { p_bps: bps });
+  const { data, error } = await context.client.rpc("set_agreement_max_discount", { p_bps: bps });
   if (error) redirect("/operador/configuracoes/descontos?erro=desconto");
+  if (data === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
   revalidatePath("/operador/configuracoes", "layout");
   redirect("/operador/configuracoes/descontos?desconto=1");
 }
@@ -65,8 +66,9 @@ export async function saveStoreFees(formData: FormData) {
   const setup = setupText ? moneyToCents(setupText) : null;
   if ((commission !== null && !Number.isInteger(commission)) || (fee !== null && !Number.isSafeInteger(fee)) || (setup !== null && !Number.isSafeInteger(setup))) redirect(`${back}?erro=condicoes#condicoes`);
   await requireFreshMfa(context.client, `${back}#condicoes`);
-  const { error } = await context.client.rpc("set_store_fees_with_setup", { p_store_id: storeId.data, p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup });
+  const { data, error } = await context.client.rpc("set_store_fees_with_setup", { p_store_id: storeId.data, p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup });
   if (error) redirect(`${back}?erro=condicoes#condicoes`);
+  if (data === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
   revalidatePath(back);
   redirect(`${back}?condicoes=1#condicoes`);
 }
