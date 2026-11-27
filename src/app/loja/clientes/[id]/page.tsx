@@ -19,15 +19,13 @@ import { CustomerFile } from "@/components/customer-file";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { StoreCustomerNetworkTransfer } from "@/components/store/customer-network-transfer";
 import { DUPLICATE_REVIEW_CAPABILITIES } from "@/lib/store/customer-duplicate-review";
-import { sealQuery } from "@/lib/security/document-ref.mjs";
+import { customerFileNavigation } from "@/lib/store/customer-file-navigation";
 import { StoreToast } from "@/components/store/store-toast";
 import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
-
-const CUSTOMER_LIST = "/loja/clientes";
-const RETURN_FILTERS = ["q", "ref", "filtro", "bairro", "valor", "etiqueta", "pagina"] as const;
+import { openRepurchaseInvitation } from "@/app/loja/recompra/actions";
 
 const RELATIONS: Record<string, string> = { familiar: "Familiar", conjuge: "Cônjuge", amigo: "Amigo(a)", trabalho: "Trabalho", vizinho: "Vizinho(a)", outro: "Outro" };
 const TABS = [["resumo", "Resumo"], ["compras", "Compras"], ["contatos", "Contatos"], ["historico", "Histórico"]] as const;
@@ -38,28 +36,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const filters = new URLSearchParams();
-  if (typeof query.voltar === "string" && query.voltar.length <= 1800) {
-    const source = new URLSearchParams(query.voltar);
-    for (const key of RETURN_FILTERS) {
-      const value = source.get(key);
-      if (value && value.length <= 150) filters.set(key, value);
-    }
-  }
-  const returnQuery = sealQuery(CUSTOMER_LIST, filters) ?? filters.toString();
-  const cameFromLate = query.origem === "atraso";
-  const latePage = typeof query.pagina === "string" && /^\d{1,6}$/.test(query.pagina) ? Number(query.pagina) : 1;
-  const returnHref = cameFromLate ? `/loja/cobrancas${latePage > 1 ? `?pagina=${latePage}` : ""}` : returnQuery ? `${CUSTOMER_LIST}?${returnQuery}` : CUSTOMER_LIST;
-  const returnLabel = cameFromLate ? "Clientes em atraso" : "Clientes";
-  const detailHref = (tab: string) => {
-    const search = new URLSearchParams();
-    if (tab !== "resumo") search.set("aba", tab);
-    if (cameFromLate) {
-      search.set("origem", "atraso");
-      if (latePage > 1) search.set("pagina", String(latePage));
-    } else if (returnQuery) search.set("voltar", returnQuery);
-    return `${CUSTOMER_LIST}/${id}${search.size ? `?${search}` : ""}`;
-  };
+  const { returnHref, returnLabel, detailHref, detailParams } = customerFileNavigation(id, query);
   const { client, storeId, storeName, user, membership } = await requireStoreCan("clientes_ler");
   const { data: customer, error: customerError } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at, archived_at")
     .eq("id", id).eq("store_id", storeId).maybeSingle();
@@ -68,25 +45,28 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     <ErrorNote retry>Não foi possível carregar a ficha.</ErrorNote>
   </div>;
   if (!customer) notFound();
-  const [{ data: notes, error: notesError }, { data: tagRow, error: tagsError }, { data: references, error: referencesError }] = await Promise.all([
+  // Tabs live in the URL so they survive reloads and contact actions.
+  const tab = TABS.some(([key]) => key === query.aba) ? query.aba! : query.nota || query.referencia || ["referencia", "nota", "nota-permissao"].includes(query.erro ?? "") ? "contatos" : "resumo";
+  const showContact = tab === "resumo" || tab === "contatos";
+  const phone = customer.phone.replace(/\D/g, "");
+  const hasPhone = phone.length >= 10;
+  const canSell = storeCan(membership, "propostas_criar");
+  const canManage = storeCan(membership, "clientes_editar");
+  const [{ data: notes, error: notesError }, { data: tagRow, error: tagsError }, { data: references, error: referencesError }, invitation] = await Promise.all([
     client.from("store_customer_notes").select("id, kind, body, remind_on, done, created_by, created_at, done_changed_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(100),
     client.from("store_customer_tags").select("tags, favorite").eq("customer_id", id).maybeSingle(),
     client.from("customer_references").select("id, name, phone, relation").eq("customer_id", id).order("created_at"),
+    showContact && canSell && hasPhone && !customer.archived_at
+      ? client.rpc("store_repurchase_invitation_available", { p_customer_id: customer.id }) : { data: false, error: null },
   ]);
   const undoNote = query.nota === "feito" ? notes?.find((note) => note.id === query.desfazer && note.done && note.done_changed_at === query.versao
     && (note.created_by === user.id || membership.role === "store_admin")) : null;
   const undoMs = undoNote && typeof query.versao === "string" ? noteUndoRemaining(query.versao) : 0;
-  const phone = customer.phone.replace(/\D/g, "");
   const tags: string[] = tagRow?.tags ?? [];
 
   const firstName = customer.full_name.split(" ")[0];
-  const canSell = storeCan(membership, "propostas_criar");
-  const canManage = storeCan(membership, "clientes_editar");
-  const hasPhone = phone.length >= 10;
   // Ready message for the counter: opens the customer's chat with the text filled in; nothing is sent by the system.
   const greeting = `Olá, ${firstName}! Aqui é da ${storeName}. Tudo bem? Estou à disposição para o que precisar.`;
-  // Tabs live in the URL (?aba=) so they render on the server and survive reloads; after saving a note or reference the file reopens on Contatos.
-  const tab = TABS.some(([key]) => key === query.aba) ? query.aba! : query.nota || query.referencia || ["referencia", "nota", "nota-permissao"].includes(query.erro ?? "") ? "contatos" : "resumo";
   return <div className="page-content ob-page cf-page">
     <header className="ob-hello om-rise">
       <div className="min-w-0"><StoreCrumb parent={returnLabel} href={returnHref}>Ficha</StoreCrumb>
@@ -109,13 +89,19 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
       </form>} />
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
     <nav className="ob-chips cf-tabs" aria-label="Seções da ficha">{TABS.map(([key, label]) => <Link key={key} className="ob-chip" href={detailHref(key)} aria-current={tab === key ? "page" : undefined} scroll={false}>{label}</Link>)}</nav>
-    {query.erro && query.erro !== "gestao" && <div className="form-error mb-3" role="alert">{query.erro === "nota-desfazer" ? "O prazo para desfazer passou ou o lembrete já mudou. Confira a situação atual." : query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : query.erro === "etiquetas" ? `Não foi possível salvar a etiqueta. Use de 1 a 24 caracteres, até ${MAX_CUSTOMER_TAGS} por cliente.` : query.erro === "etiquetas-permissao" ? "Seu perfil não permite alterar etiquetas. Fale com o responsável da loja." : "Não foi possível salvar. Confira o texto."}</div>}
-    {(tab === "resumo" || tab === "contatos") && <section className="ob-card cf-contact" aria-labelledby="customer-contact">
+    {query.erro && query.erro !== "gestao" && <div className="form-error mb-3" role="alert">{query.erro === "convite" ? "O convite está indisponível. Confira a unidade ativa e a autorização do cliente para convites no WhatsApp." : query.erro === "nota-desfazer" ? "O prazo para desfazer passou ou o lembrete já mudou. Confira a situação atual." : query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : query.erro === "etiquetas" ? `Não foi possível salvar a etiqueta. Use de 1 a 24 caracteres, até ${MAX_CUSTOMER_TAGS} por cliente.` : query.erro === "etiquetas-permissao" ? "Seu perfil não permite alterar etiquetas. Fale com o responsável da loja." : "Não foi possível salvar. Confira o texto."}</div>}
+    {showContact && <section className="ob-card cf-contact" aria-labelledby="customer-contact">
       <div><h2 id="customer-contact">Falar com {firstName}</h2>{hasPhone ? <strong className="cf-contact-number">{maskPhone(phone)}</strong> : <p className="ob-quiet">Sem celular válido no cadastro. {canManage ? "Use Ações para editar o cadastro." : "Peça a atualização à pessoa responsável pelos cadastros."}</p>}</div>
       {hasPhone && <div className="cf-contact-acts">
         <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(greeting)}`} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${customer.full_name} com a mensagem pronta`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>
         <a className="ob-btn" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}, ${maskPhone(phone)}`}><Phone size={16} aria-hidden /> Ligar</a>
-        {canSell && !customer.archived_at && <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá, ${firstName}! Aqui é da ${storeName}. Temos novidades na loja e você pode comprar no carnê de novo. Quer ver as opções? Uma nova proposta depende de análise.`)}`} target="_blank" rel="noreferrer"><Sparkles size={16} aria-hidden /> Convidar para recomprar</a>}
+        {!invitation.error && invitation.data === true && <form action={openRepurchaseInvitation}>
+          <input type="hidden" name="customer_id" value={customer.id} />
+          <input type="hidden" name="unidade" value={storeId} />
+          <input type="hidden" name="origem_convite" value="ficha" />
+          {Array.from(detailParams(tab)).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
+          <PendingSubmit className="ob-btn" pendingLabel="Conferindo autorização…"><Sparkles size={16} aria-hidden /> Convidar para recomprar</PendingSubmit>
+        </form>}
       </div>}
     </section>}
     {tab === "resumo" && <>

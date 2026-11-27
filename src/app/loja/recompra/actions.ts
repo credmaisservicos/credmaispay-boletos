@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireStoreCan } from "@/lib/store/context";
+import { customerFileNavigation } from "@/lib/store/customer-file-navigation";
 import { storeContactPhone } from "@/lib/store/list-filters";
 import { repurchaseFilters, repurchaseQuery } from "@/lib/store/repurchase";
 
@@ -23,8 +24,12 @@ export async function markRepurchaseContacted(form: FormData) {
 export async function openRepurchaseInvitation(form: FormData) {
   const { client, storeId } = await requireStoreCan("clientes_ler");
   const query = repurchaseQuery(repurchaseFilters(Object.fromEntries(form)));
-  const unavailable = `/loja/recompra?${query}&erro=convite`;
   const id = z.uuid().safeParse(form.get("customer_id"));
+  const unavailable = id.success && form.get("origem_convite") === "ficha"
+    ? customerFileNavigation(id.data, {
+      origem: form.get("origem"), pagina: form.get("pagina"), voltar: form.get("voltar"),
+    }).detailHref(form.get("aba") === "contatos" ? "contatos" : "resumo", "convite")
+    : `/loja/recompra?${query}&erro=convite`;
   if (!id.success || form.get("unidade") !== storeId) redirect(unavailable);
   const { data, error } = await client.rpc("store_repurchase_invitation", { p_customer_id: id.data });
   const invitation = invitationSchema.safeParse(data);

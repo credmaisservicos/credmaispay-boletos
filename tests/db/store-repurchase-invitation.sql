@@ -7,6 +7,7 @@ select set_config('request.jwt.claims',jsonb_build_object('role','authenticated'
 set local role authenticated;
 do $$declare v_customer uuid:=current_setting('qa.sm.customer_a')::uuid; begin
   if public.store_repurchase_list()#>>'{0,whatsapp_invite_available}' is distinct from 'false'
+    or public.store_repurchase_invitation_available(v_customer) is distinct from false
     or public.store_repurchase_invitation(v_customer) is not null then raise exception 'verified phone inferred permission'; end if;
 end $$;
 reset role;
@@ -23,6 +24,9 @@ select set_config('request.jwt.claims',jsonb_build_object('role','authenticated'
 set local role authenticated;
 do $$begin
   if public.store_repurchase_invitation(current_setting('qa.sm.customer_a')::uuid) is not null then raise exception 'unrelated store received invitation data'; end if;
+  if public.store_repurchase_invitation_available(current_setting('qa.sm.customer_a')::uuid) is distinct from false then
+    raise exception 'unrelated store received invitation availability';
+  end if;
 end $$;
 reset role;
 
@@ -30,6 +34,7 @@ select set_config('request.jwt.claims',jsonb_build_object('role','authenticated'
 set local role authenticated;
 do $$declare v_customer uuid:=current_setting('qa.sm.customer_a')::uuid; begin
   if public.store_repurchase_list()#>>'{0,whatsapp_invite_available}' is distinct from 'true'
+    or public.store_repurchase_invitation_available(v_customer) is distinct from true
     or public.store_repurchase_invitation(v_customer)->>'phone' is distinct from '11900000001' then
     raise exception 'authorized offer did not resolve the verified phone'; end if;
 end $$;
@@ -71,6 +76,14 @@ select set_config('request.jwt.claims',jsonb_build_object('role','authenticated'
 set local role authenticated;
 do $$declare v_customer uuid:=current_setting('qa.sm.customer_a')::uuid; begin
   if public.store_repurchase_list()#>>'{0,whatsapp_invite_available}' is distinct from 'false'
+    or public.store_repurchase_invitation_available(v_customer) is distinct from false
     or public.store_repurchase_invitation(v_customer) is not null then raise exception 'a previously offered action survived revocation'; end if;
 end $$;
 reset role;
+
+do $$begin
+  if has_function_privilege('anon','public.store_repurchase_invitation_available(uuid)','execute')
+    or has_function_privilege('service_role','public.store_repurchase_invitation_available(uuid)','execute') then
+    raise exception 'the availability check is accessible without an authenticated store session';
+  end if;
+end $$;

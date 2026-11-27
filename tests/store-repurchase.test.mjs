@@ -4,6 +4,7 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { loadTs } from './_ts-module.mjs';
 import { queryText } from '../src/lib/ui/search-params.mjs';
+import * as documentRef from '../src/lib/security/document-ref.mjs';
 import { z } from 'zod';
 
 test('recompra aplica os mesmos filtros de contato, pagamento e busca no CSV e na lista', () => {
@@ -137,4 +138,90 @@ test('lista mantém a conversa individual sem texto quando não há convite auto
   assert.match(html, /href="https:\/\/wa\.me\/5511900009991".*Abrir conversa no WhatsApp/);
   assert.match(html, /<form[^>]*>.*name="customer_id" value="2".*Abrir convite no WhatsApp/);
   assert.doesNotMatch(html, /wa\.me.*\?text=|wa\.me\/5511900009992/);
+});
+
+const customerId = '11111111-1111-4111-8111-111111111111';
+const customerUnit = '22222222-2222-4222-8222-222222222222';
+function fileNavigation() {
+  return loadTs('src/lib/store/customer-file-navigation.ts', { '@/lib/security/document-ref.mjs': documentRef });
+}
+
+test('ficha só mostra a opção comercial após consulta booleana e mantém o contato neutro', async () => {
+  const calls = [];
+  let allowed = false;
+  const customer = {
+    id: customerId, full_name: 'Pessoa QA', phone: '11900009999', cpf: '11144477735', email: '', archived_at: null,
+    created_at: '2026-09-03T10:00:00Z',
+  };
+  const empty = () => null;
+  const button = ({ children }) => jsxRuntime.jsx('button', { children });
+  const icons = { Calculator: empty, Contact: empty, FilePlus2: empty, MessageCircle: empty, NotebookPen: empty,
+    Phone: empty, Sparkles: empty, UserRound: empty };
+  const from = name => {
+    const result = { data: name === 'customers' ? customer : name === 'store_customer_tags' ? null : [] };
+    const query = new Proxy({}, { get(_, key) { return key === 'then' ? resolve => resolve(result) : () => query; } });
+    return query;
+  };
+  const { default: Page } = loadTs('src/app/loja/clientes/[id]/page.tsx', {
+    'react/jsx-runtime': jsxRuntime, 'next/link': { default: ({ scroll, ...props }) => jsxRuntime.jsx('a', props) }, 'lucide-react': icons,
+    '@/lib/security/document-ref.mjs': documentRef, '@/lib/store/customer-file-navigation': fileNavigation(),
+    '@/lib/ui/masks': { maskPhone: String, hideCpf: String }, '@/lib/ui/labels': { formatCpf: String, formatDay: String },
+    '@/lib/store/permissions': { storeCan: (_, capability) => capability === 'propostas_criar' },
+    '@/lib/store/customer-duplicate-review': { DUPLICATE_REVIEW_CAPABILITIES: ['clientes_editar'] },
+    '@/lib/customer/email': { isLegacyImportedCustomerEmail: () => false },
+    '@/components/store/store-toast': { StoreToast: empty }, '@/components/store/store-crumb': { StoreCrumb: empty },
+    '@/components/customer-file': { CustomerFile: empty }, '@/components/pending-submit': { PendingSubmit: button },
+    '@/app/loja/recompra/actions': { openRepurchaseInvitation() {} },
+    '@/lib/store/context': { requireStoreCan: async () => ({
+      storeId: customerUnit, storeName: 'Unidade QA', user: { id: 'user' }, membership: { role: 'store_staff' },
+      client: { from, async rpc(name, args) { calls.push({ name, args }); return { data: allowed }; } },
+    }) },
+  });
+  const view = async () => renderToStaticMarkup(await Page({ params: Promise.resolve({ id: customerId }), searchParams: Promise.resolve({}) }));
+  const denied = await view();
+  assert.doesNotMatch(denied, /Convidar para recomprar|novidades na loja|comprar no carn/);
+  assert.match(denied, /href="https:\/\/wa\.me\/5511900009999\?text=Ol.*Tudo%20bem/);
+  assert.deepEqual(calls, [{ name: 'store_repurchase_invitation_available', args: { p_customer_id: customerId } }]);
+  allowed = true;
+  const eligible = await view();
+  assert.match(eligible, /<form[^>]*>.*name="customer_id".*Convidar para recomprar/);
+  assert.doesNotMatch(eligible, /novidades na loja|comprar no carn/);
+  customer.archived_at = '2026-11-27T10:00:00Z';
+  assert.doesNotMatch(await view(), /Convidar para recomprar/);
+  assert.equal(calls.length, 2);
+});
+
+test('retirada após abrir a ficha retorna à mesma aba e origem sem expor a mensagem', async () => {
+  const calls = [];
+  const list = loadTs('src/lib/store/list-filters.ts', { '../ui/search-params.mjs': { queryText } });
+  const { openRepurchaseInvitation } = loadTs('src/app/loja/recompra/actions.ts', {
+    zod: { z }, 'next/navigation': { redirect(path) { throw Error(path); } },
+    '@/lib/store/list-filters': list,
+    '@/lib/store/customer-file-navigation': fileNavigation(),
+    '@/lib/store/repurchase': loadTs('src/lib/store/repurchase.ts', { './list-filters': list }),
+    '@/lib/store/context': { requireStoreCan: async () => ({ storeId: customerUnit, client: {
+      async rpc(name, args) { calls.push({ name, args }); return { data: null }; },
+    } }) },
+  });
+  const form = new FormData();
+  for (const [name, value] of Object.entries({ customer_id: customerId, unidade: customerUnit,
+    origem_convite: 'ficha', aba: 'contatos', origem: 'atraso', pagina: '3', voltar: 'https://outside.example.invalid' })) form.set(name, value);
+  await assert.rejects(openRepurchaseInvitation(form), error => {
+    assert.equal(error.message, `/loja/clientes/${customerId}?aba=contatos&origem=atraso&pagina=3&erro=convite`);
+    return true;
+  });
+  assert.deepEqual(calls, [{ name: 'store_repurchase_invitation', args: { p_customer_id: customerId } }]);
+  form.delete('origem');
+  form.set('aba', 'forjada');
+  form.set('voltar', 'q=11144477735&etiqueta=Preferencial&next=https://outside.example.invalid');
+  await assert.rejects(openRepurchaseInvitation(form), error => {
+    const result = new URL(error.message, 'https://store.example.invalid');
+    assert.equal(result.pathname, `/loja/clientes/${customerId}`);
+    assert.equal(result.searchParams.get('aba'), null);
+    assert.equal(result.searchParams.get('erro'), 'convite');
+    assert.doesNotMatch(error.message, /11144477735|outside\.example/);
+    const back = new URLSearchParams(result.searchParams.get('voltar'));
+    assert.equal(back.get('etiqueta'), 'Preferencial');
+    return true;
+  });
 });

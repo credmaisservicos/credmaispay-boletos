@@ -10625,6 +10625,7 @@ export type Database = {
         }[]
       }
       store_repurchase_invitation: { Args: { p_customer_id: string }; Returns: Json }
+      store_repurchase_invitation_available: { Args: { p_customer_id: string }; Returns: boolean }
       store_repurchase_list: { Args: never; Returns: Json }
       store_mark_repurchase_contacted: { Args: { p_customer_id: string }; Returns: boolean }
       store_save_quotation: {
