@@ -2,6 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { PAYOUT_DISPUTE_LABEL } from "@/lib/store/advance-progress.mjs";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { renderStoreTerms, STORE_TERMS_VARIABLES } from "./store-terms";
 
@@ -85,6 +86,7 @@ export function storeTermsUnitVariables(unit: z.infer<typeof storeTermsSourceSch
     "anexo1.mensalidade": money.format(unit.monthly_cents / 100),
     "anexo1.dias_gratis": `${days(unit.trial_days)} · cobranças a partir de ${date(unit.billing_start_on)}`,
     "anexo1.comissao": percent.format(unit.commission_bps / 10000),
+    "anexo1.canal_contestacao": `Financeiro › Antecipações › ${PAYOUT_DISPUTE_LABEL}`,
     "anexo1.horario_analise": `${dayList.format([...new Set(unit.hours_days)].sort().map(day => weekDays[day]))}, das ${hours(unit.hours_start)} às ${hours(unit.hours_end)} (horário de Brasília)`,
     "anexo1.validade_aprovacao": days(unit.approval_valid_days),
     "anexo1.prazo_bloqueio_adesao": unit.setup_cents ? days(unit.setup_block_days) : "Isenta de Setup",

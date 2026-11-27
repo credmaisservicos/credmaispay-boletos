@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
 import { PayoutSteps } from "@/components/store/payout-steps";
-import { INSTALLMENTS_NOTE, advanceProgress } from "@/lib/store/advance-progress.mjs";
+import { INSTALLMENTS_NOTE, PAYOUT_DISPUTE_LABEL, advanceProgress } from "@/lib/store/advance-progress.mjs";
 import { PullRefresh } from "@/components/store/pull-refresh";
 import "@/components/store/store-extras.css";
 import { ErrorNote } from "@/components/ui";
@@ -260,7 +260,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           </dl></details>
           <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}
             {receiptIds.has(payout.id) && <a className="button-secondary" href={receiptHref(payout.id)} download><Download size={14} aria-hidden />Comprovante em PDF</a>}
-            <Link className="button-secondary" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda com a antecipação"}</Link></div>
+            <Link className="button-secondary" href={payoutHelpHref(payout.id)}>{canDispute ? PAYOUT_DISPUTE_LABEL : "Pedir ajuda com a antecipação"}</Link></div>
         </li>;
       })}</ul>}
       {payouts.length > 0 && <div className="store-financial-table overflow-x-auto"><table className="data-table min-w-[850px]">
@@ -278,7 +278,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <td className="text-muted">{payout.expected_at ? formatDateTime(payout.expected_at) : "—"}</td>
             <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}
               {receiptIds.has(payout.id) && <a className="row-subtle-link" href={receiptHref(payout.id)} download>Comprovante em PDF</a>}
-              <Link className="row-subtle-link" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda"}</Link></td>
+              <Link className="row-subtle-link" href={payoutHelpHref(payout.id)}>{canDispute ? PAYOUT_DISPUTE_LABEL : "Pedir ajuda"}</Link></td>
             <td><details><summary className="disclosure-button">Ver etapas</summary><PayoutHistory payout={payout} metadata={historyById.get(payout.id)} /></details></td>
           </tr>;
         })}</tbody>

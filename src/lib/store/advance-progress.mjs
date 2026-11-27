@@ -3,6 +3,7 @@
 // No balance is invented: amounts are "previsto" until the transfer completes.
 
 export const INSTALLMENTS_NOTE = "As parcelas do cliente são cobradas à parte e não atrasam a antecipação da loja.";
+export const PAYOUT_DISPUTE_LABEL = "Contestar antecipação";
 
 /**
  * @param {{ sale?: { status: string, entry_cents: number, entry_status: string, entry_charge_method?: string | null } | null,

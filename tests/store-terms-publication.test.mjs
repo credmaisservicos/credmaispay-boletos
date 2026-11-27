@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import * as progress from "../src/lib/store/advance-progress.mjs";
 
 const terms = loadTs("src/lib/contracts/store-terms.ts");
 const publication = loadTs("src/lib/contracts/store-terms-publication.ts", {
   "./store-terms": terms, zod: { z }, "@/lib/store/registration": { STORE_SEGMENTS: { pneus: "Loja de pneus" } },
+  "@/lib/store/advance-progress.mjs": progress,
 });
 
 test("the publication package includes every signed template and replaces the draft version", () => {
@@ -49,6 +51,8 @@ test("unit terms use the recorded fees, dates, masked Pix and applicable B2B doc
   assert.match(rendered.commercial_annex, /5,25%/);
   assert.match(rendered.commercial_annex, /30\/11\/2026/);
   assert.match(rendered.commercial_annex, /segunda-feira, quarta-feira e sexta-feira/);
+  assert.match(rendered.commercial_annex, /Financeiro › Antecipações › Contestar antecipação/);
+  assert.match(rendered.rendered_body, /Financeiro › Antecipações › Contestar antecipação/);
   assert.match(rendered.rendered_body, /Anexo VI/);
   assert.doesNotMatch(publication.prepareStoreTermsUnit(documents, "2026-11-28", { ...unit, b2b: false }).rendered_body, /# Anexo VI/);
   const { ["anexo1.prazo_contestacao"]: missing, ...incomplete } = unit.variables;
