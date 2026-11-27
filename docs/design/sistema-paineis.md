@@ -99,6 +99,8 @@ Use [`task-layout.css`](../../src/styles/task-layout.css) em qualquer painel. O 
 
 A tela vazia mantém o layout inteiro, com zeros, e diz em uma frase o que vai aparecer ali e qual o próximo passo, com um botão para ele. Nunca use dado inventado. Exemplos de visual (como na prévia) ficam só nas prévias, nunca no app.
 
+Use `EmptyState` em seções em que a consulta terminou com sucesso e o recorte ficou vazio. Nas Antecipações, a mensagem indica quando os envios aparecem. Em Conciliação, ela informa que a página de avisos está vazia. Quando uma consulta falha e pode ser repetida, use `ErrorNote` com `retry`.
+
 ## Texto
 
 - Fale como o usuário fala. "Pagamentos à loja" em vez de "payout". O botão diz o que acontece ("Registrar decisão", "Enviar Pix").

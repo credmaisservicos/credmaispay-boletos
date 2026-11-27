@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/data-table";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
@@ -171,7 +172,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         {batchCount > 0 && <p className="info-banner" role="status">{batchCount === 1 ? "1 antecipação entrou na fila de envio." : `${batchCount} antecipações entraram na fila de envio.`}</p>}
         {batchReview.error ? <ErrorNote retry>Não foi possível conferir o lote. Você ainda pode revisar as antecipações uma a uma.</ErrorNote>
           : batchReview.data?.length ? <BatchAdvanceReview rows={batchReview.data} page={advancePage} /> : null}
-        {!advanceError && advanceCount === 0 && <p className="ob-ghost">Nenhuma antecipação esperando aprovação. Quando uma venda for concluída, ela aparece aqui.</p>}
+        {!advanceError && advanceCount === 0 && <EmptyState>Nenhuma antecipação esperando aprovação. Quando uma venda for concluída, ela aparece aqui.</EmptyState>}
         <ul className="rp-cards">{advanceCards.map((row) => {
           const application = row.application_id;
           const gross = Number(row.gross_cents) || 1;
@@ -209,7 +210,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           </form>
         </ModalAction>}
         {column.error && <ErrorNote retry>Não foi possível carregar os envios desta etapa.</ErrorNote>}
-        {!column.error && !summaryError && count(column.status) === 0 && <p className="ob-ghost">{EMPTY[column.status]}</p>}
+        {!column.error && !summaryError && count(column.status) === 0 && <EmptyState>{EMPTY[column.status]}</EmptyState>}
         <ul className="rp-cards">{column.rows.map((row) => {
           const hours = row.status === "processing" ? stuckHours(row.processing_started_at) : 0;
           return <li key={row.id} className={`rp-card${hours >= 1 ? " is-late" : ""}`}>
@@ -247,7 +248,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
       </form>
       {filtered && <div className="ob-list-meta"><Link href={hrefFor({ loja: "", de: "", ate: "", q: "" }) + "#historico"}>Limpar busca, loja e datas</Link></div>}
       {error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
-      {!error && payouts.length === 0 && <p className="ob-ghost">{filtered ? "Nenhuma antecipação com estes filtros." : EMPTY[filter.status ?? ""] ?? "Nenhuma antecipação ainda. Ela surge quando o contrato é aceito e a entrada é paga (ou não há entrada)."}</p>}
+      {!error && payouts.length === 0 && <EmptyState>{filtered ? "Nenhuma antecipação com estes filtros." : EMPTY[filter.status ?? ""] ?? "Nenhuma antecipação ainda. Ela surge quando o contrato é aceito e a entrada é paga (ou não há entrada)."}</EmptyState>}
       {payouts.length > 0 && <TableScroll label="Histórico de antecipações" className="rp-scroll"><table className="rp-table">
         <thead><tr><th>Loja</th><th>Cliente / protocolo</th><th>Origem</th><th className="is-money">Valor</th><th>Situação</th><th>Detalhe</th><th>Gerado em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{payouts.map((payout) => {

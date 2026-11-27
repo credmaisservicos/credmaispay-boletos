@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
 import { retryAsaasWebhook } from "@/app/actions/reconciliation-resolution";
@@ -36,7 +37,7 @@ export default async function AsaasNotices({ searchParams }: { searchParams: Pro
       <div className="ob-head"><div><h2 id="asaas-review-title">Avisos em revisão</h2><p>O reprocessamento consulta o Asaas e aplica as mesmas verificações da notificação original.</p></div></div>
       {error && <ErrorNote retry>Não foi possível carregar os avisos. Atualize a página.</ErrorNote>}
       {error?.code === "PGRST103" && page > 1 && <Link className="ob-btn" href="/operador/conciliacao/asaas">Voltar à primeira página</Link>}
-      {!error && data?.length === 0 && <p className="ob-ghost">Nenhum aviso nesta página.</p>}
+      {!error && data?.length === 0 && <EmptyState>Nenhum aviso nesta página.</EmptyState>}
       {!!data?.length && <TableScroll label="Avisos Asaas em revisão" className="cc-scroll"><table className="cc-table">
         <thead><tr><th scope="col">Aviso</th><th scope="col">Recebido em</th><th scope="col">Última tentativa</th><th scope="col">Ação</th></tr></thead>
         <tbody>{data.map((item) => <tr key={item.id}>

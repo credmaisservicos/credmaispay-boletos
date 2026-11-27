@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/data-table";
 import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
@@ -288,7 +289,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       <details className="ob-card">
         <summary className="disclosure-button">Totais por cliente</summary>
         <p className="ob-quiet">Os 10 que mais geraram antecipação no filtro atual.</p>
-        {customerError ? <ErrorNote retry>Não foi possível consultar os totais por cliente.</ErrorNote> : perCustomer.length === 0 ? <p className="ob-ghost">Os clientes que mais geram antecipação aparecem aqui, com valor e quantidade.</p> : <ol className="rp-rank om-stagger">{perCustomer.map((row, index) => <li key={`${row.name}-${row.applicationId ?? index}`}>
+        {customerError ? <ErrorNote retry>Não foi possível consultar os totais por cliente.</ErrorNote> : perCustomer.length === 0 ? <EmptyState>Os clientes que mais geram antecipação aparecem aqui, com valor e quantidade.</EmptyState> : <ol className="rp-rank om-stagger">{perCustomer.map((row, index) => <li key={`${row.name}-${row.applicationId ?? index}`}>
           <span className="rp-rank-top"><span className="rp-rank-pos">{index + 1}</span>{row.applicationId ? <Link href={`/loja/solicitacoes/${row.applicationId}`}>{row.name}</Link> : <span>{row.name}</span>}<strong>{formatCents(row.cents)}</strong></span>
           <span className="rp-rank-bar" aria-hidden><i className="om-grow" style={{ width: `${Math.round(row.cents / topCustomer * 100)}%` }} /></span>
           <small>{row.count} antecipação(ões)</small>

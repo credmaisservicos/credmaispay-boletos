@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
 import { FinanceSummary } from "@/components/finance-workspace";
@@ -226,7 +227,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       {historyError && <ErrorNote retry>Não foi possível carregar o histórico de conferências.</ErrorNote>}
       {historyError?.code === "PGRST103" && page > 1 && <Link className="ob-btn" href={historyHref()}>Voltar à primeira página</Link>}
       {teamError && <p className="ob-quiet">Os nomes dos responsáveis estão indisponíveis. O registro mostra o identificador.</p>}
-      {!historyError && !reviews?.length && <p className="ob-ghost">Nenhuma conferência nesta página.</p>}
+      {!historyError && !reviews?.length && <EmptyState>Nenhuma conferência nesta página.</EmptyState>}
       {!!reviews?.length && <TableScroll label="Histórico de conferências" className="cc-scroll"><table className="cc-table"><thead><tr><th scope="col">Conferência</th><th scope="col">Referência</th><th scope="col">Registro</th><th scope="col">Situação</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
         {reviews.map((review) => <tr key={review.id}>
           <td>{formatDateTime(review.created_at)}<small>Responsável: {who(review.reviewed_by)}</small></td>

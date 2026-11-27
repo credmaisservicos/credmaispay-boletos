@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
 import { ListPagination, positivePage } from "@/components/list-pagination";
@@ -68,7 +69,7 @@ function ComparisonRecords({ report, section, all, page, href, month }: {
       <strong>{differences} com diferença · {missing} sem par comprovado · {comparable.length} comparáveis</strong>
       <Link className="button-secondary" href={href(section, !all)}>{all ? "Ver apenas diferenças e pendências" : "Ver todos os registros"}</Link>
     </div>
-    {visible.length === 0 ? <p className="ob-ghost">{rows.length === 0 ? "Sem registros deste tipo no recorte." : "Os registros encontrados neste recorte têm valores iguais."}</p> :
+    {visible.length === 0 ? <EmptyState>{rows.length === 0 ? "Sem registros deste tipo no recorte." : "Os registros encontrados neste recorte têm valores iguais."}</EmptyState> :
       <TableScroll label="Conferência do mês" className="fc-scroll"><table className="data-table operator-finance-table" role="table">
         <caption className="sr-only">{CLOSING_CATEGORIES[section].label} · conferência por referência</caption>
         <thead><tr><th scope="col">Referência</th><th scope="col">Asaas</th><th scope="col">Sistema</th><th scope="col">Diferença</th><th scope="col">Conferência</th></tr></thead>
