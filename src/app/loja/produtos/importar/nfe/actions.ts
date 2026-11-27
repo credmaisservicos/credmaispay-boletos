@@ -16,6 +16,22 @@ const sourceRows = z.array(z.strictObject({
 
 function href(query: Record<string, string>) { return `${NFE_IMPORT_PATH}?${new URLSearchParams(query)}`; }
 
+export async function changeNfeMarginDefault(formData: FormData) {
+  const [context, demo] = await Promise.all([requireStoreCan("produtos_importar"), isPreviewMode()]);
+  if (demo) redirect(href({ erro: "demo" }));
+  if (formData.get("unidade") !== context.storeId) redirect(href({ erro: "unidade" }));
+  if (context.membership.role !== "store_admin") redirect(href({ erro: "margem-permissao" }));
+  const intent = formData.get("ajuste");
+  const margin = readNfeMarginBps(formData.get("margem"));
+  if (intent !== "remover" && (intent !== "salvar" || margin === null)) redirect(href({ erro: "margem" }));
+  const { data, error } = await context.client.rpc("set_store_nfe_margin_default", {
+    p_store_id: context.storeId, p_margin_bps: intent === "remover" ? null : margin,
+  });
+  if (error || data !== true) redirect(href({ erro: error?.code === "42501" ? "margem-permissao" : "margem-configuracao" }));
+  revalidatePath(NFE_IMPORT_PATH);
+  redirect(href({ margem: intent === "remover" ? "removida" : "salva" }));
+}
+
 export async function previewNfeCatalog(formData: FormData) {
   const [context, demo] = await Promise.all([requireStoreCan("produtos_importar"), isPreviewMode()]);
   if (demo) redirect(href({ erro: "demo" }));

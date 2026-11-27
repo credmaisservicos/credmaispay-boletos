@@ -8,11 +8,11 @@ import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
 import { describeImportError, importErrorsHref } from "@/lib/store/import-errors";
 import { IMPORT_GUIDE_PATH } from "@/lib/store/import-guide";
-import { NFE_IMPORT_PATH, NFE_MAX_ITEMS } from "@/lib/store/nfe-import";
+import { formatNfeMarginInput, NFE_IMPORT_PATH, NFE_MAX_ITEMS } from "@/lib/store/nfe-import";
 import { storeCan } from "@/lib/store/permissions";
 import type { Json, Tables } from "@/lib/supabase/database.types";
 import { formatCents } from "@/lib/ui/labels";
-import { applyNfeCatalog } from "./actions";
+import { applyNfeCatalog, changeNfeMarginDefault } from "./actions";
 import { NfeUploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: "Importar produtos de NF-e · CredMaisPay" };
@@ -23,6 +23,8 @@ const errors: Record<string, string> = {
   itens: "Confira os arquivos e os limites do lote.", previa: "Não foi possível gerar a prévia. Confira os XML e tente novamente.",
   lote: "Lote indisponível para este acesso.", desatualizado: "A prévia expirou ou o catálogo mudou. Gere outra prévia.",
   aplicar: "O lote não foi aplicado. Tente novamente.",
+  "margem-permissao": "A margem padrão é definida pela administração da unidade.",
+  "margem-configuracao": "Não foi possível alterar a margem padrão. Tente novamente.",
 };
 const labels: Record<string, string> = { create: "Cadastrar produto", update: "Completar cadastro", skip: "Dados principais já cadastrados" };
 const object = (value: Json | undefined) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -44,7 +46,7 @@ function NfeRow({ row }: { row: Row }) {
   </li>;
 }
 
-export default async function ImportNfePage({ searchParams }: { searchParams: Promise<{ lote?: string; erro?: string }> }) {
+export default async function ImportNfePage({ searchParams }: { searchParams: Promise<{ lote?: string; erro?: string; margem?: string }> }) {
   const [context, params, demo] = await Promise.all([requireStoreCan("produtos_importar"), searchParams, isPreviewMode()]);
   const { client, storeId, storeName, membership, user } = context;
   const id = z.uuid().safeParse(params.lote);
@@ -55,6 +57,8 @@ export default async function ImportNfePage({ searchParams }: { searchParams: Pr
       .eq("job_id", id.data).eq("store_id", storeId).eq("import_jobs.origin", "nfe").eq("import_jobs.created_by", user.id).order("row_number").limit(NFE_MAX_ITEMS),
   ]) : [null, null];
   const job = jobResult?.data;
+  const marginResult = !job && !demo ? await client.rpc("get_store_nfe_margin_default") : null;
+  const defaultMargin = marginResult?.data ?? null;
   const rows: Row[] = rowsResult?.data ?? [];
   const expired = job?.status === "staged" && !rowsResult?.error && rows.length !== job.total_rows;
   const canApply = job?.status === "staged" && !expired && !rowsResult?.error && rows.some(row => row.proposed_action !== null) && params.erro !== "desatualizado";
@@ -65,6 +69,8 @@ export default async function ImportNfePage({ searchParams }: { searchParams: Pr
       <Link className="button-secondary" href={`${IMPORT_GUIDE_PATH}#nf-e`}>Guia de NF-e</Link>
     </header>
     {message && <ErrorNote>{message}</ErrorNote>}
+    {params.margem === "salva" && <p role="status">Margem padrão salva nesta unidade.</p>}
+    {params.margem === "removida" && <p role="status">Margem padrão removida desta unidade.</p>}
     {jobResult?.error && <ErrorNote retry>Não foi possível consultar o lote.</ErrorNote>}
     {params.lote && !job && !jobResult?.error && <ErrorNote>{errors.lote}</ErrorNote>}
     {job ? <section className="ob-card grid gap-4">
@@ -81,6 +87,30 @@ export default async function ImportNfePage({ searchParams }: { searchParams: Pr
         {!expired && job.rejected_rows > 0 && rows.length > 0 && <a className="button-secondary" href={importErrorsHref(job.id)}>Baixar erros (CSV)</a>}
         <Link className="button-secondary" href={NFE_IMPORT_PATH}>Novo lote</Link>
       </div>
-    </section> : demo ? <p className="ob-card">{errors.demo}</p> : <NfeUploadForm unitId={storeId} canMoveStock={storeCan(membership, "estoque_movimentar")} />}
+    </section> : demo ? <p className="ob-card">{errors.demo}</p> : <>
+      {marginResult?.error && <ErrorNote retry>Não foi possível consultar a margem padrão. Você ainda pode informar a margem deste lote.</ErrorNote>}
+      <NfeUploadForm key={`${storeId}:${defaultMargin ?? ""}`} unitId={storeId}
+        canMoveStock={storeCan(membership, "estoque_movimentar")} defaultMarginBps={defaultMargin} />
+      {membership.role === "store_admin" && !marginResult?.error && <section className="ob-card grid gap-3">
+        <h2>Margem padrão da unidade</h2>
+        <p className="text-sm text-muted">Salve a margem que deve vir preenchida nos próximos lotes desta unidade. Cada lote pode usar outro valor.</p>
+        <div className="inline-actions">
+          <form className="inline-actions" action={changeNfeMarginDefault}>
+            <input type="hidden" name="unidade" value={storeId} />
+            <input type="hidden" name="ajuste" value="salvar" />
+            <label className="form-field">Margem padrão (%)
+              <input name="margem" defaultValue={formatNfeMarginInput(defaultMargin)} required inputMode="decimal"
+                pattern="[0-9]{1,2}([.,][0-9]{1,2})?" maxLength={5} />
+            </label>
+            <PendingSubmit className="button-secondary" pendingLabel="Salvando…">Salvar margem padrão</PendingSubmit>
+          </form>
+          {defaultMargin !== null && <form action={changeNfeMarginDefault}>
+            <input type="hidden" name="unidade" value={storeId} />
+            <input type="hidden" name="ajuste" value="remover" />
+            <PendingSubmit className="button-secondary" pendingLabel="Removendo…">Remover margem padrão</PendingSubmit>
+          </form>}
+        </div>
+      </section>}
+    </>}
   </div>;
 }

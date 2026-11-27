@@ -8919,7 +8919,15 @@ export type Database = {
       save_store_import_column_model: { Args: { p_kind: string; p_name: string; p_columns: Json }; Returns: string }
       export_store_import_errors: { Args: { p_job_id: string }; Returns: { row_number: number; source_line: number | null; error_codes: string[] }[] }
       preview_store_nfe_import: { Args: { p_rows: Json; p_margin_bps: number; p_stock?: boolean }; Returns: string }
+      get_store_nfe_margin_default: { Args: Record<PropertyKey, never>; Returns: number | null }
+      set_store_nfe_margin_default: { Args: { p_store_id: string; p_margin_bps: number | null }; Returns: boolean }
       apply_store_nfe_import: { Args: { p_job_id: string }; Returns: Json }
+      list_store_api_keys: { Args: { p_store_id: string }; Returns: {
+        id: string; name: string; environment: string; prefix: string; scopes: string[]; created_at: string;
+        last_used_at: string | null; revoked_at: string | null;
+      }[] }
+      create_store_api_key: { Args: { p_store_id: string; p_request_id: string; p_name: string; p_environment: string; p_scopes: string[] }; Returns: string | null }
+      revoke_store_api_key: { Args: { p_store_id: string; p_key_id: string }; Returns: boolean }
       store_customer_transfer_options: { Args: { p_customer_id: string }; Returns: Json }
       can_edit_delegated_branch_team: { Args: never; Returns: boolean }
       network_branch_team_managers: { Args: { p_store_id?: string }; Returns: { store_id: string; user_id: string; name: string; delegated: boolean }[] }

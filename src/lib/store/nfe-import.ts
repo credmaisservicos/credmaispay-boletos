@@ -24,6 +24,10 @@ export function readNfeMarginBps(value: FormDataEntryValue | null) {
   return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : null;
 }
 
+export function formatNfeMarginInput(marginBps: number | null) {
+  return marginBps === null ? "" : (marginBps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+}
+
 function validAccessKey(key: string) {
   if (!/^\d{44}$/.test(key)) return false;
   let sum = 0;

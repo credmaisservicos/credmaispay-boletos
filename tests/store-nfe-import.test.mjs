@@ -74,3 +74,55 @@ test("NF-e staging validates active unit and stock permission before sending onl
   await assert.rejects(previewNfeCatalog(data), /lote=preview-qa/);
   assert.deepEqual(calls, [["preview_store_nfe_import", { p_rows: rows, p_margin_bps: 2500, p_stock: true }]]);
 });
+
+test("the NF-e margin suggestion is blank until saved and can round-trip zero and hundredths", () => {
+  assert.equal(nfe.formatNfeMarginInput(null), "");
+  for (const [stored, rendered] of [[0, "0"], [100, "1"], [2550, "25,5"], [9999, "99,99"]]) {
+    assert.equal(nfe.formatNfeMarginInput(stored), rendered);
+    assert.equal(nfe.readNfeMarginBps(rendered), stored);
+  }
+});
+
+test("NF-e default settings require the active administrator and an explicit save or removal", async () => {
+  const calls = [];
+  let role = "store_staff", demo = false;
+  const { changeNfeMarginDefault } = loadTs("src/app/loja/produtos/importar/nfe/actions.ts", {
+    zod: { z }, "@/lib/store/import-file": { IMPORT_MAX_BYTES: 262_144 }, "@/lib/store/nfe-import": nfe,
+    "@/lib/preview/client": { isPreviewMode: async () => demo }, "@/lib/store/permissions": { storeCan: () => true },
+    "@/lib/store/context": { requireStoreCan: async capability => {
+      assert.equal(capability, "produtos_importar");
+      return { storeId: "unit-qa", membership: { role }, client: { rpc: async (name, args) => {
+        calls.push([name, args]); return { data: true };
+      } } };
+    } },
+    "next/navigation": { redirect: path => { throw new Error(path); } },
+    "next/cache": { revalidatePath: () => {} },
+  });
+  const form = new FormData();
+  form.set("unidade", "unit-qa");
+  form.set("ajuste", "salvar");
+  form.set("margem", "25,3");
+  await assert.rejects(changeNfeMarginDefault(form), /erro=margem-permissao/);
+  role = "store_admin";
+  demo = true;
+  await assert.rejects(changeNfeMarginDefault(form), /erro=demo/);
+  demo = false;
+  form.set("unidade", "stale-unit");
+  await assert.rejects(changeNfeMarginDefault(form), /erro=unidade/);
+  form.set("unidade", "unit-qa");
+  form.set("margem", "");
+  await assert.rejects(changeNfeMarginDefault(form), /erro=margem/);
+  form.set("ajuste", "");
+  await assert.rejects(changeNfeMarginDefault(form), /erro=margem/);
+  assert.deepEqual(calls, []);
+
+  form.set("ajuste", "salvar");
+  form.set("margem", "25,3");
+  await assert.rejects(changeNfeMarginDefault(form), /margem=salva/);
+  form.set("ajuste", "remover");
+  await assert.rejects(changeNfeMarginDefault(form), /margem=removida/);
+  assert.deepEqual(calls, [
+    ["set_store_nfe_margin_default", { p_store_id: "unit-qa", p_margin_bps: 2530 }],
+    ["set_store_nfe_margin_default", { p_store_id: "unit-qa", p_margin_bps: null }],
+  ]);
+});

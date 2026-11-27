@@ -2,10 +2,10 @@
 
 import { useState, type ChangeEvent } from "react";
 import { PendingSubmit } from "@/components/pending-submit";
-import { NFE_MAX_FILES, NFE_MAX_ITEMS, readNfeCatalogFiles } from "@/lib/store/nfe-import";
+import { formatNfeMarginInput, NFE_MAX_FILES, NFE_MAX_ITEMS, readNfeCatalogFiles } from "@/lib/store/nfe-import";
 import { previewNfeCatalog } from "./actions";
 
-export function NfeUploadForm({ unitId, canMoveStock }: { unitId: string; canMoveStock: boolean }) {
+export function NfeUploadForm({ unitId, canMoveStock, defaultMarginBps }: { unitId: string; canMoveStock: boolean; defaultMarginBps: number | null }) {
   const [items, setItems] = useState("");
   const [count, setCount] = useState(0);
   const [reading, setReading] = useState(false);
@@ -36,9 +36,12 @@ export function NfeUploadForm({ unitId, canMoveStock }: { unitId: string; canMov
     {count > 0 && <p role="status">{count} {count === 1 ? "item lido" : "itens lidos"}.</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <label className="form-field">Margem sobre o preço de venda (%)
-      <input name="margem" required inputMode="decimal" pattern="[0-9]{1,2}([.,][0-9]{1,2})?" maxLength={5} aria-describedby="nfe-margin-hint" />
+      <input name="margem" defaultValue={formatNfeMarginInput(defaultMarginBps)} required inputMode="decimal" pattern="[0-9]{1,2}([.,][0-9]{1,2})?" maxLength={5} aria-describedby="nfe-margin-hint" />
     </label>
-    <p className="text-sm text-muted" id="nfe-margin-hint">A loja informa a margem deste lote. A sugestão usa o valor unitário comercial do XML. Preços já cadastrados são preservados.</p>
+    <p className="text-sm text-muted" id="nfe-margin-hint">
+      {defaultMarginBps === null ? "Informe a margem deste lote." : "A margem padrão desta unidade está preenchida. Você pode ajustar o valor para este lote."}
+      {" "}O cálculo usa o valor unitário comercial do XML. Preços já cadastrados são preservados.
+    </p>
     {canMoveStock && <label className="flex items-start gap-2"><input className="mt-1" type="checkbox" name="estoque" value="sim" /> Registrar também a entrada de estoque dos itens válidos com quantidade inteira.</label>}
     <div><PendingSubmit className="button-primary" pendingLabel="Gerando prévia…" disabled={!items || reading}>Gerar prévia</PendingSubmit></div>
   </form>;
