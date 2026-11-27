@@ -17,10 +17,9 @@ test("o Balcão informa quem age e envia o operador da loja ao passo correto", (
 
 test("a TV não conta aprovações sem validade consultada como válidas", () => {
   const source = store("tv/page.tsx");
-  assert.match(source, /select\("id", \{ count: "exact" \}\).*limit\(500\)/);
-  assert.match(source, /const deadline = validUntil\.get\(row\.id\);\s+return deadline !== undefined && deadline >= today/);
-  assert.match(source, /validUntil\.size !== approvedRows\.length/);
-  assert.match(source, /Contagem parcial/);
+  assert.match(source, /rpc\("store_approved_waiting_count", \{\}\)/);
+  assert.match(source, /approvalUnavailable \? null : approved\.data/);
+  assert.doesNotMatch(source, /\.limit\(500\)/);
   assert.doesNotMatch(source, /om-ticker/);
 });
 

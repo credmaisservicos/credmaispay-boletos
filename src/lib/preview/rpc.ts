@@ -546,6 +546,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: rows.reverse() };
   }
 
+  if (name === "store_approved_waiting_count" && scope) return 2;
   if (name === "store_insights" && scope) {
     const days = Math.min(Math.max(Number(args.p_days) || 30, 7), 365);
     const since = daysAgoIso(days);

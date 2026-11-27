@@ -49,6 +49,29 @@ function loadModule(path, overrides) {
 }
 const loadPage = (path, overrides) => loadModule(path, overrides).default;
 
+test("store TV uses the exact valid-approval count and displays unavailable on failure", async () => {
+  let unavailable = false;
+  const rpc = [];
+  const TvPage = loadPage("../src/app/loja/tv/page.tsx", {
+    "./tv-clock": { TvClock: "TvClock", TvUpdateStatus: "TvUpdateStatus" },
+    "@/lib/queries/applications": { loadApprovalValidity: async () => new Map() },
+    "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "store-a", storeName: "Loja teste", client: {
+      rpc: (name) => {
+        rpc.push(name);
+        if (name === "sales_since_summary") return { maybeSingle: async () => ({ data: { sale_count: 1, amount_cents: 2000 }, error: null }) };
+        if (name === "store_approved_waiting_count") return Promise.resolve({ data: unavailable ? null : 501, error: unavailable ? { code: "offline" } : null });
+        return Promise.resolve({ data: { goals: [] }, error: null });
+      },
+      from: () => ({ select: () => ({ in: async () => ({ count: 4, error: null }) }) }),
+    } }) },
+  });
+  const page = await TvPage();
+  assert.ok(rpc.includes("store_approved_waiting_count"));
+  assert.ok(nodes(page, (node) => node.type === "CountUp" && node.props.value === 501).length);
+  unavailable = true;
+  assert.ok(nodes(await TvPage(), (node) => node.type === "ErrorNote" && node.props.retry).length);
+});
+
 function nodes(tree, predicate) {
   if (Array.isArray(tree)) return tree.flatMap((node) => nodes(node, predicate));
   if (!tree || typeof tree !== "object") return [];

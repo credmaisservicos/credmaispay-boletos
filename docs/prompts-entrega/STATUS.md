@@ -193,10 +193,11 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | F7-19 | Parcial | Histórico, Pagamentos realizados e Documentos do cliente têm abas compartilhadas e explicam a tela ativa. A lista consolidada Hoje, a Visão do CPF e as combinações restantes do operador continuam pendentes. |
 | F7-20 / F7-21 | Feito localmente | Mensalidades também aparece em Financeiro e Contatos inválidos em Cobrança. Mensagens e WhatsApp ficam em Integrações. Rede e vendas reúne Rua, Prospecção e Funil conforme o papel. Monitoramento do sistema fica em Ajustes. Mural e Metas permanecem em Mais ferramentas, com fixação e grupo visível. Passaram 17 testes Node e lint focado na rodada. |
 
-### Fase 8 — Painéis, equipe de rua
+### Fase 8 — Painéis e equipe de rua
 
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
+| F8-08 | Feito localmente | A TV consulta o total de aprovações válidas no banco, sem teto de 500. O SQL validou 501 aprovações, omitiu as vencidas e as sem evidência e preservou unidade e autoria. A tela informa indisponibilidade na falha. Passaram o fixture da migration `202611260393`, 13 testes Node focados e lint. |
 | F8-28 | Parcial | O informe PDF usa o mês inteiro, os totais do extrato e a pessoa autorizada. O fechamento e a baixa interna seguem a política D1. A transferência Asaas exige destino do vendedor verificado, conciliação e homologação. |
 | F8-29 | Feito localmente | A migration `202611260422` permite meta de vendas em centavos e teto de atraso mensal por integrante. O painel distingue falta de dados de atraso zero. O cálculo preserva a carteira atribuída e conta parcelas do período já vencido, sem duplicar as substituídas por acordo. |
 | F8-30 | Feito localmente | A migration `202611260421` preserva o andamento por ficha. Usa o vínculo registrado e mantém a ficha avulsa em seu próprio estado quando a mesma pessoa tem mais de uma possível origem. O painel pagina e sinaliza erro de leitura. Passaram os dois fixtures SQL e 35 testes Node na rodada da Rua. |

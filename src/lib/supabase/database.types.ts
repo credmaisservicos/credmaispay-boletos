@@ -10232,6 +10232,7 @@ export type Database = {
       }
       store_home_summary: { Args: { p_store_id: string }; Returns: Json }
       store_insights: { Args: { p_days: number }; Returns: Json }
+      store_approved_waiting_count: { Args: Record<PropertyKey, never>; Returns: number }
       store_interests_export: {
         Args: {
           p_from?: string
