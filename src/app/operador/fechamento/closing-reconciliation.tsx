@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { ErrorNote } from "@/components/ui";
@@ -68,7 +69,7 @@ function ComparisonRecords({ report, section, all, page, href, month }: {
       <Link className="button-secondary" href={href(section, !all)}>{all ? "Ver apenas diferenças e pendências" : "Ver todos os registros"}</Link>
     </div>
     {visible.length === 0 ? <p className="ob-ghost">{rows.length === 0 ? "Sem registros deste tipo no recorte." : "Os registros encontrados neste recorte têm valores iguais."}</p> :
-      <div className="fc-scroll"><table className="data-table operator-finance-table" role="table">
+      <TableScroll label="Conferência do mês" className="fc-scroll"><table className="data-table operator-finance-table" role="table">
         <caption className="sr-only">{CLOSING_CATEGORIES[section].label} · conferência por referência</caption>
         <thead><tr><th scope="col">Referência</th><th scope="col">Asaas</th><th scope="col">Sistema</th><th scope="col">Diferença</th><th scope="col">Conferência</th></tr></thead>
         <tbody>{visible.map((row) => <tr key={row.key}>
@@ -80,7 +81,7 @@ function ComparisonRecords({ report, section, all, page, href, month }: {
             {row.internalHref && <Link className="table-link" href={row.internalHref}>{row.category === "recebimentos" ? "Ver baixa" : row.category === "repasses" ? "Ver repasses vinculados" : "Ver tarifa"}</Link>}
           </td>
         </tr>)}</tbody>
-      </table></div>}
+      </table></TableScroll>}
     <ListPagination page={current} count={filtered.length} pageSize={PAGE_SIZE} href={(next) => href(section, all, next)} label="Páginas da conferência mensal" />
     <p className="ob-quiet">Os pares se baseiam nas evidências gravadas. Para correções e estornos, <Link className="table-link" href="/operador/conciliacao">consulte a Conciliação</Link>.</p>
   </>;

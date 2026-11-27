@@ -1,3 +1,4 @@
+import { DataTable, TableScroll } from "@/components/ui/data-table";
 import { PendingSubmit } from "@/components/pending-submit";
 import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import Link from "next/link";
@@ -68,17 +69,17 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
         { label: "Antecipações enviadas", value: formatCents(Number(closing.payouts_completed_cents)), detail: "Pela data em que o Pix foi confirmado", href: canFinance ? ledgerHref("transferencias") : "#demonstrativo" },
       ]} />
       <div className="fc-break">
-        <section className="ob-card"><div className="ob-head"><div><h2 id="demonstrativo">Demonstrativo de {label}</h2><p>Recebimentos registrados no mês e antecipações geradas ou efetivamente enviadas.</p></div></div><table className="fc-table"><tbody>
+        <section className="ob-card"><div className="ob-head"><div><h2 id="demonstrativo">Demonstrativo de {label}</h2><p>Recebimentos registrados no mês e antecipações geradas ou efetivamente enviadas.</p></div></div><DataTable caption={`Demonstrativo de ${label}`} className="fc-table"><tbody>
           {closingLines(closing).map(([name, cents, note]) => <tr key={name} className={name.startsWith("  ") ? "is-sub" : name.startsWith("Resultado") || name.startsWith("Total") ? "is-total" : ""}>
             <th scope="row">{name.trim()}</th><td className={cents < 0 ? "is-negative" : ""}>{formatCents(cents)}</td><td><small>{note ?? ""}</small></td>
           </tr>)}
-        </tbody></table></section>
+        </tbody></DataTable></section>
         <section className="ob-card"><div className="ob-head"><div><h2>Perdas (baixas contábeis)</h2><p>Parcelas vencidas há 90 dias ou mais marcadas como perda. A dívida continua em aberto e pode ser cobrada.</p></div></div>
-          {writeOffError ? <ErrorNote retry>Não foi possível carregar as baixas como perda.</ErrorNote> : writeOff ? <table className="fc-table"><tbody>
+          {writeOffError ? <ErrorNote retry>Não foi possível carregar as baixas como perda.</ErrorNote> : writeOff ? <DataTable caption="Perdas contábeis" className="fc-table"><tbody>
             <tr><th scope="row">Baixado como perda no mês</th><td>{formatCents(Number(writeOff.written_off_cents))}</td><td><small>{Number(writeOff.written_off_count)} parcela(s)</small></td></tr>
             <tr><th scope="row">Perdas ainda em aberto (todas)</th><td>{formatCents(Number(writeOff.open_cents))}</td><td><small>saldo atual das parcelas baixadas e não pagas</small></td></tr>
             <tr><th scope="row">Recuperado após a baixa no mês</th><td>{formatCents(Number(writeOff.recovered_cents))}</td><td><small>{Number(writeOff.recovered_count)} parcela(s) paga(s) depois da baixa</small></td></tr>
-          </tbody></table> : <p className="ob-ghost">Sem dados de perdas para este mês. Quando uma parcela for baixada como perda em Vencidas, ela entra aqui.</p>}
+          </tbody></DataTable> : <p className="ob-ghost">Sem dados de perdas para este mês. Quando uma parcela for baixada como perda em Vencidas, ela entra aqui.</p>}
         </section>
       </div>
       <details className="ob-card ob-fold fc-chart"><summary>Como o resultado se forma</summary><Waterfall title="Como o resultado se forma" caption={label} format={formatCents} steps={[
@@ -92,9 +93,9 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
       ]} /></details></>}
     <section className="ob-card">
       <div className="ob-head"><div><h2>Resultado por loja</h2><p>Recebimentos líquidos de estornos conciliados, antecipações, comissões e mensalidades do mês.</p></div></div>
-      {byStoreError ? <ErrorNote retry>Não foi possível carregar o resultado por loja.</ErrorNote> : stores.length === 0 ? <p className="ob-ghost">Nenhuma loja com movimento neste mês.</p> : <div className="fc-scroll"><table className="fc-stores"><thead><tr><th>Loja</th><th>Recebido líquido</th><th>Antecipações</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>
+      {byStoreError ? <ErrorNote retry>Não foi possível carregar o resultado por loja.</ErrorNote> : stores.length === 0 ? <p className="ob-ghost">Nenhuma loja com movimento neste mês.</p> : <TableScroll label="Resultado por loja" className="fc-scroll"><table className="fc-stores"><thead><tr><th>Loja</th><th>Recebido líquido</th><th>Antecipações</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>
         {stores.map((row) => <tr key={row.store_id}><td><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.name}</Link></td><td>{formatCents(Number(row.received_cents))}</td><td>{formatCents(Number(row.payouts_cents))}</td><td>{formatCents(Number(row.commission_cents))}</td><td>{formatCents(Number(row.fees_cents))}</td><td className="fc-result"><b className={Number(row.result_cents) < 0 ? "is-negative" : undefined}>{formatCents(Number(row.result_cents))}</b><i aria-hidden="true"><u className={`om-grow${Number(row.result_cents) < 0 ? " is-negative" : ""}`} style={{ width: `${Math.abs(Number(row.result_cents)) / storeMax * 100}%` }} /></i></td></tr>)}
-      </tbody></table></div>}
+      </tbody></table></TableScroll>}
     </section>
     {(forecastError || cash.length > 0) && <details className="ob-card ob-fold">
       <summary>Fluxo de caixa projetado</summary>

@@ -1,3 +1,4 @@
+import { DataTable } from "@/components/ui/data-table";
 import Link from "next/link";
 import { commercialParams, conversionPercent } from "@/lib/commercial-reporting";
 import { requireStoreCan } from "@/lib/store/context";
@@ -45,7 +46,7 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
         <ol className="fn-funnel">{STAGES.map(([key, label], index) => <li key={key}><span>{label}</span><span className="ob-track fn-shape" aria-hidden="true"><i className="om-grow" style={{ width: `${data[key] / top * 100}%`, animationDelay: `${index * 90}ms` }} /></span><b><CountUp value={Number(data[key])} /></b></li>)}</ol>
         {STAGES.every(([key]) => !data[key]) && <div className="ob-ghost"><p>Nenhuma atividade neste período. Consulte outro intervalo ou acompanhe os orçamentos da loja.</p><div className="ob-acts"><Link className="ob-btn" href="/loja/orcamentos">Abrir orçamentos</Link><Link className="row-subtle-link inline-flex min-h-11 items-center" href="/loja/tutorial/funil-comercial">Ver guia do funil</Link></div></div>}</section>
       <section className="ob-card"><div className="ob-head"><div><h2>Evolução dos interesses criados no período</h2><p>Cada interesse conta uma vez por etapa, mesmo com vários orçamentos. Sem vínculo explícito, a conversão não é atribuída. A evolução é acumulada até a consulta, inclusive depois do período.</p></div></div>
-        <table className="data-table fn-cohort"><thead><tr><th scope="col">Etapa</th><th scope="col">Interesses</th><th scope="col">% da base</th></tr></thead><tbody>{STAGES.map(([key, label]) => { const rate = conversionPercent(data.cohort[key], data.cohort.interests); return <tr key={key}><th scope="row">{label}</th><td>{data.cohort[key]}</td><td>{rate === null ? "Sem base" : `${rate.toLocaleString("pt-BR")}%`}</td></tr>; })}</tbody></table>
+        <DataTable caption="Evolução dos interesses criados no período" className="data-table fn-cohort"><thead><tr><th scope="col">Etapa</th><th scope="col">Interesses</th><th scope="col">% da base</th></tr></thead><tbody>{STAGES.map(([key, label]) => { const rate = conversionPercent(data.cohort[key], data.cohort.interests); return <tr key={key}><th scope="row">{label}</th><td>{data.cohort[key]}</td><td>{rate === null ? "Sem base" : `${rate.toLocaleString("pt-BR")}%`}</td></tr>; })}</tbody></DataTable>
         <p className="ob-quiet">O filtro de autoria inclui interesses com orçamento do autor selecionado, conforme o acesso da loja.</p></section>
     </>}
   </div>;

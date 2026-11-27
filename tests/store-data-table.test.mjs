@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { createElement as h } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
 import { loadTs } from "./_ts-module.mjs";
 
 test("scrolling belongs to a named keyboard region around a native table", () => {
@@ -26,4 +29,38 @@ test("store installment and catalog tables use the shared scroll region and keep
   assert.match(read("produtos/precos/price-adjustment-form.tsx"), /<DataTable caption="Comparação de preços"/);
   assert.match(read("produtos/estoque/page.tsx"), /<DataTable caption="Movimentações do estoque" className="data-table sk-history/);
   assert.doesNotMatch(read("produtos/estoque/page.tsx"), /store-cards sk-history/);
+});
+
+test("panel table scrolling stays in its wrapper and printing clears that wrapper's scroll limits", () => {
+  const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\.page-content\s+table(?:\s*\{|:not\()/);
+  assert.match(css, /@media print\s*\{\s*\.table-scroll\s*\{[^}]*max-height:\s*none\s*!important;[^}]*overflow:\s*visible\s*!important;/);
+  const { TableScroll } = loadTs("src/components/ui/data-table.tsx", { "react/jsx-runtime": jsxRuntime });
+  const html = renderToStaticMarkup(h(TableScroll, { label: "Conferências", className: "cc-scroll" }, h("table")));
+  assert.match(html, /^<div class="table-scroll [^"]* cc-scroll" role="region" aria-label="Conferências" tabindex="0"><table><\/table><\/div>$/);
+});
+
+test("each native table declares an enclosing scroll wrapper rather than relying on panel CSS", () => {
+  const root = fileURLToPath(new URL("../src", import.meta.url));
+  const missing = [];
+  for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!file.isFile() || !file.name.endsWith(".tsx")) continue;
+    const path = join(file.parentPath, file.name);
+    const text = readFileSync(path, "utf8");
+    if (!text.includes("<table")) continue;
+    const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    function visit(node) {
+      if (ts.isJsxElement(node) && node.openingElement.tagName.getText() === "table") {
+        let parent = node.parent;
+        while (parent && !ts.isJsxElement(parent)) parent = parent.parent;
+        const wrapper = parent?.openingElement;
+        if (wrapper?.tagName.getText() !== "TableScroll" && !wrapper?.attributes.getText().includes("overflow-x-auto")) {
+          missing.push(`${path}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+  assert.deepEqual(missing, []);
 });

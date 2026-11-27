@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import { PendingSubmit } from "@/components/pending-submit";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ModalAction } from "@/components/modal-action";
@@ -167,7 +168,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
       <OperatorListSavedFilters scope="cobrancas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
       {listError && <ErrorNote retry>Não foi possível carregar as parcelas.</ErrorNote>}
       {!listError && items.length === 0 && <div className="cb-empty"><strong>Nenhuma parcela neste filtro</strong><span>{listed.length === 0 && !dayFilter && !storeFilter ? "Quando uma venda for concluída, as parcelas aparecem aqui com vencimento, boleto e lembretes." : "Mude a situação, o dia ou a loja para ver as outras parcelas."}</span><Link className="ob-btn is-dark" href="/operador/cobrancas">Ver todas em aberto</Link></div>}
-      {items.length > 0 && <div className="cb-scroll"><table className="cb-table" role="table" aria-label={`Parcelas · ${filterLabel}`}><thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Boleto e ações</th></tr></thead><tbody>
+      {items.length > 0 && <TableScroll label={`Parcelas · ${filterLabel}`} className="cb-scroll"><table className="cb-table" role="table" aria-label={`Parcelas · ${filterLabel}`}><thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Boleto e ações</th></tr></thead><tbody>
         {pageItems.map((item) => {
           const sale = sales.get(item.sale_id);
           const display = installmentDisplay(item.status, item.due_on, today);
@@ -197,7 +198,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             </div></td>
           </tr>;
         })}
-      </tbody></table></div>}
+      </tbody></table></TableScroll>}
       <ListPagination page={page} count={items.length} pageSize={pageSize} href={target => pageHref(target) + "#parcelas"} label="Páginas das parcelas" />
       {listed.length >= 500 && <p className="ob-quiet">A lista mostra as primeiras 500 parcelas na ordem do filtro e a busca vale só para elas.</p>}
     </section>

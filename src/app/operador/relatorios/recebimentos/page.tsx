@@ -1,3 +1,4 @@
+import { DataTable } from "@/components/ui/data-table";
 import Link from "next/link";
 import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { ErrorNote } from "@/components/ui";
@@ -60,8 +61,8 @@ export default async function OperatorReceiptComponentsPage({ searchParams }: { 
       <section className="ob-card" aria-labelledby="receipt-costs-title">
         <div className="ob-head"><div><h2 id="receipt-costs-title">Consultas de crédito por competência</h2>
           <p>Custo de bureau registrado nas consultas concluídas em produção. A competência usa a data de conclusão da consulta.</p></div></div>
-        <table className="data-table"><thead><tr><th>Mês</th><th>Custo registrado</th></tr></thead>
-          <tbody>{rows.map(row => <tr key={row.month}><th scope="row">{formatMonth(row.month)}</th><td>{formatCents(row.bureau_cost_cents)}</td></tr>)}</tbody></table>
+        <DataTable caption="Consultas de crédito por competência" className="data-table"><thead><tr><th>Mês</th><th>Custo registrado</th></tr></thead>
+          <tbody>{rows.map(row => <tr key={row.month}><th scope="row">{formatMonth(row.month)}</th><td>{formatCents(row.bureau_cost_cents)}</td></tr>)}</tbody></DataTable>
       </section>
     </>}
   </div>;

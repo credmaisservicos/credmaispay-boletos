@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import { cpfHref, searchTerm, sealQuery } from "@/lib/security/document-ref.mjs";
 import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
@@ -100,7 +101,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
       <div className={chosen ? "vd-split has-preview" : "vd-split"}>
         <div className="vd-list">
           {!error && rows.length === 0 && <div className="vd-empty"><strong>{params.toString() ? "Nenhuma venda com estes filtros." : "Nenhuma venda concluída ainda."}</strong><span>{params.toString() ? "Tire um filtro ou mude o período para ver mais vendas." : "Quando uma loja fechar a primeira venda no crediário, ela aparece aqui com parcelas e situação."}</span>{params.toString() ? <Link className="ob-btn is-dark" href="/operador/vendas">Limpar filtros</Link> : <Link className="ob-btn is-dark" href="/operador/solicitacoes">Ver solicitações</Link>}</div>}
-          {rows.length > 0 && <div className="vd-scroll"><table className="vd-table" aria-label="Vendas encontradas" role="table">
+          {rows.length > 0 && <TableScroll label="Vendas encontradas" className="vd-scroll"><table className="vd-table" aria-label="Vendas encontradas" role="table">
             <thead className="vd-columns"><tr><th scope="col">Cliente</th><th scope="col">Loja</th><th scope="col">Venda</th><th scope="col">Parcelas</th><th scope="col">Em aberto</th><th scope="col">Situação</th></tr></thead>
             <tbody>{rows.map((row) => <tr key={row.id} className={`${row.overdueCount ? "is-late" : ""}${chosen?.id === row.id ? " is-chosen" : ""}`}>
               <td><Link className="row-title" href={rowHref(row.id)} aria-current={chosen?.id === row.id ? "true" : undefined}>{row.customerName}</Link><small>{row.protocol} · {formatDateTime(row.created_at)}</small></td>
@@ -110,7 +111,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
               <td><span className="vd-mobile-label" aria-hidden>Em aberto</span>{formatCents(row.openCents)}{row.overdueCount > 0 && <small className="vd-bad">{row.overdueCount} vencida(s)</small>}</td>
               <td><span className={`status-pill ${row.status === "cancelled" ? "status-declined" : row.overdueCount ? "status-pending" : "status-approved"}`}>{state(row)}</span></td>
             </tr>)}</tbody>
-          </table></div>}
+          </table></TableScroll>}
         </div>
         {chosen && <aside id="venda-selecionada" className="vd-preview" aria-label="Prévia da venda">
           <Link className="table-link action-control" href={pageHref(page) + "#lista-vendas"}>Fechar prévia</Link>

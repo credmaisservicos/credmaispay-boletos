@@ -612,6 +612,11 @@ html[data-theme="contrast"] .auth-background { display: none; }
 .chip-count { display: inline-grid; min-width: 18px; height: 18px; place-items: center; padding: 0 5px; border-radius: 999px; background: #f2f2f2; color: #515151; font-size: 12px; font-weight: 750; }
 .filter-chip[aria-current="true"] .chip-count { background: rgb(255 255 255 / 18%); color: #fff; }
 .panel-error { margin: 0 17px 14px; padding: 11px 13px; border: 1px solid #f1cfcc; border-radius: 11px; background: var(--bad-soft); color: var(--bad); font-size: 12px; }
+.table-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media print {
+  .table-scroll { max-height: none !important; overflow: visible !important; }
+  .table-scroll > table { min-width: 0 !important; }
+}
 .data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
 .data-table th { padding: 10px 10px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .data-table td { padding: 11px 10px; border-bottom: 1px solid #f0f2f4; vertical-align: middle; }
@@ -1314,11 +1319,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
   .mobile-tabbar .mobile-tab-cta small { font-size: 11px; font-weight: 700; }
   .mobile-tabbar .mobile-tab-cta[aria-current="page"] { background: none; }
 
-  /* Content: wide tables scroll inside their card instead of pushing the page sideways. */
   .page-content { padding: 16px 12px 28px; }
-  .page-content table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .page-content .overflow-x-auto > table { display: table; }
-  .page-content table:not(.overflow-x-auto > table) { min-width: 0 !important; width: auto; }
   .dashboard-shell { position: relative; overflow-x: clip; }
   .chip-row { max-width: 100%; }
   .panel, .detail-card, .form-panel { max-width: 100%; }

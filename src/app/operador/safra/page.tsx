@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import { ErrorNote } from "@/components/ui";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { CountUp } from "@/components/operator/count-up";
@@ -73,19 +74,19 @@ export default async function VintagePage({ searchParams }: { searchParams: Prom
       <div className="ob-head"><div><h2 id="sf-map-title">Mapa de calor das safras</h2><p>{scope ? `${scope} · ` : ""}Cada linha é um mês de venda. Em cada faixa, o percentual é o valor das parcelas que atingiram o atraso indicado dividido pelo total parcelado no mês.</p></div>
         <ul className="sf-legend" aria-label="Legenda"><li><i className="" /> até 5%</li><li><i className="is-warn" /> 5 a 10%</li><li><i className="is-bad" /> 10% ou mais</li></ul></div>
       {rows.length === 0 ? <div className="ob-ghost">{error ? "As safras aparecem aqui quando os dados carregarem." : "Nenhuma venda parcelada no recorte dos últimos 18 meses."}</div>
-        : <div className="sf-scroll"><table className="sf-table">
+        : <TableScroll label="Mapa de calor das safras" className="sf-scroll"><table className="sf-table">
           <thead><tr><th scope="col">Mês da venda</th><th scope="col">Vendas</th><th scope="col">Parcelado</th><th scope="col">Pago</th><th scope="col">30+ dias</th><th scope="col">60+ dias</th><th scope="col">90+ dias</th></tr></thead>
           <tbody className="om-stagger">{rows.map((row) => <tr key={row.month}>
             <th scope="row" className="first-letter:uppercase">{month(row.month)}</th><td>{row.sales}</td><td>{formatCents(row.financed_cents)}</td>
             <td>{pctText(row.paid_cents, row.financed_cents)}%</td>
             {[row.late30_cents, row.late60_cents, row.late90_cents].map((value, index) => <td key={index} className="sf-heat" style={{ ["--heat" as string]: Math.min(1, pct(value, row.financed_cents) / 15) }}><span className={`sf-cell ${tone(pct(value, row.financed_cents))}`}>{pctText(value, row.financed_cents)}%</span><small>{formatCents(value)}</small><span className="screen-reader-only"> em parcelas com {[30, 60, 90][index]} dias ou mais de atraso, sobre {formatCents(row.financed_cents)} parcelados nesta safra</span></td>)}
           </tr>)}</tbody>
-        </table></div>}
+        </table></TableScroll>}
     </section>
 
     {rows.length > 0 && <section className="ob-card sf-map" aria-labelledby="sf-default-title">
       <div className="ob-head"><div><h2 id="sf-default-title">Atraso na primeira e na segunda parcela</h2><p>FPD e SPD medem a proporção de primeiras e segundas parcelas que chegaram ao fim do dia de vencimento sem pagamento registrado. A base usa vencimentos já encerrados no horário de Brasília.</p></div></div>
-      <div className="sf-scroll"><table className="sf-table">
+      <TableScroll label="Atraso na primeira e na segunda parcela" className="sf-scroll"><table className="sf-table">
         <thead><tr><th scope="col">Mês da venda</th><th scope="col">FPD · 1ª parcela</th><th scope="col">SPD · 2ª parcela</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.month}><th scope="row">{month(row.month)}</th>
           {([[row.first_late, row.first_observed, row.first_unverified], [row.second_late, row.second_observed, row.second_unverified]] as const).map(([late, base, unknown], index) => <td key={index}>
@@ -94,7 +95,7 @@ export default async function VintagePage({ searchParams }: { searchParams: Prom
             {unknown > 0 && <small className="block">{unknown} sem evidência suficiente</small>}
           </td>)}
         </tr>)}</tbody>
-      </table></div>
+      </table></TableScroll>
     </section>}
 
     {!error && <div className="ob-grid sf-kpis">

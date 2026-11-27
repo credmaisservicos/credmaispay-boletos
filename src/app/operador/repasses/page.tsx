@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
 import { retryFailedPayouts } from "@/app/actions/improvements";
@@ -247,7 +248,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
       {filtered && <div className="ob-list-meta"><Link href={hrefFor({ loja: "", de: "", ate: "", q: "" }) + "#historico"}>Limpar busca, loja e datas</Link></div>}
       {error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
       {!error && payouts.length === 0 && <p className="ob-ghost">{filtered ? "Nenhuma antecipação com estes filtros." : EMPTY[filter.status ?? ""] ?? "Nenhuma antecipação ainda. Ela surge quando o contrato é aceito e a entrada é paga (ou não há entrada)."}</p>}
-      {payouts.length > 0 && <div className="rp-scroll"><table className="rp-table">
+      {payouts.length > 0 && <TableScroll label="Histórico de antecipações" className="rp-scroll"><table className="rp-table">
         <thead><tr><th>Loja</th><th>Cliente / protocolo</th><th>Origem</th><th className="is-money">Valor</th><th>Situação</th><th>Detalhe</th><th>Gerado em</th><th><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{payouts.map((payout) => {
           const sale = sales.get(payout.sale_id);
@@ -266,7 +267,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
             <td><div className="grid gap-2"><Link className="ob-chip" href={auditHref} aria-label={`Eventos da antecipação de ${store?.name ?? "Loja"} em ${formatDateTime(payout.created_at)}`}>Eventos da antecipação</Link>{canFinance && (payout.status === "failed" || payout.status === "processing") && <RetryPayout payout={payout} />}</div></td>
           </tr>;
         })}</tbody>
-      </table></div>}
+      </table></TableScroll>}
       {!error && <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => hrefFor({ pagina: String(n) }) + "#historico"} label="Páginas" />}
     </section>
     <details className="ob-card ob-fold">

@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
 import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { AlertTriangle, ArrowRight, Banknote, CheckCircle2, Clock3, Download, FileText, Headset, Inbox, Scale, Search, Store, TrendingUp, Wallet } from "lucide-react";
@@ -187,7 +188,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
       <form method="get" action="/operador/painel#lojas" className="dashboard-store-search">{Object.entries({ ...periodQuery, ...sortQuery }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}<div className="form-field"><label htmlFor="dashboard-store">Buscar nesta lista de lojas</label><input id="dashboard-store" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Nome da loja" /></div><button className="button-primary" type="submit"><Search size={16} aria-hidden="true" /> Buscar</button>{search && <Link className="button-secondary" href={`/operador/painel?${new URLSearchParams({ ...periodQuery, ...sortQuery })}#lojas`}>Limpar busca</Link>}</form>
       {rows.length >= 1000 && <p className="info-banner">A consulta atingiu 1.000 lojas. Os indicadores usam somente os registros carregados; confira o recorte nos relatórios.</p>}
       {visible.length === 0 && <p className="empty-state">{search ? "Nenhuma loja corresponde à busca." : "Nenhuma loja cadastrada."}</p>}
-      {visible.length > 0 && <div className="dashboard-table-wrap"><table className="data-table money-table dashboard-stores-table">
+      {visible.length > 0 && <TableScroll label="Resultados por loja" className="dashboard-table-wrap"><table className="data-table money-table dashboard-stores-table">
         <thead><tr><th>Loja</th><th>Propostas</th>{sortTh("aprovacao", "Aprovação", false)}<th>Análise média</th><th>Vendas</th>{sortTh("vendido", "Vendido")}{sortTh("recebido", "Recebido")}{sortTh("aberto", "Em aberto")}{sortTh("vencido", "Vencido")}<th className="is-money">Antecipações a enviar</th></tr></thead>
         <tbody>{visible.map((row) => <tr key={row.store_id}>
           <td data-label="Loja"><strong>{row.store_name}</strong>{!row.store_active && <small>Suspensa</small>}<Link href={`/operador/lojas/${row.store_id}`} className="button-secondary" aria-label={`Abrir loja ${row.store_name}`}>Abrir loja <ArrowRight size={16} aria-hidden="true" /></Link><details className="dashboard-store-details"><summary className="button-secondary">Mais indicadores</summary><dl><div><dt>Solicitações</dt><dd>{row.applications} · {row.cancelled} cancelada(s)</dd></div><div><dt>Aprovação</dt><dd>{percent(row.approved, row.approved + row.rejected)}</dd></div><div><dt>Análise média</dt><dd>{minutes(row.avg_review_minutes)}</dd></div><div><dt>Vendas</dt><dd>{row.sales}</dd></div><div><dt>Recebido no período</dt><dd>{formatCents(row.received_cents)}</dd></div><div><dt>Recebido menos antecipações</dt><dd>{formatCents(row.credmais_share_cents)}</dd></div><div><dt>Antecipações a enviar · atual</dt><dd>{formatCents(row.payout_pending_cents)}</dd></div></dl></details></td>
@@ -201,7 +202,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
           <td data-label="Vencido · atual" className={`is-money ${row.overdue_cents ? "font-semibold text-[var(--bad)]" : ""}`}>{formatCents(row.overdue_cents)}<small>{percent(row.overdue_cents, row.open_cents)}</small></td>
           <td data-label="A enviar · atual" className="is-money">{formatCents(row.payout_pending_cents)}</td>
         </tr>)}</tbody>
-      </table></div>}
+      </table></TableScroll>}
       <ListPagination page={page} count={filtered.length} pageSize={20} href={pageHref} label="Páginas de lojas" />
     </section>}
     <p className="page-footnote">Aprovação = aprovadas ÷ (aprovadas + recusadas) entre as propostas recebidas no período. Recebido inclui entradas e parcelas pagas no período; “Recebido menos antecipações” é o saldo de caixa: o que entrou dos clientes no período menos as antecipações geradas às lojas. A antecipação sai antes de o cliente pagar as parcelas, então o saldo pode ficar negativo e não é lucro. No caminho das solicitações, uma venda do período pode vir de uma aprovação anterior.</p>

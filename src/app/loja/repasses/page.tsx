@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
@@ -371,14 +372,14 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       ]} />
       <p className="ob-quiet">Em aprovação, a data indica quando a antecipação foi gerada. Para as liberadas, a referência indica o fim da janela de 24 horas após a aprovação. A confirmação do crédito depende da conclusão do envio.</p>
       {undatedCents > 0 && <p className="info-banner"><strong>{formatCents(undatedCents)} liberados sem data de referência.</strong> Gerados neste mês, sem data de aprovação registrada. <Link className="row-subtle-link" href={`${link({ q: "", origem: "", filtro: "receber", de: `${month}-01`, ate: lastDay, pagina: "" })}#extrato`}>Consultar liberados no extrato</Link></p>}
-      {!weekly && <><table className="rp-cal-grid"><caption className="screen-reader-only">Recebimentos de {monthLabel} por dia</caption>
+      {!weekly && <><TableScroll label={`Recebimentos de ${monthLabel} por dia`}><table className="rp-cal-grid"><caption className="screen-reader-only">Recebimentos de {monthLabel} por dia</caption>
         <thead><tr>{["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
         <tbody>{calendarWeeks.map((week, index) => <tr key={index}>{week.map((day, cell) => day ? <td key={day} className={`${day === today ? "is-today" : ""}${landed.has(day) ? " has-landed" : ""}${expected.has(day) ? " has-expected" : ""}`}>
           <span className="rp-cal-day">{Number(day.slice(8))}</span>
           {landed.has(day) && <Link href={creditHref(day)} aria-label={`Ver ${formatCents(landed.get(day)!)} creditados em ${formatDay(day)}`}><strong>{compact(landed.get(day)!)}</strong></Link>}
           {expected.has(day) && <small><span className="screen-reader-only">Liberado, referência: </span>{compact(expected.get(day)!.cents)}</small>}
           {awaiting.has(day) && <small className="rp-cal-awaiting"><span className="screen-reader-only">Gerado, em aprovação: </span>{compact(awaiting.get(day)!.cents)}</small>}
-        </td> : <td key={`empty-${cell}`} />)}</tr>)}</tbody></table>
+        </td> : <td key={`empty-${cell}`} />)}</tr>)}</tbody></table></TableScroll>
       <p className="rp-cal-key"><span><i className="is-landed" aria-hidden /> Confirmado</span><span><i className="is-expected" aria-hidden /> Liberado · referência</span><span><i className="is-awaiting" aria-hidden /> Gerado · em aprovação</span></p>
       {calendarDays.length > 0 && <ul className="rp-plan-days" aria-label="Lançamentos por dia">{calendarDays.map(dayBreakdown)}</ul>}</>}
       {weekly && calendarDays.length > 0 && <div className="rp-plan-weeks">{calendarWeeks.map((week) => {

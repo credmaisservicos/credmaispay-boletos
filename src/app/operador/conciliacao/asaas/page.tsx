@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
 import { retryAsaasWebhook } from "@/app/actions/reconciliation-resolution";
 import { FinancialForm } from "@/components/billing/financial-form";
@@ -36,7 +37,7 @@ export default async function AsaasNotices({ searchParams }: { searchParams: Pro
       {error && <ErrorNote retry>Não foi possível carregar os avisos. Atualize a página.</ErrorNote>}
       {error?.code === "PGRST103" && page > 1 && <Link className="ob-btn" href="/operador/conciliacao/asaas">Voltar à primeira página</Link>}
       {!error && data?.length === 0 && <p className="ob-ghost">Nenhum aviso nesta página.</p>}
-      {!!data?.length && <div className="cc-scroll"><table className="cc-table">
+      {!!data?.length && <TableScroll label="Avisos Asaas em revisão" className="cc-scroll"><table className="cc-table">
         <thead><tr><th scope="col">Aviso</th><th scope="col">Recebido em</th><th scope="col">Última tentativa</th><th scope="col">Ação</th></tr></thead>
         <tbody>{data.map((item) => <tr key={item.id}>
           <td><strong>{REASONS[item.reason] ?? "Divergência no aviso"}</strong><small><code>{item.event_id}</code></small></td>
@@ -46,7 +47,7 @@ export default async function AsaasNotices({ searchParams }: { searchParams: Pro
             ? <FinancialForm action={retryAsaasWebhook} hidden={{ id: item.id }} label="Reprocessar" warning="O Asaas será consultado outra vez. Se os dados coincidirem, o sistema registra o resultado." confirmLabel="Confirmo a consulta deste aviso" />
             : "Ambiente indisponível"}</td>
         </tr>)}</tbody>
-      </table></div>}
+      </table></TableScroll>}
       {!error && count !== null && <ListPagination page={page} count={count} pageSize={PAGE_SIZE} href={(next) => `/operador/conciliacao/asaas?pagina=${next}`} label="Páginas dos avisos do Asaas" />}
     </section>
   </div>;

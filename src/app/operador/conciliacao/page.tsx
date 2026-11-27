@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
 import { FinanceSummary } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
@@ -226,7 +227,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       {historyError?.code === "PGRST103" && page > 1 && <Link className="ob-btn" href={historyHref()}>Voltar à primeira página</Link>}
       {teamError && <p className="ob-quiet">Os nomes dos responsáveis estão indisponíveis. O registro mostra o identificador.</p>}
       {!historyError && !reviews?.length && <p className="ob-ghost">Nenhuma conferência nesta página.</p>}
-      {!!reviews?.length && <div className="cc-scroll"><table className="cc-table"><thead><tr><th scope="col">Conferência</th><th scope="col">Referência</th><th scope="col">Registro</th><th scope="col">Situação</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
+      {!!reviews?.length && <TableScroll label="Histórico de conferências" className="cc-scroll"><table className="cc-table"><thead><tr><th scope="col">Conferência</th><th scope="col">Referência</th><th scope="col">Registro</th><th scope="col">Situação</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
         {reviews.map((review) => <tr key={review.id}>
           <td>{formatDateTime(review.created_at)}<small>Responsável: {who(review.reviewed_by)}</small></td>
           <td>{review.kind === "payment" ? "Pagamento" : "Antecipação"}<small><code>{review.ref}</code></small>{canTrace(review.ref) && <Link className="table-link" href={`/operador/auditoria?${new URLSearchParams({ grupo: "dinheiro", foco: "conciliacao", referencia: review.ref })}`}>Eventos desta referência</Link>}</td>
@@ -234,7 +235,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
           <td>{review.reopened_at ? <>Reaberta em {formatDateTime(review.reopened_at)}<small>{review.reopen_reason}</small><small>Responsável: {who(review.reopened_by)}</small></> : review.resolution_type === "linked" || review.resolution_type === "reprocessed" ? "Pagamento baixado" : "Conferência encerrada"}</td>
           <td>{canFinance && !review.reopened_at && <ActionMenu><FinancialForm action={reopenReconciliation} hidden={{ id: review.id }} label="Reabrir conferência" warning="A conferência fica preservada neste histórico. A exceção volta à lista quando continuar pendente na origem. Não faz devolução, crédito nem baixa." confirmLabel="Confirmo que esta conferência foi encerrada por engano" /></ActionMenu>}</td>
         </tr>)}
-      </tbody></table></div>}
+      </tbody></table></TableScroll>}
       {!historyError && historyCount !== null && <ListPagination page={page} count={historyCount} pageSize={HISTORY_PAGE_SIZE} href={historyHref} label="Páginas do histórico de conferências" />}
     </section> : <section className="ob-card" aria-labelledby="cc-inbox-title">
       <div className="ob-head"><div><h2 id="cc-inbox-title">Exceções em aberto</h2>{!unavailable && result && <p>{result.count} {result.count === 1 ? "item" : "itens"}{!summaryError && !kind && open > 0 && " · " + formatCents(totalCents) + " em conferência"}</p>}</div></div>

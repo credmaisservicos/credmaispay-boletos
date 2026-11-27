@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import { fullCpfExportHref } from "@/lib/auth/step-up-target";
 import { cpfHref, openDocument, sealDocument, searchTerm } from "@/lib/security/document-ref.mjs";
 import { SearchForm } from "@/components/search-form";
@@ -62,7 +63,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
       <div className={chosen ? "cl-split has-preview" : "cl-split"}>
         <div className="cl-list">
           {!error && rows.length === 0 && <div className="cl-empty"><strong>{raw || filter ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda."}</strong><span>{raw || filter ? `Confira a busca por ${searchFields.toLowerCase()} ou retire o filtro.` : "Os clientes aparecem aqui quando as lojas enviam a primeira ficha."}</span>{(raw || filter) ? <Link className="ob-btn is-dark" href="/operador/clientes">Ver todos</Link> : <Link className="ob-btn is-dark" href="/operador/lojas">Ver lojas</Link>}</div>}
-          {rows.length > 0 && <div className="cl-scroll"><table className="cl-table">
+          {rows.length > 0 && <TableScroll label="Clientes encontrados" className="cl-scroll"><table className="cl-table">
             <thead><tr><th scope="col">Cliente</th><th scope="col">Lojas</th><th scope="col">Compras</th><th scope="col">Em aberto</th><th scope="col">Vencido</th></tr></thead>
             <tbody>{rows.map((row, index) => {
               const rowRef = canReadCpf ? sealDocument(row.cpf) : row.customerId;
@@ -73,7 +74,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
               <td className="cl-money">{formatCents(row.open)}</td>
               <td className={`cl-money${row.overdue ? " cl-bad" : ""}`}>{formatCents(row.overdue)}{row.overdue > 0 && <span className="sale-progress is-risk" role="img" aria-label={`${row.open ? Math.round(row.overdue / row.open * 100) : 0}% vencido`}><i style={{ width: `${row.open ? Math.min(100, row.overdue / row.open * 100) : 0}%` }} /></span>}</td>
             </tr>; })}</tbody>
-          </table></div>}
+          </table></TableScroll>}
         </div>
         {chosen && <aside className="cl-preview" aria-label="Prévia do cliente">
             <div className="cl-id"><span className="ob-ico" aria-hidden="true">{initials(chosen.name)}</span><div><h2>{chosen.name}</h2><p>CPF {cpfLabel(chosen)}</p></div></div>

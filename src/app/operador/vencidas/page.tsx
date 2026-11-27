@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { FinanceSummary, FinanceTools } from "@/components/finance-workspace";
@@ -182,7 +183,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
         {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
         {error && <ErrorNote retry>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
         {!error && (result?.total ?? 0) === 0 && <div className="vc-empty"><strong>{totalCount === 0 ? "Nenhuma parcela vencida" : "Nenhuma parcela neste filtro"}</strong><span>{totalCount === 0 ? "Quando uma parcela passar do vencimento sem pagamento, ela aparece aqui com os dias de atraso e o valor atualizado." : "Mude a faixa, a loja ou a busca para ver as outras parcelas."}</span>{totalCount === 0 ? <Link className="ob-btn is-dark" href="/operador/cobrancas">Ver cobranças</Link> : <Link className="ob-btn is-dark" href="/operador/vencidas">Limpar filtros</Link>}</div>}
-        {pageRows.length > 0 && <div className="vc-scroll"><table className="vc-table vc-main-table" role="table" aria-label={`Parcelas vencidas · ${bucketLabel}`}>
+        {pageRows.length > 0 && <TableScroll label={`Parcelas vencidas · ${bucketLabel}`} className="vc-scroll"><table className="vc-table vc-main-table" role="table" aria-label={`Parcelas vencidas · ${bucketLabel}`}>
           <thead><tr><th scope="col">Cliente / loja</th><th scope="col">Parcela</th><th scope="col">Valor hoje</th><th scope="col">Último contato</th></tr></thead>
           <tbody>{pageRows.map(({ item, sale, late }) => {
             const last = lastContact.get(item.sale_id);
@@ -193,7 +194,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
               <td>{last ? contactSummary(last) : "Sem contato"}{last && <small>{formatDay(last.created_at.slice(0, 10))}</small>}</td>
             </tr>;
           })}</tbody>
-        </table></div>}
+        </table></TableScroll>}
         {!error && <ListPagination page={page} count={result?.total ?? 0} pageSize={pageSize} href={target => pageHref(target) + "#lista-vencidas"} label="Páginas das parcelas vencidas" />}
       </section>
 
@@ -243,7 +244,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       {agreementsError && <ErrorNote retry>Não foi possível carregar as parcelas de acordos.</ErrorNote>}
       {agreementsError?.code === "PGRST103" && agreementPage > 1 && <Link className="ob-btn" href={agreementHref(1)}>Voltar à primeira página</Link>}
       {!agreementsError && agreementCount === 0 && <p className="ob-ghost">Nenhuma parcela de acordo ativo está vencida.</p>}
-      {agreementLate.length > 0 && <div className="vc-scroll"><table className="vc-table" aria-label="Parcelas de acordo vencidas">
+      {agreementLate.length > 0 && <TableScroll label="Parcelas de acordo vencidas" className="vc-scroll"><table className="vc-table" aria-label="Parcelas de acordo vencidas">
         <thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Loja</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor hoje</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{agreementLate.map((item) => {
           const sale = item.saleId ? sales.get(item.saleId) : undefined;
@@ -257,7 +258,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             <td>{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}?aba=venda#acordo`} className="ob-chip">Abrir acordo</Link>}</td>
           </tr>;
         })}</tbody>
-      </table></div>}
+      </table></TableScroll>}
       {!agreementsError && agreementCount !== null && <ListPagination page={agreementPage} count={agreementCount} pageSize={AGREEMENT_PAGE_SIZE} href={agreementHref} label="Páginas dos acordos vencidos" />}
     </section>
     <p className="ob-quiet">Multa e juros seguem o contrato de cada venda. Lembretes de atraso saem pelos canais configurados.</p>

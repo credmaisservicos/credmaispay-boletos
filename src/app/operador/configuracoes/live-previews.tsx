@@ -1,5 +1,6 @@
 "use client";
 
+import { DataTable } from "@/components/ui/data-table";
 import { useEffect, useRef, useState } from "react";
 import { LineChart, RankBars, SegmentBar, Waterfall } from "@/components/charts";
 import { PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, addPaymentDays, calculateInstallmentTerms, type PaymentFrequency } from "@/lib/billing/payment-terms";
@@ -55,13 +56,13 @@ export function RatesPreview({ initial }: { initial: Record<PaymentFrequency, st
       const terms = calculateInstallmentTerms({ ...example, count: index + 1, rateBps: rates.monthly });
       return { key: String(index + 1), label: `${index + 1}x`, value: terms.installmentCents, display: `${formatCents(terms.installmentCents)} · total ${formatCents(terms.totalCents)}` };
     })} />
-    <table className="installment-table">
+    <DataTable caption="Simulação com as taxas digitadas" className="installment-table">
       <thead><tr><th>Frequência</th><th>Taxa</th><th>Parcela</th><th>Total</th></tr></thead>
       <tbody>{PAYMENT_FREQUENCIES.map((frequency) => {
         const terms = calculateInstallmentTerms({ ...example, rateBps: rates[frequency] });
         return <tr key={frequency}><td>{PAYMENT_FREQUENCY_LABELS[frequency]}</td><td>{bpsText(rates[frequency])}</td><td className="font-bold">{formatCents(terms.installmentCents)}</td><td>{formatCents(terms.totalCents)}</td></tr>;
       })}</tbody>
-    </table>
+    </DataTable>
   </section>;
 }
 
@@ -74,10 +75,10 @@ export function InstallmentsPreview({ initialMax, monthlyRateBps, segments }: { 
       <h2 id="installments-preview-title">Parcelas que a loja pode escolher</h2>
       <Hint invalid={parseWholeNumber(v.max_installments, 1, 48) === null} />
       <p className="form-microcopy">Venda de {formatCents(100_000)} sem entrada, na taxa mensal de {bpsText(monthlyRateBps)}, até o limite padrão de {max}x.</p>
-      <table className="installment-table">
+      <DataTable caption="Parcelas que a loja pode escolher" className="installment-table">
         <thead><tr><th>Parcelas</th><th>Parcela</th><th>Total</th></tr></thead>
         <tbody>{installmentRows(max, monthlyRateBps).map((row) => <tr key={row.count}><td>{row.count}x</td><td className="font-bold">{formatCents(row.installmentCents)}</td><td>{formatCents(row.totalCents)}</td></tr>)}</tbody>
-      </table>
+      </DataTable>
     </section>
     <section className="detail-card"><RankBars title="Parcelas permitidas por segmento" empty="Nenhum segmento cadastrado." rows={limits.map((item) => ({ key: item.key, label: item.own ? `${item.label} · exceção` : item.label, value: item.limit, display: `até ${item.limit}x` })).sort((a, b) => b.value - a.value)} /></section>
   </>;

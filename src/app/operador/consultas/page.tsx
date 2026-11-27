@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import { PendingSubmit } from "@/components/pending-submit";
 import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
@@ -124,7 +125,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
         <nav className="ob-chips" aria-label="Origem">{[["", "Todas as origens"], ["store", "Lojas"], ["operator", "CredMaisPay"]].map(([value, label]) => <Link key={label} className="ob-chip" href={monthQuery(value ? { origem: value } : {})} aria-current={origin === value ? "true" : undefined}>{label}</Link>)}</nav>
         <CsvButton filename={`consultas-${month}.csv`} label="Exportar consultas" rows={[["Data", "Origem", "Loja", "Documento", "Itens", "Custo (R$)", "Cobrado (R$)", "Situação"], ...list.map((row) => [formatDateTime(row.created_at), row.source === "store" ? "Loja" : row.application_id ? "Análise" : "Avulsa", one(row.stores as { name: string } | { name: string }[] | null)?.name ?? "", `${row.document_type.toUpperCase()} ${maskDocument(row.document)}`, row.items.join(", "), row.provider_cost_cents == null ? "" : (Number(row.provider_cost_cents) / 100).toFixed(2).replace(".", ","), row.source === "store" ? ((Number(row.charged_cents) - Number(row.refunded_cents)) / 100).toFixed(2).replace(".", ",") : "", (BUREAU_STATUS[row.status] ?? [row.status])[0]])]} />
       </div>
-      {listError ? <ErrorNote retry>Não foi possível carregar as consultas do mês.</ErrorNote> : list.length === 0 ? <div className="ob-ghost">Nenhuma consulta neste mês.</div> : <div className="cs-scroll"><table className="cs-table">
+      {listError ? <ErrorNote retry>Não foi possível carregar as consultas do mês.</ErrorNote> : list.length === 0 ? <div className="ob-ghost">Nenhuma consulta neste mês.</div> : <TableScroll label="Consultas do mês" className="cs-scroll"><table className="cs-table">
         <thead><tr><th>Data</th><th>Origem</th><th>Documento</th><th>Itens</th><th>Custo</th><th>Cobrado</th><th>Situação</th></tr></thead>
         <tbody>{list.map((row) => {
           const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
@@ -138,7 +139,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
             <td><span className={`status-pill ${tone}`}>{label}</span></td>
           </tr>;
         })}</tbody>
-      </table></div>}
+      </table></TableScroll>}
     </section>
     <details className="ob-card"><summary>Carteiras e custos de consulta</summary>
       <div className="cs-grid">
@@ -172,8 +173,8 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
             </svg>
             <p className="ob-quiet cs-axis"><span>dia 1</span>{list.length === 0 ? <span>Sem consultas neste mês. A linha se desenha conforme elas chegam.</span> : <span>consultas por dia</span>}<span>dia {dayCount}</span></p></>}</section>
           <section className="ob-card" aria-labelledby="cs-stores"><div className="ob-head"><h2 id="cs-stores">Custo × vendas por loja</h2></div>
-            {listError || salesError ? <ErrorNote retry>Não foi possível calcular o custo por venda.</ErrorNote> : costRows.length === 0 ? <div className="ob-ghost">Nenhuma loja consultou neste mês. Aqui aparece quanto cada loja custa por venda.</div> : <div className="cs-scroll"><table className="cs-table"><thead><tr><th>Loja</th><th>Consultas</th><th>Custo</th><th>Vendas</th><th>Custo/venda</th></tr></thead>
-              <tbody>{costRows.map(([id, row]) => <tr key={id}><td><Link href={`/operador/lojas/${id}`}>{row.name}</Link></td><td>{row.consults}</td><td>{formatCents(row.cost)}</td><td>{row.sales}</td><td>{row.sales ? formatCents(Math.round(row.cost / row.sales)) : "—"}</td></tr>)}</tbody></table></div>}</section>
+            {listError || salesError ? <ErrorNote retry>Não foi possível calcular o custo por venda.</ErrorNote> : costRows.length === 0 ? <div className="ob-ghost">Nenhuma loja consultou neste mês. Aqui aparece quanto cada loja custa por venda.</div> : <TableScroll label="Custo de consulta por loja" className="cs-scroll"><table className="cs-table"><thead><tr><th>Loja</th><th>Consultas</th><th>Custo</th><th>Vendas</th><th>Custo/venda</th></tr></thead>
+              <tbody>{costRows.map(([id, row]) => <tr key={id}><td><Link href={`/operador/lojas/${id}`}>{row.name}</Link></td><td>{row.consults}</td><td>{formatCents(row.cost)}</td><td>{row.sales}</td><td>{row.sales ? formatCents(Math.round(row.cost / row.sales)) : "—"}</td></tr>)}</tbody></table></TableScroll>}</section>
         </div>
       </div>
     </details>

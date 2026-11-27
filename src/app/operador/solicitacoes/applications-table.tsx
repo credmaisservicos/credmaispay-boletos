@@ -1,5 +1,6 @@
 "use client";
 
+import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { assignApplication } from "@/app/actions/improvements";
@@ -45,7 +46,7 @@ export function ApplicationsTable({ rows, canCredit, userId, returnTo }: { rows:
         <div className="sl-cols-menu" role="group" aria-label="Colunas visíveis">{COLUMNS.map(([key, label]) => <label key={key}><input type="checkbox" checked={show(key)} onChange={() => setHidden((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])} /> {label}</label>)}</div></details>
       <CsvButton filename="solicitacoes.csv" label="Exportar esta página (CSV)" rows={[["Protocolo", "Cliente", "Loja", "Valor", "Condição", "Situação", "Analista", "Enviada em"], ...rows.map((row) => [row.protocol, row.customer, row.store, row.amount, row.terms, row.statusLabel, row.analyst, row.sentAt])]} />
     </div>
-    <div className="sl-scroll"><table className="sl-table">
+    <TableScroll label="Solicitações encontradas" className="sl-scroll"><table className="sl-table">
       <thead><tr>
         {canCredit && <th className="sl-check"><span className="screen-reader-only">Selecionar</span><input type="checkbox" aria-label="Selecionar todas desta página" checked={selected.length > 0 && selected.length === rows.filter((row) => row.open).length} onChange={(event) => setPicked(event.target.checked ? rows.filter((row) => row.open).map((row) => row.id) : [])} /></th>}
         <th>Cliente</th>{show("store") && <th>Loja</th>}{show("amount") && <th>Valor</th>}{show("assigned") && <th>Analista</th>}{show("status") && <th>Situação</th>}{show("sent") && <th>Quando</th>}
@@ -58,7 +59,7 @@ export function ApplicationsTable({ rows, canCredit, userId, returnTo }: { rows:
         {show("status") && <td><span className={`status-pill ${row.statusClass}`}>{row.statusLabel}</span></td>}
         {show("sent") && <td className="sl-when"><time dateTime={row.sentAt}>{row.sentLabel}</time></td>}
       </tr>)}</tbody>
-    </table></div>
+    </table></TableScroll>
     <dialog ref={dialog} className="sl-drawer" aria-labelledby={previewTitle} onClose={() => { setPreviewId(null); opener.current?.focus(); }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
       {preview && <div className="sl-drawer-body">

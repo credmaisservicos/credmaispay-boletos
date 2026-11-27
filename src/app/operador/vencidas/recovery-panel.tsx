@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FinanceSummary } from "@/components/finance-workspace";
@@ -37,7 +38,7 @@ export async function RecoveryPanel({ client, period, view, page, today }: {
       <div className="ob-head"><div><h3 id="lista-recuperacao">{RECOVERY_VIEWS[view].label}</h3><p>{view === "saldo-perdas" ? "Posição atual, de todos os meses" : formatMonth(period.from)} · {count === null ? "contagem indisponível" : `${count} parcela(s)`}</p></div>
         <Link className="ob-btn" href={href()}>Fechar detalhes</Link></div>
       {error ? <ErrorNote retry>Não foi possível carregar as parcelas deste recorte.</ErrorNote> : rows.length === 0 && page === 1 ? <p className="ob-ghost">Nenhuma parcela neste recorte.</p> : null}
-      {rows.length > 0 && <div className="vc-scroll"><table className="vc-table" aria-label={RECOVERY_VIEWS[view].label}>
+      {rows.length > 0 && <TableScroll label={RECOVERY_VIEWS[view].label} className="vc-scroll"><table className="vc-table" aria-label={RECOVERY_VIEWS[view].label}>
         <thead><tr><th scope="col">Cliente e loja</th><th scope="col">Parcela</th><th scope="col">Marcada como perda</th>{view === "recuperadas" && <th scope="col">Pago em</th>}<th scope="col">Valor {view === "recuperadas" ? "recebido" : "original"}</th><th scope="col"><span className="screen-reader-only">Consultar venda</span></th></tr></thead>
         <tbody>{rows.map((row) => {
           const sale = sales?.get(row.sale_id);
@@ -51,7 +52,7 @@ export async function RecoveryPanel({ client, period, view, page, today }: {
             <td>{sale && <Link className="ob-chip" href={`/operador/solicitacoes/${sale.applicationId}?aba=venda#venda`}>Consultar venda</Link>}</td>
           </tr>;
         })}</tbody>
-      </table></div>}
+      </table></TableScroll>}
       {error?.code === "PGRST103" && page > 1 && <Link className="ob-btn" href={href(view)}>Voltar à primeira página</Link>}
       {!error && count !== null && <ListPagination page={page} count={count} pageSize={RECOVERY_PAGE_SIZE} href={(next) => href(view, next)} label="Páginas das parcelas em recuperação" />}
     </section>}

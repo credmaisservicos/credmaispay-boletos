@@ -1,3 +1,4 @@
+import { TableScroll } from "@/components/ui/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FinanceHeading } from "@/components/finance-workspace";
@@ -37,7 +38,7 @@ export default async function OperatorMovements({ searchParams }: { searchParams
         : result.status === "preview" ? <p className="ob-quiet">O histórico bancário fica disponível na operação real.</p>
           : result.status === "unavailable" ? <ErrorNote retry>Não foi possível carregar as movimentações deste recorte.</ErrorNote>
             : result.rows.length === 0 ? <p className="ob-quiet">Nenhum registro nesta página e neste recorte.</p>
-              : <div className="operator-finance-scroll">
+              : <TableScroll label={MOVEMENT_VIEWS[filters.view].label} className="operator-finance-scroll">
                 <table className="data-table operator-finance-table" role="table"><caption className="sr-only">{MOVEMENT_VIEWS[filters.view].label} de {filters.month}</caption>
                   <thead><tr><th scope="col">Operação</th><th scope="col">Data do registro</th><th scope="col">Identificador</th><th scope="col">Valor</th><th scope="col">Detalhe</th></tr></thead>
                   <tbody>{result.rows.map((row) => <tr key={row.key}>
@@ -46,7 +47,7 @@ export default async function OperatorMovements({ searchParams }: { searchParams
                     <td className="finance-actions">{row.href && <Link className="table-link" href={row.href}>{row.action}</Link>}</td>
                   </tr>)}</tbody>
                 </table>
-              </div>}
+              </TableScroll>}
       {result.status === "ok" && !invalidReference && <ListPagination page={filters.page} count={result.count} pageSize={MOVEMENTS_PAGE_SIZE} href={(page) => movementHref({ ...filters, page })} label="Páginas de movimentações" />}
     </section>
     <section className="ob-card" aria-labelledby="movement-purchase-title">
