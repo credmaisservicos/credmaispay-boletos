@@ -1,4 +1,5 @@
 import { ModuleExportLink } from "@/components/module-export-link";
+import { CopyButton } from "@/components/copy-button";
 import { commercialFocusHref, commercialHiddenParams, commercialParams, commercialRange, commercialSearch, commercialUuid, commercialDate, type CommercialPage } from "@/lib/commercial-reporting";
 import { CommercialFilters, CommercialPagination } from "@/components/commercial-reporting-filters";
 import { StoreCommercialAlerts } from "@/components/commercial-alerts";
@@ -8,6 +9,7 @@ import { ChevronDown } from "lucide-react";
 import { CountUp } from "@/components/operator/count-up";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
+import { quotationShareable, quotationShareLines } from "@/lib/store/quotation-sharing";
 import { ErrorNote } from "@/components/ui";
 import { StoreToast } from "@/components/store/store-toast";
 import { StoreCrumb } from "@/components/store/store-crumb";
@@ -20,7 +22,7 @@ import styles from "./orcamentos.module.css";
 
 type Lead = StoreInterest & { contact_name: string; contact_phone: string; contact_shared_at: string };
 export default async function StoreQuotationsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
-  const { client, storeId, user, membership } = await requireStoreCan("agenda_ler");
+  const { client, storeId, storeName, user, membership } = await requireStoreCan("agenda_ler");
   const canRegisterCustomer = storeCan(membership, "clientes_editar");
   const params = commercialParams(await searchParams), customerSearch = (params.cliente_q ?? "").trim().slice(0, 80);
   const quoteRange=commercialRange(params.o_pagina),leadRange=commercialRange(params.i_pagina);
@@ -76,14 +78,19 @@ export default async function StoreQuotationsPage({ searchParams }: { searchPara
       <div className="panel-header"><div><h2>Orçamentos salvos</h2><p>{quotesResult.error ? "Consulta indisponível." : `${quotePage?.total ?? 0} registros no filtro.`}</p></div><ModuleExportLink area="loja" module="orcamentos" params={params} /></div>
       <CommercialFilters params={params} prefix="o_" stages={QUOTATION_STAGES}/>
       {!quotesResult.error && !quotes.length && <p className="ob-ghost mx-4 mb-4">{params.o_q || params.o_filtro || params.o_de || params.o_ate ? "Nenhum orçamento corresponde aos filtros. Ajuste a busca ou o período." : "Os orçamentos salvos aparecem aqui. Use Novo orçamento para preparar o primeiro."}</p>}
-      <ul className="grid list-none gap-2 p-4 pt-0">{quotes.map(quote => { const cancelledInterest = quote.cancelled_interest; return <li className="detail-card grid min-w-0 gap-2 p-3 [overflow-wrap:anywhere] sm:p-4" key={quote.id}>
+      <ul className="grid list-none gap-2 p-4 pt-0">{quotes.map(quote => { const cancelledInterest = quote.cancelled_interest;
+        const canShare = !cancelledInterest && quotationShareable(quote, today);
+        return <li className="detail-card grid min-w-0 gap-2 p-3 [overflow-wrap:anywhere] sm:p-4" key={quote.id}>
         <h3>{quote.description}</h3><p>{quote.customer_name ?? customerNames.get(quote.customer_id) ?? "Cliente cadastrado"} · {QUOTATION_STAGES[quote.stage]}{quote.valid_until < today ? " · validade encerrada" : ""}</p>
         <p>{formatCents(Number(quote.amount_cents))} · entrada {formatCents(Number(quote.entry_cents))} · {quote.installment_count} parcelas desejadas</p><p>Validade: {quote.valid_until.split("-").reverse().join("/")}{quote.next_contact_on ? ` · próximo contato: ${quote.next_contact_on.split("-").reverse().join("/")}` : ""}</p>
         {cancelledInterest && <p role="status">O cliente cancelou este interesse. Confirme uma nova intenção antes de criar outro orçamento.</p>}
         {!quote.application_id && !cancelledInterest && quote.stage === "closed" && <p className="ob-quiet">O orçamento foi encerrado. Prepare outro para retomar o atendimento.</p>}
         {!quote.application_id && !cancelledInterest && ["open", "sent"].includes(quote.stage) && quote.valid_until < today && <p className="ob-quiet">Atualize a validade para iniciar a proposta.</p>}
-        <div className="inline-actions flex-wrap">{quote.application_id ? <Link className="button-secondary" href={`/loja/solicitacoes/${quote.application_id}`}>Abrir proposta</Link> : <>
-          {["open", "sent"].includes(quote.stage) && quote.valid_until >= today && !cancelledInterest && <form action={convertStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="button-secondary">Iniciar proposta</PendingSubmit></form>}
+        <div className="inline-actions flex-wrap">
+          {canShare && <><CopyButton value={quotationShareLines(storeName, quote).join("\n")} label="Copiar texto para WhatsApp" />
+            <a className="button-secondary" href={`/loja/orcamentos/${quote.id}/pdf?unidade=${encodeURIComponent(storeId)}`}>Baixar orçamento em PDF</a></>}
+          {quote.application_id ? <Link className="button-secondary" href={`/loja/solicitacoes/${quote.application_id}`}>Abrir proposta</Link> : <>
+          {canShare && <form action={convertStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="button-secondary">Iniciar proposta</PendingSubmit></form>}
           <Link className="row-subtle-link inline-flex min-h-11 items-center" href={`${commercialFocusHref("/loja/orcamentos",params,"editar",quote.id)}#formulario`}>Editar orçamento</Link>
           {["open", "sent"].includes(quote.stage) && <form action={closeStoreQuotation}><input type="hidden" name="id" value={quote.id} /><PendingSubmit className="table-link min-h-11">Encerrar orçamento</PendingSubmit></form>}
         </>}</div>

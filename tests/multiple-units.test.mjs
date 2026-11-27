@@ -60,6 +60,10 @@ test("downloads resolvem a unidade explícita sem depender do cookie compartilha
   const termsHeaders = unitScope.storeDownloadHeaders(storeTermsPdf, {});
   assert.equal(termsHeaders.get(unitScope.STORE_DOWNLOAD_HEADER), "1");
   assert.equal(termsHeaders.get(ACTIVE_UNIT_HEADER), B);
+  const quote = new URL(`https://example.test/loja/orcamentos/${A}/pdf?unidade=${B}`);
+  const quoteHeaders = unitScope.storeDownloadHeaders(quote, {});
+  assert.equal(quoteHeaders.get(unitScope.STORE_DOWNLOAD_HEADER), "1");
+  assert.equal(quoteHeaders.get(ACTIVE_UNIT_HEADER), B);
   assert.equal(unitScope.requireDownloadUnit(false, 2), true);
   assert.equal(unitScope.requireDownloadUnit(false, Number.NaN), true);
   assert.equal(unitScope.requireDownloadUnit(false, 1), false);
