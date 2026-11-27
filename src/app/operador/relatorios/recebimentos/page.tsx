@@ -3,7 +3,7 @@ import Link from "next/link";
 import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { ErrorNote } from "@/components/ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
-import { loadReceiptComponents, readReceiptFilters } from "@/lib/operator/receipt-components";
+import { loadReceiptComponents, loadStatementAiUsage, readReceiptFilters } from "@/lib/operator/receipt-components";
 import { isPreviewMode } from "@/lib/preview/client";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
@@ -14,7 +14,11 @@ export default async function OperatorReceiptComponentsPage({ searchParams }: { 
   const today = todayInBrazil();
   const filter = readReceiptFilters(await searchParams, today);
   const preview = await isPreviewMode();
-  const [rows, stores] = await Promise.all([preview ? null : loadReceiptComponents(client, filter), loadOperatorStoreOptions(client, "reports")]);
+  const [rows, stores, usage] = await Promise.all([
+    preview ? null : loadReceiptComponents(client, filter),
+    loadOperatorStoreOptions(client, "reports"),
+    preview ? null : loadStatementAiUsage(client, filter),
+  ]);
   const selectedStore = filter.store && !(stores.data ?? []).some(store => store.id === filter.store) ? filter.store : null;
   const total = (key: "received_cents" | "contract_charges_cents" | "late_charges_cents" | "refunds_cents") => formatCents((rows ?? []).reduce((sum, row) => sum + row[key], 0));
   return <div className="page-content ob-page">
@@ -65,5 +69,16 @@ export default async function OperatorReceiptComponentsPage({ searchParams }: { 
           <tbody>{rows.map(row => <tr key={row.month}><th scope="row">{formatMonth(row.month)}</th><td>{formatCents(row.bureau_cost_cents)}</td></tr>)}</tbody></DataTable>
       </section>
     </>}
+    {filter.valid && <section className="ob-card" aria-labelledby="statement-ai-usage-title">
+      <div className="ob-head"><div><h2 id="statement-ai-usage-title">Uso de IA na leitura de extratos</h2>
+        <p>Inclui extratos com uma única tentativa finalizada e tokens registrados no banco. A data de conclusão em Brasília determina o mês. Extratos com novas tentativas, pareceres de crédito e pré-checagens de documentos ficam fora da medição.</p></div></div>
+      {preview ? <p className="ob-quiet">Os indicadores de uso ficam disponíveis com os registros da operação.</p>
+        : !usage ? <ErrorNote retry>Não foi possível carregar o uso registrado de IA.</ErrorNote>
+          : <><DataTable caption="Uso registrado por mês" className="data-table"><thead><tr><th>Mês</th><th>Leituras com uso registrado</th><th>Tokens de entrada</th><th>Tokens de saída</th></tr></thead>
+            <tbody>{usage.map(row => <tr key={row.month}><th scope="row">{formatMonth(row.month)}</th><td>{row.statement_count}</td>
+              <td>{row.input_tokens}</td><td>{row.output_tokens}</td></tr>)}</tbody></DataTable>
+            <p className="ob-quiet">Zero leituras indica que não há medição registrada no recorte.</p></>}
+      <p className="ob-quiet">Custo indisponível. A tarifa de IA ainda não está registrada.</p>
+    </section>}
   </div>;
 }
