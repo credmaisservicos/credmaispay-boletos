@@ -10503,6 +10503,8 @@ export type Database = {
       store_portfolio_health: { Args: { p_days: number }; Returns: Json }
       store_portfolio_history: { Args: never; Returns: Json }
       capture_store_portfolio_months: { Args: never; Returns: number }
+      capture_operator_portfolio_months: { Args: never; Returns: number }
+      operator_portfolio_roll_rate: { Args: { p_store_id: string | null; p_segment: string | null }; Returns: Json }
       store_quotations_export: {
         Args: {
           p_from?: string

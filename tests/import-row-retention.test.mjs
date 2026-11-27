@@ -6,7 +6,7 @@ import { loadTs } from "./_ts-module.mjs";
 const workers = loadTs("src/lib/retention/worker.ts");
 const token = "fixture-only";
 
-function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, portfolioReply = { data: 1 }, heartbeatError = null, configured = true } = {}) {
+function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, portfolioReply = { data: 1 }, rollReply = { data: 4 }, heartbeatError = null, configured = true } = {}) {
   const calls = [];
   let initialized = 0;
   const admin = { async rpc(name, args) {
@@ -19,6 +19,10 @@ function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, port
     if (name === "capture_store_portfolio_months") {
       if (portfolioReply instanceof Error) throw portfolioReply;
       return portfolioReply;
+    }
+    if (name === "capture_operator_portfolio_months") {
+      if (rollReply instanceof Error) throw rollReply;
+      return rollReply;
     }
     if (name === "record_heartbeat") return { error: heartbeatError };
     throw new Error(`Unexpected RPC ${name}`);
@@ -50,14 +54,15 @@ test("retention, staging cleanup and monthly portfolio snapshots record separate
   const result = await run.post(`Bearer ${token}`);
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), { done: 0, failed: 0, error: null, import_rows_removed: 2, import_rows_error: null,
-    portfolio_snapshots: 1, portfolio_snapshot_error: null });
+    portfolio_snapshots: 1, portfolio_snapshot_error: null, portfolio_roll_snapshots: 4, portfolio_roll_error: null });
   assert.deepEqual(run.calls, [
     { name: "claim_document_retention", args: { p_limit: 5 } },
     { name: "purge_expired_import_rows", args: undefined },
     { name: "capture_store_portfolio_months", args: undefined },
+    { name: "capture_operator_portfolio_months", args: undefined },
     { name: "record_heartbeat", args: { p_job: "retencao", p_ok: true, p_error: null,
       p_details: { done: 0, failed: 0, selection: "admin_approved_only", import_rows_removed: 2, import_rows_error: null,
-        portfolio_snapshots: 1, portfolio_snapshot_error: null } } },
+        portfolio_snapshots: 1, portfolio_snapshot_error: null, portfolio_roll_snapshots: 4, portfolio_roll_error: null } } },
   ]);
 });
 
@@ -80,6 +85,11 @@ test("a failure in one retention branch still runs the other and reports the fai
   assert.equal(snapshotError.status, 503);
   assert.equal((await snapshotError.json()).portfolio_snapshot_error, "portfolio_snapshot_failed");
   assert.equal(portfolioUnavailable.calls.at(-1).args.p_details.import_rows_removed, 2);
+  const rollUnavailable = runCron({ rollReply: { data: null, error: { code: "08006" } } });
+  const rollError = await rollUnavailable.post(`Bearer ${token}`);
+  assert.equal(rollError.status, 503);
+  assert.equal((await rollError.json()).portfolio_roll_error, "portfolio_roll_snapshot_failed");
+  assert.equal(rollUnavailable.calls.at(-1).args.p_details.portfolio_snapshots, 1);
 });
 
 test("import expiry is checked before row reads and physically clears only staging data", () => {

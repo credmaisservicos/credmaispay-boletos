@@ -1075,6 +1075,13 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         paid_cents: cents(items.filter((row) => row.status === "paid")), late_cents: cents(late), late30_cents: cents(late.filter((row) => lateDays(row) > 30)) };
     }) };
   }
+  if (name === "operator_portfolio_roll_rate" && !scope) {
+    const [year, month] = today().split("-").map(Number);
+    return { data: { months: Array.from({ length: 11 }, (_, offset) => ({
+      previous_month: new Date(Date.UTC(year, month - 2 - offset, 1)).toISOString().slice(0, 10),
+      next_month: new Date(Date.UTC(year, month - 1 - offset, 1)).toISOString().slice(0, 10), unit_count: 0, transitions: [],
+    })) } };
+  }
 
   if (name === "store_home_summary" && scope && args.p_store_id === scope) {
     const day = today(), since90 = daysAgoIso(90);

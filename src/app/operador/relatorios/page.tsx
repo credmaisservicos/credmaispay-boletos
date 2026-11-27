@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
+import { Suspense } from "react";
 import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { LineChart } from "@/components/charts";
 import { ErrorNote } from "@/components/ui";
@@ -13,6 +14,7 @@ import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { formatCents, formatDateTime, formatDay, formatMonth } from "@/lib/ui/labels";
 import { ProvisionForm } from "./provision-form";
+import { PortfolioRollRate } from "./portfolio-roll-rate";
 import "./relatorios.css";
 
 export default async function OperatorReportsPage({ searchParams }: { searchParams: Promise<{ periodo?: string; comparar?: string; loja?: string; segmento?: string; provisao?: string }> }) {
@@ -71,6 +73,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       <Link className="ob-chip" href="#rp-main-title">Qual foi o resultado?</Link>
       <Link className="ob-chip" href="#carteira">Quanto falta receber?</Link>
       <Link className="ob-chip" href="#provisao">Qual é a perda estimada?</Link>
+      <Link className="ob-chip" href="#roll-rate">Como o atraso evoluiu?</Link>
     </nav>
     <form className="ob-card ob-list-tools" action="/operador/relatorios" aria-label="Filtros do relatório" key={period.key + String(compare)}>
       {filters.store && <input type="hidden" name="loja" value={filters.store} />}
@@ -197,6 +200,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       </div></details>
       </>}
     </section>
+    <Suspense fallback={<p className="ob-card" aria-busy="true">Consultando capturas mensais…</p>}><PortfolioRollRate client={client} filters={filters} /></Suspense>
     <p className="page-footnote">Recebimentos entram pela data do pagamento. Antecipações entram pela data em que foram geradas. Carteira em aberto e estimativa usam o saldo registrado nas parcelas e acordos ativos.</p>
     <FinanceTools title="Ferramentas financeiras" items={[
       { label: "Fechamento mensal", description: "Confira o demonstrativo mensal e os Pix efetivamente enviados.", href: "/operador/fechamento" },
