@@ -237,7 +237,11 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
-| F10-03 | Feito no navegador, aparelho pendente | Loja, operador, Rua e Unidades registram o service worker ao abrir o painel, inclusive em modo instalado. O cache guarda só o aviso estático. Navegação normal e erros HTTP continuam na rede, e ações e APIs ficam fora do fallback. Passaram 17 testes Node, incluindo reabertura de notificação de filial. A TWA aguarda teste em aparelho real. |
+| F10-03 | Implementado localmente, aparelho pendente | Loja, operador, Rua e Unidades registram o service worker ao abrir o painel, inclusive em modo instalado. O cache guarda só o aviso estático. Navegação normal e erros HTTP continuam na rede, e ações e APIs ficam fora do fallback. Passaram 17 testes Node, incluindo reabertura de notificação de filial. A TWA aguarda teste em aparelho real. |
+| F10-04 | Feito localmente, certificados pendentes | A rota de Digital Asset Links aceita uma lista de certificados por pacote. Dois testes conferiram isolamento, deduplicação e compatibilidade com a variável compartilhada antiga. Faltam os certificados e a conferência na origem autorizada. |
+| F10-05 | Manifestos validados | Os manifestos versionados preservam os dois IDs, as rotas e a delegação de notificações. Passaram no validador do Bubblewrap 1.27.0. A API alvo 36 foi conferida no projeto anterior e no template oficial. Falta gerar o pacote e verificar as permissões finais e a assinatura. [Preparação Android](../../apps/android/README.md) |
+| F10-06 | Parcial, D16 | Roteiro para a declaração financeira, segurança de dados e ficha da loja de aplicativos. A conclusão depende de classificar o produto conforme a D16 e conferir as condições reais de financiamento e coleta de dados que vão ao app distribuído. |
+| F10-08 | Roteiro local, aparelhos pendentes | O roteiro cobre entrada, identidade, retorno do pagamento, notificação, modo offline e atualização em três aparelhos físicos. A execução depende dos dispositivos e dos pacotes de homologação. |
 
 ### Fases 11 e 13 — Operação e prontidão
 
