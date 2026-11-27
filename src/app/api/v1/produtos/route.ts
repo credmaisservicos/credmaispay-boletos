@@ -1,12 +1,8 @@
-import { z } from "zod";
+import { product, sku } from "@/lib/store/api-contract";
 import { writeStoreApiRows } from "@/lib/store/api-write";
 import { authorizeStoreApi } from "@/lib/store/api-auth";
 import { apiAuthProblem, apiProblem } from "@/lib/store/api-http";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-
-const sku = z.string().trim().min(1).max(60).regex(/^[^\p{Cc}]+$/u);
-const product = z.object({ id: z.uuid(), name: z.string(), sku: z.string(), brand: z.string().nullable(), barcode: z.string().nullable(),
-  price_cents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), active: z.boolean() });
 
 export async function GET(request: Request) {
   const auth = await authorizeStoreApi(request, "produtos:ler");

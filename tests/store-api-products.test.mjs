@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as zod from "zod";
+import * as contract from "../src/lib/store/api-contract.ts";
 import { loadTs } from "./_ts-module.mjs";
 
 const storeId = "10000000-0000-4000-8000-000000000010";
 const keyId = "10000000-0000-4000-8000-000000000020";
 const product = { id: "10000000-0000-4000-8000-000000000030", name: "Pneu QA", sku: "00123", brand: null, barcode: "000202", price_cents: 9900, active: true };
 const auth = { kind: "ok", storeId, keyId };
-const apiHttp = loadTs("src/lib/store/api-http.ts", { "server-only": {} });
+const apiHttp = loadTs("src/lib/store/api-http.ts", { "server-only": {}, "@/lib/store/api-contract": contract });
 
 function fixture({ authorization = auth, response = { data: product } } = {}) {
   const calls = [];
@@ -17,6 +18,7 @@ function fixture({ authorization = auth, response = { data: product } } = {}) {
     "@/lib/http/bounded-body": loadTs("src/lib/http/bounded-body.ts"),
     "@/lib/store/api-auth": { authorizeStoreApi: async (_request, scope) => { calls.push(["auth", scope]); return authorization; } },
     "@/lib/store/api-http": apiHttp,
+    "@/lib/store/api-contract": contract,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (...args) => { calls.push(args); return response; } }) },
   };
   const write = loadTs("src/lib/store/api-write.ts", mocks);

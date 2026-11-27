@@ -13,7 +13,7 @@ test("the guide and downloads are public preview read paths without widening wri
     assert.equal(isAllowedPreviewRequest("POST", path), false);
     assert.equal(isAllowedPreviewRequest("GET", `${path}/anything`), false);
   }
-  assert.equal(isAllowedPreviewRequest("GET", "/desenvolvedores"), false);
+  assert.equal(isAllowedPreviewRequest("GET", "/desenvolvedores/recurso-inexistente"), false);
   assert.equal(isAllowedPreviewRequest("GET", "/modelos/importacao/outro.xlsx"), false);
 });
 

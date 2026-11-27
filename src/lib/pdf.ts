@@ -34,18 +34,20 @@ function wrap(text: string, size: number, max: number) {
   return lines;
 }
 
-export function textPdf({ title, body, footer, layout }: { title: string; body: string; footer: string; layout?: "contract" }) {
+export function textPdf({ title, body, footer, layout, sections = [] }: { title: string; body: string; footer: string; layout?: "contract"; sections?: string[] }) {
   const pageWidth = 595, pageHeight = 842, margin = 56, size = 10, leading = 14;
   const styled = layout === "contract";
-  const lines = wrap(body, size, pageWidth - margin * 2);
   const perPage = Math.floor((pageHeight - margin * 2 - (styled ? 88 : 40)) / (styled ? 16 : leading));
   const pages: string[][] = [];
-  for (let index = 0; index < lines.length;) {
-    let end = Math.min(index + perPage, lines.length);
-    // A clause heading belongs with its first line, not alone at the foot of a page.
-    if (styled && end < lines.length && /^\d+\.\s+[^a-z]+$/.test(lines[end - 1])) end--;
-    pages.push(lines.slice(index, end));
-    index = end;
+  for (const section of [body, ...sections]) {
+    const lines = wrap(section, size, pageWidth - margin * 2);
+    for (let index = 0; index < lines.length;) {
+      let end = Math.min(index + perPage, lines.length);
+      // A clause heading belongs with its first line, not alone at the foot of a page.
+      if (styled && end < lines.length && /^\d+\.\s+[^a-z]+$/.test(lines[end - 1])) end--;
+      pages.push(lines.slice(index, end));
+      index = end;
+    }
   }
   if (!pages.length) pages.push([]);
 

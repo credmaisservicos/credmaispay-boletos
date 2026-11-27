@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as zod from "zod";
+import * as contract from "../src/lib/store/api-contract.ts";
 import { loadTs } from "./_ts-module.mjs";
 
 const auth = { kind: "ok", storeId: "10000000-0000-4000-8000-000000000010", keyId: "10000000-0000-4000-8000-000000000020" };
@@ -12,9 +13,9 @@ function resources(reply, authorization = auth) {
   const implementation = loadTs("src/lib/store/api-read.ts", {
     "server-only": {}, zod,
     "@/lib/store/api-auth": { authorizeStoreApi: async (_request, scope) => { calls.push(["scope", scope]); return authorization; } },
-    "@/lib/store/api-http": loadTs("src/lib/store/api-http.ts", { "server-only": {} }),
+    "@/lib/store/api-contract": contract,
+    "@/lib/store/api-http": loadTs("src/lib/store/api-http.ts", { "server-only": {}, "@/lib/store/api-contract": contract }),
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (...args) => { calls.push(args); return reply; } }) },
-    "@/lib/validation/cpf": loadTs("src/lib/validation/cpf.ts"),
   });
   return { calls, ...implementation };
 }

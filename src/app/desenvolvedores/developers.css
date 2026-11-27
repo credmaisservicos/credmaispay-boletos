@@ -1,0 +1,9 @@
+.api-guide-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.api-guide-operation { scroll-margin-top: 1rem; }
+
+@media print {
+  .api-developer-page { background: white; color: black; }
+  .api-guide-controls { display: none; }
+  .api-guide-operation > h3 { break-after: avoid; }
+  .api-guide-code { break-inside: avoid; color: black; background: #f1f1f1; }
+}

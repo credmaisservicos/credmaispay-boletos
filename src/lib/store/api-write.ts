@@ -1,25 +1,19 @@
 import "server-only";
-import { z } from "zod";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
 import { authorizeStoreApi } from "@/lib/store/api-auth";
+import { idempotencyParam, importBody, imported, legalBasisParam, modeParam } from "@/lib/store/api-contract";
 import { apiAuthProblem, apiProblem } from "@/lib/store/api-http";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-
-const row = z.record(z.string(), z.unknown());
-const importBody = z.union([row, z.array(row).min(1).max(500)]);
-const count = z.number().int().nonnegative().max(500);
-const imported = z.object({ status: z.literal("completed"), replayed: z.boolean(), result: z.object({ import_id: z.uuid(),
-  created: count, updated: count, skipped: count, rejected: count, errors: z.array(z.object({ row: z.number().int().positive(), codes: z.array(z.string()) })).max(500) }) });
 
 export async function writeStoreApiRows(request: Request, resource: "produtos" | "clientes") {
   const auth = await authorizeStoreApi(request, `${resource}:gravar`);
   if (auth.kind !== "ok") return apiAuthProblem(auth);
   const key = request.headers.get("idempotency-key") ?? "";
-  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(key)) return apiProblem("idempotency_key_required");
-  if (resource === "clientes" && request.headers.get("x-legal-basis-confirmed") !== "true") return apiProblem("legal_basis_required");
+  if (!idempotencyParam.safeParse(key).success) return apiProblem("idempotency_key_required");
+  if (resource === "clientes" && !legalBasisParam.safeParse(request.headers.get("x-legal-basis-confirmed")).success) return apiProblem("legal_basis_required");
   if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") return apiProblem("media_type");
   const modes = new URL(request.url).searchParams.getAll("modo");
-  const mode = z.enum(["fill_missing", "overwrite"]).safeParse(modes.length > 1 ? null : modes[0] ?? "fill_missing");
+  const mode = modeParam.safeParse(modes.length > 1 ? null : modes[0] ?? "fill_missing");
   if (!mode.success) return apiProblem("invalid_query");
   let body: unknown;
   try {

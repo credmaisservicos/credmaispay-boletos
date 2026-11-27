@@ -38,7 +38,8 @@ export default async function StoreIntegrationsPage({ searchParams }: { searchPa
 
   return <div className="page-content ob-page">
     <header className="ob-hello"><div><p>{storeName} · Minha loja</p><h1>Integrações</h1>
-      <p>Prepare chaves de API para os sistemas da unidade. O uso depende da liberação da API.</p></div></header>
+      <p>Prepare chaves de API para os sistemas da unidade. O uso depende da liberação da API.</p></div>
+      <Link className="button-secondary" href="/desenvolvedores">Documentação da API</Link></header>
     {demo ? <p className="ob-card">Entre na sua loja para gerenciar chaves de API.</p> : <>
       {error && <ErrorNote>{error}</ErrorNote>}
       {params.chave === "revogada" && <p role="status">Chave revogada.</p>}

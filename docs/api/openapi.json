@@ -1,0 +1,1940 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API CredMaisPay",
+    "version": "1.0.0",
+    "description": "Contrato para integração por unidade. A execução depende da habilitação do ambiente."
+  },
+  "servers": [
+    {
+      "url": "https://staging.example.invalid",
+      "description": "Substitua pelo endereço autorizado de homologação"
+    }
+  ],
+  "security": [
+    {
+      "storeBearer": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "storeBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_key",
+              "insufficient_scope",
+              "rate_limit",
+              "api_unavailable",
+              "invalid_query",
+              "product_not_found",
+              "resource_not_found",
+              "idempotency_key_required",
+              "idempotency_conflict",
+              "import_outdated",
+              "legal_basis_required",
+              "invalid_body",
+              "body_too_large",
+              "media_type"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/produtos": {
+      "get": {
+        "operationId": "getProduct",
+        "summary": "Consultar produto",
+        "description": "Busca o SKU exato da unidade, sem diferenciar maiúsculas e minúsculas.",
+        "x-required-scope": "produtos:ler",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+            },
+            "required": true,
+            "example": "0001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "sku": {
+                      "type": "string"
+                    },
+                    "brand": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "barcode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "price_cents": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "active": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "sku",
+                    "brand",
+                    "barcode",
+                    "price_cents",
+                    "active"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "id": "01000000-0000-4000-8000-000000000002",
+                  "name": "Pneu de exemplo",
+                  "sku": "0001",
+                  "brand": null,
+                  "barcode": null,
+                  "price_cents": 24900,
+                  "active": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_query": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_query",
+                      "status": 400,
+                      "code": "invalid_query",
+                      "title": "Parâmetros inválidos"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave de API ausente ou inválida",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Bearer realm=\"CredMaisPay API\""
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_key": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_key",
+                      "status": 401,
+                      "code": "invalid_key",
+                      "title": "Chave de API ausente ou inválida"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chave não autoriza esta operação",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "urn:credmaispay:api:insufficient_scope",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "title": "A chave não autoriza esta operação"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Produto não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "product_not_found": {
+                    "value": {
+                      "type": "urn:credmaispay:api:product_not_found",
+                      "status": 404,
+                      "code": "product_not_found",
+                      "title": "Produto não encontrado"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limite de requisições atingido",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até uma nova tentativa",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "rate_limit": {
+                    "value": {
+                      "type": "urn:credmaispay:api:rate_limit",
+                      "status": 429,
+                      "code": "rate_limit",
+                      "title": "Limite de requisições atingido"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API indisponível",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "api_unavailable": {
+                    "value": {
+                      "type": "urn:credmaispay:api:api_unavailable",
+                      "status": 503,
+                      "code": "api_unavailable",
+                      "title": "API indisponível"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "importProducts",
+        "summary": "Importar produtos",
+        "description": "Importa um item ou lote de até 500. Campos usuais são name, sku, brand, barcode, description, price_cents e cost_cents.",
+        "x-required-scope": "produtos:gravar",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            },
+            "required": true,
+            "example": "importacao-qa-001"
+          },
+          {
+            "name": "modo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fill_missing",
+                "overwrite"
+              ]
+            },
+            "required": false,
+            "example": "fill_missing",
+            "description": "Completar campos vazios é o padrão. Para sobrescrever os campos informados, use overwrite."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  }
+                ]
+              },
+              "example": {
+                "name": "Pneu de exemplo",
+                "sku": "0001",
+                "price_cents": 24900
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "import_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "created": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    "updated": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    "skipped": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    "rejected": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    "errors": {
+                      "maxItems": 500,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "codes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "codes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "import_id",
+                    "created",
+                    "updated",
+                    "skipped",
+                    "rejected",
+                    "errors"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "import_id": "01000000-0000-4000-8000-000000000001",
+                  "created": 1,
+                  "updated": 0,
+                  "skipped": 0,
+                  "rejected": 0,
+                  "errors": []
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Presente quando o resultado original é repetido",
+                "schema": {
+                  "type": "string",
+                  "const": "true"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Informe um Idempotency-Key válido. Parâmetros inválidos. Dados de importação inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "idempotency_key_required": {
+                    "value": {
+                      "type": "urn:credmaispay:api:idempotency_key_required",
+                      "status": 400,
+                      "code": "idempotency_key_required",
+                      "title": "Informe um Idempotency-Key válido"
+                    }
+                  },
+                  "invalid_query": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_query",
+                      "status": 400,
+                      "code": "invalid_query",
+                      "title": "Parâmetros inválidos"
+                    }
+                  },
+                  "invalid_body": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_body",
+                      "status": 400,
+                      "code": "invalid_body",
+                      "title": "Dados de importação inválidos"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave de API ausente ou inválida",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Bearer realm=\"CredMaisPay API\""
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_key": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_key",
+                      "status": 401,
+                      "code": "invalid_key",
+                      "title": "Chave de API ausente ou inválida"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chave não autoriza esta operação",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "urn:credmaispay:api:insufficient_scope",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "title": "A chave não autoriza esta operação"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A chave de idempotência já foi usada para outro conteúdo. Os registros mudaram durante a importação",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "idempotency_conflict": {
+                    "value": {
+                      "type": "urn:credmaispay:api:idempotency_conflict",
+                      "status": 409,
+                      "code": "idempotency_conflict",
+                      "title": "A chave de idempotência já foi usada para outro conteúdo"
+                    }
+                  },
+                  "import_outdated": {
+                    "value": {
+                      "type": "urn:credmaispay:api:import_outdated",
+                      "status": 409,
+                      "code": "import_outdated",
+                      "title": "Os registros mudaram durante a importação"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Arquivo de importação excede o limite",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "body_too_large": {
+                    "value": {
+                      "type": "urn:credmaispay:api:body_too_large",
+                      "status": 413,
+                      "code": "body_too_large",
+                      "title": "Arquivo de importação excede o limite"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Envie os dados como application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "media_type": {
+                    "value": {
+                      "type": "urn:credmaispay:api:media_type",
+                      "status": 415,
+                      "code": "media_type",
+                      "title": "Envie os dados como application/json"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limite de requisições atingido",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até uma nova tentativa",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "rate_limit": {
+                    "value": {
+                      "type": "urn:credmaispay:api:rate_limit",
+                      "status": 429,
+                      "code": "rate_limit",
+                      "title": "Limite de requisições atingido"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API indisponível",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "api_unavailable": {
+                    "value": {
+                      "type": "urn:credmaispay:api:api_unavailable",
+                      "status": 503,
+                      "code": "api_unavailable",
+                      "title": "API indisponível"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clientes/{cpf}": {
+      "get": {
+        "operationId": "getCustomer",
+        "summary": "Consultar cadastro PF",
+        "description": "Busca um cadastro da unidade com CPF válido de 11 dígitos. Exclua o CPF do endereço nos logs da integração.",
+        "x-required-scope": "clientes:ler",
+        "parameters": [
+          {
+            "name": "cpf",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{11}$"
+            },
+            "required": true,
+            "example": "19100000191"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "full_name": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "full_name",
+                    "phone",
+                    "email",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "id": "01000000-0000-4000-8000-000000000001",
+                  "full_name": "Cliente de exemplo",
+                  "phone": "11900000000",
+                  "email": null,
+                  "updated_at": "2026-11-22T10:15:00-03:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_query": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_query",
+                      "status": 400,
+                      "code": "invalid_query",
+                      "title": "Parâmetros inválidos"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave de API ausente ou inválida",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Bearer realm=\"CredMaisPay API\""
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_key": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_key",
+                      "status": 401,
+                      "code": "invalid_key",
+                      "title": "Chave de API ausente ou inválida"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chave não autoriza esta operação",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "urn:credmaispay:api:insufficient_scope",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "title": "A chave não autoriza esta operação"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Registro não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "resource_not_found": {
+                    "value": {
+                      "type": "urn:credmaispay:api:resource_not_found",
+                      "status": 404,
+                      "code": "resource_not_found",
+                      "title": "Registro não encontrado"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limite de requisições atingido",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até uma nova tentativa",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "rate_limit": {
+                    "value": {
+                      "type": "urn:credmaispay:api:rate_limit",
+                      "status": 429,
+                      "code": "rate_limit",
+                      "title": "Limite de requisições atingido"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API indisponível",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "api_unavailable": {
+                    "value": {
+                      "type": "urn:credmaispay:api:api_unavailable",
+                      "status": 503,
+                      "code": "api_unavailable",
+                      "title": "API indisponível"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clientes": {
+      "post": {
+        "operationId": "importCustomers",
+        "summary": "Importar cadastros PF",
+        "description": "Importa um cadastro ou lote de até 500. Novos cadastros exigem cpf, full_name e phone. E-mail é opcional. Envie a confirmação de base legal.",
+        "x-required-scope": "clientes:gravar",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            },
+            "required": true,
+            "example": "importacao-qa-001"
+          },
+          {
+            "name": "modo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fill_missing",
+                "overwrite"
+              ]
+            },
+            "required": false,
+            "example": "fill_missing",
+            "description": "Completar campos vazios é o padrão. Para sobrescrever os campos informados, use overwrite."
+          },
+          {
+            "name": "X-Legal-Basis-Confirmed",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "const": "true"
+            },
+            "required": true,
+            "example": "true"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  }
+                ]
+              },
+              "example": {
+                "cpf": "19100000191",
+                "full_name": "Cliente de exemplo",
+                "phone": "11900000000"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "import_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "created": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    "updated": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    "skipped": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    "rejected": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500
+                    },
+                    "errors": {
+                      "maxItems": 500,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "codes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "codes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "import_id",
+                    "created",
+                    "updated",
+                    "skipped",
+                    "rejected",
+                    "errors"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "import_id": "01000000-0000-4000-8000-000000000001",
+                  "created": 1,
+                  "updated": 0,
+                  "skipped": 0,
+                  "rejected": 0,
+                  "errors": []
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Presente quando o resultado original é repetido",
+                "schema": {
+                  "type": "string",
+                  "const": "true"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Informe um Idempotency-Key válido. Parâmetros inválidos. Dados de importação inválidos. Confirme a base legal da importação de clientes",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "idempotency_key_required": {
+                    "value": {
+                      "type": "urn:credmaispay:api:idempotency_key_required",
+                      "status": 400,
+                      "code": "idempotency_key_required",
+                      "title": "Informe um Idempotency-Key válido"
+                    }
+                  },
+                  "invalid_query": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_query",
+                      "status": 400,
+                      "code": "invalid_query",
+                      "title": "Parâmetros inválidos"
+                    }
+                  },
+                  "invalid_body": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_body",
+                      "status": 400,
+                      "code": "invalid_body",
+                      "title": "Dados de importação inválidos"
+                    }
+                  },
+                  "legal_basis_required": {
+                    "value": {
+                      "type": "urn:credmaispay:api:legal_basis_required",
+                      "status": 400,
+                      "code": "legal_basis_required",
+                      "title": "Confirme a base legal da importação de clientes"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave de API ausente ou inválida",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Bearer realm=\"CredMaisPay API\""
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_key": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_key",
+                      "status": 401,
+                      "code": "invalid_key",
+                      "title": "Chave de API ausente ou inválida"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chave não autoriza esta operação",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "urn:credmaispay:api:insufficient_scope",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "title": "A chave não autoriza esta operação"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A chave de idempotência já foi usada para outro conteúdo. Os registros mudaram durante a importação",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "idempotency_conflict": {
+                    "value": {
+                      "type": "urn:credmaispay:api:idempotency_conflict",
+                      "status": 409,
+                      "code": "idempotency_conflict",
+                      "title": "A chave de idempotência já foi usada para outro conteúdo"
+                    }
+                  },
+                  "import_outdated": {
+                    "value": {
+                      "type": "urn:credmaispay:api:import_outdated",
+                      "status": 409,
+                      "code": "import_outdated",
+                      "title": "Os registros mudaram durante a importação"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Arquivo de importação excede o limite",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "body_too_large": {
+                    "value": {
+                      "type": "urn:credmaispay:api:body_too_large",
+                      "status": 413,
+                      "code": "body_too_large",
+                      "title": "Arquivo de importação excede o limite"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Envie os dados como application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "media_type": {
+                    "value": {
+                      "type": "urn:credmaispay:api:media_type",
+                      "status": 415,
+                      "code": "media_type",
+                      "title": "Envie os dados como application/json"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limite de requisições atingido",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até uma nova tentativa",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "rate_limit": {
+                    "value": {
+                      "type": "urn:credmaispay:api:rate_limit",
+                      "status": 429,
+                      "code": "rate_limit",
+                      "title": "Limite de requisições atingido"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API indisponível",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "api_unavailable": {
+                    "value": {
+                      "type": "urn:credmaispay:api:api_unavailable",
+                      "status": 503,
+                      "code": "api_unavailable",
+                      "title": "API indisponível"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solicitacoes/{protocolo}": {
+      "get": {
+        "operationId": "getApplication",
+        "summary": "Consultar andamento de solicitação",
+        "description": "Retorna andamento de uma solicitação enviada pela unidade. O resultado exclui ficha, documentos e pareceres.",
+        "x-required-scope": "solicitacoes:ler",
+        "parameters": [
+          {
+            "name": "protocolo",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9-]{1,64}$"
+            },
+            "required": true,
+            "example": "CMP-2026-000001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "protocol": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9-]{1,64}$"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "submitted_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  },
+                  "required": [
+                    "protocol",
+                    "status",
+                    "submitted_at",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "protocol": "CMP-2026-000001",
+                  "status": "submitted",
+                  "submitted_at": "2026-11-22T10:15:00-03:00",
+                  "updated_at": "2026-11-22T10:15:00-03:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_query": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_query",
+                      "status": 400,
+                      "code": "invalid_query",
+                      "title": "Parâmetros inválidos"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave de API ausente ou inválida",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Bearer realm=\"CredMaisPay API\""
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_key": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_key",
+                      "status": 401,
+                      "code": "invalid_key",
+                      "title": "Chave de API ausente ou inválida"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chave não autoriza esta operação",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "urn:credmaispay:api:insufficient_scope",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "title": "A chave não autoriza esta operação"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Registro não encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "resource_not_found": {
+                    "value": {
+                      "type": "urn:credmaispay:api:resource_not_found",
+                      "status": 404,
+                      "code": "resource_not_found",
+                      "title": "Registro não encontrado"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limite de requisições atingido",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até uma nova tentativa",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "rate_limit": {
+                    "value": {
+                      "type": "urn:credmaispay:api:rate_limit",
+                      "status": 429,
+                      "code": "rate_limit",
+                      "title": "Limite de requisições atingido"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API indisponível",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "api_unavailable": {
+                    "value": {
+                      "type": "urn:credmaispay:api:api_unavailable",
+                      "status": 503,
+                      "code": "api_unavailable",
+                      "title": "API indisponível"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vendas": {
+      "get": {
+        "operationId": "listSales",
+        "summary": "Listar vendas",
+        "description": "Lista o resumo das vendas da unidade a partir de desde. Use next_cursor para a próxima página.",
+        "x-required-scope": "vendas:ler",
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "required": true,
+            "example": "2026-11-01T00:00:00-03:00"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[1-9][0-9]?|100)$"
+            },
+            "required": false,
+            "example": "50",
+            "description": "Até 100 registros. O padrão é 50."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "protocol": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9-]{1,64}$"
+                          },
+                          "sale_amount_cents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "created_at",
+                          "id",
+                          "status",
+                          "protocol",
+                          "sale_amount_cents"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,256}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "01000000-0000-4000-8000-000000000003",
+                      "status": "active",
+                      "created_at": "2026-11-22T10:15:00-03:00",
+                      "protocol": "CMP-2026-000001",
+                      "sale_amount_cents": 24900
+                    }
+                  ],
+                  "next_cursor": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_query": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_query",
+                      "status": 400,
+                      "code": "invalid_query",
+                      "title": "Parâmetros inválidos"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave de API ausente ou inválida",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Bearer realm=\"CredMaisPay API\""
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_key": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_key",
+                      "status": 401,
+                      "code": "invalid_key",
+                      "title": "Chave de API ausente ou inválida"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chave não autoriza esta operação",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "urn:credmaispay:api:insufficient_scope",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "title": "A chave não autoriza esta operação"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limite de requisições atingido",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até uma nova tentativa",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "rate_limit": {
+                    "value": {
+                      "type": "urn:credmaispay:api:rate_limit",
+                      "status": 429,
+                      "code": "rate_limit",
+                      "title": "Limite de requisições atingido"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API indisponível",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "api_unavailable": {
+                    "value": {
+                      "type": "urn:credmaispay:api:api_unavailable",
+                      "status": 503,
+                      "code": "api_unavailable",
+                      "title": "API indisponível"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/antecipacoes": {
+      "get": {
+        "operationId": "listAdvances",
+        "summary": "Listar antecipações",
+        "description": "Lista antecipações geradas desde a data informada, com valor bruto, comissão e valor líquido.",
+        "x-required-scope": "antecipacoes:ler",
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "required": true,
+            "example": "2026-11-01T00:00:00-03:00"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[1-9][0-9]?|100)$"
+            },
+            "required": false,
+            "example": "50",
+            "description": "Até 100 registros. O padrão é 50."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "sale_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "completed_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "amount_cents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "commission_cents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "gross_cents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "created_at",
+                          "id",
+                          "status",
+                          "sale_id",
+                          "completed_at",
+                          "amount_cents",
+                          "commission_cents",
+                          "gross_cents"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,256}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "01000000-0000-4000-8000-000000000001",
+                      "sale_id": "01000000-0000-4000-8000-000000000003",
+                      "status": "pending",
+                      "created_at": "2026-11-22T10:15:00-03:00",
+                      "completed_at": null,
+                      "gross_cents": 24900,
+                      "commission_cents": 1245,
+                      "amount_cents": 23655
+                    }
+                  ],
+                  "next_cursor": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_query": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_query",
+                      "status": 400,
+                      "code": "invalid_query",
+                      "title": "Parâmetros inválidos"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave de API ausente ou inválida",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Bearer realm=\"CredMaisPay API\""
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "invalid_key": {
+                    "value": {
+                      "type": "urn:credmaispay:api:invalid_key",
+                      "status": 401,
+                      "code": "invalid_key",
+                      "title": "Chave de API ausente ou inválida"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chave não autoriza esta operação",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "insufficient_scope": {
+                    "value": {
+                      "type": "urn:credmaispay:api:insufficient_scope",
+                      "status": 403,
+                      "code": "insufficient_scope",
+                      "title": "A chave não autoriza esta operação"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Limite de requisições atingido",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até uma nova tentativa",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "rate_limit": {
+                    "value": {
+                      "type": "urn:credmaispay:api:rate_limit",
+                      "status": 429,
+                      "code": "rate_limit",
+                      "title": "Limite de requisições atingido"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API indisponível",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "api_unavailable": {
+                    "value": {
+                      "type": "urn:credmaispay:api:api_unavailable",
+                      "status": 503,
+                      "code": "api_unavailable",
+                      "title": "API indisponível"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-deprecation-policy": "Mudanças incompatíveis usam uma nova versão na URL. Um aviso de descontinuação informa a data com pelo menos 90 dias de antecedência."
+}

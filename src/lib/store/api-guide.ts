@@ -1,0 +1,73 @@
+import { API_DEPRECATION, API_DOCS_PATH, API_VERSION, apiOperations, buildApiOpenApi } from "./api-openapi.ts";
+
+export const API_PDF_PATH = `${API_DOCS_PATH}/guia.pdf`;
+export const API_COLLECTION_PATH = `${API_DOCS_PATH}/colecao.json`;
+
+export const apiGuideSections = [
+  { title: "Autenticação e ambiente", paragraphs: [
+    "Em Minha loja › Integrações, o responsável da unidade confirma o código de segurança e cria uma chave com os escopos necessários. O segredo aparece uma vez. Guarde em um cofre e envie Authorization: Bearer seguido da chave.",
+    "Use a chave de teste no endereço autorizado de homologação e dados de teste. A configuração padrão mantém a API fechada. A disponibilidade e os limites comerciais dependem da liberação do ambiente.",
+  ] },
+  { title: "Limites, datas e valores", paragraphs: [
+    "Os limites ativos são por chave, origem e unidade. Ao receber 429, aguarde o número de segundos em Retry-After. Os limites comerciais serão informados na liberação da integração.",
+    "Envie datas ISO 8601 com fuso e valores em centavos inteiros. Nas listagens, mantenha os filtros e envie next_cursor como cursor na chamada seguinte. A paginação termina quando esse valor for nulo.",
+  ] },
+  { title: "Importações e idempotência", paragraphs: [
+    "Envie JSON com um objeto ou uma lista de até 500 registros. Informe Idempotency-Key em cada POST. Para repetir uma tentativa em até 24 horas, envie a mesma chave e o mesmo conteúdo. Com conteúdo diferente, a resposta é 409.",
+    "Na importação PF, confirme a base legal em X-Legal-Basis-Confirmed. A resposta traz os totais e o número das linhas rejeitadas, com os códigos de erro.",
+  ] },
+  { title: "Erros e versões", paragraphs: [
+    "Os erros usam application/problem+json com status e code. Em caso de 401, confira a credencial. Em caso de 403, confira o escopo com o responsável. Em caso de 503, confirme se o ambiente está habilitado.",
+    API_DEPRECATION,
+    `Versão ${API_VERSION}. Contrato inicial de consultas e importações. O envio de webhooks está em preparação.`,
+  ] },
+] as const;
+
+export function apiExample(operation: (typeof apiOperations)[number]) {
+  const headers = operation.parameters.filter(parameter => parameter.in === "header" && parameter.example)
+    .map(parameter => [parameter.name, parameter.example!] as const);
+  const query = new URLSearchParams(operation.parameters.flatMap(parameter => parameter.in === "query" && parameter.example ? [[parameter.name, parameter.example]] : []));
+  const base = operation.path.replace(/\{([^}]+)\}/g, (_match, key: string) => encodeURIComponent(operation.parameters.find(parameter => parameter.name === key)?.example ?? ""));
+  const path = `${base}${query.size ? `?${query}` : ""}`;
+  const method = operation.method.toUpperCase();
+  const args = [`curl --request ${method} "$BASE_URL${path}"`, '  --header "Authorization: Bearer $API_KEY"',
+    ...headers.map(([key, value]) => `  --header '${key}: ${value}'`)];
+  const body = operation.bodyExample ? JSON.stringify(operation.bodyExample) : null;
+  if (body) args.push("  --header 'Content-Type: application/json'", `  --data '${body}'`);
+  const jsHeaders = ["    Authorization: `Bearer ${apiKey}`", ...headers.map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`)];
+  if (body) jsHeaders.push('    "Content-Type": "application/json"');
+  const javascript = [`const reply = await fetch(new URL(${JSON.stringify(path)}, baseUrl), {`, `  method: "${method}",`,
+    "  headers: {", jsHeaders.join(",\n"), "  },", ...(body ? [`  body: JSON.stringify(${body}),`] : []), "})", "const data = await reply.json()"];
+  return { path, method, headers, body, curl: args.join(" \\\n"), javascript: javascript.join("\n") };
+}
+
+export function apiGuidePdfContent() {
+  return {
+    body: apiGuideSections.flatMap(section => [section.title, ...section.paragraphs]).join("\n\n"),
+    sections: apiOperations.map((operation, index) => {
+      const example = apiExample(operation);
+      return [`${index + 1}. ${operation.name.toUpperCase()}`, `${example.method} ${operation.path} · ${operation.scope}`, operation.description,
+        `curl\n${example.curl}`, `JavaScript\n${example.javascript}`, `Resposta de exemplo\n${JSON.stringify(operation.responseExample, null, 2)}`].join("\n\n");
+    }),
+  };
+}
+
+export function buildApiCollection() {
+  const spec = buildApiOpenApi();
+  return {
+    info: { name: `CredMaisPay API ${spec.info.version}`, description: "Use apenas o ambiente autorizado e credenciais da unidade.",
+      schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+    variable: [{ key: "baseUrl", value: spec.servers[0].url }, { key: "apiKey", value: "" }],
+    auth: { type: "bearer", bearer: [{ key: "token", value: "{{apiKey}}", type: "string" }] },
+    item: apiOperations.map(operation => {
+      const example = apiExample(operation);
+      const header = example.headers.map(([key, value]) => ({ key, value }));
+      if (example.body) header.push({ key: "Content-Type", value: "application/json" });
+      return { name: operation.name, request: { method: example.method, url: `{{baseUrl}}${example.path}`,
+        description: `${operation.description} Escopo ${operation.scope}.`, header,
+        ...(example.body ? { body: { mode: "raw", raw: example.body, options: { raw: { language: "json" } } } } : {}) },
+      response: [{ name: "Operação concluída", status: "OK", code: 200, header: [{ key: "Content-Type", value: "application/json" }],
+        body: JSON.stringify(operation.responseExample, null, 2) }] };
+    }),
+  };
+}

@@ -1,24 +1,9 @@
 import "server-only";
 import { z } from "zod";
 import { authorizeStoreApi } from "@/lib/store/api-auth";
+import { cursorParam, instant, limitParam, lookup, pages, position } from "@/lib/store/api-contract";
 import { apiAuthProblem, apiProblem } from "@/lib/store/api-http";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { validCpf } from "@/lib/validation/cpf";
-
-const cpf = z.string().regex(/^\d{11}$/).refine(validCpf);
-const protocol = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
-const instant = z.iso.datetime({ offset: true });
-const amount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-const position = z.object({ created_at: instant, id: z.uuid() });
-const lookup = {
-  clientes: { field: cpf, data: z.object({ id: z.uuid(), full_name: z.string(), phone: z.string(), email: z.string().nullable(), updated_at: instant }) },
-  solicitacoes: { field: protocol, data: z.object({ protocol, status: z.string(), submitted_at: instant, updated_at: instant }) },
-};
-const pages = {
-  vendas: z.array(z.object({ ...position.shape, status: z.string(), protocol, sale_amount_cents: amount })),
-  antecipacoes: z.array(z.object({ ...position.shape, status: z.string(), sale_id: z.uuid(), completed_at: instant.nullable(),
-    amount_cents: amount, commission_cents: amount, gross_cents: amount })),
-};
 
 function databaseProblem(code: string | undefined) {
   if (code === "42501") return apiProblem("insufficient_scope");
@@ -45,7 +30,7 @@ export async function lookupStoreApiResource(request: Request, resource: keyof t
 }
 
 function readCursor(raw: string) {
-  if (!/^[A-Za-z0-9_-]{1,256}$/.test(raw)) return null;
+  if (!cursorParam.safeParse(raw).success) return null;
   try {
     const parsed = position.safeParse(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
     return parsed.success ? parsed.data : null;
@@ -62,7 +47,7 @@ export async function listStoreApiResources(request: Request, resource: keyof ty
   const rawLimit = query.get("limite") ?? "50";
   const cursor = query.get("cursor");
   const before = cursor === null ? null : readCursor(cursor);
-  if (!since.success || !/^(?:[1-9][0-9]?|100)$/.test(rawLimit) || (cursor !== null && !before)
+  if (!since.success || !limitParam.safeParse(rawLimit).success || (cursor !== null && !before)
     || ["desde", "limite", "cursor"].some(name => query.getAll(name).length > 1)) return apiProblem("invalid_query");
   const admin = createSupabaseAdminClient();
   if (!admin) return apiProblem("api_unavailable");

@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { API_COLLECTION_PATH, API_PDF_PATH, apiExample, apiGuideSections } from "@/lib/store/api-guide";
+import { API_CONTRACT_PATH, API_VERSION, apiOperations } from "@/lib/store/api-openapi";
+import styles from "../crediario-digital/site.module.css";
+import "./developers.css";
+
+export const metadata: Metadata = {
+  title: "Documentação da API · CredMaisPay",
+  description: "Autenticação, consultas e importações por unidade no crediário CredMaisPay.",
+};
+
+export default function DeveloperGuidePage() {
+  return <div className={`${styles.site} api-developer-page`}>
+    <header className={`${styles.top} api-guide-controls`}>
+      <Link href="/crediario-digital" aria-label="CredMaisPay, página inicial">
+        <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={168} height={57} className={styles.logo} />
+      </Link>
+      <Link href="/loja/integracoes" className={styles.secondary}>Chaves da unidade</Link>
+    </header>
+    <main className={`${styles.main} space-y-10 py-10 sm:py-14`}>
+      <header className="max-w-3xl space-y-4">
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">API CredMaisPay</h1>
+        <p className="text-lg leading-relaxed text-[var(--muted)]">Versão {API_VERSION}. Consulte vendas e antecipações ou importe registros na unidade autorizada.</p>
+        <nav aria-label="Formatos da documentação" className={`${styles.actions} api-guide-controls`}>
+          <a className={styles.primary} href={API_CONTRACT_PATH}>OpenAPI</a>
+          <a className={styles.secondary} href={API_PDF_PATH} download>Baixar PDF</a>
+          <a className={styles.secondary} href={API_COLLECTION_PATH} download>Baixar coleção</a>
+          <Link className={styles.secondary} href="/desenvolvedores/importacao">Importação por arquivo</Link>
+        </nav>
+      </header>
+      <section className="grid gap-4 md:grid-cols-2" aria-label="Orientações de integração">
+        {apiGuideSections.map(section => <div key={section.title} className="rounded-2xl border border-[var(--line)] bg-white p-5">
+          <h2 className="text-xl font-semibold">{section.title}</h2>
+          {section.paragraphs.map(text => <p className="mt-2 leading-relaxed text-[var(--muted)]" key={text}>{text}</p>)}
+        </div>)}
+      </section>
+      <section aria-labelledby="operacoes-api" className="space-y-4">
+        <h2 id="operacoes-api" className="text-2xl font-semibold">Operações</h2>
+        <nav className={`${styles.actions} api-guide-controls`} aria-label="Operações disponíveis">
+          {apiOperations.map(operation => <a className={styles.secondary} key={operation.id} href={`#${operation.id}`}>{operation.name}</a>)}
+        </nav>
+        {apiOperations.map(operation => {
+          const example = apiExample(operation);
+          return <article id={operation.id} key={operation.id} className="api-guide-operation min-w-0 space-y-3 rounded-2xl border border-[var(--line)] bg-white p-5 sm:p-6">
+            <h3 className="text-xl font-semibold">{operation.name}</h3>
+            <p className="break-all font-mono text-sm"><strong>{example.method}</strong> {operation.path}</p>
+            <p className="text-[var(--muted)]">{operation.description} Escopo <code>{operation.scope}</code>.</p>
+            <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+              {[{ label: "curl", body: example.curl }, { label: "JavaScript", body: example.javascript }].map(code => <div key={code.label} className="min-w-0">
+                <h4 className="mb-1 font-medium">{code.label}</h4>
+                <pre className="api-guide-code rounded-xl bg-[var(--surface-2)] p-3 text-sm"><code>{code.body}</code></pre>
+              </div>)}
+            </div>
+            <h4 className="font-medium">Resposta de exemplo</h4>
+            <pre className="api-guide-code rounded-xl bg-[var(--surface-2)] p-3 text-sm"><code>{JSON.stringify(operation.responseExample, null, 2)}</code></pre>
+          </article>;
+        })}
+      </section>
+    </main>
+  </div>;
+}
