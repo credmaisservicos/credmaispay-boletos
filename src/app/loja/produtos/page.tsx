@@ -127,6 +127,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
       <div className="ob-acts">
         {canReadStock && <Link className="ob-btn" href="/loja/produtos/estoque"><Boxes size={16} aria-hidden /> Estoque</Link>}
         {canUseProducts && <Link className="ob-btn" href="/loja/etiquetas"><Tag size={16} aria-hidden /> Etiquetas</Link>}
+        {canEdit && <Link className="ob-btn" href="/loja/produtos/precos">Ajustar preços em lote</Link>}
         {canEdit && <Link className="ob-btn is-dark" href="/loja/produtos/novo"><span className="ob-btn-icon"><Plus size={14} aria-hidden /></span> Novo produto ou serviço</Link>}
       </div></header>
     <PullRefresh />

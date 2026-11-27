@@ -8858,6 +8858,7 @@ export type Database = {
       matrix_branch_payout_preview: { Args: { p_request_id?: string }; Returns: Json }
       submit_matrix_branch_signup: { Args: { p_data: Json }; Returns: string }
       publish_store_network_catalog: { Args: { p_branch_id: string; p_product_ids: string[]; p_price_editable: boolean }; Returns: Json }
+      adjust_store_product_prices: { Args: { p_adjustment_bps: number; p_items: Json }; Returns: Json }
       store_customer_transfer_options: { Args: { p_customer_id: string }; Returns: Json }
       can_edit_delegated_branch_team: { Args: never; Returns: boolean }
       network_branch_team_managers: { Args: { p_store_id?: string }; Returns: { store_id: string; user_id: string; name: string; delegated: boolean }[] }
