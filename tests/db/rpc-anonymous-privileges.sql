@@ -38,6 +38,8 @@ declare
     'public.customer_passkey_begin(text, text)'::regprocedure,
     'public.customer_passkey_remove(text, uuid)'::regprocedure,
     'public.customer_passkeys_list(text)'::regprocedure,
+    -- The customer app uses the publishable key and an independent, validated customer session.
+    'public.customer_pix_automatic_status(text, uuid, text)'::regprocedure,
     'public.customer_preapproval(text)'::regprocedure,
     'public.customer_purchase_extras(text, uuid)'::regprocedure,
     'public.customer_push_prefs(text)'::regprocedure,
