@@ -8691,6 +8691,7 @@ export type Database = {
       }
       approve_financial_settings: { Args: { p_id: string }; Returns: string }
       revert_platform_settings: { Args: { p_event: string; p_keys: string[] }; Returns: string }
+      platform_tariff_schedule: { Args: Record<PropertyKey, never>; Returns: { effective_on: string; blocked_reason: string | null }[] }
       pending_asaas_refund_approvals: {
         Args: { p_events: string[] }
         Returns: {
@@ -9821,6 +9822,7 @@ export type Database = {
       set_platform_fees: {
         Args: {
           p_commission_rate_bps: number
+          p_effective_on?: string
           p_monthly_fee_cents: number
           p_setup_block_days: number
           p_setup_fee_cents: number

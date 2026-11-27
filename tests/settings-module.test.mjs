@@ -29,11 +29,12 @@ test("the fees page restores the commercial default without replacing a stored m
     "@/app/actions/fees": { savePlatformFees: named },
     "@/lib/operator/context": { requireOperatorPermission: async () => ({ client: {
       from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: settings }) }) }) }),
+      rpc: async () => ({ data: [], error: null }),
     } }) },
     "../settings-page-heading": { SettingsPageHeading: named },
     "../settings-actions": { ImpactSubmit: named, RestoreDefaults() {} },
     "../live-previews": { FeesPreview() {} },
-    "@/lib/ui/labels": { formatCents: String },
+    "@/lib/ui/labels": { formatCents: String, formatDay: String, todayInBrazil: () => "2026-11-26" },
   });
   function elements(node) {
     if (Array.isArray(node)) return node.flatMap(elements);
@@ -42,6 +43,8 @@ test("the fees page restores the commercial default without replacing a stored m
   }
   const page = elements(await FeesPage({ searchParams: Promise.resolve({}) }));
   assert.equal(page.find(node => node.props.name === "monthly_fee").props.defaultValue, "149,90");
+  assert.equal(page.find(node => node.props.name === "effective_on").props.min, "2026-12-26");
+  assert.equal(page.find(node => node.props.name === "effective_on").props.required, true);
   const restore = page.find(node => node.type.name === "RestoreDefaults").props.values;
   assert.equal(restore.monthly_fee, "129,00");
   assert.equal(restore.setup_fee, "99,90");

@@ -24,7 +24,7 @@ for (const [area, action, rpc, fields] of [
     monthly_percent: "5", weekly_percent: "2", fortnightly_percent: "3",
   }],
   ["fees", "savePlatformFees", "set_platform_fees", {
-    commission_percent: "10", monthly_fee: "129", setup_fee: "0", trial_days: "7", setup_block_days: "15",
+    commission_percent: "10", monthly_fee: "129", setup_fee: "0", trial_days: "7", setup_block_days: "15", effective_on: "2027-01-31",
   }],
   ["fees", "saveCollectionPolicy", "set_collection_policy", {
     late_fee_percent: "2", late_interest_percent: "1", reminder_days_before: "3", overdue_reminder_days: "2,5",
@@ -71,6 +71,7 @@ for (const [area, action, rpc, fields] of [
     timestamp = now - 1;
     await assert.rejects(actions[action](form), { message: confirms ? "/operador/financeiro/aprovacoes?resultado=aplicada" : /^\/operador\/.*=1(?:#.*)?$/ });
     assert.deepEqual(calls, [rpc]);
+    if (action === "savePlatformFees") assert.equal(inputs[0].p_effective_on, fields.effective_on);
     if (dualSettingsActions.has(action)) {
       result = "awaiting_second";
       await assert.rejects(actions[action](form), { message: "/operador/financeiro/aprovacoes?resultado=solicitada" });

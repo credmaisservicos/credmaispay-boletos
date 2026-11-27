@@ -9,6 +9,18 @@ const MATRIX = "11111111-1111-4111-8111-111111111111";
 const BRANCH = "22222222-2222-4222-8222-222222222222";
 const NOTICE = `/unidades/antecipacao-enviada?unidade=${BRANCH}`;
 
+test("a store tariff notice shows the effective date and the changed amounts", () => {
+  const { notificationText, notificationHref } = loadTs("src/lib/ui/notifications.ts");
+  const event = { event_type: "fee.tariff_scheduled", application_id: null, href: null, details: {
+    store: "Unidade QA", effective_on: "2027-01-31", commission_from: 500, commission_to: 600,
+    monthly_from: 12900, monthly_to: 14200, setup_from: 9990, setup_to: 9990,
+  } };
+  const text = notificationText(event, "store");
+  assert.match(text, /Unidade QA.*31\/01\/2027.*5,00% para 6,00%.*129,00.*142,00/);
+  assert.doesNotMatch(text, /Adesão/);
+  assert.equal(notificationHref(event, "store"), "/loja/mensalidade");
+});
+
 test("opening an advance notification selects the authorized branch instead of the current matrix", async () => {
   let row = { store_id: BRANCH, role: "store_staff", staff_profile: "caixa" };
   const cookies = [];

@@ -12,7 +12,7 @@ export type NotificationItem = {
 /** Explicit event groups shared by list queries and action return paths. */
 export const NOTIFICATION_TYPES = [
   { key: "credito", label: "Crédito", events: ["application.submitted", "application.approved", "application.rejected", "application.needs_information", "application.transferred", "pre_application.received", "approval.expiring", "approval.expired", "preapproval.expiring", "document.flagged", "upload.received", "contract.accepted"] },
-  { key: "financeiro", label: "Financeiro", events: ["payout.created", "payout.completed", "payout.failed", "payment.review", "fee.created", "fee.block_warning", "agreement.created", "agreement.offer_requested", "agreement.proposal_accepted", "collection.promise_broken", "credit.low_balance", "entry.pix_expired"] },
+  { key: "financeiro", label: "Financeiro", events: ["payout.created", "payout.completed", "payout.failed", "payment.review", "fee.created", "fee.block_warning", "fee.tariff_scheduled", "fee.tariff_blocked", "agreement.created", "agreement.offer_requested", "agreement.proposal_accepted", "collection.promise_broken", "credit.low_balance", "entry.pix_expired"] },
   { key: "vendas", label: "Vendas", events: ["sale.completed", "sale.cancelled", "sale.cancellation_requested", "sale.cancellation_decided"] },
   { key: "atendimento", label: "Atendimento", events: ["application.message", "support.message", "customer.request", "customer.rating", "customer.unrecognized"] },
   { key: "gestao", label: "Gestão e avisos", events: ["store.signup_submitted", "store.payout_changed", "sensitive.action", "lgpd.request", "lgpd.due", "task.due", "material.new", "announcement.new"] },
@@ -48,6 +48,20 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "payment.review": return "Pagamento recebido com valor diferente do esperado. Confira na auditoria.";
     case "agreement.created": return "A CredMaisPay fez um acordo de renegociação com um cliente desta loja.";
     case "fee.created": return `${details.kind === "setup" ? "Setup do sistema" : "Mensalidade"} de ${money(details.amount_cents)} gerado(a). Pague em Mensalidade.`;
+    case "fee.tariff_scheduled": {
+      const effectiveOn = typeof details.effective_on === "string" ? details.effective_on.split("-").reverse().join("/") : "";
+      const percent = (value: number) => (value / 100).toFixed(2).replace(".", ",") + "%";
+      const changes = [
+        typeof details.commission_from === "number" && typeof details.commission_to === "number" && details.commission_from !== details.commission_to
+          ? `Comissão de ${percent(details.commission_from)} para ${percent(details.commission_to)}.` : "",
+        details.monthly_from !== details.monthly_to ? `Mensalidade de ${money(details.monthly_from)} para ${money(details.monthly_to)}.` : "",
+        details.setup_from !== details.setup_to ? `Adesão de ${money(details.setup_from)} para ${money(details.setup_to)}.` : "",
+        typeof details.block_days_from === "number" && typeof details.block_days_to === "number" && details.block_days_from !== details.block_days_to
+          ? `Prazo para bloqueio por adesão em atraso de ${details.block_days_from} para ${details.block_days_to} dias.` : "",
+      ].filter(Boolean);
+      return [`Mudança de tarifas${typeof details.store === "string" ? ` em ${details.store}` : ""}${effectiveOn ? ` a partir de ${effectiveOn}` : ""}.`, ...changes].join(" ");
+    }
+    case "fee.tariff_blocked": return `A mudança de tarifas${typeof details.store === "string" ? ` em ${details.store}` : ""} foi suspensa. As condições vigentes continuam valendo.`;
     case "sale.cancelled": return "Uma venda foi cancelada pela CredMaisPay.";
     case "store.payout_changed": return area === "operator" ? `Conta de recebimento alterada na loja ${typeof details.store === "string" ? details.store : ""}. Confirme se foi combinada.` : "A conta de recebimento dos repasses foi alterada. Se não reconhece, fale com a CredMaisPay.";
     case "document.flagged": return `Documento com problema: ${typeof details.issue === "string" ? details.issue : "confira a solicitação"}. Envie de novo.`;
@@ -124,6 +138,8 @@ export function notificationHref(item: Pick<NotificationItem, "event_type" | "hr
     case "payout.failed": return stored?.search ? storedHref! : `${prefix}/repasses?filtro=falhas${operator ? "#historico" : "#extrato"}`;
     case "payment.review": return storedHref ?? (operator ? "/operador/auditoria?grupo=dinheiro" : "/loja/cobrancas");
     case "fee.created":
+    case "fee.tariff_scheduled":
+    case "fee.tariff_blocked":
     case "fee.block_warning": return storedHref ?? (operator ? "/operador/mensalidades" : "/loja/mensalidade");
     case "agreement.offer_requested":
     case "agreement.proposal_accepted":

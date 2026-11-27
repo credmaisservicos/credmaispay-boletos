@@ -99,14 +99,16 @@ export async function savePlatformFees(formData: FormData) {
   const setup = parseMoneyCents(field(formData, "setup_fee"));
   const trialDays = Number(field(formData, "trial_days"));
   const blockDays = Number(field(formData, "setup_block_days"));
-  if (!Number.isInteger(commission) || !Number.isInteger(fee) || !Number.isInteger(setup) || !Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365
+  const effectiveOn = z.iso.date().safeParse(field(formData, "effective_on"));
+  if (!effectiveOn.success || !Number.isInteger(commission) || !Number.isInteger(fee) || !Number.isInteger(setup) || !Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365
     || !Number.isInteger(blockDays) || blockDays < 0 || blockDays > 90) {
     redirect("/operador/configuracoes/tarifas?erro=tarifas");
   }
   await requireFreshMfa(context.client, "/operador/configuracoes/tarifas");
-  const { data, error } = await context.client.rpc("set_platform_fees", { p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup, p_trial_days: trialDays, p_setup_block_days: blockDays });
+  const { data, error } = await context.client.rpc("set_platform_fees", { p_commission_rate_bps: commission, p_monthly_fee_cents: fee, p_setup_fee_cents: setup, p_trial_days: trialDays, p_setup_block_days: blockDays, p_effective_on: effectiveOn.data });
   if (error) redirect("/operador/configuracoes/tarifas?erro=tarifas");
   if (data === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
+  if (data === "protected_terms" || data === "scheduled_exists") redirect(`/operador/configuracoes/tarifas?erro=${data}`);
   revalidatePath("/operador/configuracoes", "layout");
   redirect("/operador/configuracoes/tarifas?tarifas=1");
 }
