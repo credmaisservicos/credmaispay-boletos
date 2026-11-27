@@ -1,12 +1,11 @@
 "use client";
+import { formatCents } from "@/lib/format";
 import { PendingSubmit } from "@/components/pending-submit";
 
 import { useId, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { markEntryPaid, markInstallmentPaid } from "@/app/actions/payments";
 import { MANUAL_PAYMENT_METHODS } from "@/lib/billing/manual-payment-methods";
-
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
  * Operator-only manual write-off (baixa), opened in a modal: payment method, date, amount and proof.
@@ -46,7 +45,7 @@ export function ManualPaymentForm({ kind, id, returnTo, today, label = "Dar baix
             <label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label>
             {kind === "installment" && <div className="manual-payment-amount">
               <span>Valor recebido</span>
-              <label className="cancel-confirm"><input type="radio" name="amount_mode" checked={!customAmount} onChange={() => setCustomAmount(false)} /> {updatedCents ? `${brl.format(updatedCents / 100)} (parcela + multa e juros até a data)` : "Valor da parcela + multa e juros até a data"}</label>
+              <label className="cancel-confirm"><input type="radio" name="amount_mode" checked={!customAmount} onChange={() => setCustomAmount(false)} /> {updatedCents ? `${formatCents(updatedCents)} (parcela + multa e juros até a data)` : "Valor da parcela + multa e juros até a data"}</label>
               <label className="cancel-confirm"><input type="radio" name="amount_mode" checked={customAmount} onChange={() => setCustomAmount(true)} /> Outro valor</label>
               {customAmount && <input name="received" inputMode="decimal" pattern="\d{1,9}([.,]\d{1,2})?" placeholder="Ex.: 350,00" required aria-label="Valor recebido em reais" />}
             </div>}

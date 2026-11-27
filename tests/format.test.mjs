@@ -74,3 +74,29 @@ test("the carnê renders paid entry instants and settlement dates in their origi
   assert.match(html, /<td>2 de fevereiro de 2026<\/td>/);
   assert.match(html, /<dt>Vencimento<\/dt><dd>02\/02\/2026<\/dd>/);
 });
+
+test("the agreement and cancellation previews preserve dates, centavos and rounding", () => {
+  const hide = () => null;
+  const shared = { "react/jsx-runtime": jsxRuntime, "@/lib/format": format,
+    "@/components/modal-action": { ModalAction: ({ children }) => children }, "lucide-react": { Handshake: hide, XCircle: hide } };
+  const { AgreementForm } = loadTs("src/components/billing/agreement-form.tsx", {
+    ...shared, react: { useActionState: () => [{}, () => {}, false], useState: (initial) => [initial, () => {}] },
+    "@/app/actions/agreements": {}, "@/lib/billing/late-charges": { lateChargesCents: () => 0 },
+  });
+  const agreement = renderToStaticMarkup(jsxRuntime.jsx(AgreementForm, {
+    saleId: "s1", applicationId: "a1", today: "2026-02-02", maxFirstDue: "2026-03-04", policy: {},
+    installments: [{ id: "p1", number: 2, dueOn: "2026-01-02", amountCents: 150001 }],
+  }));
+  assert.match(agreement, /Parcela 2 · 02\/01\/2026 · R\$\s1\.500,01/);
+  assert.match(agreement, /3 × R\$\s500,00 \(\+ centavos nas primeiras\)/);
+  const { SaleCancellationEffect } = loadTs("src/components/cancel-form.tsx", {
+    ...shared, "@/components/pending-submit": { PendingSubmit: hide },
+  });
+  const cancellation = renderToStaticMarkup(jsxRuntime.jsx(SaleCancellationEffect, { preview: {
+    open_installments: 2, open_cents: 150001, paid_installments: 0, scheduled_reminders: 1,
+    pending_payouts: 1, pending_payouts_cents: 71101, entry_status: "paid", entry_cents: 5001,
+  } }));
+  assert.match(cancellation, /R\$\s1\.500,01/);
+  assert.match(cancellation, /R\$\s711,01/);
+  assert.match(cancellation, /Entrada de R\$\s50,01/);
+});

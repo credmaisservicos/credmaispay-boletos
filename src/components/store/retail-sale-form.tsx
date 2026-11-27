@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCents } from "@/lib/format";
 import { useActionState, useMemo, useRef, useState } from "react";
 import { Plus, Printer, Trash2 } from "lucide-react";
 import { createRetailSale, type RetailActionState } from "@/app/actions/retail-sales";
@@ -9,7 +10,6 @@ type Variant = { id: string; sku: string | null; attributes: Record<string, stri
 export type RetailProduct = { id: string; name: string; sku: string | null; barcode: string | null; price_cents: number; track_stock: boolean; stock_qty: number; kind: string; variants: Variant[] };
 type Row = { key: string; productId: string; variantId: string; quantity: string };
 
-const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 const variantName = (variant: Variant) => Object.entries(variant.attributes).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join(" · ") || "Variação";
 
 export function RetailReceiptPrintButton() {
@@ -102,7 +102,7 @@ export function RetailSaleForm({ products, requestKey }: { products: RetailProdu
             const codes = [variant?.sku ? `SKU ${variant.sku}` : null, product.barcode ? `Código ${product.barcode}` : null, product.sku && product.sku !== variant?.sku ? `SKU ${product.sku}` : null].filter(Boolean);
             return <li key={`${match.productId}:${match.variantId ?? ""}:${index}`}><button type="button" aria-label={product.variants.length && !variant ? `Selecionar ${product.name} e depois escolher a variação` : `Adicionar ${description}`} onClick={() => addCatalogItem(match)}>
               <span><strong>{description}</strong><small>{codes.length ? `${codes.join(" · ")} · ` : ""}{product.track_stock ? `Estoque ${variant?.stock_qty ?? product.stock_qty}` : "Sem controle de estoque"}</small></span>
-              <span>{money(variant?.price_cents ?? product.price_cents)}</span>
+              <span>{formatCents(variant?.price_cents ?? product.price_cents)}</span>
             </button></li>;
           })}
         </ul>}
@@ -114,12 +114,12 @@ export function RetailSaleForm({ products, requestKey }: { products: RetailProdu
           return <div className="retail-sale-item" key={row.key}>
             <label><span>Produto {index + 1}</span><select required value={row.productId} onChange={event => update(row.key, { productId: event.target.value, variantId: "" })}>
               <option value="">Escolha no catálogo</option>
-              {products.map(item => <option key={item.id} value={item.id} disabled={item.track_stock && item.variants.length === 0 && item.stock_qty <= 0}>{item.name} · {money(item.price_cents)}{item.track_stock && item.variants.length === 0 ? ` · estoque ${item.stock_qty}` : ""}</option>)}
+              {products.map(item => <option key={item.id} value={item.id} disabled={item.track_stock && item.variants.length === 0 && item.stock_qty <= 0}>{item.name} · {formatCents(item.price_cents)}{item.track_stock && item.variants.length === 0 ? ` · estoque ${item.stock_qty}` : ""}</option>)}
             </select></label>
             {product?.variants.length ? <label><span>Variação</span><select required value={row.variantId} onChange={event => update(row.key, { variantId: event.target.value })}>
               <option value="">Escolha a variação</option>
-              {product.variants.map(variant => <option key={variant.id} value={variant.id} disabled={product.track_stock && variant.stock_qty <= 0}>{variantName(variant)} · {money(variant.price_cents ?? product.price_cents)}{product.track_stock ? ` · estoque ${variant.stock_qty}` : ""}</option>)}
-            </select></label> : product && <div className="retail-item-price"><span>Preço cadastrado</span><strong>{money(product.price_cents)}</strong>{product.track_stock && <small>Estoque {product.stock_qty}</small>}</div>}
+              {product.variants.map(variant => <option key={variant.id} value={variant.id} disabled={product.track_stock && variant.stock_qty <= 0}>{variantName(variant)} · {formatCents(variant.price_cents ?? product.price_cents)}{product.track_stock ? ` · estoque ${variant.stock_qty}` : ""}</option>)}
+            </select></label> : product && <div className="retail-item-price"><span>Preço cadastrado</span><strong>{formatCents(product.price_cents)}</strong>{product.track_stock && <small>Estoque {product.stock_qty}</small>}</div>}
             <label className="retail-quantity"><span>Quantidade</span><input type="number" min="1" max={Math.min(100000, product?.track_stock ? (product.variants.length ? product.variants.find(item => item.id === row.variantId)?.stock_qty ?? 100000 : product.stock_qty) : 100000)} step="1" required value={row.quantity} onChange={event => update(row.key, { quantity: event.target.value })} /></label>
             <button className="icon-action retail-remove-item" type="button" aria-label={`Remover produto ${index + 1}`} disabled={rows.length === 1} onClick={() => setRows(current => current.filter(item => item.key !== row.key))}><Trash2 size={16} aria-hidden="true" /></button>
           </div>;
@@ -140,7 +140,7 @@ export function RetailSaleForm({ products, requestKey }: { products: RetailProdu
         </div>
       </details>
     </fieldset>
-    <div className="retail-submit-row"><p><span>Prévia do total</span><strong>{money(preview)}</strong><small>Valor final conferido pelo catálogo ao registrar.</small></p><button className="ob-btn is-dark" type="submit" disabled={pending || !items.length}>{pending ? "Registrando…" : "Registrar venda paga"}</button></div>
+    <div className="retail-submit-row"><p><span>Prévia do total</span><strong>{formatCents(preview)}</strong><small>Valor final conferido pelo catálogo ao registrar.</small></p><button className="ob-btn is-dark" type="submit" disabled={pending || !items.length}>{pending ? "Registrando…" : "Registrar venda paga"}</button></div>
     {state.error && <p className="retail-form-error" role="alert">{state.error}</p>}
   </form>;
 }

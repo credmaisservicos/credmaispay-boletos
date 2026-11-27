@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCents } from "@/lib/format";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { AlertTriangle, CheckCircle2, FilePlus2, Search, ShieldAlert, UserRound } from "lucide-react";
@@ -7,7 +8,6 @@ import { lookupCpf, type CpfLookupState } from "@/app/actions/store-tools";
 import { maskCpf } from "@/lib/ui/masks";
 import { PreapprovalBadge } from "@/components/store/preapproval-badge";
 
-const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
 /** Quick CPF check before filling the form. Information only: the credit decision stays with the analyst. */
 export function CpfLookup({ compact = false, allowPaidConsultation }: { compact?: boolean; allowPaidConsultation: boolean }) {
@@ -42,11 +42,11 @@ export function CpfLookup({ compact = false, allowPaidConsultation }: { compact?
       {result.known && <dl className="cpf-result-grid">
         <div><dt>Compras ativas</dt><dd>{result.active_purchases}</dd></div>
         <div><dt>Compras quitadas</dt><dd>{result.finished_purchases}</dd></div>
-        <div><dt>Em aberto</dt><dd>{money(result.open_cents)}</dd></div>
+        <div><dt>Em aberto</dt><dd>{formatCents(result.open_cents)}</dd></div>
         <div><dt>Parcelas pagas</dt><dd>{result.paid_installments}</dd></div>
         <div><dt>Em atraso</dt><dd>{result.late_installments}{result.max_days_late ? ` · até ${result.max_days_late} dias` : ""}</dd></div>
         <div><dt>Em análise</dt><dd>{result.pending_applications}</dd></div>
-        {result.limit_cents !== null && <div><dt>Limite definido</dt><dd>{money(result.limit_cents)}</dd></div>}
+        {result.limit_cents !== null && <div><dt>Limite definido</dt><dd>{formatCents(result.limit_cents)}</dd></div>}
       </dl>}
       <div className="inline-actions">
         {hasPendingRequests && <Link className="button-primary" href={pendingHref}>Acompanhar solicitações em análise</Link>}

@@ -1,3 +1,4 @@
+import { formatCents } from "@/lib/format";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ModalAction } from "@/components/modal-action";
 import type { ReactNode } from "react";
@@ -48,7 +49,6 @@ export type SaleCancellationPreview = {
   pending_payouts?: number; pending_payouts_cents?: number; entry_status: string; entry_cents: number;
 };
 
-const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 const ENTRY: Record<string, string> = {
   not_required: "sem entrada", pending: "entrada pendente: o Pix é cancelado", paid: "entrada já paga: mantida (sem estorno)", cancelled: "entrada já cancelada",
 };
@@ -59,10 +59,10 @@ export function SaleCancellationEffect({ preview }: { preview: SaleCancellationP
   return <div className="cancel-preview" role="note">
     <strong>Ao cancelar:</strong>
     <ul>
-      <li>{preview.open_installments} parcela(s) em aberto canceladas ({brl(Number(preview.open_cents))}) e {preview.scheduled_reminders} lembrete(s) cancelado(s)</li>
+      <li>{preview.open_installments} parcela(s) em aberto canceladas ({formatCents(Number(preview.open_cents))}) e {preview.scheduled_reminders} lembrete(s) cancelado(s)</li>
       <li>{preview.paid_installments} parcela(s) paga(s) mantida(s), sem estorno</li>
-      {typeof preview.pending_payouts === "number" && <li>{preview.pending_payouts > 0 ? `Antecipação ainda não enviada à loja (${brl(Number(preview.pending_payouts_cents))}): cancelada junto com a venda` : "Nenhuma antecipação pendente de envio"}</li>}
-      <li>{Number(preview.entry_cents) > 0 ? `Entrada de ${brl(Number(preview.entry_cents))}: ${ENTRY[preview.entry_status] ?? preview.entry_status}` : "Sem entrada"}</li>
+      {typeof preview.pending_payouts === "number" && <li>{preview.pending_payouts > 0 ? `Antecipação ainda não enviada à loja (${formatCents(Number(preview.pending_payouts_cents))}): cancelada junto com a venda` : "Nenhuma antecipação pendente de envio"}</li>}
+      <li>{Number(preview.entry_cents) > 0 ? `Entrada de ${formatCents(Number(preview.entry_cents))}: ${ENTRY[preview.entry_status] ?? preview.entry_status}` : "Sem entrada"}</li>
     </ul>
   </div>;
 }

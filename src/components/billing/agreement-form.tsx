@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCalendarDate, formatCents } from "@/lib/format";
 import { useActionState, useState } from "react";
 import { ModalAction } from "@/components/modal-action";
 import { Handshake } from "lucide-react";
@@ -7,8 +8,6 @@ import { createAgreement, type AgreementState } from "@/app/actions/agreements";
 import { lateChargesCents, type CollectionPolicy } from "@/lib/billing/late-charges";
 
 type OpenInstallment = { id: string; number: number; dueOn: string; amountCents: number };
-const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const day = (value: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${value}T12:00:00Z`));
 
 /**
  * Operator renegotiation form with a live preview. The preview uses the same formula as the
@@ -39,7 +38,7 @@ export function AgreementForm({ saleId, applicationId, installments, policy, tod
       <input type="hidden" name="sale_id" value={saleId} />
       <input type="hidden" name="application_id" value={applicationId} />
       <fieldset className="grid gap-1"><legend className="form-microcopy">Parcelas incluídas</legend>
-        {installments.map((item) => <label key={item.id} className="cancel-confirm"><input type="checkbox" name="installment_ids" value={item.id} checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /> Parcela {item.number} · {day(item.dueOn)} · {money.format(item.amountCents / 100)}{item.dueOn < today ? " · vencida" : ""}</label>)}
+        {installments.map((item) => <label key={item.id} className="cancel-confirm"><input type="checkbox" name="installment_ids" value={item.id} checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /> Parcela {item.number} · {formatCalendarDate(item.dueOn)} · {formatCents(item.amountCents)}{item.dueOn < today ? " · vencida" : ""}</label>)}
       </fieldset>
       <label>Desconto nos encargos (%)<input name="discount_percent" inputMode="decimal" value={discount} onChange={(event) => setDiscount(event.target.value)} pattern="\d{1,3}([.,]\d{1,2})?" /></label>
       <label>Entrada do acordo (R$, opcional, vence hoje)<input name="entry" inputMode="decimal" value={entry} onChange={(event) => setEntry(event.target.value)} pattern="\d{1,9}([.,]\d{1,2})?" /></label>
@@ -49,12 +48,12 @@ export function AgreementForm({ saleId, applicationId, installments, policy, tod
       <div className="quote-card !m-0" aria-live="polite">
         <small>Prévia do acordo</small>
         <dl>
-          <div><dt>Parcelas originais</dt><dd>{money.format(original / 100)}</dd></div>
-          <div><dt>Multa e juros até hoje</dt><dd>{money.format(late / 100)}</dd></div>
-          {discountCents > 0 && <div><dt>Desconto nos encargos</dt><dd>− {money.format(discountCents / 100)}</dd></div>}
-          <div><dt>Total do acordo</dt><dd>{money.format(total / 100)}</dd></div>
-          {entryCents > 0 && <div><dt>Entrada</dt><dd>{money.format(entryCents / 100)}</dd></div>}
-          <div><dt>Parcelas</dt><dd>{parts} × {money.format(part / 100)}{(total - entryCents) % parts ? " (+ centavos nas primeiras)" : ""}</dd></div>
+          <div><dt>Parcelas originais</dt><dd>{formatCents(original)}</dd></div>
+          <div><dt>Multa e juros até hoje</dt><dd>{formatCents(late)}</dd></div>
+          {discountCents > 0 && <div><dt>Desconto nos encargos</dt><dd>− {formatCents(discountCents)}</dd></div>}
+          <div><dt>Total do acordo</dt><dd>{formatCents(total)}</dd></div>
+          {entryCents > 0 && <div><dt>Entrada</dt><dd>{formatCents(entryCents)}</dd></div>}
+          <div><dt>Parcelas</dt><dd>{parts} × {formatCents(part)}{(total - entryCents) % parts ? " (+ centavos nas primeiras)" : ""}</dd></div>
         </dl>
         <p>A loja continua recebendo a mesma parte que receberia dessas parcelas, à medida que o acordo for pago. Desconto e encargos são da CredMaisPay.</p>
       </div>
