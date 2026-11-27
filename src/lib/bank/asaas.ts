@@ -186,6 +186,10 @@ export async function getPixCharge(config: BankConfig, chargeId: string): Promis
   return { id: chargeId, status, amount: centsToAmount(amountToCents(payment.value, "reais")), externalReference: op.target_reference, copyPaste: "", expiresAt: new Date().toISOString() };
 }
 export type BankTransfer = { id: string; status: string };
+export function confirmedTransferEndToEnd(transfer: Record<string, unknown>) {
+  const value = transfer.endToEndIdentifier;
+  return transfer.status === "DONE" && typeof value === "string" && /^E[0-9A-Za-z]{31}$/.test(value) ? value : null;
+}
 type TransferInput = { amountCents: number; description: string; idempotencyKey: string; storeId: string };
 function validateTransferDestination(remote: Record<string, unknown>, op: Pick<Operation, "result" | "amount_cents">) {
   const expected = op.result;
@@ -265,7 +269,9 @@ async function transfer(config: BankConfig, input: TransferInput, destination: R
       result = await asaasRequest(config, "/transfers", "POST", { value: Number(centsToAmount(input.amountCents)), ...destination, description: input.description.slice(0, 500), externalReference: op.external_reference });
     }
     if (typeof result.id !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(result.id) || typeof result.status !== "string" || amountToCents(result.value, "reais") !== input.amountCents) throw new BankError("asaas_transfer_mismatch", 0, true);
-    await update(admin, op, { remote_id: result.id, state: "created" }); op.remote_id = result.id;
+    const pixEndToEnd = confirmedTransferEndToEnd(result);
+    await update(admin, op, { remote_id: result.id, state: "created", ...(pixEndToEnd ? { pix_end_to_end_id: pixEndToEnd } : {}) });
+    op.remote_id = result.id;
   } catch (error) {
     if (op.owner && !op.remote_id) await update(admin, op, { state: error instanceof BankError && !error.ambiguous ? "rejected" : "uncertain" }).catch(() => undefined);
     throw error;

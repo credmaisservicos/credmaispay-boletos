@@ -4,6 +4,7 @@ import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
 
 const id = "00000000-0000-4000-8000-000000000004";
+const { confirmedTransferEndToEnd } = loadTs("src/lib/bank/asaas.ts");
 const payout = { started_at: "2026-11-26T10:00:00Z", store_id: "store", reference: `repasse-${id}`, amount_cents: 4500 };
 function setup({ transfer = null, role = "finance" } = {}) {
   const writes = [];
@@ -20,7 +21,7 @@ function setup({ transfer = null, role = "finance" } = {}) {
     "@/lib/operator/permissions": { operatorCan: (role, permission) => role === "finance" && permission === "finance" },
     "@/lib/auth/step-up": { requireFreshMfa: async () => {} },
     "@/lib/preview/client": { isPreviewMode: async () => false },
-    "@/lib/bank/asaas": { getBankConfig: () => ({ environment: "sandbox" }), findTransfer: async () => transfer },
+    "@/lib/bank/asaas": { getBankConfig: () => ({ environment: "sandbox" }), findTransfer: async () => transfer, confirmedTransferEndToEnd },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
   });
   return { writes, run: mode => {
@@ -41,6 +42,18 @@ test("finance records absence only when a complete lookup found no transfer", as
   const found = setup({ transfer: { id: "transfer_found", status: "DONE" } });
   assert.match((await found.run("confirm_absent")).error, /localizou a transferência/);
   assert.deepEqual(found.writes, []);
+});
+
+test("a provider-confirmed Pix identifier is recorded atomically with the recovered transfer", async () => {
+  const code = `E${"3".repeat(31)}`;
+  const done = setup({ transfer: { id: "transfer_found", status: "DONE", endToEndIdentifier: code } });
+  assert.match((await done.run("link")).success, /concluída/);
+  assert.equal(done.writes[0].name, "reconcile_stuck_asaas_payout_with_receipt");
+  assert.equal(done.writes[0].args.p_pix_end_to_end_id, code);
+  const pending = setup({ transfer: { id: "transfer_found", status: "PENDING", endToEndIdentifier: code } });
+  assert.match((await pending.run("link")).success, /acompanhamento/);
+  assert.equal(pending.writes[0].name, "reconcile_stuck_asaas_payout");
+  assert.equal(pending.writes[0].args.p_pix_end_to_end_id, undefined);
 });
 
 test("operator links the provider's confirmed transfer, and an analyst cannot change it", async () => {

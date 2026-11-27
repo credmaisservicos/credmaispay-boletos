@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { FinancialState } from "@/app/actions/financial-management";
 import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
-import { amountToCents, findTransfer, getBankConfig, getPixCharge, remoteChargeId } from "@/lib/bank/asaas";
+import { amountToCents, confirmedTransferEndToEnd, findTransfer, getBankConfig, getPixCharge, remoteChargeId } from "@/lib/bank/asaas";
 import { confirmedRefundCents, getPayment } from "@/lib/bank/asaas-api";
 import { reconcileUncertainCharge } from "@/lib/bank/asaas-charge-recovery";
 import { processAsaasWebhook } from "@/lib/bank/asaas-webhook";
@@ -172,10 +172,14 @@ export async function recoverStuckPayout(_previous: FinancialState, data: FormDa
     if (mode === "link" && !transfer) return { error: "A consulta completa não encontrou a transferência. Confira o extrato e use a opção para confirmar a ausência." };
     const outcome = !transfer ? "absent" : transfer.status === "DONE" ? "completed"
       : transfer.status === "FAILED" || transfer.status === "CANCELLED" ? "failed" : "processing";
-    const { data: state, error: finishError } = await admin.rpc("reconcile_stuck_asaas_payout", {
+    const args = {
       p_payout_id: id, p_operation: op.id, p_creator: op.creator, p_started_at: payout.started_at,
       p_environment: config.environment, p_remote_id: transfer?.id ?? null, p_outcome: outcome, p_actor: context.user.id, p_note: reason,
-    });
+    };
+    const pixEndToEnd = transfer?.endToEndIdentifier == null ? null : confirmedTransferEndToEnd(transfer);
+    const { data: state, error: finishError } = pixEndToEnd
+      ? await admin.rpc("reconcile_stuck_asaas_payout_with_receipt", { ...args, p_pix_end_to_end_id: pixEndToEnd })
+      : await admin.rpc("reconcile_stuck_asaas_payout", args);
     if (finishError || state === "changed") return { error: "A tentativa mudou ou ainda tem confirmação pendente. Atualize a página e confira novamente." };
     refreshFinancialPages();
     return { success: state === "absent" ? "Ausência registrada. O financeiro já pode solicitar um novo envio na tela de Antecipações."

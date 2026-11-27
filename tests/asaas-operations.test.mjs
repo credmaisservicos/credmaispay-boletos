@@ -10,7 +10,7 @@ function moduleAt(path, imports) {
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} }; new Function("require", "module", "exports", output)(name => name === "server-only" ? {} : Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports); return module.exports;
 }
-function setup({ timeout = false, qrFailure = false, preExisting = false, transferTimeout = false, listedDocument, companyPayer, blockCharge = false } = {}) {
+function setup({ timeout = false, qrFailure = false, preExisting = false, transferTimeout = false, transferEndToEnd, listedDocument, companyPayer, blockCharge = false } = {}) {
   const api = moduleAt("../src/lib/bank/asaas-api.ts", {}), calls = [], writes = [];
   let expiredQr = false, claimed = false, op, remotePayment, qrCalls = 0, generation = 0, paymentNumber = 122;
   const client = {
@@ -46,11 +46,11 @@ function setup({ timeout = false, qrFailure = false, preExisting = false, transf
     if (path.endsWith("/pixQrCode")) { if (qrFailure && qrCalls++ === 0) throw new api.BankError("timeout", 0, true); return { payload: "pix-verified", expirationDate: new Date(Date.now() + (expiredQr ? -60000 : 86400000)).toISOString() }; }
     if (method === "DELETE" && path.startsWith("/payments/")) { remotePayment.status = "DELETED"; return { deleted: true }; }
     if (path.endsWith("/identificationField")) return { identificationField: "1".repeat(47) };
-    if (path === "/transfers") { if (transferTimeout) throw new api.BankError("timeout", 0, true); return { id: "transfer_123", status: "PENDING", value: body.value }; }
+    if (path === "/transfers") { if (transferTimeout) throw new api.BankError("timeout", 0, true); return { id: "transfer_123", status: "PENDING", value: body.value, endToEndIdentifier: transferEndToEnd }; }
     throw Error(`Unexpected request: ${path}`);
   }
   const provider = moduleAt("../src/lib/bank/asaas.ts", { "@/lib/validation/cnpj": { normalizeCnpj }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => client }, "./asaas-api": { ...api, asaasRequest: request,
-    getPayment: async () => remotePayment, getTransfer: async () => ({ id: "transfer_123", status: "DONE", value: 285 }) } });
+    getPayment: async () => remotePayment, getTransfer: async () => ({ id: "transfer_123", status: "DONE", value: 285, endToEndIdentifier: transferEndToEnd }) } });
   return { provider, calls, writes, api, get operation() { return op; }, set expiredQr(v) { expiredQr = v; }, set paid(v) { remotePayment.status = v ? "RECEIVED" : "PENDING"; }, cancelPayment() { remotePayment.status = "DELETED"; }, config: { environment: "sandbox", baseUrl: "https://api-sandbox.asaas.com/v3", apiKey: "test" } };
 }
 const input = { amountCents: 40791, description: "QA", externalReference: "installment:11111111-1111-4111-8111-111111111111", expiresInSeconds: 86400, payer: { name: "CUSTOMER QA", document: "00000000191" }, idempotencyKey: "test-payment-key" };
@@ -110,8 +110,12 @@ test("old bank nicknames are rejected without any financial request", () => {
   const s = setup(); assert.throws(() => s.provider.createTransfer(s.config, { amountCents: 28500, storeId: "store", to: "@old-bank", description: "QA", idempotencyKey: "payout-key" })); assert.deepEqual(s.calls, []);
 });
 test("Pix payout keeps the full store amount and reused transfer is confirmed via API", async () => {
-  const s = setup(); const data = { amountCents: 28500, storeId: "store", pixKey: "00000000191", pixKeyType: "CPF", description: "QA", idempotencyKey: "payout-key" };
-  assert.equal((await s.provider.createPixPayout(s.config, data)).status, "processing"); assert.equal((await s.provider.createPixPayout(s.config, data)).status, "completed");
+  const code = `E${"5".repeat(31)}`;
+  const s = setup({ transferEndToEnd: code }); const data = { amountCents: 28500, storeId: "store", pixKey: "00000000191", pixKeyType: "CPF", description: "QA", idempotencyKey: "payout-key" };
+  assert.equal((await s.provider.createPixPayout(s.config, data)).status, "processing");
+  assert.equal(s.operation.pix_end_to_end_id, undefined);
+  assert.equal((await s.provider.createPixPayout(s.config, data)).status, "completed");
+  assert.equal(s.operation.pix_end_to_end_id, code);
   const posts = s.calls.filter(c => c.path === "/transfers"); assert.equal(posts.length, 1); assert.equal(posts[0].body.value, 285); assert.equal(posts[0].body.pixAddressKeyType, "CPF");
 });
 test("an ambiguous payout stays in reconciliation instead of paying again", async () => {

@@ -1,6 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { internalChargeId, amountToCents, recoverTransfer, isUnpaidCancellation } from "@/lib/bank/asaas";
+import { internalChargeId, amountToCents, recoverTransfer, isUnpaidCancellation, confirmedTransferEndToEnd } from "@/lib/bank/asaas";
 import { asaasRequest, confirmedRefundCents, getPayment, getPixAutomaticAuthorization, getTransfer, type BankConfig } from "@/lib/bank/asaas-api";
 import { PIX_INSTRUCTION_REFUSED, publishAutomaticPixFallback } from "@/lib/bank/pix-automatic-fallback";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -211,11 +211,15 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
       return done("untracked_transfer");
     }
     if (amountToCents(transfer.value, "reais") !== Number(op.amount_cents)) return anomaly("transfer_amount_mismatch", { operation_id: op.id }, "transfer_mismatch_review", true);
-    if (transfer.transferFee != null) {
-      const fee = amountToCents(transfer.transferFee, "reais");
-      if (!Number.isSafeInteger(fee) || fee < 0) return anomaly("invalid_transfer_fee", { operation_id: op.id }, "transfer_mismatch_review", true);
-      const { error: feeError } = await admin.from("asaas_operations").update({ result: { ...op.result, transferFeeCents: fee, remoteStatus: transfer.status } }).eq("id", op.id);
-      if (feeError) return json({ error: "transfer_fee_save_failed" }, { status: 503 });
+    const fee = transfer.transferFee == null ? null : amountToCents(transfer.transferFee, "reais");
+    if (fee !== null && (!Number.isSafeInteger(fee) || fee < 0)) return anomaly("invalid_transfer_fee", { operation_id: op.id }, "transfer_mismatch_review", true);
+    const pixEndToEnd = transfer.endToEndIdentifier == null ? null : confirmedTransferEndToEnd(transfer);
+    if (fee !== null || pixEndToEnd) {
+      const { data: saved, error: saveError } = await admin.from("asaas_operations").update({
+        ...(fee !== null ? { result: { ...op.result, transferFeeCents: fee, remoteStatus: transfer.status } } : {}),
+        ...(pixEndToEnd ? { pix_end_to_end_id: pixEndToEnd } : {}),
+      }).eq("id", op.id).eq("remote_id", remoteId).select("id").maybeSingle();
+      if (saveError || !saved) return json({ error: fee !== null ? "transfer_fee_save_failed" : "transfer_receipt_save_failed" }, { status: 503 });
     }
     if (!["DONE", "FAILED", "CANCELLED"].includes(String(transfer.status))) return done("processing");
     const { error: bindError } = await admin.rpc("attach_recovered_asaas_transfer", { p_operation: op.id, p_transfer: transferId });

@@ -821,6 +821,7 @@ export type Database = {
           id: string
           kind: string
           operation_key: string
+          pix_end_to_end_id: string | null
           remote_id: string | null
           request_hash: string
           result: Json
@@ -842,6 +843,7 @@ export type Database = {
           id?: string
           kind: string
           operation_key: string
+          pix_end_to_end_id?: string | null
           remote_id?: string | null
           request_hash: string
           result?: Json
@@ -863,6 +865,7 @@ export type Database = {
           id?: string
           kind?: string
           operation_key?: string
+          pix_end_to_end_id?: string | null
           remote_id?: string | null
           request_hash?: string
           result?: Json
@@ -7263,6 +7266,13 @@ export type Database = {
       }
       request_store_pix_change: {
         Args: { p_key_type: string; p_key: string }
+        Returns: string
+      }
+      store_payout_receipt_ids: { Args: { p_ids: string[] }; Returns: { payout_id: string }[] }
+      store_payout_receipt: { Args: { p_id: string }; Returns: Json }
+      reconcile_stuck_asaas_payout_with_receipt: {
+        Args: { p_payout_id: string; p_operation: string; p_creator: string; p_started_at: string; p_environment: string;
+          p_remote_id: string; p_outcome: string; p_actor: string; p_note: string; p_pix_end_to_end_id: string }
         Returns: string
       }
       store_pix_change_status: { Args: Record<PropertyKey, never>; Returns: Json }

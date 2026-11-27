@@ -85,7 +85,13 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   ]);
   const { rows: payouts, count: resultCount, page } = payoutPage;
   // Read the status metadata only for the visible records in the authorized unit.
-  const history = payouts.length ? await client.from("store_payouts").select("id, approved_at, processing_started_at, attempts, cancelled_at").eq("store_id", storeId).in("id", payouts.map((row) => row.id)) : { data: [], error: null };
+  const completedIds = payouts.filter(row => row.status === "completed").map(row => row.id);
+  const [history, receipts] = await Promise.all([
+    payouts.length ? client.from("store_payouts").select("id, approved_at, processing_started_at, attempts, cancelled_at").eq("store_id", storeId).in("id", payouts.map((row) => row.id)) : { data: [], error: null },
+    completedIds.length ? client.rpc("store_payout_receipt_ids", { p_ids: completedIds }) : { data: [], error: null },
+  ]);
+  const receiptIds = new Set((receipts.error || !Array.isArray(receipts.data) ? [] : receipts.data).map(row => row.payout_id));
+  const receiptHref = (id: string) => `/loja/repasses/${id}/comprovante?unidade=${storeId}`;
   const historyById = new Map((history.data ?? []).map((row) => [row.id, row]));
   const historyIncomplete = Boolean(history.error || historyById.size !== payouts.length);
   const credits = creditResult && !creditResult.error ? creditResult.data : null;
@@ -267,7 +273,9 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <div><dt>Valor líquido da loja</dt><dd>{formatCents(payout.amount_cents)}</dd></div>
             <div><dt>Concluído em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não concluído"}</dd></div>
           </dl></details>
-          <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}<Link className="button-secondary" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda com a antecipação"}</Link></div>
+          <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}
+            {receiptIds.has(payout.id) && <a className="button-secondary" href={receiptHref(payout.id)} download><Download size={14} aria-hidden />Comprovante em PDF</a>}
+            <Link className="button-secondary" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda com a antecipação"}</Link></div>
         </li>;
       })}</ul>}
       {payouts.length > 0 && <div className="store-financial-table overflow-x-auto"><table className="data-table min-w-[720px]">
@@ -282,7 +290,9 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
             <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}{payout.source === "advance" && <PayoutNext status={payout.status} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}</td>
-            <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}<Link className="row-subtle-link" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda"}</Link></td>
+            <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}
+              {receiptIds.has(payout.id) && <a className="row-subtle-link" href={receiptHref(payout.id)} download>Comprovante em PDF</a>}
+              <Link className="row-subtle-link" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda"}</Link></td>
             <td><details><summary className="disclosure-button">Ver etapas</summary><PayoutHistory payout={payout} metadata={historyById.get(payout.id)} /></details></td>
           </tr>;
         })}</tbody>

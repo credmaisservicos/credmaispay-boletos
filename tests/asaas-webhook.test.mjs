@@ -4,15 +4,18 @@ import { readFileSync, readdirSync } from "node:fs";
 import ts from "typescript";
 import { loadTs } from "./_ts-module.mjs";
 const bankApi = loadTs("src/lib/bank/asaas-api.ts", { "server-only": {} });
-function setup({ configured = true, valid = true, event = "PAYMENT_CONFIRMED", payment = null, settlementOutcome = "installment_paid", flagReviewErrors = 0, transferError = null } = {}) {
+const { confirmedTransferEndToEnd } = loadTs("src/lib/bank/asaas.ts");
+function setup({ configured = true, valid = true, event = "PAYMENT_CONFIRMED", payment = null, settlementOutcome = "installment_paid", flagReviewErrors = 0, transfer = null, transferError = null } = {}) {
   const calls = [], writes = [];
   const logs = [];
   const rows = { asaas_webhook_log: { event_id: "evt_1", event_type: event, remote_id: "pay_1", processed_at: null } };
-  const client = { from(table) { calls.push(table); const q = { upsert: data => { writes.push({ table, data }); return q; }, insert: data => { writes.push({ table, data }); return q; }, update: () => q, select: () => q, eq: () => q, neq: () => q, maybeSingle: () => q, then: (resolve, reject) => Promise.resolve({ data: rows[table] ?? null, error: null }).then(resolve, reject) }; return q; }, rpc: async (name, args) => { calls.push(name, { rpc: name, args }); if (name === "flag_payment_review" && flagReviewErrors > 0) { flagReviewErrors--; return { data: null, error: { code: "XX000" } }; } return { data: name === "record_provider_payment" ? settlementOutcome : "installment_paid", error: null }; } };
+  const client = { from(table) { calls.push(table); const q = { upsert: data => { writes.push({ table, data }); return q; }, insert: data => { writes.push({ table, data }); return q; }, update: data => { if (data.pix_end_to_end_id) writes.push({ table, data }); return q; }, select: () => q, eq: () => q, neq: () => q, maybeSingle: () => q, then: (resolve, reject) => Promise.resolve({ data: rows[table] ?? null, error: null }).then(resolve, reject) }; return q; }, rpc: async (name, args) => { calls.push(name, { rpc: name, args }); if (name === "flag_payment_review" && flagReviewErrors > 0) { flagReviewErrors--; return { data: null, error: { code: "XX000" } }; } return { data: name === "record_provider_payment" ? settlementOutcome : "installment_paid", error: null }; } };
   const source = readFileSync(new URL("../src/app/api/webhooks/asaas/route.ts", import.meta.url), "utf8");
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   const overrides = { "next/server": { NextResponse: { json: Response.json } }, "@/lib/bank/asaas": { getBankConfig: () => configured ? { environment: "production", apiKey: "api" } : null, verifyAsaasWebhook: () => valid, internalChargeId: (id, environment) => `asaas:${environment}:${id}`, amountToCents: value => Math.round(Number(value) * 100) }, "@/lib/bank/asaas-api": { getPayment: async () => { if (!payment) throw Error("Unexpected provider call"); return payment; }, getTransfer: () => { throw transferError ?? new Error("Unexpected provider call"); } }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => { calls.push("admin"); return client; } }, "@/lib/http/bounded-body": { readBoundedJson: request => request.json(), BodyTooLargeError: class extends Error {} }, "@/lib/logger": { logger: { error: (fields, message) => logs.push({ fields, message }), warn: (fields, message) => logs.push({ fields, message }) } } };
+  overrides["@/lib/bank/asaas"].confirmedTransferEndToEnd = confirmedTransferEndToEnd;
+  if (transfer) overrides["@/lib/bank/asaas-api"].getTransfer = async () => transfer;
   overrides["@/lib/bank/asaas-api"].confirmedRefundCents = bankApi.confirmedRefundCents;
   overrides["@/lib/bank/pix-automatic-fallback"] = { PIX_INSTRUCTION_REFUSED: "PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_REFUSED",
     publishAutomaticPixFallback: async (_admin, _config, type, id) => { calls.push(["automaticFallback", type, id]); return "ready"; } };
@@ -29,6 +32,22 @@ test("chargeback requests are mandatory in the Asaas webhook and monitored by he
   assert.match(health, /missingRequiredWebhookEvents\(mine\)/);
   const docs = readFileSync(new URL("../docs/integrations/asaas.md", import.meta.url), "utf8");
   assert.match(docs, /Eventos requeridos[^\n]*PAYMENT_CHARGEBACK_REQUESTED/);
+});
+
+test("terminal transfer evidence is persisted from the provider lookup, never the webhook payload", async () => {
+  const event = "TRANSFER_DONE";
+  const code = `E${"3".repeat(31)}`;
+  for (const status of ["DONE", "PENDING"]) {
+    const remote = { id: "transfer_qa", value: 45, status, endToEndIdentifier: code };
+    const s = setup({ event, transfer: remote });
+    s.rows.asaas_operations = { id: "op", remote_id: remote.id, amount_cents: 4500 };
+    s.rows.asaas_webhook_log.remote_id = remote.id;
+    const r = await s.post({ id: "evt_1", event, transfer: { id: remote.id, endToEndIdentifier: `E${"4".repeat(31)}` } });
+    assert.equal(r.status, 200);
+    const endToEnd = s.writes.find(item => item.table === "asaas_operations")?.data.pix_end_to_end_id;
+    assert.equal(endToEnd, status === "DONE" ? code : undefined);
+    assert.equal(s.calls.includes("record_payout_event"), status === "DONE");
+  }
 });
 
 test("settled events for one Asaas payment are serialized and do not become duplicate-payment reviews", () => {
