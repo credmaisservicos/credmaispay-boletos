@@ -67,9 +67,9 @@ try {
     [operator, [
       ["/operador/configuracoes/taxas", "section[aria-labelledby=rates-preview-title] table"],
       ["/operador/configuracoes/parcelamento", "section[aria-labelledby=installments-preview-title] table"],
+      ["/operador/fechamento", "table.fc-table"],
     ]],
     [store, [
-      ["/loja/funil-comercial", "table.fn-cohort"],
       ["/loja/repasses", "table.rp-cal-grid"],
     ]],
   ];
