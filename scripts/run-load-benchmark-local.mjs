@@ -2,22 +2,24 @@
 // No existing database can be selected. The benchmark owns a disposable loopback cluster.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { cpus, tmpdir, totalmem } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 const bin = process.env.PG_BIN;
 const modules = process.env.PG_MODULES;
 if (!bin || !modules) throw new Error("PG_BIN and PG_MODULES are required");
 const args = process.argv.slice(2);
-if (new Set(args).size !== args.length || args.some((arg) => !["--smoke", "--explain-stores", "--diagnose-sales"].includes(arg))
+if (new Set(args).size !== args.length || args.some((arg) => !["--smoke", "--explain-stores", "--diagnose-sales", "--wait-for-measurements"].includes(arg))
   || (args.includes("--explain-stores") && args.includes("--diagnose-sales"))) {
-  throw new Error("Usage: node scripts/run-load-benchmark-local.mjs [--smoke] [--explain-stores | --diagnose-sales]");
+  throw new Error("Usage: node scripts/run-load-benchmark-local.mjs [--smoke] [--explain-stores | --diagnose-sales] [--wait-for-measurements]");
 }
 const smoke = args.includes("--smoke");
 const explainStores = args.includes("--explain-stores");
 const diagnoseSales = args.includes("--diagnose-sales");
+const waitForMeasurements = args.includes("--wait-for-measurements");
 const divisor = smoke ? 100 : diagnoseSales ? 10 : 1;
 const concurrency = smoke && !diagnoseSales ? 1 : 4;
 const perWorker = smoke && !diagnoseSales ? 2 : 6;
@@ -50,6 +52,18 @@ async function connect() {
   assert.equal(resolve(actual).toLowerCase(), resolve(data).toLowerCase(), "connected outside the benchmark cluster");
   await db.query("set timezone='America/Sao_Paulo'; set statement_timeout='90s'");
   return db;
+}
+
+async function awaitMeasurementSignal() {
+  const releaseFile = join(data, "qa-start-measurements");
+  const timeoutMs = 15 * 60_000;
+  const deadline = performance.now() + timeoutMs;
+  console.log(JSON.stringify({ stage: "waiting-for-measurements", releaseFile, timeoutMs }));
+  while (!existsSync(releaseFile)) {
+    if (performance.now() >= deadline) throw new Error("Timed out waiting to start measurements");
+    await delay(250);
+  }
+  console.log(JSON.stringify({ stage: "measurements-released" }));
 }
 
 const scenarios = [
@@ -285,6 +299,7 @@ try {
   } finally {
     await admin.end();
   }
+  if (waitForMeasurements) await awaitMeasurementSignal();
   if (diagnoseSales) {
     await diagnoseSalesPlans();
   } else {

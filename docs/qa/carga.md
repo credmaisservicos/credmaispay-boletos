@@ -15,6 +15,8 @@ node scripts/run-load-benchmark-local.mjs
 
 O [executor](../../scripts/run-load-benchmark-local.mjs) abre a porta local 54332, aplica as migrations, carrega o [cenário](../../scripts/load-benchmark-seed.sql), coleta estatísticas com `ANALYZE`, mede e encerra o cluster temporário. A modalidade `--smoke` usa 1% dos dados, um cliente e duas amostras por cenário. Uma consulta inválida ou um resultado divergente encerra o executor com erro. A saída 2 indica p95 fora da meta após o término das medições.
 
+Use `--wait-for-measurements` para aguardar uma janela exclusiva depois de preparar a massa. O estágio `waiting-for-measurements` imprime o caminho `releaseFile` dentro do cluster descartável. Crie um arquivo vazio nesse caminho após encerrar as outras cargas. O executor libera as amostras e registra `measurements-released`. Se o sinal não chegar em 15 minutos, encerra o cluster e sai com erro.
+
 ## Protocolo
 
 - Cada cenário usa quatro conexões simultâneas. Cada conexão aquece a consulta uma vez e registra seis amostras. O p95 é a 23ª observação em ordem crescente entre 24 amostras.
