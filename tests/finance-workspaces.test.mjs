@@ -21,6 +21,7 @@ function loadPage(area, authorization) {
     "next/link": { __esModule: true, default: "Link" },
     "@/lib/store/daily-cash": { financePeriod },
     "@/components/finance-workspace": { FinanceHeading: "FinanceHeading", FinanceSummary: "FinanceSummary", FinanceTools: "FinanceTools" },
+    "@/components/operator/related-nav": { OperatorRelatedNav: "OperatorRelatedNav" },
     "@/components/ui": { ErrorNote: "ErrorNote" },
     "@/lib/operator/context": { requireOperator: authorization },
     "@/lib/operator/permissions": { operatorCan: (role, permission) => permission === "finance" && ["finance", "admin"].includes(role) },
