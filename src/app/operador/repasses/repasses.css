@@ -25,6 +25,9 @@
 .rp-card .ob-btn { width: 100%; justify-content: center; background: var(--surface-soft); }
 .rp-card .ob-btn.is-dark { background: var(--ink); }
 .rp-card .ob-btn:disabled { opacity: .45; cursor: not-allowed; }
+.rp-batch-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rp-batch-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.rp-batch-list small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .rp-scroll { max-height: 640px; overflow: auto; border-radius: 14px; }
 .rp-table { width: 100%; min-width: 960px; border-collapse: collapse; font-size: 13px; }
 .rp-table th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: var(--surface); box-shadow: 0 1px 0 var(--line); color: var(--muted); font-size: 12px; font-weight: 700; text-align: left; }

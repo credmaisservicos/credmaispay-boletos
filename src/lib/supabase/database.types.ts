@@ -7305,6 +7305,14 @@ export type Database = {
         Args: { p_payout_id: string }
         Returns: string
       }
+      approve_store_advance_batch: {
+        Args: { p_items: Json }
+        Returns: number
+      }
+      review_store_advance_batch: {
+        Args: { p_payout_ids: string[] }
+        Returns: { payout_id: string; approval_id: string; store_id: string; store_name: string; amount_cents: number; payout_method: string; masked_destination: string }[]
+      }
       pending_advance_approvals: {
         Args: { p_payout_ids: string[] }
         Returns: { payout_id: string; requested_by: string }[]

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { retryFailedPayouts } from "@/app/actions/improvements";
 import { Download } from "lucide-react";
 import { approveStoreAdvance, retryStorePayout } from "@/app/actions/payments";
+import { approveStoreAdvanceBatch } from "@/app/actions/advance-batch";
 import { getBankConfig } from "@/lib/bank/asaas-api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -13,6 +14,8 @@ import { ModalAction } from "@/components/modal-action";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
+import { isPreviewMode } from "@/lib/preview/client";
+import type { Database } from "@/lib/supabase/database.types";
 import { ADVANCE_PAGE, OPERATOR_PAYOUT_FILTERS, loadAdvanceDestinations, loadAdvanceQueue, loadOperatorPayoutPage, readOperatorPayoutFilters, type OperatorPayoutRow } from "@/lib/operator/payouts";
 import { PAYOUT_STATUS, formatCents, formatDateTime } from "@/lib/ui/labels";
 import "./repasses.css";
@@ -30,6 +33,14 @@ const EMPTY: Record<string, string> = {
   processing: "Nenhuma antecipação aguardando o banco.",
   completed: "Nenhuma antecipação enviada com estes filtros.",
 };
+
+const BATCH_ERRORS = new Map([
+  ["aval-lote-selecao", "Selecione até seis antecipações e confirme a conferência."],
+  ["aval-lote-ambiente", "O segundo aval em lote fica indisponível em ambiente de teste ou prévia."],
+  ["aval-lote-mfa", "A verificação em duas etapas venceu. Abra o lote e confirme sua identidade novamente."],
+  ["aval-lote-alterado", "Os dados de uma antecipação mudaram. O lote foi interrompido antes de aprovar qualquer item. Revise cada antecipação pelo botão individual."],
+  ["aval-lote-falha", "Não foi possível confirmar o resultado do lote. Atualize a fila e confira a situação de cada antecipação."],
+]);
 
 const monthLabel = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${day.slice(0, 10)}T12:00:00Z`)).replace(".", "");
 const sourceLabel = (payout: { source: string; installment_number?: number | null }) => payout.source === "advance" ? "Antecipação da venda" : payout.source === "entry" ? "Entrada" : payout.source === "agreement" ? "Parcela de acordo" : `Parcela ${payout.installment_number ?? ""}`;
@@ -52,8 +63,26 @@ function RetryPayout({ payout }: { payout: OperatorPayoutRow }) {
   </ModalAction>;
 }
 
+type BatchReviewRows = Database["public"]["Functions"]["review_store_advance_batch"]["Returns"];
+
+function BatchAdvanceReview({ rows, page }: { rows: BatchReviewRows; page: number }) {
+  return <ModalAction label="Dar segundo aval em lote" title="Conferir o lote de antecipações" triggerClassName="ob-btn" wide>
+    <form action={approveStoreAdvanceBatch} className="decision-form">
+      <input type="hidden" name="aprovar" value={page} />
+      <p>Selecione as antecipações desta página e confira o valor líquido e o destino de cada unidade.</p>
+      <ul className="rp-batch-list">{rows.map((row) => <li key={row.approval_id}>
+        <label><input type="checkbox" name="aval" value={`${row.payout_id}:${row.approval_id}`} />
+          <span><strong>{row.store_name}</strong><small>Líquido {formatCents(row.amount_cents)} · {row.payout_method === "pix" ? "Chave Pix" : "Conta Asaas"} {row.masked_destination}</small></span>
+        </label>
+      </li>)}</ul>
+      <label className="cancel-confirm"><input type="checkbox" name="conferido" value="yes" required /> Conferi as unidades, os valores e os destinos selecionados</label>
+      <PendingSubmit className="button-primary" pendingLabel="Registrando os avais…">Confirmar segundo aval das selecionadas</PendingSubmit>
+    </form>
+  </ModalAction>;
+}
+
 /** Approvals, monitoring and searchable history for store payouts. */
-export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string; reenviados?: string; antecipacao?: string; loja?: string; pagina?: string; aprovar?: string; de?: string; ate?: string; q?: string }> }) {
+export default async function OperatorPayoutsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; erro?: string; reenviado?: string; reenviados?: string; antecipacao?: string; avales?: string; loja?: string; pagina?: string; aprovar?: string; de?: string; ate?: string; q?: string }> }) {
   const { client, membership, user } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
@@ -85,12 +114,14 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const pages = Math.max(1, Math.ceil(total / PAGE));
   // "A aprovar" shows six cards per server page: every advance stays reachable, even when the first ones lack a payout account.
   const { error: advanceError, page: advancePage, rows: advanceCards, count: advanceCount } = advanceQueue;
-  const [columns, destinations, pendingApprovals] = await Promise.all([
+  const canReviewBatch = canFinance && !sandbox && advanceCards.length > 0 && !(await isPreviewMode());
+  const [columns, destinations, pendingApprovals, batchReview] = await Promise.all([
     columnsPromise,
     canFinance && !sandbox && advanceCards.length > 0 ? loadAdvanceDestinations(client, advanceCards) : new Map<string, string | null>(),
     canFinance && advanceCards.length > 0
       ? client.rpc("pending_advance_approvals", { p_payout_ids: advanceCards.map(row => row.id) })
       : { data: [], error: null },
+    canReviewBatch ? client.rpc("review_store_advance_batch", { p_payout_ids: advanceCards.map(row => row.id) }) : { data: [], error: null },
   ]);
   const approvalRows = (pendingApprovals.data ?? []) as { payout_id: string; requested_by: string }[];
   const requestedBy = new Map(approvalRows.map(row => [row.payout_id, row.requested_by]));
@@ -107,6 +138,8 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const awaitingCents = advanceQueue.amount_cents;
   const oldestAdvance = advanceQueue.oldest_at;
   const lateAdvance = oldestAdvance !== null && now - Date.parse(oldestAdvance) > 20 * 3_600_000;
+  const batchError = BATCH_ERRORS.get(params.erro ?? "");
+  const batchCount = typeof params.avales === "string" && /^[1-6]$/.test(params.avales) ? Number(params.avales) : 0;
 
   return <div className="page-content ob-page rp-page">
     {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
@@ -116,7 +149,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     {params.reenviados && <div className="info-banner" role="status">{params.reenviados} solicitação(ões) de reenvio registradas. Confira as filas de aprovação e envio.</div>}
     {params.erro === "lote" && <div className="form-error" role="alert">Não foi possível reenviar em lote. Seu papel precisa ser financeiro ou administrador.</div>}
     {params.reenviado && <div className="info-banner">Conferência solicitada. Acompanhe a atualização na fila de envio.</div>}
-    {params.erro && !["lote", "antecipacao", "aprovar-propria", "antecipacao-alterada"].includes(params.erro) && <div className="form-error mb-4">Não foi possível recolocar o envio na fila.</div>}
+    {params.erro && !batchError && !["lote", "antecipacao", "aprovar-propria", "antecipacao-alterada"].includes(params.erro) && <div className="form-error mb-4">Não foi possível recolocar o envio na fila.</div>}
     {summaryError && <ErrorNote retry>Não foi possível carregar o resumo das antecipações.</ErrorNote>}
     {sandbox && <div className="form-error" role="alert">Asaas em ambiente de teste: as antecipações aprovadas não movimentam dinheiro real.</div>}
     {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. {dailyBatch ? "O Pix sai no envio diário agrupado." : "O Pix sai na próxima rodada de envio, em poucos minutos."}</div>}
@@ -133,6 +166,10 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         <p className="rp-hint">Contrato aceito e entrada paga ou dispensada. Mais antigas primeiro.</p>
         {advanceError && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
         {pendingApprovals.error && <ErrorNote retry>Não foi possível conferir as primeiras aprovações.</ErrorNote>}
+        {batchError && <p className="form-error" role="alert">{batchError}</p>}
+        {batchCount > 0 && <p className="info-banner" role="status">{batchCount === 1 ? "1 antecipação entrou na fila de envio." : `${batchCount} antecipações entraram na fila de envio.`}</p>}
+        {batchReview.error ? <ErrorNote retry>Não foi possível conferir o lote. Você ainda pode revisar as antecipações uma a uma.</ErrorNote>
+          : batchReview.data?.length ? <BatchAdvanceReview rows={batchReview.data} page={advancePage} /> : null}
         {!advanceError && advanceCount === 0 && <p className="ob-ghost">Nenhuma antecipação esperando aprovação. Quando uma venda for concluída, ela aparece aqui.</p>}
         <ul className="rp-cards">{advanceCards.map((row) => {
           const application = row.application_id;
