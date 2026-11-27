@@ -8928,6 +8928,9 @@ export type Database = {
       }[] }
       create_store_api_key: { Args: { p_store_id: string; p_request_id: string; p_name: string; p_environment: string; p_scopes: string[] }; Returns: string | null }
       revoke_store_api_key: { Args: { p_store_id: string; p_key_id: string }; Returns: boolean }
+      authorize_store_api_request: { Args: { p_key_hash: string; p_origin_hash: string; p_environment: string; p_scope: string }; Returns: Json }
+      read_store_api_product: { Args: { p_key_id: string; p_sku: string }; Returns: Json | null }
+      purge_store_api_request_buckets: { Args: never; Returns: number }
       store_customer_transfer_options: { Args: { p_customer_id: string }; Returns: Json }
       can_edit_delegated_branch_team: { Args: never; Returns: boolean }
       network_branch_team_managers: { Args: { p_store_id?: string }; Returns: { store_id: string; user_id: string; name: string; delegated: boolean }[] }
