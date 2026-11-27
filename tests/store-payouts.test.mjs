@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { operatorCan } from "../src/lib/operator/permissions.ts";
+import * as documentRef from "../src/lib/security/document-ref.mjs";
 const require = createRequire(import.meta.url);
 function load(path, overrides = {}) {
   const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -15,20 +17,26 @@ function load(path, overrides = {}) {
 const queryText = (value, limit = 100) => typeof value === "string" ? value.trim().slice(0, limit) : "";
 const listFilters = load("../src/lib/store/list-filters.ts", { "../ui/search-params.mjs": { queryText } });
 const { searchTerm } = load("../src/lib/queries/applications.ts", { "@/lib/queries/batch": {} });
-const payouts = load("../src/lib/queries/payouts.ts", { "@/lib/queries/applications": { searchTerm }, "@/lib/store/list-filters": { storeFilterDay: value => value } });
+const payouts = load("../src/lib/queries/payouts.ts", { "@/lib/queries/applications": { searchTerm }, "@/lib/security/document-ref.mjs": documentRef, "@/lib/store/list-filters": { storeFilterDay: value => value } });
 const operator = load("../src/lib/operator/payouts.ts", { "@/lib/ui/search-params.mjs": { queryText }, "@/lib/queries/payouts": payouts, "@/lib/store/list-filters": { storeFilterDay: value => value } });
 const payload = (overrides = {}) => ({ rows: [], count: 0, page: 1, amount_cents: 0, by_customer: [], ...overrides });
-function database(result = { data: payload(), error: null }) {
+function database(result) {
   const calls = [];
-  return { calls, from() { throw Error("No UUID lookup or IN query may be issued"); }, async rpc(name, args) { calls.push({ name, args }); return result; } };
+  return { calls, from() { throw Error("No UUID lookup or IN query may be issued"); }, async rpc(name, args) {
+    calls.push({ name, args });
+    if (result) return result;
+    const at = "2026-11-27T15:00:00Z";
+    if (name !== "store_payout_statement_export") return { data: payload(), error: null };
+    return { data: args.p_manifest ? { at, count: 0, amount_cents: 0, digest: createHash("sha256").digest("hex") } : { at, rows: [] }, error: null };
+  } };
 }
 
 test("store search uses one RPC and never sends store/browser IDs or matching UUID lists", async () => {
   const client = database({ data: payload({ rows: Array.from({ length: 50 }, (_, i) => ({ id: `p-${i}` })), count: 1205, page: 21, amount_cents: 120500 }), error: null });
   const result = await payouts.loadStorePayoutPage(client, payouts.readPayoutFilters({ filtro: "concluidos", origem: "entrada", de: "2026-11-01", ate: "2026-11-10" }), 21, "Maria");
   assert.equal(result.count, 1205); assert.equal(result.rows.length, 50); assert.equal(result.page, 21); assert.equal(result.amount_cents, 120500);
-  assert.equal(client.calls.length, 1); assert.equal(client.calls[0].name, "store_payout_page");
-  assert.deepEqual(client.calls[0].args, { p_page: 21, p_query: "Maria", p_statuses: ["completed"], p_source: "entry", p_from: "2026-11-01", p_to: "2026-11-10", p_export: false });
+  assert.equal(client.calls.length, 1); assert.equal(client.calls[0].name, "store_payout_statement");
+  assert.deepEqual(client.calls[0].args, { p_page: 21, p_query: "Maria", p_statuses: ["completed"], p_source: "entry", p_from: "2026-11-01", p_to: "2026-11-10", p_basis: "geracao", p_late: false });
   assert.equal(JSON.stringify(client.calls[0].args).includes("sale_ids"), false);
 });
 
@@ -36,9 +44,9 @@ test("approval and cancelled filters reach page and CSV with the existing RPC st
   for (const [key, status] of [["aprovacao", "awaiting_approval"], ["cancelados", "cancelled"]]) {
     const client = database();
     const filters = payouts.readPayoutFilters({ filtro: key });
-    await payouts.loadStorePayoutPage(client, filters, 1);
-    await payouts.loadStorePayouts(client, filters);
-    assert.deepEqual(client.calls.map((call) => call.args.p_statuses), [[status], [status]]);
+    assert.equal((await payouts.loadStorePayoutPage(client, filters, 1)).error, null);
+    assert.equal((await payouts.loadStorePayouts(client, filters)).error, null);
+    assert.deepEqual(client.calls.map((call) => call.args.p_statuses), [[status], [status], [status]]);
   }
 });
 
@@ -54,7 +62,8 @@ test("RPC failure or malformed response is recoverable and never a successful em
 test("CSV uses the same scalar search/status/date filters and explicit export mode", async () => {
   const client = database();
   await payouts.loadStorePayouts(client, payouts.readPayoutFilters({ filtro: "receber", origem: "acordo" }), "123.456");
-  assert.deepEqual(client.calls[0].args.p_statuses, ["pending", "processing"]); assert.equal(client.calls[0].args.p_source, "agreement"); assert.equal(client.calls[0].args.p_export, true);
+  assert.deepEqual(client.calls[0].args.p_statuses, ["pending", "processing"]); assert.equal(client.calls[0].args.p_source, "agreement"); assert.equal(client.calls[0].name, "store_payout_statement_export");
+  assert.equal(client.calls[0].args.p_manifest, false);
   assert.equal(client.calls[0].args.p_query, "123 456");
 });
 
@@ -97,17 +106,17 @@ function storeExport(result, canFinance = true, blockedError = null) {
   const { GET } = load("../src/app/loja/repasses/exportar/route.ts", {
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "store_admin", store_id: "native-store" }, client: { async rpc(name) { calls.push(name); return { data: name === "record_data_export", error: blockedError }; } } }) },
     "@/lib/store/permissions": { storeCan: () => canFinance },
-    "@/lib/queries/payouts": { ...payouts, loadStorePayouts: async (_client, _filters, q) => { calls.push(q); return result; } },
+    "@/lib/queries/payouts": { ...payouts, loadStorePayouts: async (_client, filters) => { calls.push(filters.term); return result; } },
     "@/lib/ui/labels": { payoutSourceLabel: load("../src/lib/ui/labels.ts").payoutSourceLabel, PAYOUT_STATUS: { completed: { label: "Concluído" } } },
     "@/lib/csv": load("../src/lib/csv.ts"),
   });
   return { calls, run: () => GET(new Request("https://example.test/loja/repasses/exportar?q=Maria&store_id=foreign")) };
 }
-test("CSV denies seller, fails closed on access errors and rejects oversize without attachment", async () => {
+test("CSV denies seller and fails closed when a complete statement cannot be confirmed", async () => {
   const denied = storeExport({}, false); assert.equal((await denied.run()).status, 403); assert.equal(denied.calls.length, 0);
   const accessFailed = storeExport({}, true, { code: "XX000" }); assert.equal((await accessFailed.run()).status, 503); assert.equal(accessFailed.calls.length, 1);
-  const oversized = storeExport({ rows: [], error: { code: "54000" } }); const response = await oversized.run();
-  assert.equal(response.status, 413); assert.equal(response.headers.get("content-disposition"), null);
+  const incomplete = storeExport({ rows: [], error: { code: "INVALID_RESPONSE" } }); const response = await incomplete.run();
+  assert.equal(response.status, 503); assert.equal(response.headers.get("content-disposition"), null);
   const failed = await storeExport({ rows: [], error: { code: "XX000" } }).run(); assert.equal(failed.status, 503);
 });
 test("store CSV retains exact columns, native customer labels and values from joined RPC rows", async () => {
@@ -153,6 +162,15 @@ test("store page preserves filters after page ten and does not display false emp
   assert.equal(nodes(tree, node => node.props?.className === "rp-cal-grid").length, 1);
   const pager = nodes(tree, node => node.type === "ListPagination")[0]; assert.equal(pager.props.count, 675); assert.equal(pager.props.page, 12);
   const next = new URL(pager.props.href(13), "https://example.test"); assert.equal(next.searchParams.get("q"), "Maria"); assert.equal(next.searchParams.get("filtro"), "concluidos"); assert.equal(next.searchParams.get("origem"), "entrada"); assert.equal(next.searchParams.get("pagina"), "13");
+  const ref = documentRef.sealDocument("12345678901");
+  const documentPage = await page({ searchParams: Promise.resolve({ ref }) });
+  const fileLinks = nodes(documentPage, node => node.type === "a" && /\/loja\/repasses\/(exportar|ofx)\?/.test(node.props.href));
+  assert.equal(fileLinks.length, 2);
+  for (const item of fileLinks) {
+    const url = new URL(item.props.href, "https://example.test");
+    assert.equal(url.searchParams.get("ref"), ref);
+    assert.equal(url.searchParams.has("q"), false);
+  }
   fail = true; const failed = await page({ searchParams: Promise.resolve({ q: "Maria" }) });
   assert.equal(nodes(failed, node => node.type === "ListPagination").length, 0); assert.equal(nodes(failed, node => node.type === "StoreResultSummary").length, 0);
   assert.ok(nodes(failed, node => node.type === "ErrorNote" && node.props.retry).length); assert.equal(nodes(failed, node => node.props?.className === "empty-state").length, 0);

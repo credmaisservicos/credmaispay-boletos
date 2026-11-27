@@ -7282,6 +7282,11 @@ export type Database = {
       }
       store_payout_receipt_ids: { Args: { p_ids: string[] }; Returns: { payout_id: string }[] }
       store_payout_receipt: { Args: { p_id: string }; Returns: Json }
+      store_payout_statement: { Args: { p_page: number; p_query: string; p_statuses: string[] | null; p_source: string | null;
+        p_from: string | null; p_to: string | null; p_basis: string; p_late: boolean }; Returns: Json }
+      store_payout_statement_export: { Args: { p_query: string; p_statuses: string[] | null; p_source: string | null;
+        p_from: string | null; p_to: string | null; p_basis: string; p_late: boolean; p_at: string | null;
+        p_before_at: string | null; p_before_id: string | null; p_manifest: boolean }; Returns: Json }
       reconcile_stuck_asaas_payout_with_receipt: {
         Args: { p_payout_id: string; p_operation: string; p_creator: string; p_started_at: string; p_environment: string;
           p_remote_id: string; p_outcome: string; p_actor: string; p_note: string; p_pix_end_to_end_id: string }

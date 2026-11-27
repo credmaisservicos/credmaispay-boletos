@@ -1,4 +1,4 @@
-import { queryText } from "@/lib/ui/search-params.mjs";
+import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import Link from "next/link";
@@ -48,14 +48,13 @@ function trackPlanningRow(byDay: Map<string, PlanningBucket>, day: string, row: 
   }
 }
 
-export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { q?: string; pagina?: string; mes?: string; visao?: string; credito?: string; creditoPagina?: string; voltarDia?: string }> }) {
+export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { pagina?: string; mes?: string; visao?: string; credito?: string; creditoPagina?: string; voltarDia?: string }> }) {
   const { client, storeId, storeName, membership } = await requireStoreCan("repasses_ler");
   const canExport = storeCan(membership, "financeiro_exportar");
   const canDispute = storeCan(membership, "suporte_ler") && storeCan(membership, "suporte_editar");
   const payoutHelpHref = (id: string) => `/loja/suporte?novo=1&repasse=${id}${canDispute ? "&contestacao=1" : ""}#novo`;
   const params = await searchParams;
   const filters = readPayoutFilters(params);
-  const rawQuery = queryText(params.q);
   const now = new Date();
   const today = brDay.format(now);
   const maxMonth = brDay.format(new Date(now.getTime() + DAY_MS)).slice(0, 7);
@@ -73,7 +72,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, { data: landedRows, error: landedError }, { data: openRows, error: openError }, { data: awaitingRows, error: awaitingError }, creditResult] = await Promise.all([
     client.rpc("store_payout_account", { p_store_id: storeId }).maybeSingle<{ payout_method: string | null; payout_destination: string | null }>(),
     client.rpc("payout_summary", { p_store_id: storeId }),
-    loadStorePayoutPage(client, filters, storeListPage(params.pagina), rawQuery),
+    loadStorePayoutPage(client, filters, storeListPage(params.pagina)),
     selectAllPages<LandedRow>((from, to) => client.from("store_payouts").select("amount_cents, completed_at").eq("store_id", storeId)
       .eq("status", "completed").gte("completed_at", monthFrom).lt("completed_at", monthTo).order("id").range(from, to), Infinity),
     selectAllPages<PlanningRow & { approved_at: string | null }>((from, to) => client.from("store_payouts").select(`${planningColumns}, approved_at`).eq("store_id", storeId)
@@ -105,7 +104,11 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   if (filters.source.key !== "todas") exportSearch.set("origem", filters.source.key);
   if (filters.from) exportSearch.set("de", filters.from);
   if (filters.to) exportSearch.set("ate", filters.to);
-  if (rawQuery) exportSearch.set("q", rawQuery);
+  if (filters.basis === "credito") exportSearch.set("base", filters.basis);
+  if (filters.ref) exportSearch.set("ref", filters.ref);
+  else if (filters.term) exportSearch.set("q", filters.term);
+  const fileQuery = new URLSearchParams(exportSearch);
+  fileQuery.set("unidade", storeId);
   const link = (overrides: Record<string, string>) => {
     const query = new URLSearchParams(exportSearch);
     if (month !== today.slice(0, 7)) query.set("mes", month);
@@ -117,13 +120,14 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     return query.size ? `/loja/repasses?${query}` : "/loja/repasses";
   };
   const activeFilters = [
-    ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, href: link({ q: "" }) }] : []),
+    ...(filters.term ? [{ label: filters.ref ? "Busca por documento" : `Busca: ${filters.term}`, href: link({ q: "", ref: "" }) }] : []),
     ...(filters.status.key !== "todos" ? [{ label: filters.status.label, href: link({ filtro: "" }) }] : []),
     ...(filters.source.key !== "todas" ? [{ label: filters.source.label, href: link({ origem: "" }) }] : []),
     ...(filters.from ? [{ label: `Desde ${filters.from}`, href: link({ de: "" }) }] : []),
     ...(filters.to ? [{ label: `Até ${filters.to}`, href: link({ ate: "" }) }] : []),
+    ...(filters.basis === "credito" ? [{ label: "Data do crédito", href: link({ base: "" }) }] : []),
   ];
-  const filtering = exportSearch.size > 0 || Boolean(rawQuery);
+  const filtering = exportSearch.size > 0 || !filters.valid;
   const monthStart = `${today.slice(0, 7)}-01`;
   const lastMonthEnd = new Date(Date.parse(`${monthStart}T12:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
   const lastMonthStart = `${lastMonthEnd.slice(0, 7)}-01`;
@@ -171,12 +175,12 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const awaitingTotal = [...awaiting.values()].reduce((sum, group) => sum + group.cents, 0);
   const hasPlanningDay = (day: string) => landed.has(day) || expected.has(day) || awaiting.has(day);
   const calendarDays = monthDays.filter(hasPlanningDay);
-  const statusHref = (status = "") => `${link({ q: "", filtro: status, origem: "", de: "", ate: "" })}#extrato`;
+  const statusHref = (status = "") => `${link({ q: "", ref: "", filtro: status, origem: "", de: "", ate: "", base: "" })}#extrato`;
   const allRowsHref = statusHref();
   const creditHref = (day: string) => `${link({ credito: day, creditoPagina: "", pagina: page > 1 ? String(page) : "" })}#credito`;
   const planningHref = (group: PlanningBucket, status: string) => group.count === 1 && group.applicationId
     ? `/loja/solicitacoes/${group.applicationId}`
-    : `${link({ q: "", origem: "", filtro: status, de: group.firstGenerated, ate: group.lastGenerated, pagina: "" })}#extrato`;
+    : `${link({ q: "", ref: "", origem: "", filtro: status, de: group.firstGenerated, ate: group.lastGenerated, base: "", pagina: "" })}#extrato`;
   const dayBreakdown = (day: string) => {
     const pending = awaiting.get(day), approved = expected.get(day), confirmed = landed.get(day);
     return <li key={day} className="rp-plan-day">
@@ -211,13 +215,13 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
 
     <section id="extrato" tabIndex={-1} className="ob-card rp-history">
       <div className="ob-head">
-        <div><h2>Extrato por data de geração</h2><p>{customerError ? "Total do filtro indisponível" : <>{filterCount} registro(s) no filtro · <strong>{formatCents(filterCents)}</strong> em todas as situações selecionadas</>}</p></div>
-        <ActionMenu label="Exportar extrato" title="Exportar antecipações">
-          {canExport && !error && <a className="button-secondary" href={`/loja/repasses/exportar${exportSearch.size ? `?${exportSearch}` : ""}`}><Download size={16} aria-hidden /> CSV com os filtros aplicados</a>}
-          <a className="button-secondary" href="/loja/repasses/ofx"><Download size={16} aria-hidden /> OFX de antecipações concluídas</a>
-        </ActionMenu>
+        <div><h2>Extrato de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : <>{filterCount} registro(s) no filtro · <strong>{formatCents(filterCents)}</strong> em todas as situações selecionadas</>}</p></div>
+        {canExport && !error && <ActionMenu label="Exportar extrato" title="Exportar antecipações">
+          <a className="button-secondary" href={`/loja/repasses/exportar?${fileQuery}`}><Download size={16} aria-hidden /> CSV com os filtros aplicados</a>
+          <a className="button-secondary" href={`/loja/repasses/ofx?${fileQuery}`}><Download size={16} aria-hidden /> OFX dos créditos no filtro</a>
+        </ActionMenu>}
       </div>
-      <form method="get" action="/loja/repasses#extrato" className="ob-work-filters" role="search" key={exportSearch.toString()}>
+      <SearchForm to="/loja/repasses" className="ob-work-filters" role="search" key={exportSearch.toString()}>
         {month !== today.slice(0, 7) && <input type="hidden" name="mes" value={month} />}
         {weekly && <input type="hidden" name="visao" value="semana" />}
         {creditDay && <input type="hidden" name="credito" value={creditDay} />}
@@ -225,30 +229,31 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         {creditPage > 1 && <input type="hidden" name="creditoPagina" value={creditPage} />}
         <div className="ob-list-tools">
           <label className="ob-list-field ob-list-search" htmlFor="payout-search">Buscar antecipação
-            <input id="payout-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou protocolo" />
+            <input id="payout-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={filters.term} placeholder="Nome, CPF ou protocolo" />
           </label>
           <label className="ob-list-field" htmlFor="payout-status">Situação
             <select id="payout-status" name="filtro" defaultValue={filters.status.key}>{PAYOUT_FILTERS.status.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
           </label>
           <button className="ob-btn is-dark" type="submit">Aplicar</button>
         </div>
-        <details open={Boolean(filters.from || filters.to || filters.source.key !== "todas")}>
+        <details open={Boolean(!filters.valid || filters.from || filters.to || filters.basis === "credito" || filters.source.key !== "todas")}>
           <summary className="disclosure-button">Origem e período</summary>
           <div className="store-filter-grid">
             <label className="store-filter-field" htmlFor="payout-source">Origem<select id="payout-source" name="origem" defaultValue={filters.source.key}>{PAYOUT_FILTERS.source.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
-            <label className="store-filter-field" htmlFor="payout-from">Gerado a partir de<input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} max={filters.to} /></label>
-            <label className="store-filter-field" htmlFor="payout-to">Gerado até<input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} min={filters.from} /></label>
+            <label className="store-filter-field" htmlFor="payout-basis">Data do filtro<select id="payout-basis" name="base" defaultValue={filters.basis}><option value="geracao">Data de geração</option><option value="credito">Data do crédito</option></select></label>
+            <label className="store-filter-field" htmlFor="payout-from">Desde<input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} max={filters.to} /></label>
+            <label className="store-filter-field" htmlFor="payout-to">Até<input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} min={filters.from} /></label>
           </div>
           <nav className="ob-chips" aria-label="Períodos do extrato">
             <Link className="ob-chip" href={link({ de: monthStart, ate: today }) + "#extrato"} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
             <Link className="ob-chip" href={link({ de: lastMonthStart, ate: lastMonthEnd }) + "#extrato"} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
           </nav>
         </details>
-      </form>
+      </SearchForm>
       <StoreActiveFilters items={activeFilters} clearHref={allRowsHref} />
-      {filters.from && filters.to && filters.from > filters.to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
+      {!filters.valid && <ErrorNote>Confira o período e refaça a busca, se necessário.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={payouts.length} total={resultCount} />}
-      {error && <ErrorNote retry>Não foi possível consultar o extrato.</ErrorNote>}
+      {error && filters.valid && <ErrorNote retry>Não foi possível consultar o extrato.</ErrorNote>}
       {historyIncomplete && <ErrorNote retry>Parte das datas e tentativas não pôde ser consultada. As situações confirmadas do extrato continuam visíveis.</ErrorNote>}
       {!error && payouts.length === 0 && (filtering
         ? <EmptyGuide title="Nenhuma antecipação neste filtro" text="Mude o período ou a situação, ou volte para a lista completa." guide="recebimentos"><Link className="ob-btn is-dark" href={allRowsHref}>Ver todas as antecipações</Link></EmptyGuide>
@@ -263,6 +268,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         return <li key={payout.id} id={"repasse-mobile-" + payout.id}>
           <div className="store-financial-card-heading"><div>{sale ? <Link href={`/loja/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{payoutSourceLabel(payout.source, payout.installment_number)}</small></div><strong className="store-financial-amount">{formatCents(payout.amount_cents)}</strong></div>
           <span className={`status-pill ${payout.status === "failed" ? "status-review" : status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span>
+          {payout.is_late && <span className="status-pill status-declined">{payout.status === "completed" ? "Creditada com atraso" : "Em atraso"}</span>}
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
           {payout.status === "awaiting_approval" && !storeError && !store?.payout_method && <p>Aguardando a conta de recebimento da loja. <Link className="font-bold underline" href="/loja/suporte">Enviar chave Pix</Link></p>}
           {payout.source === "advance" && <PayoutNext status={payout.status} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}
@@ -271,15 +277,16 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <div><dt>{payout.source === "advance" ? "Valor da venda antes da comissão" : "Valor bruto do recebimento"}</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
             <div><dt>Comissão CredMaisPay</dt><dd>− {formatCents(Number(payout.commission_cents))}</dd></div>
             <div><dt>Valor líquido da loja</dt><dd>{formatCents(payout.amount_cents)}</dd></div>
-            <div><dt>Concluído em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não concluído"}</dd></div>
+            <div><dt>Previsto para</dt><dd>{payout.expected_at ? formatDateTime(payout.expected_at) : "Sem previsão"}</dd></div>
+            <div><dt>Creditado em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não creditado"}</dd></div>
           </dl></details>
           <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}
             {receiptIds.has(payout.id) && <a className="button-secondary" href={receiptHref(payout.id)} download><Download size={14} aria-hidden />Comprovante em PDF</a>}
             <Link className="button-secondary" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda com a antecipação"}</Link></div>
         </li>;
       })}</ul>}
-      {payouts.length > 0 && <div className="store-financial-table overflow-x-auto"><table className="data-table min-w-[720px]">
-        <thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Origem</th><th scope="col">Valor bruto</th><th scope="col">Comissão CredMaisPay</th><th scope="col">Valor líquido da loja</th><th scope="col">Situação</th><th scope="col">Data do crédito</th><th scope="col">Andamento</th></tr></thead>
+      {payouts.length > 0 && <div className="store-financial-table overflow-x-auto"><table className="data-table min-w-[850px]">
+        <thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Origem</th><th scope="col">Valor bruto</th><th scope="col">Comissão CredMaisPay</th><th scope="col">Valor líquido da loja</th><th scope="col">Situação</th><th scope="col">Previsto para</th><th scope="col">Creditado em</th><th scope="col">Andamento</th></tr></thead>
         <tbody className="om-stagger">{payouts.map((payout) => {
           const sale = sales.get(payout.sale_id);
           const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
@@ -289,7 +296,8 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <td>{formatCents(Number(payout.gross_cents))}</td>
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
-            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}{payout.source === "advance" && <PayoutNext status={payout.status} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}</td>
+            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}{payout.is_late && <span className="status-pill status-declined">{payout.status === "completed" ? "Creditada com atraso" : "Em atraso"}</span>}{payout.source === "advance" && <PayoutNext status={payout.status} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}</td>
+            <td className="text-muted">{payout.expected_at ? formatDateTime(payout.expected_at) : "—"}</td>
             <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}
               {receiptIds.has(payout.id) && <a className="row-subtle-link" href={receiptHref(payout.id)} download>Comprovante em PDF</a>}
               <Link className="row-subtle-link" href={payoutHelpHref(payout.id)}>{canDispute ? "Contestar antecipação" : "Pedir ajuda"}</Link></td>

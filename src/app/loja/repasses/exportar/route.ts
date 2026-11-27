@@ -20,11 +20,11 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const filters = readPayoutFilters(Object.fromEntries(url.searchParams));
-  const rawQuery = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
-  const { rows, error } = await loadStorePayouts(context.client, filters, rawQuery);
-  if (error) return new Response(error.code === "54000" ? "O filtro supera 10.000 repasses. Reduza o período ou a busca; nenhum arquivo parcial foi gerado." : "Não foi possível pesquisar os repasses. Tente novamente.", { status: error.code === "54000" ? 413 : error.code === "42501" ? 403 : 503 });
+  const { rows, error } = await loadStorePayouts(context.client, filters);
+  if (error) return new Response(error.code === "22023" ? error.message : "Não foi possível confirmar todos os repasses. Tente novamente.",
+    { status: error.code === "22023" ? 400 : error.code === "42501" ? 403 : 503 });
 
-  const header = ["Gerado em", "Concluído em", "Cliente", "Protocolo", "Origem", "Valor bruto (R$)", "Comissão (R$)", "Valor repassado (R$)", "Situação"];
+  const header = ["Gerado em", "Concluído em", "Cliente", "Protocolo", "Origem", "Valor bruto (R$)", "Comissão (R$)", "Valor repassado (R$)", "Situação", "Previsto para", "Atraso"];
   const lines = rows.map((row) => {
     const status = row.status === "failed" ? "Em revisão" : PAYOUT_STATUS[row.status]?.label ?? row.status;
     return [
@@ -37,6 +37,8 @@ export async function GET(request: Request) {
       money(Number(row.commission_cents)),
       money(Number(row.amount_cents)),
       status,
+      row.expected_at ? brazilDateTime.format(new Date(row.expected_at)) : "",
+      row.is_late ? "Sim" : row.expected_at ? "Não" : "",
     ];
   });
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());

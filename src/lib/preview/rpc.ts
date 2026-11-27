@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { PREVIEW_FIELD_ID, PREVIEW_OPERATOR_ID, PREVIEW_TABLES } from "@/lib/preview/fixtures";
 
 /**
@@ -806,14 +807,24 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: Object.entries(buckets).map(([bucket, items]) => ({ bucket, installment_count: items.length, amount_cents: cents(items) })) };
   }
 
-  if ((name === "store_payout_page" && scope) || (name === "operator_payout_page" && !scope)) {
+  if ((["store_payout_page", "store_payout_statement", "store_payout_statement_export"].includes(name) && scope) || (name === "operator_payout_page" && !scope)) {
     const operator = name === "operator_payout_page", exportMode = args.p_export === true;
+    const statement = name === "store_payout_statement" || name === "store_payout_statement_export";
+    const asOf = String(args.p_at ?? new Date().toISOString());
     const storeId = operator ? args.p_store_id : scope;
     const query = String(args.p_query ?? "").toLocaleLowerCase("pt-BR"), digits = query.replace(/[^0-9]/g, "");
     const statuses = Array.isArray(args.p_statuses) ? args.p_statuses : null;
     const filtered: Row[] = table("store_payouts").flatMap(payout => {
+      const dateValue = args.p_basis === "credito" ? payout.completed_at : payout.created_at;
+      if (!dateValue || (args.p_basis === "credito" && payout.status !== "completed")) return [];
+      const expectedStart = Date.parse(String(payout.approved_at ?? ""));
+      const expected = Number.isFinite(expectedStart) ? expectedStart + 86_400_000 : null;
+      const credit = Date.parse(String(payout.completed_at ?? ""));
+      const late = expected !== null && (payout.status === "completed" ? credit > expected
+        : ["pending", "processing", "failed"].includes(String(payout.status)) && Date.parse(asOf) > expected);
       if (storeId && payout.store_id !== storeId || statuses && !statuses.includes(payout.status) || args.p_source && payout.source !== args.p_source
-        || args.p_from && brazilDay(payout.created_at) < String(args.p_from) || args.p_to && brazilDay(payout.created_at) > String(args.p_to)) return [];
+        || args.p_from && brazilDay(dateValue) < String(args.p_from) || args.p_to && brazilDay(dateValue) > String(args.p_to)
+        || args.p_late && !late || statement && Date.parse(String(payout.created_at)) > Date.parse(asOf)) return [];
       const sale = table("sales").find(row => row.id === payout.sale_id && row.store_id === payout.store_id);
       const app = table("applications").find(row => row.id === sale?.application_id && row.store_id === payout.store_id);
       const customer = table("customers").find(row => row.id === app?.customer_id && row.store_id === payout.store_id);
@@ -824,11 +835,21 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       return [{ id: payout.id, store_id: payout.store_id, sale_id: payout.sale_id, source: payout.source, installment_id: payout.installment_id ?? null,
         amount_cents: payout.amount_cents, gross_cents: payout.gross_cents, commission_cents: payout.commission_cents, status: payout.status, created_at: payout.created_at, completed_at: payout.completed_at ?? null,
         application_id: app?.id ?? null, customer_id: app?.customer_id ?? null, customer_name: customer?.full_name ?? null, protocol: app?.protocol ?? null, installment_number: installment?.installment_number ?? null,
+        ...(statement ? { expected_at: expected === null ? null : new Date(expected).toISOString(), is_late: late } : {}),
         ...(operator ? { attempts: payout.attempts, last_error_code: payout.last_error_code ?? null, provider_transfer_id: payout.provider_transfer_id ?? null, processing_started_at: payout.processing_started_at ?? null, store_name: store?.name ?? null, payout_method: store?.payout_method ?? null } : {}),
       }];
     });
     const oldest = operator && !exportMode && statuses?.length === 1 && statuses[0] === "pending";
     filtered.sort((a, b) => (oldest ? 1 : -1) * String(a.created_at).localeCompare(String(b.created_at)) || (operator ? 1 : -1) * String(a.id).localeCompare(String(b.id)));
+    const projected = (row: Row) => { const result = { ...row }; delete result.customer_id; return result; };
+    if (name === "store_payout_statement_export") {
+      const signature = (row: Row) => createHash("sha256").update(JSON.stringify(row)).digest("hex");
+      if (args.p_manifest) return { data: { at: asOf, count: filtered.length, amount_cents: cents(filtered),
+        digest: createHash("sha256").update(filtered.map(row => signature(projected(row))).join("")).digest("hex") } };
+      const previous = args.p_before_id ? filtered.findIndex(row => row.id === args.p_before_id && row.created_at === args.p_before_at) : -1;
+      const rows = filtered.slice(previous + 1, previous + 1001).map(projected).map(row => ({ row, digest: signature(row) }));
+      return { data: { at: asOf, rows } };
+    }
     const size = exportMode ? operator ? 20000 : 10000 : operator ? 100 : 50;
     const page = exportMode ? 1 : Math.min(Math.max(1, Number(args.p_page) || 1), Math.max(1, Math.ceil(filtered.length / size)));
     const per = new Map<string, Row>();
@@ -837,7 +858,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       if (item) { item.amount_cents = Number(item.amount_cents) + Number(row.amount_cents); item.payout_count = Number(item.payout_count) + 1; if (String(row.application_id) < String(item.application_id)) item.application_id = row.application_id; }
       else per.set(key, { customer_name: row.customer_name ?? "Cliente", application_id: row.application_id, amount_cents: Number(row.amount_cents), payout_count: 1 });
     }
-    const rows = filtered.slice((page - 1) * size, page * size).map(row => { const result = { ...row }; delete result.customer_id; return result; });
+    const rows = filtered.slice((page - 1) * size, page * size).map(projected);
     return { data: { rows, count: filtered.length, page, amount_cents: cents(filtered), by_customer: [...per.values()].sort((a, b) => Number(b.amount_cents) - Number(a.amount_cents)).slice(0, 10) } };
   }
 

@@ -11,8 +11,9 @@ const escape = (text: string) => text.replace(/[<>&]/g, " ");
 export async function GET(request: Request) {
   const context = await getAccessContext();
   if (!context?.membership?.active || !["store_admin", "store_staff"].includes(context.membership.role) || !context.membership.store_id || !storeCan(context.membership, "repasses_ler") || !storeCan(context.membership, "financeiro_exportar")) return new Response("Acesso negado.", { status: 403 });
-  const result = await loadStorePayouts(context.client, readPayoutFilters({ filtro: "concluidos" }));
-  if (result.error?.code === "54000" || result.rows.length > 5000) return new Response("O histórico passa de 5.000 registros. Exporte um período em CSV. Nenhum OFX parcial foi gerado.", { status: 413 });
+  const params = new URL(request.url).searchParams;
+  const result = await loadStorePayouts(context.client, readPayoutFilters(Object.fromEntries(params)), undefined, true);
+  if (result.error?.code === "22023") return new Response(result.error.message, { status: 400 });
   if (result.error?.code === "42501") return new Response("Acesso negado.", { status: 403 });
   const rows = result.rows.flatMap(row => row.completed_at && Number.isFinite(Date.parse(row.completed_at)) ? [{ ...row, creditedAt: row.completed_at }] : []);
   if (result.error || rows.length !== result.count) return new Response("Não foi possível confirmar todos os créditos. Nenhum OFX parcial foi gerado.", { status: 503 });
