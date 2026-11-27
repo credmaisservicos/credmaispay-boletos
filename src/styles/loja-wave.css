@@ -173,10 +173,6 @@ html:root body .store-shell .mobile-tabbar .nav-count { box-shadow: 0 0 0 2px va
 .store-shell .st-crumb a { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .store-shell .st-crumb a:hover { text-decoration-color: var(--ink); }
 
-/* Module tabs: one ink pill slides to the open tab (place and size come from app-shell.tsx). */
-.store-shell .module-tabs[data-slide]::before { content: ""; position: absolute; top: 0; left: 0; width: var(--tab-w); height: var(--tab-h); border-radius: 999px; background: var(--ink); transform: translate(var(--tab-x), var(--tab-y)); transition: transform .3s cubic-bezier(.2, .8, .2, 1), width .3s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
-.store-shell .module-tabs[data-slide] a { position: relative; z-index: 1; }
-html:root body .store-shell .module-tabs[data-slide] a[aria-current="page"] { background: transparent; }
 @media (max-width: 850px) { .store-shell .module-tabs { position: relative; } }
 
 /* Demo and test environment: a small chip that opens the details (replaces the wide yellow band). */
@@ -241,7 +237,6 @@ html:root body .store-shell .st-hint:not([open]) > p { display: none; }
   .store-shell .icon-action { min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .store-shell .module-tabs[data-slide]::before { transition: none; }
 }
 @media print { .store-shell :is(.store-help-fab, .preview-chip) { display: none; } }
 

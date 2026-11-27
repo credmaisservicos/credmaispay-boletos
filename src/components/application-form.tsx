@@ -196,9 +196,9 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     if (step === 2) setDocumentsVisited(true);
     setActiveStep(step);
     requestAnimationFrame(() => {
-      const heading = formRef.current?.querySelector<HTMLElement>(`#application-step-${step} > summary`);
-      heading?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
-      heading?.focus({ preventScroll: true });
+      const section = formRef.current?.querySelector<HTMLElement>(`#application-step-${step}`);
+      section?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+      section?.focus({ preventScroll: true });
     });
   }
 
@@ -647,7 +647,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
         <progress max={4} value={completedCount} aria-label={`${completedCount} de 4 etapas completas`} />
         <ol>{FORM_STEPS.map((label, index) => <li key={label}><button type="button" className={completedSteps[index] ? "is-done" : undefined} aria-current={activeStep === index ? "step" : undefined} onClick={() => index === 3 && !reviewReady ? formRef.current?.requestSubmit() : openStep(index)}><span>{completedSteps[index] ? <CheckCircle2 size={18} aria-label="Completa" /> : index + 1}</span>{label}<small>{completedSteps[index] ? "Completa" : "Pendente"}</small></button></li>)}</ol>
       </nav>
-      <details id="application-step-0" data-form-step="0" open={activeStep === 0} className="application-stage">
+      <details id="application-step-0" data-form-step="0" open={activeStep === 0} className="application-stage" tabIndex={-1} aria-label={FORM_STEPS[0]}>
       <summary onClick={(event) => { event.preventDefault(); openStep(0); }}><span>1. Cliente</span><small>{completedSteps[0] ? "Dados preenchidos · editar" : "Dados pessoais e endereço"}</small></summary>
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">01</span><div><h2>{company ? "Empresa compradora e representante" : "Dados do cliente"}</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
@@ -709,7 +709,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       <div className="application-stage-actions"><button type="button" className="button-primary" onClick={() => continueStep(0)}>Continuar para proposta <ArrowRight size={16} /></button></div>
       </details>
 
-      <details id="application-step-1" data-form-step="1" open={activeStep === 1} className="application-stage">
+      <details id="application-step-1" data-form-step="1" open={activeStep === 1} className="application-stage" tabIndex={-1} aria-label={FORM_STEPS[1]}>
       <summary onClick={(event) => { event.preventDefault(); openStep(1); }}><span>2. Proposta</span><small>{completedSteps[1] ? `${count} parcelas · ${PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · editar` : "Valores e condições da compra"}</small></summary>
       <section className="form-panel">
         <div className="form-panel-heading"><span className="form-step">03</span><div><h2>Proposta de venda</h2><p>O operador poderá aprovar condições diferentes das propostas.</p></div></div>
@@ -793,7 +793,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       <div className="application-stage-actions"><button type="button" className="button-secondary" onClick={() => openStep(0)}><ArrowLeft size={16} /> Voltar</button><button type="button" className="button-primary" onClick={() => continueStep(1)}>Continuar para documentos <ArrowRight size={16} /></button></div>
       </details>
 
-      <details id="application-step-2" data-form-step="2" open={activeStep === 2} className="application-stage">
+      <details id="application-step-2" data-form-step="2" open={activeStep === 2} className="application-stage" tabIndex={-1} aria-label={FORM_STEPS[2]}>
       <summary onClick={(event) => { event.preventDefault(); openStep(2); }}><span>3. Documentos</span><small>{documentsComplete ? "Documentos disponíveis · conferir" : documentItems.some((item) => !item.done) ? `${documentItems.filter((item) => !item.done).length} grupo(s) de documentos pendente(s)` : "Confira os meses dos extratos"}</small></summary>
       {documentsVisited && <LazyApplicationDocuments
         buyerType={buyerType}
@@ -817,7 +817,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       <div className="application-stage-actions"><button type="button" className="button-secondary" onClick={() => openStep(1)}><ArrowLeft size={16} /> Voltar</button><button type="button" className="button-primary" onClick={() => reviewReady ? openStep(3) : formRef.current?.requestSubmit()}>Revisar solicitação <ArrowRight size={16} /></button></div>
       </details>
 
-      <details id="application-step-3" data-form-step="3" open={activeStep === 3} className="application-stage">
+      <details id="application-step-3" data-form-step="3" open={activeStep === 3} className="application-stage" tabIndex={-1} aria-label={FORM_STEPS[3]}>
         <summary onClick={(event) => { event.preventDefault(); if (reviewReady) openStep(3); else formRef.current?.requestSubmit(); }}><span>4. Revisão</span><small>{reviewReady ? "Confira os dados antes de enviar" : "Disponível após conferir as etapas anteriores"}</small></summary>
         <section className="application-review form-panel lv-receipt">
           <div className="lv-receipt-head"><ReceiptText size={20} aria-hidden /><h2>Confira com o cliente</h2><p>Esta é a proposta enviada à análise. A CredMaisPay confirma as condições finais.</p></div>

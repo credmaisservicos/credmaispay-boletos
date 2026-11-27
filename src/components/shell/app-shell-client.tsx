@@ -71,25 +71,6 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
     return () => window.removeEventListener("keydown", onKey);
   }, [area, blocked]);
   useEffect(() => { tabBarRef.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pathname]);
-  // Store tabs: the open tab's place and width feed the sliding indicator (the motion itself is CSS).
-  useEffect(() => {
-    const bar = tabBarRef.current;
-    if (area !== "store" || !bar) return;
-    const place = () => {
-      const tab = bar.querySelector<HTMLElement>("[aria-current=page]");
-      if (!tab) { delete bar.dataset.slide; return; }
-      bar.style.setProperty("--tab-x", `${tab.offsetLeft}px`);
-      bar.style.setProperty("--tab-y", `${tab.offsetTop}px`);
-      bar.style.setProperty("--tab-w", `${tab.offsetWidth}px`);
-      bar.style.setProperty("--tab-h", `${tab.offsetHeight}px`);
-      bar.dataset.slide = "";
-    };
-    place();
-    // The bar and each tab: fonts and late count badges change the widths after the first paint.
-    const observer = new ResizeObserver(place);
-    [bar, ...bar.querySelectorAll("a")].forEach((element) => observer.observe(element));
-    return () => observer.disconnect();
-  }, [area, pathname]);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 850px)");
     const update = () => setMobileViewport(query.matches);
