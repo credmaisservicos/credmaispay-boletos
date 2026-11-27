@@ -8997,6 +8997,11 @@ export type Database = {
         }
         Returns: Json
       }
+      operator_finance_customer: { Args: { p_customer_id: string }; Returns: Json }
+      operator_search_customers: {
+        Args: { p_search: string }
+        Returns: { id: string; store_id: string; full_name: string; cpf: string; phone: string }[]
+      }
       operator_dashboard: {
         Args: { p_since: string }
         Returns: {

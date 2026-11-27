@@ -4,7 +4,7 @@ import { updateCustomerReference } from "@/app/actions/customer-management";
 import { ActionMenu } from "@/components/action-menu";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { linkCpf, unlinkCpf } from "@/app/actions/compliance";
 import { ConfirmAction } from "@/components/confirm-action";
 import { loadCpfLinks } from "@/lib/operator/customers";
@@ -24,14 +24,32 @@ import { formatCents, formatCpf, formatDateTime, formatDay, todayInBrazil } from
 import { cpfHref, openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
 import "./ficha-cliente.css";
 
+const CUSTOMER_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+type FinanceCustomer = { name: string; cpf: string; phone: string; customer_ids: string[]; store_ids: string[] };
+
 /** Profile of one CPF across every store: identity and situation on top, sticky actions and sections, then purchases, notes, registrations, credit and links. */
 export default async function CpfOverviewPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ cadastro?: string; referencia?: string; limite?: string; preaprovado?: string; erro?: string; nota?: string; etiquetas?: string; vinculo?: string }> }) {
+  const { client, membership, user } = await requireOperator();
+  const canCredit = operatorCan(membership.operator_role, "credit");
   const [{ ref }, query] = await Promise.all([params, searchParams]);
+  if (CUSTOMER_ID.test(ref) && operatorCan(membership.operator_role, "finance")) {
+    const { data, error } = await client.rpc("operator_finance_customer", { p_customer_id: ref });
+    if (error) return <div className="page-content"><ErrorNote retry>Não foi possível carregar a ficha financeira.</ErrorNote></div>;
+    const customer = data as FinanceCustomer | null;
+    if (!customer) notFound();
+    const { data: stores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", customer.store_ids);
+    return <div className="page-content ob-page">
+      <header className="ob-hello"><div><h1>{customer.name}</h1><p>CPF {customer.cpf}</p></div><div className="ob-acts">
+        {telHref(customer.phone) && <a className="ob-btn" href={telHref(customer.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
+        <Link className="ob-btn" href="/operador/vencidas">Parcelas vencidas</Link>
+      </div></header>
+      <CustomerFile client={client} customerIds={customer.customer_ids} area="operator" storeNames={new Map(stores.map(store => [store.id, store.name]))} section="compras" />
+    </div>;
+  }
+  if (!canCredit) redirect("/operador/clientes");
   // Opaque, expiring reference: the CPF never appears in the address bar, history or logs.
   const cpf = openDocument(ref) ?? "";
   if (!/^[0-9]{11}$/.test(cpf)) notFound();
-  const { client, membership, user } = await requireOperator();
-  const canCredit = operatorCan(membership.operator_role, "credit");
   const [{ data: customers }, { data: restriction }, { data: limit, error: limitError }, { data: preapproval }, principal, bureau] = await Promise.all([
     client.from("customers").select("id, store_id, full_name, phone, email, city, state, created_at, archived_at").eq("cpf", cpf),
     client.from("cpf_restrictions").select("reason, created_at").eq("cpf", cpf).is("removed_at", null).maybeSingle(),

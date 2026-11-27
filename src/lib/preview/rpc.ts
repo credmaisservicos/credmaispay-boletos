@@ -1474,6 +1474,21 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
     case "operator_field_summary": return []; // no street team in this dataset
     case "operator_referrals": return { counts: {}, total: 0, rows: [] };
     case "operator_preapproval_list": return []; // no credit offers in this dataset
+    case "operator_search_customers": {
+      const query = lower(args.p_search), digits = digitsOf(args.p_search);
+      if (query.length < 2) return [];
+      return table("customers").filter(row => lower(row.full_name).includes(query) ||
+        (digits.length >= 3 && (digitsOf(row.cpf).includes(digits) || digitsOf(row.phone).includes(digits))))
+        .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), "pt-BR")).slice(0, 30)
+        .map(({ id, store_id, full_name, cpf, phone }) => ({ id, store_id, full_name, cpf, phone }));
+    }
+    case "operator_finance_customer": {
+      const customer = table("customers").find(row => row.id === args.p_customer_id);
+      if (!customer) return null;
+      const group = table("customers").filter(row => row.cpf === customer.cpf);
+      return { name: customer.full_name, cpf: `***.***.***-${digitsOf(customer.cpf).slice(-2)}`, phone: customer.phone,
+        customer_ids: group.map(row => row.id), store_ids: [...new Set(group.map(row => row.store_id))] };
+    }
     case "operator_customer_list": {
       const query = lower(args.p_search), digits = digitsOf(args.p_search), filter = String(args.p_filter ?? "");
       const byCpf = new Map<string, Row[]>();

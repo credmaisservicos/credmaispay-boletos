@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { publicOrigin } from "@/lib/public-origin";
 import { cpfHref } from "@/lib/security/document-ref.mjs";
 
@@ -7,6 +8,7 @@ import { cpfHref } from "@/lib/security/document-ref.mjs";
 export async function GET(request: NextRequest, { params }: { params: Promise<{ cpf: string }> }) {
   const cpf = (await params).cpf.replace(/\D/g, "");
   if (cpf.length !== 11) return new NextResponse("Not found", { status: 404 });
-  await requireOperator();
+  const { membership } = await requireOperator();
+  if (!operatorCan(membership.operator_role, "credit")) return new NextResponse("Not found", { status: 404 });
   return NextResponse.redirect(new URL(cpfHref(cpf, new URL(request.url).search), publicOrigin(request)), 307);
 }

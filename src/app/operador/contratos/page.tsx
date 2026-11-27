@@ -5,6 +5,7 @@ import { CheckCircle2, FileSignature, Phone, Send } from "lucide-react";
 import { remindContract } from "@/app/actions/wave3";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { telHref, waitLane, waitText } from "@/lib/operator/sales-customers-view";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { selectByIds } from "@/lib/queries/batch";
@@ -17,7 +18,7 @@ const LANES = [{ key: "recente", title: "Até 2 dias", hint: "Dentro do prazo" }
 
 /** Sales whose contract is still waiting for the customer's acceptance, as a work queue: oldest first, grouped by waiting time. */
 export default async function PendingContractsPage({ searchParams }: { searchParams: Promise<{ enviado?: string; erro?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
   const params = await searchParams;
   const { data, error } = await client.from("sale_contracts").select("sale_id, store_id, created_at").eq("status", "pending").order("created_at").limit(300);
   const rows = data ?? [];
@@ -52,7 +53,7 @@ export default async function PendingContractsPage({ searchParams }: { searchPar
         <form action={remindContract}><input type="hidden" name="sale_id" value={row.sale_id} /><button className="ob-btn is-dark" type="submit"><Send size={14} aria-hidden="true" /> Enviar lembrete</button></form>
         {customer && <ActionMenu label="Mais opções" title={sale?.customerName ?? "Contrato"}>
           {telHref(customer.phone) && <a className="button-secondary" href={telHref(customer.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
-          <Link className="button-secondary" href={cpfHref(customer.cpf)}>Ficha do cliente</Link>
+          <Link className="button-secondary" href={operatorCan(membership.operator_role, "credit") ? cpfHref(customer.cpf) : `/operador/cpf/r/${customer.id}`}>Ficha do cliente</Link>
         </ActionMenu>}
       </div>
     </>;

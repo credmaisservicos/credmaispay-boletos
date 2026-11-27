@@ -110,7 +110,7 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
             <Link className="ob-btn is-dark" href={`/operador/solicitacoes/${chosen.application_id}`}>Abrir venda</Link>
             <ActionMenu label="Mais ações" title="Opções da venda">
               <Link className="button-secondary" href={`/crediario/carnes/${chosen.id}`}>Carnê</Link>
-              {customer && <Link className="button-secondary" href={cpfHref(customer.cpf)}>Ficha do cliente</Link>}
+              {customer && application && <Link className="button-secondary" href={operatorCan(membership.operator_role, "credit") ? cpfHref(customer.cpf) : `/operador/cpf/r/${application.customer_id}`}>Ficha do cliente</Link>}
               {telHref(customer?.phone) && <a className="button-secondary" href={telHref(customer?.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
               {whatsappHref(customer?.phone) && <a className="button-secondary" href={whatsappHref(customer?.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
             </ActionMenu>
