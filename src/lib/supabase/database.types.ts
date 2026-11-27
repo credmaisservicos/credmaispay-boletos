@@ -2837,6 +2837,21 @@ export type Database = {
           },
         ]
       }
+      feature_flag_stores: {
+        Row: { flag_key: string; store_id: string }
+        Insert: { flag_key: string; store_id: string }
+        Update: { flag_key?: string; store_id?: string }
+        Relationships: [
+          { foreignKeyName: "feature_flag_stores_flag_key_fkey"; columns: ["flag_key"]; referencedRelation: "feature_flags"; referencedColumns: ["key"] },
+          { foreignKeyName: "feature_flag_stores_store_id_fkey"; columns: ["store_id"]; referencedRelation: "stores"; referencedColumns: ["id"] },
+        ]
+      }
+      feature_flags: {
+        Row: { key: string; description: string; state: string; created_by: string | null; revision: number; updated_at: string }
+        Insert: { key: string; description: string; state?: string; created_by?: string | null; revision?: number; updated_at?: string }
+        Update: { key?: string; description?: string; state?: string; created_by?: string | null; revision?: number; updated_at?: string }
+        Relationships: []
+      }
       field_contact_events: {
         Row: {
           actor_id: string
@@ -10346,6 +10361,8 @@ export type Database = {
       }
       store_sales_report: { Args: { p_from: string; p_to: string; p_export: boolean }; Returns: Json }
       store_unit_goals: { Args: { p_month: string }; Returns: Json }
+      store_feature_enabled: { Args: { p_key: string; p_store: string }; Returns: boolean }
+      operator_set_feature_flag: { Args: { p_key: string; p_state: string; p_store_ids: string[]; p_expected_revision: number }; Returns: boolean }
       save_store_unit_goals: { Args: { p_store: string; p_month: string; p_sales_cents: number | null; p_approval_bps: number | null;
         p_expected_sales_cents: number | null; p_expected_approval_bps: number | null }; Returns: boolean }
       store_create_retail_sale: { Args: { p_customer_name: string | null; p_customer_phone: string | null; p_items: Json; p_payment_method: string; p_request_key: string }; Returns: string }
