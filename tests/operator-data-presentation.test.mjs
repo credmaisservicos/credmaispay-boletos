@@ -190,6 +190,17 @@ test("confirmed billing states retain active and blocked labels", async () => {
   }
 });
 
+test("operator directory accepts every UUID format returned by PostgreSQL", async () => {
+  const id = "10000000-0000-0000-0000-000000000001";
+  const db = client({
+    tables: { stores: { data: [{ ...directoryStore, id }], error: null } },
+    rpc: { operator_store_directory_snapshot: { data: [{ ...directoryMetric, store_id: id }], error: null } },
+  });
+  const tree = await page(directoryPath, db, directoryOverrides);
+  assert.equal(nodes(tree, node => node.type === "ErrorNote").length, 0);
+  assert.match(text(tree), /50000/);
+});
+
 test("directory starts one snapshot while its store list is still loading", async () => {
   const db = client();
   const calls = [];

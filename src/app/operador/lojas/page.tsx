@@ -20,7 +20,7 @@ type DirectoryStore = Partial<StoreRegistrationRow> & {
 };
 const nonnegativeInteger = z.int().nonnegative();
 const directoryMetrics = z.array(z.object({
-  store_id: z.uuid(),
+  store_id: z.guid(),
   sold_cents: nonnegativeInteger,
   open_cents: nonnegativeInteger,
   overdue_cents: nonnegativeInteger,
