@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { loadTs } from "./_ts-module.mjs";
+import * as activeUnit from "../src/lib/store/active-unit.mjs";
 
 const require = createRequire(import.meta.url);
 const moved = (destination) => new Error(destination);
@@ -50,6 +52,7 @@ test("post-login routing follows the verified role and requires an active member
   const StartPage = page("app/inicio/page.tsx", {
     "next/navigation": { redirect },
     "@/lib/auth/access": { getAccessContext: async () => context },
+    "@/lib/auth/payout-notice-target": loadTs("src/lib/auth/payout-notice-target.ts", { "@/lib/store/active-unit.mjs": activeUnit }),
     "@/lib/operator/function-roles": { OPERATOR_FUNCTION_HOME: "/operador/funcoes" },
     "@/lib/operator/navigation": {
       operatorHomeHref(role, query) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { selectUnit, selectUnitForNavigation } from "@/app/actions/units";
+import { payoutNoticeLoginHref } from "@/lib/auth/payout-notice-target";
 import { TAB_UNIT_KEY } from "@/lib/store/active-unit.mjs";
 
 export type UnitDestination =
@@ -37,7 +38,8 @@ export function UnitSelectButton({ unitId, className, children, disabled = false
           document.documentElement.dataset.unitSwitchConfirmed = "";
         }
         // A fresh document uses the checked cookie and avoids forwarding the old tab's header.
-        window.location.assign(selection.href);
+        const loginFromNotice = !selection.unitId && selection.href === "/entrar" && destination === "antecipacoes-enviadas";
+        window.location.assign(loginFromNotice ? payoutNoticeLoginHref(unitId) : selection.href);
       } catch {
         delete document.documentElement.dataset.unitSwitchConfirmed;
         setError("Não foi possível abrir a unidade. Tente novamente.");

@@ -275,7 +275,7 @@ test("a entrada do operador preserva os filtros e usa o destino da marca para ca
   assert.equal(operatorHomeHref(null), "/operador/fila");
   const read = (path) => readFileSync(new URL("../src/" + path, import.meta.url), "utf8");
   assert.match(read("app/operador/page.tsx"), /await requireOperator\(\)[\s\S]*operatorHomeHref\(membership\.operator_role, await searchParams\)/);
-  assert.match(read("app/inicio/page.tsx"), /operatorHomeHref\(context\.membership\.operator_role, await searchParams\)/);
+  assert.match(read("app/inicio/page.tsx"), /operatorHomeHref\(context\.membership\.operator_role, operatorParams\)/);
   assert.match(read("components/app-shell.tsx"), /operatorHomeHref\(operatorRole\)/);
   assert.match(read("proxy.ts"), /if \(pathname === "\/"\) return to\(adminHost, [^;]*\/operador\$\{search\}/);
 });

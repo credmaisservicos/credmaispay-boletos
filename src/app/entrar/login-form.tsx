@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
+import { payoutNoticeLoginStepHref, payoutNoticeUnit } from "@/lib/auth/payout-notice-target";
 import { clearBrowserUnitSelection } from "@/lib/store/active-unit.mjs";
 import { createSupabaseBrowserClient, supabaseConfigured } from "@/lib/supabase/client";
 
-export function LoginForm({ previewOnly = false, notice, noticeIsError = false }: { previewOnly?: boolean; notice?: string; noticeIsError?: boolean }) {
+export function LoginForm({ previewOnly = false, notice, noticeIsError = false, unitNoticeId }: {
+  previewOnly?: boolean; notice?: string; noticeIsError?: boolean; unitNoticeId?: string | null;
+}) {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(notice ?? "");
@@ -43,8 +46,11 @@ export function LoginForm({ previewOnly = false, notice, noticeIsError = false }
       const { data: level } = await client.auth.mfa.getAuthenticatorAssuranceLevel().catch(() => ({ data: null }));
       clearBrowserUnitSelection();
       // A new document starts without the previous tab's unit headers.
-      const destination = level?.nextLevel === "aal2" && level.currentLevel !== "aal2" ? "/entrar/verificar" : "/inicio";
-      window.location.assign(destination);
+      const needsVerification = level?.nextLevel === "aal2" && level.currentLevel !== "aal2";
+      // If the client check failed, the verification page can recover the notice and check the user's factors.
+      const verifyNoticeOnServer = !level && payoutNoticeUnit(unitNoticeId) !== null;
+      const destination = needsVerification || verifyNoticeOnServer ? "/entrar/verificar" : "/inicio";
+      window.location.assign(payoutNoticeLoginStepHref(destination, unitNoticeId));
     } catch {
       setMessage("Não foi possível concluir o acesso. Confira sua conexão e tente novamente.");
     } finally {

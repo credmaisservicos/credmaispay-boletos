@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { UnitSelectButton } from "@/components/store/unit-select-button";
-import { requireRole } from "@/lib/auth/access";
-import { parseUnitId } from "@/lib/store/active-unit.mjs";
+import { getAccessContext, requireRole } from "@/lib/auth/access";
+import { payoutNoticeLoginHref, payoutNoticeUnit } from "@/lib/auth/payout-notice-target";
 
 export default async function SentAdvanceNotice({ searchParams }: { searchParams: Promise<{ unidade?: string | string[] }> }) {
-  await requireRole(["store_admin", "store_staff"]);
-  const { unidade } = await searchParams;
-  const unitId = typeof unidade === "string" ? parseUnitId(unidade) : null;
+  const [{ unidade }, access] = await Promise.all([searchParams, getAccessContext(["store_admin", "store_staff"])]);
+  const unitId = payoutNoticeUnit(unidade);
+  if (!access) redirect(payoutNoticeLoginHref(unitId));
+  await requireRole(["store_admin", "store_staff"], access);
   if (!unitId) redirect("/unidades?erro=acesso");
 
   return <section className="units-panel">

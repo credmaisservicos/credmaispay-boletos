@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { payoutNoticeUnit } from "@/lib/auth/payout-notice-target";
 import { isPreviewEntryAvailable, isPreviewMode } from "@/lib/preview/client";
 import { LoginForm } from "./login-form";
 import { AuthCard } from "./auth-card";
@@ -9,8 +10,8 @@ const NOTICES: Record<string, string> = {
   configuracao: "Não foi possível conectar ao serviço de acesso. Atualize a página e, se o problema continuar, fale com a equipe CredMaisPay.",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; email?: string }> }) {
-  const { erro, email } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; email?: string; unidade_aviso?: string | string[] }> }) {
+  const { erro, email, unidade_aviso } = await searchParams;
   const loginError = erro && Object.hasOwn(NOTICES, erro) ? NOTICES[erro] : undefined;
   const notice = loginError ?? (email === "confirmado" ? "E-mail atualizado. Entre com o endereço novo." : undefined);
   const preview = await isPreviewMode();
@@ -20,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const operatorDemoHref = demoEntryHref(productionHosts ? process.env.ADMIN_HOST : undefined, "operador");
 
   return <AuthCard title="Entrar na CredMaisPay" description="Acesso para lojas e operadores.">
-    <LoginForm key={notice} previewOnly={preview} notice={notice} noticeIsError={Boolean(loginError)} />
+    <LoginForm key={notice} previewOnly={preview} notice={notice} noticeIsError={Boolean(loginError)} unitNoticeId={payoutNoticeUnit(unidade_aviso)} />
     <div className="auth-links">
       {!preview && <Link href="/recuperar-senha" className="auth-forgot-link">Esqueci minha senha</Link>}
       <Link href="/instalar" className="auth-forgot-link">Instalar no PC</Link>

@@ -1,14 +1,19 @@
 import { redirect } from "next/navigation";
 import { getAccessContext } from "@/lib/auth/access";
+import { payoutNoticeHref, payoutNoticeLoginHref, payoutNoticeUnit } from "@/lib/auth/payout-notice-target";
 import { operatorHomeHref } from "@/lib/operator/navigation";
 import { OPERATOR_FUNCTION_HOME } from "@/lib/operator/function-roles";
 
 export default async function StartPage({ searchParams }: PageProps<"/inicio">) {
-  const context = await getAccessContext();
-  if (!context) redirect("/entrar");
+  const [{ unidade_aviso, ...operatorParams }, context] = await Promise.all([searchParams, getAccessContext()]);
+  if (!context) redirect(payoutNoticeLoginHref(unidade_aviso));
   if (context.operatorFunction) redirect(OPERATOR_FUNCTION_HOME);
   if (!context.membership?.active) redirect("/acesso-negado");
-  if (context.membership.role === "operator") redirect(operatorHomeHref(context.membership.operator_role, await searchParams));
+  if (context.membership.role === "operator") redirect(operatorHomeHref(context.membership.operator_role, operatorParams));
+  if (context.membership.role === "store_admin" || context.membership.role === "store_staff") {
+    const unitNoticeId = payoutNoticeUnit(unidade_aviso);
+    if (unitNoticeId) redirect(payoutNoticeHref(unitNoticeId));
+  }
   if (context.membership.role === "store_admin") redirect(context.unit.needsChoice ? "/inicio/matriz" : "/loja");
   if (context.membership.role === "store_staff") redirect(context.unit.needsChoice ? "/unidades" : "/loja");
   if (context.membership.role === "field_agent") redirect("/rua");
