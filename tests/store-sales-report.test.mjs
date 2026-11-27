@@ -57,10 +57,23 @@ test("screen and CSV share the same period and scoped database report, with an e
 
 test("invalid selection, authorization, a malformed report and missing audit produce no report download", async () => {
   assert.equal((await setup().run("de=2026-10-10&ate=2026-10-01")).status, 400);
+  assert.equal((await setup().run("de=2026-10-01&de=2026-10-02&ate=2026-10-05")).status, 400);
   assert.equal((await setup(payload, { allowed: false }).run()).status, 403);
   for (const app of [setup({ ...payload, groups: null }), setup(payload, { audited: false })]) {
     const response = await app.run();
     assert.equal(response.status, 503);
     assert.equal(response.headers.has("Content-Disposition"), false);
   }
+});
+
+test("financial result exports posted deductions and leaves rows blank when access is restricted", async () => {
+  const financial_result = { credit_cents: 10000, retail_cents: 2100, commission_cents: 700, fee_cents: 1300, consultation_cents: null, result_cents: null };
+  const app = setup({ ...payload, financial_result });
+  const response = await app.run();
+  assert.equal(response.status, 200);
+  const csv = await response.text();
+  assert.match(csv, /Resultado financeiro;2026-10-01;2026-10-05;;Mensalidades;;'-13,00/);
+  assert.match(csv, /Resultado financeiro;2026-10-01;2026-10-05;;Consultas de crédito;;\r\n/);
+  assert.match(csv, /Resultado financeiro;2026-10-01;2026-10-05;;Resultado após tarifas e consultas;;\r\n/);
+  assert.equal(app.seen.at(-1)[1].p_row_count, 19);
 });

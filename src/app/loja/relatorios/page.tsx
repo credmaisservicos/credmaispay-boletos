@@ -9,7 +9,7 @@ import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import "@/components/store/store-extras.css";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
-import { loadSalesReport, readSalesReportPeriod, REPORT_CHANNEL_LABELS, REPORT_GROUP_LABELS, SALES_REPORT_SHORTCUTS, salesReportGroupLabel, type SalesReportPeriod } from "@/lib/store/sales-report";
+import { loadSalesReport, readSalesReportPeriod, REPORT_CHANNEL_LABELS, REPORT_GROUP_LABELS, SALES_REPORT_SHORTCUTS, salesReportGroupLabel, salesResultLines, type SalesReportPeriod } from "@/lib/store/sales-report";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 type Health = { open_cents: number; overdue_cents: number; late_customers: number };
@@ -64,7 +64,7 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
         {canExportCash && <a className="button-secondary" href={`/loja/caixa/exportar?${new URLSearchParams({ dia: today, unidade: storeId })}`}>CSV do caixa de hoje</a>}
       </ActionMenu></div>}
     </FinanceHeading>
-    <nav className="ob-chips no-print" aria-label="Seções do relatório"><Link className="ob-chip" href="#carteira">Carteira hoje</Link><Link className="ob-chip" href="#resultados">Resultado do período</Link>{report && <Link className="ob-chip" href="#vendas">Detalhes das vendas</Link>}<Link className="ob-chip" href="#referencias">Referências</Link></nav>
+    <nav className="ob-chips no-print" aria-label="Seções do relatório"><Link className="ob-chip" href="#carteira">Carteira hoje</Link><Link className="ob-chip" href="#resultados">Resultado do período</Link>{report?.financial_result && <Link className="ob-chip" href="#resultado-financeiro">Resultado financeiro</Link>}{report && <Link className="ob-chip" href="#vendas">Detalhes das vendas</Link>}<Link className="ob-chip" href="#referencias">Referências</Link></nav>
     <section className="store-report-section" id="carteira">
       <div className="ob-head"><div><h2>Carteira hoje</h2><p>Parcelas dos clientes em {formatDay(today)}, no horário de Brasília. A CredMaisPay faz a cobrança.</p></div><Link className="button-secondary no-print" href="/loja/cobrancas">Clientes em atraso</Link></div>
       {!health ? <ErrorNote retry>Não foi possível consultar a carteira atual.</ErrorNote> : <FinanceSummary label="Parcelas do crediário em aberto" metrics={[
@@ -90,6 +90,16 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
         <article className="health-card"><span><Clock3 size={16} aria-hidden="true" /> Tempo médio de análise</span><strong>{duration(now.avg_minutes === null ? null : Number(now.avg_minutes))}</strong><small>Do envio até a primeira resposta.</small>{now.avg_minutes !== null && before.avg_minutes !== null ? <Delta now={Number(now.avg_minutes)} before={Number(before.avg_minutes)} better="down" format={duration} /> : <small className="health-delta">Sem tempo de análise nos dois períodos para comparar.</small>}</article>
       </div>}
     </section>
+
+    {report?.financial_result && <section className="store-report-section" id="resultado-financeiro" aria-labelledby="financial-result-title">
+      <div className="ob-head"><div><h2 id="financial-result-title">Resultado após tarifas e consultas</h2>
+        <p>Vendas da unidade, comissão registrada, mensalidades por competência e consultas finalizadas, já com os estornos.</p>
+      </div></div>
+      <div className="overflow-x-auto"><table className="data-table">
+        <thead><tr><th scope="col">Lançamento</th><th scope="col">Valor</th></tr></thead>
+        <tbody>{salesResultLines(report.financial_result).map(row => <tr key={row.label}><th scope="row">{row.label}</th><td>{row.cents === null ? "Indisponível" : formatCents(row.cents)}</td></tr>)}</tbody>
+      </table></div>
+    </section>}
 
     {report && <section className="store-report-section" id="vendas"><h2>Detalhes das vendas</h2>
       {(["segment", "product", "seller"] as const).map(group => {

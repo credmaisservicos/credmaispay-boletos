@@ -15,11 +15,26 @@ const insightsSchema = z.object({ forms: count, forms_converted: count, submitte
   avg_installments: z.number().nonnegative(), by_hour: z.record(z.string(), count), by_weekday: z.record(z.string(), count) });
 const groupSchema = z.object({ dimension: z.enum(["seller", "product", "segment"]), channel: z.enum(["credit", "retail"]),
   label: z.string(), quantity: count, amount_cents: count });
-const reportSchema = z.object({ periods: z.tuple([periodSchema, periodSchema]), insights: insightsSchema.nullable(), groups: z.array(groupSchema) });
+const resultSchema = z.object({ credit_cents: count, retail_cents: count, commission_cents: count,
+  fee_cents: count.nullable(), consultation_cents: count.nullable(), result_cents: z.int().nullable() });
+const reportSchema = z.object({ periods: z.tuple([periodSchema, periodSchema]), insights: insightsSchema.nullable(), groups: z.array(groupSchema),
+  financial_result: resultSchema.optional() });
 export type SalesReportPeriod = z.infer<typeof periodSchema>;
 type SalesReportGroup = z.infer<typeof groupSchema>;
 
 export const salesReportGroupLabel = (row: SalesReportGroup) => row.dimension === "segment" && Object.hasOwn(STORE_SEGMENTS, row.label) ? STORE_SEGMENTS[row.label] : row.label;
+
+export function salesResultLines(result: z.infer<typeof resultSchema>) {
+  const deduction = (value: number | null) => value ? -value : value;
+  return [
+    { label: "Vendas no crediário", cents: result.credit_cents },
+    { label: "Vendas no balcão", cents: result.retail_cents },
+    { label: "Comissão CredMaisPay", cents: deduction(result.commission_cents) },
+    { label: "Mensalidades", cents: deduction(result.fee_cents) },
+    { label: "Consultas de crédito", cents: deduction(result.consultation_cents) },
+    { label: "Resultado após tarifas e consultas", cents: result.result_cents },
+  ];
+}
 
 export function readSalesReportPeriod(params: { de?: unknown; ate?: unknown; desde?: unknown; dias?: unknown }, today: string) {
   const custom = params.de !== undefined || params.ate !== undefined || params.desde !== undefined;

@@ -819,8 +819,9 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         const value = key(row); totals[value] = (totals[value] ?? 0) + 1; return totals;
       }, {} as Record<number, number>);
       const current = period(0);
+      const retailCents = sum(retail.map(row => Number(row.total_cents)));
       add("segment", "credit", segment, current.sales, current.sales_cents);
-      add("segment", "retail", segment, retail.length, sum(retail.map(row => Number(row.total_cents))));
+      add("segment", "retail", segment, retail.length, retailCents);
       for (const row of credit) {
         const app = appOf(row);
         add("product", "credit", String(app?.sale_description ?? "").trim().toLocaleLowerCase("pt-BR") || "Sem descrição", 1, Number(row.sale_amount_cents));
@@ -830,7 +831,14 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         add("seller", "retail", sellers.get(row.sold_by) ?? "Sem vendedor identificado", 1, Number(row.total_cents));
       for (const item of mine("store_retail_sale_items").filter(item => retailIds.has(item.sale_id)))
         add("product", "retail", String(item.product_name), Number(item.quantity), Number(item.total_cents));
-      return { data: { periods: [current, period(1)], groups: [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "pt-BR")), insights: {
+      const commission = sum(credit.map(row => Number(row.commission_cents ?? 0)));
+      const fees = sum(mine("store_fees").filter(row => row.kind === "monthly" && ["open", "paid"].includes(String(row.status))
+        && String(row.reference_month) >= first && String(row.reference_month) <= last).map(row => Number(row.amount_cents)));
+      const consultations = sum(mine("bureau_consultations").filter(row => row.source === "store" && !row.sandbox && inPeriod(row.finished_at))
+        .map(row => Number(row.charged_cents ?? 0) - Number(row.refunded_cents ?? 0)));
+      return { data: { periods: [current, period(1)], groups: [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "pt-BR")),
+        financial_result: { credit_cents: current.sales_cents, retail_cents: retailCents, commission_cents: commission, fee_cents: fees,
+          consultation_cents: consultations, result_cents: current.sales_cents + retailCents - commission - fees - consultations }, insights: {
         forms: forms.length, forms_converted: forms.filter(form => sent.some(row => String(row.submitted_at) >= String(form.created_at)
           && table("customers").find(customer => customer.id === row.customer_id)?.cpf === form.cpf)).length,
         submitted: sent.length, sales: current.sales, avg_ticket_cents: current.sales ? Math.round(current.sales_cents / current.sales) : 0,
