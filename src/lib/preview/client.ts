@@ -86,6 +86,11 @@ class PreviewQuery implements PromiseLike<unknown> {
   }
   like(column: string, pattern: string) { this.filters.push(likeTest(column, pattern, false)); return this; }
   ilike(column: string, pattern: string) { this.filters.push(likeTest(column, pattern, true)); return this; }
+  regexIMatch(column: string, pattern: string) {
+    const expression = new RegExp(pattern, "i");
+    this.filters.push((row) => expression.test(String(row[column] ?? "")));
+    return this;
+  }
   /** PostgREST "a.eq.x,b.ilike.*y*" filters (eq, like, ilike); values must not contain commas. */
   or(expression: string) {
     const tests = expression.split(",").map((part) => {

@@ -7,8 +7,9 @@ import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
 import { setMaterialActive } from "@/app/actions/materials";
 import { ErrorNote } from "@/components/ui";
+import { ListPagination, positivePage } from "@/components/list-pagination";
 import Link from "next/link";
-import { downloadName, MATERIAL_KINDS, MaterialCard, type Material } from "@/components/material-card";
+import { downloadName, MATERIAL_KINDS, MaterialCard } from "@/components/material-card";
 import { MaterialUpload, OpticalMaterialBatchUpload } from "@/components/operator/material-upload";
 import { PendingSubmit } from "@/components/pending-submit";
 import { requireOperator } from "@/lib/operator/context";
@@ -16,29 +17,48 @@ import { STORE_SEGMENTS } from "@/lib/store/registration";
 import "./materiais.css";
 
 /** CredMaisPay publishes banners, posters, posts and promotions for the stores to advertise the crediário. */
-export default async function OperatorMaterialsPage({ searchParams }: { searchParams: Promise<{ editado?: string; desativado?: string; reativado?: string; excluido?: string; removidos?: string; limpo?: string; erro?: string; tipo?: string; situacao?: string; q?: string }> }) {
+export default async function OperatorMaterialsPage({ searchParams }: { searchParams: Promise<{ editado?: string; desativado?: string; reativado?: string; excluido?: string; removidos?: string; limpo?: string; erro?: string; tipo?: string; situacao?: string; q?: string; pagina?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
-  const [{ data, error }, { data: storeRows, error: storesError }, { data: cleanupRows }] = await Promise.all([
-    client.from("marketing_materials").select("id, title, description, kind, object_path, mime_type, caption, starts_on, ends_on, active, audience, segment, store_id, deletion_pending, created_at").order("created_at", { ascending: false }).limit(200),
+  const kind = params.tipo && Object.hasOwn(MATERIAL_KINDS, params.tipo) ? params.tipo : "";
+  const status = params.situacao === "ativos" || params.situacao === "desativados" ? params.situacao : "";
+  const search = typeof params.q === "string" ? params.q.trim().slice(0, 100).toLocaleLowerCase("pt-BR") : "";
+  const page = positivePage(params.pagina), pageSize = 50;
+  let gallery = client.from("marketing_materials")
+    .select("id, title, description, kind, object_path, mime_type, caption, starts_on, ends_on, active, audience, segment, store_id, deletion_pending, created_at", { count: "exact" });
+  if (kind) gallery = gallery.eq("kind", kind);
+  if (status) gallery = gallery.eq("active", status === "ativos");
+  if (search) gallery = gallery.regexIMatch("title", search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const countMaterials = () => client.from("marketing_materials").select("id", { count: "exact", head: true });
+  const galleryPage = Promise.resolve(gallery.order("created_at", { ascending: false }).order("id").range((page - 1) * pageSize, page * pageSize - 1));
+  const cleanup = galleryPage.then(({ data }) => data?.length
+    ? client.from("marketing_material_cleanup").select("material_id").in("material_id", data.map(material => material.id))
+    : { data: [], error: null });
+  const [{ data, count, error }, { data: storeRows, error: storesError }, { data: oldRows, error: batchError },
+    { count: allCount, error: countError }, { count: activeCount, error: activeError }, categoryCounts,
+    { data: cleanupRows, error: cleanupError }] = await Promise.all([
+    galleryPage,
     loadOperatorStoreOptions(client, "materials"),
-    client.from("marketing_material_cleanup").select("material_id"),
+    // Keep the destructive action scoped to the recent batch, regardless of gallery filters or page.
+    client.from("marketing_materials").select("id, audience, deletion_pending").order("created_at", { ascending: false }).limit(200),
+    countMaterials(),
+    countMaterials().eq("active", true),
+    Promise.all(Object.keys(MATERIAL_KINDS).map(async (key) => ({ key, ...await countMaterials().eq("kind", key) }))),
+    cleanup,
   ]);
-  const allMaterials = (data ?? []) as (Material & { store_id: string | null; deletion_pending: boolean })[];
-  const oldMaterialIds = allMaterials.filter((material) => material.audience === "all" && !material.deletion_pending).map((material) => material.id);
-  const kind = params.tipo && params.tipo in MATERIAL_KINDS ? params.tipo : "";
+  const materials = data ?? [];
+  const oldMaterialIds = (oldRows ?? []).filter((material) => material.audience === "all" && !material.deletion_pending).map((material) => material.id);
+  const kindCounts = new Map(categoryCounts.map(result => [result.key, result.count]));
+  const archivedCount = allCount != null && activeCount != null && allCount >= activeCount ? allCount - activeCount : null;
+  const emptyPage = page > 1 && (error?.code === "PGRST103" || (!error && !materials.length));
   const stores = storeRows ?? [];
   const cleanupIds = new Set((cleanupRows ?? []).map(row => row.material_id));
   const storeName = new Map(stores.map((store) => [store.id, store.name]));
   const bucket = client.storage.from("marketing-materials");
 
-  const status = params.situacao === "ativos" || params.situacao === "desativados" ? params.situacao : "";
-  const search = typeof params.q === "string" ? params.q.trim().slice(0, 100).toLocaleLowerCase("pt-BR") : "";
-  const byKind = kind ? allMaterials.filter((material) => material.kind === kind) : allMaterials;
-  const materials = byKind.filter((material) => (!status || (status === "ativos") === material.active) && (!search || material.title.toLocaleLowerCase("pt-BR").includes(search)));
-  const activeCount = allMaterials.filter((material) => material.active).length;
-  const href = (next: { tipo?: string; situacao?: string }) => {
+  const href = (next: { tipo?: string; situacao?: string; pagina?: number }) => {
     const query = new URLSearchParams({ ...((next.tipo ?? kind) ? { tipo: next.tipo ?? kind } : {}), ...((next.situacao ?? status) ? { situacao: next.situacao ?? status } : {}), ...(search ? { q: search } : {}) });
+    if (next.pagina && next.pagina > 1) query.set("pagina", String(next.pagina));
     return `/operador/materiais${query.size ? `?${query}` : ""}`;
   };
 
@@ -57,21 +77,23 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
     {params.desativado && <div className="info-banner" role="status">Material arquivado. As lojas não o veem mais; você pode voltar a publicar quando quiser.</div>}
     {params.reativado && <div className="info-banner" role="status">Material publicado de novo. Ele voltou para o painel das lojas.</div>}
     {params.erro === "ativar" && <ErrorNote>Não foi possível mudar este material. Atualize a página e tente de novo.</ErrorNote>}
-    {error && <ErrorNote retry>Não foi possível carregar os materiais.</ErrorNote>}
+    {error && !emptyPage && <ErrorNote retry>Não foi possível carregar os materiais.</ErrorNote>}
     {params.erro && params.erro !== "ativar" && params.erro !== "storage" && params.erro !== "exclusao-lote" && <ErrorNote>Não foi possível salvar. Confira o título (3 a 120 caracteres), as datas (a final depois da inicial) e o público (escolha o segmento ou a loja).</ErrorNote>}
 
     <section className="ob-card mt-bar om-rise" aria-label="Filtros da galeria">
-      <div className="mt-count"><span className="ob-big"><CountUp value={activeCount} /></span><span className="ob-label">no painel das lojas<br />{allMaterials.length - activeCount} arquivado(s)</span></div>
+      <div className="mt-count"><span className="ob-big">{activeCount == null ? "—" : <CountUp value={activeCount} />}</span><span className="ob-label">no painel das lojas<br />{archivedCount ?? "—"} arquivado(s)</span></div>
       <div className="mt-filters">
-        <nav className="ob-chips" aria-label="Tipo de material"><Link className="ob-chip" href={href({ tipo: "" })} aria-current={!kind ? "true" : undefined}>Todos {allMaterials.length}</Link>{Object.entries(MATERIAL_KINDS).map(([key, label]) => <Link key={key} className="ob-chip" href={href({ tipo: key })} aria-current={kind === key ? "true" : undefined}>{label} {allMaterials.filter((material) => material.kind === key).length}</Link>)}</nav>
+        <nav className="ob-chips" aria-label="Tipo de material"><Link className="ob-chip" href={href({ tipo: "" })} aria-current={!kind ? "true" : undefined}>Todos {allCount ?? "—"}</Link>{Object.entries(MATERIAL_KINDS).map(([key, label]) => <Link key={key} className="ob-chip" href={href({ tipo: key })} aria-current={kind === key ? "true" : undefined}>{label} {kindCounts.get(key) ?? "—"}</Link>)}</nav>
         <nav className="ob-chips" aria-label="Situação"><Link className="ob-chip" href={href({ situacao: "" })} aria-current={!status ? "true" : undefined}>Qualquer situação</Link><Link className="ob-chip" href={href({ situacao: "ativos" })} aria-current={status === "ativos" ? "true" : undefined}>Publicados</Link><Link className="ob-chip" href={href({ situacao: "desativados" })} aria-current={status === "desativados" ? "true" : undefined}>Arquivados</Link></nav>
       </div>
       <form method="get" className="ob-search" role="search"><Search size={16} aria-hidden="true" />{kind && <input type="hidden" name="tipo" value={kind} />}{status && <input type="hidden" name="situacao" value={status} />}
         <label className="screen-reader-only" htmlFor="mt-q">Buscar pelo título</label><input id="mt-q" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Buscar pelo título" /><button className="ob-chip is-on" type="submit">Buscar</button></form>
     </section>
+    {(countError || activeError || categoryCounts.some(result => result.error)) && <ErrorNote retry>Não foi possível carregar todos os totais de materiais.</ErrorNote>}
+    {cleanupError && <ErrorNote retry>Não foi possível verificar a limpeza dos arquivos desta página.</ErrorNote>}
 
-    {materials.length === 200 && <p className="form-microcopy">Mostrando os 200 materiais mais recentes.</p>}
-    {error ? null : materials.length === 0 ? <div className="ob-card"><div className="ob-ghost">{allMaterials.length === 0 ? "Nenhum material publicado ainda. Envie o primeiro no formulário abaixo e as lojas recebem aviso." : "Nenhum material neste filtro. Tire um filtro para ver mais."}{allMaterials.length === 0 && <a className="ob-chip" href="#mt-novo">Ir para o formulário</a>}</div></div> : <div className="material-grid mt-grid om-stagger">{materials.map((material) => <MaterialCard key={material.id} material={material}
+    {emptyPage ? <p className="ob-quiet">Nenhum material nesta página. <Link className="table-link" href={href({})}>Primeira página</Link></p>
+      : error ? null : materials.length === 0 ? <div className="ob-card"><div className="ob-ghost">{allCount === 0 ? "Nenhum material publicado ainda. Envie o primeiro no formulário abaixo e as lojas recebem aviso." : "Nenhum material neste filtro. Tire um filtro para ver mais."}{allCount === 0 && <a className="ob-chip" href="#mt-novo">Ir para o formulário</a>}</div></div> : <div className="material-grid mt-grid om-stagger">{materials.map((material) => <MaterialCard key={material.id} material={material}
       url={bucket.getPublicUrl(material.object_path).data.publicUrl}
       downloadUrl={bucket.getPublicUrl(material.object_path, { download: downloadName(material) }).data.publicUrl}
       footer={<div className="material-admin">
@@ -85,14 +107,16 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
           </ConfirmAction>
         </ActionMenu>
       </div>} />)}</div>}
+    {!emptyPage && !error && count != null && <ListPagination page={page} count={count} pageSize={pageSize}
+      href={(next) => href({ pagina: next })} label="Páginas da galeria de materiais" />}
 
     <section className="ob-card" id="mt-opticas" aria-labelledby="mt-opticas-title">
       <div className="ob-head"><div><h2 id="mt-opticas-title">Publicar artes de ótica em lote</h2><p>As artes serão visíveis apenas para as lojas de ótica. Arquivos iguais são descartados antes da publicação, e cada loja recebe um único aviso.</p></div></div>
       <OpticalMaterialBatchUpload />
     </section>
 
-    {oldMaterialIds.length > 0 && <details className="ob-card"><summary>Gerenciar materiais antigos</summary>
-      <div className="ob-head"><div><h2>Remover materiais antigos</h2><p>{oldMaterialIds.length} materiais ainda estão publicados para todas as lojas. A exclusão também remove os arquivos e preserva o histórico de auditoria.</p></div></div>
+    {batchError ? <ErrorNote retry>Não foi possível carregar os materiais para remoção em lote.</ErrorNote> : oldMaterialIds.length > 0 && <details className="ob-card"><summary>Gerenciar materiais antigos</summary>
+      <div className="ob-head"><div><h2>Remover materiais antigos</h2><p>Entre os 200 materiais mais recentes, {oldMaterialIds.length} destinados a todas as lojas podem ser removidos neste lote. A exclusão também remove os arquivos e preserva o histórico de auditoria.</p></div></div>
       <form action={deleteMaterialsBatch} className="decision-form">
         {oldMaterialIds.map((id) => <input key={id} type="hidden" name="id" value={id} />)}
         <div className="form-field"><label htmlFor="mt-delete-reason">Motivo da exclusão</label><input id="mt-delete-reason" name="reason" required minLength={3} maxLength={300} defaultValue="Substituição do acervo geral por artes para óticas." /></div>
