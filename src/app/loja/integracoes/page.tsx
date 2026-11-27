@@ -10,7 +10,7 @@ import { isPreviewMode } from "@/lib/preview/client";
 import { API_KEY_SCOPES, STORE_INTEGRATIONS_PATH, type ApiKeyScope } from "@/lib/store/api-keys";
 import { requireStore } from "@/lib/store/context";
 import type { Database } from "@/lib/supabase/database.types";
-import { formatDateTime } from "@/lib/ui/labels";
+import { formatDateTime, formatMonth } from "@/lib/ui/labels";
 import { revokeStoreApiKey } from "./actions";
 import { KeyIssueForm } from "./key-issue-form";
 
@@ -28,12 +28,14 @@ export default async function StoreIntegrationsPage({ searchParams }: { searchPa
   const { client, storeName, storeId, membership, user, blocked, billingCheckError } = context;
   if (membership.role !== "store_admin") redirect("/loja?permissao=1");
   const hasFactor = Boolean(verifiedFactor(user.factors) || verifiedFactor(user.factors, "phone"));
-  const [result, claims] = await Promise.all([
+  const [result, usageResult, claims] = await Promise.all([
     demo ? null : client.rpc("list_store_api_keys", { p_store_id: storeId }),
+    demo ? null : client.rpc("get_store_api_monthly_usage", { p_store_id: storeId }),
     !demo && hasFactor ? client.auth.getClaims().catch(() => null) : null,
   ]);
   const confirmed = !claims?.error && Boolean(claims?.data?.claims && recentMfa(claims.data.claims));
   const keys: Key[] = result?.data ?? [];
+  const usage = usageResult?.data?.[0];
   const error = typeof params.erro === "string" && Object.hasOwn(errors, params.erro) ? errors[params.erro] : null;
 
   return <div className="page-content ob-page">
@@ -43,6 +45,16 @@ export default async function StoreIntegrationsPage({ searchParams }: { searchPa
     {demo ? <p className="ob-card">Entre na sua loja para gerenciar chaves de API.</p> : <>
       {error && <ErrorNote>{error}</ErrorNote>}
       {params.chave === "revogada" && <p role="status">Chave revogada.</p>}
+      <section className="ob-card grid gap-3" aria-labelledby="api-monthly-usage">
+        <h2 id="api-monthly-usage">Uso mensal da API</h2>
+        {usage ? <>
+          <p className="text-sm text-muted">Chamadas contabilizadas para o limite em {formatMonth(usage.month_start)}.</p>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div><dt>Produção</dt><dd className="text-xl font-semibold tabular-nums">{usage.live_requests.toLocaleString("pt-BR")}</dd></div>
+            <div><dt>Homologação</dt><dd className="text-xl font-semibold tabular-nums">{usage.test_requests.toLocaleString("pt-BR")}</dd></div>
+          </dl>
+        </> : <ErrorNote retry>Não foi possível consultar o uso da API.</ErrorNote>}
+      </section>
       <section className="ob-card grid gap-3">
         <h2>Chaves de API</h2>
         {!hasFactor ? <p>Ative a verificação em duas etapas em <Link className="row-subtle-link" href="/loja/conta">Minha conta</Link> para criar ou revogar chaves.</p>

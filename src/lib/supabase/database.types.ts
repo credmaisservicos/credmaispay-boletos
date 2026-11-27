@@ -8926,6 +8926,7 @@ export type Database = {
         id: string; name: string; environment: string; prefix: string; scopes: string[]; created_at: string;
         last_used_at: string | null; revoked_at: string | null;
       }[] }
+      get_store_api_monthly_usage: { Args: { p_store_id: string }; Returns: { month_start: string; live_requests: number; test_requests: number }[] }
       create_store_api_key: { Args: { p_store_id: string; p_request_id: string; p_name: string; p_environment: string; p_scopes: string[] }; Returns: string | null }
       revoke_store_api_key: { Args: { p_store_id: string; p_key_id: string }; Returns: boolean }
       authorize_store_api_request: { Args: { p_key_hash: string; p_origin_hash: string; p_environment: string; p_scope: string }; Returns: Json }

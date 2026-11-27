@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import * as jsxRuntime from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
 import * as keys from "../src/lib/store/api-keys.ts";
 import { loadTs } from "./_ts-module.mjs";
@@ -97,4 +100,39 @@ test("revocation requires the active admin's explicit confirmation and fresh MFA
   auth.response = { data: true };
   await assert.rejects(revokeStoreApiKey(form), /chave=revogada/);
   assert.deepEqual(calls, [["revoke_store_api_key", { p_store_id: store, p_key_id: request }]]);
+});
+
+test("the integrations page shows the active unit's totals and distinguishes a failure from zero usage", async () => {
+  const calls = [];
+  const noOp = () => null;
+  let demo = false;
+  let usage = { month_start: "2026-11-01", live_requests: 1200, test_requests: 0 };
+  const { default: Page } = loadTs("src/app/loja/integracoes/page.tsx", {
+    "react/jsx-runtime": jsxRuntime,
+    "next/link": { default: props => createElement("a", props) },
+    "@/components/account-panel": { verifiedFactor: () => false },
+    "@/components/ui": { ErrorNote: ({ children, retry }) => createElement("p", { role: "alert", "data-retry": retry }, children) },
+    "@/lib/preview/client": { isPreviewMode: async () => demo },
+    "@/lib/store/api-keys": keys,
+    "@/lib/store/context": { requireStore: async () => ({
+      storeId: store, storeName: "Loja QA", membership: { role: "store_admin" }, user: { factors: [] },
+      client: { rpc: async (name, args) => {
+        calls.push([name, args]);
+        if (name === "list_store_api_keys") return { data: [] };
+        return usage ? { data: [usage] } : { error: { code: "42501" } };
+      } },
+    }) },
+    "@/lib/ui/labels": { formatMonth: (date) => date },
+    "./key-issue-form": { KeyIssueForm: noOp },
+  });
+  const render = async () => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+  const result = await render();
+  assert.match(result, /Uso mensal da API.*2026-11-01.*Produção.*1\.200.*Homologação[^]*>0<\/dd>/);
+  assert.deepEqual(calls.at(-1), ["get_store_api_monthly_usage", { p_store_id: store }]);
+  usage = null;
+  assert.match(await render(), /role="alert" data-retry="true">Não foi possível consultar o uso da API/);
+  calls.length = 0;
+  demo = true;
+  assert.doesNotMatch(await render(), /Uso mensal da API/);
+  assert.deepEqual(calls, []);
 });
