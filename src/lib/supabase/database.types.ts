@@ -8342,6 +8342,10 @@ export type Database = {
       }
       customer_passkeys_list: { Args: { p_token: string }; Returns: Json }
       customer_preapproval: { Args: { p_token: string }; Returns: Json }
+      customer_pix_automatic_status: {
+        Args: { p_token: string; p_sale_id: string; p_environment: string }
+        Returns: string | null
+      }
       customer_purchase_extras: {
         Args: { p_sale_id: string; p_token: string }
         Returns: Json

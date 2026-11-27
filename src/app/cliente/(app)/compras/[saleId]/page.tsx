@@ -25,6 +25,7 @@ import { ratePurchase } from "@/app/actions/wave2";
 import { reportUnrecognizedPurchase } from "../../atendimento/actions";
 import { paymentListHref, purchaseListQuery, requestThreadHref, supportHref } from "../../navigation.mjs";
 import { homePaymentFocus } from "../../payment-state";
+import { PixAutomaticStatus } from "./pix-automatic-status";
 
 const PERIOD: Record<string, string> = { monthly: "ao mês", weekly: "por semana", fortnightly: "por quinzena" };
 const DELIVERY_STATES = new Set(["sent_to_lab", "ready_for_pickup", "picked_up", "delivery_scheduled", "delivered"]);
@@ -50,14 +51,18 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const agreementHistory = (purchase.agreement?.installments ?? []).filter((item) => purchase.status === "cancelled" || item.status !== "open");
   const token = await customerToken();
   const contractAllowsPayments = customerPaymentsAllowed(purchase);
+  const pixAutomaticEnvironment = process.env.ASAAS_ENV;
   // Demo mode has no token: the payoff card is hidden there.
-  const [extras, payoff, contractText, aftersales] = await Promise.all([
+  const [extras, payoff, contractText, aftersales, pixAutomaticStatus] = await Promise.all([
     token ? customerRpc<{ store_address: string | null; store_phone: string | null; delivered_on: string | null; scheduled_on: string | null; warranty_months: number | null; product_serial: string | null; entry_paid_at: string | null; contract_accepted_at: string | null }>("customer_purchase_extras", { p_token: token, p_sale_id: saleId }) : null,
     token && purchase.status === "active" && contractAllowsPayments ? loadSalePayoff(token, saleId) : null,
     token && purchase.contract
       ? customerRpc<{ body: string; cash_price_cents?: number | null }>("customer_contract", { p_token: token, p_sale_id: saleId })
       : Promise.resolve(purchase.contract?.body ? { body: purchase.contract.body, cash_price_cents: null } : null),
     token ? customerRpc<CasePage<CaseAftersale>>("case_followup_aftersales", { p_token: token, p_page: 1, p_sale_id: saleId, p_status: "all" }) : null,
+    token && purchase.status === "active" && purchase.contract?.status === "accepted"
+      && (pixAutomaticEnvironment === "sandbox" || pixAutomaticEnvironment === "production")
+      ? customerRpc<string>("customer_pix_automatic_status", { p_token: token, p_sale_id: saleId, p_environment: pixAutomaticEnvironment }) : null,
   ]);
   const delivery = aftersales?.items.filter((item) => DELIVERY_STATES.has(item.status))
     .sort((a, b) => (b.updated_at ?? b.created_at).localeCompare(a.updated_at ?? a.created_at))[0];
@@ -160,6 +165,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     {paymentUpdatePending && !proofPending && pendingCards.length === 0 && <p className="capp-toast is-info" role="status">Estamos atualizando as cobranças desta compra. Aguarde antes de tentar pagar novamente.</p>}
     {entryPending && !paymentsPaused && !justAccepted && contractAllowsPayments && !purchase.entry_pix && <p className="capp-toast is-info" role="status">A entrada ainda não tem uma cobrança disponível. Atualize esta página ou <Link href={supportHref("duvida", saleId, "Entrada")} className="action-control">fale com o Atendimento sobre a entrada</Link>.</p>}
     {!contractAllowsPayments && openCents > 0 && <p className="capp-toast is-info" role="status">{contractPending ? "Aceite o contrato acima para liberar os pagamentos desta compra." : "O contrato desta compra ainda não está disponível para pagamento. Fale com a loja antes de pagar."}</p>}
+    <PixAutomaticStatus status={pixAutomaticStatus} />
 
     {pendingCards.length > 0 && <section id="parcelas" className="capp-finance-section" aria-labelledby="purchase-payment-title">
       <div className="capp-section-head"><h2 id="purchase-payment-title">{priority?.kind === "ready" ? "Próximo pagamento" : "Acompanhar pagamento"}</h2></div>
