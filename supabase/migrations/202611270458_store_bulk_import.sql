@@ -87,10 +87,10 @@ $$;
 
 create function public.append_store_bulk_import(p_job_id uuid,p_offset integer,p_rows jsonb)
 returns integer language plpgsql security definer set search_path=''
-  set "app.import_bulk_child"='1'
 as $$
 declare v_job public.import_jobs:=private.owned_bulk_import(p_job_id);
   v_child uuid; v_size integer; v_fingerprint bytea; v_existing bytea; v_received integer;
+  v_previous_bulk_child text;
 begin
   if p_offset is null or p_offset<0 or jsonb_typeof(p_rows) is distinct from 'array' then
     raise exception 'invalid import offset or batch' using errcode='22023';
@@ -109,9 +109,13 @@ begin
     or v_job.created_at<=statement_timestamp()-interval '720 hours' then
     raise exception 'import offset or state changed' using errcode='22023';
   end if;
+  -- Supabase Postgres 15 rejects custom parameters in the function's SET clause for the migration role.
+  v_previous_bulk_child:=current_setting('app.import_bulk_child',true);
+  perform set_config('app.import_bulk_child','1',true);
   v_child:=case v_job.kind
     when 'customers' then public.preview_store_customer_import(p_rows,true,v_job.mode,v_job.origin)
     else public.preview_store_product_import(p_rows,v_job.mode,v_job.origin) end;
+  perform set_config('app.import_bulk_child',coalesce(v_previous_bulk_child,''),true);
 
   update public.import_jobs set parent_job_id=v_job.id,batch_offset=p_offset,batch_fingerprint=v_fingerprint where id=v_child;
   update public.import_jobs set received_rows=received_rows+v_size where id=v_job.id returning received_rows into v_received;
