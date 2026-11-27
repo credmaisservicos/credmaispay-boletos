@@ -18,6 +18,8 @@ No operador, use **Ajustes › Monitoramento do sistema** para conferir a últim
 
 No piloto da fila Asaas, instale primeiro a versão de `deploy/cron.sh` que chama `/api/cron/asaas-webhooks`. Confira a execução e os eventos de sandbox antes de ativar `ASAAS_WEBHOOK_QUEUE_ENABLED=1`. O HTTP 200 passa a indicar persistência, e a situação financeira muda após o processamento pela rotina. Para voltar ao recebimento síncrono, desligue a opção e mantenha a rotina até confirmar que os eventos já enfileirados foram processados. Antes de voltar a uma imagem anterior que desconhece a fila, confira a drenagem pelo Monitoramento do sistema e pela conciliação.
 
+O [roteiro de capacidade e separação do banco](separacao-do-banco.md) define quando revisar a infraestrutura, o destino proposto, a validação do corte e as condições de reversão.
+
 ## Rotação de credenciais
 
 O responsável pela infraestrutura mantém a data da última rotação e a próxima data em um inventário restrito. Revise a cada seis meses e ao trocar responsável ou suspeitar de exposição. Os papéis abaixo são os propostos para operar a rotina. As datas da última rotação precisam ser levantadas no ambiente autorizado.
