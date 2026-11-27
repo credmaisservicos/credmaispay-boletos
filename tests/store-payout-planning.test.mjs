@@ -67,14 +67,19 @@ function page({ incomplete = false, additional = 0 } = {}) {
       loadStorePayoutPage: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, by_customer: [] }),
     },
   };
-  const source = readFileSync(new URL("../src/app/loja/repasses/page.tsx", import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } });
-  const module = { exports: {} };
   class Clock extends Date { constructor(...args) { super(...(args.length ? args : ["2026-11-30T18:00:00Z"])); } }
-  new Function("require", "module", "exports", "Date", outputText)(
-    (name) => imports[name] ?? (name.startsWith("@/components/") ? ui : {}), module, module.exports, Clock,
-  );
-  return { calls, render: (params) => module.exports.default({ searchParams: Promise.resolve({ mes: "2026-11", ...params }) }) };
+  function evaluate(path) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } });
+    const module = { exports: {} };
+    new Function("require", "module", "exports", "Date", outputText)(
+      (name) => imports[name] ?? (name.startsWith("@/components/") ? ui : {}), module, module.exports, Clock,
+    );
+    return module.exports;
+  }
+  imports["@/lib/store/load-payout-dashboard"] = evaluate("../src/lib/store/load-payout-dashboard.ts");
+  const render = evaluate("../src/app/loja/repasses/page.tsx").default;
+  return { calls, render: (params) => render({ searchParams: Promise.resolve({ mes: "2026-11", ...params }) }) };
 }
 
 test("cash planning uses the generation, reference deadline and confirmed credit days separately", async () => {

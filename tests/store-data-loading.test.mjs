@@ -23,6 +23,7 @@ function loadModule(path, overrides) {
   });
   const compiled = { exports: {} };
   const dependencies = {
+    "server-only": {},
     "@/lib/workflow/store-sale": { storeSaleStep },
     "@/lib/store/permissions": { storeCan },
     "@/lib/store/setup-progress.mjs": { storeSetupProgress },
@@ -47,7 +48,9 @@ function loadModule(path, overrides) {
   }, compiled, compiled.exports);
   return compiled.exports;
 }
-const loadPage = (path, overrides) => loadModule(path, overrides).default;
+const loadPage = (path, overrides) => loadModule(path, path === "../src/app/loja/page.tsx" ? {
+  ...overrides, "@/lib/store/load-home": loadModule("../src/lib/store/load-home.ts", overrides),
+} : overrides).default;
 
 test("store home remembers a folded card per account and unit", () => {
   const values = new Map();

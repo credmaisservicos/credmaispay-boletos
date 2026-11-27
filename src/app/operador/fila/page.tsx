@@ -4,7 +4,6 @@ import { ActionMenu } from "@/components/action-menu";
 import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { ChevronDown, Eye, Play, ShieldCheck, Trash2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
@@ -17,11 +16,9 @@ import { assignFromQueue, claimNextApplication, setApplicationPriority, setAutoA
 import { setQueuePause } from "@/app/actions/wave2";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
+import { loadOperatorQueue } from "@/lib/operator/load-queue";
 import { operatorCan } from "@/lib/operator/permissions";
-import type { ApplicationListRow } from "@/lib/queries/applications";
-import { selectAllPages, selectByIds } from "@/lib/queries/batch";
-import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
-import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime, todayInBrazil, waitLabel } from "@/lib/ui/labels";
+import { APPLICATION_STATUS_LABELS, formatCents, formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { normalizeSavedQueueFilter } from "@/lib/operator/saved-queue-filter";
 import "./queue-board.css";
@@ -29,10 +26,6 @@ import "./queue-board.css";
 const clock = () => Date.now();
 const isFuture = (iso: string) => Date.parse(iso) > clock();
 const QUEUE_PAGE_SIZE = 40;
-/** Someone who pinged the request in the last 3 minutes is "looking at it". */
-const VIEWER_WINDOW_MS = 3 * 60_000;
-
-type QueuePage = {items:(ApplicationListRow & {customer_name:string;store_name:string;assigned_to:string|null;recommendation:string|null;late:boolean})[];count:number;page:number;page_count:number;total_open:number;late_count:number;late_waiting_count:number;waiting_count:number;counts:Record<string,number>;open_counts:Record<string,number>};
 /** Sort choices. The default keeps the queue order: customer waiting in the store first, then the oldest. */
 const ORDER: Record<string, string> = { espera: "Mais antigas primeiro", maior: "Maior valor", menor: "Menor valor", recentes: "Mais recentes" };
 const FILTERS = [
@@ -47,8 +40,8 @@ const AI_TAG: Record<string, string> = { approve: "IA sugere aprovar", reject: "
 const digits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
 
 export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<{ filtro?: string; q?: string; loja?: string; min?: string; max?: string; minhas?: string; ordem?: string; pagina?: string; "sem-permissao"?: string; meta?: string; erro?: string; pausa?: string; salvo?: string; removido?: string; atribuida?: string; vazia?: string; ref?: string }> }) {
-  const { client, user, membership } = await requireOperator();
-  const raw = client as unknown as SupabaseClient;
+  const context = await requireOperator();
+  const { user, membership } = context;
   const role = membership.operator_role;
   const canCredit = operatorCan(role, "credit");
   const isAdmin = operatorCan(role, "admin");
@@ -60,53 +53,11 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const filter=FILTERS.find(item=>item.key===params.filtro)??FILTERS[0];
   const order=params.ordem&&Object.hasOwn(ORDER,params.ordem)?params.ordem:"espera";
   const requestedPage=Number(params.pagina??"1");
-  const dayStart = `${todayInBrazil()}T00:00:00-03:00`;
-  const [queueResult,{data:settings},{data:storeList,error:storesError},{data:savedFilters,error:savedFiltersError},{data:stats},{data:autoRow},{data:team},{data:decidedToday,error:decisionsError},{data:waitingApps}]=await Promise.all([
-    client.rpc("operator_analysis_queue",{p_page:Number.isInteger(requestedPage)?Math.max(1,Math.min(1000000,requestedPage)):1,p_filter:filter.key,p_query:rawQuery,p_store:storeFilter||null,p_min:minCents,p_max:maxCents,p_mine:Boolean(params.minhas),p_order:order}),
-    client.from("platform_settings").select("hours_start,hours_end,hours_days,response_target_minutes,queue_paused_until,queue_pause_message").eq("singleton",true).maybeSingle(),
-    loadOperatorStoreOptions(client),
-    client.from("operator_saved_filters").select("id,name,query").eq("user_id",user.id).eq("page","fila").order("created_at",{ascending:false}).limit(10),
-    client.rpc("analyst_stats"),
-    raw.from("platform_settings").select("auto_assign_enabled").eq("singleton",true).maybeSingle(),
-    client.from("user_memberships").select("user_id,display_name,operator_role").eq("role","operator").eq("active",true).limit(100),
-    selectAllPages<{ application_id: string; operator_id: string; action: string; created_at: string }>((from, to) =>
-      client.from("application_decisions").select("application_id,operator_id,action,created_at").gte("created_at", dayStart)
-        .order("created_at").order("id").range(from, to), Infinity),
-    client.from("applications").select("id,protocol,customer_id,store_id").eq("status","needs_information").order("submitted_at",{ascending:true}).limit(8),
-  ]);
-  const result=queueResult.error?null:queueResult.data as QueuePage|null;
-  const pageRows=result?.items??[],page=result?.page??1;
-  const counts=result?.counts??{},openCounts=result?.open_counts??{};
-  const autoAssign=Boolean((autoRow as {auto_assign_enabled?:boolean}|null)?.auto_assign_enabled);
-  const operatorName=new Map((team??[]).map(member=>[member.user_id,member.display_name??`Operador ${member.user_id.slice(0,4)}`]));
-  const creditTeam=(team??[]).filter(member=>operatorCan(member.operator_role,"credit"));
-
-  // Second round: details of the rows on screen and of the "waiting for the store" lane.
-  const lane=(waitingApps??[]) as {id:string;protocol:string;customer_id:string;store_id:string}[];
-  const pageIds=pageRows.map(row=>row.id);
-  const [{data:customerRows},{data:applicationContexts},{data:viewerRows},{data:requestRows},{data:firstSeen,error:submissionsError},{data:visibleStores},{data:creditPortfolios},similarity]=await Promise.all([
-    selectByIds<{id:string;full_name:string;cpf:string}>(client,"customers","id, full_name, cpf",[...pageRows.map(row=>row.customer_id),...lane.map(row=>row.customer_id)]),
-    selectByIds<{ id: string; operator_priority: boolean; field_agent_id: string | null; buyer_company: { legal_name: string } | null; proposed_entry_cents: number }>(raw,"applications","id, operator_priority, field_agent_id, buyer_company, proposed_entry_cents",pageIds),
-    pageIds.length?raw.from("application_viewers").select("application_id,user_id,seen_at").in("application_id",pageIds).neq("user_id",user.id).gte("seen_at",new Date(clock()-VIEWER_WINDOW_MS).toISOString()).limit(200):Promise.resolve({data:[]}),
-    selectByIds<{application_id:string;reason:string|null;created_at:string}>(client,"application_decisions","application_id, reason, created_at",lane.map(row=>row.id),"application_id",{action:"needs_information"}),
-    selectByIds<{id:string;submitted_at:string|null}>(client,"applications","id, submitted_at",decisionsError ? [] : decidedToday.map(row=>row.application_id)),
-    selectByIds<{id:string;name:string;phone:string|null;whatsapp:string|null}>(client,"stores","id, name, phone, whatsapp",[...pageRows,...lane].map(row=>row.store_id)),
-    canCredit && pageRows.length ? client.rpc("store_credit_portfolios", { p_store_ids: [...new Set(pageRows.map(row => row.store_id))] }) : { data: null },
-    canCredit && pageIds.length ? client.rpc("operator_customer_similarity_badges", { p_application_ids: pageIds }) : null,
-  ]);
-  const groupOf = new Map<string, string>();
-  for (const row of (Array.isArray(similarity?.data) ? similarity.data as { application_id: string; group_id: string }[] : [])) {
-    if (!groupOf.has(row.application_id)) groupOf.set(row.application_id, row.group_id);
-  }
-  const portfolioOf = new Map(((creditPortfolios ?? []) as { store_id: string; open_cents: number; limit_cents: number }[])
-    .map(row => [row.store_id, row]));
-  const storeById=new Map(visibleStores.map(store=>[store.id,store]));
-  const customerOf=new Map(customerRows.map(row=>[row.id,row]));
-  const contextOf=new Map(applicationContexts.map(row=>[row.id,row]));
-  const viewerOf=new Map<string,string>();
-  for (const view of (viewerRows ?? []) as {application_id:string;user_id:string}[]) if (!viewerOf.has(view.application_id)) viewerOf.set(view.application_id, operatorName.get(view.user_id) ?? "Alguém da equipe");
-  const requestOf=new Map<string,{reason:string|null;created_at:string}>();
-  for (const row of requestRows.sort((a,b)=>a.created_at.localeCompare(b.created_at))) requestOf.set(row.application_id,row);
+  const { settings, storeList, storesError, savedFilters, savedFiltersError, stats, decidedToday, decisionsError,
+    result, pageRows, page, counts, openCounts, autoAssign, operatorName, creditTeam, lane, firstSeen, submissionsError,
+    groupOf, similarityError, portfolioOf, storeById, customerOf, contextOf, viewerOf, requestOf } = await loadOperatorQueue(context, {
+    requestedPage, filter: filter.key, rawQuery, storeFilter, minCents, maxCents, mine: Boolean(params.minhas), order,
+  });
 
   // Service hours (Brasília): outside them the queue shows a notice so stores' expectations stay right.
   const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
@@ -209,7 +160,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         </SearchForm>
         {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
         {!result && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
-        {similarity?.error && <p className="ob-quiet" role="status">Sinais de cadastros parecidos indisponíveis.</p>}
+        {similarityError && <p className="ob-quiet" role="status">Sinais de cadastros parecidos indisponíveis.</p>}
         {result?.count === 0 && <div className="qb-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>{totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"}</strong><span>{totalOpen === 0 ? "As próximas fichas enviadas pelas lojas aparecem aqui." : "Ajuste a busca ou limpe os filtros da fila."}</span>{currentHref !== "/operador/fila" && <Link className="qb-btn" href="/operador/fila">Limpar filtros</Link>}</div>}
         {rows.length > 0 && <>
           {canCredit && <form className="qb-bar" id="queue-bulk" action={assignFromQueue}>{returnField}

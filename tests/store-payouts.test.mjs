@@ -151,14 +151,18 @@ test("store page preserves filters after page ten and does not display false emp
       return Promise.resolve({ data: [], error: null });
     },
   };
-  const page = load("../src/app/loja/repasses/page.tsx", new Proxy({
+  const dependencies = {
     "@/lib/ui/search-params.mjs": { queryText }, "@/lib/store/list-filters": listFilters, "next/link": { __esModule: true, default: "Link" }, "./repasses.css": {}, "@/lib/store/advance-progress.mjs": { INSTALLMENTS_NOTE: "", advanceProgress: () => ({ next: "", why: "" }) },
     "@/lib/ui/labels": { formatCents: String, formatDateTime: String, formatDay: String, STORE_PAYOUT_STATUS: {} },
     "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "native-store", client, membership: { role: "store_admin" } }) },
     "@/lib/store/permissions": { storeCan },
     "@/lib/queries/batch": load("../src/lib/queries/batch.ts"),
     "@/lib/queries/payouts": { ...payouts, loadStorePayoutPage: async (_client, _filters, page) => ({ ...payload({ page, count: 675, amount_cents: 12000 }), error: fail ? { code: "XX000" } : null }) },
-  }, { get(target, name) { return name === "lucide-react" || name.startsWith("@/components/") ? components : target[name]; } })).default;
+  };
+  dependencies["@/lib/store/load-payout-dashboard"] = load("../src/lib/store/load-payout-dashboard.ts", dependencies);
+  const page = load("../src/app/loja/repasses/page.tsx", new Proxy(dependencies, {
+    get(target, name) { return name === "lucide-react" || name.startsWith("@/components/") ? components : target[name]; },
+  })).default;
   const tree = await page({ searchParams: Promise.resolve({ q: "Maria", filtro: "concluidos", origem: "entrada", pagina: "12" }) });
   assert.equal(nodes(tree, node => node.props?.className === "rp-cal-grid").length, 1);
   const pager = nodes(tree, node => node.type === "ListPagination")[0]; assert.equal(pager.props.count, 675); assert.equal(pager.props.page, 12);
