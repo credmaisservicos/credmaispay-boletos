@@ -59,6 +59,7 @@ docker inspect $containers > "$snapshot/supabase-containers.json" || fail supaba
 cp /etc/easypanel/traefik/config/crediario.yaml "$snapshot/crediario-traefik.yaml" || fail project_routes
 
 restore=ok
+restore_started=$SECONDS
   scratch=crediario_restore_$ts
   [[ "$scratch" =~ ^crediario_restore_[0-9]{8}_[0-9]{6}$ ]] || fail scratch_name
   docker exec "$DB" createdb -U supabase_admin -O postgres "$scratch" || fail scratch_create
@@ -71,9 +72,10 @@ restore=ok
   docker exec "$DB" dropdb -U supabase_admin "$scratch" || fail scratch_drop
   scratch_created=0
   docker exec "$DB" rm -f "/tmp/crediario-restore-$ts.list"
+restore_duration_seconds=$((SECONDS - restore_started))
 
 (cd "$snapshot" && sha256sum database.dump cluster.sql.gz storage.tar.gz storage-layout.json app-config.tar.gz supabase-config.tar.gz postgres-config.tar.gz supabase-containers.json crediario-traefik.yaml > SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null) || fail checksums
-printf 'completed_at=%s\nrestore=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$restore" > "$snapshot/COMPLETE"
+printf 'completed_at=%s\nrestore=%s\nrestore_duration_seconds=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$restore" "$restore_duration_seconds" > "$snapshot/COMPLETE"
 
 # Retention is limited to the fixed project directory, after a complete new backup.
 [[ "$(realpath "$DIR")" = /root/crediario-backups/diario ]] || fail retention_path
@@ -93,4 +95,4 @@ if [[ -n "${BACKUP_OFFSITE_DEST:-}" ]]; then
 fi
 
 size=$(du -sb "$snapshot" | cut -f1)
-printf 'ok %s size=%s restore=%s storage=ok offsite=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$size" "$restore" "$offsite" > "$STATUS"
+printf 'ok %s size=%s restore=%s storage=ok offsite=%s restore_duration_seconds=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$size" "$restore" "$offsite" "$restore_duration_seconds" > "$STATUS"
