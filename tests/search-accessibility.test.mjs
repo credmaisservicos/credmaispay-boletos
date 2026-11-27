@@ -10,10 +10,15 @@ test("global search does not open the mobile keyboard automatically", () => {
   }
 });
 
-test("responsive store dashboard values retain a spoken label when table headers are hidden", () => {
+test("responsive store dashboard has native desktop headers and labelled mobile card values", () => {
   const page = read("src/app/loja/page.tsx");
-  for (const label of ["Cliente:", "Produto:", "Situação:", "Valor:", "Ação:"]) {
-    assert.ok(page.includes(`screen-reader-only">${label}`), `missing accessible ${label} label`);
+  assert.match(page, /<DataTable[^>]*scrollClassName="bento-recent-table"/);
+  assert.match(page, /<th scope="col">Cliente<\/th>/);
+  assert.match(page, /<th scope="col"><span className="screen-reader-only">Ação<\/span><\/th>/);
+  assert.match(page, /<ol className="bento-recent-cards" role="list" aria-labelledby="store-recent-applications">/);
+  assert.match(page, /aria-label=\{`Abrir solicitação \$\{row.protocol\} de \$\{name\}`\}/);
+  for (const label of ["Produto", "Situação", "Valor"]) {
+    assert.ok(page.includes(`<dt className="screen-reader-only">${label}</dt>`), `missing accessible mobile ${label} label`);
   }
 });
 
