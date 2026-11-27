@@ -749,10 +749,10 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         keywords: "relatório relatorios inadimplência atraso aprovação conversão segmento",
         steps: [
           "No menu, abra Dinheiro › Financeiro e escolha Saúde da carteira.",
-          "Escolha 30 dias, 90 dias ou 180 dias.",
-          "Veja Vendas, Aprovação, Inadimplência e Fichas → venda, e o Resultado do período comparado ao período anterior.",
+          "Escolha um atalho ou informe as datas inicial e final do relatório.",
+          "Compare as vendas e a aprovação com o período anterior. Em Detalhes das vendas, veja os recortes de segmento, produto e vendedor que seu acesso permite.",
           "Em Carteira hoje, toque em Ver clientes em atraso para abrir a lista de clientes filtrada.",
-          "Use Do contato à venda, Preenchimento no balcão e Comparação por segmento para ver onde melhorar.",
+          "Use Exportar para baixar o CSV do relatório se seu perfil tiver permissão.",
         ],
         notes: [
           "Inadimplência é o valor em atraso dividido pelo valor em aberto; acima de 10% aparece em vermelho.",

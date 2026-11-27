@@ -747,27 +747,71 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: [...groups.values()].sort((a, b) => a.month.localeCompare(b.month) || Number(a.late) - Number(b.late)) };
   }
 
-  if (name === "store_portfolio_health" && scope) {
+  if ((name === "store_portfolio_health" || name === "store_sales_report") && scope) {
     const days = [30, 90, 180].includes(Number(args.p_days)) ? Number(args.p_days) : 30;
     const day = today();
+    const report = name === "store_sales_report";
+    const first = String(args.p_from ?? ""), last = String(args.p_to ?? "");
+    const length = report ? Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000) + 1 : 0;
     const applications = mine("applications");
     const decisions = mine("application_decisions");
+    const saleDay = (at: unknown) => at ? brazilDay(at) : "";
     const period = (offset: number) => {
       const start = daysAgoIso(days * (offset + 1));
       const end = daysAgoIso(days * offset);
-      const within = (iso: unknown) => Boolean(iso) && String(iso) >= start && String(iso) < end;
+      const beginDay = report && offset ? addDays(first, -length) : first;
+      const endDay = report && offset ? addDays(first, -1) : last;
+      const within = (iso: unknown) => report ? saleDay(iso) >= beginDay && saleDay(iso) <= endDay : Boolean(iso) && String(iso) >= start && String(iso) < end;
       const sent = applications.filter((row) => within(row.submitted_at));
       const minutes = sent.flatMap((app) => {
         const first = decisions.filter((row) => row.application_id === app.id).map((row) => String(row.created_at)).sort()[0];
-        return first ? [(Date.parse(first) - Date.parse(String(app.submitted_at))) / 60_000] : [];
+        return first && (!report || first >= String(app.submitted_at)) ? [(Date.parse(first) - Date.parse(String(app.submitted_at))) / 60_000] : [];
       });
       const sold = liveSales().filter((row) => within(row.created_at));
       return {
-        offset, submitted: sent.length, approved: sent.filter((row) => row.status === "approved" || row.status === "sale_completed").length,
+        offset, submitted: sent.length, approved: sent.filter(row => row.status === "approved" || row.status === "sale_completed" || (report && row.status === "expired")).length,
         rejected: sent.filter((row) => row.status === "rejected").length, sales: sold.length, sales_cents: sum(sold.map((row) => Number(row.sale_amount_cents))),
         avg_minutes: minutes.length ? Math.round(sum(minutes) / minutes.length) : null,
       };
     };
+    if (report) {
+      const inPeriod = (at: unknown) => saleDay(at) >= first && saleDay(at) <= last;
+      const credit = liveSales().filter(row => inPeriod(row.created_at));
+      const retail = mine("store_retail_sales").filter(row => inPeriod(row.paid_at));
+      const sent = applications.filter(row => inPeriod(row.submitted_at));
+      const forms = mine("pre_applications").filter(row => inPeriod(row.created_at));
+      const segment = String(table("stores").find(row => row.id === scope)?.segment ?? "Sem segmento");
+      const sellers = new Map(memberEmails(scope).map(member => [member.user_id, String(member.display_name ?? "Sem vendedor identificado")]));
+      const retailIds = new Set(retail.map(row => row.id));
+      const groups = new Map<string, { dimension: string; channel: string; label: string; quantity: number; amount_cents: number }>();
+      const add = (dimension: string, channel: string, label: string, quantity: number, value: number) => {
+        const key = JSON.stringify([dimension, channel, label]);
+        const group = groups.get(key) ?? { dimension, channel, label, quantity: 0, amount_cents: 0 };
+        group.quantity += quantity; group.amount_cents += value; groups.set(key, group);
+      };
+      const countBy = (key: (row: Row) => number) => sent.reduce((totals, row) => {
+        const value = key(row); totals[value] = (totals[value] ?? 0) + 1; return totals;
+      }, {} as Record<number, number>);
+      const current = period(0);
+      add("segment", "credit", segment, current.sales, current.sales_cents);
+      add("segment", "retail", segment, retail.length, sum(retail.map(row => Number(row.total_cents))));
+      for (const row of credit) {
+        const app = appOf(row);
+        add("product", "credit", String(app?.sale_description ?? "").trim().toLocaleLowerCase("pt-BR") || "Sem descrição", 1, Number(row.sale_amount_cents));
+        if (networkAdmin) add("seller", "credit", sellers.get(app?.created_by) ?? "Sem vendedor identificado", 1, Number(row.sale_amount_cents));
+      }
+      if (networkAdmin) for (const row of retail)
+        add("seller", "retail", sellers.get(row.sold_by) ?? "Sem vendedor identificado", 1, Number(row.total_cents));
+      for (const item of mine("store_retail_sale_items").filter(item => retailIds.has(item.sale_id)))
+        add("product", "retail", String(item.product_name), Number(item.quantity), Number(item.total_cents));
+      return { data: { periods: [current, period(1)], groups: [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "pt-BR")), insights: {
+        forms: forms.length, forms_converted: forms.filter(form => sent.some(row => String(row.submitted_at) >= String(form.created_at)
+          && table("customers").find(customer => customer.id === row.customer_id)?.cpf === form.cpf)).length,
+        submitted: sent.length, sales: current.sales, avg_ticket_cents: current.sales ? Math.round(current.sales_cents / current.sales) : 0,
+        avg_installments: current.sales ? Math.round(sum(credit.map(row => Number(row.installment_count ?? 0))) * 10 / current.sales) / 10 : 0,
+        by_hour: countBy(row => brazilHour(row.submitted_at)), by_weekday: countBy(row => new Date(`${saleDay(row.submitted_at)}T12:00:00Z`).getUTCDay()),
+      } } };
+    }
     const open = mine("installments").filter(isOpen);
     const overdue = open.filter((row) => String(row.due_on) < day);
     const lateCustomers = new Set(overdue.map((row) => appOf(table("sales").find((sale) => sale.id === row.sale_id) ?? {})?.customer_id));
