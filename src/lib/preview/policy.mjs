@@ -6,6 +6,7 @@ export const PREVIEW_ROLE_COOKIE = "cmp_preview_role";
 export const PREVIEW_BROWSER_COOKIE = "cmp_preview_browser";
 const previewRoles = new Set(PREVIEW_ROLES);
 const PREVIEW_PAGE_PREFIXES = Object.freeze(["/loja", "/rua", "/operador", "/entrar", "/instalar", "/previa", "/termos", "/privacidade", "/crediario-digital", "/cadastro-loja", "/unidades"]);
+const importAssets = new Set(["/desenvolvedores/importacao", "/modelos/importacao/clientes.csv", "/modelos/importacao/clientes.xlsx", "/modelos/importacao/produtos.csv", "/modelos/importacao/produtos.xlsx"]);
 
 /** @param {PreviewEnvironment} environment */
 export function isPreviewAvailable({ nodeEnv, supabaseConfigured, demoEnabled }) {
@@ -33,7 +34,7 @@ export function isPreviewPagePath(pathname) {
 export function isAllowedPreviewRequest(method, pathname, allowLocalSandbox = false) {
   const localSandbox = allowLocalSandbox && (pathname === "/demo" || pathname.startsWith("/demo/"));
   const panelOfflineAsset = pathname === "/painel-sw.js" || pathname === "/painel-offline.html";
-  return isReadOnlyPreviewMethod(method) && (isPreviewPagePath(pathname) || localSandbox || panelOfflineAsset);
+  return isReadOnlyPreviewMethod(method) && (isPreviewPagePath(pathname) || localSandbox || panelOfflineAsset || importAssets.has(pathname));
 }
 
 /** @param {string} cookieHeader */

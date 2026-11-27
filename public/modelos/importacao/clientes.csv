@@ -1,0 +1,2 @@
+﻿nome;cpf;telefone;email;nascimento;cep;endereco;numero;complemento;bairro;cidade;uf;profissao;renda_mensal_centavos;tipo_pessoa;cnpj;observacao
+Cliente exemplo;00000000000;11900000000;;01/02/1990;00000000;Rua Exemplo;10;;Bairro Exemplo;Cidade Exemplo;SP;Profissão exemplo;250000;pf;;Observação fictícia

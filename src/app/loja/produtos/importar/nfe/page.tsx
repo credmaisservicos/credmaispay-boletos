@@ -7,6 +7,7 @@ import { ErrorNote } from "@/components/ui";
 import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
 import { describeImportError, importErrorsHref } from "@/lib/store/import-errors";
+import { IMPORT_GUIDE_PATH } from "@/lib/store/import-guide";
 import { NFE_IMPORT_PATH, NFE_MAX_ITEMS } from "@/lib/store/nfe-import";
 import { storeCan } from "@/lib/store/permissions";
 import type { Json, Tables } from "@/lib/supabase/database.types";
@@ -60,7 +61,9 @@ export default async function ImportNfePage({ searchParams }: { searchParams: Pr
   const message = typeof params.erro === "string" && Object.hasOwn(errors, params.erro) ? errors[params.erro] : null;
 
   return <div className="page-content ob-page store-list-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Importação de produtos" href="/loja/produtos/importar">NF-e</StoreCrumb><h1>Importar produtos de NF-e</h1><p>{storeName}</p></div></header>
+    <header className="ob-hello"><div><StoreCrumb parent="Importação de produtos" href="/loja/produtos/importar">NF-e</StoreCrumb><h1>Importar produtos de NF-e</h1><p>{storeName}</p></div>
+      <Link className="button-secondary" href={`${IMPORT_GUIDE_PATH}#nf-e`}>Guia de NF-e</Link>
+    </header>
     {message && <ErrorNote>{message}</ErrorNote>}
     {jobResult?.error && <ErrorNote retry>Não foi possível consultar o lote.</ErrorNote>}
     {params.lote && !job && !jobResult?.error && <ErrorNote>{errors.lote}</ErrorNote>}

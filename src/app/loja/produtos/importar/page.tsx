@@ -9,6 +9,7 @@ import { requireStoreCan } from "@/lib/store/context";
 import { isEnabled } from "@/lib/store/feature-flags";
 import { PRODUCT_IMPORT_MAX_ROWS, PRODUCT_IMPORT_PATH } from "@/lib/store/product-import";
 import { describeImportError, importErrorsHref } from "@/lib/store/import-errors";
+import { IMPORT_GUIDE_PATH, IMPORT_TEMPLATES } from "@/lib/store/import-guide";
 import { NFE_IMPORT_PATH } from "@/lib/store/nfe-import";
 import type { Json, Tables } from "@/lib/supabase/database.types";
 import { formatCents } from "@/lib/ui/labels";
@@ -74,7 +75,12 @@ export default async function ProductImportPage({ searchParams }: { searchParams
 
   return <div className="page-content ob-page store-list-page">
     <header className="ob-hello"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Importar</StoreCrumb><h1>Importar produtos</h1><p>{storeName}</p></div>
-      {!preview && <div className="ob-acts"><Link className="button-secondary" href={NFE_IMPORT_PATH}>Importar NF-e</Link></div>}
+      <div className="ob-acts">
+        <a className="button-secondary" href={IMPORT_TEMPLATES.products.csv} download>Baixar modelo CSV</a>
+        <a className="button-secondary" href={IMPORT_TEMPLATES.products.xlsx} download>Baixar modelo Excel</a>
+        <Link className="button-secondary" href={IMPORT_GUIDE_PATH}>Guia de importação</Link>
+        {!preview && <Link className="button-secondary" href={NFE_IMPORT_PATH}>Importar NF-e</Link>}
+      </div>
     </header>
     {metricsEnabled && <p className="status-explainer">Esta unidade mede as etapas da importação para melhorar o serviço. <Link className="table-link" href="/privacidade">Política de privacidade</Link></p>}
     {message && <ErrorNote>{message}</ErrorNote>}

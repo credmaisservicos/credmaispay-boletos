@@ -8,6 +8,7 @@ import { formatCents } from "@/lib/ui/labels";
 import { ImportColumnMapper } from "@/components/store/import-column-mapper";
 import { IMPORT_FILE_ACCEPT, readImportSource, type ImportInputRow, type ImportSource } from "@/lib/store/import-file";
 import { describeImportError, importErrorsHref } from "@/lib/store/import-errors";
+import { IMPORT_GUIDE_PATH, IMPORT_TEMPLATES } from "@/lib/store/import-guide";
 import { applyCustomerImport, previewCustomerImport, readCustomerImportPreview } from "./actions";
 import { CUSTOMER_TEMPLATE } from "./csv-model";
 
@@ -79,7 +80,11 @@ export function CustomerImport({ unitId }: { unitId: string }) {
     </ol>
     <section className="ob-card">
       <div className="ob-head"><div><h2>Selecione o arquivo</h2><p id="ci-file-hint">CSV, Excel (.xlsx) ou JSON. Até 500 linhas e 256 KB. Para novos cadastros PF, inclua nome, CPF e telefone. Guarde CPF e telefone como texto para preservar zeros.</p></div>
-        <a className="ob-chip" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={14} aria-hidden /> Baixar modelo CSV</a></div>
+        <div className="ob-acts">
+          <a className="ob-chip" href={CUSTOMER_TEMPLATE} download><Download size={14} aria-hidden /> Baixar modelo CSV</a>
+          <a className="ob-chip" href={IMPORT_TEMPLATES.customers.xlsx} download>Baixar modelo Excel</a>
+          <Link className="ob-chip" href={IMPORT_GUIDE_PATH}>Guia de importação</Link>
+        </div></div>
       <label className="store-filter-field" htmlFor="ci-file">Arquivo de clientes
         <input id="ci-file" ref={inputRef} className="ci-file" type="file" accept={IMPORT_FILE_ACCEPT} disabled={reading || pending} aria-describedby="ci-file-hint" onChange={readFile} />
       </label>
