@@ -134,12 +134,14 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const workflow = operatorApplicationWorkflow({
     status: application.status,
     hasSale: Boolean(sale),
+    discarded: Boolean(application.discarded_at),
     contractStatus: contractRow?.status ?? null,
     entryCents: Number(sale?.entry_cents ?? 0),
     entryStatus: sale?.entry_status ?? "not_required",
     openInstallments: liveInstallments.filter((item) => item.status !== "paid").length,
     assignedTo: assignment ? assignment.user_id === user.id ? "me" : "other" : "none",
     canCredit,
+    canDecide,
   });
   const pendingRequest = waitingStore ? (decisions ?? []).find((item) => item.action === "needs_information") : undefined;
   const requestedDocuments: string[] = pendingRequest?.requested_documents ?? [];
@@ -149,6 +151,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const tabHref = (name: string) => `${detailPath}?aba=${name}${queueContext}`;
   const analysisAnchor = (anchor: string) => `${tab === "analise" ? "" : tabHref("analise")}#${anchor}`;
   const operatorWorkflow = { ...workflow, steps: workflow.steps.map((step) => {
+    if (!step.href) return step;
     const href = new URL(step.href, `http://local${tabHref("analise")}`);
     if (query.queue_return) href.searchParams.set("queue_return", queueReturn);
     return { ...step, href: `${href.pathname}${href.search}${href.hash}` };
@@ -209,7 +212,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       </details>}
     </div>
     <StatusSteps status={application.status} />
-    {!inReview && !waitingStore && <NextStepCard steps={operatorWorkflow.steps} closed={operatorWorkflow.closed} emptyText={operatorWorkflow.closed ? "A solicitação foi encerrada. O histórico continua disponível para auditoria." : undefined} />}
+    <NextStepCard steps={operatorWorkflow.steps} closed={operatorWorkflow.closed} emptyText={operatorWorkflow.closed ? "A solicitação foi encerrada. O histórico continua disponível para auditoria." : undefined} />
     {query.prioridade && <div className="info-banner" role="status">Prioridade atualizada.</div>}
     {erro === "prioridade" && <div className="form-error mb-4" role="alert">Não foi possível mudar a prioridade. Atualize a página e confira o status.</div>}
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link action-control" href="/operador/restricoes">Ver lista</Link></div>}

@@ -13,7 +13,7 @@ const sale = { id: "sale-qa", status: "active", installment_count: 3, payout_mod
 const day = "2026-11-27";
 const noOp = () => null;
 
-function sheet({ role = "finance", status = "sale_completed", currentSale = sale, advanceError = false, accessible = true } = {}) {
+function sheet({ role = "finance", status = "sale_completed", currentSale = sale, advanceError = false, accessible = true, assignedTo = null } = {}) {
   const reads = [];
   const application = { id: applicationId, protocol: "QA-044", store_id: "unit-qa", customer_id: "person-qa", status,
     proposed_sale_amount_cents: 45000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 15000,
@@ -26,6 +26,7 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     store_payouts: { provider_transfer_id: "transfer-qa" },
     sale_contracts: { status: "accepted" },
     agreement_proposals: [{ id: "proposal-qa", status: "pending", entry_cents: 0, installment_count: 3, part_cents: 15000, total_cents: 45000, first_due_on: day }],
+    application_assignments: assignedTo ? { user_id: assignedTo } : null,
   };
   const client = {
     from(table) {
@@ -51,6 +52,10 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     async rpc(name) { reads.push({ rpc: name }); return { data: null }; },
   };
   const labels = loadTs("src/lib/ui/labels.ts", { "../format.ts": format });
+  const nextStepCard = loadTs("src/components/store/next-step-card.tsx", {
+    "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" },
+    "lucide-react": { CheckCircle2: noOp, Circle: noOp }, "@/lib/ui/labels": labels,
+  });
   const loader = loadTs("src/lib/operator/load-application.ts", {
     "@/lib/operator/customers": { loadCpfLinks: async () => [] },
     "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
@@ -77,7 +82,7 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     "@/components/operator/count-up": { CountUp: noOp },
     "@/components/application-management-menu": { ApplicationManagementMenu: noOp },
     "@/components/billing/reverse-payment-form": { ReversalNotice: noOp },
-    "@/components/store/next-step-card": { NextStepCard: noOp },
+    "@/components/store/next-step-card": nextStepCard,
     "@/components/operator/analysis-tools": { AssignmentCard: noOp, ChecklistCard: noOp, NotesCard: noOp },
     "@/components/operator/analysis-insights": { AnalysisInsights: noOp },
     "@/components/operator/ai-review-card": { AiReviewCard: noOp },
@@ -102,6 +107,18 @@ test("an inaccessible application triggers not found before related customer or 
   const { render, reads } = sheet({ accessible: false });
   await assert.rejects(render({}), /not found/);
   assert.deepEqual(reads.map(read => read.table), ["applications"]);
+});
+
+test("the next step is visible in review and on returned requests without offering unauthorized decisions", async () => {
+  const { render } = sheet({ role: "analyst", status: "in_review", currentSale: null, assignedTo: "another-analyst" });
+  const analysis = await render({});
+  assert.match(analysis, /Próximo passo: Acompanhar a análise/);
+  assert.match(analysis, /Quem precisa agir:<\/strong> Analista responsável/);
+  assert.doesNotMatch(analysis, />Registrar decisão</);
+
+  const waiting = await sheet({ role: "analyst", status: "needs_information", currentSale: null }).render({ aba: "historico", queue_return: queueReturn });
+  assert.match(waiting, /Quem precisa agir:<\/strong> Loja/);
+  assert.ok(waiting.includes(`?aba=analise&amp;queue_return=${encodeURIComponent(queueReturn)}#pendencia`));
 });
 
 test("credit analysis reads both decision settings together and does not look up proposals without a sale", async () => {

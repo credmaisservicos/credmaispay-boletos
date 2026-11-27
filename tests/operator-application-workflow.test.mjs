@@ -13,6 +13,7 @@ const base = (overrides = {}) => ({
   openInstallments: 0,
   assignedTo: "me",
   canCredit: true,
+  canDecide: true,
   ...overrides,
 });
 test("submitted application points the operator to the credit decision", () => {
@@ -21,13 +22,39 @@ test("submitted application points the operator to the credit decision", () => {
   const next = workflow.steps.find((step) => !step.done);
   assert.equal(next.label, "Registrar decisão");
   assert.equal(next.href, "#analise");
+  assert.equal(next.owner, "Equipe de crédito");
   assert.match(next.hint, /assuma/i);
+});
+
+test("the analyst who owns the request or another authorized administrator can act", () => {
+  const cases = [
+    [{ assignedTo: "me" }, "Registrar decisão", "Você"],
+    [{ assignedTo: "other", canDecide: false }, "Acompanhar a análise", "Analista responsável"],
+    [{ assignedTo: "other" }, "Registrar decisão", "Analista responsável ou administrador"],
+    [{ assignedTo: "none", canCredit: false, canDecide: false }, "Acompanhar a análise", "Equipe de crédito"],
+  ];
+  for (const [input, label, owner] of cases) {
+    const next = operatorApplicationWorkflow(base({ status: "in_review", ...input })).steps[0];
+    assert.equal(next.label, label);
+    assert.equal(next.owner, owner);
+  }
+});
+
+test("draft and returned requests tell the operator what the store needs to do", () => {
+  const draft = operatorApplicationWorkflow(base({ status: "draft" })).steps[0];
+  assert.equal(draft.label, "Aguardar o envio da solicitação");
+  assert.equal(draft.owner, "Loja");
+  assert.equal(draft.href, undefined);
+  const waiting = operatorApplicationWorkflow(base({ status: "needs_information" })).steps[0];
+  assert.equal(waiting.owner, "Loja");
+  assert.equal(waiting.href, "?aba=analise#pendencia");
 });
 
 test("approved application without a sale makes the waiting owner explicit", () => {
   const workflow = operatorApplicationWorkflow(base({ status: "approved", assignedTo: "none" }));
   const next = workflow.steps.find((step) => !step.done);
   assert.equal(next.label, "Aguardar a loja concluir a venda");
+  assert.equal(next.owner, "Loja");
   assert.match(next.hint, /loja/i);
 });
 
