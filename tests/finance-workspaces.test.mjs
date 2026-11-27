@@ -3,6 +3,13 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as jsx from "react/jsx-runtime";
 import ts from "typescript";
+import { loadTs } from "./_ts-module.mjs";
+
+const labels = { formatCents: value => `BRL ${value}`, formatDay: String, todayInBrazil: () => "2026-11-25" };
+const { financePeriod } = loadTs("src/lib/store/daily-cash.ts", {
+  "@/lib/ui/labels": labels,
+  "@/lib/store/list-filters": loadTs("src/lib/store/list-filters.ts"),
+});
 
 function loadPage(area, authorization) {
   const path = new URL(`../src/app/${area}/financeiro/page.tsx`, import.meta.url);
@@ -12,14 +19,14 @@ function loadPage(area, authorization) {
   const imports = {
     "react/jsx-runtime": jsx,
     "next/link": { __esModule: true, default: "Link" },
-    "@/lib/store/daily-cash": { cashDay: (day) => day ?? "2026-11-25", sumTotals: (rows) => ({ amount_cents: rows.reduce((sum, row) => sum + row.amount_cents, 0) }) },
+    "@/lib/store/daily-cash": { financePeriod },
     "@/components/finance-workspace": { FinanceHeading: "FinanceHeading", FinanceSummary: "FinanceSummary", FinanceTools: "FinanceTools" },
     "@/components/ui": { ErrorNote: "ErrorNote" },
     "@/lib/operator/context": { requireOperator: authorization },
     "@/lib/operator/permissions": { operatorCan: (role, permission) => permission === "finance" && ["finance", "admin"].includes(role) },
     "@/lib/store/context": { requireStoreAny: authorization },
     "@/lib/store/permissions": { storeCan: (member, capability) => member.role === "store_admin" || member.staff_permissions?.[capability] === true },
-    "@/lib/ui/labels": { formatCents: (value) => `BRL ${value}`, formatDay: String, todayInBrazil: () => "2026-11-25" },
+    "@/lib/ui/labels": labels,
   };
   const module = { exports: {} };
   new Function("require", "module", "exports", output)((id) => {
@@ -82,24 +89,58 @@ test("the store workspace reads only the authorized unit and does not show zero 
     assert.deepEqual(capability, ["repasses_ler", "caixa_ler", "financeiro_ler"]);
     return { storeId: "unit-qa", membership: { role: "store_staff", staff_permissions: { repasses_ler: true, caixa_ler: true, propostas_ler: true } }, client: { rpc: async (name, params) => {
       calls.push({ name, params });
-      return name === "payout_summary" ? { error: { code: "offline" } } : { data: { sales: { amount_cents: 3500 } } };
+      return name === "payout_summary" ? { error: { code: "offline" } } : {
+        data: [{ period: "current", starts_on: "2026-11-01", ends_on: "2026-11-25", sales_cents: 3500 }],
+      };
     } } };
   });
   const tree = await page();
   assert.deepEqual(calls, [
     { name: "payout_summary", params: { p_store_id: "unit-qa" } },
-    { name: "store_daily_cash", params: { p_store_id: "unit-qa", p_day: "2026-11-25" } },
+    { name: "store_finance_period", params: { p_from: "2026-11-01", p_to: "2026-11-25" } },
   ]);
   const [payouts, cash] = find(tree, "FinanceSummary");
   assert.equal(payouts.label, "Antecipações da unidade");
-  assert.equal(cash.metrics[1].label, "Antecipações creditadas no dia");
+  assert.equal(cash.metrics[1].label, "Antecipações creditadas");
   assert.deepEqual(payouts.metrics.map((metric) => metric.value), ["Indisponível", "Indisponível", "Indisponível", "Indisponível"]);
   assert.deepEqual(cash.metrics.map((metric) => metric.value), ["Indisponível", "Indisponível", "Indisponível", "BRL 3500"]);
   assert.equal(payouts.metrics[0].href, "/loja/repasses?filtro=aprovacao&voltarDia=2026-11-25#extrato");
-  assert.equal(cash.metrics[1].href, "/loja/repasses?credito=2026-11-25#credito");
+  assert.equal(cash.metrics[1].href, undefined);
   assert.equal(find(tree, "ErrorNote")[0].retry, true);
   const links = find(tree, "FinanceTools")[0].items.map((item) => item.href);
   assert.ok(links.includes("/loja/solicitacoes?filtro=vendidas"));
   assert.ok(links.includes("/loja/repasses?mes=2026-11#calendario"));
   assert.ok(!links.some((href) => href.includes("/loja/simulador") || href.includes("/loja/desempenho")));
+});
+
+test("a date range compares adjacent equal periods and the legacy day still links to its entries", async () => {
+  const calls = [];
+  const page = loadPage("loja", async () => ({
+    storeId: "unit-qa",
+    membership: { role: "store_staff", staff_permissions: { caixa_ler: true, repasses_ler: true } },
+    client: { rpc: async (name, params) => {
+      calls.push([name, params]);
+      return { data: name === "payout_summary" ? [] : [
+        { period: "current", starts_on: params.p_from, ends_on: params.p_to, retail_cents: 500, payout_cents: 150, paid_cents: 250, sales_cents: 750 },
+        { period: "previous", starts_on: "2026-11-02", ends_on: "2026-11-04", retail_cents: 450, payout_cents: 150, paid_cents: 350, sales_cents: 0 },
+      ] };
+    } },
+  }));
+  const tree = await page({ searchParams: Promise.resolve({ de: "2026-11-05", ate: "2026-11-07" }) });
+  const cash = find(tree, "FinanceSummary")[1];
+  assert.deepEqual(calls.at(-1), ["store_finance_period", { p_from: "2026-11-05", p_to: "2026-11-07" }]);
+  assert.deepEqual(cash.metrics.map(metric => metric.detail), ["Anterior BRL 450 · BRL 50 a mais", "Anterior BRL 150", "Anterior BRL 350 · BRL 100 a menos", "Anterior BRL 0 · BRL 750 a mais"]);
+  assert.ok(cash.metrics.every(metric => metric.href === undefined));
+  const day = await page({ searchParams: Promise.resolve({ dia: "2026-11-12" }) });
+  assert.equal(find(day, "FinanceSummary")[1].metrics[1].href, "/loja/repasses?credito=2026-11-12#credito");
+  assert.deepEqual(calls.at(-1), ["store_finance_period", { p_from: "2026-11-12", p_to: "2026-11-12" }]);
+});
+
+test("invalid and repeated date filters fall back to the current month", () => {
+  const today = "2026-11-25";
+  const currentMonth = { from: "2026-11-01", to: today, invalid: true };
+  assert.deepEqual(financePeriod({ de: ["2026-11-25"], ate: today }, today), currentMonth);
+  assert.deepEqual(financePeriod({ de: "2026-11-27", ate: "2026-11-27" }, today), currentMonth);
+  assert.deepEqual(financePeriod({ de: "2026-02-29", ate: today }, today), currentMonth);
+  assert.deepEqual(financePeriod({ de: "0001-01-01", ate: today }, today), currentMonth);
 });

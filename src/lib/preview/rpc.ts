@@ -583,6 +583,32 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     } };
   }
 
+  if (name === "store_finance_period" && scope) {
+    const first = String(args.p_from);
+    const last = String(args.p_to);
+    const duration = Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000) + 1;
+    const rows = [
+      { period: "current", starts_on: first, ends_on: last },
+      { period: "previous", starts_on: addDays(first, -duration), ends_on: addDays(first, -1) },
+    ];
+    const paid = (row: Row) => Number(row.paid_amount_cents ?? row.amount_cents);
+    return { data: rows.map(window => {
+      const inRange = (value: unknown) => {
+        if (!value) return false;
+        const day = brazilDay(value);
+        return day >= window.starts_on && day <= window.ends_on;
+      };
+      return { ...window,
+        retail_cents: sum(mine("store_retail_sales").filter(row => inRange(row.paid_at)).map(row => Number(row.total_cents))),
+        payout_cents: sum(mine("store_payouts").filter(row => row.status === "completed" && inRange(row.completed_at)).map(row => Number(row.amount_cents))),
+        paid_cents: sum(mine("sales").filter(row => row.entry_status === "paid" && inRange(row.entry_paid_at)).map(row => Number(row.entry_cents)))
+          + sum(mine("installments").filter(row => row.status === "paid" && inRange(row.paid_at)).map(paid))
+          + sum(mine("agreement_installments").filter(row => row.status === "paid" && inRange(row.paid_at)).map(paid)),
+        sales_cents: sum(liveSales().filter(row => inRange(row.created_at)).map(row => Number(row.sale_amount_cents))),
+      };
+    }) };
+  }
+
   if (name === "store_daily_cash" && scope && args.p_store_id === scope) {
     const day = String(args.p_day ?? today());
     const onDay = (value: unknown) => Boolean(value) && brazilDay(value) === day;

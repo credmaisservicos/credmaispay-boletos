@@ -172,6 +172,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | F4-04 | Feito localmente, homologação pendente | A unidade pede a troca da chave, o servidor confere o titular, dois administradores aprovam com código recente e a unidade pode contestar. A troca só pode ser ativada 24 horas após a aceitação do aviso pelo provedor. As migrations `202611260400` e `202611260401` auditam as mudanças e bloqueiam a alteração direta. A troca em unidade com credenciamento protegido aguarda o Anexo I compatível. Passaram 24 testes Node e dois fixtures SQL, incluindo a preservação do fluxo de filiais. |
+| F4-07 | Feito localmente | Financeiro mostra o mês atual inicialmente e aceita período livre. A migration `202611260403` compara com o intervalo imediatamente anterior de mesma duração em Brasília e preserva os links antigos por dia. O quadro das antecipações continua mostrando posição atual e histórico. Passaram 21 testes Node e o teste SQL de período, unidade e permissões. |
 | F4-20 | Feito localmente | Mensalidades mantém a URL original e aparece no Financeiro e em Lojas. O teste de navegação confere o novo destino. |
 
 ### Fase 5 — Matriz e filiais

@@ -10191,6 +10191,10 @@ export type Database = {
         Args: { p_day: string; p_store_id: string }
         Returns: Json
       }
+      store_finance_period: {
+        Args: { p_from: string; p_to: string }
+        Returns: { period: string; starts_on: string; ends_on: string; retail_cents: number; payout_cents: number | null; paid_cents: number; sales_cents: number }[]
+      }
       store_create_retail_sale: { Args: { p_customer_name: string | null; p_customer_phone: string | null; p_items: Json; p_payment_method: string; p_request_key: string }; Returns: string }
       store_create_retail_aftersale_case: { Args: { p_kind: string; p_request_key: string; p_sale_id: string; p_sale_item_id: string; p_summary: string }; Returns: string }
       store_update_retail_aftersale_case: { Args: { p_case_id: string; p_notes: string; p_request_key: string; p_status: string }; Returns: string }

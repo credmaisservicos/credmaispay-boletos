@@ -39,6 +39,19 @@ export function cashDay(value?: string | null) {
 
 export const shiftDay = (day: string, days: number) => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
+export function financePeriod(query: { de?: string; ate?: string; dia?: string }, today: string) {
+  const currentMonth = { from: `${today.slice(0, 7)}-01`, to: today, invalid: false };
+  if (query.de === undefined && query.ate === undefined && query.dia === undefined) return currentMonth;
+  const requestedFrom = query.de ?? query.dia;
+  const requestedTo = query.ate ?? query.dia;
+  const from = storeFilterDay(typeof requestedFrom === "string" ? requestedFrom : undefined);
+  const to = storeFilterDay(typeof requestedTo === "string" ? requestedTo : undefined);
+  if (!from || !to || from > to || to > today) return { ...currentMonth, invalid: true };
+  const duration = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+  if (!storeFilterDay(shiftDay(from, -duration))) return { ...currentMonth, invalid: true };
+  return { from, to, invalid: false };
+}
+
 /** Staff accounts may have no display name: show the part before the @, never the full e-mail. */
 export const sellerName = (name: string) => name.includes("@") ? name.split("@")[0] : name;
 
