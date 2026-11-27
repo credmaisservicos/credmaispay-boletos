@@ -384,6 +384,38 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   if (name === "store_customer_neighborhoods" && scope) {
     return { data: [...new Set(mine("customers").map((row) => String(row.neighborhood ?? "").trim()).filter(Boolean))].sort().map((neighborhood) => ({ neighborhood })) };
   }
+  if (name === "store_overdue_customers" && scope) {
+    const sales = new Map(mine("sales").filter(row => row.status === "active").map(row => [row.id, appOf(row)?.customer_id]));
+    const agreements = new Map(mine("agreements").filter(row => row.status === "active").map(row => [row.id, row.sale_id]));
+    const overdue = new Map<unknown, { overdue_count: number; overdue_cents: number; oldest_due_on: string }>();
+    const add = (item: Row, saleId: unknown) => {
+      const customer = sales.get(saleId);
+      if (!customer || !isOpen(item) || lateDays(item) <= 0) return;
+      const due = String(item.due_on);
+      const current = overdue.get(customer) ?? { overdue_count: 0, overdue_cents: 0, oldest_due_on: due };
+      current.overdue_count++;
+      current.overdue_cents += Number(item.amount_cents);
+      if (due < current.oldest_due_on) current.oldest_due_on = due;
+      overdue.set(customer, current);
+    };
+    for (const item of mine("installments")) if (!item.agreement_id) add(item, item.sale_id);
+    for (const item of mine("agreement_installments")) add(item, agreements.get(item.agreement_id));
+    const query = String(args.p_query ?? "").toLocaleLowerCase("pt-BR");
+    const digits = /^[0-9./ -]+$/.test(query) ? query.replace(/\D/g, "") : "";
+    const customers = mine("customers").flatMap(row => {
+      const total = overdue.get(row.id);
+      if (!total) return [];
+      const days = daysBetween(today(), total.oldest_due_on);
+      const name = String(row.full_name);
+      if (days < Number(args.p_min_days ?? 0) || total.overdue_cents < Number(args.p_min_cents ?? 0)
+        || (!name.toLocaleLowerCase("pt-BR").includes(query) && (digits.length < 3 || !String(row.cpf).includes(digits)))) return [];
+      const contact = args.p_export ? {} : { cpf: row.cpf, phone: row.phone, neighborhood: row.neighborhood ?? null };
+      return [{ ...total, ...contact, id: row.id, full_name: name, overdue_days: days }];
+    }).sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR") || String(a.id).localeCompare(String(b.id)));
+    const page = args.p_export ? 1 : Math.min(Math.max(1, Number(args.p_page) || 1), Math.max(1, Math.ceil(customers.length / 20)));
+    return { data: { page, count: customers.length, rows: args.p_export ? customers : customers.slice((page - 1) * 20, page * 20) } };
+  }
+
   if (name === "store_customer_list" && scope) {
     if (args.p_store_id !== scope) return { data: [] };
     const query = String(args.p_query ?? "").trim().toLocaleLowerCase("pt-BR"), digits = query.replace(/\D/g, "");

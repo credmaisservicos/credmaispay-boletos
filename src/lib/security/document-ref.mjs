@@ -70,6 +70,8 @@ export const SEALED_PARAMS = {
   "/operador/pendencias": { q: "ref" },
   "/loja/busca": { q: "ref" },
   "/loja/clientes": { q: "ref" },
+  "/loja/cobrancas": { q: "ref" },
+  "/loja/cobrancas/exportar": { q: "ref" },
   "/loja/consultas": { documento: "ref" },
   "/loja/solicitacoes": { q: "ref" },
   "/loja/fichas": { q: "ref" },
