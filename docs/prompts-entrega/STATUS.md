@@ -1,5 +1,13 @@
 # Status da execução
 
+## Publicação de 27/11/2026
+
+- `ea1d525a5f38` foi publicado em staging e em produção às 12h55 de Brasília. A imagem `sha256:d4c10440dd0429f1d637ba7010ce814a2c3fd059d48cbf4d94a56cbd27f9afac` está saudável nos dois ambientes. Além da verificação interna de `/api/ready`, os dois endereços públicos de produção responderam HTTP 200 no login.
+- Foram aplicadas 186 migrations em uma transação por ambiente. O ensaio anterior no PostgreSQL 15 de staging reverteu as migrations e a importação fictícia de 501 produtos. A prova reproduziu os proprietários e permissões do banco de produção e verificou a restauração do contexto do worker. Seis funções legadas transferiram a propriedade ao papel de migração, dentro da transação de publicação.
+- O app foi compilado localmente no commit publicado. O conjunto de código do app passou por lint, TypeScript e 1.709 testes Node. O empacotamento reutilizou as dependências Linux compatíveis, acrescentou as dependências rastreadas do Excel e foi conferido em contêiner isolado com Sharp Linux. Nenhum build do aplicativo foi executado no VPS nem no GitHub Actions. O agendamento de importações, fila Asaas e webhooks de lojas foi atualizado.
+- Backup de produção conferido pelo SHA-256 em `/opt/crediario-boletos/backups/pre-ea1d525a5f38-20261127T155452Z.sql.gz`. Backup de staging em `/opt/crediario-staging/backups/pre-ea1d525a5f38-20261127T155333Z.sql.gz`. A imagem anterior `c0418e09` ficou na tag `crediario-boletos:rollback-pre-ea1d525a5f38`.
+- O OCR em andamento e a migration 474 ficaram no workspace. A rodada de publicação usou rotas públicas, dados fictícios e o ambiente de sandbox do staging para verificar configuração e acesso. A homologação de movimentações reais no Asaas segue na tarefa F1-13.
+
 ## Validação integrada de 27/11/2026
 
 - Aplicativo `dcc31a3d`: 1.665/1.665 testes Node, lint, tipos e build limpo. No Edge, passaram 33 navegações, a ficha com anexo preservado, o contraste da aba Catálogo, a rolagem por teclado e a impressão de tabelas. A NF-e também passou no Edge com sessão e RPCs fictícios.
