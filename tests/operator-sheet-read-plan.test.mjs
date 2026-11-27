@@ -100,6 +100,7 @@ test("credit analysis reads both decision settings together and does not look up
   assert.match(settings[0].columns, /approval_valid_days/);
   assert.equal(reads.filter(read => read.table === "sales").length, 1);
   assert.equal(reads.some(read => read.table === "agreement_proposals"), false);
+  assert.equal(reads.some(read => read.rpc === "collection_policy_calendar" || read.rpc === "application_document_access" || read.table === "application_messages"), false);
 });
 
 test("the collection tab reads pending proposals for the same sale without a second sale lookup", async () => {
@@ -109,6 +110,8 @@ test("the collection tab reads pending proposals for the same sale without a sec
   assert.match(html, /Proposta aguardando o cliente/);
   assert.equal(reads.filter(read => read.table === "sales").length, 1);
   assert.deepEqual(reads.find(read => read.table === "agreement_proposals").filters, [["sale_id", sale.id]]);
+  assert.equal(reads.some(read => read.rpc === "collection_policy_calendar" || read.table === "platform_settings"), false);
+  assert.equal(reads.some(read => read.table === "store_payouts"), false);
 });
 
 test("only finance-capable roles can open the advance tab and fetch the transfer reference", async () => {

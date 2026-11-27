@@ -87,9 +87,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const canCredit = operatorCan(operatorMembership.operator_role, "credit");
   const canFinance = operatorCan(operatorMembership.operator_role, "finance");
   const [
-    { data: customer }, { data: store }, { data: documents }, { data: decisions }, { data: audit }, { data: settings }, { data: sale },
-    { data: commitment }, { data: signals }, { data: replies }, { data: messageRows }, { count: openedDocuments },
-    { data: policyRow }, { data: documentAccess }, { data: assignment }, { data: checklist }, { data: notes }, { data: flags },
+    { data: customer }, { data: store }, { data: documents }, { data: decisions }, { data: sale },
+    { data: commitment }, { data: signals }, { count: openedDocuments },
+    { data: assignment }, { data: checklist }, { data: notes }, { data: flags },
     { data: nextRows }, { data: aiReview }, similarity, { data: precheckRows }, { data: verifications },
   ] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
@@ -99,16 +99,10 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       .eq("application_id", id).neq("document_type", "prescription").order("created_at", { ascending: false }),
     client.from("application_decisions").select("id, action, reason, requested_documents, approved_sale_amount_cents, approved_entry_cents, approved_installment_count, approved_installment_cents, approved_payment_frequency, approved_addon_rate_bps, approved_total_installments_cents, valid_until, created_at")
       .eq("application_id", id).order("created_at", { ascending: false }).limit(10),
-    client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20),
-    client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, max_installments, max_installments_by_segment, approval_valid_days").eq("singleton", true).maybeSingle(),
     client.from("sales").select("id, status, installment_count, entry_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, entry_paid_method, payment_frequency, payout_model, late_fee_bps, late_interest_monthly_bps").eq("application_id", id).maybeSingle(),
     company ? { data: null } : client.rpc("application_income_commitment", { p_application_id: id }),
     company ? { data: null } : client.rpc("application_attention_signals", { p_application_id: id }),
-    client.from("reply_templates").select("id, title, body").order("title").limit(200),
-    client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200),
     client.from("audit_events").select("id", { count: "exact", head: true }).eq("application_id", id).eq("event_type", "document.accessed"),
-    client.rpc("collection_policy_calendar"),
-    client.rpc("application_document_access", { p_application_id: id }),
     client.from("application_assignments").select("user_id, assigned_at").eq("application_id", id).maybeSingle(),
     client.from("application_checklists").select("items, updated_at").eq("application_id", id).maybeSingle(),
     client.from("application_notes").select("id, author_id, body, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(50),
@@ -134,11 +128,16 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const tab = tabs.some(([name]) => name === wanted) ? wanted : "analise";
   const viewSale = tab === "venda" ? sale : null;
   const viewCollection = tab === "cobranca" ? sale : null;
+  const viewConversation = tab === "conversa" && application.status !== "draft";
+  const inReview = ["submitted", "in_review"].includes(application.status);
+  const waitingStore = application.status === "needs_information";
+  const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role, "admin"));
   const today = todayInBrazil();
   const [
     { data: installments }, { data: automatic }, { data: contractRow }, { data: agreementRows }, { data: payoffs },
     { data: proposals }, { data: portalLink }, { data: restriction }, { data: contactRows }, { data: advance, error: advanceError },
     linkedLate, { data: creditExposure }, { data: storeExposure }, { data: cancellationPreview }, { data: cancelBlocker },
+    { data: settings }, { data: policyRow }, { data: replies }, { data: messageRows }, { data: audit }, { data: documentAccess },
   ] = await Promise.all([
     sale ? client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id, written_off_at, paid_method").eq("sale_id", sale.id).order("installment_number", { ascending: true }) : { data: [] },
     viewSale ? client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", viewSale.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
@@ -156,6 +155,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     !sale && canCredit ? client.rpc("store_credit_portfolios", { p_store_ids: [application.store_id] }) : { data: null },
     viewSale?.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: viewSale.id }) : { data: null },
     viewSale?.status === "active" ? client.rpc("sale_cancel_blocker", { p_sale_id: viewSale.id }) : { data: null },
+    tab === "analise" && canDecide ? client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, max_installments, max_installments_by_segment, approval_valid_days").eq("singleton", true).maybeSingle() : { data: null },
+    viewSale ? client.rpc("collection_policy_calendar") : { data: null },
+    viewConversation ? client.from("reply_templates").select("id, title, body").order("title").limit(200) : { data: [] },
+    viewConversation ? client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200) : { data: [] },
+    tab === "historico" ? client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20) : { data: [] },
+    tab === "historico" ? client.rpc("application_document_access", { p_application_id: id }) : { data: null },
   ]);
   const agreementRow = agreementRows?.[0];
   const { data: agreementInstallments } = agreementRow
@@ -216,11 +221,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     assignedTo: assignment ? assignment.user_id === user.id ? "me" : "other" : "none",
     canCredit,
   });
-  const inReview = ["submitted", "in_review"].includes(application.status);
-  const waitingStore = application.status === "needs_information";
   const pendingRequest = waitingStore ? (decisions ?? []).find((item) => item.action === "needs_information") : undefined;
   const requestedDocuments: string[] = pendingRequest?.requested_documents ?? [];
-  const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role, "admin"));
   const requestDocuments = canDecide && query.pedir === "documentos";
   const detailPath = `/operador/solicitacoes/${application.id}`;
   const queueContext = query.queue_return ? `&queue_return=${encodeURIComponent(queueReturn)}` : "";
