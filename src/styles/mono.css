@@ -1872,9 +1872,9 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .brand-loading, .brand-loading-mark::before, .brand-loading-mark img { animation: none; } .brand-loading-mark::before { border-color: color-mix(in srgb, #1d6bff 22%, transparent); } }
 
 /* Customer purchases: on phones each purchase is a card with labelled values instead of a wide table. */
-@media (max-width: 767px) {
-  .customer-sales-table thead { display: none; }
-  .customer-sales-table, .customer-sales-table tbody, .customer-sales-table tr, .customer-sales-table td { display: block; width: 100%; }
+@media screen and (max-width: 767px) {
+  .customer-sales-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .customer-sales-table tbody, .customer-sales-table tr, .customer-sales-table td { display: block; width: 100%; }
   .customer-sales-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
   .customer-sales-table td { padding: 0; border: 0; }
   .customer-sales-table td:first-child { grid-column: 1 / -1; }

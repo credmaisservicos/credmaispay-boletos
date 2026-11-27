@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, CalendarClock, CheckCircle2, ReceiptText, ShoppingBag, Wallet } from "lucide-react";
 import { ApplicationStatus, Metric } from "@/components/ui";
+import { TableScroll } from "@/components/ui/data-table";
 import { selectByIds } from "@/lib/queries/batch";
 import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
@@ -90,23 +91,27 @@ export async function CustomerFile({ client, customerIds, area, storeNames, sect
   const purchasesPart = <>
         <section className="detail-card">
           <h2><ReceiptText size={15} className="mr-1 inline" />Compras e parcelas</h2><p>{sales.length ? "Cada compra com a situação das parcelas hoje." : "Nenhuma compra concluída."}</p>
-          {sales.length > 0 && <div className="overflow-x-auto"><table className="data-table customer-sales-table md:min-w-[720px]">
-            <thead><tr><th>Compra</th>{area === "operator" && <th>Loja</th>}<th>Valor</th><th>Parcelas</th><th>Em aberto</th><th>Situação</th><th><span className="screen-reader-only">Carnê</span></th></tr></thead>
-            <tbody>{[...sales].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((sale) => {
+          {sales.length > 0 && <TableScroll label="Compras e parcelas"><table className="data-table customer-sales-table md:min-w-[720px]" role="table" aria-label="Compras e parcelas">
+            <thead role="rowgroup"><tr role="row">
+              <th scope="col" role="columnheader">Compra</th>{area === "operator" && <th scope="col" role="columnheader">Loja</th>}
+              <th scope="col" role="columnheader">Valor</th><th scope="col" role="columnheader">Parcelas</th><th scope="col" role="columnheader">Em aberto</th>
+              <th scope="col" role="columnheader">Situação</th><th scope="col" role="columnheader"><span className="screen-reader-only">Carnê</span></th>
+            </tr></thead>
+            <tbody role="rowgroup">{[...sales].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((sale) => {
               const own = active.filter((row) => row.sale_id === sale.id);
               const late = own.filter((row) => row.status !== "paid" && row.due_on < today);
               const app = appById.get(sale.application_id);
-              return <tr key={sale.id} className={late.length ? "is-priority" : ""}>
-                <td data-label="Compra"><Link className="row-title" href={`${prefix}/solicitacoes/${sale.application_id}`}>{app?.protocol}</Link><small>{app?.sale_description || "Compra"} · {formatDay(localDay(sale.created_at))}</small></td>
-                {area === "operator" && <td data-label="Loja">{storeNames?.get(sale.store_id) ?? "—"}</td>}
-                <td data-label="Valor" className="font-bold">{formatCents(Number(sale.sale_amount_cents))}<small>entrada {formatCents(Number(sale.entry_cents))}{Number(sale.entry_cents) > 0 ? ` · ${sale.entry_status === "paid" ? "paga" : "pendente"}` : ""}</small></td>
-                <td data-label="Parcelas">{own.filter((row) => row.status === "paid").length}/{sale.installment_count} pagas<small>total {formatCents(Number(sale.total_installments_cents))}</small></td>
-                <td data-label="Em aberto">{formatCents(own.filter((row) => row.status !== "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0))}{late.length > 0 && <small className="!font-bold !text-[var(--bad)]">{late.length} vencida(s)</small>}</td>
-                <td data-label="Situação"><span className={`status-pill ${sale.status === "cancelled" ? "status-declined" : late.length ? "status-pending" : own.every((row) => row.status === "paid") && own.length ? "status-approved" : "status-review"}`}>{sale.status === "cancelled" ? "Cancelada" : late.length ? "Em atraso" : own.every((row) => row.status === "paid") && own.length ? "Quitada" : "Em dia"}</span></td>
-                <td><Link className="row-subtle-link whitespace-nowrap" href={`/crediario/carnes/${sale.id}`}>Carnê</Link></td>
+              return <tr role="row" key={sale.id} className={late.length ? "is-priority" : ""}>
+                <td role="cell" data-label="Compra"><Link className="row-title" href={`${prefix}/solicitacoes/${sale.application_id}`}>{app?.protocol}</Link><small>{app?.sale_description || "Compra"} · {formatDay(localDay(sale.created_at))}</small></td>
+                {area === "operator" && <td role="cell" data-label="Loja">{storeNames?.get(sale.store_id) ?? "—"}</td>}
+                <td role="cell" data-label="Valor" className="font-bold">{formatCents(Number(sale.sale_amount_cents))}<small>entrada {formatCents(Number(sale.entry_cents))}{Number(sale.entry_cents) > 0 ? ` · ${sale.entry_status === "paid" ? "paga" : "pendente"}` : ""}</small></td>
+                <td role="cell" data-label="Parcelas">{own.filter((row) => row.status === "paid").length}/{sale.installment_count} pagas<small>total {formatCents(Number(sale.total_installments_cents))}</small></td>
+                <td role="cell" data-label="Em aberto">{formatCents(own.filter((row) => row.status !== "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0))}{late.length > 0 && <small className="!font-bold !text-[var(--bad)]">{late.length} vencida(s)</small>}</td>
+                <td role="cell" data-label="Situação"><span className={`status-pill ${sale.status === "cancelled" ? "status-declined" : late.length ? "status-pending" : own.every((row) => row.status === "paid") && own.length ? "status-approved" : "status-review"}`}>{sale.status === "cancelled" ? "Cancelada" : late.length ? "Em atraso" : own.every((row) => row.status === "paid") && own.length ? "Quitada" : "Em dia"}</span></td>
+                <td role="cell"><Link className="row-subtle-link whitespace-nowrap" href={`/crediario/carnes/${sale.id}`}>Carnê</Link></td>
               </tr>;
             })}</tbody>
-          </table></div>}
+          </table></TableScroll>}
           {active.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-brand disclosure-button">Ver todas as parcelas ({active.length})</summary>
             <div className="overflow-x-auto"><table className="installment-table mt-2 min-w-[560px]"><thead><tr><th>Compra</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th></tr></thead>
               <tbody>{[...active].sort((a, b) => a.due_on.localeCompare(b.due_on)).map((row) => <tr key={`${row.sale_id}-${row.installment_number}`}>

@@ -64,3 +64,12 @@ test("each native table declares an enclosing scroll wrapper rather than relying
   }
   assert.deepEqual(missing, []);
 });
+
+test("customer purchase cards preserve their native table and column headers on mobile", () => {
+  const css = readFileSync(new URL("../src/styles/mono.css", import.meta.url), "utf8");
+  const customer = readFileSync(new URL("../src/components/customer-file.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\.customer-sales-table\s*,[^{}]+\{[^}]*display:\s*block/);
+  assert.match(css, /@media screen and \(max-width: 767px\) \{\s*\.customer-sales-table thead\s*\{[^}]*clip-path:/);
+  assert.match(customer, /<TableScroll label="Compras e parcelas"><table[^>]*role="table"/);
+  assert.match(customer, /<thead role="rowgroup"><tr role="row">\s+<th scope="col" role="columnheader">Compra/);
+});
