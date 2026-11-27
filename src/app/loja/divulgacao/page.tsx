@@ -25,19 +25,21 @@ export default async function StorePromotionPage({ searchParams }: { searchParam
   ]);
   const link = publicStoreLink("ficha", store?.slug);
   if (error || !link) return <div className="page-content store-list-page store-complete"><h1>Link e cartaz da loja</h1><ErrorNote retry>{error ? "Não foi possível carregar os dados da loja." : "O endereço público da loja ainda não está disponível. Fale com o suporte antes de divulgar."}</ErrorNote><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com o suporte</Link></div>;
-  const qr = await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
+  const qrLink = `${link}?ref=qr`;
+  const qr = await QRCode.toString(qrLink, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
   const share = `Compre no crediário da ${storeName}! Preencha sua ficha pelo celular, sem sair de casa: ${link}`;
+  const whatsappShare = `${share}?ref=whatsapp`;
 
   return <div className="page-content store-list-page store-complete store-promotion ob-page dv-page">
     <header className="ob-hello no-print om-rise"><div><p>Divulgação</p><h1>Link e cartaz da ficha online</h1><p>Envie ao cliente para que ele preencha a ficha e anexe os documentos pelo celular.</p></div>
-      {storeCan(membership, "propostas_ler") && <div className="ob-acts"><Link className="ob-btn" href="/loja/fichas">Ver fichas recebidas</Link></div>}</header>
+      {storeCan(membership, "propostas_ler") && <div className="ob-acts"><Link className="ob-btn" href="/loja/fichas">Ver fichas recebidas</Link><Link className="ob-btn" href="/loja/fichas?visitas=1#visitas">Ver visitas por origem</Link></div>}</header>
     <section className="ob-card dv-hero no-print om-rise">
       <div className="dv-body">
         <h2 className="dv-title">Compartilhar a ficha da loja</h2>
         <label className="store-filter-field" htmlFor="store-link">Endereço da ficha online<input id="store-link" type="url" readOnly value={link} /></label>
         <div className="inline-actions">
           <CopyButton value={link} label="Copiar link" className="button-primary" />
-          <a className="button-secondary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden /> Enviar pelo WhatsApp</a>
+          <a className="button-secondary" href={`https://wa.me/?text=${encodeURIComponent(whatsappShare)}`} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden /> Enviar pelo WhatsApp</a>
           <ShareLinkButton title={`Crediário da ${storeName}`} text={share} url={link} />
         </div>
         <a className="row-subtle-link" href={link} target="_blank" rel="noreferrer">Ver como o cliente vê (nova aba)</a>
@@ -58,10 +60,10 @@ export default async function StorePromotionPage({ searchParams }: { searchParam
       <summary><strong>Campanhas e redes sociais</strong><ChevronDown size={16} aria-hidden /></summary>
       <div className="dv-kit">
         <OriginLink link={link} storeName={storeName} />
-        <StoryMaker storeName={storeName} link={link} />
+        <StoryMaker storeName={storeName} link={link} qrLink={qrLink} />
       </div>
       <div className="inline-actions">
-        <CopyButton value={share} label="Copiar texto para Status" />
+        <CopyButton value={whatsappShare} label="Copiar texto para Status" />
         <Link className="button-secondary" href="/loja/materiais">Ver materiais de divulgação</Link>
       </div>
     </details>

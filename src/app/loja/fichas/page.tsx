@@ -37,7 +37,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 /** Forms filled by customers on the store's public page (data + document photos). */
-export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; lote_atribuido?: string; lote_descartado?: string; q?: string; origem?: string | string[]; ordem?: string; de?: string; ate?: string; ref?: string; ficha?: string }> }) {
+export default async function StoreSelfServiceFormsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; restaurada?: string; lote_atribuido?: string; lote_descartado?: string; q?: string; origem?: string | string[]; ordem?: string; de?: string; ate?: string; ref?: string; ficha?: string; visitas?: string }> }) {
   const { client, storeId, storeName, membership } = await requireStoreCan("propostas_ler");
   const params = await searchParams;
   const canSell = storeCan(membership, "propostas_criar");
@@ -214,6 +214,6 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       </tr>;
     })}</tbody></table></div>}
     <ListPagination page={page} count={count ?? 0} pageSize={PAGE} href={pageLink} label="Páginas das fichas" />
-    <details className="ob-card"><summary className="disclosure-button">{visitsError ? "Visitas ao link da loja" : `Visitas ao link em 30 dias (${totalVisits})`}</summary>{visitsError ? <ErrorNote retry>Não foi possível consultar as visitas.</ErrorNote> : <RankBars title="Origem das visitas" empty="Nenhuma visita nos últimos 30 dias." rows={[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([origin, value]) => ({ key: origin, label: origin === "direto" ? "Link direto" : sourceLabel(origin), href: origin === "direto" || origin === "outros" ? undefined : link({ origem: origin }), value, display: String(value) }))} />}</details>
+    <details className="ob-card scroll-mt-24" id="visitas" open={params.visitas === "1"}><summary className="disclosure-button">{visitsError ? "Visitas ao link da loja" : `Visitas ao link em 30 dias (${totalVisits})`}</summary>{visitsError ? <ErrorNote retry>Não foi possível consultar as visitas.</ErrorNote> : <RankBars title="Origem das visitas" empty="Nenhuma visita nos últimos 30 dias." rows={[...visits.entries()].sort((a, b) => b[1] - a[1]).map(([origin, value]) => ({ key: origin, label: origin === "direto" ? "Link direto" : sourceLabel(origin), href: origin === "direto" || origin === "outros" ? undefined : link({ origem: origin }), value, display: String(value) }))} />}</details>
   </div>;
 }

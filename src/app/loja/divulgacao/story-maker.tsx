@@ -5,7 +5,7 @@ import { Download } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 
 /** Builds a story (1080×1920) or post (1080×1080) image with the store's QR, and links with origin. */
-export function StoryMaker({ storeName, link }: { storeName: string; link: string }) {
+export function StoryMaker({ storeName, link, qrLink }: { storeName: string; link: string; qrLink: string }) {
   const [headline, setHeadline] = useState("Compre agora e pague no carnê!");
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function StoryMaker({ storeName, link }: { storeName: string; link: strin
     const top = format === "story" ? 260 : 150;
     ctx.font = "700 44px Arial"; ctx.globalAlpha = 0.85; ctx.fillText(storeName.toUpperCase(), width / 2, top - 90); ctx.globalAlpha = 1;
     const afterTitle = wrap(headline, top, format === "story" ? 96 : 76);
-    const qr = await QRCode.toDataURL(tracked, { margin: 1, width: format === "story" ? 620 : 420 });
+    const qr = await QRCode.toDataURL(cleanRef ? tracked : qrLink, { margin: 1, width: format === "story" ? 620 : 420 });
     const image = new Image(); image.src = qr; await image.decode();
     const size = format === "story" ? 620 : 420; const qrY = afterTitle + (format === "story" ? 60 : 20);
     ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect((width - size - 60) / 2, qrY - 30, size + 60, size + 60, 40); ctx.fill();
