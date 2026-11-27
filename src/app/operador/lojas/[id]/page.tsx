@@ -15,6 +15,7 @@ import { percentText } from "@/lib/billing/late-charges";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
 import { requireOperator } from "@/lib/operator/context";
+import { loadOperatorStoreRisk, loadStoreCreditCeiling } from "@/lib/operator/store-risk";
 import { canInviteStoreBranch, operatorStoreHref, operatorStoreRegistrationHref, storeDirectoryHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { selectAllPages } from "@/lib/queries/batch";
 import { AUDIT_EVENT_LABELS, FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant } from "@/lib/ui/labels";
@@ -23,10 +24,11 @@ import { saveStoreCreditPortfolio, saveStoreNotes, setStoreUnblock } from "@/app
 import { registrationMissing, STORE_REGISTRATION_COLUMNS, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { formatCpf } from "@/lib/ui/labels";
 import { ErrorNote } from "@/components/ui";
-import { LineChart, RingChart, SegmentBar } from "@/components/charts";
+import { LineChart, SegmentBar } from "@/components/charts";
 import { MonthBars } from "@/components/month-bars";
 import { phoneDigits, storeAlerts, storeHealthLevel } from "@/lib/store/health";
 import { StoreCustomers } from "./store-customers";
+import { StoreRiskOverview } from "./store-risk-overview";
 import { StoreOnboardingProgress } from "./onboarding-progress";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 import "./ficha.css";
@@ -84,14 +86,20 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   ]);
   const branchLinks = (branchRows ?? []) as { user_id: string; email: string; role: string; current_store: string | null }[];
   const BRANCH_MESSAGES: Record<string, string> = { ok: "Acesso de filial liberado.", removida: "Acesso removido.", ativa: "Não dá para remover: é a loja que a pessoa está usando agora.", email: "Informe um e-mail válido.", user_not_found: "Nenhum usuário com este e-mail.", not_store_user: "Este e-mail não é de um usuário de loja.", erro: "Só o administrador pode liberar filiais." };
+  // Settings actions come back with a result flag: open the settings tab so the result is next to the form.
+  const settingsResult = ["convite", "criada", "usuario", "repasse", "desbloqueio", "notas", "cadastro", "credenciamento", "filial", "condicoes", "sessoes", "loja", "erro"].some((key) => query[key as keyof typeof query]);
+  const tab = query.aba === "clientes" || query.aba === "historico" || query.aba === "config" ? query.aba : settingsResult ? "config" : "visao";
   // Totals are summed in the database: the API caps lists at 1000 rows, which made big stores look smaller.
-  const [{ data: controls }, { data: money, error: moneyError }, { data: blockHistory }, { data: monthly }] = await Promise.all([
+  const [{ data: controls }, { data: money, error: moneyError }, { data: blockHistory }, { data: monthly }, ceiling, { data: signupInvite, error: signupInviteError }, risk] = await Promise.all([
     client.from("store_controls").select("unblocked_until, unblock_reason, internal_notes, updated_at").eq("store_id", id).maybeSingle(),
-    client.rpc("store_money_summary", { p_store_id: id }).maybeSingle<{ sale_count: number; sold_cents: number; open_count: number; open_cents: number; overdue_cents: number; paid_out_cents: number; to_pay_cents: number }>(),
+    client.rpc("store_money_summary", { p_store_id: id }).maybeSingle<{ sale_count: number; sold_cents: number; paid_out_cents: number; to_pay_cents: number }>(),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).in("event_type", ["store.unblocked", "store.unblock_ended", "store.status_changed", "fee.paid", "fee.paid_manual"]).order("created_at", { ascending: false }).limit(20),
     client.rpc("operator_monthly_series", { p_months: 12, p_store_id: id }),
+    (tab === "visao" || (tab === "config" && canAdmin)) ? loadStoreCreditCeiling(client, store.id, membership.operator_role) : null,
+    tab === "config" && canAdmin && store.active ? client.rpc("operator_store_signup_invitation", { p_store_id: id }) : { data: null, error: null },
+    tab === "visao" ? loadOperatorStoreRisk(client, store.id) : null,
   ]);
-  const openCents = Number(money?.open_cents ?? 0), overdueCents = Number(money?.overdue_cents ?? 0), soldCents = Number(money?.sold_cents ?? 0);
+  const soldCents = Number(money?.sold_cents ?? 0);
   const paidOut = Number(money?.paid_out_cents ?? 0), toPay = Number(money?.to_pay_cents ?? 0);
   const storeMonths = ((monthly ?? []) as { month: string; sold_cents: number; overdue_cents: number }[]).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)).replace(".", ""), sold: Number(row.sold_cents), overdue: Number(row.overdue_cents) }));
   const unblockActive = Boolean(controls?.unblocked_until && controls.unblocked_until >= today);
@@ -120,13 +128,6 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     repasse: "Confira a conta de recebimento: informe o WalletId de uma conta Asaas vinculada, ou a chave Pix e o tipo da chave.",
   };
   const errorMessage = query.erro && Object.hasOwn(messages, query.erro) ? messages[query.erro] : undefined;
-  // Settings actions come back with a result flag: open the settings tab so the result is next to the form.
-  const settingsResult = ["convite", "criada", "usuario", "repasse", "desbloqueio", "notas", "cadastro", "credenciamento", "filial", "condicoes", "sessoes", "loja", "erro"].some((key) => query[key as keyof typeof query]);
-  const tab = query.aba === "clientes" || query.aba === "historico" || query.aba === "config" ? query.aba : settingsResult ? "config" : "visao";
-  const [{ data: portfolios, error: portfolioError }, { data: signupInvite, error: signupInviteError }] = tab === "config" && canAdmin
-    ? await Promise.all([client.rpc("store_credit_portfolios", { p_store_ids: [id] }),
-      store.active ? client.rpc("operator_store_signup_invitation", { p_store_id: id }) : { data: null, error: null }])
-    : [{ data: null, error: null }, { data: null, error: null }];
   const signupInviteState = signupInvite && typeof signupInvite === "object" && !Array.isArray(signupInvite) ? signupInvite.state : null;
   const signupInviteEmail = signupInvite && typeof signupInvite === "object" && !Array.isArray(signupInvite) && typeof signupInvite.email === "string" ? signupInvite.email : null;
   const signupInviteFeedback: Record<string, string> = {
@@ -137,7 +138,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
     cooldown: "Já houve uma tentativa recente. Aguarde dois minutos e confira o e-mail antes de reenviar.",
     erro: "O envio ou vínculo não pôde ser confirmado. Confira o cadastro e tente novamente.",
   };
-  const portfolio = portfolios?.[0];
+  const portfolio = ceiling?.kind === "configured" ? ceiling : null;
   const customerPage = Math.max(1, Math.min(Number(query.pagina) || 1, 100000));
   const voltar = storeDirectoryQuery(query.voltar);
   const tabHref = (name: string) => operatorStoreHref(store.id, { aba: name === "visao" ? undefined : name, voltar });
@@ -151,7 +152,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const contactPhone = phoneDigits(registration?.responsible_phone ?? registration?.whatsapp ?? registration?.phone);
   // Sales in the last 30 days: a failed count must never raise the "no sales" alert, so it counts as "has sales".
   const { count: recentSales, error: recentSalesError } = await client.from("sales").select("id", { count: "exact", head: true }).eq("store_id", id).in("status", ["active", "paid"]).gte("created_at", `${addDays(today, -30)}T00:00:00-03:00`);
-  const alerts = storeAlerts({ active: store.active, blocked: typeof blocked === "boolean" ? blocked : null, hasPayout: Boolean(store.payout_destination), missingFields: missing.length, openCents, overdueCents, sold30Cents: recentSalesError || recentSales ? 1 : 0, createdOn: store.created_at.slice(0, 10), today });
+  const alerts = storeAlerts({ active: store.active, blocked: typeof blocked === "boolean" ? blocked : null, hasPayout: Boolean(store.payout_destination), missingFields: missing.length,
+    openCents: risk?.delinquency?.openCents ?? 0, overdueCents: risk?.delinquency?.overdueCents ?? 0, sold30Cents: recentSalesError || recentSales ? 1 : 0, createdOn: store.created_at.slice(0, 10), today });
   const level = storeHealthLevel(alerts);
   const fix: Record<string, [string, string] | null> = {
     inactive: canAdmin ? [`${tabHref("config")}#status`, "Reativar"] : null,
@@ -225,14 +227,14 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {tab === "visao" && <div className="fc-overview">
           <section className={`ob-card fc-health is-${level}`} aria-labelledby="fc-health-title">
             <h2 id="fc-health-title">Pendências da loja</h2>
-            {!alerts.length && !overdueFee && !openFeeError && !moneyError && <p className="ob-quiet">Nenhuma pendência registrada.</p>}
+            {!alerts.length && !overdueFee && !openFeeError && risk?.delinquency && <p className="ob-quiet">Nenhuma pendência registrada.</p>}
             {(alerts.length > 0 || overdueFee) && <ul className="fc-alerts">
               {alerts.map((alert) => <li key={alert.key} className={`is-${alert.tone}`}><span><b>{alert.label}</b>{alert.key === "incomplete" && missing.length > 0 && <small>Falta: {missing.join(", ")}.</small>}{alert.key === "no_payout" && <small>As antecipações aguardam uma conta de recebimento.</small>}</span>{fix[alert.key] && <Link className="ob-chip" href={fix[alert.key]![0]}>{fix[alert.key]![1]}</Link>}</li>)}
               {overdueFee && <li className="is-bad"><span><b>{openFee.kind === "setup" ? "Taxa de adesão em atraso" : "Mensalidade em atraso"}</b><small>{formatCents(Number(openFee.amount_cents))} · Venceu em {formatDay(openFee.due_on)}</small></span><Link className="ob-chip" href={`${tabHref("config")}#mensalidade`}>Ver fatura</Link></li>}
             </ul>}
             {openFeeError && <ErrorNote retry>Não foi possível consultar a mensalidade em aberto.</ErrorNote>}
-            {moneyError && <ErrorNote retry>Não foi possível consultar os dados da carteira.</ErrorNote>}
           </section>
+          {risk && <StoreRiskOverview storeId={store.id} risk={risk} ceiling={ceiling} settingsHref={canAdmin ? `${tabHref("config")}#carteira` : undefined} />}
           {(branchesError || Boolean(branches?.length)) && <section id="rede" className="ob-card" aria-labelledby="fc-branches-title">
             <div className="ob-head"><h2 id="fc-branches-title">Filiais {branches?.length ? `(${branches.length})` : ""}</h2>
               {inviteHref && <Link className="ob-btn" href={inviteHref}>Convidar filial</Link>}
@@ -251,15 +253,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           <details className="ob-card fc-more">
             <summary>Indicadores e gráficos</summary>
             <div className="fc-more-content">
-              {!moneyError && (() => {
-                const health = openCents ? Math.max(0, 1 - overdueCents / openCents) : 1;
-                return <RingChart title="Carteira em dia" caption="Parte da carteira sem atraso" share={health} center={`${Math.round(health * 100)}%`} centerLabel="em dia" rows={[
-                  { label: "Carteira em aberto", display: formatCents(openCents), tone: "solid" },
-                  { label: "Vencido", display: formatCents(overdueCents), tone: overdueCents ? "bad" : "hollow" },
-                  { label: "Vendas ativas", display: String(Number(money?.sale_count ?? 0)), tone: "hollow" },
-                ]} />;
-              })()}
-              <LineChart title="Vendido por mês" caption={moneyError ? "Vendas da loja" : `${formatCents(soldCents)} no total`} legend="Vendido" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} />
+              {moneyError && <ErrorNote retry>Não foi possível consultar o total vendido e as antecipações.</ErrorNote>}
+              <LineChart title="Vendido por mês" caption={money ? `${formatCents(soldCents)} em ${Number(money.sale_count).toLocaleString("pt-BR")} venda(s)` : "Vendas da loja"} legend="Vendido" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.sold, display: formatCents(row.sold) }))} />
               {!moneyError && <SegmentBar title="Antecipações da loja" parts={[
                 { label: "Já antecipado", value: paidOut, display: formatCents(paidOut), color: "var(--chart-2)" },
                 { label: "A enviar", value: toPay, display: formatCents(toPay), color: "var(--chart-3)" },
@@ -438,7 +433,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             {query.carteira && <p className="info-banner" role="status">Teto da carteira salvo.</p>}
             {query.erro === "carteira" && <ErrorNote>Não foi possível salvar o teto. Confira o valor e tente novamente.</ErrorNote>}
             <p>Compras acima do teto seguem para decisão humana.{portfolio ? ` Principal em aberto ${formatCents(portfolio.open_cents)}.` : ""}</p>
-            {portfolioError ? <ErrorNote retry>Não foi possível consultar a carteira.</ErrorNote> : <form action={saveStoreCreditPortfolio} className="decision-form">
+            {ceiling?.kind === "unavailable" ? <ErrorNote retry>Não foi possível consultar o teto vigente.</ErrorNote> : <form action={saveStoreCreditPortfolio} className="decision-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="store-credit-portfolio">Teto (R$)</label>
                 <input id="store-credit-portfolio" name="limit" inputMode="decimal" defaultValue={portfolio ? (portfolio.limit_cents / 100).toFixed(2).replace(".", ",") : ""} />

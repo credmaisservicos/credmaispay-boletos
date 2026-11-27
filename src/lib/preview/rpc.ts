@@ -359,6 +359,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: { totals: [...totals.values()], items: args.p_category ? rows.slice((page - 1) * 30, page * 30) : [], total_count: rows.length, page } };
   }
 
+  if (name === "store_credit_portfolios" && scope === null) return { data: [] };
   if (name === "store_money_summary" && scope === null) {
     const storeId = String(args.p_store_id);
     const sales = table("sales").filter((row) => row.store_id === storeId && row.status !== "cancelled");
