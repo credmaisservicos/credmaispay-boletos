@@ -222,6 +222,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "store.signup_invite_revoked": "Convite de cadastro de loja revogado",
   "store.signup_invited": "Convite de cadastro de loja enviado",
   "store.signup_access_requested": "Reenvio do acesso da loja solicitado",
+  "store.onboarding_idle": "Credenciamento sem avanço",
   "store.signup_rejected": "Cadastro de loja recusado",
   "store.signup_returned": "Cadastro de loja devolvido para ajustes",
   "store.signup_submitted": "Cadastro de loja enviado",

@@ -15,7 +15,7 @@ export const NOTIFICATION_TYPES = [
   { key: "financeiro", label: "Financeiro", events: ["payout.created", "payout.completed", "payout.failed", "payment.review", "fee.created", "fee.block_warning", "fee.tariff_scheduled", "fee.tariff_blocked", "agreement.created", "agreement.offer_requested", "agreement.proposal_accepted", "collection.promise_broken", "credit.low_balance", "entry.pix_expired"] },
   { key: "vendas", label: "Vendas", events: ["sale.completed", "sale.cancelled", "sale.cancellation_requested", "sale.cancellation_decided"] },
   { key: "atendimento", label: "Atendimento", events: ["application.message", "support.message", "customer.request", "customer.rating", "customer.unrecognized"] },
-  { key: "gestao", label: "Gestão e avisos", events: ["store.signup_submitted", "store.payout_changed", "sensitive.action", "lgpd.request", "lgpd.due", "task.due", "material.new", "announcement.new"] },
+  { key: "gestao", label: "Gestão e avisos", events: ["store.signup_submitted", "store.onboarding_idle", "store.payout_changed", "sensitive.action", "lgpd.request", "lgpd.due", "task.due", "material.new", "announcement.new"] },
 ] as const;
 
 export function notificationTypeFilter(value: unknown) {
@@ -88,6 +88,7 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "sensitive.action": return `Ação sensível: ${SENSITIVE_ACTIONS[String(details.action)] ?? String(details.action ?? "alteração")}. Confira em Segurança.`;
     case "customer.unrecognized": return `Cliente não reconhece uma compra${typeof details.name === "string" ? ` (${details.name})` : ""} — verificar fraude em Atendimento ao cliente.`;
     case "store.signup_submitted": return `Nova loja enviou o cadastro ${details.origin === "site" ? "pelo site" : "pelo link"}${typeof details.name === "string" ? ` (${details.name})` : ""}. Confira e aprove em Cadastros de lojas.`;
+    case "store.onboarding_idle": return `${typeof details.store === "string" ? details.store : "A unidade"} está há pelo menos 7 dias sem avanço no credenciamento e ainda não fez a primeira venda.`;
     case "credit.low_balance": return `Saldo de consultas baixo: ${money(details.balance_cents)}. Recarregue para continuar consultando.`;
     case "upload.received": return "Chegou uma foto de documento enviada pelo celular.";
     case "support.message": return `${details.opened ? "Novo chamado" : "Nova mensagem no chamado"}: ${typeof details.subject === "string" ? details.subject : "suporte"}.`;
@@ -160,6 +161,8 @@ export function notificationHref(item: Pick<NotificationItem, "event_type" | "hr
       const request = uuid(details.request_id);
       return operator && request ? `/operador/lojas/cadastros/${request}` : storedHref ?? (operator ? "/operador/lojas/cadastros" : "/loja/conta");
     }
+    case "store.onboarding_idle": return operator && stored?.pathname.startsWith("/operador/lojas/")
+      ? `${stored.pathname}?aba=config#credenciamento` : operator ? "/operador/lojas" : inbox;
     case "store.payout_changed": return operator && stored?.pathname.startsWith("/operador/lojas/") && !stored.search
       ? `${stored.pathname}?aba=config#conta` : storedHref ?? (operator ? "/operador/lojas" : history);
     case "credit.low_balance": return operator ? storedHref ?? "/operador/consultas" : "/loja/consultas/recarga";

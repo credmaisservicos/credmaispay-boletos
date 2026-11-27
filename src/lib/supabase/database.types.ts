@@ -10549,6 +10549,8 @@ export type Database = {
       store_terms_branch_sources: { Args: { p_id: string }; Returns: Json }
       store_payout_verification_required: { Args: never; Returns: boolean }
       store_onboarding_status: { Args: never; Returns: Json }
+      operator_store_onboarding_status: { Args: { p_store_id: string }; Returns: Json }
+      notify_idle_store_onboarding: { Args: never; Returns: number }
       install_store_terms_branch: { Args: { p_id: string; p_actor: string; p_unit: Json }; Returns: boolean }
       withdraw_store_terms_publication: { Args: { p_id: string }; Returns: undefined }
       store_terms_signing_context: { Args: never; Returns: Json }

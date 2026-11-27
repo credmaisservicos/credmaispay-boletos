@@ -97,7 +97,7 @@ export default async function StoreTermsSettings({ searchParams }: { searchParam
             <div><strong>{item.store_name}</strong><small>Recebido em {formatDateTime(item.requested_at)}.
               {item.reviewed_at && ` Conferido em ${formatDateTime(item.reviewed_at)}.`}</small></div>
             <div className="flex flex-wrap gap-2">
-              <Link href={`/operador/lojas/${item.store_id}#credenciamento`} className="button-secondary">Abrir loja</Link>
+              <Link href={`/operador/lojas/${item.store_id}?aba=config#credenciamento`} className="button-secondary">Abrir loja</Link>
               {!item.reviewed_at && <form action={reviewStoreTermsClosure}>
                 <input type="hidden" name="publication_id" value={selected.id} />
                 <input type="hidden" name="store_id" value={item.store_id} />

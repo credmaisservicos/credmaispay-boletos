@@ -27,6 +27,7 @@ import { LineChart, RingChart, SegmentBar } from "@/components/charts";
 import { MonthBars } from "@/components/month-bars";
 import { phoneDigits, storeAlerts, storeHealthLevel } from "@/lib/store/health";
 import { StoreCustomers } from "./store-customers";
+import { StoreOnboardingProgress } from "./onboarding-progress";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 import "./ficha.css";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -358,9 +359,10 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           </section>}
           <section className="detail-card" id="credenciamento">
             <h2>Credenciamento</h2><p>Checklist da entrada da loja no crediário.{query.credenciamento ? " Salvo." : ""}</p>
+            <StoreOnboardingProgress storeId={store.id} />
             <form action={saveOnboarding} className="decision-form">
               <input type="hidden" name="store_id" value={id} />
-              {([["contrato", "Contrato da loja assinado"], ["documentos", "Documentos da loja conferidos (CNPJ, sócios)"], ["dados_bancarios", "Conta de recebimento validada"], ["treinamento", "Equipe treinada"], ["material", "Material de divulgação entregue"], ["visita", "Visita à loja feita"]] as const).map(([key, label]) => <label key={key} className="cancel-confirm"><input type="checkbox" name={`item_${key}`} value="yes" defaultChecked={Boolean((onboarding?.items as Record<string, boolean> | undefined)?.[key])} /> {label}</label>)}
+              {([["contrato", "Contrato da loja assinado"], ["documentos", "Documentos da loja conferidos (CNPJ, sócios)"], ["dados_bancarios", "Revisão manual dos dados bancários"], ["treinamento", "Equipe treinada"], ["material", "Material de divulgação entregue"], ["visita", "Visita à loja feita"]] as const).map(([key, label]) => <label key={key} className="cancel-confirm"><input type="checkbox" name={`item_${key}`} value="yes" defaultChecked={Boolean((onboarding?.items as Record<string, boolean> | undefined)?.[key])} /> {label}</label>)}
               <textarea name="notes" rows={2} maxLength={2000} defaultValue={onboarding?.notes ?? ""} placeholder="Observações" />
               <button className="button-secondary" type="submit">Salvar checklist</button>
             </form>

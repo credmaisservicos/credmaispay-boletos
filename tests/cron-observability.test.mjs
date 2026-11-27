@@ -145,6 +145,7 @@ test("isolated notification routine failures reach the result, heartbeat and HTT
     notify_due_tasks: "due_tasks_failed",
     expire_cpf_restrictions: "cpf_restrictions_failed",
     notify_expiring_preapprovals: "expiring_preapprovals_failed",
+    notify_idle_store_onboarding: "idle_store_onboarding_failed",
     close_due_promises: "close_promises_failed",
     notify_broken_promises: "broken_promises_failed",
     claim_promise_deliveries: "promise_reminders_claim_failed",

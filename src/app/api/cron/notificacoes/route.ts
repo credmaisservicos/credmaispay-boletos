@@ -238,6 +238,9 @@ export async function POST(request: Request) {
   routine("cpf_restrictions", restrictionError); if (restrictionError) logger.warn({ code: restrictionError.code }, "Failed to expire temporary CPF restrictions");
   const { error: preapprovalError } = await admin.rpc("notify_expiring_preapprovals");
   routine("expiring_preapprovals", preapprovalError); if (preapprovalError) logger.warn({ code: preapprovalError.code }, "Failed to notify expiring preapprovals");
+  const { error: idleOnboardingError } = await admin.rpc("notify_idle_store_onboarding");
+  routine("idle_store_onboarding", idleOnboardingError);
+  if (idleOnboardingError) logger.warn({ code: idleOnboardingError.code }, "Failed to notify idle store onboarding");
   // Promises: a promised day that is over becomes broken or kept, then operators are told about the broken ones.
   const { error: closeError } = await admin.rpc("close_due_promises");
   routine("close_promises", closeError); if (closeError) logger.error({ code: closeError.code }, "Failed to close due promises");

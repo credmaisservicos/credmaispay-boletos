@@ -13,6 +13,8 @@ test("notifications locate the actual request and preserve the panel boundary", 
   assert.equal(notificationHref(notice("support.message", { application_id: other, href: `/loja/suporte/${id}` }), "store"), `/loja/suporte/${id}`);
   assert.equal(notificationHref(notice("credit.low_balance"), "store"), "/loja/consultas/recarga");
   assert.equal(notificationHref(notice("lgpd.due"), "operator"), "/operador/lgpd");
+  assert.equal(notificationHref(notice("store.onboarding_idle", { href: `/operador/lojas/${id}?aba=config` }), "operator"),
+    `/operador/lojas/${id}?aba=config#credenciamento`);
 });
 
 test("the identity flow opens only the specific contract the active customer session can read", async () => {
