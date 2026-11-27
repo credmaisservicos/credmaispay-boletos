@@ -15,6 +15,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { APPLICATION_PAGE_SIZE, loadApplicationRequestList, requestGroupCount } from "@/lib/queries/applications";
 import { parseUnitId } from "@/lib/store/active-unit.mjs";
 import { APPLICATION_STATUS_LABELS, applicationStatusClass, formatCents, formatCpf, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
+import { maskCpfLastTwo } from "@/lib/ui/masks";
 import { ApplicationsTable, type TableRow } from "./applications-table";
 import "./solicitacoes.css";
 
@@ -69,7 +70,8 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
   const tableRows: TableRow[] = result.items.map((row) => {
     const sent = row.submitted_at ?? row.created_at;
     return {
-      id: row.id, protocol: row.protocol, customer: row.customer_name ?? "Cliente", cpf: row.cpf ? formatCpf(row.cpf) : "—",
+      id: row.id, protocol: row.protocol, customer: row.customer_name ?? "Cliente",
+      cpf: row.cpf ? (canCredit ? formatCpf(row.cpf) : maskCpfLastTwo(row.cpf)) : "—",
       store: row.store_name ?? "Loja", storeId: row.store_id, amount: formatCents(row.proposed_sale_amount_cents),
       terms: `${row.proposed_installment_count} × ${formatCents(row.proposed_installment_cents)} · ${frequencyLabel(row.proposed_payment_frequency)}`,
       status: row.status, statusLabel: APPLICATION_STATUS_LABELS[row.status] ?? row.status, statusClass: applicationStatusClass(row.status),
@@ -101,7 +103,8 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
         {compare && <input type="hidden" name="comparar" value="1" />}
         {byStore && <input type="hidden" name="taxa" value="1" />}
         <label className="ob-list-field ob-list-search" htmlFor="operator-search">Buscar solicitação
-          <input id="operator-search" name="q" type="search" defaultValue={rawQuery} maxLength={100} autoComplete="off" placeholder="Cliente, CPF, protocolo ou loja" />
+          <input id="operator-search" name="q" type="search" defaultValue={ref && !canCredit ? "" : rawQuery} maxLength={100} autoComplete="off"
+            placeholder={canCredit ? "Cliente, telefone, CPF, protocolo ou loja" : "Cliente, telefone, protocolo ou loja"} />
         </label>
         <label className="ob-list-field" htmlFor="operator-status">Situação
           <select id="operator-status" name="filtro" defaultValue={group.key}>{GROUPS.map((item) => <option key={item.key} value={item.key}>{item.label}{!result.error && " (" + requestGroupCount(result.status_counts, item.statuses) + ")"}</option>)}</select>

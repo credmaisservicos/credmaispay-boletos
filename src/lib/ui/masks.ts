@@ -31,6 +31,13 @@ export function hideCpf(value: string) {
   return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : "***";
 }
 
+/** CPF shown to Financeiro, including results already masked by the database. */
+export function maskCpfLastTwo(value: string) {
+  if (/^\*\*\*\.\*\*\*\.\*\*\*-\d{2}$/.test(value)) return value;
+  const raw = value.replace(/\D/g, "");
+  return raw.length === 11 ? `***.***.***-${raw.slice(-2)}` : "—";
+}
+
 /** Phone for lists: DDD and the last four digits ((11) *****-1234). */
 export function hidePhone(value: string) {
   const d = digits(value, 11);

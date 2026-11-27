@@ -5,6 +5,7 @@ import type { requireOperator } from "@/lib/operator/context";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { operatorCan } from "@/lib/operator/permissions";
 import { todayInBrazil } from "@/lib/ui/labels";
+import { maskCpfLastTwo } from "@/lib/ui/masks";
 
 export type OperatorApplicationDetailQuery = {
   gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string;
@@ -50,7 +51,7 @@ export async function loadOperatorApplication(
     client.from("application_checklists").select("items, updated_at").eq("application_id", id).maybeSingle(),
     client.from("application_notes").select("id, author_id, body, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(50),
     client.from("document_reviews").select("document_id, issue, flagged_at").eq("application_id", id),
-    client.from("applications").select("id").eq("status", "submitted").neq("id", id).order("customer_waiting", { ascending: false }).order("submitted_at", { ascending: true }).limit(1),
+    canCredit ? client.from("applications").select("id").eq("status", "submitted").neq("id", id).order("customer_waiting", { ascending: false }).order("submitted_at", { ascending: true }).limit(1) : { data: [] },
     client.from("application_ai_reviews").select("recommendation, summary, points, auto_result, created_at, documents_ok, document_findings").eq("application_id", id).maybeSingle(),
     !company && canCredit ? client.rpc("operator_customer_similarity_badges", { p_application_ids: [id] }) : null,
     client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
@@ -90,10 +91,10 @@ export async function loadOperatorApplication(
     viewSale ? client.from("sale_payoffs").select("id, status, original_cents, discount_cents, amount_cents, installment_ids, charge_expires_at, paid_at, paid_amount_cents, created_at").eq("sale_id", viewSale.id).order("created_at", { ascending: false }).limit(5) : { data: [] },
     viewCollection ? client.from("agreement_proposals").select("id, status, entry_cents, installment_count, part_cents, total_cents, first_due_on").eq("sale_id", viewCollection.id).order("created_at", { ascending: false }).limit(5) : { data: [] },
     viewSale ? client.from("customer_portal_links").select("created_at, last_viewed_at, view_count").eq("sale_id", viewSale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
-    company ? { data: null } : client.from("cpf_restrictions").select("reason, created_at").eq("cpf", customer.cpf).is("removed_at", null).maybeSingle(),
+    !company && canCredit ? client.from("cpf_restrictions").select("reason, created_at").eq("cpf", customer.cpf).is("removed_at", null).maybeSingle() : { data: null },
     viewCollection ? client.from("collection_contacts").select("id, sale_id, installment_id, channel, outcome, promised_on, note, created_at, promise_status").eq("sale_id", viewCollection.id).order("created_at", { ascending: false }).limit(50) : { data: [] },
     tab === "antecipacao" && hasAdvance ? client.from("store_payouts").select("provider_transfer_id").eq("store_id", application.store_id).eq("sale_id", sale.id).eq("source", "advance").order("created_at", { ascending: false }).order("id").limit(1).maybeSingle() : { data: null, error: null },
-    company ? [] : loadCpfLinks(client, customer.cpf).then((links) => links.filter((link) => link.overdue > 0)),
+    !company && canCredit ? loadCpfLinks(client, customer.cpf).then((links) => links.filter((link) => link.overdue > 0)) : [],
     !company && !sale && canCredit ? client.rpc("cpf_credit_exposure", { p_application_id: id }) : { data: null },
     !sale && canCredit ? client.rpc("store_credit_portfolios", { p_store_ids: [application.store_id] }) : { data: null },
     viewSale?.status === "active" ? client.rpc("sale_cancellation_preview", { p_sale_id: viewSale.id }) : { data: null },
@@ -113,7 +114,8 @@ export async function loadOperatorApplication(
   const policy = readCollectionPolicy(policyRow, sale ?? null);
 
   return {
-    application, query, customer, store, documents, decisions, sale, commitment, signals, openedDocuments,
+    application, query, customer: canCredit ? customer : { ...customer, cpf: maskCpfLastTwo(customer.cpf) },
+    store, documents, decisions, sale, commitment, signals, openedDocuments,
     assignment, checklist, notes, flags, nextRows, aiReview, similarity, precheckRows, verifications,
     canCredit, canFinance, hasAdvance, tabs, tab, inReview, waitingStore, canDecide, today,
     installments, automatic, contractRow, payoffs, proposals, portalLink, restriction, contactRows, advance,

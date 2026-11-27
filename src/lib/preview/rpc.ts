@@ -48,6 +48,7 @@ function previewApplicationRequestList(args: Row, scope: string | null) {
   const storeId = scope ?? args.p_store_id;
   const query = String(args.p_query ?? "").toLocaleLowerCase("pt-BR");
   const digits = query.replace(/\D/g, "");
+  const phoneDigits = digits.replace(/^55([0-9]{10,11})$/, "$1");
   const includes = (value: unknown, term: string) => String(value ?? "").toLocaleLowerCase("pt-BR").includes(term);
   const now = Date.now(), todayKey = today();
   const matched = table("applications").filter(row =>
@@ -76,7 +77,9 @@ function previewApplicationRequestList(args: Row, scope: string | null) {
       waiting: Boolean(row.customer_waiting) && ["submitted", "in_review"].includes(status) };
   }).filter(item => !query || [item.customer?.full_name, item.row.protocol, operator ? item.store?.name : null].some(value => includes(value, query))
     || (digits.length >= 3 && includes(item.customer?.cpf, digits))
-    || (!operator && digits.length >= 8 && includes(item.customer?.phone, digits.slice(-8))));
+    || (!operator && digits.length >= 8 && includes(item.customer?.phone, digits.slice(-8)))
+    || (operator && /^[0-9()+. -]+$/.test(query) && phoneDigits.length >= 8
+      && String(item.customer?.phone ?? "").replace(/\D/g, "").includes(phoneDigits)));
   const base = args.p_waiting ? matched.filter(item => item.waiting) : matched;
   const counts: Record<string, number> = {};
   for (const item of base) counts[item.displayStatus] = (counts[item.displayStatus] ?? 0) + 1;

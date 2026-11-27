@@ -13,13 +13,13 @@ const sale = { id: "sale-qa", status: "active", installment_count: 3, payout_mod
 const day = "2026-11-27";
 const noOp = () => null;
 
-function sheet({ role = "finance", status = "sale_completed", currentSale = sale, advanceError = false, accessible = true, assignedTo = null } = {}) {
+function sheet({ role = "finance", status = "sale_completed", currentSale = sale, advanceError = false, accessible = true, assignedTo = null, buyerCompany = null } = {}) {
   const reads = [];
-  const application = { id: applicationId, protocol: "QA-044", store_id: "unit-qa", customer_id: "person-qa", status,
+  const application = { id: applicationId, protocol: "QA-044", store_id: "unit-qa", customer_id: "person-qa", status, buyer_company: buyerCompany,
     proposed_sale_amount_cents: 45000, proposed_entry_cents: 0, proposed_installment_count: 3, proposed_installment_cents: 15000,
     proposed_payment_frequency: "weekly", proposed_first_due_on: day, created_at: `${day}T10:00:00Z` };
   const rows = {
-    customers: { full_name: "Cliente de teste", cpf: "00000000000" },
+    customers: { full_name: "Cliente de teste", cpf: "00000000042", phone: "11900000042" },
     stores: { id: "unit-qa", name: "Loja de teste" },
     sales: currentSale,
     platform_settings: { default_weekly_rate_bps: 825, approval_valid_days: 14 },
@@ -61,6 +61,7 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
     "@/lib/billing/late-charges": loadTs("src/lib/billing/late-charges.ts"),
     "@/lib/ui/labels": labels,
+    "@/lib/ui/masks": loadTs("src/lib/ui/masks.ts"),
   });
   const { default: Page } = loadTs("src/app/operador/solicitacoes/[id]/page.tsx", {
     "react/jsx-runtime": jsxRuntime,
@@ -75,6 +76,7 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     "@/lib/workflow/operator-application": loadTs("src/lib/workflow/operator-application.ts"),
     "@/lib/ui/labels": labels,
     "@/lib/ui/dates": loadTs("src/lib/ui/dates.ts"),
+    "@/lib/ui/masks": loadTs("src/lib/ui/masks.ts"),
     "@/lib/ai/findings": loadTs("src/lib/ai/findings.ts"),
     "@/app/operador/queue-context": loadTs("src/app/operador/queue-context.ts"),
     "lucide-react": new Proxy({}, { get: () => noOp }),
@@ -88,6 +90,7 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     "@/components/operator/ai-review-card": { AiReviewCard: noOp },
     "@/components/operator/capacity-card": { CapacityCard: noOp },
     "@/components/operator/bureau-card": { BureauCard: noOp },
+    "@/components/operator/company-approval": { CompanyCreditContext: noOp },
     "@/components/operator/field-agent-note": { FieldAgentNote: noOp },
     "@/components/operator/task-quick-add": { TaskQuickAdd: noOp },
     "@/components/verification-card": { VerificationCard: noOp },
@@ -107,6 +110,31 @@ test("an inaccessible application triggers not found before related customer or 
   const { render, reads } = sheet({ accessible: false });
   await assert.rejects(render({}), /not found/);
   assert.deepEqual(reads.map(read => read.table), ["applications"]);
+});
+
+test("finance proposal details show a masked CPF and no related credit restrictions", async () => {
+  const { render, reads } = sheet();
+  const html = await render({});
+  assert.match(html, /\*\*\*\.\*\*\*\.\*\*\*-42/);
+  assert.doesNotMatch(html, /000\.000\.000-42|00000000042|Visão do CPF/);
+  assert.match(html, /\(11\) 90000-0042/);
+  assert.match(html, /Venda e parcelas/);
+  assert.equal(reads.some(read => read.table === "cpf_restrictions"), false);
+
+  const analyst = sheet({ role: "analyst" });
+  const credit = await analyst.render({});
+  assert.match(credit, /000\.000\.000-42/);
+  assert.match(credit, /Visão do CPF/);
+  assert.equal(analyst.reads.some(read => read.table === "cpf_restrictions"), true);
+});
+
+test("the legal company's representative is also masked on the finance proposal", async () => {
+  const { render } = sheet({ buyerCompany: { legal_name: "Empresa fictícia", cnpj: "00000000000142", address: "Endereço de teste" } });
+  const html = await render({});
+  assert.match(html, /Empresa fictícia/);
+  assert.match(html, /Ficha do representante/);
+  assert.match(html, /\*\*\*\.\*\*\*\.\*\*\*-42/);
+  assert.doesNotMatch(html, /000\.000\.000-42|00000000042/);
 });
 
 test("the next step is visible in review and on returned requests without offering unauthorized decisions", async () => {

@@ -84,7 +84,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   const { erro, boleto, baixa, cancelado, entrada } = query;
   const queueReturn = queueReturnHref(query.queue_return);
   const company = application.buyer_company as ApprovalCompany | null;
-  const companyRef = company ? sealDocument(company.cnpj) : null;
+  const companyRef = company && canCredit ? sealDocument(company.cnpj) : null;
   const documentLabel = (type: string) => company && type === "other_income" ? COMPANY_REPRESENTATION_LABEL : DOCUMENT_LABELS[type] ?? type;
   const requestedLabel = (type: string) => company && (type === "income" || type === "other_income") ? COMPANY_REPRESENTATION_LABEL : REQUESTED_DOCUMENT_LABELS[type] ?? type;
   const analysisHref = `/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`;
@@ -182,7 +182,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {prioritized && <span className="ob-chip is-on">Prioridade</span>}
           {assignment && <span className="ob-chip">{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</span>}
         </div>
-        <div className="ob-acts">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}{!company && <Link href={cpfHref(customer.cpf)} className="ob-btn">Visão do CPF</Link>}</div>
+        <div className="ob-acts">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}{!company && canCredit && <Link href={cpfHref(customer.cpf)} className="ob-btn">Visão do CPF</Link>}</div>
       </div>
       <dl className="sd-facts">
         <div><dt>Valor da venda</dt><dd className="ob-big"><CountUp value={Number(application.proposed_sale_amount_cents)} format="brl" /></dd></div>
@@ -275,7 +275,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     </section>}
     <div className="sd-grid">
       <div className="sd-col">
-        {company && <CompanyCreditContext company={company} representative={customer.full_name} queryRef={canCredit ? companyRef : null} />}
+        {company && <CompanyCreditContext company={company} representative={customer.full_name} queryRef={companyRef} />}
         <section className="detail-card sd-documents" id="documentos" tabIndex={-1} aria-labelledby="sd-documents-title">
           <h2 id="sd-documents-title">Documentos para conferência</h2>
           <p>{activeDocuments.length} {activeDocuments.length === 1 ? "arquivo ativo" : "arquivos ativos"} · extratos de {statementCount} de 3 meses{flaggedCount > 0 ? ` · ${flaggedCount} com problema` : ""}. Cada abertura é auditada.</p>
