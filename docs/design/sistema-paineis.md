@@ -32,6 +32,7 @@ Os tokens estão em `src/styles/tokens.css`. Use a variável do sistema para sup
 - Use o componente `PageHeader` para cabeçalhos dos painéis. Ele mantém o título principal, a unidade ou data de referência e o grupo de ações no mesmo eixo. Adicione a trilha de navegação no início quando ela ajudar a voltar à lista, como em Importar produtos.
 - Use `StatusBadge` quando o estado precisar ser lido durante a varredura de uma lista. Dê um nome explícito ao estado, como “Sem conta de recebimento”. A cor reforça o texto.
 - Use `Field` para alinhar o rótulo e um controle na mesma célula. Aponte `htmlFor` para o `id` do controle e mantenha o texto de ajuda ligado por `aria-describedby` quando houver.
+- Use `Notice` para informações e confirmações anunciadas durante o uso, como recuperar um rascunho. Use `ErrorNote` para uma falha de consulta.
 
 ## Como escolher o que aparece na tela
 

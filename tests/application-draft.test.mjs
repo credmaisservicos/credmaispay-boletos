@@ -75,6 +75,7 @@ function applicationHarness(entries = [], { unavailable = false, deferDocuments 
       require(dependency) {
         if (Object.hasOwn(overrides, dependency)) return overrides[dependency];
         if (dependency === "@/components/ui/field") return load("ui/field.tsx");
+        if (dependency === "@/components/ui/notice") return load("ui/notice.tsx");
         if (dependency === "./application-document-rules") return load("application-document-rules.ts");
         if (dependency === "./application-customer") return load("application-customer.tsx");
         if (dependency === "./application-proposal") return load("application-proposal.tsx");

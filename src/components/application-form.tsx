@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/ui/notice";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -636,8 +637,8 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
 
   return <form ref={formRef} noValidate className="application-form" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); formRef.current?.requestSubmit(); } }} onSubmit={handleSubmit} onChange={(event) => { if (event.target instanceof HTMLInputElement && event.target.name === "consent") { dirty.current = true; refreshForm(); saveDraft(); } else markChanged(); }}>
     {dialog}
-    {draftSavedAt && <div className="info-banner" role="status">Há uma venda não enviada salva neste aparelho, sem os dados do cliente ({formatLocalDateTime(draftSavedAt)}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
-    {draftRestored && <div className="info-banner" role="status">Ficha recuperada. Confira: {count} parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · venda de {formatCents(saleAmountCents)} · entrada de {formatCents(entryAmountCents)}. O limite desta loja é {maxInstallments} parcelas. Anexe novamente os arquivos deste aparelho.</div>}
+    {draftSavedAt && <Notice>Há uma venda não enviada salva neste aparelho, sem os dados do cliente ({formatLocalDateTime(draftSavedAt)}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></Notice>}
+    {draftRestored && <Notice>Ficha recuperada. Confira: {count} parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · venda de {formatCents(saleAmountCents)} · entrada de {formatCents(entryAmountCents)}. O limite desta loja é {maxInstallments} parcelas. Anexe novamente os arquivos deste aparelho.</Notice>}
     <div className="lv-wizard">
     <div className="lv-wizard-main">
     <fieldset disabled={busy} className="application-fieldset">

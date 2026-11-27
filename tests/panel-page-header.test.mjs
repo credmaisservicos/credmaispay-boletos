@@ -33,3 +33,11 @@ test("form fields keep the visible label, control and description on the same gr
   assert.match(html, /aria-describedby="name-help"/);
   assert.match(html, /<small id="name-help">Use o nome do catálogo\.<\/small><\/div>$/);
 });
+
+test("the shared notice announces feedback and keeps its recovery action", () => {
+  const { Notice } = loadTs("src/components/ui/notice.tsx", { "react/jsx-runtime": jsx });
+  const html = renderToStaticMarkup(createElement(Notice, {},
+    "Há um rascunho salvo. ", createElement("button", { type: "button" }, "Recuperar"),
+  ));
+  assert.equal(html, '<div class="info-banner" role="status">Há um rascunho salvo. <button type="button">Recuperar</button></div>');
+});

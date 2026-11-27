@@ -1,3 +1,4 @@
+import { Notice } from "@/components/ui/notice";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
@@ -138,14 +139,14 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
       </div></header>
     <PullRefresh />
     <StoreToast message={params.salvo === "preco" ? "Preço atualizado." : params.salvo ? "Produto salvo." : params.movimentado ? "Estoque atualizado." : null} />
-    {params.permissao && <div className="info-banner" role="status">Somente o responsável da loja cadastra e edita produtos.</div>}
+    {params.permissao && <Notice>Somente o responsável da loja cadastra e edita produtos.</Notice>}
     {params.erro === "gestao" && <ErrorNote>Não foi possível concluir. Excluir exige produto sem propostas, movimentações ou saldo; nesses casos use Desativar.</ErrorNote>}
     {params.erro === "preco" && <ErrorNote>Preço inválido. Use só números, como 149,90.</ErrorNote>}
     {params.erro === "preco-entrada" && <ErrorNote>O preço precisa ser maior que a entrada do produto. Para mudar a entrada, abra Editar.</ErrorNote>}
     {params.erro === "preco-matriz" && <ErrorNote>A Matriz define o preço deste item.</ErrorNote>}
     {sold?.error && <ErrorNote retry>Não foi possível contar as vendas dos últimos 90 dias. A lista ficou em ordem de nome.</ErrorNote>}
     {params.erro && !["gestao", "preco", "preco-entrada", "preco-matriz"].includes(params.erro) && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
-    {!canEdit && !params.permissao && <div className="info-banner" role="status">Seu perfil pode consultar o catálogo.{canCreate ? " Você pode usar os produtos na nova solicitação." : ""}</div>}
+    {!canEdit && !params.permissao && <Notice>Seu perfil pode consultar o catálogo.{canCreate ? " Você pode usar os produtos na nova solicitação." : ""}</Notice>}
 
     <form className="pk-filters ob-card" method="get" role="search" action="/loja/produtos" aria-label="Buscar no catálogo">
       {filter !== "todos" && <input type="hidden" name="filtro" value={filter} />}
