@@ -1,0 +1,63 @@
+# Carga sintética no Postgres
+
+O roteiro F9-08 cria uma base descartável com 3.000 lojas, 300.000 clientes e 1.000.000 de parcelas. Distribui 100 clientes por loja e dez parcelas por venda. Também inclui 100.000 vendas com contrato sintético, 24.000 solicitações na fila, 20.000 operações financeiras de teste, 20.000 eventos de pagamento e 20.000 eventos na fila de webhooks. Os CPFs gerados têm um dígito verificador deliberadamente inválido e os contatos usam `example.invalid`.
+
+## Como repetir
+
+Use PostgreSQL nativo 17 e o módulo Node `pg`, com o mesmo preparador do [teste SQL local](../../scripts/run-sql-tests-local.mjs). O exemplo PowerShell usa os binários temporários já preparados para o teste local.
+
+```powershell
+$env:PG_MODULES = Join-Path $env:TEMP 'cmp-master-postgres-tools/node_modules'
+$env:PG_BIN = Join-Path $env:PG_MODULES '@embedded-postgres/windows-x64/native/bin'
+node scripts/run-load-benchmark-local.mjs --smoke
+node scripts/run-load-benchmark-local.mjs
+```
+
+O [executor](../../scripts/run-load-benchmark-local.mjs) abre a porta local 54332, aplica as migrations, carrega o [cenário](../../scripts/load-benchmark-seed.sql), coleta estatísticas com `ANALYZE`, mede e encerra o cluster temporário. A modalidade `--smoke` usa 1% dos dados, um cliente e duas amostras por cenário. Uma consulta inválida ou um resultado divergente encerra o executor com erro. A saída 2 indica p95 fora da meta após o término das medições.
+
+## Protocolo
+
+- Cada cenário usa quatro conexões simultâneas. Cada conexão aquece a consulta uma vez e registra seis amostras. O p95 é a 23ª observação em ordem crescente entre 24 amostras.
+- O cronômetro vai do primeiro envio SQL à conclusão da leitura das respostas pelo executor. As operações de reserva de webhooks também incluem abertura da transação e rollback. As listas usam o papel autenticado com permissões de operador e as seleções dos crons usam o papel de serviço. O executor fornece as declarações de sessão de teste no banco.
+- O cluster descartável roda com `fsync` desligado. A carga inicial também desliga o commit síncrono. A medição do webhook usa transações revertidas e não representa a latência de uma gravação durável.
+- A carga confirma lotes de até 1.500 clientes ou vendas por transação para liberar os bloqueios por CPF do gatilho de retenção. Ela mantém os gatilhos e os limites de bloqueio ativos.
+- O diretório de lojas lê todas as páginas de mil unidades e consulta as métricas em grupos de 500, como a tela atual. O cenário de vendas inclui contagem, página, enriquecimento e série mensal. Em revisões com a migration `202611270448`, o executor chama a RPC de vendas para compor a página. A conciliação soma página e resumo. A fila de crédito mede a RPC da página.
+- O roteiro cobre a camada SQL e a comunicação local com o Postgres. Carga HTTP com Auth, PostgREST, Next.js e múltiplas jornadas em paralelo, assim como entrega dos crons e vazão com provedores, seguem pendentes.
+
+## Rodada de 27/11/2026
+
+PostgreSQL 17.12 nativo no Windows, AMD Ryzen 5 5600GT com 12 processadores lógicos e 15,4 GiB de memória. O executor aplicou as 435 migrations da revisão `d1e5f241` e conferiu as contagens exatas do cenário completo. A preparação da massa e a verificação das contagens levaram 531,9 segundos. As amostras usaram quatro conexões concorrentes, após o encerramento do navegador, do build e das outras suítes locais.
+
+| Cenário | p50 (ms) | p95 (ms) | Máximo (ms) |
+| --- | ---: | ---: | ---: |
+| Lojas, lista e métricas | 4.954,5 | **5.195,9** | 5.198,5 |
+| Clientes, primeira página sem filtro | 6.887,8 | **31.261,7** | 31.266,2 |
+| Clientes, busca pelo nome completo | 221,7 | 246,8 | 249,2 |
+| Vendas, página e agregados | 378,1 | 479,2 | 501,5 |
+| Fila de análise, primeira página | 212,9 | 239,6 | 241,8 |
+| Conciliação, página e resumo | 138,9 | 152,3 | 152,4 |
+| Cron de boletos, parcelas candidatas ao carnê | 614,4 | 922,0 | 923,9 |
+| Cron de boletos, operações incertas | 5,2 | 8,1 | 8,2 |
+| Cron de webhooks, reserva | 1,5 | 2,3 | 2,3 |
+
+As verificações de dados e autorização passaram nos nove cenários. O p95 ficou acima de 1,5 s no diretório de lojas e na lista de clientes sem filtro. O executor mediu 216 amostras e terminou com código 2.
+
+A execução reduzida posterior confirmou os nove cenários com a nova RPC de Vendas. O p95 de Vendas acima pertence à revisão da rodada completa, anterior à RPC.
+
+## Diagnóstico do diretório de lojas
+
+```powershell
+node scripts/run-load-benchmark-local.mjs --smoke --explain-stores
+```
+
+O modo opcional roda depois das medições de latência. Executa `EXPLAIN ANALYZE` com buffers sobre a página de lojas e sobre o SQL interno da RPC migrada. A comparação cria um índice parcial em `installments(store_id) INCLUDE (amount_cents,due_on)` para estados em aberto apenas no banco descartável. Confere se todas as métricas retornadas ficam iguais. Sem `--smoke`, o mesmo modo explica um lote de até 500 lojas sobre a massa completa.
+
+Na rodada diagnóstica com 30 lojas e dez mil parcelas, o banco aplicou 439 migrations. A função de métricas é a mesma da rodada completa.
+
+| Consulta | Tempo (ms) | Blocos em cache | Blocos do acesso às parcelas |
+| --- | ---: | ---: | ---: |
+| Página de lojas | 4,798 | 92 | — |
+| Métricas com os índices atuais | 23,001 | 6.370 | 5.012 |
+| Métricas com o índice parcial de cobertura | 22,257 | 6.374 | 5.016 |
+
+O plano de métricas percorreu as parcelas em 30 `Bitmap Heap Scan`. O índice parcial foi escolhido e a leitura do heap permaneceu. Os valores das 30 lojas ficaram iguais. O ganho observado ficou abaixo de 1 ms na consulta reduzida. Uma mudança de índice ou do agrupamento das métricas ainda precisa ser verificada no cenário completo.
