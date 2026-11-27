@@ -26,7 +26,9 @@ test("Pix, payoff and Asaas boleto reserve the sale before charging the provider
   assert.ok(installment.indexOf('"reserve_installment_pix"') < installment.indexOf("await createPixCharge"));
   assert.match(installment, /attach_reserved_installment_pix/);
   assert.ok(payoff.indexOf('"reserve_sale_payoff"') < payoff.indexOf("await createPixCharge"));
-  assert.match(payoff, /attach_reserved_sale_payoff_charge/);
+  assert.match(payoff, /attach_customer_app_sale_payoff_charge/);
+  const payoffAttachment = read("supabase/migrations/202611270465_customer_payoff_product_events.sql");
+  assert.match(payoffAttachment, /perform public\.attach_reserved_sale_payoff_charge\(p_sale_id,p_reservation_id/);
   assert.ok(boleto.indexOf('"reserve_installment_boleto"') < boleto.indexOf("await createBoletoCharge"));
   assert.match(boleto, /attach_reserved_asaas_boleto/);
 });

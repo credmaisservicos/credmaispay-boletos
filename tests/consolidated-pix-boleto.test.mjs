@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
 
@@ -28,7 +29,10 @@ function setup(kind, outcome) {
   } };
   const dependencies = {
     "@/lib/bank/asaas": bank,
-    "@/lib/customer/session": { customerRpc: async () => ({ sale_id: "sale", items: [{}, {}], numbers: [1, 2], amount_cents: 4000 }) },
+    "@/lib/customer/session": {
+      customerRpc: async () => ({ sale_id: "sale", items: [{}, {}], numbers: [1, 2], amount_cents: 4000 }),
+      sha256: value => createHash("sha256").update(value).digest("hex"),
+    },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
     "@/lib/logger": { logger },
   };
@@ -42,7 +46,7 @@ for (const kind of ["payoff", "bundle"]) {
     const { calls, run } = setup(kind, "ok");
     assert.equal((await run()).ok, true);
     assert.deepEqual(calls.slice(1, 6), [...boletos.flatMap(id => [`cancel:${id}`, `reconcile:${id}`]), "create"]);
-    assert.match(calls.at(-1), /^attach_reserved_/);
+    assert.equal(calls.at(-1), kind === "payoff" ? "attach_customer_app_sale_payoff_charge" : "attach_reserved_installment_bundle_charge");
   });
 
   for (const outcome of ["error", "paid"]) {

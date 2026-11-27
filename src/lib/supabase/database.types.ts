@@ -7444,6 +7444,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      attach_customer_app_sale_payoff_charge: {
+        Args: {
+          p_amount_cents: number
+          p_charge_id: string
+          p_copy_paste: string
+          p_expires_at: string
+          p_reservation_id: string
+          p_sale_id: string
+          p_session_hash: string
+        }
+        Returns: undefined
+      }
       attach_consultation_provider: {
         Args: { p_id: string; p_provider_id: string; p_sandbox: boolean }
         Returns: undefined

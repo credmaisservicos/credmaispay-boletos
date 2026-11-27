@@ -1,7 +1,7 @@
 import "server-only";
 import { cancelOpenCharge, createPixCharge, getBankConfig } from "@/lib/bank/asaas";
 import { cancelReservedBoletos } from "@/lib/bank/reserved-boletos";
-import { customerRpc } from "@/lib/customer/session";
+import { customerRpc, sha256 } from "@/lib/customer/session";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -89,9 +89,16 @@ export async function issuePayoffPix(token: string, saleId: string): Promise<Pay
     chargeId = charge.id;
     if (!charge.id || !charge.copyPaste) { await cancelUnattached(); await releaseReservation(); return { ok: false, reason: "failed" }; }
     attachmentAttempted = true;
-    const { error } = await admin.rpc("attach_reserved_sale_payoff_charge", {
+    const attachment = {
       p_sale_id: payoff.sale_id, p_reservation_id: reservationId, p_charge_id: charge.id, p_copy_paste: charge.copyPaste, p_expires_at: charge.expiresAt, p_amount_cents: amountCents,
+    };
+    const recorded = await admin.rpc("attach_customer_app_sale_payoff_charge", {
+      ...attachment, p_session_hash: sha256(token),
     });
+    // The schema cache can lag a migration. PGRST202 means PostgREST did not execute the RPC.
+    const { error } = recorded.error?.code === "PGRST202"
+      ? await admin.rpc("attach_reserved_sale_payoff_charge", attachment)
+      : recorded;
     if (error) {
       logger.error({ code: error.code, saleId }, "Failed to attach payoff charge");
       if (error.code) { await cancelUnattached(); await releaseReservation(); }

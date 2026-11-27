@@ -13,6 +13,8 @@ A medição usa a unidade da transição no banco e a flag `metricas_de_uso`. No
 | `sale.completed` | A venda de crédito é criada durante a conclusão na loja. Uma devolução ou segunda via não cria outro evento. |
 | `contract.link_sent` | A operação de envio inicial do link chega a `sent` com confirmação do provedor ou conciliação. A repetição da mesma operação não conta. Uma nova emissão ou outro canal confirmado conta separadamente. Cópia manual e lembretes ficam fora da medida. |
 | `contract.accepted` | O contrato passa de pendente a aceito. `channel`, quando registrado, pode ser `portal_link`, `customer_session` ou `counter_verified`. A duração começa na aprovação anterior à venda. |
+| `customer.pix_generated` | O app do cliente anexa um Pix novo de quitação antecipada. A sessão precisa corresponder à compra e a cobrança ao registro do Asaas e da unidade. Reutilizar um código disponível fica fora da contagem. |
+| `customer.pix_paid` | O processamento do Asaas confirma e aplica o pagamento de uma quitação cuja origem foi comprovada na geração. O pagamento pode ter sido feito por outra pessoa no banco. |
 
 `duration_minutes` guarda minutos inteiros de 0 a 43.200. A propriedade fica ausente quando falta a origem, as datas estão fora de ordem ou o intervalo ultrapassa 30 dias. O evento continua na contagem. As demais propriedades são vazias. IDs de clientes, propostas, vendas, links e documentos ficam nos registros operacionais. A base de eventos não recebe esses identificadores, valores, texto livre, nome, CPF ou IP.
 
@@ -20,4 +22,6 @@ Os totais contam transições no período selecionado. Reenvios de análise e en
 
 O controle temporário do abandono fica em tabela privada com referência ao rascunho, à unidade e ao prazo. Ele é removido no primeiro envio ou quando o prazo é processado. Ao retirar a unidade da medição, o sistema cancela os prazos futuros. Os prazos já completados conservam o horário original. Reativar a medição deixa o histórico como estava e só cria prazos para novos rascunhos medidos. O cron de retenção resolve até 500 prazos a cada execução.
 
-A conclusão das quatro etapas do formulário ainda precisa de um marco persistido no servidor. Seguem pendentes os eventos de login e Pix do cliente, os erros por tela e os envios de links fora da operação confirmada.
+A origem da quitação fica em um registro operacional privado com a referência da compra e da cobrança. A medição verifica a flag na emissão e na liquidação. Cobranças antigas, parcelas individuais, acordo, lote, entrada, Pix Automático e QR de boleto exibido no app ficam fora dos eventos de Pix.
+
+A conclusão das quatro etapas do formulário ainda precisa de um marco persistido no servidor. Seguem pendentes o login do cliente, a cobertura das demais modalidades de Pix, os erros por tela e os envios de links fora da operação confirmada.
