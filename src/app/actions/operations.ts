@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 import { MESSAGE_KEYS } from "@/lib/messages/templates";
-import { supportCategory, supportFormValues, supportId, supportListQuery, type SupportFormState } from "@/lib/support-form-state";
+import { supportCategory, supportFormValues, supportId, supportListQuery, supportPriority, type SupportFormState } from "@/lib/support-form-state";
 import { storeListPage } from "@/lib/store/list-filters";
 import { listReturnQuery } from "@/lib/operator/list-return";
 
@@ -181,10 +181,10 @@ export async function updateSupportTicket(formData: FormData) {
   const context = await requireOperatorAction(null);
   const id = z.uuid().safeParse(field(formData, "ticket_id"));
   const category = supportCategory(field(formData, "category"));
-  const priority = z.enum(["normal", "alta"]).safeParse(field(formData, "priority"));
+  const priority = supportPriority(field(formData, "priority"));
   const assignee = formData.get("mine") ? { success: true as const, data: context.user.id } : field(formData, "assignee") ? z.uuid().safeParse(field(formData, "assignee")) : { success: true as const, data: null };
-  if (!id.success || !category || !priority.success || !assignee.success) redirect("/operador/suporte?erro=dados");
-  const { error } = await context.client.rpc("operator_update_support_ticket", { p_id: id.data, p_assignee: assignee.data, p_category: category, p_priority: priority.data });
+  if (!id.success || !category || !priority || !assignee.success) redirect("/operador/suporte?erro=dados");
+  const { error } = await context.client.rpc("operator_update_support_ticket", { p_id: id.data, p_assignee: assignee.data, p_category: category, p_priority: priority });
   if (error) redirect(`/operador/suporte/${id.data}?erro=classificar&retorno=${encodeURIComponent(supportListQuery(field(formData, "return_query"), true))}`);
   revalidatePath("/operador/suporte");
   redirect(`/operador/suporte/${id.data}?${new URLSearchParams({ equipe: "1", retorno: supportListQuery(field(formData, "return_query"), true) })}`);

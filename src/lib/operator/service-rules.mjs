@@ -5,6 +5,10 @@ const brazilDay = (ms) => new Date(ms - 3 * HOUR).getUTCDay();
 export function slaStatus(createdIso, now = Date.now()) {
   let due = Date.parse(createdIso) + 24 * HOUR;
   while ([0, 6].includes(brazilDay(due))) due += 24 * HOUR;
+  return deadlineStatus(due, now);
+}
+
+export function deadlineStatus(due, now = Date.now()) {
   const minutes = Math.round(Math.abs(due - now) / 60000);
   const span = minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.round(minutes / 60)} h` : `${Math.round(minutes / 1440)} dias`;
   return due >= now ? { late: false, text: `vence em ${span}` } : { late: true, text: `atrasado ${span}` };

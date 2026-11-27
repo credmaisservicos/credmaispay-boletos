@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { prepareHelp, makeHelpReply, prepareTutorialHelp } from "../src/lib/support-knowledge.mjs";
+import { helpGuidesForPath, prepareHelp, makeHelpReply, prepareTutorialHelp, supportGuideReplies } from "../src/lib/support-knowledge.mjs";
+
+test("support shares the 20 standard answers with operator replies and limits related help by capability", () => {
+  const replies = supportGuideReplies("antecipacao");
+  assert.equal(new Set(replies.map(reply => reply.id)).size, 20);
+  assert.equal(replies[0].id, "guide-antecipacao");
+  assert.equal(helpGuidesForPath("/loja/repasses", { finance: false }).length, 0);
+  assert.ok(helpGuidesForPath("/loja/repasses", { finance: true }).some(guide => guide.id === "antecipacao"));
+  assert.ok(helpGuidesForPath("/loja/solicitacoes/qa", { sales: true }).some(guide => guide.id === "documentos"));
+  assert.equal(helpGuidesForPath("/loja/repasses-indev", { finance: true }).length, 0);
+});
 
 test("answers verified operational questions and respects the store role", () => {
   const result = prepareHelp("Como consultar os repasses?", { finance: true, sales: true });

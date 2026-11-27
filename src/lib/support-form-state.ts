@@ -6,6 +6,11 @@ export const SUPPORT_CATEGORIES = {
   repasse: "Repasse", antecipacao: "Antecipação", mensalidade: "Mensalidade",
   cobranca: "Cobrança", acesso: "Acesso", cadastro: "Cadastro", sistema: "Sistema", outro: "Outro",
 } as const;
+export const SUPPORT_PRIORITIES = { normal: "Normal", alta: "Alta", critica: "Crítica" } as const;
+
+export function supportPriority(value: string | null | undefined) {
+  return value && Object.hasOwn(SUPPORT_PRIORITIES, value) ? value as keyof typeof SUPPORT_PRIORITIES : undefined;
+}
 
 export type SupportCategory = keyof typeof SUPPORT_CATEGORIES;
 export type SupportFormState = { message?: string; values?: Record<string, string> };
@@ -43,7 +48,8 @@ export function supportListQuery(raw: string, operator: boolean) {
     if (category) output.set("categoria", category);
     const owner = input.get("responsavel");
     if (owner === "comigo" || owner === "sem-responsavel" || supportId(owner)) output.set("responsavel", owner!);
-    if (input.get("prioridade") === "alta") output.set("prioridade", "alta");
+    const priority = supportPriority(input.get("prioridade"));
+    if (priority) output.set("prioridade", priority);
   }
   const page = storeListPage(input.get("pagina") ?? undefined);
   if (page > 1) output.set("pagina", String(page));

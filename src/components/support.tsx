@@ -9,11 +9,12 @@ import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type Interna
 import { PendingSubmit } from "@/components/pending-submit";
 import { StoreToast } from "@/components/store/store-toast";
 import { SupportReplyForm, SupportConversationView } from "@/components/support-forms";
-import { SupportStatus, supportPath, type SupportArea } from "@/components/support-inbox";
+import { SupportResponseDeadline, SupportStatus, supportPath, type SupportArea } from "@/components/support-inbox";
 import { ErrorNote } from "@/components/ui";
 import { contactLinks } from "@/lib/operator/service-rules.mjs";
 import { storeListPage } from "@/lib/store/list-filters";
-import { SUPPORT_CATEGORIES, supportCategory, supportId, supportListQuery, supportProtocol } from "@/lib/support-form-state";
+import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, supportCategory, supportId, supportListQuery, supportPriority, supportProtocol } from "@/lib/support-form-state";
+import { supportGuideReplies } from "@/lib/support-knowledge.mjs";
 import { formatDay, formatDateTime } from "@/lib/ui/labels";
 
 type Area = SupportArea;
@@ -61,7 +62,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
   ]);
   // Files of the conversation (both sides) and the operator-only team data. Each read fails alone: the thread still opens.
   const operatorSide = area === "operator";
-  const [{ data: files, error: filesError }, workflow, operatorRows, noteRows, payout, fee, events] = await Promise.all([
+  const [{ data: files, error: filesError }, workflow, operatorRows, noteRows, payout, fee, events, responseDeadline] = await Promise.all([
     client.from("support_attachments").select("id, file_name, from_operator, created_at").eq("ticket_id", id).order("created_at"),
     client.from("support_tickets").select("assignee_id, category, priority").eq("id", id).maybeSingle(),
     operatorSide ? client.from("user_memberships").select("user_id, display_name").eq("role", "operator").eq("active", true).limit(100) : null,
@@ -69,6 +70,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
     (operatorSide || financial) && ticket.payout_id ? client.from("store_payouts").select("created_at").eq("id", ticket.payout_id).maybeSingle() : null,
     (operatorSide || financial) && ticket.fee_id ? client.from("store_fees").select("due_on").eq("id", ticket.fee_id).maybeSingle() : null,
     client.from("support_ticket_events").select("id, event_type, created_at").eq("ticket_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50),
+    ticket.status === "open" ? client.rpc("support_response_deadline", { p_id: id }) : { data: null },
   ]);
   const operators = (operatorRows?.data ?? []) as TeamOperator[];
   const authors = new Map(operators.map((item) => [item.user_id, item.display_name || "Operador"]));
@@ -81,6 +83,8 @@ export async function SupportThread({ client, area, id, query, userId, financial
 
   const paused = operatorSide && ticket.status !== "closed" && Boolean(ticket.paused_until && Date.parse(ticket.paused_until) > clock());
   const category = supportCategory(workflow?.data?.category);
+  const priority = supportPriority(workflow?.data?.priority);
+  const quickReplies = operatorSide ? [...supportGuideReplies(category), ...(replies ?? [])] : [];
   const eventsFound = events.data ?? [];
   const latestActivity = [
     { key: "opened", label: "Chamado aberto", at: ticket.created_at },
@@ -105,7 +109,8 @@ export async function SupportThread({ client, area, id, query, userId, financial
         {category && <span>{SUPPORT_CATEGORIES[category]}</span>}
         <span>Atualizado em {formatDateTime(ticket.last_message_at)}</span>
         {paused && <span>Em pausa até {formatDateTime(ticket.paused_until)}</span>}
-        {workflow?.data?.priority === "alta" && <span className="support-priority">Prioridade alta</span>}
+        {priority && priority !== "normal" && <span className="support-priority">Prioridade {SUPPORT_PRIORITIES[priority].toLocaleLowerCase("pt-BR")}</span>}
+        {!paused && typeof responseDeadline.data === "string" && <SupportResponseDeadline deadline={responseDeadline.data} area={area} />}
         {operatorSide && workflow?.data?.assignee_id && <span>Respons?vel {authors.get(workflow.data.assignee_id) ?? "Operador"}</span>}
       </div>
       {application?.protocol && <Link className="table-link" href={(operatorSide ? "/operador" : "/loja") + "/solicitacoes/" + ticket.application_id}>Solicita??o {application.protocol}</Link>}
@@ -139,7 +144,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
       </details> : null}
       {filesError && <ErrorNote>Não foi possível carregar os arquivos da conversa.</ErrorNote>}
       <SupportReplyForm draftKey={[userId, ticket.store_id, ticket.id, messagePage].join(":")} ticketId={ticket.id} closed={ticket.status === "closed"}
-        operator={operatorSide} replies={replies ?? []} returnQuery={returnQuery} messagePage={messagePage}
+        operator={operatorSide} replies={quickReplies} returnQuery={returnQuery} messagePage={messagePage}
         replyVars={{ nome: store?.responsible_name ?? undefined, loja: store?.name, protocolo: application?.protocol ?? undefined }} />
       {ticket.status !== "closed" && <details className="support-tools" open={Boolean(query.anexo && query.anexo !== "1")}>
         <summary>Anexar arquivo</summary>
@@ -152,7 +157,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
       <form action={manageSupportCase} className="support-control-actions">
         <input type="hidden" name="ticket_id" value={ticket.id} />
         <input type="hidden" name="return_query" value={returnQuery} />
-        {(!paused && workflow?.data?.priority !== "alta") && <PendingSubmit className="button-secondary" name="operation" value="escalonar" pendingLabel="Atualizando…">Escalonar prioridade</PendingSubmit>}
+        {(!paused && priority && priority !== "critica") && <PendingSubmit className="button-secondary" name="operation" value="escalonar" pendingLabel="Atualizando…">Escalonar prioridade</PendingSubmit>}
         {paused ? <PendingSubmit className="button-secondary" name="operation" value="retomar" pendingLabel="Retomando…">Retomar chamado</PendingSubmit>
           : <details><summary>Pausar chamado</summary>
             <div className="support-actions"><PendingSubmit className="button-secondary" name="operation" value="pausar_1h" pendingLabel="Pausando…">1 hora</PendingSubmit>
@@ -171,7 +176,8 @@ export async function SupportThread({ client, area, id, query, userId, financial
         {!responsible && !storeLine && <p className="form-microcopy">Nenhum telefone cadastrado para esta loja.</p>}</section>
       <TeamAssign action={updateSupportTicket} legend="Responsável e transferência" hidden={{ ticket_id: ticket.id, return_query: returnQuery }} operators={operators} current={workflow?.error || !workflow?.data ? undefined : workflow.data.assignee_id ?? null}>
         <label htmlFor="ticket-category">Assunto<select id="ticket-category" name="category" defaultValue={workflow?.data?.category ?? "outro"}>{Object.entries(SUPPORT_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <label htmlFor="ticket-priority">Prioridade<select id="ticket-priority" name="priority" defaultValue={workflow?.data?.priority ?? "normal"}><option value="normal">Normal</option><option value="alta">Alta</option></select></label>
+        <label htmlFor="ticket-priority">Prioridade<select id="ticket-priority" name="priority" defaultValue={priority ?? "normal"}>
+          {Object.entries(SUPPORT_PRIORITIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </TeamAssign>
       <InternalNotes entity="support_ticket" entityId={ticket.id} notes={noteRows?.error ? null : (noteRows?.data ?? []) as InternalNote[]} authors={authors} hidden={{ return_query: returnQuery }} />
       </div>}

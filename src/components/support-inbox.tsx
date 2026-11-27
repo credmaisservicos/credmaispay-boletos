@@ -3,12 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Search } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
-import { slaStatus } from "@/lib/operator/service-rules.mjs";
+import { deadlineStatus } from "@/lib/operator/service-rules.mjs";
 import { ListPagination } from "@/components/list-pagination";
 import { SupportTicketForm } from "@/components/support-forms";
 import { formatDay, formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { storeListPage } from "@/lib/store/list-filters";
-import { SUPPORT_CATEGORIES, supportId, supportListQuery, supportProtocol } from "@/lib/support-form-state";
+import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, supportId, supportListQuery, supportPriority, supportProtocol } from "@/lib/support-form-state";
 
 export type SupportArea = "operator" | "store";
 type Ticket = {
@@ -16,6 +16,7 @@ type Ticket = {
   store_name: string | null; parent_name: string | null; store_city: string | null;
   protocol: string | null; last_message_at: string; requested_reply_at: string | null;
   assignee_id: string | null; priority: string; unread: boolean; paused: boolean; paused_until: string | null;
+  response_due_at?: string | null;
 };
 type Inbox = { items: Ticket[]; count: number; counts: Record<string, number> };
 type Store = { id: string; name: string; city: string | null; parent_store_id: string | null };
@@ -24,6 +25,14 @@ type Agent = { user_id: string; display_name: string | null };
 const clock = () => Date.now();
 
 export const supportPath = (area: SupportArea) => area === "operator" ? "/operador/suporte" : "/loja/suporte";
+export function SupportResponseDeadline({ deadline, area, now = Date.now() }: { deadline: string; area: SupportArea; now?: number }) {
+  const due = Date.parse(deadline);
+  if (!Number.isFinite(due)) return null;
+  const wait = deadlineStatus(due, now);
+  return <span className={wait.late ? "support-priority" : "status-pill"} title={formatDateTime(deadline)}>
+    {area === "operator" ? `Prazo de resposta ${wait.text}` : wait.late ? "Prazo de resposta vencido" : `Resposta até ${formatDateTime(deadline)}`}
+  </span>;
+}
 export function SupportStatus({ area, status, requested = false }: { area: SupportArea; status: string; requested?: boolean }) {
   const label = status === "closed" ? "Encerrado" : status === "open"
     ? (area === "operator" ? "Aguardando atendimento" : "Aguardando resposta")
@@ -104,6 +113,7 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
     {formError && <p className="form-error" role="alert">Não foi possível concluir a ação. Confira o chamado e tente novamente.</p>}
     {creating && <NewSupportCase {...{ client, operator, userId, query, stores, storeId, storeName, financial, returnQuery, threadHref, cancelHref: href(page), selectedStore }} />}
     {!compact && assistant}
+    {!compact && <p className="form-microcopy">Prazos de resposta · Crítica em 1 hora, alta em 4 horas e normal em 1 dia útil.</p>}
     <section className="support-sheet" aria-label="Chamados">
       <div className="support-toolbar">
         {!compact && <FilterChips active={active} items={tabs.map(({ key, label }) => ({
@@ -132,7 +142,8 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
                 <option value="">Todos</option><option value="comigo">Comigo</option><option value="sem-responsavel">Sem responsável</option>
                 {agents.filter(item => item.user_id !== userId).map(item => <option key={item.user_id} value={item.user_id}>{item.display_name || "Operador"}</option>)}
               </select></label>
-              <label>Prioridade<select name="prioridade" defaultValue={priority ?? ""}><option value="">Todas</option><option value="alta">Alta</option></select></label>
+              <label>Prioridade<select name="prioridade" defaultValue={priority ?? ""}><option value="">Todas</option>
+                {Object.entries(SUPPORT_PRIORITIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             </div>
             <button className="button-secondary" type="submit">Aplicar filtros</button>
           </details>}
@@ -142,7 +153,7 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
       {result.error && <ErrorNote retry>Não foi possível carregar os chamados.</ErrorNote>}
       {!result.error && !data?.items.length && <p className="empty-state support-empty">{term || filtersApplied ? "Nenhum chamado encontrado com esses filtros." : "Nenhum chamado nesta situação."}</p>}
       {data && data.items.length > 0 && <ul className="support-tickets">{data.items.map(ticket => {
-        const wait = operator && ticket.status === "open" && !ticket.paused ? slaStatus(ticket.last_message_at, now) : null;
+        const severity = supportPriority(ticket.priority);
         return <li key={ticket.id}>
         <Link className="support-ticket" aria-current={ticket.id === selectedId ? "page" : undefined} href={threadHref(ticket.id)} prefetch={false}>
           <span className="support-ticket-description">
@@ -152,11 +163,12 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
           </span>
           <span className="support-ticket-state">
             {ticket.unread && <span className="support-unread">Nova mensagem</span>}
-            {operator && ticket.priority === "alta" && <span className="support-priority">Prioridade alta</span>}
+            {severity && severity !== "normal" && <span className="support-priority">Prioridade {SUPPORT_PRIORITIES[severity].toLocaleLowerCase("pt-BR")}</span>}
             {operator && ticket.paused && ticket.paused_until ? <span className="status-pill">Pausado até {formatDateTime(ticket.paused_until)}</span>
               : <SupportStatus area={area} status={ticket.status} requested={ticket.requested_reply_at === ticket.last_message_at} />}
             <time dateTime={ticket.last_message_at} title={formatDateTime(ticket.last_message_at)}>{waitLabel(ticket.last_message_at, now)}</time>
-            {wait?.late && <span className="support-priority">Prazo interno {wait.text}</span>}
+            {ticket.status === "open" && !ticket.paused && ticket.response_due_at &&
+              <SupportResponseDeadline deadline={ticket.response_due_at} area={area} now={now} />}
           </span>
         </Link>
       </li>; })}</ul>}

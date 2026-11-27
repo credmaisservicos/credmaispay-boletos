@@ -10551,6 +10551,7 @@ export type Database = {
       store_onboarding_status: { Args: never; Returns: Json }
       operator_store_onboarding_status: { Args: { p_store_id: string }; Returns: Json }
       notify_idle_store_onboarding: { Args: never; Returns: number }
+      support_response_deadline: { Args: { p_id: string }; Returns: string | null }
       install_store_terms_branch: { Args: { p_id: string; p_actor: string; p_unit: Json }; Returns: boolean }
       withdraw_store_terms_publication: { Args: { p_id: string }; Returns: undefined }
       store_terms_signing_context: { Args: never; Returns: Json }

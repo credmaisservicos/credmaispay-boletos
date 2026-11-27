@@ -9,12 +9,16 @@ import { findGuide, guideForPath, START_HERE } from "@/lib/store/tutorial";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { RestartTourButton } from "@/components/store/store-tour";
 import { InstallApp } from "@/app/cliente/install-app";
+import { helpGuidesForPath } from "@/lib/support-knowledge.mjs";
 
 export default async function StoreHelpPage({ searchParams }: { searchParams: Promise<{ q?: string; tela?: string }> }) {
   const params = await searchParams;
   const term = String(params.q ?? "").trim().slice(0, 80);
   const guide = typeof params.tela === "string" ? guideForPath(params.tela.slice(0, 200)) : undefined;
   const { client, membership } = await requireStore(true);
+  const relatedHelp = typeof params.tela === "string" ? helpGuidesForPath(params.tela.slice(0, 200), {
+    finance: storeCan(membership, "financeiro"), sales: storeCan(membership, "vender"),
+  }) : [];
   const canReadSupport = storeCan(membership, "suporte_ler");
   const newTicketHref = canReadSupport && storeCan(membership, "suporte_editar") ? "/loja/suporte?novo=1#novo" : undefined;
   const [{ data: settings, error: settingsError }, { data: storeFees, error: feesError }] = await Promise.all([
@@ -67,6 +71,10 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
   return <div className="page-content ob-page ls-help">
     <header className="ob-hello om-rise"><div><h1>Central de ajuda</h1><p>Busque uma dúvida ou comece pelos guias.</p></div><div className="ob-acts"><RestartTourButton /><Link className="ob-btn" href="/loja/tutorial">Tutorial</Link><Link className="ob-btn" href="/loja/treinamento">Treinamento</Link>{canReadSupport && <Link className="ob-btn is-dark" href="/loja/suporte">Suporte</Link>}</div></header>
     {guide && <div className="info-banner"><strong>Guia da tela anterior</strong> <Link className="table-link" href={`/loja/tutorial/${guide.slug}`}>{guide.title}</Link></div>}
+    {relatedHelp.length > 0 && <section className="detail-card mb-3" aria-label="Respostas sobre a tela anterior">
+      <h2>Dúvidas desta tela</h2>
+      {relatedHelp.map(item => <details key={item.id}><summary className="disclosure-button">{item.title}</summary><p>{item.answer}</p></details>)}
+    </section>}
     <div className="ls-help-top">
       <section className="ob-card ob-dark ls-help-hero om-rise" aria-label="Buscar na ajuda">
         <h2>Qual é a sua dúvida?</h2>

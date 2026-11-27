@@ -38,14 +38,14 @@ export const HELP_GUIDES = {
   },
   repasses: {
     category: "repasse", capability: "finance", clues: ["repasse", "repasses", "recebimento", "recebimentos", "liquido", "comissao"],
-    title: "Consultar repasses",
-    answer: "Abra Repasses, selecione o período e procure o registro pelo protocolo ou cliente. Confira a situação, o valor líquido e a data de conclusão. Se precisar de conferência da equipe, use Pedir ajuda na linha do repasse.",
+    title: "Consultar o registro de recebimento",
+    answer: "Abra Antecipações, selecione o período e procure o registro pelo protocolo ou cliente. Confira a situação, o valor líquido e a data de conclusão. Quando precisar de conferência da equipe, use Pedir ajuda na linha do registro.",
     href: "/loja/repasses",
   },
   antecipacao: {
     category: "antecipacao", capability: "finance", clues: ["antecipar", "antecipacao", "antecipacoes"],
     title: "Acompanhar uma antecipação",
-    answer: "Abra Repasses e consulte o registro da antecipação. A linha do item indica a etapa atual e permite abrir um chamado com o repasse já vinculado.",
+    answer: "Abra Antecipações e consulte o registro. A linha do item indica a etapa atual e permite abrir um chamado com a antecipação já vinculada.",
     href: "/loja/repasses",
   },
   mensalidade: {
@@ -126,11 +126,28 @@ const actionWords = ["como", "onde", "qual", "quais", "consultar", "enviar", "ba
 const normalize = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 const has = (text, phrase) => (" " + text + " ").includes(" " + phrase + " ");
 
+/** @param {{finance?: boolean, sales?: boolean}} access */
+function visibleHelpGuides(access) {
+  return Object.entries(HELP_GUIDES).filter(([, guide]) =>
+    !("capability" in guide) || (guide.capability === "finance" ? access.finance : access.sales));
+}
+
+/** @param {string | undefined} category */
+export function supportGuideReplies(category) {
+  return Object.entries(HELP_GUIDES).sort((a, b) => Number(b[1].category === category) - Number(a[1].category === category))
+    .map(([key, guide]) => ({ id: "guide-" + key, title: guide.title, body: guide.answer }));
+}
+
+/** @param {string} path @param {{finance?: boolean, sales?: boolean}} access */
+export function helpGuidesForPath(path, access) {
+  return visibleHelpGuides(access).flatMap(([id, guide]) => path === guide.href || path.startsWith(guide.href + "/")
+    ? [{ id, title: guide.title, answer: guide.answer }] : []);
+}
+
 /** @param {string} question @param {{finance?: boolean, sales?: boolean}} access */
 export function prepareHelp(question, access = {}) {
   const text = normalize(question);
-  const ranked = Object.entries(HELP_GUIDES)
-    .filter(([, guide]) => !("capability" in guide) || (guide.capability === "finance" ? access.finance : access.sales))
+  const ranked = visibleHelpGuides(access)
     .map(([id, guide]) => ({ id, category: guide.category, matched: guide.clues.filter(clue => has(text, clue)) }))
     .filter(item => item.matched.length)
     .sort((a, b) => score(b.matched) - score(a.matched));
