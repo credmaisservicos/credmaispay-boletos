@@ -35,7 +35,7 @@ import { VerificationCard, type VerificationRow } from "@/components/verificatio
 import { flagDocument } from "@/app/actions/improvements";
 import { CollectionContactForm, CollectionHistory, type CollectionContact } from "@/components/billing/collection-contact";
 import { ApplicationStatus, StatusSteps } from "@/components/ui";
-import { formatInstallmentBreakdown, frequencyLabel, storeMaxInstallments } from "@/lib/billing/payment-terms";
+import { formatInstallmentBreakdown, frequencyLabel, paymentComposition, storeMaxInstallments } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { contactLinks } from "@/lib/operator/service-rules.mjs";
 import { CountUp } from "@/components/operator/count-up";
@@ -334,12 +334,10 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <section className="detail-card">
           <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
           <div className="detail-data-grid">
-            {application.proposed_cash_price_cents != null && <>
-              <Data label="Preço à vista" value={formatCents(application.proposed_cash_price_cents)} />
-              <Data label="Comissão incluída" value={formatCents(application.proposed_sale_amount_cents - application.proposed_cash_price_cents)} />
-            </>}
             <Data label={application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
             <Data label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
+            {paymentComposition({ saleAmountCents: application.proposed_sale_amount_cents, entryCents: application.proposed_entry_cents,
+              cashPriceCents: application.proposed_cash_price_cents }).map(({ label, cents }) => <Data key={label} label={label} value={formatCents(cents)} />)}
             <Data label="Parcelamento proposto" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
             <Data label="Primeiro vencimento" value={formatDay(application.proposed_first_due_on)} />
             {!company && <Data label="Renda mensal informada" value={income == null ? "—" : formatCents(income)} />}
@@ -364,6 +362,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <Data label="Acréscimo por parcela" value={`${(decision.approved_addon_rate_bps / 100).toFixed(2).replace(".", ",")}%`} />
             <Data label="Parcelamento" value={formatInstallmentBreakdown(decision.approved_installment_count, decision.approved_total_installments_cents, formatCents)} />
             <Data label="Total das parcelas" value={formatCents(decision.approved_total_installments_cents)} />
+            {paymentComposition({ saleAmountCents: decision.approved_sale_amount_cents, entryCents: decision.approved_entry_cents,
+              cashPriceCents: application.proposed_cash_price_cents, totalInstallmentsCents: decision.approved_total_installments_cents })
+              .map(({ label, cents }) => <Data key={label} label={label} value={formatCents(cents)} />)}
             <Data label="Validade" value={formatDay(decision.valid_until)} />
           </div>}
           {decision.action === "approved" && <p className="status-explainer !mt-0 mb-2">Em relação à proposta: valor {Number(decision.approved_sale_amount_cents) === Number(application.proposed_sale_amount_cents) ? "igual" : `${formatCents(Number(decision.approved_sale_amount_cents))} (proposta ${formatCents(Number(application.proposed_sale_amount_cents))})`} · entrada {Number(decision.approved_entry_cents) === Number(application.proposed_entry_cents) ? "igual" : `${formatCents(Number(decision.approved_entry_cents))} (proposta ${formatCents(Number(application.proposed_entry_cents))})`} · parcelas {decision.approved_installment_count === application.proposed_installment_count ? "iguais" : `${decision.approved_installment_count}x (proposta ${application.proposed_installment_count}x)`}.</p>}

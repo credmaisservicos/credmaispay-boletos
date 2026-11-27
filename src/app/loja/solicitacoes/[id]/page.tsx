@@ -41,7 +41,7 @@ import { IdentityLinkForm } from "@/components/identity-link-form";
 import type { SaleCancellationPreview } from "@/components/cancel-form";
 import { storeCan } from "@/lib/store/permissions";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
-import { formatInstallmentBreakdown, frequencyLabel } from "@/lib/billing/payment-terms";
+import { formatInstallmentBreakdown, frequencyLabel, paymentComposition } from "@/lib/billing/payment-terms";
 import { requireStoreCan } from "@/lib/store/context";
 import { loadStoreApplication } from "@/lib/store/load-application";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -281,6 +281,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           <div className="detail-data-grid">
             <Data label={cashPrice != null ? "Preço no crediário antes dos juros" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
             <Data label="Entrada proposta" value={formatCents(application.proposed_entry_cents)} />
+            {paymentComposition({ saleAmountCents: application.proposed_sale_amount_cents, entryCents: application.proposed_entry_cents, cashPriceCents: cashPrice })
+              .map(({ label, cents }) => <Data key={label} label={label} value={formatCents(cents)} />)}
             <Data label="Parcelamento" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
             <Data label="Primeiro vencimento sugerido" value={formatDay(application.proposed_first_due_on)} />
           </div>
@@ -294,6 +296,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
               <Data label="Acréscimo por parcela" value={`${(decision.approved_addon_rate_bps / 100).toFixed(2).replace(".", ",")}%`} />
               <Data label="Parcelamento" value={formatInstallmentBreakdown(decision.approved_installment_count, decision.approved_total_installments_cents, formatCents)} />
               <Data label="Total das parcelas" value={formatCents(decision.approved_total_installments_cents)} />
+              {paymentComposition({ saleAmountCents: decision.approved_sale_amount_cents, entryCents: decision.approved_entry_cents,
+                cashPriceCents: cashPrice, totalInstallmentsCents: decision.approved_total_installments_cents })
+                .map(({ label, cents }) => <Data key={label} label={label} value={formatCents(cents)} />)}
             </div>}
             {decision.reason && <p className="decision-reason mt-3">{decision.reason}</p>}
             {expiredApproval && <p className="decision-reason mt-3">A validade da aprovação terminou. Envie uma nova solicitação para este cliente se ele quiser continuar com a compra.</p>}

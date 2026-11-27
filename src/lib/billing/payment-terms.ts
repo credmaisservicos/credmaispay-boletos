@@ -38,6 +38,32 @@ export function formatInstallmentBreakdown(count: number | null | undefined, tot
   return `${first} de ${money(base + 1)} e ${count - extra} de ${money(base)}`;
 }
 
+/** Components recorded for the offer in cents. A suggested installment is not an exact total. */
+export function paymentComposition({ saleAmountCents, entryCents, cashPriceCents, totalInstallmentsCents }: {
+  saleAmountCents: number | null; entryCents: number | null;
+  cashPriceCents?: number | null; totalInstallmentsCents?: number | null;
+}) {
+  if (saleAmountCents == null || entryCents == null
+    || !Number.isSafeInteger(saleAmountCents) || !Number.isSafeInteger(entryCents)
+    || entryCents < 0 || saleAmountCents <= entryCents) return [];
+  if (cashPriceCents != null && (!Number.isSafeInteger(cashPriceCents)
+    || cashPriceCents <= entryCents || cashPriceCents >= saleAmountCents)) return [];
+
+  const financedCents = saleAmountCents - entryCents;
+  const rows = cashPriceCents == null ? [] : [
+    { label: "Preço à vista", cents: cashPriceCents },
+    { label: "Comissão incluída", cents: saleAmountCents - cashPriceCents },
+  ];
+  rows.push({ label: "Valor financiado", cents: financedCents });
+  if (totalInstallmentsCents != null && Number.isSafeInteger(totalInstallmentsCents) && totalInstallmentsCents >= financedCents) {
+    rows.push({ label: "Acréscimo das parcelas", cents: totalInstallmentsCents - financedCents });
+    if (entryCents > 0 && Number.isSafeInteger(totalInstallmentsCents + entryCents)) {
+      rows.push({ label: "Total com entrada", cents: totalInstallmentsCents + entryCents });
+    }
+  }
+  return rows;
+}
+
 export function calculateInstallmentTerms({
   saleAmountCents,
   entryCents,

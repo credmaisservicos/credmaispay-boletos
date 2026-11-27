@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Check, MessageSquareWarning, X } from "lucide-react";
 import { reviewApplication } from "@/app/actions/applications";
-import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { calculateInstallmentTerms, formatInstallmentBreakdown, paymentComposition, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { formatCents } from "@/lib/format";
 import { addDays } from "@/lib/ui/dates";
 import { parseMoneyCents } from "@/lib/ui/money";
@@ -62,7 +62,7 @@ export function DecisionForm({ applicationId, company, exposure, storeExposure, 
   const setReason = (value: string) => setReasons((current) => ({ ...current, [actionType]: value }));
   const saleCents = parseMoneyCents(saleAmount);
   const entryCents = parseMoneyCents(entry);
-  const rateBps = Math.round(Number(rate) * 100);
+  const rateBps = rate === "" ? NaN : Math.round(Number(rate) * 100);
   let quote: ReturnType<typeof calculateInstallmentTerms> | null = null;
   try {
     quote = calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count: Number(count), rateBps });
@@ -98,13 +98,15 @@ export function DecisionForm({ applicationId, company, exposure, storeExposure, 
         </div>
         <div className="quote-card is-compact" aria-live="polite">
           <small>Condições que a loja vai receber{changed ? " · ajustadas" : ""}</small>
-          {quote ? <>
+          {quote && !entryTooHigh && !saleTooHigh ? <>
             <strong>{formatInstallmentBreakdown(Number(count), quote.totalCents, formatCents)}</strong>
             <dl>
-              <div><dt>Saldo parcelado</dt><dd>{formatCents(saleCents - entryCents)}</dd></div>
               <div><dt>Acréscimo por parcela</dt><dd>{formatCents(quote.surchargePerInstallmentCents)}</dd></div>
               <div><dt>Total parcelado</dt><dd>{formatCents(quote.totalCents)}</dd></div>
+              {paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: quote.totalCents })
+                .map(({ label, cents }) => <div key={label}><dt>{label}</dt><dd>{formatCents(cents)}</dd></div>)}
             </dl>
+            <p className="form-microcopy">O CET anual é calculado no contrato com os vencimentos finais.</p>
           </> : <p>Confira valor, entrada, parcelas e taxa.</p>}
         </div>
         <div className="form-field"><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, validDays)} required /><small className="form-microcopy">Depois dessa data a loja não consegue concluir a venda.</small></div>
