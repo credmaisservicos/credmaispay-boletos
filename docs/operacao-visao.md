@@ -5,14 +5,16 @@ Serviço próprio do projeto `crediario`, em contêiner isolado, 100% open sourc
 ## O que faz
 | Rota | Entrada | Saída |
 |---|---|---|
-| `POST /v1/ocr` | arquivo (PDF/JPEG/PNG, tipo lido dos bytes) | texto por página, confiança, origem `ocr`, `truncated`, `timed_out` |
-| `POST /v1/identity/compare` | JSON: documento + 2–4 quadros (base64) | estados **separados** de comparação, qualidade e sinal anti-spoofing, mais `overall` |
+| `POST /v1/ocr` | arquivo (PDF/JPEG/PNG, tipo lido dos bytes) | texto por página, confiança, origem `ocr`, `truncated`. Prazo excedido retorna HTTP 504 `timeout` sem texto parcial |
+| `POST /v1/identity/compare` | JSON: documento + 2–4 quadros (base64) | comparação, qualidade, sinal antiapresentação, `overall` e `thresholds_version` |
 | `GET /healthz` | – | `{"ok":true}` |
 
 Modelos (fixados por commit/hash em `models.json`, dependências com hash em `requirements.txt`, licenças em `LICENSES.md`): RapidOCR + PP-OCRv4 (ONNX, Apache-2.0), YuNet (MIT), SFace (Apache-2.0), MiniFASNetV2 + V1SE (Apache-2.0).
 
 ## Limites e segurança
-Autenticação por `VISION_TOKEN` (Bearer, comparação em tempo constante), rede Docker **interna** (sem internet; só os apps do `crediario` entram), usuário não-root, sistema de arquivos somente leitura, `cap_drop ALL`, 0,75 vCPU com peso baixo, 768 MB de RAM **sem swap**, `pids_limit`, concorrência 1 (2ª requisição simultânea recebe 429 `ocupado` e o app tenta de novo ou cai para a leitura por imagem). Tipo real pelos primeiros bytes (HTML/EXE/ZIP/script → 415), 15 MB, 12 páginas (excedente é marcado `truncated`), 25 Mpx (bomba de pixels → 413 antes de decodificar), prazo de 90 s com resultado parcial marcado `timed_out`. O arquivo existe só na memória da requisição: nada é gravado em disco nem em log. O conteúdo do cliente nunca é executado; o PDF só é rasterizado pelo PDFium.
+Autenticação por `VISION_TOKEN` (Bearer, comparação em tempo constante), rede Docker **interna** (sem internet), usuário sem privilégios, sistema de arquivos somente para leitura, `cap_drop ALL`, 0,75 vCPU, 768 MB de RAM sem swap e `pids_limit`. A concorrência padrão é 1. Uma segunda requisição que não conseguir vaga recebe 429 `ocupado`.
+
+O tipo do arquivo vem dos primeiros bytes. O OCR aceita até 22.000.000 bytes e lê até 12 páginas. Mais páginas acionam `truncated`. Na comparação facial, cada imagem decodificada aceita até 15 MiB e o corpo JSON aceita até 45 MiB. Os limites são os padrões do worker. Uma imagem acima de 25 megapixels recebe 413 antes da decodificação. O prazo padrão de processamento é 90 s. A API descarta resultados parciais após o prazo e responde 504. O cliente também descarta respostas de versões anteriores com `timed_out` verdadeiro. Os arquivos ficam em memória durante a requisição e o PDFium rasteriza os PDFs.
 
 ## Fluxo de leitura de extratos (`analise-ia`)
 1. Texto nativo do PDF (`unpdf`), sem OCR e sem imagem.
@@ -22,8 +24,8 @@ Origem por documento e página em `application_document_pages` (fonte, motor, n�
 
 ## Captura e comparação facial
 1. Operador (permissão crédito) ou dono/equipe da unidade da proposta gera o link (`create_identity_capture`): token de 256 bits (só o hash fica no banco), 30 minutos, uso único, **um link vivo por proposta** (novo link invalida o anterior). Exige proposta enviada e foto (JPG/PNG) do documento de identidade.
-2. O cliente abre `/identidade/<token>` no próprio aparelho, marca a autorização e a câmera tira 3 quadros. A rota `/api/identidade/<token>` reivindica o token de forma atômica (consentimento + no máx. 3 tentativas), grava auditoria do acesso ao documento, baixa o documento do bucket privado, chama o worker e **o servidor** grava o veredito (`finish_identity_capture`, só `service_role`). O navegador não envia nem influencia o resultado; o cliente não vê o veredito.
-3. Estados separados: **comparação** (compatível/divergente/inconclusiva, cosseno SFace; ≥ 0,363 compatível, < 0,25 divergente), **qualidade** (rosto único, detecção, tamanho, nitidez, luz; qualidade ruim nunca vira “divergente”) e **sinal anti-spoofing** (MiniFASNet, mediana dos quadros; ≥ 0,70 sem sinal, ≤ 0,30 suspeito). `verified` exige os três favoráveis; falta de evidência é `inconclusive`. Isto **não é prova de vida homologada**: é um sinal auxiliar contra foto/tela estática, não testado contra impressão, tela, replay, injeção de câmera virtual ou deepfake.
+2. O cliente abre `/identidade/<token>` no próprio aparelho, marca a autorização e a câmera tira 3 quadros. A rota `/api/identidade/<token>` reserva o link de forma atômica, audita o acesso, baixa o documento privado e envia as imagens ao worker. O servidor grava o veredito por `finish_identity_capture` (`service_role`). Configuração inválida, resposta inválida, serviço ocupado ou indisponível devolvem a tentativa ao link ainda vigente. Uma indisponibilidade no terceiro envio também preserva o link. Uma reserva abandonada conta para o limite de três tentativas.
+3. O resultado registra a política de limiares `sface-minifasnet-v1`, os estados de comparação, qualidade e o sinal auxiliar de foto ou tela. No cosseno SFace, ≥ 0,363 indica compatibilidade e < 0,25 indica divergência. No MiniFASNet, a mediana ≥ 0,70 indica ausência de sinal e ≤ 0,30 gera alerta. `verified` exige comparação compatível, qualidade suficiente e ausência de sinal. `failed` indica divergência com qualidade suficiente. Um alerta de apresentação isolado mantém `overall` como `inconclusive`. O operador de crédito vê o histórico por link, o número de tentativas e de indisponibilidades. A homologação do sinal em câmeras, impressões, telas e apresentações físicas continua pendente.
 4. Retenção: os quadros da câmera **não são gravados** (nem no bucket). Fica só o resultado numérico em `application_identity_checks.result`, legível apenas pelo operador com permissão de crédito. Biometria nunca vai à IA financeira nem ao parecer. O resultado não decide crédito, não recusa e não bloqueia.
 
 ## Evidência de identidade no aceite

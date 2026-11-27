@@ -148,6 +148,26 @@ do $$ declare first_claim jsonb; retry_claim jsonb; denied boolean := false; beg
 end $$;
 reset role;
 
+-- Confirmed infrastructure failure on the final attempt permits a fresh lease without reusing its generation.
+insert into public.application_identity_checks(application_id, store_id, provider, status, token_hash, expires_at, attempts)
+values (current_setting('qa.case.app')::uuid, current_setting('qa.case.store')::uuid, 'vision-local', 'pending', repeat('8', 64), now() + interval '10 minutes', 2);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+do $$ declare first_claim jsonb; retry_claim jsonb; v_id uuid; begin
+  first_claim := public.claim_identity_capture(repeat('8', 64), true, 160000);
+  v_id := (first_claim ->> 'id')::uuid;
+  perform public.release_identity_capture(v_id, (first_claim ->> 'attempts')::integer, true);
+  if public.identity_capture_info(repeat('8', 64)) ->> 'state' is distinct from 'open' then raise exception 'outage consumed the final attempt'; end if;
+  retry_claim := public.claim_identity_capture(repeat('8', 64), true, 160000);
+  if (retry_claim ->> 'attempts')::integer <= (first_claim ->> 'attempts')::integer then raise exception 'stale lease generation reused'; end if;
+  perform public.release_identity_capture(v_id, (first_claim ->> 'attempts')::integer, true);
+  if not exists (select 1 from public.application_identity_checks where id = v_id and attempts = 3 and unavailable_attempts = 1 and status = 'processing') then
+    raise exception 'stale refund changed current claim';
+  end if;
+  perform public.finish_identity_capture(v_id, (retry_claim ->> 'attempts')::integer, 'inconclusive', '{}'::jsonb, 'vision-local');
+end $$;
+reset role;
+
 -- Operators (credit) read the evidence; page evidence is operator-only and written by the server.
 insert into public.application_document_pages(document_id, page, application_id, store_id, source, engine, chars, confidence_bp, text_sha256)
 values (current_setting('qa.id.doc')::uuid, 1, current_setting('qa.case.app')::uuid, current_setting('qa.case.store')::uuid, 'ocr', 'rapidocr', 120, 9100, repeat('0', 64));

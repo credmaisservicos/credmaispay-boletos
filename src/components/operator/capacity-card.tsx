@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Calculator, ScanFace } from "lucide-react";
+import { Calculator } from "lucide-react";
 import { adjustCapacity } from "@/app/actions/capacity";
 import { analyzeCapacity, reviewGroups, CADENCE_TEXT, CAPACITY_POLICY, CAPACITY_POLICY_TEXT, EXPENSE_CATEGORIES, FLAG_TEXT, type Group } from "@/lib/capacity/analyze";
 import { loadCapacity } from "@/lib/capacity/load";
 import { isPreviewMode } from "@/lib/preview/client";
 import { formatCents, formatDateTime, formatMonth } from "@/lib/ui/labels";
+import { IdentityHistory } from "./identity-history";
 
 const NOTICES: Record<string, [string, boolean]> = {
   ok: ["Ajuste registrado com a justificativa.", false],
@@ -18,15 +19,6 @@ const STATUS: Record<string, [string, string]> = {
   incomplete: ["Análise incompleta", "status-declined"],
 };
 const RUN_STATUS: Record<string, string> = { processing: "lendo", done: "lido", unavailable: "não lido", failed: "falhou" };
-const IDENTITY: Record<string, string> = {
-  not_configured: "Não configurada", pending: "Aguardando o cliente", processing: "Comparando", verified: "Rosto compatível com o documento, sem sinal de foto ou tela", failed: "Rosto divergente ou sinal de foto/tela", inconclusive: "Inconclusiva", expired: "Link expirado ou substituído",
-};
-const MATCH: Record<string, string> = { compatible: "compatível", different: "divergente", inconclusive: "inconclusiva" };
-const QUALITY: Record<string, string> = { ok: "boa", inconclusive: "insuficiente" };
-const SPOOF: Record<string, string> = { no_signal: "sem sinal de foto/tela", suspect: "sinal de foto/tela", inconclusive: "inconclusivo" };
-const REASONS: Record<string, string> = { sem_rosto: "rosto não encontrado", mais_de_um_rosto: "mais de um rosto", deteccao_fraca: "detecção fraca", rosto_pequeno: "rosto pequeno", desfocado: "imagem desfocada", iluminacao: "iluminação ruim", documento_ausente: "documento ausente", servico_indisponivel: "serviço indisponível", resposta_invalida: "resposta inválida do serviço", recusado: "imagem recusada pelo serviço" };
-type IdentityResult = { match?: { state: string; cosine: number | null }; quality?: { state: string; document?: { reasons: string[] }; frames?: { reasons: string[] }[]; usable_frames?: number }; antispoof?: { state: string }; reason?: string; capture_source?: "camera" | "upload" | "unknown" };
-const CAPTURE_SOURCE = { camera: "Câmera informada pelo navegador", upload: "Foto enviada. Captura ao vivo sem confirmação.", unknown: "Origem da foto sem confirmação." };
 const SOURCE_LABEL: Record<string, string> = { pdf_text: "texto do PDF", ocr: "OCR local: confira os valores no documento", vision: "leitura da imagem" };
 const OCR_ERROR_LABEL: Record<string, string> = { ilegivel: "texto ilegível", ocupado: "serviço ocupado", indisponivel: "serviço indisponível", tempo_esgotado: "tempo esgotado", recusado: "arquivo recusado", resposta_invalida: "resposta inválida" };
 const SPEND_LABELS = [["reserved_cents", "reservado"], ["confirmed_cents", "confirmado"], ["uncertain_cents", "incerto (pode ter sido cobrado)"]] as const;
@@ -52,10 +44,10 @@ function AdjustForm({ applicationId, back, target, group, children, button }: { 
 export async function CapacityCard({ client, applicationId, back, canCredit, notice }: { client: SupabaseClient; applicationId: string; back: "analise" | "detalhe"; canCredit: boolean; notice?: string }) {
   // Preview (sample data) has no statements or budget records to analyse.
   if (await isPreviewMode()) return null;
-  const [loaded, { data: spend }, { data: identity }] = await Promise.all([
+  const [loaded, { data: spend }, { data: identity, error: identityError }] = await Promise.all([
     loadCapacity(client, applicationId),
     client.rpc("application_external_spend", { p_application_id: applicationId }),
-    client.from("application_identity_checks").select("status, provider, created_at, finished_at, expires_at, result").eq("application_id", applicationId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    canCredit ? client.from("application_identity_checks").select("id, status, created_at, finished_at, attempts, unavailable_attempts, result").eq("application_id", applicationId).order("created_at", { ascending: false }).order("id", { ascending: false }) : { data: null, error: null },
   ]);
   if (!loaded) return null;
   const result = analyzeCapacity(loaded.input);
@@ -65,9 +57,6 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
   const watched = reviewGroups(result.groups);
   const spendTotal = spend ? SPEND_LABELS.reduce((sum, [key]) => sum + Number((spend as Record<string, number>)[key] ?? 0), 0) : 0;
   const limit = Number((spend as Record<string, number> | null)?.limit_cents ?? 1000);
-  const identityStatus = identity ? IDENTITY[identity.status] ?? identity.status : IDENTITY.not_configured;
-  const identityResult = (identity?.result ?? {}) as IdentityResult;
-  const identityReasons = [...new Set([...(identityResult.quality?.document?.reasons ?? []), ...(identityResult.quality?.frames ?? []).flatMap((frame) => frame.reasons), ...(identityResult.reason ? [identityResult.reason] : [])])].map((code) => REASONS[code] ?? code);
 
   return <section className="detail-card insights-card" id="capacidade">
     <div className="form-panel-heading"><span className="form-step"><Calculator size={15} /></span><div><h2>Capacidade de pagamento</h2><p>Renda menos todas as despesas e compromissos; a parcela sugerida é de até 30% da sobra. Sugestão: a decisão é sua.</p></div></div>
@@ -140,16 +129,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
     <details className="cancel-details"><summary className="disclosure-button">Como o teto é calculado</summary>
       <ul className="insight-list">{CAPACITY_POLICY_TEXT.map((line) => <li key={line}>{line}</li>)}</ul></details>
 
-    <h3 className="insights-title"><ScanFace size={14} className="mr-1 inline" />Identidade (comparação facial 1:1)</h3>
-    <p><strong>{identityStatus}.</strong>{!identity && " Nenhuma captura foi pedida ao cliente; solicite-a junto aos documentos se for útil. A conferência documental e humana continua normalmente."}</p>
-    {identity?.finished_at && <p className="status-explainer">{CAPTURE_SOURCE[identityResult.capture_source ?? "unknown"] ?? CAPTURE_SOURCE.unknown}</p>}
-    {identityResult.match && identityResult.quality && identityResult.antispoof && <ul className="insight-list">
-      <li>Comparação com o documento: {MATCH[identityResult.match.state] ?? identityResult.match.state}{identityResult.match.cosine !== null ? ` (similaridade ${identityResult.match.cosine.toFixed(2)})` : ""}</li>
-      <li>Qualidade das fotos: {QUALITY[identityResult.quality.state] ?? identityResult.quality.state}{identityReasons.length > 0 ? ` · ${identityReasons.join(", ")}` : ""}</li>
-      <li>Sinal de foto ou tela (auxiliar): {SPOOF[identityResult.antispoof.state] ?? identityResult.antispoof.state}</li>
-    </ul>}
-    {!identityResult.match && identityReasons.length > 0 && <p className="status-explainer">Motivo: {identityReasons.join(", ")}.</p>}
-    <p className="status-explainer">Comparação 1:1 com modelos abertos (YuNet, SFace) e sinal auxiliar MiniFASNet contra foto ou tela. Isto <strong>não é prova de vida homologada</strong>, não foi calibrado com fotos impressas, telas e câmeras reais e não decide o crédito: a decisão é sua.</p>
+    {canCredit && <IdentityHistory checks={identity ?? []} unavailable={Boolean(identityError)} />}
     <p className="status-explainer">Serviços externos desta proposta (consulta de crédito + biometria): {formatCents(spendTotal)} de {formatCents(limit)}. {spend ? SPEND_LABELS.map(([key, label]) => `${formatCents(Number((spend as Record<string, number>)[key] ?? 0))} ${label}`).join(" · ") : ""}. A IA é contabilizada à parte.</p>
   </section>;
 }

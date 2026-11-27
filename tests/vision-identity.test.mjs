@@ -334,13 +334,14 @@ test("poucos quadros (uma foto isolada) não bastam", async () => {
   assert.equal(names(s.calls).at(-1), "release_identity_capture");
 });
 
-test("worker ocupado ou fora do ar: erro visível, link liberado para nova tentativa, nada gravado como resultado", async () => {
-  for (const [reason, code] of [["ocupado", "busy"], ["indisponivel", "unavailable"], ["tempo_esgotado", "unavailable"], ["nao_configurado", "unavailable"]]) {
+test("worker indisponível: mantém o link e o orçamento de tentativas, sem gravar resultado", async () => {
+  for (const [reason, code] of [["ocupado", "busy"], ["indisponivel", "unavailable"], ["tempo_esgotado", "unavailable"], ["nao_configurado", "unavailable"], ["resposta_invalida", "unavailable"]]) {
     const s = setup({ compare: { ok: false, reason } });
     const r = await s.post(good);
     assert.equal(r.status, 503);
     assert.equal((await r.json()).error, code);
     assert.equal(names(s.calls).at(-1), "release_identity_capture");
+    assert.equal(s.calls.at(-1).args.p_refund_attempt, true);
     assert.ok(!names(s.calls).includes("finish_identity_capture"));
   }
 });
@@ -392,7 +393,7 @@ test("cliente: sem URL/token é 'nao_configurado' (nunca resultado simulado) e n
 });
 
 test("cliente: traduz 429/504/4xx/5xx/JSON inválido/rede e envia o token", async () => {
-  const cases = [[429, {}, "ocupado"], [504, {}, "tempo_esgotado"], [422, {}, "recusado"], [500, {}, "indisponivel"], [200, { lixo: 1 }, "resposta_invalida"]];
+  const cases = [[401, {}, "indisponivel"], [404, {}, "indisponivel"], [411, {}, "indisponivel"], [429, {}, "ocupado"], [504, {}, "tempo_esgotado"], [422, {}, "recusado"], [500, {}, "indisponivel"], [200, { lixo: 1 }, "resposta_invalida"]];
   for (const [status, body, reason] of cases) {
     let seen;
     const c = clientWith(ENV, async (url, init) => { seen = { url, auth: init.headers.Authorization }; return new Response(JSON.stringify(body), { status }); });
@@ -417,6 +418,32 @@ test("cliente: o worker não pode declarar 'verified' fora do vocabulário nem e
   const bad = { overall: "aprovado", match: { state: "compatible", cosine: 1 }, quality: { state: "ok", usable_frames: 3, document: { state: "ok", reasons: [] }, frames: [] }, antispoof: { state: "no_signal", scores: [], note: "" }, engine: "e", ms: 1 };
   const c = clientWith(ENV, async () => new Response(JSON.stringify(bad)));
   assert.deepEqual(await c.visionCompare(new Uint8Array([1]), [new Uint8Array([1]), new Uint8Array([2])]), { ok: false, reason: "resposta_invalida" });
+});
+
+test("versão dos limiares recebida do worker fica gravada no resultado", async () => {
+  const compare = verdict("verified", { thresholds_version: "sface-minifasnet-v1" });
+  const client = clientWith(ENV, async () => Response.json(compare.value));
+  const s = setup({ compare: () => client.visionCompare(JPEG, [JPEG, JPEG]) });
+  assert.equal((await s.post(good)).status, 200);
+  const finish = s.calls.find(({ rpc }) => rpc === "finish_identity_capture");
+  assert.equal(finish.args.p_result.thresholds_version, "sface-minifasnet-v1");
+});
+
+test("histórico do analista mantém a divergência anterior após um resultado compatível", () => {
+  const file = new URL("../src/components/operator/identity-history.tsx", import.meta.url);
+  const js = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
+  const module = { exports: {} };
+  new Function("require", "module", "exports", js)((name) => name === "react/jsx-runtime" ? jsxRuntime : name === "lucide-react" ? { ScanFace: () => null } : { formatDateTime: (date) => date }, module, module.exports);
+  const { IdentityHistory } = module.exports;
+  const html = renderToStaticMarkup(IdentityHistory({ checks: [
+    { id: "b", status: "verified", created_at: "2026-11-26", attempts: 1, unavailable_attempts: 0, result: {} },
+    { id: "a", status: "failed", created_at: "2026-11-25", attempts: 2, unavailable_attempts: 1, result: { match: { state: "different", cosine: 0.12 }, quality: { state: "ok" }, antispoof: { state: "no_signal" } } },
+  ] }));
+  assert.match(html, /Rosto compatível/);
+  assert.match(html, /Rosto divergente/);
+  assert.match(html, /2 tentativas/);
+  assert.match(html, /1 indisponibilidade/);
+  assert.match(html, /similaridade 0.12/);
 });
 
 test("OCR só substitui a IA paga quando é completo e confiável", () => {

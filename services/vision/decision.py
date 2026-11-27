@@ -5,6 +5,8 @@ a homologação física (fotos impressas, telas, câmeras) continua pendente e o
 """
 from statistics import median
 
+# Increment when any decision threshold or aggregation rule changes.
+THRESHOLDS_VERSION = "sface-minifasnet-v1"
 MATCH_OK = 0.363          # cosseno SFace >= isto: compatível
 MATCH_DIFFERENT = 0.25    # abaixo disto: divergente; entre os dois: inconclusivo
 SPOOF_REAL_MIN = 0.70     # probabilidade média de "real" para não haver sinal de apresentação
@@ -68,12 +70,11 @@ def decide(document: dict | None, frames: list[dict]) -> dict:
         overall = "verified"
     elif match == "different" and quality_state == "ok":
         overall = "failed"
-    elif spoof == "suspect" and quality_state == "ok":
-        overall = "failed"
     else:
         overall = "inconclusive"
     return {
         "overall": overall,
+        "thresholds_version": THRESHOLDS_VERSION,
         "match": {"state": match, "cosine": None if cosine is None else round(cosine, 4)},
         "quality": {"state": quality_state, "document": doc_quality, "frames": frame_quality, "usable_frames": len(good)},
         "antispoof": {"state": spoof, "scores": [round(float(f["spoof"]), 4) for f in good if f.get("spoof") is not None], "note": "sinal auxiliar; não é prova de vida"},

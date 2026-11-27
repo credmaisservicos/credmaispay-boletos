@@ -71,7 +71,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const attempt = claimed.attempts;
   const release = async (status: number, code: string) => {
     try {
-      const { error } = await admin.rpc("release_identity_capture", { p_id: id, p_attempt: attempt });
+      const { error } = await admin.rpc("release_identity_capture", { p_id: id, p_attempt: attempt, p_refund_attempt: status === 503 });
       if (error) logger.warn({ code: error.code }, "identity capture release failed");
     } catch (error) {
       logger.warn({ code: typeof error === "object" && error && "code" in error ? String(error.code) : "unknown" }, "identity capture release failed");
@@ -85,11 +85,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     } catch (error) {
       return { code: typeof error === "object" && error && "code" in error ? String(error.code) : "unknown" };
     }
-  };
-  const fail = async (reason: string, status: number, code: string) => {
-    const error = await finish("inconclusive", { reason }, "vision-local");
-    if (error) return release(503, "unavailable");
-    return reply(status, code);
   };
 
   const blobs: Uint8Array[] = [];
@@ -127,11 +122,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   if (!result.ok) {
     logger.warn({ check: id, reason: result.reason }, "identity comparison failed");
     if (result.reason === "ocupado") return release(503, "busy");
-    if (result.reason === "recusado" || result.reason === "resposta_invalida") return fail(result.reason, 422, "inconclusive");
+    if (result.reason === "recusado") {
+      const error = await finish("inconclusive", { reason: result.reason }, "vision-local");
+      return error ? release(503, "unavailable") : reply(422, "inconclusive");
+    }
     return release(503, "unavailable");
   }
-  const { overall, match, quality, antispoof, engine, ms } = result.value;
-  const error = await finish(overall, { match, quality, antispoof, engine, ms, frames: blobs.length }, engine);
+  const { overall, engine, ...evidence } = result.value;
+  const error = await finish(overall, { ...evidence, engine, frames: blobs.length }, engine);
   if (error) {
     logger.warn({ code: error.code }, "identity capture finalization failed");
     return release(503, "unavailable");

@@ -14,6 +14,7 @@ const compareSchema = z.object({
   match: z.object({ state: state(["compatible", "different", "inconclusive"]), cosine: z.number().nullable() }),
   quality: z.object({ state: state(["ok", "inconclusive"]), usable_frames: z.number().int(), document: z.object({ state: z.string(), reasons: z.array(z.string()) }), frames: z.array(z.object({ state: z.string(), reasons: z.array(z.string()) })) }),
   antispoof: z.object({ state: state(["no_signal", "suspect", "inconclusive"]), scores: z.array(z.number()), note: z.string() }),
+  thresholds_version: z.string().min(1).max(80).optional(), // Older workers can remain in use during rollout.
   engine: z.string().max(120), ms: z.number(),
 });
 export type OcrResult = z.infer<typeof ocrSchema>;
@@ -31,7 +32,7 @@ async function call<T>(path: string, body: BodyInit, contentType: string, schema
     const response = await fetch(`${base}${path}`, { method: "POST", body, cache: "no-store", signal: AbortSignal.timeout(timeoutMs), headers: { Authorization: `Bearer ${token}`, "Content-Type": contentType } });
     if (response.status === 429) return { ok: false, reason: "ocupado" };
     if (response.status === 504) return { ok: false, reason: "tempo_esgotado" };
-    if (response.status >= 400 && response.status < 500) return { ok: false, reason: "recusado" };
+    if ([413, 415, 422].includes(response.status)) return { ok: false, reason: "recusado" };
     if (!response.ok) return { ok: false, reason: "indisponivel" };
     const parsed = schema.safeParse(await response.json());
     return parsed.success ? { ok: true, value: parsed.data } : { ok: false, reason: "resposta_invalida" };

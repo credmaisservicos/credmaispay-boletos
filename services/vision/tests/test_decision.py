@@ -13,6 +13,7 @@ class Decision(unittest.TestCase):
     def test_mesmo_rosto_com_qualidade_e_sem_sinal_de_spoof_e_verificado(self):
         r = d.decide({"face": GOOD}, [frame(0.6), frame(0.55), frame(0.58)])
         self.assertEqual(r["overall"], "verified")
+        self.assertEqual(r["thresholds_version"], "sface-minifasnet-v1")
         self.assertEqual((r["match"]["state"], r["quality"]["state"], r["antispoof"]["state"]), ("compatible", "ok", "no_signal"))
 
     def test_rosto_diferente_falha_so_com_qualidade_boa(self):
@@ -44,7 +45,7 @@ class Decision(unittest.TestCase):
 
     def test_foto_de_tela_com_rosto_igual_nao_e_verificada(self):
         r = d.decide({"face": GOOD}, [frame(0.7, 0.05), frame(0.7, 0.1)])
-        self.assertEqual((r["match"]["state"], r["antispoof"]["state"], r["overall"]), ("compatible", "suspect", "failed"))
+        self.assertEqual((r["match"]["state"], r["antispoof"]["state"], r["overall"]), ("compatible", "suspect", "inconclusive"))
 
     def test_spoof_incerto_deixa_geral_inconclusivo_mesmo_com_rosto_igual(self):
         r = d.decide({"face": GOOD}, [frame(0.7, 0.5), frame(0.7, 0.5)])
