@@ -10840,6 +10840,12 @@ export type Database = {
           sales: number
         }[]
       }
+      vintage_installment_defaults: {
+        Args: { p_store_id: string | null; p_segment: string | null; p_agent_id: string | null }
+        Returns: { month: string; sales: number; financed_cents: number; late30_cents: number; late60_cents: number; late90_cents: number;
+          paid_cents: number; first_observed: number; first_late: number; first_unverified: number;
+          second_observed: number; second_late: number; second_unverified: number }[]
+      }
       withdraw_agreement_proposal: {
         Args: { p_id: string; p_reason: string }
         Returns: undefined

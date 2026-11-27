@@ -1390,17 +1390,28 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
       const rows = table("sales").filter((row) => row.status !== "cancelled" && String(row.created_at) >= String(args.p_since) && (!storeId || row.store_id === storeId));
       return [{ sale_count: rows.length, amount_cents: sum(rows.map((row) => Number(row.sale_amount_cents))) }];
     }
-    case "vintage_report": {
+    case "vintage_report": case "vintage_installment_defaults": {
       const storeId = typeof args.p_store_id === "string" ? args.p_store_id : null, since = daysAgoIso(548);
+      const details = name === "vintage_installment_defaults";
+      const apps = new Map(table("applications").map(app => [app.id, app]));
       const items = table("installments").flatMap((row) => {
         const sale = table("sales").find((item) => item.id === row.sale_id);
         if (!sale || sale.status === "cancelled" || (storeId && sale.store_id !== storeId) || String(sale.created_at) <= since) return [];
-        const late = row.status === "paid" ? daysBetween(brazilDay(row.paid_at), String(row.due_on)) : row.status === "cancelled" ? 0 : lateDays(row);
-        return [{ month: monthOf(sale.created_at), sale: sale.id, cents: Number(row.amount_cents), paid: row.status === "paid", late }];
+        if ((args.p_segment && table("stores").find(store => store.id === sale.store_id)?.segment !== args.p_segment)
+          || (args.p_agent_id && apps.get(sale.application_id)?.field_agent_id !== args.p_agent_id)) return [];
+        const paid = row.status === "paid";
+        const late = paid && row.paid_at ? daysBetween(brazilDay(row.paid_at), String(row.due_on)) : paid || row.status === "cancelled" ? 0 : lateDays(row);
+        const number = Number(row.installment_number);
+        const matured = details && (number === 1 || number === 2) && String(row.due_on) < day && (row.status !== "cancelled" || row.agreement_id);
+        const result = !matured ? null : row.agreement_id || paid !== Boolean(row.paid_at) ? "unverified" : late > 0 ? "late" : "on_time";
+        return [{ month: monthOf(sale.created_at), sale: sale.id, cents: Number(row.amount_cents), paid, late, number, result }];
       });
       return [...new Set(items.map((item) => item.month))].sort().reverse().map((month) => {
         const rows = items.filter((item) => item.month === month), from = (min: number) => sum(rows.filter((item) => item.late >= min).map((item) => item.cents));
-        return { month: `${month}-01`, sales: new Set(rows.map((item) => item.sale)).size, financed_cents: sum(rows.map((item) => item.cents)), late30_cents: from(30), late60_cents: from(60), late90_cents: from(90), paid_cents: sum(rows.filter((item) => item.paid).map((item) => item.cents)) };
+        const summary = (number: number, result: string) => rows.filter(row => row.number === number && row.result === result).length;
+        return { month: `${month}-01`, sales: new Set(rows.map((item) => item.sale)).size, financed_cents: sum(rows.map((item) => item.cents)), late30_cents: from(30), late60_cents: from(60), late90_cents: from(90), paid_cents: sum(rows.filter((item) => item.paid).map((item) => item.cents)),
+          ...(details ? { first_observed: summary(1, "on_time") + summary(1, "late"), first_late: summary(1, "late"), first_unverified: summary(1, "unverified"),
+            second_observed: summary(2, "on_time") + summary(2, "late"), second_late: summary(2, "late"), second_unverified: summary(2, "unverified") } : {}) };
       });
     }
     case "commercial_funnel": {
