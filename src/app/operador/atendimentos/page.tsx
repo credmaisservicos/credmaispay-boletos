@@ -7,12 +7,13 @@ import { ReplyDraftGuard } from "@/components/operator/reply-draft-guard";
 import { BulkReplySubmit } from "@/components/operator/bulk-reply-submit";
 import { BULK_REPLY_LIMIT } from "@/lib/operator/bulk-reply";
 import { ArrowUpRight, Headset } from "lucide-react";
+import { z } from "zod";
 import { answerCustomerRequest, answerSelectedRequests, updateCustomerRequest } from "@/app/actions/customer-requests";
 import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type InternalNote, type TeamOperator } from "@/components/operator/service-panels";
-import { averageStars, contactLinks, slaStatus } from "@/lib/operator/service-rules.mjs";
+import { contactLinks, slaStatus } from "@/lib/operator/service-rules.mjs";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
-import { selectAllPages, selectByIds } from "@/lib/queries/batch";
+import { selectByIds } from "@/lib/queries/batch";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { formatCpf, formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { QuickReplies } from "@/components/operator/quick-replies";
@@ -28,6 +29,15 @@ import "./service.css";
 type CustomerRequestRow = { id: string; cpf: string; customer_name: string; store_id: string | null; sale_id: string | null; kind: string; message: string; status: string; response: string | null; created_at: string; responded_at: string | null };
 
 const clock = () => Date.now();
+const metricCount = z.int().nonnegative();
+const inboxMetrics = z.object({
+  days: z.array(z.object({ day: z.iso.date(), count: metricCount })).length(14),
+  kinds: z.array(z.object({ kind: z.string(), count: metricCount })).min(4).max(5),
+  responded_count: metricCount,
+  average_response_ms: z.number().nonnegative().nullable(),
+  rating_count: metricCount,
+  average_rating: z.number().min(1).max(5).nullable(),
+});
 const KINDS:Record<string, string> = { renegociacao: "Renegociação", segunda_via: "Segunda via", atualizar_dados: "Atualizar dados", duvida: "Dúvida", outro: "Outro", mudar_vencimento: "Mudar vencimento", cancelamento: "Cancelamento", comprovante: "Comprovante", golpe: "Possível golpe", nao_reconheco: "Não reconhece a compra" };
 
 /** Requests sent by customers from the customer app; the answer goes to them by WhatsApp/e-mail. */
@@ -37,10 +47,11 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const filter = ["abertos", "respondidos", "encerrados", "todos", "nao-reconhece"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
   const { term, ref } = searchTerm(params), page = positivePage(params.pagina), pageSize = 50;
   const storeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.loja ?? "") ? params.loja! : "";
-  const [{ data, error }, { data: replies }, { data: storeOptions, error: storesError }] = await Promise.all([
+  const [{ data, error }, { data: replies }, { data: storeOptions, error: storesError }, metricsResult] = await Promise.all([
     client.rpc("customer_request_inbox_page", { p_filter: filter, p_query: term, p_store_id: storeId || null, p_page: page, p_page_size: pageSize }),
     client.from("reply_templates").select("id, title, body").order("title").limit(200),
     loadOperatorStoreOptions(client),
+    Promise.resolve().then(() => client.rpc("operator_customer_inbox_metrics")).catch(() => null),
   ]);
   const requestedId=typeof params.pedido==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.pedido)?params.pedido:null;
   const selectedResult=requestedId?await client.from("customer_requests").select("id,cpf,customer_name,store_id,sale_id,kind,message,status,response,created_at,responded_at").eq("id",requestedId).maybeSingle():null;
@@ -72,30 +83,16 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const historyError=historyResults.some(result=>result.error);
   const history = Object.assign({},...historyResults.map(result=>result.data??{})) as Record<string, { items: RequestEvent[]; count: number }>;
   const appOfSale = new Map(sales.map((row) => [row.id, row.application_id]));
-  // The charts cover every request created in the last 30 days.
-  const now = clock(), dayMs = 864e5;
-  const since = new Date(now - 30 * dayMs).toISOString();
-  const [{ count: openCount, error: openError }, { count: lateCount, error: lateError }, { data: recent, error: recentError }] = await Promise.all([
+  const now = clock();
+  const [{ count: openCount, error: openError }, { count: lateCount, error: lateError }] = await Promise.all([
     client.from("customer_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
-    client.from("customer_requests").select("id", { count: "exact", head: true }).eq("status", "open").lt("created_at", new Date(now - dayMs).toISOString()),
-    selectAllPages<{ kind: string; created_at: string; responded_at: string | null; feedback: number | null }>((from, to) =>
-      client.from("customer_requests").select("kind, created_at, responded_at, feedback").gte("created_at", since)
-        .order("created_at", { ascending: false }).order("id").range(from, to), Infinity),
+    client.from("customer_requests").select("id", { count: "exact", head: true }).eq("status", "open").lt("created_at", new Date(now - 86_400_000).toISOString()),
   ]);
-  const recentRows = recentError ? [] : recent;
-  const rated = recentRows.flatMap((row) => row.feedback == null ? [] : [Number(row.feedback)]), avgStars = averageStars(rated);
-  const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format;
-  const perDay = new Map<string, number>(), perKind = new Map<string, number>([["segunda_via", 0], ["renegociacao", 0], ["atualizar_dados", 0], ["duvida", 0]]);
-  for (const row of recentRows) {
-    const key = dayKey(Date.parse(row.created_at));
-    perDay.set(key, (perDay.get(key) ?? 0) + 1);
-    perKind.set(row.kind, (perKind.get(row.kind) ?? 0) + 1);
-  }
-  const days = Array.from({ length: 14 }, (_, index) => { const key = dayKey(now - (13 - index) * dayMs); return { key, label: key.slice(8), count: perDay.get(key) ?? 0 }; });
-  const dayMax = Math.max(1, ...days.map((day) => day.count));
-  const kindBars = [...perKind].sort((a, b) => b[1] - a[1]).slice(0, 5), kindMax = Math.max(1, ...kindBars.map(([, count]) => count));
-  const answered = recentRows.filter((row) => row.responded_at);
-  const avgMinutes = answered.length ? answered.reduce((sum, row) => sum + Math.max(0, Date.parse(row.responded_at!) - Date.parse(row.created_at)), 0) / answered.length / 60000 : null;
+  const { data: metrics } = inboxMetrics.safeParse(metricsResult?.error ? null : metricsResult?.data);
+  const dayMax = Math.max(1, ...(metrics?.days ?? []).map((day) => day.count));
+  const kindMax = Math.max(1, ...(metrics?.kinds ?? []).map((kind) => kind.count));
+  const avgStars = metrics?.average_rating ?? null;
+  const avgMinutes = metrics?.average_response_ms == null ? null : metrics.average_response_ms / 60_000;
   const avgLabel = avgMinutes === null ? "—" : avgMinutes < 60 ? `${Math.round(avgMinutes)} min` : avgMinutes < 1440 ? `${Math.round(avgMinutes / 60)} h` : `${Math.round(avgMinutes / 1440)} d`;
   const shown = (value: number | null | undefined, failed: unknown) => failed || value == null ? "—" : value;
   const active = (selected && rows.find((row) => row.id === selected.id)) ?? rows[0] ?? null;
@@ -160,7 +157,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     {requestedId && (!selected || selectedResult?.error) && <ErrorNote>Não foi possível abrir o atendimento selecionado.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
-    {Boolean(recentError) && <ErrorNote retry>Não foi possível carregar os números dos últimos 30 dias.</ErrorNote>}
+    {!metrics && <ErrorNote retry>Não foi possível carregar os indicadores de atendimento.</ErrorNote>}
       <section className="ob-card ob-split at-split" aria-label="Pedidos e resposta">
       <aside className="desk-list" aria-label="Pedidos">
         <SearchForm key={listHref(1)} to="/operador/atendimentos" className="ob-list-tools" role="search">
@@ -200,16 +197,16 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     <div className="ob-grid at-grid">
       <article className="ob-card at-open"><span className="ob-label">Abertos</span><div className="ob-kpi"><div><span className="ob-big">{shown(openCount, openError)}</span><small>aguardando resposta</small></div></div></article>
       <article className="ob-card at-late"><span className="ob-label">Sem resposta há +24 h</span><div className="ob-kpi"><div><span className="ob-big">{shown(lateCount, lateError)}</span><small>entre os abertos</small></div></div></article>
-      <article className="ob-card at-avg"><span className="ob-label">Tempo médio de resposta</span><div className="ob-kpi"><div><span className="ob-big">{recentError ? "—" : avgLabel}</span><small>últimos 30 dias</small></div></div></article>
-      <article className="ob-card at-done"><span className="ob-label">Respondidos</span><div className="ob-kpi"><div><span className="ob-big">{recentError ? "—" : answered.length}</span><small>últimos 30 dias</small></div></div></article>
-      <article className="ob-card at-rate"><span className="ob-label">Avaliação dos clientes</span><div className="ob-kpi"><div><span className="ob-big">{recentError || avgStars === null ? "—" : avgStars.toFixed(1).replace(".", ",")}</span><small>{recentError ? "—" : rated.length} avaliação(ões) em 30 dias · nota de 1 a 5</small></div></div></article>
+      <article className="ob-card at-avg"><span className="ob-label">Tempo médio de resposta</span><div className="ob-kpi"><div><span className="ob-big">{avgLabel}</span><small>últimos 30 dias</small></div></div></article>
+      <article className="ob-card at-done"><span className="ob-label">Respondidos</span><div className="ob-kpi"><div><span className="ob-big">{metrics?.responded_count ?? "—"}</span><small>últimos 30 dias</small></div></div></article>
+      <article className="ob-card at-rate"><span className="ob-label">Avaliação dos clientes</span><div className="ob-kpi"><div><span className="ob-big">{avgStars === null ? "—" : avgStars.toFixed(1).replace(".", ",")}</span><small>{metrics?.rating_count ?? "—"} avaliação(ões) em 30 dias · nota de 1 a 5</small></div></div></article>
       <article className="ob-card at-tpl"><div className="ob-head"><h2>Respostas prontas</h2><Link className="ob-arrow" href="/operador/respostas" aria-label="Gerenciar respostas prontas"><ArrowUpRight size={16} aria-hidden="true" /></Link></div>
         {(replies ?? []).length === 0 ? <div className="ob-ghost">Nenhuma resposta pronta cadastrada. Elas aparecem aqui e no campo de resposta.</div> : (replies ?? []).slice(0, 3).map((reply) => <div key={reply.id} className="ob-tpl"><strong>{reply.title}</strong><span>{reply.body.length > 90 ? `${reply.body.slice(0, 90)}…` : reply.body}</span></div>)}
         <Link className="ob-btn" href="/operador/respostas">Gerenciar respostas</Link></article>
-      {!recentError && <><details className="ob-card at-days"><summary className="disclosure-button">Pedidos por dia · 14 dias</summary>
-        <ol className="ob-hist" aria-label="Pedidos por dia nos últimos 14 dias">{days.map((day, index) => <li key={day.key} className={index === 13 ? "is-current" : day.count ? "is-on" : ""} title={`${day.count} pedido(s)`}><i style={{ height: 4 + Math.round(day.count / dayMax * 64) }} />{day.label}<span className="screen-reader-only"> {day.count} pedido(s)</span></li>)}</ol></details>
+      {metrics && <><details className="ob-card at-days"><summary className="disclosure-button">Pedidos por dia · 14 dias</summary>
+        <ol className="ob-hist" aria-label="Pedidos por dia nos últimos 14 dias">{metrics.days.map(({ day, count }, index) => <li key={day} className={index === 13 ? "is-current" : count ? "is-on" : ""} title={`${count} pedido(s)`}><i style={{ height: 4 + Math.round(count / dayMax * 64) }} />{day.slice(8)}<span className="screen-reader-only"> {count} pedido(s)</span></li>)}</ol></details>
       <details className="ob-card at-kinds"><summary className="disclosure-button">Tipos mais pedidos · 30 dias</summary>
-        <ul className="ob-bars">{kindBars.map(([kind, count]) => <li key={kind}><div><span>{KINDS[kind] ?? kind}</span><span className="ob-track"><i style={{ width: `${Math.round(count / kindMax * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul></details></>}
+        <ul className="ob-bars">{metrics.kinds.map(({ kind, count }) => <li key={kind}><div><span>{KINDS[kind] ?? kind}</span><span className="ob-track"><i style={{ width: `${Math.round(count / kindMax * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul></details></>}
     </div>
     </details>
   </div>;

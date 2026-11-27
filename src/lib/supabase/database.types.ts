@@ -9345,6 +9345,7 @@ export type Database = {
       }
       operator_treasury_horizons: { Args: never; Returns: Json }
       operator_service_report: { Args: never; Returns: Json }
+      operator_customer_inbox_metrics: { Args: never; Returns: Json }
       operator_treasury_summary: { Args: { p_month: string }; Returns: Json }
       operator_receipt_components: { Args: { p_from: string; p_to: string; p_store_id: string | null; p_segment: string | null }; Returns: Json }
       orphan_customer_attachment_objects: {

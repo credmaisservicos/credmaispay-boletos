@@ -409,6 +409,29 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     })) };
   }
 
+  if (name === "operator_customer_inbox_metrics" && scope === null) {
+    const now = Date.now(), todayKey = brazilDay(new Date(now).toISOString());
+    const recent = table("customer_requests").filter(row => Date.parse(String(row.created_at)) >= now - 30 * 86_400_000)
+      .sort((a, b) => Date.parse(String(b.created_at)) - Date.parse(String(a.created_at)) || String(a.id).localeCompare(String(b.id)));
+    const days = new Map<string, number>();
+    const kinds = new Map<string, number>([["segunda_via", 0], ["renegociacao", 0], ["atualizar_dados", 0], ["duvida", 0]]);
+    for (const row of recent) {
+      const day = brazilDay(row.created_at), kind = String(row.kind);
+      days.set(day, (days.get(day) ?? 0) + 1);
+      kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+    }
+    const times = recent.flatMap(row => typeof row.responded_at === "string"
+      ? [Math.max(0, Date.parse(row.responded_at) - Date.parse(String(row.created_at)))] : []);
+    const rated = recent.flatMap(row => row.feedback == null ? [] : [Number(row.feedback)]);
+    const ratings = rated.filter(value => value >= 1 && value <= 5);
+    return { data: {
+      days: Array.from({ length: 14 }, (_, index) => { const day = addDays(todayKey, index - 13); return { day, count: days.get(day) ?? 0 }; }),
+      kinds: [...kinds].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([kind, count]) => ({ kind, count })),
+      responded_count: times.length, average_response_ms: times.length ? sum(times) / times.length : null,
+      rating_count: rated.length, average_rating: ratings.length ? sum(ratings) / ratings.length : null,
+    } };
+  }
+
   if (name === "operator_service_report" && scope === null) {
     type TimedRow = Row & { author: unknown; ms: number | null };
     const since = Date.parse(`${addDays(today(), -30)}T00:00:00-03:00`);

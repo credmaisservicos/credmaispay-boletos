@@ -4,15 +4,16 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {jsx,jsxs} from 'react/jsx-runtime';
+import {z} from 'zod';
 import {caseFocusedItems} from '../src/lib/case-followup.mjs';
 test('focused old request joins the visible page without exceeding history RPC batch limit',async()=>{
  const selected={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',cpf:'00000000191',kind:'duvida',customer_name:'QA',status:'closed',created_at:'2026-01-01T12:00:00Z'};
  const rows=Array.from({length:50},(_,i)=>({...selected,id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`}));const batches=[];
  const client={from(table){const chain={select(){return chain;},eq(){return chain;},in(){return chain;},lt(){return chain;},gte(){return chain;},order(){return chain;},limit:async()=>({data:[],error:null}),maybeSingle:async()=>({data:table==='customer_requests'?selected:null,error:null})};return chain;},async rpc(name,args){if(name==='customer_request_inbox_page')return {data:{items:rows,count:1000},error:null};if(name==='customer_request_history_pages'){assert.ok(args.p_request_ids.length<=50,'history RPC cap exceeded');batches.push(args);return {data:{},error:null};}throw Error(name);}};
  const imports={
-  'react/jsx-runtime':{jsx,jsxs},'next/link':{default:()=>null},'@/lib/operator/context':{requireOperator:async()=>({client})},
+  'react/jsx-runtime':{jsx,jsxs},'next/link':{default:()=>null},'@/lib/operator/context':{requireOperator:async()=>({client})}, zod:{z},
   '@/lib/case-followup.mjs':{caseFocusedItems},'@/lib/ui/search-params.mjs':{queryText:v=>typeof v==='string'?v:''},'@/lib/security/document-ref.mjs':{searchTerm:p=>({term:typeof p.q==='string'?p.q:'',ref:''}),cpfHref:()=>'/operador/cpf/r/x'},
-  '@/lib/queries/batch':{selectByIds:async()=>({data:[]}),selectAllPages:async()=>({data:[],error:null})},'@/lib/ui/labels':{formatCpf:v=>v,formatDateTime:v=>v,waitLabel:v=>v},
+  '@/lib/queries/batch':{selectByIds:async()=>({data:[]})},'@/lib/ui/labels':{formatCpf:v=>v,formatDateTime:v=>v,waitLabel:v=>v},
   '@/lib/queries/operator-stores':{loadOperatorStoreOptions:async()=>({data:[],error:null})},
   '@/components/list-pagination':{positivePage:v=>Number(v)||1,ListPagination:()=>null},
  };
