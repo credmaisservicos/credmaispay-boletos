@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RankBars } from "@/components/charts";
 import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { RetryButton } from "@/components/retry-button";
 import { UnitSelectButton, type UnitDestination } from "@/components/store/unit-select-button";
@@ -6,7 +7,7 @@ import { requireRole } from "@/lib/auth/access";
 import { isPreviewMode } from "@/lib/preview/client";
 import { networkApprovalRate, networkComparisonSchema } from "@/lib/store/network-export";
 import {
-  NETWORK_CATEGORIES, networkCents, networkHref, quickPeriods, readNetworkFilters,
+  NETWORK_CATEGORIES, networkCents, networkHref, networkSalesRanking, quickPeriods, readNetworkFilters,
   readSummaryFilters, saoPauloDay, summaryHref,
 } from "@/lib/store/units-summary.mjs";
 import { formatDateTime, formatDay } from "@/lib/ui/labels";
@@ -125,6 +126,8 @@ export async function NetworkSummary({ client, units, filters, invalidUnit }: {
   const parsed = networkComparisonSchema.safeParse(comparison?.data);
   const rows = parsed.success && parsed.data.length === visible.length ? new Map(parsed.data.map((unit) => [unit.store_id, unit])) : null;
   const complete = rows && visible.every((unit) => rows.has(unit.store_id));
+  const unitLabels = new Map(visible.map((unit) => [unit.store_id, networkUnitLabel(unit)]));
+  const ranking = complete && rows && visible.length > 1 ? networkSalesRanking([...rows.values()]) : [];
   const exportLink = (format: "csv" | "ofx") => `/unidades/resumo/exportar?${summaryHref(filters).split("?")[1]}&formato=${format}`;
   return <div className="units-main">
       <FinanceHeading title="Resumo da rede" description="Compare vendas, propostas e antecipações da matriz e das filiais." />
@@ -139,6 +142,13 @@ export async function NetworkSummary({ client, units, filters, invalidUnit }: {
       {comparison && !complete && <p className="panel-error" role="alert">Não foi possível carregar o comparativo por unidade. <RetryButton /></p>}
       {complete && rows && <section className="units-panel min-w-0" aria-labelledby="network-by-unit-title">
         <h2 id="network-by-unit-title">Comparativo por unidade</h2>
+        {ranking.length > 0 && <div className="mb-4">
+          <RankBars title="Volume de vendas por unidade" empty="Nenhuma venda registrada neste período." rows={ranking.map((bar) => ({
+            key: bar.store_id, label: unitLabels.get(bar.store_id) ?? "Unidade", value: bar.value, display: bar.display,
+            href: summaryHref(filters, { unit: bar.store_id }),
+          }))} />
+          <p className="unit-scope">Crediário e balcão somados. O gráfico mostra até dez unidades com os maiores valores.</p>
+        </div>}
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="network-by-unit-title">
           <table className="data-table">
             <thead><tr>

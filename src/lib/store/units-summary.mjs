@@ -142,6 +142,17 @@ export function networkHref(section, filters, overrides = {}) {
 }
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+/** @param {{ store_id: string, sale_cents: string, retail_cents: string }[]} rows */
+export function networkSalesRanking(rows) {
+  const selected = rows.map((row) => ({ store_id: row.store_id, cents: BigInt(row.sale_cents) + BigInt(row.retail_cents) }))
+    .filter((row) => row.cents > 0n)
+    .sort((left, right) => left.cents === right.cents ? left.store_id.localeCompare(right.store_id) : left.cents > right.cents ? -1 : 1)
+    .slice(0, 10);
+  if (!selected.length) return [];
+  const highest = selected[0].cents;
+  return selected.map((row) => ({ store_id: row.store_id, value: Number(row.cents * 10_000n / highest), display: networkCents(row.cents) }));
+}
+
 /** @param {string | bigint} cents */
 export function networkCents(cents) {
   const amount = BigInt(cents);
