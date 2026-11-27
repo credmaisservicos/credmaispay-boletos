@@ -10533,6 +10533,7 @@ export type Database = {
       capture_store_portfolio_months: { Args: never; Returns: number }
       capture_operator_portfolio_months: { Args: never; Returns: number }
       maintain_product_event_partitions: { Args: never; Returns: number }
+      capture_product_draft_abandonments: { Args: never; Returns: number }
       operator_product_usage: { Args: { p_from: string; p_to: string; p_store_id?: string | null }; Returns: Json }
       operator_portfolio_roll_rate: { Args: { p_store_id: string | null; p_segment: string | null }; Returns: Json }
       store_quotations_export: {

@@ -6,7 +6,7 @@ import { loadTs } from "./_ts-module.mjs";
 const workers = loadTs("src/lib/retention/worker.ts");
 const token = "fixture-only";
 
-function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, portfolioReply = { data: 1 }, rollReply = { data: 4 }, metricsReply = { data: 1 }, apiReply = { data: 5 }, heartbeatError = null, configured = true } = {}) {
+function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, portfolioReply = { data: 1 }, rollReply = { data: 4 }, metricsReply = { data: 1 }, draftReply = { data: 3 }, apiReply = { data: 5 }, heartbeatError = null, configured = true } = {}) {
   const calls = [];
   let initialized = 0;
   const admin = { async rpc(name, args) {
@@ -25,6 +25,7 @@ function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, port
       return rollReply;
     }
     if (name === "maintain_product_event_partitions") return metricsReply;
+    if (name === "capture_product_draft_abandonments") return draftReply;
     if (name === "purge_store_api_request_buckets") return apiReply;
     if (name === "record_heartbeat") return { error: heartbeatError };
     throw new Error(`Unexpected RPC ${name}`);
@@ -58,18 +59,21 @@ test("retention, staging cleanup and monthly portfolio snapshots record separate
   assert.deepEqual(await result.json(), { done: 0, failed: 0, error: null, import_rows_removed: 2, import_rows_error: null,
     portfolio_snapshots: 1, portfolio_snapshot_error: null, portfolio_roll_snapshots: 4, portfolio_roll_error: null,
     product_event_partitions_removed: 1, product_event_retention_error: null,
+    product_draft_abandonments: 3, product_draft_abandonment_error: null,
     store_api_buckets_removed: 5, store_api_usage_retention_error: null });
   assert.deepEqual(run.calls, [
+    { name: "maintain_product_event_partitions", args: undefined },
     { name: "claim_document_retention", args: { p_limit: 5 } },
     { name: "purge_expired_import_rows", args: undefined },
     { name: "capture_store_portfolio_months", args: undefined },
     { name: "capture_operator_portfolio_months", args: undefined },
-    { name: "maintain_product_event_partitions", args: undefined },
     { name: "purge_store_api_request_buckets", args: undefined },
+    { name: "capture_product_draft_abandonments", args: undefined },
     { name: "record_heartbeat", args: { p_job: "retencao", p_ok: true, p_error: null,
       p_details: { done: 0, failed: 0, selection: "admin_approved_only", import_rows_removed: 2, import_rows_error: null,
         portfolio_snapshots: 1, portfolio_snapshot_error: null, portfolio_roll_snapshots: 4, portfolio_roll_error: null,
         product_event_partitions_removed: 1, product_event_retention_error: null,
+        product_draft_abandonments: 3, product_draft_abandonment_error: null,
         store_api_buckets_removed: 5, store_api_usage_retention_error: null } } },
   ]);
 });
@@ -102,7 +106,13 @@ test("a failure in one retention branch still runs the other and reports the fai
   const metricsError = await metricsUnavailable.post(`Bearer ${token}`);
   assert.equal(metricsError.status, 503);
   assert.equal((await metricsError.json()).product_event_retention_error, "product_event_retention_failed");
+  assert.equal(metricsUnavailable.calls.some(call => call.name === "capture_product_draft_abandonments"), false);
   assert.equal(metricsUnavailable.calls.at(-1).args.p_details.portfolio_roll_snapshots, 4);
+  const draftUnavailable = runCron({ draftReply: { data: null, error: { code: "08006" } } });
+  const draftError = await draftUnavailable.post(`Bearer ${token}`);
+  assert.equal(draftError.status, 503);
+  assert.equal((await draftError.json()).product_draft_abandonment_error, "product_draft_abandonment_failed");
+  assert.equal(draftUnavailable.calls.at(-1).args.p_details.product_event_partitions_removed, 1);
   const apiUnavailable = runCron({ apiReply: { data: null, error: { code: "08006" } } });
   const apiError = await apiUnavailable.post(`Bearer ${token}`);
   assert.equal(apiError.status, 503);

@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import * as jsxRuntime from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
 import * as zod from "zod";
 import { loadTs } from "./_ts-module.mjs";
 
 const { loadProductUsage } = loadTs("src/lib/operator/product-usage.ts", { "server-only": {}, zod });
 const period = { from: "2026-11-01", to: "2026-11-27" };
 const active = "00000000-0000-4000-8000-000000000001";
-const usage = { counts: { "analysis.decided": 3 }, timings: { "analysis.decided": { samples: 2, p50: 10, p90: 38 } },
+const usage = { counts: { "analysis.decided": 3, "application.abandoned": 2 }, timings: { "analysis.decided": { samples: 2, p50: 10, p90: 38 } },
   contract_counts: { offered: 4, accepted: 3 }, adoption: { rollout: "pilot", enabled_units: 1, events_units: 1 }, inactive_units: 2 };
 
 test("requests only aggregate product usage scoped to dates and the selected unit", async () => {
@@ -21,4 +24,22 @@ test("unavailable or inconsistent usage never turns into a successful zero repor
     { data: { ...usage, contract_counts: { accepted: 2, offered: 1 } } }, { data: { ...usage, counts: { "analysis.decided": -1 } } }]) {
     assert.equal(await loadProductUsage({ rpc: async () => response }, period, null), null);
   }
+});
+
+test("product usage displays the count of drafts without first send in 24 hours", async () => {
+  const { default: Page } = loadTs("src/app/operador/configuracoes/uso-do-produto/page.tsx", {
+    zod, "react/jsx-runtime": jsxRuntime,
+    "next/link": { default: props => createElement("a", props) },
+    "@/lib/operator/context": { requireOperatorPermission: async permission => {
+      assert.equal(permission, "admin");
+      return { client: {} };
+    } },
+    "@/lib/operator/product-usage": { loadProductUsage: async (_client, _period, storeId) => { assert.equal(storeId, active); return usage; } },
+    "@/lib/preview/client": { isPreviewMode: async () => false },
+    "@/lib/queries/operator-stores": { loadOperatorStoreOptions: async () => ({ data: [{ id: active, name: "Loja QA" }] }) },
+    "@/lib/ui/labels": { todayInBrazil: () => period.to, formatDay: date => date },
+    "../settings-page-heading": { SettingsPageHeading: () => null }, "../sections": { settingsHref: () => "/operador/configuracoes/funcoes-em-teste" },
+  });
+  const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ loja: active }) }));
+  assert.match(html, /<dt>Sem envio em 24 h<\/dt><dd class="tabular-nums">2<\/dd>/);
 });

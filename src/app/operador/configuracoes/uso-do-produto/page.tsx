@@ -10,7 +10,7 @@ import { settingsHref } from "../sections";
 
 const periods = ["7", "30", "90"] as const;
 const groups = [
-  { name: "Solicitações", events: { "application.started": "Iniciadas", "application.submitted": "Primeiro envio" } },
+  { name: "Solicitações", events: { "application.started": "Iniciadas", "application.submitted": "Primeiro envio", "application.abandoned": "Sem envio em 24 h" } },
   { name: "Análise", events: { "analysis.queued": "Entradas na fila", "analysis.opened": "Análises assumidas", "analysis.decided": "Decisões registradas" } },
   { name: "Vendas e aceite", events: { "sale.completed": "Vendas concluídas", "contract.link_sent": "Entregas de link confirmadas", "contract.accepted": "Contratos aceitos" } },
   { name: "Importações", events: { "import.started": "Iniciadas", "import.completed": "Concluídas", "import.with_errors": "Com erros" } },
@@ -53,7 +53,7 @@ export default async function ProductUsagePage({ searchParams }: { searchParams:
           : <>
             <section className="detail-card" aria-label="Atividade durante o período">
               <h2>Atividade de {formatDay(period.from)} a {formatDay(period.to)}</h2>
-              <p className="status-explainer">Contagens no período. Uma solicitação pode voltar à fila e um contrato pode ter entregas por mais de um canal.</p>
+              <p className="status-explainer">Contagens no período. Uma solicitação pode voltar à fila e um contrato pode ter entregas por mais de um canal. A solicitação sem envio conta ao completar 24 h. Um envio posterior entra no dia em que foi feito.</p>
               {Object.keys(usage.counts).length === 0 ? <p>Nenhum evento da medição de uso neste período.</p>
                 : <div className="grid gap-4 sm:grid-cols-2">
                   {groups.map(group => <div key={group.name}>
