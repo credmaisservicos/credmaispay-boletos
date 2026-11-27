@@ -8,6 +8,7 @@ import { ProductForm, type EditableProduct, type EditableVariant } from "@/app/l
 import { requireStoreCan } from "@/lib/store/context";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
+import { productFormNiches } from "@/lib/store/niches";
 
 /** Edit a product or service (store admin). Stock is changed on the stock page, never here. */
 export default async function EditProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aviso?: string; duplicado?: string }> }) {
@@ -36,6 +37,7 @@ export default async function EditProductPage({ params, searchParams }: { params
     {aviso === "estoque" && <div className="info-banner" role="status">O cadastro foi salvo. Uma entrada de estoque inicial falhou. <Link className="row-subtle-link" href={`/loja/produtos/estoque?produto=${product.id}#historico`}>Confira o histórico e lance somente a quantidade que faltar.</Link></div>}
     {duplicado && <p className="info-banner" role="status">Cópia criada inativa, sem estoque nem identificadores. Confira os dados e reative pela lista de produtos quando estiver pronta.</p>}
     {ready ? <ProductForm maxInstallments={limit} storeId={storeId} product={row} variants={(variants ?? []).map((variant) => ({ ...variant, price_cents: variant.price_cents === null ? null : Number(variant.price_cents) })) as EditableVariant[]} defaultNiche={store.segment === "otica" ? "otica" : null}
+      niches={productFormNiches(store.segment)}
       networkPriceLocked={Boolean(product.network_source_product_id && !product.network_price_editable)} />
       : <ErrorNote retry>Não foi possível conferir as variações ou as condições da loja. Atualize antes de editar o cadastro.</ErrorNote>}
   </div>;

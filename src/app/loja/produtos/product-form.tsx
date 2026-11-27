@@ -5,7 +5,8 @@ import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { ArrowLeft, Camera, ImagePlus, LoaderCircle, Plus, Star, Trash2 } from "lucide-react";
 import { saveCatalogProduct, type ProductFormState } from "@/app/actions/products";
 import { PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
-import { isNicheKey, NICHE_KEYS, NICHES, PRODUCT_UNITS, UNIT_KEYS, productPhotoUrl, type AttributeValues, type NicheKey, type ProductKind } from "@/lib/store/niches";
+import { isNicheKey, NICHE_KEYS, PRODUCT_UNITS, UNIT_KEYS, productPhotoUrl, type NicheKey } from "@/lib/store/catalog-fields";
+import type { AttributeValues, Niche, ProductKind } from "@/lib/store/niches";
 import { compressImage } from "@/lib/ui/image";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { parseMoneyCents } from "@/lib/ui/money";
@@ -24,16 +25,27 @@ const MAX_PHOTO = 5 * 1024 * 1024;
 const money = (cents?: number | null) => cents === undefined || cents === null ? "" : (cents / 100).toFixed(2).replace(".", ",");
 
 /** Full product or service form: fields change with the niche and the kind. Errors keep everything typed. */
-export function ProductForm({ storeId, product, variants = [], defaultNiche, maxInstallments = 12, networkPriceLocked = false }: { storeId: string; product?: EditableProduct; variants?: EditableVariant[]; defaultNiche: NicheKey | null; maxInstallments?: number; networkPriceLocked?: boolean }) {
+export function ProductForm({ storeId, product, variants = [], defaultNiche, niches, maxInstallments = 12, networkPriceLocked = false }: {
+  storeId: string;
+  product?: EditableProduct;
+  variants?: EditableVariant[];
+  defaultNiche: NicheKey | null;
+  niches: Partial<Record<NicheKey, Niche>>;
+  maxInstallments?: number;
+  networkPriceLocked?: boolean;
+}) {
   const [state, action, pending] = useActionState<ProductFormState, FormData>(saveCatalogProduct, {});
   const opticalStore = defaultNiche === "otica";
-  const initialNiche = !opticalStore && product && isNicheKey(product.niche) ? product.niche : defaultNiche;
+  const savedNiche = isNicheKey(product?.niche) ? product.niche : null;
+  const initialNiche = !opticalStore && savedNiche && niches[savedNiche] ? savedNiche : defaultNiche;
+  const initialDefinition = initialNiche ? niches[initialNiche] : undefined;
+  const initialKind = product?.kind ?? initialDefinition?.kind ?? "product";
   const [niche, setNiche] = useState<NicheKey | null>(initialNiche);
-  const [kind, setKind] = useState<ProductKind>(product?.kind ?? (initialNiche ? NICHES[initialNiche].kind : "product"));
+  const [kind, setKind] = useState<ProductKind>(initialKind);
   const [category, setCategory] = useState(product?.category ?? "");
-  const [unit, setUnit] = useState(product?.unit ?? (initialNiche ? NICHES[initialNiche].unit : "un"));
+  const [unit, setUnit] = useState(product?.unit ?? initialDefinition?.unit ?? "un");
   const [attributes, setAttributes] = useState<AttributeValues>(product?.attributes ?? {});
-  const [trackStock, setTrackStock] = useState(product ? product.track_stock : (initialNiche ? NICHES[initialNiche].kind : "product") === "product");
+  const [trackStock, setTrackStock] = useState(product?.track_stock ?? (initialKind === "product"));
   const [rows, setRows] = useState<VariantRow[]>(variants.map((variant) => ({ key: variant.id, id: variant.id, attributes: variant.attributes, sku: variant.sku ?? "", price: money(variant.price_cents), stock: "0", current: variant.stock_qty })));
   const [photos, setPhotos] = useState<string[]>(product?.photo_paths ?? []);
   const [uploading, setUploading] = useState(false);
@@ -51,15 +63,15 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
     (invalid ?? errorRef.current)?.focus();
   }, [state]);
 
-  const definition = niche ? NICHES[niche] : null;
+  const definition = niche ? niches[niche] : undefined;
   const isService = kind === "service";
   const axes = !isService && definition ? definition.variantAxes : [];
 
   function changeNiche(value: string) {
     const next = isNicheKey(value) ? value : null;
-    setNiche(next);
-    if (!next) { setAttributes({}); setRows([]); return; }
-    const nextDefinition = NICHES[next];
+    const nextDefinition = next ? niches[next] : undefined;
+    setNiche(nextDefinition ? next : null);
+    if (!nextDefinition) { setAttributes({}); setRows([]); return; }
     if (!nextDefinition.categories.includes(category)) setCategory("");
     setAttributes((current) => Object.fromEntries(Object.entries(current).filter(([key]) => nextDefinition.fields.some((item) => item.key === key))));
     setRows((current) => current.map((row) => ({ ...row, attributes: Object.fromEntries(Object.entries(row.attributes).filter(([key, item]) => nextDefinition.variantAxes.find((axis) => axis.key === key)?.options.includes(item))) })));
@@ -132,7 +144,10 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
       <div className="form-grid">
         <div className="form-field form-field-wide"><label htmlFor="p-name">Nome {isService ? "do serviço" : "do produto"}</label><input id="p-name" name="name" required minLength={2} maxLength={120} value={nameValue} onChange={(event) => setNameValue(event.target.value)} placeholder={isService ? "Ex.: instalação" : opticalStore ? "Ex.: armação de acetato" : niche === "pneus" ? "Ex.: pneu 205/55 R16" : undefined} /></div>
         <div className="form-field"><label htmlFor="p-niche">Nicho</label>{opticalStore ? <><input id="p-niche" value="Ótica" readOnly /><input type="hidden" name="niche" value="otica" /></> : <select id="p-niche" name="niche" value={niche ?? ""} onChange={(event) => changeNiche(event.target.value)}>
-          <option value="">Sem nicho (campos básicos)</option>{NICHE_KEYS.map((key) => <option key={key} value={key}>{NICHES[key].label}</option>)}</select>}</div>
+          <option value="">Sem nicho (campos básicos)</option>{NICHE_KEYS.map((key) => {
+            const choice = niches[key];
+            return choice ? <option key={key} value={key}>{choice.label}</option> : null;
+          })}</select>}</div>
         <div className="form-field"><label htmlFor="p-category">Categoria</label>{definition
           ? <select id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Escolha</option>{definition.categories.map((item) => <option key={item}>{item}</option>)}</select>
           : <input id="p-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={80} placeholder="Ex.: acessórios" />}</div>

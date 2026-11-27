@@ -4,11 +4,9 @@
  * validates attributes and variants against these definitions.
  */
 
-export const NICHE_KEYS = [
-  "otica", "moveis", "colchoes", "eletro", "celulares", "informatica", "roupas", "calcados", "joias", "cosmeticos",
-  "materiais_construcao", "motos_bicicletas", "auto_pecas", "oficina", "pneus", "esportes", "instrumentos", "pet", "saude", "beleza", "educacao", "servicos",
-] as const;
-export type NicheKey = (typeof NICHE_KEYS)[number];
+import type { NicheKey, ProductUnit } from "./catalog-fields.ts";
+export { isNicheKey, NICHE_KEYS, PRODUCT_UNITS, UNIT_KEYS, productPhotoUrl, type NicheKey, type ProductUnit } from "./catalog-fields.ts";
+
 export type ProductKind = "product" | "service";
 
 export type AttributeField = {
@@ -33,13 +31,6 @@ export type Niche = {
   /** Suggestions for the brand field (free text with a list). */
   brands?: readonly string[];
 };
-
-export const PRODUCT_UNITS = {
-  un: "Unidade", par: "Par", kit: "Kit", m: "Metro", m2: "m²", kg: "Quilo (kg)", caixa: "Caixa", saco: "Saco", lata: "Lata",
-  litro: "Litro", sessao: "Sessão", hora: "Hora", mes: "Mês",
-} as const;
-export type ProductUnit = keyof typeof PRODUCT_UNITS;
-export const UNIT_KEYS = Object.keys(PRODUCT_UNITS) as ProductUnit[];
 
 const COLORS = ["Preto", "Branco", "Cinza", "Grafite", "Prata", "Dourado", "Rosé", "Azul", "Azul-marinho", "Vermelho", "Vinho", "Verde", "Amarelo", "Laranja", "Rosa", "Roxo", "Marrom", "Bege", "Nude", "Estampado", "Multicolorido", "Transparente"] as const;
 const WARRANTY = ["Sem garantia", "3 meses", "6 meses", "12 meses", "18 meses", "24 meses", "36 meses"] as const;
@@ -381,7 +372,10 @@ export const NICHES: Record<NicheKey, Niche> = {
   },
 };
 
-export const isNicheKey = (value: unknown): value is NicheKey => typeof value === "string" && (NICHE_KEYS as readonly string[]).includes(value);
+/** Catalog definitions the store can select in the product form. */
+export function productFormNiches(segment: string | null): Partial<Record<NicheKey, Niche>> {
+  return segment === "otica" ? { otica: NICHES.otica } : NICHES;
+}
 
 export type AttributeValues = Record<string, string | number | string[]>;
 
@@ -452,8 +446,5 @@ export function cleanVariantAttributes(niche: NicheKey | null, raw: unknown): Re
   }
   return Object.keys(result).length ? result : null;
 }
-
-/** Public URL of a photo in the product-photos bucket (public read; catalog images are not sensitive). */
-export const productPhotoUrl = (path: string) => `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/product-photos/${path}`;
 
 export const variantLabel =(attributes: Record<string, unknown>) => Object.values(attributes).filter(Boolean).join(" · ") || "Variação";
