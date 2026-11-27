@@ -85,6 +85,21 @@ export async function getPixAutomaticAuthorization(config: BankConfig, id: strin
   return data as { id: string; status: string; customerId?: string; contractId?: string; frequency?: string; value?: number | null; cancellationReason?: string | null };
 }
 export type AsaasPayment = { id: string; customer: string; billingType: string; value: number | string; netValue?: number | string; originalValue?: number | string | null; deleted?: boolean; status: string; externalReference: string; dueDate?: string; bankSlipUrl?: string; invoiceUrl?: string; paymentDate?: string; clientPaymentDate?: string; confirmedDate?: string };
+export function confirmedRefundCents(event: string, payment: AsaasPayment & { refunds?: unknown }) {
+  const full = event === "PAYMENT_REFUNDED";
+  if (full ? payment.status !== "REFUNDED" : event !== "PAYMENT_PARTIALLY_REFUNDED" || !["CONFIRMED", "RECEIVED", "PARTIALLY_REFUNDED"].includes(payment.status)) return null;
+  if (!Array.isArray(payment.refunds)) return null;
+  let total = 0;
+  for (const refund of payment.refunds) {
+    if (!refund || typeof refund !== "object" || typeof refund.status !== "string") return null;
+    if (refund.status !== "DONE") continue;
+    const cents = amountToCents(refund.value, "reais");
+    if (!Number.isSafeInteger(cents) || cents <= 0) return null;
+    total += cents;
+  }
+  const gross = amountToCents(payment.value, "reais");
+  return Number.isSafeInteger(total) && total > 0 && (full ? total === gross : total < gross) ? total : null;
+}
 export function paymentData(payload: Record<string, unknown>): AsaasPayment {
   // A payment Asaas generates by itself (Pix received on the account key, first Pix Automático payment) has no
   // external reference: it is valid, it just matches no app operation.

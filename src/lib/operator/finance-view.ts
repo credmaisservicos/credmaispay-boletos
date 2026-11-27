@@ -14,9 +14,12 @@ export function variationPercent(current: number, previous: number) {
   return previous > 0 ? Math.round((current - previous) / previous * 100) : null;
 }
 
-/** Monthly result of the CredMaisPay: received from customers - advances to stores + fees. */
-export const closingResultCents = (closing: { installments_cents: number; entries_cents: number; agreements_cents: number; payouts_generated_cents: number; fees_cents: number }) =>
-  Number(closing.installments_cents) + Number(closing.entries_cents) + Number(closing.agreements_cents) - Number(closing.payouts_generated_cents) + Number(closing.fees_cents);
+type ClosingReceipts = { installments_cents: number; entries_cents: number; agreements_cents: number; asaas_refunds_cents?: number };
+export const closingReceivedCents = (closing: ClosingReceipts) =>
+  Number(closing.installments_cents) + Number(closing.entries_cents) + Number(closing.agreements_cents) - Number(closing.asaas_refunds_cents ?? 0);
+
+export const closingResultCents = (closing: ClosingReceipts & { payouts_generated_cents: number; fees_cents: number }) =>
+  closingReceivedCents(closing) - Number(closing.payouts_generated_cents) + Number(closing.fees_cents);
 
 export type CollectionReason = "quebrada" | "hoje" | "nunca" | "antes";
 export const COLLECTION_REASONS: Record<CollectionReason, string> = { quebrada: "Promessa não cumprida", hoje: "Promessa para hoje", nunca: "Nunca contatado", antes: "Já contatado antes" };

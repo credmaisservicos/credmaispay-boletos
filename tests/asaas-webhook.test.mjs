@@ -8,11 +8,12 @@ function setup({ configured = true, valid = true, event = "PAYMENT_CONFIRMED", p
   const calls = [], writes = [];
   const logs = [];
   const rows = { asaas_webhook_log: { event_id: "evt_1", event_type: event, remote_id: "pay_1", processed_at: null } };
-  const client = { from(table) { calls.push(table); const q = { upsert: data => { writes.push({ table, data }); return q; }, insert: data => { writes.push({ table, data }); return q; }, update: () => q, select: () => q, eq: () => q, maybeSingle: () => q, then: (resolve, reject) => Promise.resolve({ data: rows[table] ?? null, error: null }).then(resolve, reject) }; return q; }, rpc: async (name, args) => { calls.push(name, { rpc: name, args }); if (name === "flag_payment_review" && flagReviewErrors > 0) { flagReviewErrors--; return { data: null, error: { code: "XX000" } }; } return { data: name === "record_provider_payment" ? settlementOutcome : "installment_paid", error: null }; } };
+  const client = { from(table) { calls.push(table); const q = { upsert: data => { writes.push({ table, data }); return q; }, insert: data => { writes.push({ table, data }); return q; }, update: () => q, select: () => q, eq: () => q, neq: () => q, maybeSingle: () => q, then: (resolve, reject) => Promise.resolve({ data: rows[table] ?? null, error: null }).then(resolve, reject) }; return q; }, rpc: async (name, args) => { calls.push(name, { rpc: name, args }); if (name === "flag_payment_review" && flagReviewErrors > 0) { flagReviewErrors--; return { data: null, error: { code: "XX000" } }; } return { data: name === "record_provider_payment" ? settlementOutcome : "installment_paid", error: null }; } };
   const source = readFileSync(new URL("../src/app/api/webhooks/asaas/route.ts", import.meta.url), "utf8");
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   const overrides = { "next/server": { NextResponse: { json: Response.json } }, "@/lib/bank/asaas": { getBankConfig: () => configured ? { environment: "production", apiKey: "api" } : null, verifyAsaasWebhook: () => valid, internalChargeId: (id, environment) => `asaas:${environment}:${id}`, amountToCents: value => Math.round(Number(value) * 100) }, "@/lib/bank/asaas-api": { getPayment: async () => { if (!payment) throw Error("Unexpected provider call"); return payment; }, getTransfer: () => { throw transferError ?? new Error("Unexpected provider call"); } }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => { calls.push("admin"); return client; } }, "@/lib/http/bounded-body": { readBoundedJson: request => request.json(), BodyTooLargeError: class extends Error {} }, "@/lib/logger": { logger: { error: (fields, message) => logs.push({ fields, message }), warn: (fields, message) => logs.push({ fields, message }) } } };
+  overrides["@/lib/bank/asaas-api"].confirmedRefundCents = bankApi.confirmedRefundCents;
   const processor = loadTs("src/lib/bank/asaas-webhook.ts", overrides);
   overrides["@/lib/bank/asaas-webhook"] = processor;
   new Function("require", "module", "exports", "process", js)(name => overrides[name] ?? {}, module, module.exports, { env: { ASAAS_WEBHOOK_TOKEN: "x".repeat(40) } });
@@ -129,6 +130,41 @@ test("tracked disputes and won disputes are recorded for review without settling
     assert.ok(!scenario.calls.includes("record_provider_payment"));
     assert.ok(bankApi.REQUIRED_WEBHOOK_EVENTS.includes(event));
   }
+});
+
+test("only completed refund cents from the provider lookup are stored for review", async () => {
+  const event = "PAYMENT_PARTIALLY_REFUNDED";
+  const s = setup({ event, payment: { id: "pay_1", billingType: "CREDIT_CARD", value: 37, status: "CONFIRMED", refunds: [
+    { status: "DONE", value: 3.75 }, { status: "PENDING", value: 12 }, { status: "CANCELLED", value: 2 }, { status: "DONE", value: 1.25 },
+  ] } });
+  s.rows.bank_charge_history = { charge_id: "asaas:production:pay_1" };
+  const response = await s.post({ id: "evt_1", event, payment: { id: "pay_1", refunds: [{ status: "DONE", value: 37 }] } });
+  assert.deepEqual(await response.json(), { outcome: "operator_review" });
+  assert.deepEqual(s.calls.find(call => call.rpc === "record_asaas_payment_review")?.args, {
+    p_event_id: "production:evt_1", p_charge_id: "asaas:production:pay_1", p_outcome: `asaas:${event}`, p_amount_cents: 3700, p_refunded_cents: 500,
+  });
+  assert.ok(!s.calls.includes("record_provider_payment"));
+});
+
+test("an integral refund without consistent Asaas evidence stays in review without an amount", async () => {
+  for (const [status, refunds] of [["REFUNDED", null], ["REFUNDED", [{ status: "DONE", value: 5 }]], ["CHARGEBACK_DISPUTE", [{ status: "DONE", value: 37 }]]]) {
+    const event = "PAYMENT_REFUNDED";
+    const s = setup({ event, payment: { id: "pay_1", billingType: "CREDIT_CARD", value: 37, status, refunds } });
+    s.rows.bank_charge_history = { charge_id: "asaas:production:pay_1" };
+    const response = await s.post({ id: "evt_1", event, payment: { id: "pay_1" } });
+    assert.deepEqual(await response.json(), { outcome: "operator_review" });
+    assert.equal(s.calls.find(call => call.rpc === "record_asaas_payment_review")?.args.p_refunded_cents, undefined);
+  }
+});
+
+test("a confirmed integral refund stores the entire returned amount for independent approval", async () => {
+  const event = "PAYMENT_REFUNDED";
+  const s = setup({ event, payment: { id: "pay_1", billingType: "CREDIT_CARD", value: 37, status: "REFUNDED", refunds: [{ status: "DONE", value: 37 }] } });
+  s.rows.bank_charge_history = { charge_id: "asaas:production:pay_1" };
+  const response = await s.post({ id: "evt_1", event, payment: { id: "pay_1" } });
+  assert.deepEqual(await response.json(), { outcome: "operator_review" });
+  assert.equal(s.calls.find(call => call.rpc === "record_asaas_payment_review")?.args.p_refunded_cents, 3700);
+  assert.ok(!s.calls.includes("record_provider_payment"));
 });
 test("an approved credit card settles on confirmation", async () => {
   const card = { id: "pay_1", customer: "cus_1", billingType: "CREDIT_CARD", value: 407.91, netValue: 395, status: "CONFIRMED", externalReference: "cmp_1", confirmedDate: "2026-11-09" };

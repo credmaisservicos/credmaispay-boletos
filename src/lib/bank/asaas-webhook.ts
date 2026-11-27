@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { internalChargeId, amountToCents, recoverTransfer, isUnpaidCancellation } from "@/lib/bank/asaas";
-import { asaasRequest, getPayment, getPixAutomaticAuthorization, getTransfer, type BankConfig } from "@/lib/bank/asaas-api";
+import { asaasRequest, confirmedRefundCents, getPayment, getPixAutomaticAuthorization, getTransfer, type BankConfig } from "@/lib/bank/asaas-api";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
@@ -78,7 +78,9 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
           if (closeError) return json({ error: "cancellation_save_failed" }, { status: 503 });
           return done("observed");
         }
-        const { error } = await admin.rpc("record_asaas_payment_review", { p_event_id: eventId, p_charge_id: chargeId, p_outcome: `asaas:${type}`, p_amount_cents: gross });
+        const refunded = confirmedRefundCents(type, payment);
+        const { error } = await admin.rpc("record_asaas_payment_review", { p_event_id: eventId, p_charge_id: chargeId, p_outcome: `asaas:${type}`, p_amount_cents: gross,
+          ...(refunded === null ? {} : { p_refunded_cents: refunded }) });
         return error ? json({ error: "review_unavailable" }, { status: 503 }) : done("operator_review");
       }
       if (payment.status !== "RECEIVED" && !cardConfirmed) {
@@ -93,7 +95,7 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
       if (op) {
         const base = payment.originalValue == null ? gross : amountToCents(payment.originalValue, "reais");
         if (payment.customer !== op.customer_id || payment.billingType !== op.billing_type || base !== Number(op.amount_cents) || gross < base || (op.remote_id && op.remote_id !== remoteId)) return paymentReview(chargeId, gross, "payment_mismatch");
-        const { error: adoptError } = await admin.from("asaas_operations").update({ remote_id: remoteId, state: "created", updated_at: new Date().toISOString() }).eq("id", op.id);
+        const { error: adoptError } = await admin.from("asaas_operations").update({ remote_id: remoteId, state: "created", updated_at: new Date().toISOString() }).eq("id", op.id).neq("state", "closed");
         if (adoptError) return json({ error: "operation_unavailable" }, { status: 503 });
         const { error: rememberError } = await admin.rpc("remember_asaas_charge", { p_operation: op.id });
         if (rememberError) return json({ error: "attachment_pending" }, { status: 503 });

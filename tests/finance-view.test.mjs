@@ -23,6 +23,8 @@ test("variation compares with the previous month and never divides by zero", () 
 test("closing result is received minus advances plus fees, in cents", () => {
   assert.equal(view.closingResultCents({ installments_cents: 10_000, entries_cents: 2_000, agreements_cents: 500, payouts_generated_cents: 7_000, fees_cents: 300 }), 5_800);
   assert.equal(view.closingResultCents({ installments_cents: "100", entries_cents: 0, agreements_cents: 0, payouts_generated_cents: 400, fees_cents: 0 }), -300);
+  assert.equal(view.closingReceivedCents({ installments_cents: 5000, entries_cents: 0, agreements_cents: 0, asaas_refunds_cents: 6250 }), -1250);
+  assert.equal(view.closingResultCents({ installments_cents: 5000, entries_cents: 0, agreements_cents: 0, asaas_refunds_cents: 6250, payouts_generated_cents: 250, fees_cents: 100 }), -1400);
 });
 
 test("collection reason follows the queue priority", () => {

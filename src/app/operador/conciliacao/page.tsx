@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FinanceSummary } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
-import { ReconciliationActions, RESOLUTION_LABELS } from "@/components/billing/reconciliation-actions";
+import { ReconciliationActions, RESOLUTION_LABELS, type RefundApproval } from "@/components/billing/reconciliation-actions";
 import { UncertainChargeActions } from "@/components/billing/uncertain-charge-actions";
 import { reopenReconciliation } from "@/app/actions/financial-management";
 import { CheckCircle2, Download } from "lucide-react";
@@ -12,11 +12,19 @@ import { ListPagination } from "@/components/list-pagination";
 import { reconciliationAge } from "@/lib/operator/finance-view";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
-import { RECONCILIATION_KINDS, RECONCILIATION_KIND_KEYS, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
+import { RECONCILIATION_KINDS, RECONCILIATION_KIND_KEYS, isAsaasRefund, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import "./conciliacao.css";
 
 const clock = () => Date.now();
+function isRefundApproval(value: unknown): value is RefundApproval & { event_id: string } {
+  return typeof value === "object" && value !== null
+    && "event_id" in value && typeof value.event_id === "string"
+    && "id" in value && typeof value.id === "string"
+    && "requested_by_me" in value && typeof value.requested_by_me === "boolean"
+    && "amount_cents" in value && Number.isSafeInteger(value.amount_cents)
+    && "reason" in value && typeof value.reason === "string";
+}
 const ALERT_LABELS: Partial<Record<ReconciliationRow["kind"], string>> = {
   unknown_charge: "Pagamento sem vínculo",
   duplicate_payment: "Pagamento em duplicidade",
@@ -99,6 +107,11 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const open = RECONCILIATION_KIND_KEYS.reduce((sum, key) => sum + (totals.get(key)?.count ?? 0), 0);
   const result = data as { items: ReconciliationRow[]; count: number; page: number; page_size: number } | null;
   const rows = result?.items ?? [];
+  const refundIds = canFinance ? rows.filter((row) => isAsaasRefund(row.outcome)).map((row) => row.ref) : [];
+  const approvals = refundIds.length ? await client.rpc("pending_asaas_refund_approvals", { p_events: refundIds }) : null;
+  const approvalRows: unknown = approvals?.data ?? [];
+  const parsedApprovals = Array.isArray(approvalRows) && approvalRows.every(isRefundApproval) ? approvalRows : null;
+  const refundApprovals = new Map((parsedApprovals ?? []).map((approval) => [approval.event_id, approval]));
   const unavailable = Boolean(error || (!history && !result));
   const page = history ? requestedPage : result?.page ?? requestedPage;
   const pageHref = (next: number) => `/operador/conciliacao?${new URLSearchParams({ ...(kind ? { tipo: kind } : {}), pagina: String(next) })}`;
@@ -146,7 +159,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
         <div><dt>Referência no provedor</dt><dd>{selected.kind === "payout_event" ? <code>{selected.ref}</code> : selected.charge_id ? <code>{selected.charge_id}</code> : "Não informada na ocorrência"}</dd></div>
         {selected.kind === "payout_stuck" ? <div><dt>Confirmação</dt><dd>Aguardando retorno</dd></div>
           : selected.kind === "payout_event" ? <div><dt>Retorno informado</dt><dd>{outcomeLabel(selected.outcome)}</dd></div>
-          : <div><dt>Valor recebido no evento</dt><dd>{selected.amount_cents === null ? "Não confirmado pelo evento" : formatCents(selected.amount_cents)}</dd></div>}
+          : <div><dt>{isAsaasRefund(selected.outcome) ? "Valor devolvido" : "Valor recebido no evento"}</dt><dd>{selected.amount_cents === null ? "Não confirmado pelo evento" : formatCents(selected.amount_cents)}</dd></div>}
       </dl>
       {canFinance && selected.charge_id && canTrace(selected.charge_id) && <Link className="table-link" href={`/operador/movimentacoes?${new URLSearchParams({ tipo: selected.outcome?.startsWith("asaas:PAYMENT_") ? "revisoes" : "recebimentos", referencia: selected.charge_id, escopo: "referencia" })}`}>Ver movimentações desta cobrança</Link>}
     </section>
@@ -157,7 +170,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     <div className="cc-item-top"><strong>{alertTitle(row)}</strong><small>{alertAge(row.happened_at, now)}</small></div>
     <small>{row.happened_at ? <time dateTime={row.happened_at}>{formatDateTime(row.happened_at)}</time> : "Data da ocorrência indisponível"}</small>
     <div className="cc-amount">{row.amount_cents != null ? formatCents(Number(row.amount_cents)) : "Valor a confirmar"}</div>
-    <small>{row.amount_cents != null ? "Valor informado na ocorrência" : row.outcome?.startsWith("asaas:PAYMENT_") ? "Confira o valor no extrato do Asaas." : "A origem não informou o valor."}</small>
+    <small>{row.amount_cents != null ? isAsaasRefund(row.outcome) ? "Valor devolvido confirmado pelo Asaas" : "Valor informado na ocorrência" : row.outcome?.startsWith("asaas:PAYMENT_") ? "Confira o valor no extrato do Asaas." : "A origem não informou o valor."}</small>
     <small>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store_name ?? "Loja"}</Link> : "Loja não identificada"} · <code className="recon-ref">{row.charge_id ?? row.ref}</code></small>
     <small>{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : row.outcome === "amount_below_charge" ? "Valor abaixo da cobrança emitida" : outcomeLabel(row.outcome)}{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" ? " · origem sem identificador de cobrança" : ""}</small>
     <small>Equipe indicada · Financeiro</small>
@@ -175,7 +188,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       : row.kind === "asaas_operation_uncertain"
         ? canFinance && row === selected && <UncertainChargeActions operationId={row.ref} />
         : canFinance
-        ? <ReconciliationActions row={row} />
+        ? <ReconciliationActions row={row} refundApproval={refundApprovals.get(row.ref)} />
         : null}</div>
   </>;
 
@@ -195,6 +208,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     {params.conferido && <div className="info-banner" role="status">Conferência registrada na auditoria. O item saiu da lista.</div>}
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
     {!history && (summaryError || unavailable) && <ErrorNote retry>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
+    {(approvals?.error || !parsedApprovals) && <ErrorNote retry>Não foi possível carregar os pedidos de reabertura.</ErrorNote>}
 
     {history ? <section className="ob-card">
       <div className="ob-head"><div><h2>Histórico de conferências</h2><p>{historyCount === null ? "Contagem indisponível" : `${historyCount} conferência(s) no recorte`} · data do registro original</p></div>{(!historyFilters.referencia || canTrace(historyFilters.referencia)) && <Link className="ob-btn" href={`/operador/auditoria?${new URLSearchParams({ grupo: "dinheiro", foco: "conciliacao", ...(canTrace(historyFilters.referencia) ? { referencia: historyFilters.referencia } : {}), ...(historyFilters.de ? { de: historyFilters.de } : {}), ...(historyFilters.ate ? { ate: historyFilters.ate } : {}) })}`}>Eventos de conciliação neste intervalo</Link>}</div>

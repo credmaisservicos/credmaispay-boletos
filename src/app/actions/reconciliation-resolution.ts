@@ -5,7 +5,8 @@ import { z } from "zod";
 import type { FinancialState } from "@/app/actions/financial-management";
 import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
-import { amountToCents, findTransfer, getBankConfig, getPixCharge } from "@/lib/bank/asaas";
+import { amountToCents, findTransfer, getBankConfig, getPixCharge, remoteChargeId } from "@/lib/bank/asaas";
+import { confirmedRefundCents, getPayment } from "@/lib/bank/asaas-api";
 import { reconcileUncertainCharge } from "@/lib/bank/asaas-charge-recovery";
 import { processAsaasWebhook } from "@/lib/bank/asaas-webhook";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -32,6 +33,54 @@ async function financeContext() {
   if (await isPreviewMode()) return null;
   const context = await getAccessContext();
   return context?.membership?.active && context.membership.role === "operator" && operatorCan(context.membership.operator_role, "finance") ? context : null;
+}
+
+export async function reopenAsaasRefund(_previous: FinancialState, form: FormData): Promise<FinancialState> {
+  const context = await financeContext();
+  if (!context) return { error: "Seu perfil não permite reabrir parcelas estornadas." };
+  const parsed = z.object({
+    id: z.uuid(), requestId: z.union([z.uuid(), z.literal("")]), reason: z.string().min(3).max(300), confirm: z.literal("yes"),
+  }).safeParse({ id: field(form, "ref"), requestId: field(form, "request_id"), reason: field(form, "reason"), confirm: field(form, "confirm") });
+  if (!parsed.success) return { error: "Informe o motivo e confirme a solicitação." };
+  const { id, requestId, reason } = parsed.data;
+  await requireFreshMfa(context.client, "/operador/conciliacao");
+  const { data: rawCase, error: caseError } = await context.client.rpc("asaas_refund_case", { p_id: id }).maybeSingle();
+  const refundCase = z.object({ event_id: z.string(), charge_id: z.string(), outcome: z.string(), amount_cents: z.number().int().positive() }).safeParse(rawCase);
+  if (caseError || !refundCase.success) return { error: "O estorno precisa de conferência do vínculo da cobrança." };
+  const data = refundCase.data;
+  const config = getBankConfig();
+  const admin = createSupabaseAdminClient();
+  if (!config || !admin) return { error: "A consulta ao Asaas está indisponível." };
+
+  let refunded: number | null;
+  try {
+    const payment = await getPayment(config, remoteChargeId(data.charge_id, config.environment));
+    refunded = confirmedRefundCents(data.outcome.slice("asaas:".length), payment);
+    if (amountToCents(payment.value, "reais") !== data.amount_cents) refunded = null;
+  } catch {
+    return { error: "Não foi possível conferir a cobrança no Asaas." };
+  }
+  if (refunded === null) return { error: "O Asaas ainda não confirmou o valor devolvido para este aviso." };
+  const { error: recordError } = await admin.rpc("record_asaas_payment_review", {
+    p_event_id: data.event_id, p_charge_id: data.charge_id, p_outcome: data.outcome, p_amount_cents: data.amount_cents, p_refunded_cents: refunded,
+  });
+  if (recordError) return { error: "Não foi possível registrar a confirmação do Asaas." };
+  const { data: result, error } = await context.client.rpc("reopen_asaas_refunded_installment", {
+    p_id: id, p_refunded_cents: refunded, p_reason: reason, ...(requestId ? { p_request_id: requestId } : {}),
+  });
+  if (error) return { error: "Não foi possível registrar a reabertura. Confira o item antes de repetir." };
+  revalidatePath("/operador/conciliacao");
+  if (result === "approved") {
+    revalidatePath("/operador/solicitacoes/[id]", "page");
+    revalidatePath("/operador/vencidas");
+    revalidatePath("/operador/fechamento");
+    return { success: "Parcela reaberta. O saldo voltou à carteira." };
+  }
+  if (result === "awaiting_second") return { success: "Solicitação registrada. Outro operador do financeiro deve confirmar a reabertura." };
+  if (result === "own_request") return { error: "Outro operador autorizado deve dar o segundo aval." };
+  if (result === "allocation_unconfirmed") return { error: "Confira a divisão entre parcela e encargos do pagamento original antes de tratar este estorno parcial." };
+  if (result === "unavailable") return { error: "A situação atual da venda ou da cobrança exige conferência financeira." };
+  return { error: "O valor, a cobrança ou o pedido de aprovação mudou. Atualize a conciliação." };
 }
 
 const CONFIRMED_WEBHOOK_OUTCOMES = new Set([

@@ -9,7 +9,7 @@ import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { closingLines, type Closing } from "@/lib/operator/closing";
-import { closingResultCents, shiftMonth, variationPercent } from "@/lib/operator/finance-view";
+import { closingReceivedCents, closingResultCents, shiftMonth, variationPercent } from "@/lib/operator/finance-view";
 import { Waterfall } from "@/components/charts";
 import { setOperationGoal } from "@/app/actions/wave3";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
@@ -61,7 +61,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
       : <>
       <FinanceSummary label={`Fechamento de ${label}`} metrics={[
         { label: "Resultado bruto", value: formatCents(result), detail: month === current ? "Parcial do mês atual" : previousError ? "Comparação indisponível" : variation === null ? "Sem base de comparação" : `${variation >= 0 ? "+" : ""}${variation}% sobre ${shortLabel(previous)}`, href: "#demonstrativo" },
-        { label: "Recebido de clientes", value: formatCents(Number(closing.installments_cents) + Number(closing.entries_cents) + Number(closing.agreements_cents)), detail: "Parcelas, entradas e acordos registrados", href: "#demonstrativo" },
+        { label: "Recebido líquido de clientes", value: formatCents(closingReceivedCents(closing)), detail: "Recebimentos menos estornos conciliados", href: "#demonstrativo" },
         { label: "Antecipações geradas", value: formatCents(Number(closing.payouts_generated_cents)), detail: "Pela data em que foram geradas", href: "#demonstrativo" },
         { label: "Antecipações enviadas", value: formatCents(Number(closing.payouts_completed_cents)), detail: "Pela data em que o Pix foi confirmado", href: canFinance ? ledgerHref("transferencias") : "#demonstrativo" },
       ]} />
@@ -83,13 +83,14 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
         { label: "Parcelas", value: Number(closing.installments_cents) },
         { label: "Entradas", value: Number(closing.entries_cents) },
         { label: "Acordos", value: Number(closing.agreements_cents) },
+        { label: "Estornos", value: -Number(closing.asaas_refunds_cents ?? 0) },
         { label: "Antecipações", value: -Number(closing.payouts_generated_cents) },
         { label: "Mensalidades", value: Number(closing.fees_cents) },
         { label: "Resultado", value: result, total: true },
       ]} /></details></>}
     <section className="ob-card">
-      <div className="ob-head"><div><h2>Resultado por loja</h2><p>Recebido, antecipado, comissão e mensalidade de cada loja no mês</p></div></div>
-      {byStoreError ? <ErrorNote retry>Não foi possível carregar o resultado por loja.</ErrorNote> : stores.length === 0 ? <p className="ob-ghost">Nenhuma loja com movimento neste mês.</p> : <div className="fc-scroll"><table className="fc-stores"><thead><tr><th>Loja</th><th>Recebido</th><th>Antecipações</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>
+      <div className="ob-head"><div><h2>Resultado por loja</h2><p>Recebimentos líquidos de estornos conciliados, antecipações, comissões e mensalidades do mês.</p></div></div>
+      {byStoreError ? <ErrorNote retry>Não foi possível carregar o resultado por loja.</ErrorNote> : stores.length === 0 ? <p className="ob-ghost">Nenhuma loja com movimento neste mês.</p> : <div className="fc-scroll"><table className="fc-stores"><thead><tr><th>Loja</th><th>Recebido líquido</th><th>Antecipações</th><th>Comissão</th><th>Mensalidades</th><th>Resultado</th></tr></thead><tbody>
         {stores.map((row) => <tr key={row.store_id}><td><Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.name}</Link></td><td>{formatCents(Number(row.received_cents))}</td><td>{formatCents(Number(row.payouts_cents))}</td><td>{formatCents(Number(row.commission_cents))}</td><td>{formatCents(Number(row.fees_cents))}</td><td className="fc-result"><b className={Number(row.result_cents) < 0 ? "is-negative" : undefined}>{formatCents(Number(row.result_cents))}</b><i aria-hidden="true"><u className={`om-grow${Number(row.result_cents) < 0 ? " is-negative" : ""}`} style={{ width: `${Math.abs(Number(row.result_cents)) / storeMax * 100}%` }} /></i></td></tr>)}
       </tbody></table></div>}
     </section>

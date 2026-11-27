@@ -3096,6 +3096,7 @@ export type Database = {
           agreement_id: string | null
           amount_cents: number
           boleto_url: string | null
+          contract_amount_cents: number | null
           created_at: string
           digitable_line: string | null
           due_on: string
@@ -3119,6 +3120,7 @@ export type Database = {
           agreement_id?: string | null
           amount_cents: number
           boleto_url?: string | null
+          contract_amount_cents?: number | null
           created_at?: string
           digitable_line?: string | null
           due_on: string
@@ -3142,6 +3144,7 @@ export type Database = {
           agreement_id?: string | null
           amount_cents?: number
           boleto_url?: string | null
+          contract_amount_cents?: number | null
           created_at?: string
           digitable_line?: string | null
           due_on?: string
@@ -4369,6 +4372,7 @@ export type Database = {
       provider_webhook_events: {
         Row: {
           amount_cents: number | null
+          asaas_refunded_cents: number | null
           charge_id: string | null
           event_id: string
           id: string
@@ -4380,6 +4384,7 @@ export type Database = {
         }
         Insert: {
           amount_cents?: number | null
+          asaas_refunded_cents?: number | null
           charge_id?: string | null
           event_id: string
           id?: string
@@ -4391,6 +4396,7 @@ export type Database = {
         }
         Update: {
           amount_cents?: number | null
+          asaas_refunded_cents?: number | null
           charge_id?: string | null
           event_id?: string
           id?: string
@@ -8667,6 +8673,24 @@ export type Database = {
           id: string; action: string; object_id: string; store_id: string; store_name: string; amount_cents: number
           requested_at: string; requested_by_me: boolean; review_details: Json
         }[]
+      }
+      pending_asaas_refund_approvals: {
+        Args: { p_events: string[] }
+        Returns: {
+          event_id: string
+          id: string
+          requested_by_me: boolean
+          amount_cents: number
+          reason: string
+        }[]
+      }
+      asaas_refund_case: {
+        Args: { p_id: string }
+        Returns: { event_id: string; charge_id: string; outcome: string; amount_cents: number }[]
+      }
+      reopen_asaas_refunded_installment: {
+        Args: { p_id: string; p_refunded_cents: number; p_reason?: string; p_request_id?: string }
+        Returns: string
       }
       module_export: {
         Args: { p_filters?: Json; p_module: string }

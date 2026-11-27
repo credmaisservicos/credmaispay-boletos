@@ -21,6 +21,10 @@ export type ReconciliationRow = {
   amount_cents: number | null; outcome: string | null; store_id: string | null; store_name: string | null;
 };
 
+export const isAsaasRefund = (outcome: string | null) => outcome === "asaas:PAYMENT_REFUNDED" || outcome === "asaas:PAYMENT_PARTIALLY_REFUNDED";
+export const isAsaasDispute = (outcome: string | null) => outcome === "asaas:PAYMENT_CHARGEBACK_REQUESTED"
+  || outcome === "asaas:PAYMENT_CHARGEBACK_DISPUTE" || outcome === "asaas:PAYMENT_AWAITING_CHARGEBACK_REVERSAL";
+
 const OUTCOME_LABELS: Record<string, string> = {
   unknown_charge: "Cobrança não encontrada",
   already_paid: "Item já estava pago",
