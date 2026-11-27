@@ -10455,6 +10455,8 @@ export type Database = {
       }
       store_pending_actions: { Args: { p_store_id: string }; Returns: number }
       store_portfolio_health: { Args: { p_days: number }; Returns: Json }
+      store_portfolio_history: { Args: never; Returns: Json }
+      capture_store_portfolio_months: { Args: never; Returns: number }
       store_quotations_export: {
         Args: {
           p_from?: string

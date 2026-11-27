@@ -6,7 +6,7 @@ import { loadTs } from "./_ts-module.mjs";
 const workers = loadTs("src/lib/retention/worker.ts");
 const token = "fixture-only";
 
-function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, heartbeatError = null, configured = true } = {}) {
+function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, portfolioReply = { data: 1 }, heartbeatError = null, configured = true } = {}) {
   const calls = [];
   let initialized = 0;
   const admin = { async rpc(name, args) {
@@ -15,6 +15,10 @@ function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, hear
     if (name === "purge_expired_import_rows") {
       if (importReply instanceof Error) throw importReply;
       return importReply;
+    }
+    if (name === "capture_store_portfolio_months") {
+      if (portfolioReply instanceof Error) throw portfolioReply;
+      return portfolioReply;
     }
     if (name === "record_heartbeat") return { error: heartbeatError };
     throw new Error(`Unexpected RPC ${name}`);
@@ -41,16 +45,19 @@ test("the retention route checks its bearer before either job obtains a database
   assert.deepEqual(unconfigured.calls, []);
 });
 
-test("existing document retention and the SQL-only staging cleanup each run and keep separate heartbeat counts", async () => {
+test("retention, staging cleanup and monthly portfolio snapshots record separate heartbeat counts", async () => {
   const run = runCron();
   const result = await run.post(`Bearer ${token}`);
   assert.equal(result.status, 200);
-  assert.deepEqual(await result.json(), { done: 0, failed: 0, error: null, import_rows_removed: 2, import_rows_error: null });
+  assert.deepEqual(await result.json(), { done: 0, failed: 0, error: null, import_rows_removed: 2, import_rows_error: null,
+    portfolio_snapshots: 1, portfolio_snapshot_error: null });
   assert.deepEqual(run.calls, [
     { name: "claim_document_retention", args: { p_limit: 5 } },
     { name: "purge_expired_import_rows", args: undefined },
+    { name: "capture_store_portfolio_months", args: undefined },
     { name: "record_heartbeat", args: { p_job: "retencao", p_ok: true, p_error: null,
-      p_details: { done: 0, failed: 0, selection: "admin_approved_only", import_rows_removed: 2, import_rows_error: null } } },
+      p_details: { done: 0, failed: 0, selection: "admin_approved_only", import_rows_removed: 2, import_rows_error: null,
+        portfolio_snapshots: 1, portfolio_snapshot_error: null } } },
   ]);
 });
 
@@ -68,6 +75,11 @@ test("a failure in one retention branch still runs the other and reports the fai
   assert.equal(result.status, 503);
   assert.equal((await result.json()).import_rows_removed, 2);
   assert.equal(docsUnavailable.calls.at(-1).args.p_error, "claim_failed");
+  const portfolioUnavailable = runCron({ portfolioReply: new Error("connection unavailable") });
+  const snapshotError = await portfolioUnavailable.post(`Bearer ${token}`);
+  assert.equal(snapshotError.status, 503);
+  assert.equal((await snapshotError.json()).portfolio_snapshot_error, "portfolio_snapshot_failed");
+  assert.equal(portfolioUnavailable.calls.at(-1).args.p_details.import_rows_removed, 2);
 });
 
 test("import expiry is checked before row reads and physically clears only staging data", () => {

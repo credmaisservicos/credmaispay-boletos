@@ -9,10 +9,10 @@ import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import "@/components/store/store-extras.css";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
+import { loadPortfolioHistory } from "@/lib/store/portfolio-history";
 import { loadSalesReport, readSalesReportPeriod, REPORT_CHANNEL_LABELS, REPORT_GROUP_LABELS, SALES_REPORT_SHORTCUTS, salesReportGroupLabel, salesResultLines, type SalesReportPeriod } from "@/lib/store/sales-report";
-import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
+import { formatCents, formatDateTime, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 
-type Health = { open_cents: number; overdue_cents: number; late_customers: number };
 type Benchmarks = { segment: string | null; store_ticket_cents: number; segment_ticket_cents: number; store_approval: number | null; segment_approval: number | null; refusal_reasons: { reason: string; count: number }[] };
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const numbers = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
@@ -37,13 +37,13 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
   const today = todayInBrazil();
   const dates = readSalesReportPeriod(await searchParams, today);
   const { from, to, days } = dates;
-  const [healthResponse, reportResponse, benchResponse, fillResponse] = await Promise.all([
-    client.rpc("store_portfolio_health", { p_days: 30 }),
+  const [portfolio, reportResponse, benchResponse, fillResponse] = await Promise.all([
+    loadPortfolioHistory(client),
     loadSalesReport(client, dates),
     client.rpc("store_benchmarks"),
     client.rpc("store_fill_time", { p_store_id: storeId }),
   ]);
-  const health = healthResponse.error ? null : healthResponse.data as Health | null;
+  const health = portfolio?.current;
   const report = reportResponse.data;
   const insights = report?.insights;
   const bench = benchResponse.error ? null : benchResponse.data as Benchmarks | null;
@@ -72,6 +72,22 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
         { label: "Saldo vencido", value: formatCents(Number(health.overdue_cents)), detail: Number(health.open_cents) > 0 ? `${pct(delinquency)} do saldo em aberto` : "Nenhuma parcela em aberto" },
         { label: "Clientes com atraso", value: String(health.late_customers), detail: "Cobrança pela CredMaisPay", href: "/loja/cobrancas" },
       ]} />}
+      {portfolio && <details className="ob-card ob-fold">
+        <summary className="disclosure-button">Histórico mensal da inadimplência</summary>
+        <div className="ob-fold-content overflow-x-auto">
+          <p className="ob-quiet">Primeira posição registrada em cada mês. As datas das capturas seguem o horário de Brasília.</p>
+          <table className="data-table store-cards">
+            <thead><tr><th>Mês</th><th>Registrado em</th><th>Em aberto</th><th>Vencido</th><th>Inadimplência</th></tr></thead>
+            <tbody>{portfolio.months.map(row => <tr key={row.month}><th scope="row">{formatMonth(row.month)}</th>
+              {row.captured_at === null ? <td colSpan={4} data-label="Posição">Sem registro</td> : <>
+                <td data-label="Registrado em">{formatDateTime(row.captured_at)}</td>
+                <td data-label="Em aberto">{formatCents(row.open_cents)}</td><td data-label="Vencido">{formatCents(row.overdue_cents)}</td>
+                <td data-label="Inadimplência">{row.open_cents > 0 ? pct(row.overdue_cents / row.open_cents) : "Sem saldo em aberto"}</td>
+              </>}
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>}
     </section>
     <section className="store-report-section" id="resultados">
       <div className="ob-head"><div><h2>Resultado do período</h2>{dates.valid && <p>De {formatDay(from)} a {formatDay(to)} · {days} dia(s), em comparação com {formatDay(dates.previousFrom)} a {formatDay(dates.previousTo)}.</p>}</div></div>

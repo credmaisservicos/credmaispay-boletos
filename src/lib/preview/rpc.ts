@@ -773,6 +773,16 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: [...groups.values()].sort((a, b) => a.month.localeCompare(b.month) || Number(a.late) - Number(b.late)) };
   }
 
+  if (name === "store_portfolio_history" && scope) {
+    const original = previewRpc("store_portfolio_health", { p_days: 30 }, scope, networkAdmin)?.data as Row | undefined;
+    const [year, month] = today().split("-").map(Number);
+    return { data: { current: { open_cents: original?.open_cents ?? 0, overdue_cents: original?.overdue_cents ?? 0,
+      late_customers: original?.late_customers ?? 0 }, months: Array.from({ length: 12 }, (_, offset) => ({
+      month: new Date(Date.UTC(year, month - 1 - offset, 1)).toISOString().slice(0, 10),
+      captured_at: null, open_cents: null, overdue_cents: null, late_customers: null,
+    })) } };
+  }
+
   if ((name === "store_portfolio_health" || name === "store_sales_report") && scope) {
     const days = [30, 90, 180].includes(Number(args.p_days)) ? Number(args.p_days) : 30;
     const day = today();
