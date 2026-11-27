@@ -1027,10 +1027,14 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         keywords: "credenciamento contrato anexos vigencia aceite whatsapp email pdf",
         steps: [
           "Na unidade participante do piloto, abra Minha conta e toque em Contratos da loja.",
-          "Leia o contrato e as condições comerciais. Confirme a declaração de poderes e peça os dois códigos.",
+          "Envie o documento de representação para conferência. Quando a oferta aparecer, leia o contrato e as condições comerciais, confirme a declaração de poderes e peça os dois códigos.",
           "Informe os códigos que chegaram por WhatsApp e e-mail. Depois, baixe o PDF nos aceites recentes.",
+          "Se houver aviso de alteração, compare a versão aceita com a próxima. Após os avisos, assine a próxima versão assim que ela estiver disponível ou envie um pedido de encerramento.",
         ],
-        notes: ["Se a vigência mudou, o aceite da nova versão libera o envio de novas solicitações. As vendas anteriores continuam no painel."],
+        notes: [
+          "Quando a nova versão passa a valer para a unidade, é preciso aceitá-la para enviar novas solicitações. As vendas anteriores continuam no painel.",
+          "Acompanhe a conferência do pedido de encerramento na mesma página. Na aba da Matriz, a pessoa que administra a rede pode consultar os aceites das filiais.",
+        ],
         links: [{ href: "/loja/contratos", label: "Contratos da loja", access: "responsavel" }],
       },
     ],

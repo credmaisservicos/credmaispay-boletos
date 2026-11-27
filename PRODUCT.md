@@ -37,10 +37,12 @@ Na ficha, a loja assume a comissão por padrão. Uma unidade habilitada pode inc
 
 ## Credenciamento de lojas no piloto
 
-- Em **Configurações › Contratos da loja**, um administrador registra a versão e a data de vigência. A publicação exige outro administrador, confirmação recente por código e liberação da versão para o piloto.
+- Em **Configurações › Contratos da loja**, um administrador registra a versão, confere as fontes do Anexo I e prepara as ofertas. A publicação exige outro administrador, confirmação recente por código e liberação da versão para o piloto. A oferta de uma nova Filial vincula o Termo de Adesão ao credenciamento aceito pela Matriz e leva as condições da própria Filial.
 - O responsável da unidade envia o documento de representação em **Minha conta › Contratos da loja**. O operador abre o arquivo privado na ficha da loja e registra a conferência. Com os poderes conferidos e a versão preparada para a unidade, o responsável lê o contrato e o Anexo I. O aceite exige dois códigos distintos, um no WhatsApp e outro no e-mail cadastrados.
 - A unidade do piloto precisa aceitar a versão vigente para enviar novas solicitações. Solicitações já enviadas e vendas existentes seguem o fluxo habitual. A loja e o operador autorizado podem baixar o PDF do aceite com o texto, as condições comerciais e os hashes registrados.
-- A identificação da credora, as regras e fontes pendentes do Anexo I, o envio do PDF por e-mail e os avisos de reaceite seguem no plano de credenciamento. O piloto permanece desativado por padrão.
+- Com uma alteração publicada, a unidade compara as versões no painel. A rotina enfileira os avisos para WhatsApp e e-mail. Se os dois provedores aceitam os avisos com 30 dias de antecedência, o representante pode assinar a nova versão antes da vigência após aceitar a versão vigente.
+- A loja registra o pedido de encerramento na página de contratos e acompanha a conferência pelo operador. O encerramento formal, a apuração de compensações e o acesso de consulta após o encerramento seguem pendentes.
+- A equipe e os operadores aceitam o Termo de Responsabilidade de Acesso da versão vigente para seu acesso. A liberação da D16, as fontes pendentes do Anexo I e a homologação do envio dos códigos, avisos e PDFs são requisitos do piloto. O piloto começa com todas as unidades desativadas.
 
 ## Regras decididas
 

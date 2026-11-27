@@ -50,6 +50,14 @@ test("every panel export route registers the download or calls the audited LGPD 
   const files = readdirSync(app, { recursive: true }).map(name =>name.replaceAll("\\", "/"));
   for (const route of files.filter(name => /\/(exportar|exportar-modulos)\/route\.ts$/.test(name))) {
     const source = readFileSync(new URL(route, app), "utf8");
+    if (route === "operador/configuracoes/contratos-loja/exportar/route.ts") {
+      assert.match(source, /rpc\("export_store_terms_acceptances", \{ p_publication_id: publication\.data \}\)/);
+      assert.match(source, /if \(error \|\| !parsed\.success\)[\s\S]*?status: 503[\s\S]*?return csvResponse/);
+      const migration = readFileSync(new URL("../supabase/migrations/202611260362_store_terms_acceptance_export.sql", import.meta.url), "utf8");
+      assert.match(migration, /create function public\.export_store_terms_acceptances/);
+      assert.match(migration, /insert into public\.audit_events\([\s\S]*?'data\.exported'[\s\S]*?'publication_id',p_publication_id[\s\S]*?'row_count',jsonb_array_length\(v_rows\)[\s\S]*?return v_rows/);
+      continue;
+    }
     assert.match(source, /auditDataExport\(|auditedCsvResponse\(|handleModuleExport\(|rpc\("customer_data_export"/, route);
   }
 });

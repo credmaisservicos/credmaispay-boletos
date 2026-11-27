@@ -147,7 +147,11 @@ test("an unscoped multi-unit download cannot reuse the browser cookie to read da
         select() { return this; }, eq() { return this; },
         maybeSingle: async () => ({ data: { active: true, role: "store_admin", store_id: unitId } }),
       }),
-      rpc: async () => ({ data: [{ store_id: unitId, role: "store_admin", units }] }),
+      rpc: async (name) => {
+        if (name === "store_access_terms_required") return { data: false };
+        assert.equal(name, "current_unit");
+        return { data: [{ store_id: unitId, role: "store_admin", units }] };
+      },
     };
     const deniedClient = {};
     const modules = {

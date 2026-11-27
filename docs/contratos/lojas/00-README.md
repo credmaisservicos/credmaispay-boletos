@@ -24,14 +24,15 @@ Versão 1.0. Vigência e partes constam no documento emitido para cada unidade.
 | `empresa.razao_social`, `empresa.cnpj`, `empresa.endereco`, `empresa.email_suporte`, `empresa.telefone_suporte` | `platform_settings.beneficiary_legal_name`, `beneficiary_cnpj`, `beneficiary_address`, `support_email` e `support_phone`. A identificação da credora depende da D16. |
 | `loja.razao_social`, `loja.documento`, `loja.endereco`, `responsavel.nome`, `responsavel.cpf_mascarado` | Cadastro aprovado em `store_signup_requests` e `stores`, com poderes conferidos na F16-05. O CPF fica mascarado no documento final. |
 | `unidade.nome`, `unidade.matriz`, `unidade.credenciamento_versao` | Unidade ativa, `stores.parent_store_id` e versão vigente aceita pelo titular ou pela Matriz. A conferência de vínculos segue `docs/multiple-units.md`. |
-| `anexo1.adesao`, `anexo1.mensalidade`, `anexo1.dias_gratis`, `anexo1.comissao`, `anexo1.prazo_bloqueio_adesao` | Condições da Unidade ou padrão da plataforma. Fontes atuais: `set_store_fees_with_setup`, `generate_monthly_fees`, `private.store_is_blocked`, `billing_start_on`, `trial_days` e `setup_block_days`. |
+| `anexo1.adesao`, `anexo1.mensalidade`, `anexo1.dias_gratis`, `anexo1.comissao`, `anexo1.prazo_bloqueio_adesao` | Condições da Unidade ou padrão da plataforma. A carência usa `billing_start_on` e a data local do cadastro. A cobrança segue `set_store_fees_with_setup` e `generate_monthly_fees`. O bloqueio de Setup segue `private.store_is_blocked` e `setup_block_days`. |
 | `anexo1.segmento`, `anexo1.b2b`, `anexo1.horario_analise`, `anexo1.validade_aprovacao` | `stores.segment`, fluxo de compradora em `buyer_company`, horário e validade em `platform_settings`. |
-| `anexo1.pix_tipo`, `anexo1.pix_mascarado`, `anexo1.pix_titular` | Destino efetivo da Unidade ou Matriz e conferência de titularidade F15-14. Tipo e titularidade precedem o mascaramento. |
+| `anexo1.pix_tipo`, `anexo1.pix_mascarado`, `anexo1.pix_titular` | `private.store_terms_source_rows` confere chaves CPF e CNPJ pelo documento cadastrado do titular da Unidade ou da Matriz. Chaves de e-mail, telefone e aleatórias ainda dependem de prova de titularidade persistida. A chave vem mascarada. |
 | `anexo1.prazo_antecipacao` | `PRODUCT.md` informa envio em até 24 horas. Nascimento e aprovação: `private.ensure_store_advance`, `approve_store_advance` e cron de repasses. Aplicação contratual configurável é F16-12. |
-| `anexo1.prazo_aviso_mudanca`, `anexo1.prazo_contestacao`, `anexo1.prazo_troca_pix`, `anexo1.prazo_aviso_devolucao`, `anexo1.prazo_devolucao_antecipacao`, `anexo1.prazo_sigilo`, `anexo1.prazo_encerramento`, `anexo1.prazo_consulta`, `anexo1.prazo_aviso_incidente`, `anexo1.prazo_aviso_api`, `anexo1.canal_contestacao` | F16-12 deve prover valor e regra de aplicação em conjunto com F4-04, F4-05 e F16-07 a F16-10. Prazos propostos no prompt: aviso de mudança e encerramento de 30 dias, consulta por 90 dias, aviso de devolução em 2 dias úteis, devolução de antecipação em 5 dias úteis, sigilo por 5 anos, incidente em 48 horas e aviso de versão da API em 90 dias. Esses prazos só podem ser renderizados à loja quando seus fluxos estiverem prontos. |
+| `anexo1.prazo_aviso_mudanca` | `private.store_terms_change_notice_days` fornece os 30 dias usados para validar a vigência e medir a antecedência dos avisos. |
+| `anexo1.prazo_contestacao`, `anexo1.prazo_troca_pix`, `anexo1.prazo_aviso_devolucao`, `anexo1.prazo_devolucao_antecipacao`, `anexo1.prazo_sigilo`, `anexo1.prazo_encerramento`, `anexo1.prazo_consulta`, `anexo1.prazo_aviso_incidente`, `anexo1.prazo_aviso_api`, `anexo1.canal_contestacao` | F16-12 deve prover valor e regra de aplicação em conjunto com F4-04, F4-05 e F16-07 a F16-10. A prévia do Anexo I mostra os campos pendentes. A preparação das ofertas exige todas as fontes do pacote. |
 | `documento.versao`, `documento.vigencia`, `documento.hash`, `aceite.data`, `aceite.documentos_url`, `aceite.painel_url` | Versão, data, hash e rotas autorizadas da contratação. O hash impresso identifica o texto. O hash dos bytes do PDF é verificado separadamente no download. |
 | `pessoa.nome`, `pessoa.funcao` | Usuário e função ativa na Unidade ou no painel do operador no momento do aceite. |
-| `alteracao.resumo`, `alteracao.antes`, `alteracao.depois` | Diferença registrada entre versões publicadas, revisada pelo operador no F16-03 e usada no aviso F16-07. |
+| `alteracao.resumo`, `alteracao.antes`, `alteracao.depois` | A entrega do aviso compara o Anexo I aceito com o da oferta publicada. O painel exibe a comparação de ambos os anexos e dos textos contratuais. |
 | `encerramento.data`, `encerramento.solicitante`, `encerramento.vendas`, `encerramento.antecipacoes`, `encerramento.compensacoes` | Registro de encerramento F16-10 e saldo apurado antes de gerar o termo. |
 
 ## Regras por jornada
@@ -50,6 +51,18 @@ A D16 define quem pode aparecer como credora. A publicação e a operação de a
 - Em cada Unidade, conferir o documento, a razão social ou o nome do titular, o endereço e o nome, CPF, e-mail e celular do representante. Conferir os poderes de representação na documentação do credenciamento.
 - Em condições comerciais, conferir adesão, mensalidade, carência, comissão, aprovação e entrega da antecipação. Conferir a titularidade do Pix e, para Filiais, a origem do destino de recebimento.
 - Na publicação, conferir a comparação entre versões, a vigência e os avisos de alteração. A confirmação depende de dois operadores autorizados, conforme F16-03.
+
+## Operação no painel
+
+Em Configurações › Contratos da loja, o autor prepara as ofertas após conferir as condições de cada Unidade. O segundo administrador revisa a proposta. A preparação usa a versão dos modelos registrada na proposta e aplica o Anexo I da Unidade. Se os dados mudarem depois da preparação, o autor retira a proposta e registra outra.
+
+Depois que a Matriz aceita a versão, o operador pode preparar a proposta de uma Filial do piloto na versão publicada, em **Adesão de filiais**. O responsável da Filial aceita o Termo de Adesão e seu Anexo I. A pessoa autorizada a administrar a rede acompanha os aceites em **Contratos das filiais** na aba da Matriz.
+
+O painel indica a vigência prevista de uma alteração e exibe os textos anterior e seguinte. A próxima versão passa a valer para a Unidade na data publicada se os dois provedores aceitarem os avisos com antecedência suficiente. Com a versão vigente já aceita, a Unidade também pode assinar a próxima durante o aviso. A fila registra a resposta dos provedores. A entrega em conta real depende de homologação. A loja consegue registrar um pedido de encerramento na página de contratos. O operador consulta esse pedido na versão aceita pela Unidade.
+
+Em uma versão publicada, o operador pode registrar a conferência do pedido com um código de sessão recente. A loja vê a data da conferência. O encerramento formal ainda depende da apuração das compensações de antecipações e de um acesso de consulta que preserve os dados autorizados por 90 dias. A suspensão comum da ficha de loja encerra o acesso à Unidade imediatamente.
+
+Funcionários da Unidade e operadores confirmam o Termo de Responsabilidade depois da autenticação. O aceite usa a versão vigente para aquele acesso. Na página de uma versão publicada, administradores podem exportar a lista de aceites em CSV. A exportação registra a versão, o solicitante e a quantidade de linhas na auditoria.
 
 ## Cópia do aceite
 

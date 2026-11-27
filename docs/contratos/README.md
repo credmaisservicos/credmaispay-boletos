@@ -4,6 +4,12 @@ Os documentos das lojas ficam em [Credenciamento de lojas](lojas/00-README.md), 
 
 Os [documentos históricos](arquivo-modelo-antigo/README.md) foram preservados integralmente. Eles descrevem o modelo anterior, com a loja como credora e repasses por parcela. Consulte-os apenas para entender a documentação dessa época. A documentação do aceite do cliente está em [Evidências do aceite eletrônico](../legal/evidencias-aceite-eletronico.md).
 
+## Aceite das lojas
+
+As unidades do piloto consultam as condições, comparam versões, assinam por WhatsApp e e-mail e baixam o PDF em **Minha conta › Contratos da loja**. A Matriz acompanha os aceites da rede. O operador pode consultar a evidência e exportar a relação de aceites por versão. [Fontes e operação](lojas/00-README.md)
+
+Pedidos de encerramento entram na fila para conferência por um operador. A formalização do encerramento depende da apuração de vendas, antecipações e compensações e do acesso de consulta posterior.
+
 ## Identificação da credora e publicação
 
 A decisão D16 continua aberta. O aceite eletrônico comprova a contratação. A autorização para conceder crédito e a identificação da credora dependem do enquadramento da operação. A configuração deve indicar a entidade efetivamente responsável pelo financiamento, pela cobrança, pelas informações de custo e pelo atendimento ao consumidor. O credenciamento em uso real depende dessa identificação, da implementação da frente F16 e da validação do piloto. [Banco Central · Sociedade de Crédito Direto](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=5050&tipo=Resolu%C3%A7%C3%A3o+CMN)

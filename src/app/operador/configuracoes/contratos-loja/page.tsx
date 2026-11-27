@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { z } from "zod";
 import { proposeStoreTermsPublication, decideStoreTermsPublication } from "@/app/actions/store-terms-publication";
+import { reviewStoreTermsClosure } from "@/app/actions/store-terms-closure";
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
 import { storeTermsDocumentsSchema, storeTermsSourceSchema, storeTermsUnitVariables } from "@/lib/contracts/store-terms-publication";
 import { requireOperatorPermission } from "@/lib/operator/context";
@@ -8,7 +9,7 @@ import { isPreviewMode } from "@/lib/preview/client";
 import { formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 
-const closureRequestsSchema = z.array(z.object({ store_id: z.uuid(), store_name: z.string(), requested_at: z.string() }));
+const closureRequestsSchema = z.array(z.object({ store_id: z.uuid(), store_name: z.string(), requested_at: z.string(), reviewed_at: z.string().nullable() }));
 const errors: Record<string, string> = {
   dados: "Confira a versão e a vigência. Mudanças de uma versão já publicada precisam de pelo menos 30 dias de antecedência.",
   versao: "Já existe uma proposta ou publicação com essa versão.",
@@ -84,12 +85,25 @@ export default async function StoreTermsSettings({ searchParams }: { searchParam
       {selected && <section className="detail-card is-wide">
         <h2>Versão {selected.version}</h2>
         <p>Vigência em {formatDay(selected.effective_on)}. {current.data ? `Comparação com a versão ${current.data.version}.` : "Primeira versão."}</p>
-        {selected.published_at && <p><a className="button-secondary" href={`/operador/configuracoes/contratos-loja/exportar?versao=${selected.id}`} download>Exportar aceites em CSV</a></p>}
-        {closures.error ? <p className="form-error" role="alert">Não foi possível consultar os pedidos de encerramento.</p> : closureRequests.success && !!closureRequests.data.length && <div className="mt-4">
+        {selected.published_at && <div className="flex flex-wrap gap-2">
+          <Link className="button-secondary" href={`/operador/configuracoes/contratos-loja/filiais?versao=${selected.id}`}>Adesão de filiais</Link>
+          <a className="button-secondary" href={`/operador/configuracoes/contratos-loja/exportar?versao=${selected.id}`} download>Exportar aceites em CSV</a>
+        </div>}
+        {closures.error ? <p className="form-error" role="alert">Não foi possível consultar os pedidos de encerramento.</p> : closureRequests.success && !!closureRequests.data.length && <div className="mt-4" id="pedidos-encerramento">
           <h3>Pedidos de encerramento</h3>
+          {params.encerramento === "revisado" && <p className="info-banner" role="status">Conferência registrada.</p>}
+          {params.encerramento === "erro" && <p className="form-error" role="alert">Não foi possível registrar a conferência.</p>}
           <ul className="is-list">{closureRequests.data.map(item => <li className="action-item" key={item.store_id}>
-            <div><strong>{item.store_name}</strong><small>Recebido em {formatDateTime(item.requested_at)}</small></div>
-            <Link href={`/operador/lojas/${item.store_id}#credenciamento`} className="button-secondary">Abrir loja</Link>
+            <div><strong>{item.store_name}</strong><small>Recebido em {formatDateTime(item.requested_at)}.
+              {item.reviewed_at && ` Conferido em ${formatDateTime(item.reviewed_at)}.`}</small></div>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/operador/lojas/${item.store_id}#credenciamento`} className="button-secondary">Abrir loja</Link>
+              {!item.reviewed_at && <form action={reviewStoreTermsClosure}>
+                <input type="hidden" name="publication_id" value={selected.id} />
+                <input type="hidden" name="store_id" value={item.store_id} />
+                <SettingsSubmitButton className="button-secondary">Registrar conferência</SettingsSubmitButton>
+              </form>}
+            </div>
           </li>)}</ul>
         </div>}
         {documents.map(item => {

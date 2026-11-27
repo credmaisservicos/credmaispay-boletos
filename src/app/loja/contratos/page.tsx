@@ -15,7 +15,7 @@ const noticeSchema = z.object({
   previous_version: z.string(), version: z.string(), effective_on: z.iso.date(),
   previous_body: z.string(), upcoming_body: z.string(), previous_annex: z.string(), upcoming_annex: z.string(),
 });
-const closureSchema = z.object({ acceptance_id: z.uuid(), requested_at: z.string().nullable() });
+const closureSchema = z.object({ acceptance_id: z.uuid(), requested_at: z.string().nullable(), reviewed_at: z.string().nullable() });
 const matrixHistorySchema = z.array(z.object({ store_id: z.uuid(), store_name: z.string(), current_version: z.string().nullable(),
   accepted_version: z.string().nullable(), accepted_at: z.string().nullable(), acceptance_id: z.uuid().nullable() }));
 
@@ -114,7 +114,9 @@ export default async function StoreTermsPage({ searchParams }: { searchParams: P
       <h2>Encerramento do credenciamento</h2>
       {query.encerramento === "erro" && <p className="form-error" role="alert">Não foi possível registrar o pedido. Atualize a página e tente de novo.</p>}
       {request.success && (request.data.requested_at
-        ? <p role="status">Pedido registrado em {formatDateTime(request.data.requested_at)}. A CredMaisPay vai analisar o encerramento.</p>
+        ? <p role="status">Pedido registrado em {formatDateTime(request.data.requested_at)}. {request.data.reviewed_at
+          ? `A CredMaisPay conferiu o pedido em ${formatDateTime(request.data.reviewed_at)}.`
+          : "A CredMaisPay vai conferir o pedido."}</p>
         : <form action={requestStoreTermsClosure} className="decision-form">
           <input type="hidden" name="acceptance_id" value={request.data.acceptance_id} />
           <label className="cancel-confirm"><input type="checkbox" name="confirm" required /> Confirmo o pedido de encerramento desta unidade.</label>

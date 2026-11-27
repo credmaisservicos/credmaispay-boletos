@@ -10537,6 +10537,8 @@ export type Database = {
       store_terms_publication_ready: { Args: { p_id: string }; Returns: boolean }
       store_terms_release_sources: { Args: { p_id: string }; Returns: Json }
       stage_store_terms_release: { Args: { p_id: string; p_actor: string; p_units: Json }; Returns: undefined }
+      store_terms_branch_sources: { Args: { p_id: string }; Returns: Json }
+      install_store_terms_branch: { Args: { p_id: string; p_actor: string; p_unit: Json }; Returns: boolean }
       withdraw_store_terms_publication: { Args: { p_id: string }; Returns: undefined }
       store_terms_signing_context: { Args: never; Returns: Json }
       store_terms_matrix_history: {
@@ -10551,8 +10553,9 @@ export type Database = {
       request_store_terms_closure: { Args: { p_acceptance_id: string }; Returns: boolean }
       store_terms_closure_requests: {
         Args: { p_publication_id: string }
-        Returns: { store_id: string; store_name: string; requested_at: string }[]
+        Returns: { store_id: string; store_name: string; requested_at: string; reviewed_at: string | null }[]
       }
+      review_store_terms_closure: { Args: { p_publication_id: string; p_store_id: string }; Returns: boolean }
       store_access_terms_required: { Args: never; Returns: boolean }
       store_access_terms_context: { Args: never; Returns: Json }
       accept_store_access_terms: { Args: { p_document_id: string; p_rendered_sha256: string }; Returns: boolean }
