@@ -386,7 +386,10 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     </section>
 
     <section className="ob-card" id="conta-recebimento" aria-labelledby="conta-recebimento-titulo">
-      <div className="ob-head"><div><h2 id="conta-recebimento-titulo">Conta de recebimento</h2><p>{storeError ? "Não foi possível confirmar a conta cadastrada." : store?.payout_method === "pix" ? "Chave Pix cadastrada" : store?.payout_method === "transfer" ? "Conta CredMaisPay cadastrada" : "Cadastro pendente"}{!storeError && store?.payout_destination ? ` · ${store.payout_destination}` : ""}</p></div><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar sobre a conta</Link></div>
+      <div className="ob-head">
+        <div><h2 id="conta-recebimento-titulo">Conta de recebimento</h2><p>{storeError ? "Não foi possível confirmar a conta cadastrada." : store?.payout_method === "pix" ? "Chave Pix cadastrada" : store?.payout_method === "transfer" ? "Conta CredMaisPay cadastrada" : "Cadastro pendente"}{!storeError && store?.payout_destination ? ` · ${store.payout_destination}` : ""}</p></div>
+        {membership.role === "store_admin" && store?.payout_destination ? <Link className="button-secondary" href="/loja/repasses/conta">Pedir troca da conta Pix</Link> : <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar sobre a conta</Link>}
+      </div>
     </section>
   </div>;
 }

@@ -62,7 +62,26 @@ do $$begin
   end if;
 end$$;
 set local role authenticated;
-select public.set_store_payout_destination(current_setting('qa.branch.parent')::uuid,'pix','nova-chave@example.invalid','EMAIL');
+do $$begin
+  begin
+    perform public.set_store_payout_destination(current_setting('qa.branch.parent')::uuid,'pix','nova-chave@example.invalid','EMAIL');
+    raise exception 'legacy setter bypassed Pix change approval';
+  exception when sqlstate 'P0D03' then null;
+  end;
+end$$;
+reset role;
+-- Exercise the propagation trigger in isolation. The complete approval-to-activation path has its own fixture.
+update public.stores set payout_destination='nova-chave@example.invalid' where id=current_setting('qa.branch.parent')::uuid;
+do $$begin
+  begin
+    update public.stores set payout_method='transfer',payout_destination='asaas-wallet-qa',payout_pix_key_type=null
+    where id=current_setting('qa.branch.parent')::uuid;
+    raise exception 'parent switched away from Pix while a branch remained linked';
+  exception when invalid_parameter_value then
+    if sqlerrm not like 'parent store must retain%' then raise; end if;
+  end;
+end$$;
+set local role authenticated;
 do $$declare rejected boolean:=false; begin
   if not exists(select 1 from public.stores b
     cross join lateral public.store_payout_account(b.id) branch_account
@@ -77,10 +96,6 @@ do $$declare rejected boolean:=false; begin
   begin perform public.set_store_payout_destination(current_setting('qa.branch.store')::uuid,'pix','chave-indevida@example.invalid','EMAIL');
   exception when invalid_parameter_value then rejected:=sqlerrm='branch payout is inherited from its parent store'; end;
   if not rejected then raise exception 'branch accepted an independent payout destination'; end if;
-  rejected:=false;
-  begin perform public.set_store_payout_destination(current_setting('qa.branch.parent')::uuid,'transfer','asaas-wallet-qa',null);
-  exception when invalid_parameter_value then rejected:=sqlerrm like 'parent store must retain%'; end;
-  if not rejected then raise exception 'parent switched away from Pix while a branch remained linked'; end if;
 end$$;
 reset role;
 insert into public.customers(store_id,full_name,cpf,phone,email,created_by) values

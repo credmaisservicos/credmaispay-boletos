@@ -56,7 +56,9 @@ export default async function LedgerApprovals({ searchParams }: { searchParams: 
   const href = (index: number) => `/operador/financeiro/aprovacoes?pagina=${index + 1}&pagina_config=${settingsPage + 1}`;
   const settingsHref = (index: number) => `/operador/financeiro/aprovacoes?pagina=${page + 1}&pagina_config=${index + 1}#configuracoes-pendentes`;
   return <div className="page-content ob-page">
-    <FinanceHeading title="Aprovações financeiras" description="Confira os dados registrados antes de dar o segundo aval." backHref="/operador/financeiro" />
+    <FinanceHeading title="Aprovações financeiras" description="Confira os dados registrados antes de dar o segundo aval." backHref="/operador/financeiro">
+      <Link className="button-secondary" href="/operador/financeiro/contas-pix">Trocas de conta Pix</Link>
+    </FinanceHeading>
     {params.resultado === "solicitada" && <p className="info-banner" role="status">Solicitação registrada. Outro responsável autorizado precisa confirmar.</p>}
     {params.resultado === "aplicada" && <p className="info-banner" role="status">Segunda aprovação registrada. A operação foi aplicada.</p>}
     {params.erro && <p className="form-error" role="alert">{params.erro === "own_request" ? "Outro operador precisa confirmar esta solicitação."

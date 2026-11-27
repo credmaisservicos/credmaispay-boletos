@@ -1094,8 +1094,11 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
     case "pending_advance_approvals":
     case "pending_ledger_approvals":
     case "pending_financial_setting_approvals":
+    case "pending_store_pix_changes":
     case "platform_tariff_schedule":
       return [];
+    case "store_pix_change_status":
+      return { parent_required: false, has_account: true, id: null, status: null, key_type: null, requested_mask: null, hold_until: null };
     case "operator_advance_queue": {
       const size = Math.min(Math.max(Number(args.p_size) || 6, 1), 50);
       const waiting = table("store_payouts").filter((row) => row.source === "advance" && row.status === "awaiting_approval")

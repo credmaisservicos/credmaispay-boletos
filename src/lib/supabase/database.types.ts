@@ -7219,6 +7219,30 @@ export type Database = {
         Args: { p_payout_ids: string[] }
         Returns: { payout_id: string; requested_by: string }[]
       }
+      request_store_pix_change: {
+        Args: { p_key_type: string; p_key: string }
+        Returns: string
+      }
+      store_pix_change_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      contest_store_pix_change: { Args: { p_id: string }; Returns: boolean }
+      store_pix_change_review: { Args: { p_id: string }; Returns: Json }
+      approve_store_pix_change: { Args: { p_id: string }; Returns: string }
+      activate_store_pix_change: { Args: { p_id: string }; Returns: string }
+      pending_store_pix_changes: {
+        Args: { p_page?: number }
+        Returns: {
+          id: string; store_id: string; store_name: string; requested_at: string; status: string; key_type: string;
+          previous_mask: string | null; requested_mask: string; hold_until: string | null; requested_by_me: boolean;
+          email_status: string | null; whatsapp_status: string | null
+        }[]
+      }
+      read_store_pix_change_verification: { Args: { p_id: string }; Returns: Json }
+      confirm_store_pix_change_verification: { Args: { p_id: string; p_proof: string }; Returns: boolean }
+      claim_store_pix_change_notice: { Args: { p_id: string; p_channel: string; p_claim: string }; Returns: Json }
+      finish_store_pix_change_notice: {
+        Args: { p_id: string; p_channel: string; p_claim: string; p_outcome: string }
+        Returns: boolean
+      }
       set_dual_approval_limit: {
         Args: { p_limit_cents: number | null }
         Returns: undefined

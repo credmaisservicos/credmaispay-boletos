@@ -167,6 +167,12 @@ Validação desta rodada: lint, tipos e build de produção local passaram, junt
 
 Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Postgres descartável. A tela de comissões foi conferida no Chromium local em 1365 e 390 px com dados de prévia. As validações do Asaas foram simuladas até esta etapa.
 
+### Fase 4 — Financeiro da loja
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| F4-04 | Feito localmente, homologação pendente | A unidade pede a troca da chave, o servidor confere o titular, dois administradores aprovam com código recente e a unidade pode contestar. A troca só pode ser ativada 24 horas após a aceitação do aviso pelo provedor. As migrations `202611260400` e `202611260401` auditam as mudanças e bloqueiam a alteração direta. A troca em unidade com credenciamento protegido aguarda o Anexo I compatível. Passaram 24 testes Node e dois fixtures SQL, incluindo a preservação do fluxo de filiais. |
+
 ### Fase 7 — Navegação e design
 
 | Tarefa | Estado | Evidência |
