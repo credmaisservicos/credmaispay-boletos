@@ -928,6 +928,7 @@ export type Database = {
           event_type: string
           outcome: string | null
           processed_at: string | null
+          queued_at: string | null
           received_at: string
           remote_id: string
         }
@@ -936,6 +937,7 @@ export type Database = {
           event_type: string
           outcome?: string | null
           processed_at?: string | null
+          queued_at?: string | null
           received_at?: string
           remote_id: string
         }
@@ -944,6 +946,7 @@ export type Database = {
           event_type?: string
           outcome?: string | null
           processed_at?: string | null
+          queued_at?: string | null
           received_at?: string
           remote_id?: string
         }
@@ -9471,6 +9474,12 @@ export type Database = {
         }
         Returns: undefined
       }
+      enqueue_asaas_webhook: { Args: { p_environment: string; p_event_id: string; p_event_type: string; p_remote_id: string; p_contract_id?: string | null }; Returns: string }
+      claim_asaas_webhooks: {
+        Args: { p_environment: string; p_limit?: number }
+        Returns: { event_id: string; lease_id: string; event_type: string; remote_id: string; contract_id: string | null; received_at: string; processed_at: string | null }[]
+      }
+      finish_asaas_webhook: { Args: { p_event_id: string; p_lease_id: string; p_outcome: string | null }; Returns: boolean }
       record_heartbeat: {
         Args: {
           p_details?: Json

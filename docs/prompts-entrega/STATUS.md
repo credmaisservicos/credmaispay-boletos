@@ -233,6 +233,12 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | F8-29 | Feito localmente | A migration `202611260422` permite meta de vendas em centavos e teto de atraso mensal por integrante. O painel distingue falta de dados de atraso zero. O cálculo preserva a carteira atribuída e conta parcelas do período já vencido, sem duplicar as substituídas por acordo. |
 | F8-30 | Feito localmente | A migration `202611260421` preserva o andamento por ficha. Usa o vínculo registrado e mantém a ficha avulsa em seu próprio estado quando a mesma pessoa tem mais de uma possível origem. O painel pagina e sinaliza erro de leitura. Passaram os dois fixtures SQL e 35 testes Node na rodada da Rua. |
 
+### Fase 9 — Escala e integrações
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| F9-01 | Implementado localmente, homologação pendente | No modo de fila, o webhook responde após persistir os identificadores verificados. A migration `202611260434` conserva a ordem recebida de cada cobrança, separa ambientes, limita a concorrência e preserva a tentativa quando o provedor falha. O cron reutiliza a confirmação existente do Asaas. Passaram 73 testes Node, o fixture SQL e as regressões focadas. O piloto inicia desligado e aguarda prova no sandbox. [Runbook](../runbooks/README.md) |
+
 ### Fase 10 — Aplicativos instaláveis
 
 | Tarefa | Estado | Evidência |

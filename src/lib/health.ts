@@ -29,6 +29,7 @@ export const HEARTBEAT_LIMITS: Record<string, { label: string; maxAgeMinutes: nu
   vision: { label: "OCR e validação de identidade", maxAgeMinutes: 30, optional: true },
   asaas_config: { label: "Configuração do Asaas", maxAgeMinutes: 15, optional: true },
   asaas_webhook: { label: "Webhook do Asaas", maxAgeMinutes: 15, optional: true },
+  asaas_webhook_worker: { label: "Processamento do webhook Asaas", maxAgeMinutes: 10, optional: true },
   bureau: { label: "Consultas de crédito (bureau)", maxAgeMinutes: 10, optional: true },
   boletos: { label: "Boletos do carnê", maxAgeMinutes: 10, optional: true },
   pix_automatico: { label: "Débitos do Pix Automático", maxAgeMinutes: 70, optional: true },
@@ -37,7 +38,7 @@ export const HEARTBEAT_LIMITS: Record<string, { label: string; maxAgeMinutes: nu
 HEARTBEAT_LIMITS.identity_capture_cleanup = { label: "Limpeza de capturas de identidade", maxAgeMinutes: 30 };
 
 /** Jobs that only run with the Asaas integration on; without it their heartbeat is not expected. */
-export const BANK_JOBS = new Set(["repasses", "boletos", "pix_automatico"]);
+export const BANK_JOBS = new Set(["repasses", "boletos", "pix_automatico", "asaas_webhook_worker"]);
 
 export const ASAAS_WEBHOOK_STALE_AFTER_MINUTES = 15;
 export const HEALTH_ALERT_INTERVAL_MS = 6 * 60 * 60 * 1000;

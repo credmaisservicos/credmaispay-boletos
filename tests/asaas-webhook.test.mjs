@@ -291,6 +291,6 @@ test("failed Asaas transfer confirmation logs a safe diagnostic and preserves re
   const s = setup({ event: "TRANSFER_DONE", transferError: providerError });
   const response = await s.post({ id: "evt_1", event: "TRANSFER_DONE", transfer: { id: "pay_1" } });
   assert.equal(response.status, 503);
-  assert.deepEqual(s.logs, [{ fields: { eventType: "TRANSFER_DONE", code: "asaas_network_error" }, message: "Asaas webhook processing failed; provider will retry" }]);
+  assert.deepEqual(s.logs, [{ fields: { eventType: "TRANSFER_DONE", code: "asaas_network_error" }, message: "Asaas webhook processing failed; event remains pending" }]);
   assert.ok(!JSON.stringify(s.logs).includes("do not log this message"));
 });

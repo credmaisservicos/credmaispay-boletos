@@ -1,0 +1,35 @@
+import { NextResponse } from "next/server";
+import { getBankConfig } from "@/lib/bank/asaas";
+import { processAsaasWebhook } from "@/lib/bank/asaas-webhook";
+import { bearerMatches } from "@/lib/security/secret";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+export async function POST(request: Request) {
+  if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const config = getBankConfig(), admin = createSupabaseAdminClient();
+  if (!config || !admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  const { data, error } = await admin.rpc("claim_asaas_webhooks", { p_environment: config.environment });
+  if (error || !data) return NextResponse.json({ error: "claim_unavailable" }, { status: 503 });
+  const results = await Promise.all(data.map(async (event) => {
+    const args = { p_event_id: event.event_id, p_lease_id: event.lease_id };
+    const finish = async (outcome: string | null) => {
+      const result = await admin.rpc("finish_asaas_webhook", { ...args, p_outcome: outcome });
+      return !result.error && result.data === true;
+    };
+    let completed = false;
+    try {
+      if (event.processed_at) return await finish("duplicate");
+      await processAsaasWebhook({ config, admin, eventId: event.event_id, type: event.event_type, remoteId: event.remote_id, logged: event,
+        body: event.contract_id ? { authorization: { contractId: event.contract_id } } : {},
+        finish: async (outcome) => { completed = await finish(outcome); return completed; },
+      });
+      if (completed) return true;
+      await finish(null);
+    } catch { /* If this attempt cannot finish or reschedule, the lease expires for a new claim. */ }
+    return false;
+  }));
+  const failed = results.filter((ok) => !ok).length;
+  const beat = await admin.rpc("record_heartbeat", { p_job: "asaas_webhook_worker", p_ok: failed === 0,
+    p_error: failed ? "events_pending_retry" : undefined, p_details: { claimed: results.length, completed: results.length - failed, failed } });
+  return NextResponse.json({ claimed: results.length, completed: results.length - failed, failed }, { status: failed || beat.error ? 503 : 200 });
+}

@@ -17,7 +17,7 @@ function safeFailureCode(error: unknown) {
 }
 type LoggedEvent = { event_type: string; remote_id: string; processed_at: string | null; received_at: string };
 
-export async function processAsaasWebhook({ config, admin, eventId, type, remoteId, logged, body, reprocessing = false }: {
+export async function processAsaasWebhook({ config, admin, eventId, type, remoteId, logged, body, reprocessing = false, finish }: {
   config: BankConfig;
   admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
   eventId: string;
@@ -26,8 +26,10 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
   logged: LoggedEvent;
   body: Record<string, unknown>;
   reprocessing?: boolean;
+  finish?: (outcome: string) => Promise<boolean>;
 }) {
   async function done(outcome: string) {
+    if (finish) return await finish(outcome) ? json({ outcome }) : json({ error: "persistence_unavailable" }, { status: 503 });
     const { error } = await admin.from("asaas_webhook_log").update({ outcome, processed_at: new Date().toISOString() }).eq("event_id", eventId);
     return error ? json({ error: "persistence_unavailable" }, { status: 503 }) : json({ outcome });
   }
@@ -227,7 +229,7 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
     const { data: outcome, error: recordError } = await admin.rpc("record_payout_event", { p_provider: "asaas", p_event_id: eventId, p_transfer_id: transferId, p_success: transfer.status === "DONE", p_error_code: transfer.status === "DONE" ? null : `asaas_${String(transfer.status).toLowerCase()}` });
     return recordError ? json({ error: "transfer_record_failed" }, { status: 503 }) : done(String(outcome));
   } catch (caught) {
-    logger.error({ eventType: /^[A-Z_]{1,80}$/.test(type) ? type : "unknown", code: safeFailureCode(caught) }, "Asaas webhook processing failed; provider will retry");
+    logger.error({ eventType: /^[A-Z_]{1,80}$/.test(type) ? type : "unknown", code: safeFailureCode(caught) }, "Asaas webhook processing failed; event remains pending");
     return json({ error: "provider_confirmation_unavailable" }, { status: 503 });
   }
 }

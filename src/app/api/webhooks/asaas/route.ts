@@ -23,9 +23,23 @@ export async function POST(request: Request) {
   if (!eventId || !remoteId || !/^[A-Za-z0-9_-]{1,120}$/.test(remoteId)) { console.warn(JSON.stringify({ level: 40, time: Date.now(), msg: "Asaas webhook event ignored", event: type.slice(0, 80) })); return json({ outcome: "ignored" }); }
   const admin = createSupabaseAdminClient();
   if (!admin) return json({ error: "not_configured" }, { status: 503 });
+  if (process.env.ASAAS_WEBHOOK_QUEUE_ENABLED === "1") {
+    if (!/^[A-Z][A-Z_0-9]{0,199}$/.test(type)) return json({ outcome: "ignored" });
+    const reference = type.startsWith("PIX_AUTOMATIC_RECURRING_AUTHORIZATION_")
+      ? text((object as Record<string, unknown>).contractId) : null;
+    const { data, error } = await admin.rpc("enqueue_asaas_webhook", {
+      p_environment: config.environment, p_event_id: eventId, p_event_type: type, p_remote_id: remoteId,
+      p_contract_id: reference && /^[A-Za-z0-9:_-]{1,100}$/.test(reference) ? reference : null,
+    });
+    if (error || !data) return json({ error: "persistence_unavailable" }, { status: 503 });
+    return json({ outcome: data });
+  }
   const { error: saveError } = await admin.from("asaas_webhook_log").upsert({ event_id: eventId, event_type: type, remote_id: remoteId }, { onConflict: "event_id", ignoreDuplicates: true });
   if (saveError) return json({ error: "persistence_unavailable" }, { status: 503 });
   const { data: logged, error: logError } = await admin.from("asaas_webhook_log").select("*").eq("event_id", eventId).maybeSingle();
   if (logError || !logged) return json({ error: "persistence_unavailable" }, { status: 503 });
+  if (logged.queued_at && logged.event_type === type && logged.remote_id === remoteId) {
+    return json({ outcome: logged.processed_at ? "duplicate" : "queued" });
+  }
   return processAsaasWebhook({ config, admin, eventId, type, remoteId, logged, body });
 }

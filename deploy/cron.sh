@@ -31,6 +31,8 @@ grep -qE "^ECREDPRO_API_KEY=.+" "$ENVF" && call /api/cron/bureau &
 grep -qx "ASAAS_ENABLED=true" "$ENVF" && call /api/cron/repasses &
 # Boletos of the whole carnet of concluded sales, and cancellation of the ones no longer owed (idempotent).
 grep -qx "ASAAS_ENABLED=true" "$ENVF" && call /api/cron/boletos &
+# Drain events already queued even if new receipts have been switched back to synchronous processing.
+grep -qx "ASAAS_ENABLED=true" "$ENVF" && call /api/cron/asaas-webhooks &
 # Pix Automático installment instructions (idempotent), once an hour.
 [ "$(date +%M)" = "05" ] && grep -qx "ASAAS_ENABLED=true" "$ENVF" && call /api/cron/pix-automatico &
 # Health check every 10 minutes, carrying the status line of the daily backup.

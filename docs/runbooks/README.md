@@ -16,6 +16,8 @@ No operador, use **Ajustes › Monitoramento do sistema** para conferir a últim
 | TLS, DNS ou Cloudflare | Confira separadamente os domínios do operador, lojista e API, incluindo expiração do certificado, DNS e resposta HTTPS. Compare a lista de origem com o middleware `cloudflare-only` documentado em `AGENTS.md`. Corrija somente a rota do projeto. Valide os três hosts, `/api/ready` e o bloqueio do acesso direto à origem. |
 | Credencial exposta | Restrinja o acesso afetado, preserve a trilha de auditoria e registre a janela de exposição. Gere o novo valor no provedor, ajuste os consumidores correspondentes e revogue o anterior. Para credencial sob exposição ativa, revogue imediatamente e trate a indisponibilidade como incidente. Valide o consumo pelo serviço e retire temporários. Siga o inventário de rotação abaixo. |
 
+No piloto da fila Asaas, instale primeiro a versão de `deploy/cron.sh` que chama `/api/cron/asaas-webhooks`. Confira a execução e os eventos de sandbox antes de ativar `ASAAS_WEBHOOK_QUEUE_ENABLED=1`. O HTTP 200 passa a indicar persistência, e a situação financeira muda após o processamento pela rotina. Para voltar ao recebimento síncrono, desligue a opção e mantenha a rotina até confirmar que os eventos já enfileirados foram processados. Antes de voltar a uma imagem anterior que desconhece a fila, confira a drenagem pelo Monitoramento do sistema e pela conciliação.
+
 ## Rotação de credenciais
 
 O responsável pela infraestrutura mantém a data da última rotação e a próxima data em um inventário restrito. Revise a cada seis meses e ao trocar responsável ou suspeitar de exposição. Os papéis abaixo são os propostos para operar a rotina. As datas da última rotação precisam ser levantadas no ambiente autorizado.
