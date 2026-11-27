@@ -136,3 +136,21 @@ O teste isolou a paginação do diretório e a parte das métricas que consulta 
 | Paginação e métricas | 3.079,8 | 76,4 |
 
 A migration `202611270459` mantém o operador com acesso ao diretório e a sessão de loja limitada à unidade ativa. Os testes SQL cobriram unidade padrão, troca permitida de unidade, unidade alheia, equipe sem vínculo e acesso anônimo. O teste de carga completo ainda precisa medir o custo das agregações sobre um milhão de parcelas.
+
+## Quarta rodada completa em janela exclusiva
+
+O cluster aplicou as 446 migrations da revisão `38dd3a97`, com a massa e a preparação do banco do mesmo commit. O executor `faff27fb` acrescentou somente a pausa explícita entre o preparo e as medições. A massa completa levou 615,1 segundos para preparar e conferir. A liberação das amostras ocorreu depois do encerramento do navegador, do build e da suíte SQL. Cada cenário usou as mesmas quatro sessões e 24 amostras, 216 no total.
+
+| Cenário | p50 (ms) | p95 (ms) | Máximo (ms) |
+| --- | ---: | ---: | ---: |
+| Lojas, lista e métricas | 432,4 | 888,2 | 891,8 |
+| Clientes, primeira página sem filtro | 934,8 | 1.117,9 | 1.144,9 |
+| Clientes, busca pelo nome completo | 205,4 | 216,7 | 217,5 |
+| Vendas, página e agregados | 392,6 | **3.366,6** | 3.385,5 |
+| Fila de análise, primeira página | 214,0 | 235,1 | 235,3 |
+| Conciliação, página e resumo | 93,8 | 105,7 | 106,7 |
+| Cron de boletos, parcelas candidatas ao carnê | 589,0 | 879,0 | 936,8 |
+| Cron de boletos, operações incertas | 8,0 | 9,3 | 9,5 |
+| Cron de webhooks, reserva | 1,2 | 1,6 | 1,7 |
+
+Lojas e a primeira página de Clientes cumpriram a meta de p95 abaixo de 1,5 s com 3.000 lojas, 300 mil clientes e um milhão de parcelas. O executor validou os resultados dos nove cenários e terminou com código 2 porque Vendas ficou acima da meta. A diferença entre mediana e p95 de Vendas persistiu com o plano especializado da RPC de página. O diagnóstico dessa variação e o teste da pilha HTTP seguem abertos.
