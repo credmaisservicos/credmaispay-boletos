@@ -31,9 +31,11 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
   if (search) gallery = gallery.regexIMatch("title", search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const countMaterials = () => client.from("marketing_materials").select("id", { count: "exact", head: true });
   const galleryPage = Promise.resolve(gallery.order("created_at", { ascending: false }).order("id").range((page - 1) * pageSize, page * pageSize - 1));
-  const cleanup = galleryPage.then(({ data }) => data?.length
-    ? client.from("marketing_material_cleanup").select("material_id").in("material_id", data.map(material => material.id))
-    : { data: [], error: null });
+  const cleanup = galleryPage.then(async ({ data }) => {
+    if (!data?.length) return { data: [], error: null };
+    const { data: rows, error } = await client.from("marketing_material_cleanup").select("material_id").in("material_id", data.map(material => material.id));
+    return { data: rows, error };
+  });
   const [{ data, count, error }, { data: storeRows, error: storesError }, { data: oldRows, error: batchError },
     { count: allCount, error: countError }, { count: activeCount, error: activeError }, categoryCounts,
     { data: cleanupRows, error: cleanupError }] = await Promise.all([
