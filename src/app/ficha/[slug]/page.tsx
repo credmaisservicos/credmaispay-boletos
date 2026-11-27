@@ -7,6 +7,7 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import { ErrorNote } from "@/components/ui";
 import { storeLogoUrl } from "@/lib/store/store-logo";
 import { SelfServiceForm } from "./self-service-form";
+import { StoreFormVisit } from "./store-form-visit";
 
 export const metadata: Metadata = { title: "Ficha do crediário · CredMaisPay", robots: { index: false, follow: false } };
 
@@ -26,8 +27,7 @@ export default async function SelfServicePage({ params, searchParams }: { params
   </section></main>;
   const store = storeResult.data;
   if (!store) notFound();
-  const [, productResponse, referralResponse] = await Promise.all([
-    readPublicRpc("public_store_visit", { p_slug: slug, p_source: ref }),
+  const [productResponse, referralResponse] = await Promise.all([
     readPublicRpc<{ name: string; price_cents: number }[]>("public_store_products", { p_slug: slug }),
     /^[A-Z2-9]{8}$/.test(code) ? readPublicRpc<string>("public_referral_name", { p_code: code }) : null,
   ]);
@@ -43,6 +43,7 @@ export default async function SelfServicePage({ params, searchParams }: { params
   const initials = store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 
   return <main className="capp capp-public">
+    <StoreFormVisit slug={slug} source={ref} />
     <header className="capp-top"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority /></header>
     <div className="capp-main">
       <section className="capp-hero">

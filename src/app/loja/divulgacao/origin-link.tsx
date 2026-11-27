@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 
-/** Link with an origin (?ref=) per seller, material or social network: the online forms page counts visits and forms by it. */
+/** Link with an origin (?ref=) per seller, material or social network. */
 export function OriginLink({ link, storeName }: { link: string; storeName: string }) {
   const [origin, setOrigin] = useState("");
   // Same shape the public page accepts: lower case letters, digits, - and _ (max 40).
@@ -12,7 +12,7 @@ export function OriginLink({ link, storeName }: { link: string; storeName: strin
   const full = ref ? `${link}?ref=${ref}` : link;
   return <section className="detail-card no-print">
     <h2>Link com origem</h2>
-    <p>Crie um link para cada vendedor, rede social ou material. Em Fichas online você vê quantas visitas e fichas vieram de cada um.</p>
+    <p>Crie um link para cada vendedor, rede social ou material. Em Fichas online, cada envio mantém a origem escolhida. As visitas são agrupadas por canal.</p>
     <div className="form-grid">
       <div className="form-field"><label htmlFor="origin-name">Origem (ex.: maria, instagram, panfleto)</label><input id="origin-name" value={origin} onChange={(event) => setOrigin(event.target.value)} maxLength={40} placeholder="instagram" /></div>
     </div>
