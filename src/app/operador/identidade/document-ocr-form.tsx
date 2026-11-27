@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import type { ContractDocumentOcrState } from "@/lib/identity/contract-document-ocr";
 import { readContractIdentityDocument } from "./actions";
 
 const RESULTS = {
@@ -11,7 +12,7 @@ const RESULTS = {
 };
 
 export function DocumentOcrForm({ id }: { id: string }) {
-  const [state, runOcr, pending] = useActionState(readContractIdentityDocument, { status: "idle" });
+  const [state, runOcr, pending] = useActionState<ContractDocumentOcrState, FormData>(readContractIdentityDocument, { status: "idle" });
   return <form action={runOcr} className="inline-actions">
     <input type="hidden" name="id" value={id} />
     {state.status === "idle"
