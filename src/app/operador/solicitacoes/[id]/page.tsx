@@ -562,7 +562,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
     {tab === "conversa" && <div className="sd-grid">
       <div className="sd-col">
-        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} />}
+        {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="operator" back={`/operador/solicitacoes/${application.id}`} error={erro === "mensagem"} replies={replies ?? []} replyVars={{ nome: customer.full_name, loja: store?.name, protocolo: application.protocol }} filesAllowed={canCredit} />}
         {application.status === "draft" && <section className="detail-card" id="conversa"><h2>Conversa com a loja</h2><p className="status-explainer">A conversa abre quando a loja envia a solicitação.</p></section>}
       </div>
       <aside className="sd-col">

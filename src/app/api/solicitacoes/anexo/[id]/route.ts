@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -11,6 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const membership = context?.membership;
   const role = membership?.active ? membership.role : null;
   if (!context || !membership || !membership.active || !role || !["operator", "store_admin", "store_staff"].includes(role)) return new Response("Acesso negado.", { status: 403 });
+  if (role === "operator" && !operatorCan(membership.operator_role, "credit")) return new Response("Acesso negado.", { status: 403 });
   if (role === "store_staff" && !storeCan(membership, "documentos_ler")) return new Response("Acesso negado.", { status: 403 });
   const { data: row } = await context.client.from("application_message_attachments").select("object_path, application_id, store_id").eq("id", id).maybeSingle();
   if (!row) return new Response("Arquivo não encontrado.", { status: 404 });

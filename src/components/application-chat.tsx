@@ -24,11 +24,11 @@ async function chatFiles(applicationId: string) {
 }
 
 /** Conversation between the store and the CredMaisPay analyst inside one application. */
-export async function ApplicationChat({ applicationId, messages, side, back, error, replies = [], replyVars }: {
+export async function ApplicationChat({ applicationId, messages, side, back, error, replies = [], replyVars, filesAllowed = true }: {
   applicationId: string; messages: ApplicationMessage[]; side: "store" | "operator"; back: string; error?: boolean;
-  replies?: { id: string; title: string; body: string }[]; replyVars?: ReplyVars;
+  replies?: { id: string; title: string; body: string }[]; replyVars?: ReplyVars; filesAllowed?: boolean;
 }) {
-  const files = messages.length ? await chatFiles(applicationId) : new Map<string, ChatFile[]>();
+  const files = filesAllowed && messages.length ? await chatFiles(applicationId) : new Map<string, ChatFile[]>();
   const uploadQuery = new URLSearchParams({ application_id: applicationId });
   if (side === "store") {
     const returnQuery = new URLSearchParams(back.split("?")[1]);
@@ -69,13 +69,15 @@ export async function ApplicationChat({ applicationId, messages, side, back, err
       <textarea id={`chat-${applicationId}`} name="body" rows={2} required maxLength={2000} placeholder="Escreva uma mensagem…" />
       <PendingSubmit pendingLabel="Enviando?" className="button-primary">Enviar</PendingSubmit>
     </form>
-    <Suspense><ApplicationChatNotice messages={UPLOAD_MESSAGES} /></Suspense>
-    {/* The id also goes in the URL so an oversized upload (body not read) still returns to the same application. */}
-    <form action={`/api/solicitacoes/anexo?${uploadQuery}`} method="post" encType="multipart/form-data" className="chat-attach">
-      <input type="hidden" name="application_id" value={applicationId} />
-      <label htmlFor={`chat-file-${applicationId}`}><Paperclip size={14} aria-hidden /> Anexar arquivo <small>PDF, JPG ou PNG, até 10 MB</small></label>
-      <input id={`chat-file-${applicationId}`} name="file" type="file" required accept="application/pdf,image/png,image/jpeg" />
-      <PendingSubmit className="button-secondary" pendingLabel="Enviando…">Enviar arquivo</PendingSubmit>
-    </form>
+    {filesAllowed && <>
+      <Suspense><ApplicationChatNotice messages={UPLOAD_MESSAGES} /></Suspense>
+      {/* The id also goes in the URL so an oversized upload still returns to the same application. */}
+      <form action={`/api/solicitacoes/anexo?${uploadQuery}`} method="post" encType="multipart/form-data" className="chat-attach">
+        <input type="hidden" name="application_id" value={applicationId} />
+        <label htmlFor={`chat-file-${applicationId}`}><Paperclip size={14} aria-hidden /> Anexar arquivo <small>PDF, JPG ou PNG, até 10 MB</small></label>
+        <input id={`chat-file-${applicationId}`} name="file" type="file" required accept="application/pdf,image/png,image/jpeg" />
+        <PendingSubmit className="button-secondary" pendingLabel="Enviando…">Enviar arquivo</PendingSubmit>
+      </form>
+    </>}
   </section>;
 }

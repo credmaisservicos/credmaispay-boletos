@@ -1,4 +1,6 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
+import { storeCan } from "@/lib/store/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
 import { MAX_UPLOAD_REQUEST_BYTES } from "@/lib/attachment-file.mjs";
@@ -11,8 +13,11 @@ const UUID = /^[0-9a-f-]{36}$/i;
 /** Store member or operator attaches a file to the application chat (user session proves access; the database registers it). */
 export async function POST(request: Request) {
   const context = await getAccessContext();
-  const role = context?.membership?.active ? context.membership.role : null;
-  if (!context || !role || !["operator", "store_admin", "store_staff"].includes(role)) return new Response("Acesso negado.", { status: 403 });
+  const membership = context?.membership;
+  if (!context || !membership?.active) return new Response("Acesso negado.", { status: 403 });
+  const role = membership.role;
+  const allowed = role === "operator" ? operatorCan(membership.operator_role, "credit") : storeCan(membership, "propostas_complementar");
+  if (!allowed) return new Response("Acesso negado.", { status: 403 });
   const area = role === "operator" ? "operador" : "loja";
   const query = new URL(request.url).searchParams;
   const back = (id: string, flag: string) => {

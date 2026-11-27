@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAccessContext } from "@/lib/auth/access";
+import { operatorCan } from "@/lib/operator/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const bucket = "application-documents";
@@ -11,6 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const context = await getAccessContext();
   if (!context?.membership?.active) return new Response("Acesso necessário.", { status: 401 });
   if (!["operator", "store_admin", "store_staff"].includes(context.membership.role)) return new Response("Acesso negado.", { status: 403 });
+  if (context.membership.role === "operator" && !operatorCan(context.membership.operator_role, "credit")) return new Response("Acesso negado.", { status: 403 });
 
   const { data: document, error } = await context.client.from("application_documents")
     .select("id, object_path, storage_removed_at, document_type").eq("id", id).maybeSingle();

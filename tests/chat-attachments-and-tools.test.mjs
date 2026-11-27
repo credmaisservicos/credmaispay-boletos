@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as chatFiles from '../src/lib/application-chat-files.mjs';
+import { loadTs } from './_ts-module.mjs';
 
 const { chatAttachmentFolder, CHAT_ATTACHMENT_PATH } = chatFiles;
 const STORE = '11111111-1111-4111-8111-111111111111';
@@ -30,8 +31,8 @@ function route(path, { context }) {
   const imports = {
     'next/server': { NextResponse: { redirect: (url) => ({ redirected: String(url) }) } },
     '@/lib/auth/access': { getAccessContext: async () => context },
-    '@/lib/store/permissions': { storeCan: (membership, capability) => membership.role === 'store_admin'
-      || (membership.role === 'store_staff' && capability === 'vender' && membership.staff_permissions?.vender !== false && membership.staff_profile !== 'caixa') },
+    '@/lib/store/permissions': loadTs('src/lib/store/permissions.ts'),
+    '@/lib/operator/permissions': loadTs('src/lib/operator/permissions.ts'),
     '@/lib/supabase/admin': { createSupabaseAdminClient: () => { throw new Error('admin must not be reached'); } },
     '@/lib/http/bounded-body': { BodyTooLargeError: class extends Error {}, readBoundedFormData: async (request) => request.formData() },
     '@/lib/attachment-file.mjs': { MAX_UPLOAD_REQUEST_BYTES: 1 },
@@ -50,7 +51,7 @@ test('chat upload route: only store members and operators, valid id, application
   assert.equal((await route(path, { context: member('field_agent') }).POST(post({}))).status, 403);
   assert.equal((await route(path, { context: null }).POST(post({}))).status, 403);
   assert.equal((await route(path, { context: member('store_staff') }).POST(post({ application_id: 'x' }))).status, 400);
-  assert.equal((await route(path, { context: member('operator') }).POST(post({ application_id: APP }))).status, 404);
+  assert.equal((await route(path, { context: member('operator', { operator_role: 'analyst' }) }).POST(post({ application_id: APP }))).status, 404);
 });
 
 test('chat download route: denied role and unreadable attachment', async () => {
