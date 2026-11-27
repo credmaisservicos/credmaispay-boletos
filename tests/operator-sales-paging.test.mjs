@@ -55,6 +55,11 @@ test("preview uses fictitious rows for the operator and keeps the document out o
   assert.equal(data.rows[0].paidCount, 1);
   assert.equal(data.rows[0].overdueCount, 1);
   assert.doesNotMatch(JSON.stringify(data), /00000012300/);
+  const seriesArgs = { p_months: 2, p_store_id: store };
+  const { data: fullSeries } = previewRpc("operator_monthly_series", seriesArgs, null);
+  assert.deepEqual(previewRpc("operator_sales_monthly_totals", seriesArgs, null)?.data,
+    fullSeries.map(({ month, sold_cents }) => ({ month, sold_cents })));
+  assert.equal(previewRpc("operator_sales_monthly_totals", seriesArgs, store), null);
 });
 
 function exportRoute({ failAt = -1, auditError, extraFilter = "" } = {}) {
@@ -126,6 +131,7 @@ test("sales preview keeps finance contact and opaque links without reading or re
   const row = sale(123);
   let role = "finance";
   let financeReads = 0;
+  const seriesCalls = [];
   const silent = () => null;
   const { default: Page } = loadTs("src/app/operador/vendas/page.tsx", {
     "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" },
@@ -141,7 +147,10 @@ test("sales preview keeps finance contact and opaque links without reading or re
     "@/components/ui/data-table": loadTs("src/components/ui/data-table.tsx", { "react/jsx-runtime": jsxRuntime }),
     "@/lib/operator/context": { requireOperator: async () => ({ membership: { operator_role: role }, client: {
       rpc: async (name, args) => {
-        if (name === "operator_monthly_series") return { data: [], error: null };
+        if (name === "operator_sales_monthly_totals") {
+          seriesCalls.push(args);
+          return { data: [], error: null };
+        }
         assert.equal(name, "operator_finance_customer");
         assert.equal(role, "finance");
         assert.deepEqual(args, { p_customer_id: customerId });
@@ -177,9 +186,15 @@ test("sales preview keeps finance contact and opaque links without reading or re
   assert.doesNotMatch(byName, /ref=invalido/);
   assert.equal(financeReads, 3);
   role = "analyst";
-  const analyst = await render({ ref: documentRef.sealDocument(cpf) });
+  const analyst = await render({ ref: documentRef.sealDocument(cpf), loja: store });
   assert.match(analyst, /Cliente, CPF ou protocolo/);
   assert.match(analyst, new RegExp(`CPF ${cpf}`));
   assert.ok(analyst.includes("/operador/cpf/r/sealed-credit-only"));
   assert.doesNotMatch(analyst, /Exportar CSV/);
+  assert.deepEqual(seriesCalls, [
+    { p_months: 12, p_store_id: null },
+    { p_months: 12, p_store_id: null },
+    { p_months: 12, p_store_id: null },
+    { p_months: 12, p_store_id: store },
+  ]);
 });

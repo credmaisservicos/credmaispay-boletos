@@ -1078,12 +1078,14 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   }
 
   // Fictitious monthly series for the dashboards and charts: 12 months ending in the current one, integer cents.
-  if (name === "operator_monthly_series" && !scope) {
+  if (!scope && (name === "operator_monthly_series" || name === "operator_sales_monthly_totals")) {
     const scale = typeof args.p_store_id === "string" ? 0.3 : 1;
     const months = monthKeys(Math.min(Math.max(Number(args.p_months) || 12, 1), 36));
     return { data: months.map((month, i) => {
       const f = curve(i, months.length), applications = Math.round(120 * f * scale), approved = Math.round(applications * 0.66), sales = Math.round(applications * 0.5);
-      return { month: `${month}-01`, applications, approved, rejected: Math.round(applications * 0.22), sales, sold_cents: cents100(sales * 118_000), overdue_cents: cents100(1_150_000 * f * scale) };
+      const totals = { month: `${month}-01`, sold_cents: cents100(sales * 118_000) };
+      if (name === "operator_sales_monthly_totals") return totals;
+      return { ...totals, applications, approved, rejected: Math.round(applications * 0.22), sales, overdue_cents: cents100(1_150_000 * f * scale) };
     }) };
   }
 

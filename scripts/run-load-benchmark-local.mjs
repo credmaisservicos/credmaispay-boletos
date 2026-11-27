@@ -39,7 +39,7 @@ const elapsedMs = (start) => Math.round(performance.now() - start);
 const storePage = "select id,name,slug,active,created_at,person_type,cnpj,owner_cpf,legal_name,segment,responsible_name,responsible_phone,whatsapp,phone,email,postal_code,address_line,address_number,city,state,payout_method,parent_store_id from public.stores order by name,id limit 1000 offset $1";
 const storeMetrics = "select * from public.operator_store_directory_metrics($1::uuid[],$2::date) order by store_id";
 const salesPage = "select public.operator_sales_page(p_today=>current_date,p_page=>1) result";
-const monthlySeries = "select * from public.operator_monthly_series(12,null)";
+let monthlySeries = "select * from public.operator_monthly_series(12,null)";
 const claimsFor = (role) => JSON.stringify({ sub: operator, role, aal: "aal2" });
 let started = false;
 let salesUsesRpc = false;
@@ -255,6 +255,8 @@ try {
     }
     console.log(JSON.stringify({ stage: "migrations", n: migrations.length, ms: elapsedMs(beforeMigrations) }));
     ({ enabled: salesUsesRpc } = await row(admin, "select to_regprocedure('public.operator_sales_page(date,uuid,text,date,date,text,integer,boolean,timestamptz,uuid)') is not null enabled"));
+    const { enabled: salesUsesMonthlyTotals } = await row(admin, "select to_regprocedure('public.operator_sales_monthly_totals(integer,uuid)') is not null enabled");
+    if (salesUsesMonthlyTotals) monthlySeries = "select * from public.operator_sales_monthly_totals(12,null)";
     ({ enabled: storesUseSnapshot } = await row(admin, "select to_regprocedure('public.operator_store_directory_snapshot(date)') is not null enabled"));
     await admin.query("set statement_timeout='15min'; set synchronous_commit=off");
     await admin.query("select set_config('qa.load.divisor',$1,false)", [String(divisor)]);
@@ -294,7 +296,7 @@ try {
     assert.deepEqual(volume, { stores, customers, installments: sales * 10, sales, queued, operations: events, payment_events: events, webhook_queue: events });
     const objects = { stage: "seed", smoke, dbVersion: version, platform: process.platform, cpu: cpus()[0]?.model,
       cpuThreads: cpus().length, memoryGib: Number((totalmem() / 2 ** 30).toFixed(1)), concurrency, targetMs,
-      salesUsesRpc, storesUseSnapshot, diagnoseSales, ms: elapsedMs(beforeSeed), volume };
+      salesUsesRpc, salesUsesMonthlyTotals, storesUseSnapshot, diagnoseSales, ms: elapsedMs(beforeSeed), volume };
     console.log(JSON.stringify(objects));
   } finally {
     await admin.end();

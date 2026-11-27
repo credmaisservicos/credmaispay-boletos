@@ -24,7 +24,7 @@ Use `--wait-for-measurements` para aguardar uma janela exclusiva depois de prepa
 - O cluster descartável roda com `fsync` desligado. A carga inicial também desliga o commit síncrono. A medição do webhook usa transações revertidas e não representa a latência de uma gravação durável.
 - A carga confirma lotes de até 1.500 clientes ou vendas por transação para liberar os bloqueios por CPF do gatilho de retenção. Ela mantém os gatilhos e os limites de bloqueio ativos.
 - O diretório de lojas lê todas as páginas de mil unidades e consulta as métricas. A partir da migration `202611270453`, o executor chama uma RPC que devolve um objeto de métricas por unidade em um único array JSON. O executor faz a leitura das páginas e a chamada de métricas em sequência na conexão de cada sessão. A tela dispara as duas operações em paralelo. Revisões anteriores usam chamadas de métricas em grupos de 500 unidades.
-- O cenário de vendas inclui contagem, página, enriquecimento e série mensal. A partir da migration `202611270448`, o executor chama a RPC de vendas para compor a página. A conciliação soma página e resumo. A fila de crédito mede a RPC da página.
+- O cenário de vendas inclui contagem, página, enriquecimento e série mensal. A partir da migration `202611270448`, o executor chama a RPC de vendas para compor a página. A partir da `202611270461`, usa a RPC restrita aos totais vendidos para a série do gráfico. A conciliação soma página e resumo. A fila de crédito mede a RPC da página.
 - O roteiro cobre a camada SQL e a comunicação local com o Postgres. Carga HTTP com Auth, PostgREST, Next.js e múltiplas jornadas em paralelo, assim como entrega dos crons e vazão com provedores, seguem pendentes.
 
 ## Rodada de 27/11/2026
@@ -154,3 +154,27 @@ O cluster aplicou as 446 migrations da revisão `38dd3a97`, com a massa e a prep
 | Cron de webhooks, reserva | 1,2 | 1,6 | 1,7 |
 
 Lojas e a primeira página de Clientes cumpriram a meta de p95 abaixo de 1,5 s com 3.000 lojas, 300 mil clientes e um milhão de parcelas. O executor validou os resultados dos nove cenários e terminou com código 2 porque Vendas ficou acima da meta. A diferença entre mediana e p95 de Vendas persistiu com o plano especializado da RPC de página. O diagnóstico dessa variação e o teste da pilha HTTP seguem abertos.
+
+## Série de totais vendidos e quinta rodada em janela exclusiva
+
+A sondagem em 300 lojas e 100 mil parcelas confirmou que a RPC de página usava o plano especializado da migration 455, inclusive quando a sessão solicitava um plano genérico. Depois do aquecimento, a chamada da página levou de 9 a 16 ms e a série mensal de 30 a 54 ms. O plano genérico da série estimou quatro parcelas para um grupo que processou 10.796 e usou outro acesso à tabela de vendas.
+
+O diagnóstico em volume completo preservou o cluster descartável entre as comparações. Aplicou as 446 migrations de `38dd3a97` e conferiu 3.000 lojas, 300 mil clientes, 100 mil vendas e um milhão de parcelas em 665,2 segundos. Usou quatro sessões, uma execução de aquecimento e seis amostras por sessão e configuração. No modo automático, a sequência de página e série antigas registrou p95 de 490 ms. Com plano genérico forçado na sessão, o p95 combinado foi de 2.697 ms. A série chegou a 2.681 ms e a página a 28 ms. Os planos internos da série ampla usaram ordenação em disco. Um plano genérico leu 7.243 blocos de fora do cache compartilhado do PostgreSQL e 319 blocos temporários. Forçar o plano especializado apenas dentro da função ampla reduziu o p95 combinado da sessão genérica para 805 ms no teste da mesma base.
+
+A página de Vendas consome apenas o mês e o total vendido. A migration `202611270461` fornece esses dois campos por uma RPC dedicada. Os painéis que usam propostas ou parcelas continuam consultando a série ampla. A consulta do gráfico devolveu os mesmos 12 pontos da série ampla na visão da rede e com uma unidade filtrada. No teste avulso, o plano só de vendas usou 2.636 blocos em cache, sem leituras de fora do cache ou temporárias.
+
+O executor mediu os mesmos nove cenários duas vezes na base preservada com a migration 461 aplicada. Cada execução usou 216 amostras e validou todos os resultados. A primeira terminou com código 2 devido ao p95 de Clientes sem filtro. A segunda terminou com código 0.
+
+| Cenário | p95 da 1ª execução (ms) | p95 da 2ª execução (ms) |
+| --- | ---: | ---: |
+| Lojas, lista e métricas | 482,1 | 432,4 |
+| Clientes, primeira página sem filtro | **1.665,9** | 1.358,2 |
+| Clientes, busca pelo nome completo | 214,4 | 256,4 |
+| Vendas, página e agregados | 100,7 | 104,3 |
+| Fila de análise, primeira página | 849,8 | 567,3 |
+| Conciliação, página e resumo | 92,1 | 99,2 |
+| Cron de boletos, parcelas candidatas ao carnê | 797,8 | 770,9 |
+| Cron de boletos, operações incertas | 8,0 | 8,3 |
+| Cron de webhooks, reserva | 1,9 | 2,0 |
+
+O máximo de Clientes sem filtro foi de 5.427,0 ms na primeira execução e 1.374,7 ms na segunda. Uma execução atingiu p95 abaixo de 1,5 s nos nove cenários SQL. A variação observada em Clientes sem filtro e o teste da pilha HTTP seguem registrados para validação posterior.

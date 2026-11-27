@@ -9129,6 +9129,10 @@ export type Database = {
           sold_cents: number
         }[]
       }
+      operator_sales_monthly_totals: {
+        Args: { p_months?: number; p_store_id?: string | null }
+        Returns: { month: string; sold_cents: number }[]
+      }
       operator_advance_queue: {
         Args: {
           p_page?: number
@@ -10886,6 +10890,7 @@ export type Database = {
         Returns: { store_id: string; store_name: string; requested_at: string; reviewed_at: string | null }[]
       }
       review_store_terms_closure: { Args: { p_publication_id: string; p_store_id: string }; Returns: boolean }
+      store_terms_closure_preview: { Args: { p_publication_id: string; p_store_id: string }; Returns: Json }
       store_access_terms_required: { Args: never; Returns: boolean }
       store_access_terms_context: { Args: never; Returns: Json }
       accept_store_access_terms: { Args: { p_document_id: string; p_rendered_sha256: string }; Returns: boolean }
