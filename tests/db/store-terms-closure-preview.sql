@@ -5,6 +5,7 @@ declare
   v_publication uuid;
   v_other_publication uuid := gen_random_uuid();
   v_operator uuid;
+  v_version text;
   v_other_store uuid := gen_random_uuid();
   v_finance uuid := gen_random_uuid();
   v_analyst uuid := gen_random_uuid();
@@ -16,7 +17,7 @@ declare
   v_before jsonb;
 begin
   select * into strict v_request from private.store_terms_closure_requests;
-  select id,published_by into strict v_publication,v_operator from public.store_terms_publications where published_at is not null;
+  select id,published_by,version into strict v_publication,v_operator,v_version from public.store_terms_publications where published_at is not null;
   select id into strict v_application from public.applications where store_id=v_request.store_id and status='in_review';
   insert into public.store_terms_publications(id,version,effective_on,documents,proposed_by,published_by,published_at)
   values (v_other_publication,'2.0',current_date,'[]',v_request.requested_by,v_operator,now());
@@ -24,7 +25,9 @@ begin
   insert into public.user_memberships(user_id,role,operator_role) values (v_finance,'operator','finance'),(v_analyst,'operator','analyst');
   insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at)
   values (gen_random_uuid(),v_finance,'verified','totp',now(),now()),(gen_random_uuid(),v_analyst,'verified','totp',now(),now());
-  insert into public.stores(id,name,slug) values (v_other_store,'Segunda loja',v_other_store::text);
+  insert into public.stores(id,name,slug,city,state,neighborhood) values
+    (v_other_store,'Loja QA',v_other_store::text,'Outra cidade','SP','Outro bairro');
+  update public.stores set city='São Paulo',state='SP',neighborhood='Bairro QA' where id=v_request.store_id;
   -- A request inconsistent with its acceptance must disclose neither unit's data.
   insert into private.store_terms_closure_requests(store_id,acceptance_id,requested_by,requested_at,reviewed_by,reviewed_at)
   values (v_other_store,v_request.acceptance_id,v_request.requested_by,v_request.requested_at,v_request.reviewed_by,v_request.reviewed_at);
@@ -67,7 +70,11 @@ begin
     raise exception 'a wrong store or publication can read the closure preview';
   end if;
   v_result := public.store_terms_closure_preview(v_publication,v_request.store_id);
-  if v_result is distinct from '{"store_name":"Loja QA","pre_applications":{"new":1,"opened":1},"applications":{"in_review":1},"sales":{"active":1},"advances":{"awaiting_approval":1}}'::jsonb then
+  if v_result is distinct from (
+    '{"store_name":"Loja QA","pre_applications":{"new":1,"opened":1},"applications":{"in_review":1},"sales":{"active":1},"advances":{"awaiting_approval":1}}'::jsonb
+    || jsonb_build_object('request',jsonb_build_object('location','Bairro QA · São Paulo/SP','version',v_version,
+      'requested_at',v_request.requested_at,'reviewed_at',v_request.reviewed_at))
+  ) then
     raise exception 'wrong counts or leaked data in the preview: %',v_result;
   end if;
   reset role;

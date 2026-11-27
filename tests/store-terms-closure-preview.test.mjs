@@ -56,6 +56,22 @@ test("closure preview reads counts after the administrator code and displays onl
   assert.doesNotMatch(html, /<form|<button|R\$/);
 });
 
+test("closure preview identifies the reviewed request and distinguishes a similarly named unit", async () => {
+  const view = previewPage({ data: {
+    store_name: "Loja QA",
+    request: { location: "Bairro QA · São Paulo/SP", version: "1.0",
+      requested_at: "2026-11-25T17:00:00+00:00", reviewed_at: "2026-11-26T19:00:00+00:00" },
+    pre_applications: {}, applications: {}, sales: {}, advances: {},
+  }, error: null });
+  const html = await view.render();
+  assert.match(html, /Loja QA/);
+  assert.match(html, /Bairro QA · São Paulo\/SP/);
+  assert.match(html, /Versão aceita<\/dt><dd[^>]*>1\.0<\/dd>/);
+  assert.match(html, /Pedido registrado<\/dt><dd[^>]*>25\/11\/2026, 14:00<\/dd>/);
+  assert.match(html, /Conferência registrada<\/dt><dd[^>]*>26\/11\/2026, 16:00<\/dd>/);
+  assert.doesNotMatch(html, /<form|<button|R\$/);
+});
+
 test("an unavailable or invalid preview reports absent data without presenting empty balances", async () => {
   for (const result of [{ data: null, error: null }, { data: null, error: { code: "42501" } }, { data: { store_name: "QA" }, error: null }]) {
     const view = previewPage(result);

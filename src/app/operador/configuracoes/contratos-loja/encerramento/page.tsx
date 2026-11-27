@@ -3,13 +3,19 @@ import { z } from "zod";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { isPreviewMode } from "@/lib/preview/client";
-import { APPLICATION_STATUS_LABELS } from "@/lib/ui/labels";
+import { APPLICATION_STATUS_LABELS, formatDateTime } from "@/lib/ui/labels";
 import type { SettingsSearchParams } from "../../settings-page-heading";
 
 const path = "/operador/configuracoes/contratos-loja";
 const counts = z.record(z.string(), z.number().int().nonnegative());
 const closurePreviewSchema = z.object({
   store_name: z.string(),
+  request: z.object({
+    location: z.string().min(1).nullable(),
+    version: z.string().min(1),
+    requested_at: z.iso.datetime({ offset: true }),
+    reviewed_at: z.iso.datetime({ offset: true }),
+  }).optional(),
   pre_applications: counts,
   applications: counts,
   sales: counts,
@@ -49,15 +55,21 @@ export default async function StoreTermsClosurePreview({ searchParams }: { searc
     const validated = closurePreviewSchema.safeParse(data);
     if (!error && validated.success) snapshot = validated.data;
   }
+  const request = snapshot?.request;
   return <>
     <div className="page-heading">
       <div>
         <h1 tabIndex={-1}>Prévia do encerramento</h1>
-        {snapshot && <p>{snapshot.store_name}</p>}
+        {snapshot && <p>{snapshot.store_name}{request?.location && ` · ${request.location}`}</p>}
       </div>
       <Link className="button-secondary" href={back}>Voltar aos contratos</Link>
     </div>
     {snapshot ? <>
+      {request && <dl className="detail-card grid gap-3 sm:grid-cols-3" aria-label="Pedido conferido">
+        <div><dt>Versão aceita</dt><dd className="font-semibold">{request.version}</dd></div>
+        <div><dt>Pedido registrado</dt><dd className="font-semibold">{formatDateTime(request.requested_at)}</dd></div>
+        <div><dt>Conferência registrada</dt><dd className="font-semibold">{formatDateTime(request.reviewed_at)}</dd></div>
+      </dl>}
       <p className="info-banner">Estas contagens mostram a situação atual das operações. A apuração de valores pendentes é feita pelo Financeiro.</p>
       <div className="grid gap-4 md:grid-cols-2">{groups.map(group => <OperationCounts
         key={group.key} title={group.title} values={snapshot[group.key]} labels={group.labels}
