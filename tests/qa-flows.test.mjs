@@ -13,6 +13,7 @@ import * as activeUnit from "../src/lib/store/active-unit.mjs";
 import { trainingScore } from "../src/lib/store/training.ts";
 import { publicStoreLink } from "../src/lib/store/public-link.ts";
 import * as cnpj from "../src/lib/validation/cnpj.ts";
+import * as customerEmail from "../src/lib/customer/email.ts";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -62,6 +63,7 @@ function load(path, overrides = {}) {
     if (name === "@/lib/billing/payment-terms") return terms;
     if (name === "@/lib/billing/buyer-company") return load("../src/lib/billing/buyer-company.ts", { "@/lib/validation/cnpj": cnpj });
     if (name === "@/lib/ui/money") return { parseMoneyCents };
+    if (name === "@/lib/customer/email") return customerEmail;
     if (name === "@/lib/security/document-ref.mjs") return documentRef;
     if (name === "@/lib/security/field-receipt.mjs") return fieldReceipt;
     if (name === "@/lib/store/active-unit.mjs") return activeUnit;

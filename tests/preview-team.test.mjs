@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import * as customerEmail from "../src/lib/customer/email.ts";
 
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL("../src/lib/preview/rpc.ts", import.meta.url), "utf8");
@@ -15,6 +16,7 @@ const fixtures = { user_memberships: [
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
 new Function("require", "module", "exports", outputText)(name => {
   if (name === "server-only") return {};
+  if (name === "@/lib/customer/email") return customerEmail;
   if (name === "@/lib/preview/fixtures") return { PREVIEW_TABLES: fixtures };
   return require(name);
 }, compiled, compiled.exports);
