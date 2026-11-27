@@ -1,6 +1,6 @@
 # Worker de visão: OCR e comparação facial (operação)
 
-Serviço próprio do projeto `crediario`, em contêiner isolado, 100% open source e sem custo por uso. Código em `services/vision/`, imagem construída pelo workflow **Vision worker** (nunca na VPS).
+Serviço próprio do projeto `crediario`, em contêiner isolado, 100% open source e sem custo por uso. Código em `services/vision/`. A imagem é preparada e validada fora da VPS.
 
 ## O que faz
 | Rota | Entrada | Saída |
@@ -41,10 +41,12 @@ O registro privado conserva a versão e a data do consentimento, os hashes das f
 O envio ao OCR OpenAI e o comparador UniFace ainda dependem de homologação. A API de OCR aceita imagens e retorno estruturado. A configuração `store: false` controla o estado da resposta, e os registros de monitoramento de abuso têm regras próprias. Confirme tratamento e retenção das imagens antes de qualquer envio. Os pesos ArcFace e SCRFD do UniFace têm restrição de uso comercial. Antes de selecionar outros pesos, confirme a licença do modelo e dos dados de treino, fixe a versão e o SHA-256 e meça CPU e memória no worker. A revisão humana e a captura precisam de teste com RG/CNH, câmeras e iluminação reais, acessibilidade e avaliação de apresentação ou reapresentação. [Entradas de imagem na OpenAI](https://developers.openai.com/api/docs/guides/images-vision) · [Controles de dados na OpenAI](https://developers.openai.com/api/docs/guides/your-data) · [Licenças dos pesos do UniFace](https://huggingface.co/yakhyo/uniface-weights/blob/main/README.md)
 
 ## Configuração
-`vision.env` (0600, em `/opt/crediario-vision`): `VISION_TOKEN=<segredo longo>`. No `app.env` do app: `VISION_URL=http://crediario-vision:8080` e o mesmo `VISION_TOKEN`; o app entra também na rede `crediario_vision`. Subir: `VISION_TAG=<sha> docker compose up -d --no-build` com a imagem carregada do artefato da CI. Sem `VISION_URL`/`VISION_TOKEN` o OCR fica “não configurado” (leitura por imagem como antes) e a captura devolve indisponível: nada é simulado.
+`vision.env` (0600, em `/opt/crediario-vision`): `VISION_TOKEN=<segredo longo>`. No `app.env` do app: `VISION_URL=http://crediario-vision:8080` e o mesmo `VISION_TOKEN`; o app entra também na rede `crediario_vision`. Subir: `VISION_TAG=<sha> docker compose up -d --no-build --pull never` com a imagem carregada do artefato validado. Sem `VISION_URL`/`VISION_TOKEN` o OCR fica “não configurado” (leitura por imagem como antes) e a captura devolve indisponível: nada é simulado.
 
 ## Reverter
 `docker compose down` em `/opt/crediario-vision` e remover `VISION_*` do `app.env`: o sistema volta ao comportamento anterior (nenhuma migration é destrutiva).
 
 ## Medições e homologação
 Ver `docs/qa/2026-11-14-capacidade-pagamento.md` (tabela implementado/configurado/testado/homologado e métricas).
+
+O [relatório técnico de impacto](legal/impacto-identidade-e-ocr.md) registra as operações, os dados tratados, os controles de cada fluxo e as verificações que aguardam aprovação.
