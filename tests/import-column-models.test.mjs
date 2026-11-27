@@ -55,7 +55,7 @@ test("the report is gated by the audited RPC and emits only line numbers and err
       zod: { z }, "@/lib/preview/client": { isPreviewMode: async () => false }, "@/lib/store/import-errors": errors,
       "@/lib/csv": loadTs("src/lib/csv.ts"),
       "@/lib/store/context": { requireStore: async () => ({ client: { rpc: async (name, args) => {
-        assert.equal(name, "export_store_import_errors"); assert.deepEqual(args, { p_job_id: jobId }); return rpc;
+        assert.equal(name, "export_store_import_error_report"); assert.deepEqual(args, { p_job_id: jobId }); return rpc;
       } } }) },
     });
     const response = await GET(new Request(`https://app.test${errors.importErrorsHref(jobId)}`), { params: Promise.resolve({ id: jobId }) });
