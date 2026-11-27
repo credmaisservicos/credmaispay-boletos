@@ -8,7 +8,9 @@ Os [documentos históricos](arquivo-modelo-antigo/README.md) foram preservados i
 
 As unidades do piloto consultam as condições, comparam versões, assinam por WhatsApp e e-mail e baixam o PDF em **Minha conta › Contratos da loja**. A Matriz acompanha os aceites da rede. O operador pode consultar a evidência e exportar a relação de aceites por versão. [Fontes e operação](lojas/00-README.md)
 
-Pedidos de encerramento entram na fila para conferência por um operador. A formalização do encerramento depende da apuração de vendas, antecipações e compensações e do acesso de consulta posterior.
+Os pedidos de encerramento entram em **Operador › Configurações › Contratos da loja**, na versão aceita pela unidade. Depois da conferência, o administrador pode abrir a prévia com um código recente. A página consulta as contagens de pré-fichas, solicitações, vendas e antecipações por situação na unidade.
+
+A formalização ainda depende da vigência do aviso, da apuração financeira de antecipações, compensações e mensalidades, da regra para solicitações em andamento e da implementação da consulta por 90 dias. As cobranças e o processamento das antecipações já devidas seguem pelos fluxos do Financeiro. Os dados do termo e seus prazos precisam vir das fontes previstas em F16-12 e da identificação contratual validada em D16. [Fontes do termo e do Anexo I](lojas/00-README.md)
 
 ## Identificação da credora e publicação
 
