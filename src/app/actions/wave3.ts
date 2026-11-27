@@ -5,10 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { getAccessContext } from "@/lib/auth/access";
-import { usableCustomerEmail } from "@/lib/customer/email";
-import { validCpf } from "@/lib/validation/cpf";
 import { operatorCan } from "@/lib/operator/permissions";
-import { storeCan } from "@/lib/store/permissions";
 import { trainingScore } from "@/lib/store/training";
 import { isPreviewMode } from "@/lib/preview/client";
 
@@ -51,35 +48,6 @@ export async function sendStoreNps(formData: FormData) {
   await context.client.from("store_nps").insert({ store_id: context.membership!.store_id, user_id: context.user.id, score, comment: field(formData, "comment").slice(0, 1000) || null });
   revalidatePath("/loja");
   redirect("/loja?nps=1");
-}
-
-export type ImportResult = { created: number; skipped: number; errors: string[] };
-/** Imports customers from a spreadsheet (name, CPF, phone, e-mail, birth date); skips existing CPFs. */
-export async function importCustomers(rows: { line: number; full_name: string; cpf: string; phone: string; email?: string; birth_date?: string }[]): Promise<ImportResult> {
-  const context = await store();
-  if (!storeCan(context.membership!, "clientes_importar")) return { created: 0, skipped: 0, errors: ["Seu perfil não pode importar clientes."] };
-  if (await isPreviewMode()) return { created: 0, skipped: 0, errors: ["Entre no painel da loja para importar clientes."] };
-  const list = z.array(z.object({ line: z.number().int().positive(), full_name: z.string().optional(), cpf: z.string().optional(),
-    phone: z.string().optional(), email: z.string().optional(), birth_date: z.string().optional() })).max(500).safeParse(rows);
-  if (!list.success) return { created: 0, skipped: 0, errors: ["Use uma planilha válida com até 500 linhas."] };
-  const storeId = context.membership!.store_id!;
-  const { data: existing } = await context.client.from("customers").select("cpf").eq("store_id", storeId).limit(5000);
-  const known = new Set((existing ?? []).map((row) => row.cpf));
-  const result: ImportResult = { created: 0, skipped: 0, errors: [] };
-  for (const row of list.data) {
-    const cpf = (row.cpf ?? "").replace(/\D/g, "");
-    const phone = (row.phone ?? "").replace(/\D/g, "");
-    const name = (row.full_name ?? "").trim();
-    const email = usableCustomerEmail(row.email);
-    const birth = /^\d{2}\/\d{2}\/\d{4}$/.test(row.birth_date ?? "") ? row.birth_date!.split("/").reverse().join("-") : /^\d{4}-\d{2}-\d{2}$/.test(row.birth_date ?? "") ? row.birth_date! : null;
-    if (name.length < 5 || !validCpf(cpf) || phone.length < 10) { result.errors.push(`Linha ${row.line}: confira nome, CPF e telefone.`); continue; }
-    if (row.email?.trim() && (!email || !z.email().max(254).safeParse(email).success)) { result.errors.push(`Linha ${row.line}: confira o e-mail ou deixe o campo vazio.`); continue; }
-    if (known.has(cpf)) { result.skipped++; continue; }
-    const { error } = await context.client.from("customers").insert({ store_id: storeId, created_by: context.user.id, full_name: name, cpf, phone, email, birth_date: birth });
-    if (error) result.errors.push(`Linha ${row.line}: não foi possível cadastrar.`); else { result.created++; known.add(cpf); }
-  }
-  revalidatePath("/loja/clientes");
-  return result;
 }
 
 export async function saveOnboarding(formData: FormData) {
