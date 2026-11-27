@@ -4329,6 +4329,7 @@ export type Database = {
           attributes: Json
           created_at: string
           id: string
+          network_source_variant_id: string | null
           price_cents: number | null
           product_id: string
           sku: string | null
@@ -4340,6 +4341,7 @@ export type Database = {
           attributes?: Json
           created_at?: string
           id?: string
+          network_source_variant_id?: string | null
           price_cents?: number | null
           product_id: string
           sku?: string | null
@@ -4351,6 +4353,7 @@ export type Database = {
           attributes?: Json
           created_at?: string
           id?: string
+          network_source_variant_id?: string | null
           price_cents?: number | null
           product_id?: string
           sku?: string | null
@@ -4358,6 +4361,12 @@ export type Database = {
           store_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "product_variants_network_source_variant_id_fkey"
+            columns: ["network_source_variant_id"]
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_variants_product_fk"
             columns: ["product_id", "store_id"]
@@ -6298,6 +6307,8 @@ export type Database = {
           kind: string
           min_stock: number
           name: string
+          network_price_editable: boolean
+          network_source_product_id: string | null
           niche: string | null
           payment_frequency: string
           photo_paths: string[]
@@ -6325,6 +6336,8 @@ export type Database = {
           kind?: string
           min_stock?: number
           name: string
+          network_price_editable?: boolean
+          network_source_product_id?: string | null
           niche?: string | null
           payment_frequency?: string
           photo_paths?: string[]
@@ -6352,6 +6365,8 @@ export type Database = {
           kind?: string
           min_stock?: number
           name?: string
+          network_price_editable?: boolean
+          network_source_product_id?: string | null
           niche?: string | null
           payment_frequency?: string
           photo_paths?: string[]
@@ -6364,6 +6379,12 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "store_products_network_source_product_id_fkey"
+            columns: ["network_source_product_id"]
+            referencedRelation: "store_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "store_products_store_id_fkey"
             columns: ["store_id"]
@@ -8820,6 +8841,7 @@ export type Database = {
       submit_unit_signup: { Args: { p_data: Json }; Returns: string }
       matrix_branch_payout_preview: { Args: { p_request_id?: string }; Returns: Json }
       submit_matrix_branch_signup: { Args: { p_data: Json }; Returns: string }
+      publish_store_network_catalog: { Args: { p_branch_id: string; p_product_ids: string[]; p_price_editable: boolean }; Returns: Json }
       my_max_installments: { Args: never; Returns: number }
       notify_broken_promises: { Args: never; Returns: number }
       notify_due_tasks: { Args: never; Returns: number }

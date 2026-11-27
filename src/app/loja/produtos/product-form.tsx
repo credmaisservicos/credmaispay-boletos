@@ -24,7 +24,7 @@ const MAX_PHOTO = 5 * 1024 * 1024;
 const money = (cents?: number | null) => cents === undefined || cents === null ? "" : (cents / 100).toFixed(2).replace(".", ",");
 
 /** Full product or service form: fields change with the niche and the kind. Errors keep everything typed. */
-export function ProductForm({ storeId, product, variants = [], defaultNiche, maxInstallments = 12 }: { storeId: string; product?: EditableProduct; variants?: EditableVariant[]; defaultNiche: NicheKey | null; maxInstallments?: number }) {
+export function ProductForm({ storeId, product, variants = [], defaultNiche, maxInstallments = 12, networkPriceLocked = false }: { storeId: string; product?: EditableProduct; variants?: EditableVariant[]; defaultNiche: NicheKey | null; maxInstallments?: number; networkPriceLocked?: boolean }) {
   const [state, action, pending] = useActionState<ProductFormState, FormData>(saveCatalogProduct, {});
   const opticalStore = defaultNiche === "otica";
   const initialNiche = !opticalStore && product && isNicheKey(product.niche) ? product.niche : defaultNiche;
@@ -154,11 +154,12 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
 
     <section className="ob-card">
       <h2>Preço e parcelamento</h2>
+      {networkPriceLocked && <p className="ob-quiet">A Matriz define o preço do produto, das variações e a entrada.</p>}
       <div className="form-grid">
-        <div className="form-field"><label htmlFor="p-price">Preço (R$)</label><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" value={priceValue} onChange={(event) => setPriceValue(event.target.value)} /></div>
+        <div className="form-field"><label htmlFor="p-price">Preço (R$)</label><input id="p-price" name="price" required inputMode="decimal" placeholder="1.200,00" value={priceValue} readOnly={networkPriceLocked} onChange={(event) => setPriceValue(event.target.value)} /></div>
         <div className="form-field"><label htmlFor="p-cost">Custo (R$, só o responsável vê)</label><input id="p-cost" name="cost" inputMode="decimal" defaultValue={money(product?.cost_cents)} /></div>
         <div className="pf-terms form-field-wide">
-          <div className="form-field"><label htmlFor="p-entry">Entrada sugerida (R$)</label><input id="p-entry" name="entry" inputMode="decimal" value={entryValue} onChange={(event) => setEntryValue(event.target.value)} /></div>
+          <div className="form-field"><label htmlFor="p-entry">Entrada sugerida (R$)</label><input id="p-entry" name="entry" inputMode="decimal" value={entryValue} readOnly={networkPriceLocked} onChange={(event) => setEntryValue(event.target.value)} /></div>
           <div className="form-field"><label htmlFor="p-count">Parcelas</label><select id="p-count" name="installment_count" value={countValue} onChange={(event) => setCountValue(event.target.value)}>{Array.from({ length: maxInstallments }, (_, index) => <option key={index} value={index + 1}>{index + 1}x</option>)}</select></div>
           <div className="form-field"><label htmlFor="p-freq">Frequência</label><select id="p-freq" name="payment_frequency" defaultValue={product?.payment_frequency ?? "monthly"}>{PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}</select></div>
         </div>
@@ -196,7 +197,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, max
           <div className="pf-variant-fields">
           {axes.map((axis) => <div key={axis.key} className="form-field"><label htmlFor={`v-${row.key}-${axis.key}`}>{axis.label}</label><select id={`v-${row.key}-${axis.key}`} value={row.attributes[axis.key] ?? ""} onChange={(event) => updateRow(row.key, { attributes: { ...row.attributes, [axis.key]: event.target.value } })}><option value="">—</option>{axis.options.map((option) => <option key={option}>{option}</option>)}</select></div>)}
           <div className="form-field"><label htmlFor={`v-${row.key}-sku`}>SKU</label><input id={`v-${row.key}-sku`} maxLength={60} value={row.sku} onChange={(event) => updateRow(row.key, { sku: event.target.value })} /></div>
-          <div className="form-field"><label htmlFor={`v-${row.key}-price`}>Preço próprio (R$)</label><input id={`v-${row.key}-price`} inputMode="decimal" placeholder="mesmo do produto" value={row.price} onChange={(event) => updateRow(row.key, { price: event.target.value })} /></div>
+          <div className="form-field"><label htmlFor={`v-${row.key}-price`}>Preço próprio (R$)</label><input id={`v-${row.key}-price`} inputMode="decimal" placeholder="mesmo do produto" value={row.price} readOnly={networkPriceLocked} onChange={(event) => updateRow(row.key, { price: event.target.value })} /></div>
           {trackStock && (row.id
             ? <p className="form-field text-muted">Estoque: {row.current ?? 0}</p>
             : <div className="form-field"><label htmlFor={`v-${row.key}-stock`}>Estoque inicial</label><input id={`v-${row.key}-stock`} type="number" min={0} max={100000} inputMode="numeric" value={row.stock} onChange={(event) => updateRow(row.key, { stock: event.target.value })} /></div>)}

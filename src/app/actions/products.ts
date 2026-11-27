@@ -103,6 +103,7 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
     p_variants: variants.map((variant) => ({ id: variant.id ?? null, attributes: variant.attributes, sku: variant.sku, price_cents: variant.price_cents })) as never,
   });
   if (saveError || !saved) {
+    if (saveError?.code === "P0D04") return { error: "A Matriz define o preço e a entrada deste item. Atualize a ficha antes de salvar." };
     if (saveError?.code === "23505") return { error: "Este SKU já está em outro produto da loja." };
     if (saveError?.code === "22023" && /variant/.test(saveError.message)) return { error: "Uma variação não pertence a este produto. Recarregue a página." };
     return { error: "Não foi possível salvar. Confira os dados e tente de novo." };
@@ -166,6 +167,7 @@ export async function updateProductPrice(formData: FormData) {
   if (cents <= Number(product.entry_cents)) redirect(`${back}${join}erro=preco-entrada`);
   const { data, error } = await context.client.from("store_products").update({ price_cents: cents, updated_at: new Date().toISOString() })
     .eq("id", id.data).eq("store_id", context.membership.store_id).select("id").maybeSingle();
+  if (error?.code === "P0D04") redirect(`${back}${join}erro=preco-matriz`);
   if (error || !data) redirect(`${back}${join}erro=1`);
   revalidatePath("/loja/produtos");
   redirect(`${back}${join}salvo=preco`);

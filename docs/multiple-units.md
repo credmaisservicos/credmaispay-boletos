@@ -57,6 +57,10 @@ O responsável de uma unidade (e só da unidade da requisição) gerencia quem t
 
 A administração autorizada da matriz usa o **Resumo da rede** para comparar vendas no crediário, vendas no balcão, decisões finais de crédito, antecipações creditadas e vendas ativas com parcelas vencidas do período. O CSV usa os mesmos filtros e valores do comparativo. O OFX traz antecipações e repasses creditados no período, com saldo equivalente à soma desses créditos. Cada download é registrado antes de sair do banco. Migration `202611260410_store_network_comparison_export.sql`.
 
+## Catálogo da rede
+
+Em **Minhas unidades → Catálogo**, a administração da Matriz seleciona produtos ativos e publica em uma filial ativa da rede. A filial recebe uma cópia vinculada com suas variações e estoque inicial zero. Custo, fotos, estoque e histórico são próprios de cada unidade. A Matriz escolhe se a filial pode ajustar o preço, a entrada e o preço das variações. Uma nova publicação usa a cópia que já existe, preserva seu estoque e atualiza essa permissão. Quando somente a Matriz pode ajustar o preço, a publicação aplica os valores atuais da Matriz novamente. Se um SKU já estiver em uso na filial, a seleção inteira volta para conferência. Migration `202611260413_store_network_catalog.sql`.
+
 ## Auditoria
 
 Todo vínculo criado, alterado ou removido gera `audit_events` (`store.unit_access_insert|update|delete`), por trigger. Pedido: `store.unit_requested`; aprovação: `store.created` com `unit_of_owner`.

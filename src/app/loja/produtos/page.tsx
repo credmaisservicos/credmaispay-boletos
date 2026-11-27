@@ -30,6 +30,7 @@ type Product = {
   id: string; name: string; kind: string; niche: string | null; category: string | null; unit: string; price_cents: number; entry_cents: number;
   installment_count: number; payment_frequency: string; active: boolean; track_stock: boolean; stock_qty: number; min_stock: number; photo_paths: string[];
   attributes: unknown;
+  network_source_product_id: string | null; network_price_editable: boolean;
 };
 const FILTERS = ["todos", "produtos", "servicos", "baixo", "inativos"] as const;
 const unitShort = (unit: string) => unit === "un" ? "un." : unit === "m2" ? "m²" : unit;
@@ -49,7 +50,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const categoryFilter = queryText(params.categoria, 80);
   const [{ data: settings, error: settingsError }, { data, error, truncated }, { data: variantRows, error: variantError }] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),
-    selectAllPages((from, to) => client.from("store_products").select("id, name, kind, niche, category, unit, price_cents, entry_cents, installment_count, payment_frequency, active, track_stock, stock_qty, min_stock, photo_paths, sku, brand, barcode, attributes").eq("store_id", storeId).order("id").range(from, to)),
+    selectAllPages((from, to) => client.from("store_products").select("id, name, kind, niche, category, unit, price_cents, entry_cents, installment_count, payment_frequency, active, track_stock, stock_qty, min_stock, photo_paths, sku, brand, barcode, attributes, network_source_product_id, network_price_editable").eq("store_id", storeId).order("id").range(from, to)),
     // Every variant, page by page (the API caps a response at 1000 rows).
     selectAllPages((from, to) => client.from("product_variants").select("product_id, stock_qty, price_cents").eq("active", true).order("id").range(from, to)),
   ]);
@@ -134,8 +135,9 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {params.erro === "gestao" && <ErrorNote>Não foi possível concluir. Excluir exige produto sem propostas, movimentações ou saldo; nesses casos use Desativar.</ErrorNote>}
     {params.erro === "preco" && <ErrorNote>Preço inválido. Use só números, como 149,90.</ErrorNote>}
     {params.erro === "preco-entrada" && <ErrorNote>O preço precisa ser maior que a entrada do produto. Para mudar a entrada, abra Editar.</ErrorNote>}
+    {params.erro === "preco-matriz" && <ErrorNote>A Matriz define o preço deste item.</ErrorNote>}
     {sold?.error && <ErrorNote retry>Não foi possível contar as vendas dos últimos 90 dias. A lista ficou em ordem de nome.</ErrorNote>}
-    {params.erro && !["gestao", "preco", "preco-entrada"].includes(params.erro) && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
+    {params.erro && !["gestao", "preco", "preco-entrada", "preco-matriz"].includes(params.erro) && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
     {!canEdit && !params.permissao && <div className="info-banner" role="status">Seu perfil pode consultar o catálogo.{canCreate ? " Você pode usar os produtos na nova solicitação." : ""}</div>}
 
     <form className="pk-filters ob-card" method="get" role="search" action="/loja/produtos" aria-label="Buscar no catálogo">
@@ -190,7 +192,8 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
         <div className="pk-values">
           <p className="pk-plan">À vista <strong className="pk-price">{formatCents(Number(product.price_cents))}</strong></p>
           <p className="pk-plan">Entrada {formatCents(Number(product.entry_cents))} · {plan}</p>
-          {canEdit && <details className="pk-price-edit"><summary className="disclosure-button">Alterar preço</summary>
+          {product.network_source_product_id && !product.network_price_editable && <p className="pk-plan">Preço definido pela Matriz</p>}
+          {canEdit && (!product.network_source_product_id || product.network_price_editable) && <details className="pk-price-edit"><summary className="disclosure-button">Alterar preço</summary>
             <form action={updateProductPrice} className="pk-price-form">
               <input type="hidden" name="id" value={product.id} /><input type="hidden" name="back" value={link({ pagina: page > 1 ? String(page) : "" })} />
               <label htmlFor={`price-${product.id}`}>Novo preço à vista (R$)<input id={`price-${product.id}`} name="price" inputMode="decimal" autoComplete="off" required maxLength={15} pattern="\d{1,3}(\.?\d{3}){0,2}([.,]\d{1,2})?" defaultValue={(Number(product.price_cents) / 100).toFixed(2).replace(".", ",")} /></label>
