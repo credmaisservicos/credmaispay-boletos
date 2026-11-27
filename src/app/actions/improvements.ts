@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
+import { PLATFORM_NOTICE_TAG } from "@/lib/notice";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 
 const field = (formData: FormData, key: string) => {
@@ -41,7 +42,8 @@ export async function savePlatformNotice(formData: FormData) {
   if (text.length > 300 || (until && !z.iso.date().safeParse(until).success)) redirect("/operador/configuracoes/avisos?erro=aviso");
   const { error } = await context.client.rpc("set_platform_notice", { p_text: text, p_until: until ? `${until}T23:59:59-03:00` : null });
   if (error) redirect("/operador/configuracoes/avisos?erro=aviso");
-  revalidatePath("/", "layout");
+  updateTag(PLATFORM_NOTICE_TAG);
+  revalidatePath("/operador/configuracoes/avisos");
   redirect("/operador/configuracoes/avisos?aviso=1");
 }
 

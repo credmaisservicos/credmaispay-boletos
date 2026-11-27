@@ -31,7 +31,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   // Only accounts with several units get the guard and the switcher; a single-unit account keeps the plain flow.
   const counts = blocked ? Promise.resolve({}) : loadStoreCounts(client, storeId, membership.role === "store_admin").catch(() => ({}));
   const [notice, units, networkAdmin, terms, nextTerms, preview] = await Promise.all([
-    loadPlatformNotice(client),
+    loadPlatformNotice(client, membership),
     unit.multi ? client.rpc("my_units").then(({ data }) => data ?? []) : [],
     loadStoreNetworkAdmin(),
     client.rpc("store_terms_required"),

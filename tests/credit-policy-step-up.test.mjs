@@ -51,7 +51,8 @@ for (const [area, action, rpc, fields] of [
     };
     const actions = loadTs(`src/app/actions/${area}.ts`, {
       "next/navigation": { redirect },
-      "next/cache": { revalidatePath() {} },
+      "next/cache": { revalidatePath() {}, updateTag() {} },
+      "@/lib/notice": { PLATFORM_NOTICE_TAG: "platform-panel-notice" },
       "@/lib/auth/access": { getAccessContext: async () => context },
       "@/lib/auth/step-up": { requireFreshMfa },
       "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),

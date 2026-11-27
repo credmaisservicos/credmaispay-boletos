@@ -1,12 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
 import { REVERTIBLE_SETTINGS } from "@/lib/operator/settings-history";
+import { PLATFORM_NOTICE_TAG } from "@/lib/notice";
 import { SETTINGS_SECTIONS, settingsHref } from "@/app/operador/configuracoes/sections";
 
 const input = z.object({ event: z.string().uuid(), keys: z.array(z.string()).min(1).max(20) });
@@ -26,6 +27,7 @@ export async function revertSettingsChange(formData: FormData) {
   if (error) redirect(`${back}?erro=desfazer`);
   if (data === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
   if (data === "protected_terms" || data === "scheduled_exists") redirect(`/operador/configuracoes/tarifas?erro=${data}`);
+  if (data === "approved" && parsed.data.keys.some((key) => key === "notice_text" || key === "notice_until")) updateTag(PLATFORM_NOTICE_TAG);
   revalidatePath("/operador/configuracoes", "layout");
   redirect(`${back}?desfeito=1`);
 }
@@ -47,6 +49,8 @@ export async function approveFinancialSetting(formData: FormData) {
     redirect("/operador/configuracoes/tarifas?agendada=1");
   }
   if (data !== "approved") redirect(`${back}?erro=${data === "own_request" ? "own_request" : "changed"}`);
+  // A mixed history reversal can carry banner fields alongside financial settings.
+  updateTag(PLATFORM_NOTICE_TAG);
   revalidatePath("/operador/configuracoes", "layout");
   revalidatePath("/operador/lojas/[id]", "page");
   revalidatePath("/operador/fila");
