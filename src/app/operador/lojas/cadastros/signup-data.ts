@@ -2,8 +2,8 @@ import { PIX_KEY_TYPES, STORE_SEGMENTS } from "@/lib/store/registration";
 import { maskPhone } from "@/lib/ui/masks";
 
 export type SignupData = Record<string, string | number | null | undefined>;
-export type SignupRequest = { id: string; data: SignupData; status: string; origin: string; submitted_at: string; reviewed_at: string | null; reason: string | null; store_id: string | null; parent_request_id: string | null };
-export const SIGNUP_COLUMNS = "id, data, status, origin, submitted_at, reviewed_at, reason, store_id, parent_request_id";
+export type SignupRequest = { id: string; data: SignupData; status: string; origin: string; submitted_at: string; reviewed_at: string | null; reason: string | null; store_id: string | null; parent_request_id: string | null; matrix_parent_store_id: string | null };
+export const SIGNUP_COLUMNS = "id, data, status, origin, submitted_at, reviewed_at, reason, store_id, parent_request_id, matrix_parent_store_id";
 
 export const SIGNUP_STATUS: Record<string, { label: string; tone: string }> = {
   pending: { label: "Aguardando análise", tone: "status-pending" },
@@ -22,8 +22,10 @@ export const SIGNUP_CHECKS: [string, (data: Record<string, unknown>) => boolean]
   ["Pix de recebimento", (data) => Boolean(data.payout_pix_key)],
 ];
 
-export const originLabel = (request: Pick<SignupRequest, "origin" | "parent_request_id">) =>
-  request.origin === "revision" || request.parent_request_id ? "Correção ou reanálise" : request.origin === "unit" ? "Unidade adicional de um dono já cadastrado" : request.origin === "site" ? "Site (Cadastre sua loja)" : "Link de cadastro";
+export function originLabel(request: Pick<SignupRequest, "origin" | "parent_request_id" | "matrix_parent_store_id">) {
+  if (request.matrix_parent_store_id) return "Filial solicitada pela Matriz";
+  return request.origin === "revision" || request.parent_request_id ? "Correção ou reanálise" : request.origin === "unit" ? "Unidade adicional de um dono já cadastrado" : request.origin === "site" ? "Site (Cadastre sua loja)" : "Link de cadastro";
+}
 
 const brl = (cents: unknown) => cents === null || cents === undefined || cents === "" || Number.isNaN(Number(cents)) ? "" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
 const text = (value: unknown) => value === null || value === undefined ? "" : String(value).trim();

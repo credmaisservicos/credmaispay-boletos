@@ -179,6 +179,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | F5-01 / F5-02 / F5-07 | Feito localmente | O resumo da matriz compara vendas, aprovação, antecipações e atrasos por unidade e período. A migration `202611260410` usa o mesmo recorte no CSV, gera OFX de créditos confirmados e audita os arquivos. Equipe mostra alcance e permissões individuais por unidade. Passaram 28 testes Node e o fixture SQL de filtros e autorização. |
+| F5-08 | Feito localmente | O responsável autorizado abre Solicitar filial na Matriz e confere a chave Pix mascarada. O sistema preserva o cadastro independente e confere autorização, tipo de loja e conta da matriz no pedido e na aprovação. A filial aprovada herda o destino vigente com os próprios dados cadastrais. A migration `202611260412`, o fixture e quatro regressões SQL passaram, junto com os testes Node do cadastro e da navegação. |
 | F5-09 | Feito localmente, navegador com Realtime pendente | A migration `202611260411` informa a alteração de solicitações usando apenas um sinal por unidade autorizada. A aba relê os dados pelas permissões normais. Node simulou duas abas, reconexão e atualização manual. O SQL confirmou escopo por unidade, perfil e revogação de vínculo. Foram 39 testes Node na rodada. |
 
 ### Fase 7 — Navegação e design

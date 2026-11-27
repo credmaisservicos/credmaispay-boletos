@@ -29,11 +29,12 @@ const draftTime = () => Date.now();
 /** Complete store registration (create or edit). Errors keep what was typed and point to each field. */
 /** "signup" is the public form opened from an invite link (no internal identifier; the store accepts the terms). "unit" is the owner adding another unit: no new login, no e-mail field, no card upload. */
 /** "prefill" (unit mode) is a starting suggestion only: typed values, a restored draft and a server answer all win over it, and the person is told to check it. */
-export function StoreRegistrationForm({ mode, storeId, token, initial = {}, ownerEmail, prefill = {}, prefillFailed = false, signupSegment = "otica", signupSegmentOther = "", sharedPayout = false, voltar }: { mode: "create" | "edit" | "signup" | "public" | "unit"; storeId?: string; token?: string; initial?: RegistrationValues; ownerEmail?: string; prefill?: RegistrationValues; prefillFailed?: boolean; signupSegment?: string; signupSegmentOther?: string; sharedPayout?: boolean; voltar?: string }) {
+export function StoreRegistrationForm({ mode, storeId, token, initial = {}, ownerEmail, prefill = {}, prefillFailed = false, signupSegment = "otica", signupSegmentOther = "", sharedPayout: inviteSharesPayout = false, matrixBranch, voltar }: { mode: "create" | "edit" | "signup" | "public" | "unit"; storeId?: string; token?: string; initial?: RegistrationValues; ownerEmail?: string; prefill?: RegistrationValues; prefillFailed?: boolean; signupSegment?: string; signupSegmentOther?: string; sharedPayout?: boolean; matrixBranch?: { name: string; pix: string }; voltar?: string }) {
   const [state, action, pending] = useActionState<RegistrationState, FormData>(mode === "create" ? registerStore : mode === "signup" ? submitStoreSignup : mode === "public" ? submitStoreSignupPublic : mode === "unit" ? submitUnitSignup : updateStoreRegistration, {});
   // Store fills its own registration (invite link, the public site or the owner's new unit): terms, no internal identifier.
   const selfService = mode === "signup" || mode === "public" || mode === "unit";
   const unit = mode === "unit";
+  const sharedPayout = inviteSharesPayout || Boolean(matrixBranch);
   const values = { ...prefill, ...initial, ...(state.values ?? {}) };
   const prefilled = Object.values(prefill).some(Boolean);
   const [personType, setPersonType] = useState(values.person_type === "pf" ? "pf" : "pj");
@@ -50,7 +51,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
   const [draftRestored, setDraftRestored] = useState(false);
   const [termsError, setTermsError] = useState(false);
   // The draft stays on this device only (no server copy before sending), never with the file or the terms.
-  const draftKey = `cmp-store-signup-draft:${mode}`;
+  const draftKey = `cmp-store-signup-draft:${matrixBranch ? "matrix-branch" : mode}`;
   const stepOf = (key: string) => steps.find((id) => STEP_FIELDS[id].includes(key)) ?? "loja";
   const fieldId = (key: string) => key === "cnpj_card" ? "reg-cnpj-card" : `reg-${key}`;
   // First error in screen order, so focus lands on the top-most wrong field.
@@ -209,6 +210,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
   ];
 
   return <form ref={formRef} action={action} onSubmit={validateBeforeSubmit} onInput={saveDraft} onKeyDown={onKeyDown} noValidate={selfService} className={`store-profile-form${selfService ? " signup-wizard" : ""}`} key={JSON.stringify(state.values ?? {})}>
+    {unit && matrixBranch && <input type="hidden" name="matrix_branch" value="yes" />}
     {storeId && <input type="hidden" name="store_id" value={storeId} />}
     {mode === "edit" && voltar !== undefined && <input type="hidden" name="voltar" value={voltar} />}
     {token && <input type="hidden" name="token" value={token} />}
@@ -301,7 +303,10 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     </section>}
     {selfService && <section className="detail-card signup-review" hidden={hiddenUnless("revisar")}>
       <h2>Confira antes de enviar</h2>
-      <dl>{reviewRows.filter(([label]) => !sharedPayout || label !== "Chave Pix para repasses").map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value?.trim() || "—"}</dd></div>)}{sharedPayout && <div><dt>Recebimento das antecipações</dt><dd>Chave Pix da ótica principal da rede</dd></div>}</dl>
+      <dl>{reviewRows.filter(([label]) => !sharedPayout || label !== "Chave Pix para repasses").map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value?.trim() || "—"}</dd></div>)}
+        {sharedPayout && <div><dt>Recebimento das antecipações</dt><dd>{matrixBranch ? `${matrixBranch.name} · ${matrixBranch.pix}` : "Chave Pix da ótica principal da rede"}</dd></div>}
+      </dl>
+      {matrixBranch && <p className="form-microcopy">A filial acompanha o Pix ativo da Matriz após a aprovação.</p>}
       {personType === "pj" && !unit && <p className="form-microcopy">Cartão CNPJ anexado.</p>}
       {unit && <p className="form-microcopy">A CredMaisPay confere os dados antes de ativar a unidade. Só depois da aprovação a unidade começa a vender e a ser cobrada.</p>}
       <p className="form-microcopy">Algo errado? Use Voltar para corrigir; nada é enviado até você tocar em Enviar cadastro.</p>

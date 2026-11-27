@@ -225,6 +225,13 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     { store_id: scope, name: table("stores").find((row) => row.id === scope)?.name ?? "Loja Exemplo", city: "São Paulo", state: "SP", neighborhood: "Centro", is_head_office: true, active: true },
     { store_id: exampleBranch, name: "Loja Exemplo · Shopping", city: "Campinas", state: "SP", is_head_office: false, active: true },
   ] };
+  if (name === "matrix_branch_payout_preview") {
+    const store = scope && networkAdmin && !args.p_request_id ? table("stores").find(row => row.id === scope) : null;
+    const pix = store?.payout_method === "pix" && typeof store.payout_destination === "string" && store.payout_pix_key_type;
+    return { data: store ? { matrix_name: store.name,
+      pix_mask: pix ? `••••${String(store.payout_destination).length > 4 ? String(store.payout_destination).slice(-4) : ""}` : null,
+      pix_type: pix || null } : null };
+  }
   if (name === "network_staff") {
     if (!scope || !networkAdmin) return { data: [] };
     const grant = (store_id: string, profile: string) => ({ store_id, profile, permissions: {}, active: true, staff_sees_own_only: true });

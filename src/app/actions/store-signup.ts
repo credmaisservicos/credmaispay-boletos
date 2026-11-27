@@ -334,6 +334,8 @@ const DB_MESSAGES: Record<string, string> = {
   "invalid cnpj": "CNPJ inválido",
   "invalid cpf": "CPF inválido",
   "invalid responsible cpf": "CPF do responsável inválido",
+  "matrix branch payout unavailable": "o Pix de recebimento da Matriz está indisponível",
+  "matrix branch administrator required": "a autorização do responsável da Matriz mudou",
 };
 
 /** Admin approves: the store is created and the responsible person is invited as the store admin. */

@@ -6585,6 +6585,7 @@ export type Database = {
           id: string
           invite_id: string | null
           ip_hash: string | null
+          matrix_parent_store_id: string | null
           origin: string
           owner_user_id: string | null
           parent_request_id: string | null
@@ -6601,6 +6602,7 @@ export type Database = {
           id?: string
           invite_id?: string | null
           ip_hash?: string | null
+          matrix_parent_store_id?: string | null
           origin?: string
           owner_user_id?: string | null
           parent_request_id?: string | null
@@ -6617,6 +6619,7 @@ export type Database = {
           id?: string
           invite_id?: string | null
           ip_hash?: string | null
+          matrix_parent_store_id?: string | null
           origin?: string
           owner_user_id?: string | null
           parent_request_id?: string | null
@@ -6633,6 +6636,12 @@ export type Database = {
             foreignKeyName: "store_signup_requests_invite_id_fkey"
             columns: ["invite_id"]
             referencedRelation: "store_signup_invites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_signup_requests_matrix_parent_store_id_fkey"
+            columns: ["matrix_parent_store_id"]
+            referencedRelation: "stores"
             referencedColumns: ["id"]
           },
           {
@@ -8797,6 +8806,8 @@ export type Database = {
         }[]
       }
       submit_unit_signup: { Args: { p_data: Json }; Returns: string }
+      matrix_branch_payout_preview: { Args: { p_request_id?: string }; Returns: Json }
+      submit_matrix_branch_signup: { Args: { p_data: Json }; Returns: string }
       my_max_installments: { Args: never; Returns: number }
       notify_broken_promises: { Args: never; Returns: number }
       notify_due_tasks: { Args: never; Returns: number }

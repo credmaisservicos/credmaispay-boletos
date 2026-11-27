@@ -59,12 +59,16 @@ const DB_MESSAGES: [string, string][] = [
   ["already submitted", "Já existe um pedido com este CNPJ/CPF em análise ou aprovado. Fale com a CredMaisPay."],
   ["too many pending units", "Há pedidos demais aguardando análise. Espere a CredMaisPay responder."],
   ["store admin access required", "Só o responsável pela loja pode adicionar unidades."],
+  ["matrix branch administrator required", "Entre na Matriz com a conta autorizada a administrar a rede para solicitar uma filial."],
+  ["matrix branch payout unavailable", "Confira o Pix de recebimento da Matriz antes de solicitar uma filial."],
   ["invalid identity", "Confira o CNPJ/CPF e o CPF do responsável."],
 ];
 
 /** The owner asks for another unit with the login they already have. Nothing is created or billed until the operator approves it. */
 export async function submitUnitSignup(_previous: RegistrationState, formData: FormData): Promise<RegistrationState> {
-  const values: RegistrationValues = Object.fromEntries([...REGISTRATION_KEYS, "payout_pix_key", "payout_pix_key_type"].map((key) => {
+  const matrixBranch = formData.get("matrix_branch") === "yes";
+  const keys = matrixBranch ? REGISTRATION_KEYS : [...REGISTRATION_KEYS, "payout_pix_key", "payout_pix_key_type"];
+  const values: RegistrationValues = Object.fromEntries(keys.map((key) => {
     const item = formData.get(key);
     return [key, typeof item === "string" ? item.trim().slice(0, 200) : ""];
   }));
@@ -76,8 +80,10 @@ export async function submitUnitSignup(_previous: RegistrationState, formData: F
   if (!ok || (!pix.data && Object.keys(pix.errors).length)) return { message: "Confira os campos destacados.", fieldErrors: { ...errors, ...pix.errors }, values };
   // The e-mail of the responsible person is always this login; the database sets it again.
   const email = z.email().safeParse(context.user.email ?? "");
-  const { error } = await context.client.rpc("submit_unit_signup", { p_data: { ...data, responsible_email: email.success ? email.data : "", ...(pix.data ?? {}) } });
+  const { error } = await context.client.rpc(matrixBranch ? "submit_matrix_branch_signup" : "submit_unit_signup", {
+    p_data: { ...data, responsible_email: email.success ? email.data : "", ...(pix.data ?? {}) },
+  });
   if (error) return { message: DB_MESSAGES.find(([key]) => error.message.includes(key))?.[1] ?? "Não foi possível enviar o pedido. Confira os dados e tente de novo.", values };
   revalidatePath("/unidades");
-  redirect("/unidades?solicitada=1");
+  redirect(matrixBranch ? "/unidades?solicitada=filial" : "/unidades?solicitada=1");
 }

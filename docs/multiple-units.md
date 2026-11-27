@@ -37,6 +37,8 @@ As migrations `202611250274` a `202611250279` entregam autorização da rede, pe
 5. Bloqueio por taxa de adesão em atraso continua por unidade (`store_is_blocked(store_id)`): uma unidade bloqueada não bloqueia as outras e o dono ainda troca de unidade, vê mensalidades e fala com o suporte.
 6. Mesmo CNPJ/CPF: permitido só quando todas as lojas com aquele documento são administradas pelo mesmo dono (`owner_has_unit`). Documento de terceiro continua recusado.
 
+O responsável autorizado pela CredMaisPay para administrar uma rede pode entrar na Matriz e escolher **Solicitar filial com Pix da Matriz**. O formulário mostra o final da chave Pix ativa na revisão. O pedido guarda o vínculo com a Matriz e usa o mesmo login, com dados da filial preenchidos separadamente. A aprovação confere de novo a autorização e a conta de recebimento e vincula a filial ao Pix vigente da Matriz. Se houver recusa, o responsável pode enviar outro pedido pelo painel da Matriz. **Adicionar unidade** mantém o cadastro independente. Migration `202611260412_matrix_branch_requests.sql`.
+
 ## Equipe por unidade fora de redes com gestão central
 
 O responsável de uma unidade (e só da unidade da requisição) gerencia quem trabalha nela:

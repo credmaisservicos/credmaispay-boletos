@@ -35,7 +35,9 @@ test("units screens tell a failed query from an empty one and never invent the b
   for (const name of ["unitsError", "requestsError", "settingsError"]) assert.match(list, new RegExp(name));
   assert.doesNotMatch(list + nova, /trial_days \?\? 0|const trial/);
   assert.match(fees, /if \(!settings\) return/);
-  assert.match(nova, /\{fees && <StoreRegistrationForm/);
+  assert.match(nova, /const showForm = fees && \(!branch \|\| matrix\?\.pixLabel\)/);
+  assert.match(nova, /\{showForm && <StoreRegistrationForm mode="unit"/);
+  assert.match(nova, /branch \? client\.rpc\("matrix_branch_payout_preview"\) : null/);
 });
 
 test("Adicionar unidade follows the same rule as its destination", () => {

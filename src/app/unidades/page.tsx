@@ -42,11 +42,13 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
   const activeUnitId = unit.needsChoice ? null : membership.store_id;
   // The request page asks for the administrator of the unit this request works on (the database checks the same rule).
   const canAddHere = !unit.needsChoice && membership.role === "store_admin";
+  const canRequestBranch = canAddHere && networkUnits.some((item) => item.is_head_office && item.active && item.store_id === activeUnitId);
   return <div className="units-main">
       <div><h1>{networkUnits.length ? "Matriz e filiais" : unit.needsChoice ? "Escolha a unidade" : "Minhas unidades"}</h1>
         <p className="units-lead">{networkUnits.length ? "Abra o Balcão de uma unidade para atender e vender. Use o Resumo da rede para acompanhar matriz e filiais juntas." : "Escolha a unidade em que você quer trabalhar."}</p></div>
       {query.erro && ERRORS[query.erro] && <p className="form-error" role="alert">{ERRORS[query.erro]}</p>}
       {query.solicitada === "1" && <p className="info-banner" role="status">Pedido enviado. A CredMaisPay confere os dados e avisa quando a unidade for aprovada. Nada é cobrado antes disso.</p>}
+      {query.solicitada === "filial" && <p className="info-banner" role="status">Pedido de filial enviado. A CredMaisPay confere os dados e o Pix da Matriz antes de liberar a unidade.</p>}
       {networkUnits.length > 0 && <NetworkNavigation current="unidades" />}
 
       <section aria-labelledby="units-title"><h2 id="units-title">Painéis das unidades</h2>
@@ -78,7 +80,10 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
       {canAddHere && <section className="units-panel" aria-labelledby="add-title"><h2 id="add-title">Adicionar unidade</h2>
         <p>A CredMaisPay confere o cadastro antes de liberar as vendas. A cobrança começa depois da aprovação.</p>
         <UnitFees settings={settingsError ? null : settings} failed={Boolean(settingsError)} />
-        {settings && !settingsError && <p><Link className="button-primary" href="/unidades/nova">Adicionar unidade</Link></p>}
+        {settings && !settingsError && <div className="inline-actions">
+          <Link className="button-primary" href="/unidades/nova">Adicionar unidade</Link>
+          {canRequestBranch && <Link className="button-secondary" href="/unidades/nova?tipo=filial">Solicitar filial com Pix da Matriz</Link>}
+        </div>}
       </section>}
     </div>;
 }
