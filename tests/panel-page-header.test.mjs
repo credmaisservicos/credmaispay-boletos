@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement } from "react";
+import * as jsx from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
+import { loadTs } from "./_ts-module.mjs";
+
+test("a panel page keeps the title, unit and actions in the same accessible order", () => {
+  const { PageHeader } = loadTs("src/components/ui/page-header.tsx", { "react/jsx-runtime": jsx });
+  const html = renderToStaticMarkup(createElement(PageHeader, {
+    title: "Importar produtos", description: "Ótica QA", lead: createElement("nav", { "aria-label": "Trilha" }, "Produtos"),
+    actions: createElement("a", { href: "/modelos/importacao/produtos.csv", download: true }, "Baixar modelo"), className: "om-rise",
+  }));
+  assert.match(html, /^<header class="ob-hello om-rise"><div><nav .*<\/nav><h1>Importar produtos<\/h1><p>Ótica QA<\/p><\/div><div class="ob-acts">/);
+  assert.match(html, /download="">Baixar modelo<\/a>/);
+  assert.equal(renderToStaticMarkup(createElement(PageHeader, { title: "Monitoramento" })),
+    '<header class="ob-hello"><div><h1>Monitoramento</h1></div></header>');
+});

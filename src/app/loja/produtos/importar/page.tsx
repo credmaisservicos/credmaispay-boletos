@@ -5,6 +5,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { BulkImportRecent } from "@/components/store/bulk-import-recent";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
+import { PageHeader } from "@/components/ui/page-header";
 import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
 import { isEnabled } from "@/lib/store/feature-flags";
@@ -76,14 +77,13 @@ export default async function ProductImportPage({ searchParams }: { searchParams
   const canApply = job?.status === "staged" && !expired && !rowResult?.error && rows.some(row => row.proposed_action !== null) && params.erro !== "desatualizado";
 
   return <div className="page-content ob-page store-list-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Importar</StoreCrumb><h1>Importar produtos</h1><p>{storeName}</p></div>
-      <div className="ob-acts">
+    <PageHeader title="Importar produtos" description={storeName} lead={<StoreCrumb parent="Produtos" href="/loja/produtos">Importar</StoreCrumb>}
+      actions={<>
         <a className="button-secondary" href={IMPORT_TEMPLATES.products.csv} download>Baixar modelo CSV</a>
         <a className="button-secondary" href={IMPORT_TEMPLATES.products.xlsx} download>Baixar modelo Excel</a>
         <Link className="button-secondary" href={IMPORT_GUIDE_PATH}>Guia de importação</Link>
         {!preview && <Link className="button-secondary" href={NFE_IMPORT_PATH}>Importar NF-e</Link>}
-      </div>
-    </header>
+      </>} />
     {metricsEnabled && <p className="status-explainer">Esta unidade mede as etapas da importação para melhorar o serviço. <Link className="table-link" href="/privacidade">Política de privacidade</Link></p>}
     {message && <ErrorNote>{message}</ErrorNote>}
     {jobResult?.error ? <ErrorNote retry>Não foi possível consultar o lote.</ErrorNote> : params.lote && !job && <ErrorNote>{errors.lote}</ErrorNote>}

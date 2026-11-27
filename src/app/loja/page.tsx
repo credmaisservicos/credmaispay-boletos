@@ -3,6 +3,7 @@ import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
 import { ArrowRight, BookOpen, Cake, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
+import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
 import { WaitTimer } from "@/components/wait-timer";
 import { CountUp } from "@/components/operator/count-up";
@@ -184,14 +185,12 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
 
   // Bento grid: every card has a fixed area per breakpoint (store-dashboard.css), so rows close without gaps.
   return <div className="page-content store-home store-bento ob-page">
-    <header className="ob-hello">
-      <div><p>{dayLabel} · {storeName} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></p><h1>{greeting}</h1></div>
-      <div className="ob-acts">
+    <PageHeader title={greeting} lead={<p>{dayLabel} · {storeName} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></p>}
+      actions={<>
         {canCreate ? <>
           <Link className="ob-btn is-dark" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>
         </> : <Link className="ob-btn is-dark" href={seesMoney ? "/loja/financeiro" : canRead ? "/loja/solicitacoes" : "/loja/conta"}>{seesMoney ? "Visão financeira" : canRead ? "Ver solicitações" : "Minha conta"} <ArrowRight size={16} aria-hidden /></Link>}
-      </div>
-    </header>
+      </>} />
 
     {showSetup && <section className="ob-card bento-start" aria-labelledby="store-start-title">
       <div className="ob-head"><div><h2 id="store-start-title">Primeiros passos</h2>{nextSetup && <p>Próximo: {nextSetup.label}. {nextSetup.hint}</p>}</div><span className="count-pill">{setupDone} de {setupSteps.length}</span></div>

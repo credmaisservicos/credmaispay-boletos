@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ChevronDown, Eye, Play, ShieldCheck, Trash2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
+import { PageHeader } from "@/components/ui/page-header";
 import { ListPagination } from "@/components/list-pagination";
 import { ModalAction } from "@/components/modal-action";
 import { CountUp } from "@/components/operator/count-up";
@@ -109,13 +110,10 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const assignOptions = <>{creditTeam.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id)}</option>)}</>;
 
   return <div className="page-content ob-page">
-    <div className="ob-hello">
-      <h1>Fila de análise</h1>
-      <div className="ob-acts">
+    <PageHeader title="Fila de análise" actions={<>
         {canCredit && <form action={claimNextApplication}>{returnField}<button className="qb-btn is-dark" type="submit"><Play size={14} aria-hidden="true" />Pegar a próxima</button></form>}
         {(openCounts.aguardando ?? 0) > 0 && <Link className="ob-btn" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}>{canCredit ? "Analisar em sequência" : "Consultar em sequência"}</Link>}
-      </div>
-    </div>
+    </>} />
     {params["sem-permissao"] && <div className="form-error" role="alert">Seu papel não permite abrir aquela página. Fale com um administrador.</div>}
     {params.meta && <div className="info-banner" role="status">Meta de resposta salva.</div>}
     {params.salvo === "1" && <div className="info-banner" role="status">Filtro salvo.</div>}

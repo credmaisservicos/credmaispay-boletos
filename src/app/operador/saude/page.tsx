@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/ui/page-header";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ErrorNote } from "@/components/ui";
@@ -53,9 +54,10 @@ export default async function OperatorHealthPage() {
   return <div className="page-content ob-page">
     {/* The panel looks again every minute: the dot stays on while the page is watching. */}
     <AutoRefresh seconds={60} />
-    <header className="ob-hello"><div><p>Sistema</p><h1>Monitoramento do sistema</h1></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/operador/entregas" prefetch={false}>Entregas e recuperação</Link>
-        <Link className="ob-btn is-dark" href="/operador/saude" prefetch={false}><span className="ob-btn-icon"><RefreshCw size={14} aria-hidden="true" /></span>Atualizar agora</Link></div></header>
+    <PageHeader title="Monitoramento do sistema" lead={<p>Sistema</p>} actions={<>
+      <Link className="ob-btn" href="/operador/entregas" prefetch={false}>Entregas e recuperação</Link>
+      <Link className="ob-btn is-dark" href="/operador/saude" prefetch={false}><span className="ob-btn-icon"><RefreshCw size={14} aria-hidden="true" /></span>Atualizar agora</Link>
+    </>} />
     <p className="ob-quiet"><span className="om-live" aria-hidden="true" /> Ao vivo, verificado em {formatDateTime(new Date(now).toISOString())}.</p>
     {healthDataErrors > 0 && <ErrorNote retry>Não foi possível carregar todos os dados de saúde. As áreas indisponíveis estão identificadas abaixo.</ErrorNote>}
     {offsiteMissing && <div className="info-banner" role="status">O backup está no servidor. Falta configurar uma cópia externa para proteção em caso de perda do VPS.</div>}

@@ -16,7 +16,7 @@ O CredMaisPay é crediário para lojas de bairro. O analista decide crédito o d
 
 ## Tokens
 
-Os tokens estão em `src/styles/skin.css`. Use sempre a variável, nunca a cor fixa.
+Os tokens estão em `src/styles/tokens.css`. Use a variável do sistema para superfícies, texto e estados.
 
 - Superfícies: `--canvas` (fundo), `--surface` (card), `--surface-soft` (campo, linha, raia).
 - Texto: `--ink` e `--muted`.
@@ -29,6 +29,7 @@ Os tokens estão em `src/styles/skin.css`. Use sempre a variável, nunca a cor f
 - `.ob-dark` virou card de destaque branco com faixa preta. O nome é histórico.
 - `src/styles/operator-motion.css` traz as animações. `src/components/operator/count-up.tsx` faz o número que sobe.
 - Os kits podem ser importados por qualquer painel. Para a loja e o cliente, importe-os no layout do painel, se ainda não estiverem lá.
+- Use o componente `PageHeader` para cabeçalhos dos painéis. Ele mantém o título principal, a unidade ou data de referência e o grupo de ações no mesmo eixo. Adicione a trilha de navegação no início quando ela ajudar a voltar à lista, como em Importar produtos.
 
 ## Como escolher o que aparece na tela
 
