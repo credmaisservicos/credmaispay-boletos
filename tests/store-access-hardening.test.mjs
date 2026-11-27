@@ -57,7 +57,7 @@ test("paid retail CSV uses the active store and honors explicit export denial", 
   const guards = [];
   const membership = { role: "store_staff", staff_profile: "vendedor", staff_permissions: {} };
   let queries = 0;
-  const query = { select() { return this; }, eq() { return this; }, order() { return this; }, range: async () => ({ data: [], error: null, count: 0 }) };
+  const query = { select() { return this; }, eq() { return this; }, lte() { return this; }, order() { return this; }, range: async () => ({ data: [], error: null, count: 0 }) };
   const route = load("../src/app/loja/vendas-pagas/exportar/route.ts", {
     "@/lib/store/context": { requireStoreCan: async capability => {
       guards.push(capability);
@@ -65,6 +65,7 @@ test("paid retail CSV uses the active store and honors explicit export denial", 
     } },
     "@/lib/store/permissions": { storeCan },
     "@/lib/csv": { csvDateTime: String, csvMoney: String, auditedCsvResponse: () => new Response("csv") },
+    "@/lib/queries/batch": load("../src/lib/queries/batch.ts", { "server-only": {} }),
     "@/lib/store/daily-cash": { RETAIL_METHOD_LABELS: {}, shiftDay: day => day },
     "@/lib/store/retail-sales.mjs": { normalizeRetailSalesFilters: () => ({ invalidRange: false }) },
   });
