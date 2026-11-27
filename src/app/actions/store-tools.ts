@@ -293,8 +293,8 @@ export async function saveGoal(_previous: StoreFormState, formData: FormData): P
   if (formData.has("user_id") && !userId.success) return { message: "Não foi possível confirmar a pessoa nesta loja. Atualize a página.", values };
   try {
   if (userId.success) {
-    const { data: member, error } = await context.client.from("user_memberships").select("user_id, role").eq("store_id", context.membership!.store_id).eq("user_id", userId.data).eq("active", true).maybeSingle();
-    if (error || !member || !["store_admin", "store_staff"].includes(member.role)) return { message: "Não foi possível confirmar a pessoa nesta loja. Atualize a página.", values };
+    const { data: member, error } = await context.client.rpc("store_reporting_team", { p_report: "performance" }).eq("user_id", userId.data).eq("active", true).maybeSingle();
+    if (error || !member) return { message: "Não foi possível confirmar a pessoa nesta loja. Atualize a página.", values };
   }
   const now = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const month = `${now.slice(0, 7)}-01`;

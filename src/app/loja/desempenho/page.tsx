@@ -11,14 +11,11 @@ import { StoreToast } from "@/components/store/store-toast";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStore } from "@/lib/store/context";
-import { PERFORMANCE_PERIODS, PERFORMANCE_SORTS, performanceHref, readPerformanceFilters } from "@/lib/store/performance-filters";
+import { PERFORMANCE_PERIODS, PERFORMANCE_SORTS, filterPerformanceRows, performanceHref, performanceName as personName, performanceRange, readPerformanceFilters, type PerformancePerson, type PerformanceRow } from "@/lib/store/performance-filters";
 import { formatCents, formatDay, formatMonth, todayInBrazil } from "@/lib/ui/labels";
 import { StoreCrumb } from "@/components/store/store-crumb";
 
-type Row = { user_id: string; email: string; role: string; applications: number; approved: number; rejected: number; sales: number; sales_cents: number };
 type Goal = { user_id: string | null; target_cents: number; done_cents: number };
-/** The RPC returns a display name in email when available; otherwise omit the e-mail domain. */
-const personName = (name: string) => name.includes("@") ? name.split("@")[0] : name;
 const ERRORS: Record<string, string> = {
   remover: "Não foi possível remover a meta. Tente novamente.",
   meta: "Informe uma meta em reais maior que zero.",
@@ -27,42 +24,26 @@ const ERRORS: Record<string, string> = {
   salvar: "Não foi possível confirmar o salvamento da meta. Atualize a página e confira o valor.",
 };
 
-function range(key: string) {
-  const today = todayInBrazil();
-  const [year, month] = today.split("-").map(Number);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  if (key === "30") return [todayInBrazil(-29), today];
-  if (key === "90") return [todayInBrazil(-89), today];
-  if (key === "anterior") {
-    const previous = month === 1 ? [year - 1, 12] : [year, month - 1];
-    const last = new Date(Date.UTC(previous[0], previous[1], 0)).getUTCDate();
-    return [`${previous[0]}-${pad(previous[1])}-01`, `${previous[0]}-${pad(previous[1])}-${pad(last)}`];
-  }
-  return [`${year}-${pad(month)}-01`, today];
-}
-
 /** Period ranking and current-month goals are independent reads with explicit time references. */
 export default async function StoreTeamPerformancePage({ searchParams }: { searchParams: Promise<{ periodo?: string; meta?: string; erro?: string; q?: string; ordem?: string; pagina?: string }> }) {
   const { client, membership, storeId, user } = await requireStore();
   if (membership.role !== "store_admin") redirect("/loja");
   const params = await searchParams, filters = readPerformanceFilters(params);
-  const [from, to] = range(filters.period);
-  const [{ data, error }, { data: insights, error: goalError }, { data: accessRows, error: accessError }, { data: activeRows, error: activeError }] = await Promise.all([
-    client.rpc("store_team_performance", { p_from: from, p_to: to }),
+  const [from, to] = performanceRange(filters.period, todayInBrazil());
+  const [{ data, error, count }, { data: insights, error: goalError }, { data: team, error: teamError }] = await Promise.all([
+    client.rpc("store_team_performance", { p_from: from, p_to: to }, { count: "exact" }),
     client.rpc("store_insights", { p_days: 30 }),
-    client.rpc("store_member_access", { p_store_id: storeId }),
-    client.from("user_memberships").select("user_id").eq("store_id", storeId).eq("active", true).in("role", ["store_admin", "store_staff"]),
+    client.rpc("store_reporting_team", { p_report: "performance" }),
   ]);
-  const emails = new Map(((accessRows ?? []) as { user_id: string; email: string }[]).map(row => [row.user_id, row.email]));
-  const rankingUnavailable = Boolean(error || !data);
-  const allRows = (rankingUnavailable ? [] : (data as Row[])).map(row => ({ ...row, applications: Number(row.applications), approved: Number(row.approved), rejected: Number(row.rejected), sales: Number(row.sales), sales_cents: Number(row.sales_cents) }))
+  const peopleWithAccess = (team ?? []) as PerformancePerson[];
+  const emails = new Map(peopleWithAccess.flatMap(row => row.email ? [[row.user_id, row.email] as const] : []));
+  const rankingUnavailable = Boolean(error || !data || (typeof count === "number" && count !== data.length));
+  const allRows = (rankingUnavailable ? [] : (data as PerformanceRow[])).map(row => ({ ...row, applications: Number(row.applications), approved: Number(row.approved), rejected: Number(row.rejected), sales: Number(row.sales), sales_cents: Number(row.sales_cents) }))
     .sort((a, b) => b.sales_cents - a.sales_cents || b.applications - a.applications || a.email.localeCompare(b.email, "pt-BR"));
   const ranks = new Map(allRows.map((row, index) => [row.user_id, index + 1]));
-  const term = filters.term.toLocaleLowerCase("pt-BR");
-  const rows = allRows.filter(row => !term || `${row.email} ${emails.get(row.user_id) ?? ""}`.toLocaleLowerCase("pt-BR").includes(term)).sort((a, b) => {
-    const diff = filters.sort === "vendas" ? b.sales - a.sales : filters.sort === "enviadas" ? b.applications - a.applications : filters.sort === "nome" ? 0 : b.sales_cents - a.sales_cents || b.applications - a.applications;
-    return diff || personName(a.email).localeCompare(personName(b.email), "pt-BR");
-  });
+  const rows = filterPerformanceRows(allRows, emails, filters);
+  const exportQuery = new URLSearchParams(performanceHref({ ...filters, page: 1 }).split("?")[1]);
+  exportQuery.set("unidade", storeId);
   const pageSize = 20, page = Math.min(filters.page, Math.max(1, Math.ceil(rows.length / pageSize)));
   const href = (nextPage: number) => performanceHref({ ...filters, page: nextPage });
   const total = allRows.reduce((sum, row) => ({ cents: sum.cents + row.sales_cents, sales: sum.sales + row.sales, applications: sum.applications + row.applications }), { cents: 0, sales: 0, applications: 0 });
@@ -71,8 +52,8 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
   const goalsUnavailable = Boolean(goalError || !Array.isArray(rawGoals) || goals.some(goal => !Number.isFinite(Number(goal.target_cents)) || Number(goal.target_cents) <= 0 || !Number.isFinite(Number(goal.done_cents)) || Number(goal.done_cents) < 0));
   const month = `${todayInBrazil().slice(0, 7)}-01`;
   const returnFields = { periodo: filters.period, q: filters.term, ordem: filters.sort, pagina: String(page) };
-  const activePeople = new Set(activeError ? [] : (activeRows ?? []).map(row => row.user_id));
-  const hasTeam = !activeError && (activePeople.size > 1 || (activePeople.size === 1 && !activePeople.has(user.id)));
+  const activePeople = new Set(teamError ? [] : peopleWithAccess.filter(row => row.active).map(row => row.user_id));
+  const hasTeam = !teamError && (activePeople.size > 1 || (activePeople.size === 1 && !activePeople.has(user.id)));
   const people = [{ user_id: null as string | null, email: "Loja (total)" }, ...(hasTeam ? allRows.filter(row => activePeople.has(row.user_id) || goals.some(goal => goal.user_id === row.user_id)).map(row => ({ user_id: row.user_id as string | null, email: row.email })) : [])];
 
   const topCents = Math.max(1, ...allRows.map(row => row.sales_cents));
@@ -85,7 +66,7 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
     <section className="detail-card om-rise" id="metas">
       <div className="form-panel-heading"><span className="form-step"><Target size={16} aria-hidden="true" /></span><div><h2>{hasTeam ? "Metas" : "Meta"} de {formatMonth(month)}</h2><p>{hasTeam ? "Valores vendidos no mês, independentemente dos filtros do ranking." : "Defina o valor que a loja quer vender no mês."}</p></div></div>
       {goalsUnavailable ? <ErrorNote retry>Não foi possível consultar as metas atuais. A edição fica indisponível até os valores carregarem.</ErrorNote> : <>
-        {activeError && <ErrorNote retry>Não foi possível confirmar as pessoas com acesso ativo. Novas metas individuais ficam indisponíveis até a consulta ser recuperada.</ErrorNote>}
+        {teamError && <ErrorNote retry>Não foi possível confirmar as pessoas com acesso ativo. Novas metas individuais ficam indisponíveis até a consulta ser recuperada.</ErrorNote>}
         {rankingUnavailable && <ErrorNote retry>A meta geral está disponível. As metas individuais dependem da identificação da equipe, que não pôde ser carregada.</ErrorNote>}
         <ul className="goal-list om-stagger">{people.map(person => {
           const goal = goals.find(item => item.user_id === person.user_id);
@@ -114,7 +95,7 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
     </div>}
     {hasTeam && <section className="ob-card dp-ranking om-rise" id="ranking">
       <div className="ob-head"><div><h2>Ranking da equipe</h2><p>Posição por valor vendido no período. A busca e a ordenação não alteram a posição geral.</p></div></div>
-      {accessError && <ErrorNote retry>Não foi possível consultar os e-mails da equipe. A busca por e-mail pode deixar pessoas de fora. Use o nome exibido ou tente novamente.</ErrorNote>}
+      {!rankingUnavailable && <Link className="button-secondary" href={`/loja/desempenho/exportar?${exportQuery}`}>Exportar CSV</Link>}
       <form method="get" className="search-form" role="search"><input type="hidden" name="periodo" value={filters.period} /><label className="store-filter-field" htmlFor="performance-search">Nome ou e-mail<input id="performance-search" type="search" name="q" maxLength={100} defaultValue={filters.term} placeholder="Buscar pessoa…" /></label><label className="store-filter-field" htmlFor="performance-sort">Ordenar por<select id="performance-sort" name="ordem" defaultValue={filters.sort}>{PERFORMANCE_SORTS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label><button className="button-secondary" type="submit">Aplicar</button>{(filters.term || filters.sort !== "valor") && <Link className="button-secondary" href={performanceHref({ ...filters, term: "", sort: "valor", page: 1 })}>Limpar busca e ordem</Link>}</form>
       {!rankingUnavailable && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : filters.term ? "Nenhuma pessoa encontrada. Ajuste a busca ou limpe os filtros." : "Nenhuma pessoa disponível neste período."}</p>}
       {!rankingUnavailable && rows.length > 0 && <ol className="dp-cards om-stagger" aria-label="Ranking da equipe">{rows.slice((page - 1) * pageSize, page * pageSize).map(row => { const rank = ranks.get(row.user_id) ?? 0, decidedCount = row.approved + row.rejected; return <li key={row.user_id} className={`dp-card${rank === 1 && row.sales_cents > 0 ? " is-top" : ""}`}>

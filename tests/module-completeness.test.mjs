@@ -139,12 +139,14 @@ test("agenda groups phone channels and history, accepts local or +55 phones and 
   }
 });
 test("inactive sellers stay in ranking but cannot be chosen for a new monthly goal", async () => {
+  const filtersModule = load("../src/lib/store/performance-filters.ts", {
+    "@/lib/ui/search-params.mjs": { queryText: () => "" }, "@/lib/store/list-filters": { storeListPage: () => 1 }, "@/lib/ui/dates": {},
+  });
   const page = load("../src/app/loja/desempenho/page.tsx", {
     "next/navigation": { redirect: path => { throw Error(path); } }, "@/lib/ui/labels": labels,
-    "@/lib/store/performance-filters": { PERFORMANCE_PERIODS: [], PERFORMANCE_SORTS: [], readPerformanceFilters: () => ({ period: "mes", sort: "valor", term: "", page: 1 }), performanceHref: () => "/loja/desempenho" },
+    "@/lib/store/performance-filters": filtersModule,
     "@/lib/store/context": { requireStore: async () => ({ user: { id: "owner" }, membership: { role: "store_admin" }, storeId: "store", client: {
-      from: () => chain({ data: [{ user_id: "active" }], error: null }),
-      rpc: async name => ({ data: name === "store_team_performance" ? ["active", "inactive"].map(user_id => ({ user_id, email: user_id, role: "store_staff", applications: 1, approved: 1, rejected: 0, sales: 1, sales_cents: 100 })) : name === "store_insights" ? { goals: [] } : [], error: null }),
+      rpc: async name => ({ data: name === "store_team_performance" ? ["active", "inactive"].map(user_id => ({ user_id, email: user_id, role: "store_staff", applications: 1, approved: 1, rejected: 0, sales: 1, sales_cents: 100 })) : name === "store_insights" ? { goals: [] } : [{ user_id: "active", active: true, email: "active@test.invalid" }, { user_id: "inactive", active: false }], error: null }),
     } }) },
   }).default;
   const tree = await page({ searchParams: Promise.resolve({}) });
@@ -152,6 +154,37 @@ test("inactive sellers stay in ranking but cannot be chosen for a new monthly go
   const goals = nodes(tree, node => node.props.id === "metas")[0];
   assert.ok(nodes(goals, node => node.type === "StoreGoalForm" && node.props.userId === "active").length);
   assert.equal(nodes(goals, node => node.type === "StoreGoalForm" && node.props.userId === "inactive").length, 0);
+  assert.ok(nodes(tree, node => node.props.href === "/loja/desempenho/exportar?unidade=store").length);
+});
+
+test("store performance exports audited filtered results only in the explicit unit", async () => {
+  const unit = "22222222-2222-4222-8222-222222222222";
+  const calls = [];
+  const filtersModule = load("../src/lib/store/performance-filters.ts", {
+    "@/lib/ui/search-params.mjs": { queryText: (value) => value ?? "" }, "@/lib/store/list-filters": { storeListPage: () => 1 }, "@/lib/ui/dates": {},
+  });
+  const { GET } = load("../src/app/loja/desempenho/exportar/route.ts", {
+    "@/lib/ui/labels": labels,
+    "@/lib/store/active-unit.mjs": { parseUnitId: (value) => value === unit ? value : null },
+    "@/lib/store/performance-filters": filtersModule,
+    "@/lib/auth/access": { getAccessContext: async () => ({ unit: { needsChoice: false }, membership: { active: true, role: "store_admin", store_id: unit }, client: { rpc: async (name, args) => {
+      calls.push(name);
+      if (name === "store_billing_block") return { data: false };
+      if (name === "store_reporting_team") return { data: [{ user_id: "linked", name: "Pessoa vinculada", email: "linked@example.invalid", active: true }] };
+      assert.deepEqual(args, { p_from: "2026-11-01", p_to: "2026-11-10" });
+      return { data: [{ user_id: "linked", email: "Pessoa vinculada", applications: 1, approved: 1, rejected: 0, sales: 1, sales_cents: 12000 },
+        { user_id: "other", email: "Outra pessoa", applications: 1, approved: 0, rejected: 1, sales: 0, sales_cents: 0 }], count: 2 };
+    } } }) },
+    "@/lib/csv": { csvMoney: String, auditedCsvResponse: (_client, request, scope, _filename, _headers, rows) => {
+      assert.equal(scope, "loja/desempenho");
+      assert.equal(new URL(request.url).searchParams.get("de"), "2026-11-01");
+      return Response.json(rows);
+    } },
+  });
+  assert.equal((await GET(new Request("https://test.invalid/loja/desempenho/exportar?unidade=outro"))).status, 403);
+  assert.deepEqual(calls, []);
+  const result = await GET(new Request(`https://test.invalid/loja/desempenho/exportar?unidade=${unit}&q=linked`));
+  assert.deepEqual(await result.json(), [["Pessoa vinculada", 1, 1, 0, 1, "12000"]]);
 });
 test("migration keeps authorized sources and explicit privileges for pagination and phone data", () => {
   const sql = readFileSync(new URL("../supabase/migrations/202611100147_module_completeness.sql", import.meta.url), "utf8");

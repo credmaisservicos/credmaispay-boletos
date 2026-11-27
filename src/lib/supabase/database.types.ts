@@ -10425,6 +10425,7 @@ export type Database = {
       }
       store_signup_invite_status: { Args: { p_token: string }; Returns: Json }
       store_signup_public_status: { Args: { p_token: string }; Returns: Json }
+      store_reporting_team: { Args: { p_report: string }; Returns: { user_id: string; name: string; email: string | null; active: boolean }[] }
       store_team_performance: {
         Args: { p_from: string; p_to: string }
         Returns: {

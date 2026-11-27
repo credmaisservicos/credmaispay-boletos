@@ -534,6 +534,9 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: memberEmails(args.p_store_id).map((row) => ({ user_id: row.user_id, email: row.email })) };
   }
 
+  if (name === "store_reporting_team" && scope) {
+    return { data: memberEmails(scope).map((row) => ({ user_id: row.user_id, name: String(row.email ?? "Pessoa da loja").split("@")[0], email: args.p_report === "performance" ? row.email : null, active: row.active })) };
+  }
   if (name === "store_member_access") {
     if (scope && scope !== args.p_store_id) return null;
     return { data: memberEmails(args.p_store_id).map((row, index) => ({ user_id: row.user_id, email: row.email, invited_at: row.created_at, last_sign_in_at: daysAgoIso(index * 2 + 0.1) })) };

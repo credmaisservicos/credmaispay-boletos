@@ -8,19 +8,20 @@ import { ErrorNote } from "@/components/ui";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import "./funil.css";
 import { StoreCrumb } from "@/components/store/store-crumb";
+import type { PerformancePerson } from "@/lib/store/performance-filters";
 
 const STAGES = [["interests", "Interesses"], ["quotes", "Orçamentos"], ["proposals", "Propostas iniciadas"], ["approved", "Aprovadas"], ["sales", "Vendas"]] as const;
 const PRESETS = [[7, "Últimos 7 dias"], [30, "Últimos 30 dias"], [90, "Últimos 90 dias"]] as const;
 
 /** Store sales funnel as a report: fixed period filters, one large funnel, conversion by stage and export. */
 export default async function FunnelPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { client, storeId } = await requireStoreCan(["agenda_ler", "propostas_ler"]);
+  const { client } = await requireStoreCan(["agenda_ler", "propostas_ler"]);
   const params = commercialParams(await searchParams), period = commercialPeriod(params);
   const [result, members] = await Promise.all([
     client.rpc("commercial_funnel", { p_from: period.from, p_until: period.until, p_store: period.store, p_seller: period.seller }),
-    client.from("user_memberships").select("user_id,display_name,store_id").eq("store_id", storeId).eq("active", true),
+    client.rpc("store_reporting_team", { p_report: "funnel" }),
   ]);
-  const sellers = (members.data ?? []).filter(member => !period.store || member.store_id === period.store).map(member => ({ id: member.user_id, name: member.display_name ?? `Pessoa ${member.user_id.slice(0, 8)}` }));
+  const sellers = (members.data ?? []) as PerformancePerson[];
   const data = result.data as CommercialFunnel | null, failed = Boolean(result.error || members.error);
   const today = todayInBrazil();
   const preset = (days: number) => `/loja/funil-comercial?${new URLSearchParams({ de: todayInBrazil(-days), ate: today, ...(period.seller ? { vendedor: period.seller } : {}), ...(period.store ? { loja: period.store } : {}) })}`;
@@ -32,7 +33,7 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
         {period.store && <input type="hidden" name="loja" value={period.store} />}
         <label className="form-field">Desde<input type="date" name="de" required defaultValue={period.from} /></label>
         <label className="form-field">Até<input type="date" name="ate" required defaultValue={period.until} /></label>
-        <label className="form-field">Autoria da proposta / orçamento<select name="vendedor" defaultValue={period.seller ?? ""}><option value="">Todos autorizados</option>{sellers.map(seller => <option key={seller.id} value={seller.id}>{seller.name}</option>)}</select></label>
+        <label className="form-field">Autoria da proposta / orçamento<select name="vendedor" defaultValue={period.seller ?? ""}><option value="">Todos autorizados</option>{sellers.map(seller => <option key={seller.user_id} value={seller.user_id}>{seller.name}</option>)}</select></label>
         <button className="ob-btn is-dark" type="submit">Consultar período</button>
       </form></section>
     {failed || !data ? <ErrorNote retry>Não foi possível calcular o funil. Confira o período e sua permissão.</ErrorNote> : <>
