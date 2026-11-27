@@ -30,3 +30,9 @@ export async function processDocumentRetention(admin: Admin) {
   }
   return { done, failed, error: failed ? "storage_confirmation_pending" : null };
 }
+
+export async function processImportRowRetention(admin: Admin) {
+  const { data, error } = await admin.rpc("purge_expired_import_rows");
+  return error || typeof data !== "number" || !Number.isInteger(data) || data < 0
+    ? { removed: 0, error: "import_rows_purge_failed" } : { removed: data, error: null };
+}

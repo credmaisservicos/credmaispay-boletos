@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { loadTs } from "./_ts-module.mjs";
+
+const workers = loadTs("src/lib/retention/worker.ts");
+const token = "fixture-only";
+
+function runCron({ importReply = { data: 2 }, documentReply = { data: [] }, heartbeatError = null, configured = true } = {}) {
+  const calls = [];
+  let initialized = 0;
+  const admin = { async rpc(name, args) {
+    calls.push({ name, args });
+    if (name === "claim_document_retention") return documentReply;
+    if (name === "purge_expired_import_rows") {
+      if (importReply instanceof Error) throw importReply;
+      return importReply;
+    }
+    if (name === "record_heartbeat") return { error: heartbeatError };
+    throw new Error(`Unexpected RPC ${name}`);
+  } };
+  const { POST } = loadTs("src/app/api/cron/retencao/route.ts", {
+    "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
+    "@/lib/retention/worker": workers,
+    "@/lib/security/secret": { bearerMatches: (actual, expected) => actual === `Bearer ${expected}` },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => { initialized++; return configured ? admin : null; } },
+  }, { CRON_SECRET: token });
+  return { calls, initialized: () => initialized, post: authorization => POST(new Request("https://example.invalid/api/cron/retencao", {
+    method: "POST", headers: authorization ? { authorization } : {},
+  })) };
+}
+
+test("the retention route checks its bearer before either job obtains a database client", async () => {
+  const run = runCron();
+  const result = await run.post("Bearer wrong");
+  assert.equal(result.status, 401);
+  assert.equal(run.initialized(), 0);
+  assert.deepEqual(run.calls, []);
+  const unconfigured = runCron({ configured: false });
+  assert.equal((await unconfigured.post(`Bearer ${token}`)).status, 503);
+  assert.deepEqual(unconfigured.calls, []);
+});
+
+test("existing document retention and the SQL-only staging cleanup each run and keep separate heartbeat counts", async () => {
+  const run = runCron();
+  const result = await run.post(`Bearer ${token}`);
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { done: 0, failed: 0, error: null, import_rows_removed: 2, import_rows_error: null });
+  assert.deepEqual(run.calls, [
+    { name: "claim_document_retention", args: { p_limit: 5 } },
+    { name: "purge_expired_import_rows", args: undefined },
+    { name: "record_heartbeat", args: { p_job: "retencao", p_ok: true, p_error: null,
+      p_details: { done: 0, failed: 0, selection: "admin_approved_only", import_rows_removed: 2, import_rows_error: null } } },
+  ]);
+});
+
+test("a failure in one retention branch still runs the other and reports the failed heartbeat", async () => {
+  for (const importReply of [{ data: null, error: { code: "03000" } }, { data: "2" }, new Error("network down")]) {
+    const run = runCron({ importReply });
+    const result = await run.post(`Bearer ${token}`);
+    assert.equal(result.status, 503);
+    assert.equal((await result.json()).import_rows_error, "import_rows_purge_failed");
+    assert.equal(run.calls.some(call => call.name === "claim_document_retention"), true);
+    assert.equal(run.calls.at(-1).args.p_ok, false);
+  }
+  const docsUnavailable = runCron({ documentReply: { error: { code: "08000" } } });
+  const result = await docsUnavailable.post(`Bearer ${token}`);
+  assert.equal(result.status, 503);
+  assert.equal((await result.json()).import_rows_removed, 2);
+  assert.equal(docsUnavailable.calls.at(-1).args.p_error, "claim_failed");
+});
+
+test("import expiry is checked before row reads and physically clears only staging data", () => {
+  const source = readFileSync(new URL("../supabase/migrations/202611260418_import_job_storage.sql", import.meta.url), "utf8");
+  assert.match(source, /create policy import_rows_unit_read[\s\S]*?private\.current_store_id\(\)[\s\S]*?created_at>\(select now\(\)-interval '720 hours'\)/);
+  assert.match(source, /where r\.created_at<=now\(\)-interval '720 hours'[\s\S]*?for update skip locked[\s\S]*?delete from public\.import_rows/);
+  assert.match(source, /grant execute on function public\.purge_expired_import_rows\(integer\) to service_role/);
+  assert.doesNotMatch(source, /delete from public\.(customers|store_products|import_jobs)\b/);
+});

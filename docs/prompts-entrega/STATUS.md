@@ -191,6 +191,12 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | F5-08 | Feito localmente | O responsável autorizado abre Solicitar filial na Matriz e confere a chave Pix mascarada. O sistema preserva o cadastro independente e confere autorização, tipo de loja e conta da matriz no pedido e na aprovação. A filial aprovada herda o destino vigente com os próprios dados cadastrais. A migration `202611260412`, o fixture e quatro regressões SQL passaram, junto com os testes Node do cadastro e da navegação. |
 | F5-09 | Feito localmente, navegador com Realtime pendente | A migration `202611260411` informa a alteração de solicitações usando apenas um sinal por unidade autorizada. A aba relê os dados pelas permissões normais. Node simulou duas abas, reconexão e atualização manual. O SQL confirmou escopo por unidade, perfil e revogação de vínculo. Foram 39 testes Node na rodada. |
 
+### Fase 6 — Importação e integração
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| F6-01 | Feito localmente | A migration `202611260418` guarda lote, origem, contagens, linhas originais e normalizadas, ação proposta e erros. A leitura respeita unidade e capacidade. O cron existente apaga os detalhes em lotes após 30 dias e preserva o registro resumido. Passaram 27 testes Node e o fixture SQL de isolamento e retenção. |
+
 ### Fase 7 — Navegação e design
 
 | Tarefa | Estado | Evidência |

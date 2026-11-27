@@ -3094,6 +3094,18 @@ export type Database = {
           },
         ]
       }
+      import_jobs: {
+        Row: { id: string; store_id: string; kind: string; origin: string; mode: string; status: string; total_rows: number; created_rows: number; updated_rows: number; skipped_rows: number; rejected_rows: number; created_by: string; created_at: string; legal_basis_code: string | null; legal_basis_confirmed_at: string | null }
+        Insert: { id?: string; store_id: string; kind: string; origin: string; mode?: string; status?: string; total_rows?: number; created_rows?: number; updated_rows?: number; skipped_rows?: number; rejected_rows?: number; created_by: string; created_at?: string; legal_basis_code?: string | null; legal_basis_confirmed_at?: string | null }
+        Update: { id?: string; store_id?: string; kind?: string; origin?: string; mode?: string; status?: string; total_rows?: number; created_rows?: number; updated_rows?: number; skipped_rows?: number; rejected_rows?: number; created_by?: string; created_at?: string; legal_basis_code?: string | null; legal_basis_confirmed_at?: string | null }
+        Relationships: [{ foreignKeyName: "import_jobs_store_id_fkey"; columns: ["store_id"]; referencedRelation: "stores"; referencedColumns: ["id"] }]
+      }
+      import_rows: {
+        Row: { job_id: string; store_id: string; row_number: number; fields: Json; normalized_fields: Json | null; proposed_action: string | null; status: string; error_codes: string[]; created_at: string }
+        Insert: { job_id: string; store_id: string; row_number: number; fields: Json; normalized_fields?: Json | null; proposed_action?: string | null; status?: string; error_codes?: string[]; created_at?: string }
+        Update: { job_id?: string; store_id?: string; row_number?: number; fields?: Json; normalized_fields?: Json | null; proposed_action?: string | null; status?: string; error_codes?: string[]; created_at?: string }
+        Relationships: [{ foreignKeyName: "import_rows_job_id_store_id_fkey"; columns: ["job_id", "store_id"]; referencedRelation: "import_jobs"; referencedColumns: ["id", "store_id"] }]
+      }
       installments: {
         Row: {
           agreement_id: string | null
@@ -8859,6 +8871,7 @@ export type Database = {
       submit_matrix_branch_signup: { Args: { p_data: Json }; Returns: string }
       publish_store_network_catalog: { Args: { p_branch_id: string; p_product_ids: string[]; p_price_editable: boolean }; Returns: Json }
       adjust_store_product_prices: { Args: { p_adjustment_bps: number; p_items: Json }; Returns: Json }
+      purge_expired_import_rows: { Args: { p_limit?: number }; Returns: number }
       store_customer_transfer_options: { Args: { p_customer_id: string }; Returns: Json }
       can_edit_delegated_branch_team: { Args: never; Returns: boolean }
       network_branch_team_managers: { Args: { p_store_id?: string }; Returns: { store_id: string; user_id: string; name: string; delegated: boolean }[] }
