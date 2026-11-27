@@ -32,7 +32,8 @@ export function isPreviewPagePath(pathname) {
 /** @param {string} method @param {string} pathname @param {boolean} allowLocalSandbox */
 export function isAllowedPreviewRequest(method, pathname, allowLocalSandbox = false) {
   const localSandbox = allowLocalSandbox && (pathname === "/demo" || pathname.startsWith("/demo/"));
-  return isReadOnlyPreviewMethod(method) && (isPreviewPagePath(pathname) || localSandbox);
+  const panelOfflineAsset = pathname === "/painel-sw.js" || pathname === "/painel-offline.html";
+  return isReadOnlyPreviewMethod(method) && (isPreviewPagePath(pathname) || localSandbox || panelOfflineAsset);
 }
 
 /** @param {string} cookieHeader */

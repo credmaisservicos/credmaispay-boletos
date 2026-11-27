@@ -59,6 +59,10 @@ test("demo sessions can only read panel pages and the demo entry route", () => {
   assert.equal(isAllowedPreviewRequest("GET", "/demo/carne", true), true);
   assert.equal(isAllowedPreviewRequest("GET", "/instalar"), true);
   assert.equal(isAllowedPreviewRequest("POST", "/instalar"), false);
+  assert.equal(isAllowedPreviewRequest("GET", "/painel-sw.js"), true);
+  assert.equal(isAllowedPreviewRequest("GET", "/painel-offline.html"), true);
+  assert.equal(isAllowedPreviewRequest("POST", "/painel-sw.js"), false);
+  assert.equal(isAllowedPreviewRequest("GET", "/painel-sw.js/anything"), false);
   assert.equal(isAllowedPreviewRequest("GET", "/demo", false), false);
   assert.equal(isAllowedPreviewRequest("POST", "/demo", true), false);
 });
