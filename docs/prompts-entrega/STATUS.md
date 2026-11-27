@@ -253,7 +253,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
-| F10-03 | Implementado localmente, aparelho pendente | Loja, operador, Rua e Unidades registram o service worker ao abrir o painel, inclusive em modo instalado. O cache guarda só o aviso estático. Navegação normal e erros HTTP continuam na rede, e ações e APIs ficam fora do fallback. Passaram 17 testes Node, incluindo reabertura de notificação de filial. A TWA aguarda teste em aparelho real. |
+| F10-03 | Validado no Edge, aparelho pendente | Loja, operador, Rua e Unidades registram o service worker ao abrir o painel, inclusive em modo instalado. O cache guarda só o aviso estático. Navegação normal e erros HTTP continuam na rede. No Edge a 390 px, a interrupção da conexão exibiu o aviso na mesma rota, a API ficou indisponível e a nova tentativa abriu o painel após reconectar. A TWA aguarda aparelho real. |
 | F10-04 | Feito localmente, certificados pendentes | A rota de Digital Asset Links aceita uma lista de certificados por pacote. Dois testes conferiram isolamento, deduplicação e compatibilidade com a variável compartilhada antiga. Faltam os certificados e a conferência na origem autorizada. |
 | F10-05 | Manifestos validados | Os manifestos versionados preservam os dois IDs, as rotas e a delegação de notificações. Passaram no validador do Bubblewrap 1.27.0. A API alvo 36 foi conferida no projeto anterior e no template oficial. Falta gerar o pacote e verificar as permissões finais e a assinatura. [Preparação Android](../../apps/android/README.md) |
 | F10-06 | Parcial, D16 | Roteiro para a declaração financeira, segurança de dados e ficha da loja de aplicativos. A conclusão depende de classificar o produto conforme a D16 e conferir as condições reais de financiamento e coleta de dados que vão ao app distribuído. |
@@ -266,6 +266,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | F11-04 | Feito localmente | O [runbook de operação](../runbooks/README.md) documenta triagem e recuperação para Asaas, WhatsApp, webhook, boletos, disco, HTTPS e credencial exposta. Os cinco links para procedimentos locais foram conferidos. |
 | F11-05 | Rotina documentada | O runbook registra os comandos mensais de inventário e auditoria, validação de dependências e regra para publicar quando o lockfile muda. |
 | F11-06 | Parcial | O inventário descreve consumidores, responsáveis por função, ordem de troca e prova de rotação. As datas e os responsáveis nominados precisam ser preenchidos no ambiente autorizado. |
+| F13-04 | Parcial | O roteiro local no Edge a 390 px abriu 174 telas de prévia do snapshot `0b591f01`, sem falhas nem erros de iframe. A TV da loja e a demonstração assinada exigem pareamento ou sessão. As demais larguras e os demais navegadores seguem em QA. |
 | F13-06 | Preparo local | O runbook inclui a lista de artefato, banco, rollback, saúde e primeiro staging, vinculada ao script de empacotamento. O preenchimento aguarda publicação autorizada. |
 
 ### Fase 15 — Prioridades da segunda auditoria
@@ -348,6 +349,8 @@ O Postgres descartável do snapshot `82ae3a42` passou em 173/173 arquivos SQL ap
 No snapshot `3a696907`, passaram 1.424/1.424 testes Node, lint, tipos e build. O Postgres do snapshot anterior `82a63e07` passou em 176/177 fixtures. O único desvio era o inventário de privilégios, que ainda não listava as duas RPCs de consentimento com sessão do cliente. A lista foi atualizada e o fixture confirmou as duas autorizações, sem liberar outras RPCs.
 
 O Postgres do snapshot `fd19d00b` aplicou 395 migrations e passou em 183/183 arquivos SQL. A suíte Node apontou dois carregadores de teste que precisavam do import de e-mail opcional. Os dois arquivos passaram em 70 testes focados após a correção. A verificação de tipos apontou a nota obrigatória ausente no guia do caixa, também corrigida no worktree.
+
+Os snapshots `55c6a1e7` e `0b591f01` passaram em 1.446/1.446 e 1.462/1.462 testes Node, respectivamente, com lint, tipos e build. No checkpoint `e7ba83a6`, 175 dos 268 IDs do plano tinham uma linha de acompanhamento. Desses, 98 estavam marcados como “Feito localmente” e 77 tinham outros estados, como piloto, parcial ou aguardando homologação.
 
 ### Fase 16 — Credenciamento e aceite das lojas
 
