@@ -10,6 +10,8 @@ No painel da loja, **Minhas unidades** dá acesso às unidades, aos relatórios 
 
 Em **Equipe e acessos** a administradora cadastra a pessoa pelo e-mail e define perfil e permissões em cada unidade. Convidados novos ficam pendentes até confirmar o convite. Retirar o acesso de uma filial preserva os demais vínculos. Ao retirar a pessoa da rede, acessos concedidos por outra rede são preservados. Cada mudança de acesso tem registro de auditoria.
 
+Em **Equipe e acessos → Gestão local da equipe**, a administração da Matriz pode autorizar um responsável ativo a editar capacidades operacionais dos funcionários da própria filial. Em **Equipe → Capacidades desta filial**, ele pode ajustar a atribuição de fichas, a consulta ao catálogo, estoque e pós-venda, a agenda e o suporte. Perfis, convites, contas e permissões financeiras, comerciais e contratuais seguem pela administração central. A autorização vale enquanto o responsável mantém o vínculo ativo e a administração que concedeu continua autorizada. Migration `202611260415_delegate_branch_team.sql`.
+
 As migrations `202611250274` a `202611250279` entregam autorização da rede, permissões por ação, equipe e relatórios. A liberação inicial é por matriz. Para interromper a gestão central, use **Desativar gestão da rede** na ficha da matriz. A opção revoga a administração herdada e preserva os vínculos de funcionários e os registros da operação.
 
 ## Modelo

@@ -225,6 +225,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     { store_id: scope, name: table("stores").find((row) => row.id === scope)?.name ?? "Loja Exemplo", city: "São Paulo", state: "SP", neighborhood: "Centro", is_head_office: true, active: true },
     { store_id: exampleBranch, name: "Loja Exemplo · Shopping", city: "Campinas", state: "SP", is_head_office: false, active: true },
   ] };
+  if (name === "can_edit_delegated_branch_team") return { data: false };
   if (name === "matrix_branch_payout_preview") {
     const store = scope && networkAdmin && !args.p_request_id ? table("stores").find(row => row.id === scope) : null;
     const pix = store?.payout_method === "pix" && typeof store.payout_destination === "string" && store.payout_pix_key_type;

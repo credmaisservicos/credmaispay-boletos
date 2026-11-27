@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { inviteNetworkStaff, removeNetworkStaff, resendNetworkStaffInvite, updateNetworkStaff } from "@/app/actions/network-team";
+import { changeBranchTeamDelegation } from "@/app/actions/branch-team";
 import { ConfirmAction } from "@/components/confirm-action";
 import { FinanceHeading } from "@/components/finance-workspace";
 import { positivePage } from "@/components/list-pagination";
@@ -149,18 +150,17 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
   const selectedUnit = units.has(requestedUnit) ? requestedUnit : "";
   const selectedStatus = Object.hasOwn(states, requestedStatus) ? requestedStatus : "";
   const page = positivePage(queryText(params.pagina));
-  const { data: rows, error: teamError } = networkError ? { data: null, error: null } : await client.rpc("network_staff", {
-    p_search: search || null,
-    p_store_id: selectedUnit || null,
-    p_status: selectedStatus || null,
-    p_offset: (page - 1) * pageSize,
-  });
+  const [{ data: rows, error: teamError }, managers] = networkError ? [{ data: null, error: null }, null] : await Promise.all([
+    client.rpc("network_staff", { p_search: search || null, p_store_id: selectedUnit || null, p_status: selectedStatus || null, p_offset: (page - 1) * pageSize }),
+    preview ? null : client.rpc("network_branch_team_managers", selectedUnit ? { p_store_id: selectedUnit } : {}),
+  ]);
   const team = (rows ?? []) as Member[];
   const resultKey = queryText(params.salvo);
   const errorKey = queryText(params.erro);
   const message = Object.hasOwn(messages, resultKey) ? messages[resultKey] : null;
   const error = Object.hasOwn(errors, errorKey) ? errors[errorKey] : null;
   const failed = Boolean(networkError || teamError);
+  const localResult = queryText(params.gestao);
   const pageHref = (next: number) => {
     const filters = new URLSearchParams();
     if (search) filters.set("busca", search);
@@ -181,6 +181,21 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
       {message && <p className="info-banner" role="status">{message}</p>}
       {error && <p className="panel-error" role="alert">{error}</p>}
       {failed && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}
+      {managers && (managers.error || Boolean(managers.data?.length) || localResult) && <details className="units-panel" id="gestao-local" open={localResult ? true : undefined}>
+        <summary className="disclosure-button">Gestão local da equipe</summary>
+        <p>Autorize um responsável ativo da filial a ajustar as capacidades operacionais dos funcionários daquela unidade.</p>
+        {localResult === "erro" && <p className="panel-error" role="alert">Não foi possível atualizar a autorização. Confira se o responsável ainda tem acesso à filial.</p>}
+        {(localResult === "autorizada" || localResult === "retirada") && <p className="info-banner" role="status">{localResult === "autorizada" ? "Gestão local autorizada." : "Autorização retirada."}</p>}
+        {managers.error ? <p className="panel-error" role="alert">Não foi possível consultar os responsáveis das filiais. <RetryButton /></p> : <ul className="units-list">
+          {managers.data?.map((manager) => <li key={`${manager.store_id}:${manager.user_id}`}>
+            <div><strong>{manager.name}</strong><p>{units.get(manager.store_id)?.name} · {manager.delegated ? "Pode editar capacidades locais" : "Somente consulta"}</p></div>
+            <ConfirmAction action={changeBranchTeamDelegation} hidden={{ user_id: manager.user_id, store_id: manager.store_id, enabled: manager.delegated ? "no" : "yes" }}
+              label={manager.delegated ? "Retirar autorização" : "Autorizar gestão local"}
+              warning={manager.delegated ? "A pessoa deixa de editar as capacidades da equipe nesta filial." : "A pessoa poderá ajustar capacidades operacionais dos funcionários desta filial."}
+              confirmLabel={manager.delegated ? "Confirmo a retirada da autorização" : "Confirmo a autorização para esta filial"} />
+          </li>)}
+        </ul>}
+      </details>}
       {!failed && <>
         <form method="get" className="units-panel unit-filter-form" aria-label="Filtrar equipe">
           <label>Buscar<input className={filterField} name="busca" type="search" maxLength={254} placeholder="Nome ou e-mail" defaultValue={search} /></label>
