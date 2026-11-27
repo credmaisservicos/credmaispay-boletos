@@ -23,5 +23,14 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const common = { display: "standalone" as const, background_color: "#f3f5f8", theme_color: "#15171b", lang: "pt-BR", icons: ICONS };
   return admin
     ? { ...common, id: "/operador", name: "CredMaisPay Admin", short_name: "CredMais Admin", description: "Análise de crédito, cobrança, repasses e lojas do crediário.", start_url: "/operador/fila", scope: "/" }
-    : { ...common, id: "/loja", name: "CredMaisPay Loja", short_name: "CredMais Loja", description: "Vendas no crediário, fichas, cobrança e repasses da sua loja.", start_url: "/loja", scope: "/", icons: STORE_ICONS };
+    : {
+      ...common, id: "/loja", name: "CredMaisPay Loja", short_name: "CredMais Loja",
+      description: "Solicitações de crédito, vendas, cobranças e antecipações da sua loja.",
+      start_url: "/loja", scope: "/loja", icons: STORE_ICONS, categories: ["finance", "business"],
+      shortcuts: [{ name: "Nova solicitação", url: "/loja/solicitacoes/nova" }],
+      screenshots: [
+        { src: "/pwa/loja-celular.png", sizes: "390x844", type: "image/png", form_factor: "narrow", label: "Balcão da loja no celular" },
+        { src: "/pwa/loja-computador.png", sizes: "1280x800", type: "image/png", form_factor: "wide", label: "Balcão da loja no computador" },
+      ],
+    };
 }
