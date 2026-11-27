@@ -5468,6 +5468,12 @@ export type Database = {
           },
         ]
       }
+      store_application_refresh: {
+        Row: { id: string; store_id: string; staff_user_id: string | null; changed_at: string }
+        Insert: { id?: string; store_id: string; staff_user_id?: string | null; changed_at?: string }
+        Update: { id?: string; store_id?: string; staff_user_id?: string | null; changed_at?: string }
+        Relationships: [{ foreignKeyName: "store_application_refresh_store_id_fkey"; columns: ["store_id"]; referencedRelation: "stores"; referencedColumns: ["id"] }]
+      }
       store_board_posts: {
         Row: {
           body: string
@@ -10580,6 +10586,8 @@ export type Database = {
       operator_store_onboarding_status: { Args: { p_store_id: string }; Returns: Json }
       notify_idle_store_onboarding: { Args: never; Returns: number }
       support_response_deadline: { Args: { p_id: string }; Returns: string | null }
+      store_network_comparison: { Args: { p_from: string; p_to: string; p_store: string | null }; Returns: Json }
+      export_store_network: { Args: { p_from: string; p_to: string; p_store: string | null; p_format: string }; Returns: Json }
       install_store_terms_branch: { Args: { p_id: string; p_actor: string; p_unit: Json }; Returns: boolean }
       withdraw_store_terms_publication: { Args: { p_id: string }; Returns: undefined }
       store_terms_signing_context: { Args: never; Returns: Json }

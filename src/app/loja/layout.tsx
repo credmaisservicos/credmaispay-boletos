@@ -34,7 +34,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
     membership.role === "store_admin" ? client.rpc("store_terms_notice_banner") : { data: null },
   ]);
   const upcoming = contractNotice.safeParse(nextTerms.data);
-  return <AppShell area="store" navigationScope={`${user.id}:${storeId}`} storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts} networkAdmin={networkAdmin} unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} networkAdmin={networkAdmin} /> : null}>
+  return <AppShell area="store" navigationScope={`${user.id}:${storeId}`} storeId={storeId} storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts} networkAdmin={networkAdmin} unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} networkAdmin={networkAdmin} /> : null}>
     {unit.multi && <UnitGuard unitId={storeId} />}
     <PreviewStrip area="store" />
     <ConnectionNotice />

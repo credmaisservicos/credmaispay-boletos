@@ -10,7 +10,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
 import { requireRole } from "@/lib/auth/access";
 import { isPreviewMode } from "@/lib/preview/client";
-import { STAFF_PROFILES } from "@/lib/store/permissions";
+import { STAFF_PROFILES, STORE_ACTION_CAPABILITIES, storeCan } from "@/lib/store/permissions";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { GrantFields, type TeamUnitOption } from "./grant-fields";
 import { proposalGrantHint } from "./grant-rules";
@@ -90,12 +90,25 @@ function MemberCard({ member, units, readOnly }: { member: Member; units: Map<st
       <span className={`unit-chip ${status.color}`}>{status.label}</span>
     </header>
     <ul className="units-list">
-      {grants.map(({ id, label, grant }) => <li key={id}>
-        <div><strong>{label}</strong><p>{STAFF_PROFILES[grant.profile ?? "gerente"]}{grant.active ? "" : " · Unidade inativa"}</p></div>
-        {!readOnly && member.status !== "inactive" && <ConfirmAction action={removeNetworkStaff} hidden={{ user_id: member.user_id, store_id: id }}
-          label="Remover acesso" warning={`${identity} perde o acesso a ${label} na próxima requisição.`}
-          confirmLabel="Confirmo a remoção desta unidade" />}
-      </li>)}
+      {grants.map(({ id, label, grant }) => {
+        const access = { role: "store_staff", staff_profile: grant.profile ?? "gerente",
+          staff_permissions: grant.permissions, staff_sees_own_only: grant.staff_sees_own_only } as const;
+        const permissions = grant.active && member.status !== "inactive"
+          ? STORE_ACTION_CAPABILITIES.filter(({ key }) => storeCan(access, key)) : [];
+        const recordScope = storeCan(access, "propostas_unidade") ? "Fichas de toda a unidade" : "Fichas próprias ou atribuídas";
+        return <li key={id}>
+          <div className="min-w-0"><strong>{label}</strong><p>{STAFF_PROFILES[access.staff_profile]}{grant.active ? "" : " · Unidade inativa"}</p>
+            {permissions.length > 0 ? <details className="mt-2">
+              <summary className="disclosure-button">{member.status === "pending" ? "Permissões do convite" : "Permissões efetivas"} · {permissions.length}</summary>
+              {storeCan(access, "propostas_ler") && <p>{recordScope}</p>}
+              <p className="break-words">{permissions.map(({ label }) => label).join(" · ")}</p>
+            </details> : <p>Sem permissões ativas nesta unidade.</p>}
+          </div>
+          {!readOnly && member.status !== "inactive" && <ConfirmAction action={removeNetworkStaff} hidden={{ user_id: member.user_id, store_id: id }}
+            label="Remover acesso" warning={`${identity} perde o acesso a ${label} na próxima requisição.`}
+            confirmLabel="Confirmo a remoção desta unidade" />}
+        </li>;
+      })}
     </ul>
     {!readOnly && <div className="inline-actions">
       {editable.length > 0 && member.status !== "inactive" &&

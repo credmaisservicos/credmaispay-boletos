@@ -41,7 +41,7 @@ const saveNavigation = (key: string, value: ReturnType<typeof readNavigationPref
   try { window.localStorage.setItem(key, JSON.stringify(value)); window.dispatchEvent(new Event(NAVIGATION_CHANGED)); } catch { /* Storage blocked. */ }
 };
 
-export function AppShell({ children, area, storeName, role, staffProfile = null, staffPermissions = null, blocked = false, operatorRole = "admin", notice = null, counts, unitSwitcher = null, networkAdmin = false, navigationScope }: {
+export function AppShell({ children, area, storeName, storeId, role, staffProfile = null, staffPermissions = null, blocked = false, operatorRole = "admin", notice = null, counts, unitSwitcher = null, networkAdmin = false, navigationScope }: {
   children: ReactNode;
   area: "operator" | "store";
   /** Accounts with several units: current unit and the others, in the top bar. */
@@ -49,6 +49,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
   networkAdmin?: boolean;
   navigationScope?: string;
   storeName?: string;
+  storeId?: string;
   role?: keyof typeof ROLE_LABELS;
   /** Store staff profile: hides the sections the profile can't use (pages and database re-check). */
   staffProfile?: string | null;
@@ -265,7 +266,7 @@ export function AppShell({ children, area, storeName, role, staffProfile = null,
           {area === "operator" && <Link href={operatorHome} className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && storeName && <span className="topbar-context" title={storeName}>{storeName}</span>}</div>
           <div className="topbar-actions">{area === "store" && unitSwitcher}{area === "operator" && <><InstallApp variant="compact" />{!blocked && <TopbarTools />}</>}
-            {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, protocolo ou venda</label><input ref={storeSearchRef} id="store-search" name="q" type="search" placeholder="Cliente, protocolo ou venda" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} pinned={pinnedEntries} recent={recentEntries} onTogglePin={key ? togglePin : undefined} area={area} />}<RealtimeRefresh area={area} />{area === "store" && canSell && !blocked && !["/loja", "/loja/solicitacoes", "/loja/solicitacoes/nova"].includes(pathname) && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+            {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, protocolo ou venda</label><input ref={storeSearchRef} id="store-search" name="q" type="search" placeholder="Cliente, protocolo ou venda" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} pinned={pinnedEntries} recent={recentEntries} onTogglePin={key ? togglePin : undefined} area={area} />}<RealtimeRefresh area={area} storeId={!blocked && can("propostas_ler") ? storeId : undefined} />{area === "store" && canSell && !blocked && !["/loja", "/loja/solicitacoes", "/loja/solicitacoes/nova"].includes(pathname) && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>

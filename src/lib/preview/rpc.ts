@@ -243,6 +243,28 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       && `${member.display_name} ${member.email}`.toLowerCase().includes(search)).slice(offset, offset + 21)
       .map((member) => ({ ...member, can_resend: false, can_grant: false })) };
   }
+  if (name === "store_network_comparison" && scope && networkAdmin) {
+    type PreviewUnit = { store_id: string; name: string; neighborhood?: string; is_head_office: boolean };
+    type PreviewTotal = { store_id: string; category: string; status: string; count: number; cents: string };
+    const units = previewRpc("my_store_network", {}, scope, networkAdmin)?.data as PreviewUnit[];
+    const snapshot = previewRpc("store_network_overview", args, scope, networkAdmin)?.data as { totals: PreviewTotal[] };
+    const inPeriod = (day: string) => day >= String(args.p_from) && day <= String(args.p_to);
+    return { data: units.filter(unit => !args.p_store || unit.store_id === args.p_store).map(unit => {
+      const totals = snapshot.totals.filter(row => row.store_id === unit.store_id);
+      const metric = (category: string, statuses?: string[]) => totals.filter(row => row.category === category && (!statuses || statuses.includes(row.status)))
+        .reduce((acc, row) => ({ count: acc.count + row.count, cents: acc.cents + BigInt(row.cents) }), { count: 0, cents: 0n });
+      const sale = metric("vendas", ["active", "paid"]), retail = metric("balcao"), advance = metric("antecipacoes", ["completed"]);
+      const decisions = table("application_decisions").filter(row => row.store_id === unit.store_id &&
+        (row.action === "approved" || row.action === "rejected") && inPeriod(brazilDay(row.created_at)));
+      const activeSales = new Set(table("sales").filter(row => row.store_id === unit.store_id && row.status === "active").map(row => row.id));
+      const late = table("installments").filter(row => row.store_id === unit.store_id && activeSales.has(row.sale_id) && isOpen(row) &&
+        !row.agreement_id && !row.written_off_at && String(row.due_on) < today() && inPeriod(String(row.due_on)));
+      return { store_id: unit.store_id, store_name: unit.name, neighborhood: unit.neighborhood ?? null, is_head_office: unit.is_head_office,
+        sale_count: sale.count, sale_cents: String(sale.cents), retail_count: retail.count, retail_cents: String(retail.cents),
+        decided_count: decisions.length, approved_count: decisions.filter(row => row.action === "approved").length,
+        advance_count: advance.count, advance_cents: String(advance.cents), late_sales: new Set(late.map(row => row.sale_id)).size };
+    }) };
+  }
   if (name === "store_network_overview" && scope && networkAdmin) {
     type Snapshot = {
       store_id: string; id: string; category: string; status: string; occurred_at: string;

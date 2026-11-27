@@ -23,7 +23,8 @@ export default async function UnitsSummaryPage({ searchParams }: { searchParams:
     searchParams, client.rpc("my_units"), client.rpc("my_store_network"),
   ]);
   const filters = readSummaryFilters(params);
-  if (network?.length) return <NetworkSummary client={client} units={network as NetworkUnit[]} filters={filters} />;
+  if (network?.length) return <NetworkSummary client={client} units={network as NetworkUnit[]} filters={filters}
+    invalidUnit={Boolean(params.unidade && (!filters.unit || Array.isArray(params.unidade)))} />;
   const administered = ((units ?? []) as Unit[]).filter((item) => item.role === "store_admin" && item.active);
   const denied = !unitsError && administered.length === 0;
   // A unit named in the address that this account does not administer is ignored (the database refuses it anyway).

@@ -3,11 +3,12 @@ import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { RetryButton } from "@/components/retry-button";
 import { UnitSelectButton, type UnitDestination } from "@/components/store/unit-select-button";
 import { requireRole } from "@/lib/auth/access";
+import { isPreviewMode } from "@/lib/preview/client";
+import { networkApprovalRate, networkComparisonSchema } from "@/lib/store/network-export";
 import {
   NETWORK_CATEGORIES, networkCents, networkHref, quickPeriods, readNetworkFilters,
   readSummaryFilters, saoPauloDay, summaryHref,
 } from "@/lib/store/units-summary.mjs";
-import { unitPlace } from "@/lib/store/units.mjs";
 import { formatDateTime, formatDay } from "@/lib/ui/labels";
 
 export type NetworkUnit = {
@@ -110,42 +111,63 @@ function overviewMetrics(totals: Total[], filters: Filters) {
   ];
 }
 
-export async function NetworkSummary({ client, units, filters }: {
-  client: Awaited<ReturnType<typeof requireRole>>["client"]; units: NetworkUnit[]; filters: Filters;
+export async function NetworkSummary({ client, units, filters, invalidUnit }: {
+  client: Awaited<ReturnType<typeof requireRole>>["client"]; units: NetworkUnit[]; filters: Filters; invalidUnit: boolean;
 }) {
-  const unavailable = Boolean(filters.unit && !units.some((unit) => unit.store_id === filters.unit && unit.active));
-  const query = unavailable ? null : await client.rpc("store_network_overview", {
-    p_from: filters.from, p_to: filters.to, p_store: filters.unit,
-  });
-  const result = query?.data as Result | null;
+  const unavailable = invalidUnit || Boolean(filters.unit && !units.some((unit) => unit.store_id === filters.unit && unit.active));
   const visible = units.filter((unit) => unit.active && (!filters.unit || unit.store_id === filters.unit));
+  const args = { p_from: filters.from, p_to: filters.to, p_store: filters.unit };
+  const [query, comparison, preview] = unavailable ? [null, null, true] : await Promise.all([
+    client.rpc("store_network_overview", args), client.rpc("store_network_comparison", args), isPreviewMode(),
+  ]);
+  const result = query?.data as Result | null;
+  const parsed = networkComparisonSchema.safeParse(comparison?.data);
+  const rows = parsed.success && parsed.data.length === visible.length ? new Map(parsed.data.map((unit) => [unit.store_id, unit])) : null;
+  const complete = rows && visible.every((unit) => rows.has(unit.store_id));
+  const exportLink = (format: "csv" | "ofx") => `/unidades/resumo/exportar?${summaryHref(filters).split("?")[1]}&formato=${format}`;
   return <div className="units-main">
       <FinanceHeading title="Resumo da rede" description="Compare vendas, propostas e antecipações da matriz e das filiais." />
       <NetworkNavigation current="resumo" filters={unavailable ? { ...filters, unit: null } : filters} />
       <PeriodFilters filters={filters} units={units} href={summaryHref} clear={unavailable} />
       {query && !result && <p className="panel-error" role="alert">Não foi possível consultar o resumo da rede. <RetryButton /></p>}
-      {result && <>
-        <section aria-labelledby="network-total-title">
+      {result && <section aria-labelledby="network-total-title">
           <h2 id="network-total-title">{filters.unit ? networkUnitLabel(visible[0]) : `Total das ${visible.length} unidades`}</h2>
           <FinanceSummary label="Indicadores no período" metrics={overviewMetrics(result.totals, filters)} />
           <p className="unit-scope">Propostas pela data de criação. Antecipações creditadas pela data do crédito e as demais pela data de geração.</p>
-        </section>
-        {!filters.unit && <section aria-labelledby="network-by-unit-title">
-          <h2 id="network-by-unit-title">Por unidade</h2>
-          <ul className="units-grid">{visible.map((unit) => {
-            const unitFilters = { ...filters, unit: unit.store_id };
-            const metrics = overviewMetrics(result.totals.filter((row) => row.store_id === unit.store_id), unitFilters);
-            return <li className="unit-card" key={unit.store_id}>
-              <div><h3>{networkUnitLabel(unit)}</h3><p>{unitPlace(unit)}</p>
-                <dl className="unit-metrics is-compact">{metrics.slice(0, 4).map((metric) => <div key={metric.label}>
-                  <dt>{metric.label}</dt><dd><Link className="row-subtle-link" href={metric.href}>{metric.value}</Link>{metric.detail ? ` · ${metric.detail}` : ""}</dd>
-                </div>)}</dl>
-              </div>
-              <Link className="button-secondary" href={summaryHref(unitFilters)}>Ver resumo desta unidade</Link>
-            </li>;
-          })}</ul>
         </section>}
-      </>}
+      {comparison && !complete && <p className="panel-error" role="alert">Não foi possível carregar o comparativo por unidade. <RetryButton /></p>}
+      {complete && rows && <section className="units-panel min-w-0" aria-labelledby="network-by-unit-title">
+        <h2 id="network-by-unit-title">Comparativo por unidade</h2>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="network-by-unit-title">
+          <table className="data-table">
+            <thead><tr>
+              <th scope="col">Unidade</th><th scope="col">Vendas no crediário</th><th scope="col">Vendas no balcão</th>
+              <th scope="col">Aprovação</th><th scope="col">Antecipações creditadas</th><th scope="col">Atraso informativo</th>
+            </tr></thead>
+            <tbody>{visible.map((unit) => {
+              const metric = rows.get(unit.store_id);
+              if (!metric) return null;
+              const rate = networkApprovalRate(metric.approved_count, metric.decided_count);
+              return <tr key={unit.store_id}>
+                <th scope="row"><Link className="row-subtle-link" href={summaryHref(filters, { unit: unit.store_id })}>{networkUnitLabel(unit)}</Link></th>
+                <td><strong>{networkCents(metric.sale_cents)}</strong><br />{countLabel(metric.sale_count, "venda", "vendas")}</td>
+                <td><strong>{networkCents(metric.retail_cents)}</strong><br />{countLabel(metric.retail_count, "venda", "vendas")}</td>
+                <td>{rate ? <><strong>{rate}</strong><br />{brNumber.format(metric.approved_count)} de {brNumber.format(metric.decided_count)} decisões</> : "Sem decisões"}</td>
+                <td><strong>{networkCents(metric.advance_cents)}</strong><br />{countLabel(metric.advance_count, "antecipação", "antecipações")}</td>
+                <td>{countLabel(metric.late_sales, "venda", "vendas")}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+        <p className="unit-scope">A aprovação usa decisões finais tomadas no período. O atraso mostra vendas ativas com parcelas do período que seguem vencidas. A CredMaisPay faz a cobrança.</p>
+        {!preview && !filters.invalid && <>
+          <div className="inline-actions">
+            <a className="button-secondary" href={exportLink("csv")} download>Baixar comparativo CSV</a>
+            <a className="button-secondary" href={exportLink("ofx")} download>Baixar créditos OFX</a>
+          </div>
+          <p className="unit-scope">O OFX inclui antecipações e repasses creditados no período. O saldo do arquivo soma esses créditos.</p>
+        </>}
+      </section>}
     </div>;
 }
 

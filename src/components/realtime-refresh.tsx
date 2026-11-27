@@ -35,7 +35,7 @@ function alertNewRequest() {
   window.addEventListener("focus", stop);
 }
 
-export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
+export function RealtimeRefresh({ area, storeId }: { area: "operator" | "store"; storeId?: string }) {
   const { router, refresh } = useRouteRefresh();
   const [connected, setConnected] = useState(false);
   const [open, setOpen] = useState(false);
@@ -76,7 +76,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
       await readInbox(supabase);
       if (!active) return;
 
-      channel = supabase.channel(`user-events-${user.id}`)
+      channel = supabase.channel(`user-events-${user.id}${storeId ? `-${storeId}` : ""}`)
         .on("postgres_changes", {
           event: "INSERT", schema: "public", table: "user_notifications", filter: `user_id=eq.${user.id}`,
         }, (payload) => {
@@ -109,11 +109,25 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
         })
         .on("postgres_changes", {
           event: "UPDATE", schema: "public", table: "user_notifications", filter: `user_id=eq.${user.id}`,
-        }, () => inboxUpdates.request())
-        .on("postgres_changes", {
+        }, () => inboxUpdates.request());
+      if (area === "operator") {
+        channel.on("postgres_changes", {
           event: "*", schema: "public", table: "applications",
-        }, () => updates.request())
-        .subscribe((status) => setConnected(status === "SUBSCRIBED"));
+        }, () => updates.request());
+      } else if (storeId) {
+        const changes = { schema: "public", table: "store_application_refresh", filter: `store_id=eq.${storeId}` };
+        channel.on("postgres_changes", { ...changes, event: "INSERT" }, () => updates.request());
+        channel.on("postgres_changes", { ...changes, event: "UPDATE" }, () => updates.request());
+      }
+      let subscribed = false;
+      channel.subscribe((status) => {
+        if (!active) return;
+        setConnected(status === "SUBSCRIBED");
+        if (status === "SUBSCRIBED") {
+          if (subscribed && storeId) updates.request();
+          subscribed = true;
+        }
+      });
     }
 
     void connect().catch(() => { if (active) setConnected(false); });
@@ -124,7 +138,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
       for (const timer of toastTimers) clearTimeout(timer);
       if (channel) void client?.removeChannel(channel);
     };
-  }, [area, router, refresh]);
+  }, [area, storeId, router, refresh]);
 
   const unread = unreadCount;
 
@@ -165,6 +179,7 @@ export function RealtimeRefresh({ area }: { area: "operator" | "store" }) {
           {items.length === 0 && <p className="notification-empty"><CheckCheck size={17} /> Nenhuma notificação por enquanto.</p>}
         </div>
         <Link className="notification-enable action-control" href={area === "operator" ? "/operador/notificacoes" : "/loja/notificacoes"} onClick={() => setOpen(false)}>Ver todas as notificações</Link>
+        {area === "store" && <button className="notification-enable" type="button" onClick={() => { setOpen(false); void refresh(); }}>Atualizar painel</button>}
         {browserPermission === "default" && "Notification" in window && <button className="notification-enable" type="button" onClick={() => void enableBrowserNotifications()}>Ativar alertas do navegador</button>}
         {browserPermission === "denied" && <p className="notification-permission-note">Alertas do navegador bloqueados. As notificações continuam guardadas aqui.</p>}
       </section>}

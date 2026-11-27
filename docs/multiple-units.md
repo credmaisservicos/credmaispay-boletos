@@ -53,6 +53,8 @@ O responsável de uma unidade (e só da unidade da requisição) gerencia quem t
 
 `owner_units_summary(de, ate, unidade)` devolve uma linha por unidade administrada pela conta (primeira unidade em `user_memberships` e vínculos `store_admin`; MFA e loja ativa), agregando no banco com subconsultas separadas por loja (sem join entre vendas, propostas e antecipações, soma em centavos `bigint`). Dias em America/Sao_Paulo, `[de 00:00, ate+1 00:00)`, máximo de cinco anos; padrão é o mês até hoje. Vendas por data da venda (canceladas contadas à parte e fora do valor); propostas aguardando análise (`submitted`/`in_review`) e antecipações a receber (`awaiting_approval`/`pending`/`processing`) são a situação de agora; antecipações concluídas por data de conclusão; em revisão (`failed`) só aparece quando existe. Sem unidade administrada, o banco recusa (`42501`) e a tela explica; erro de consulta nunca vira zero. Nenhuma política de tabela foi ampliada.
 
+A administração autorizada da matriz usa o **Resumo da rede** para comparar vendas no crediário, vendas no balcão, decisões finais de crédito, antecipações creditadas e vendas ativas com parcelas vencidas do período. O CSV usa os mesmos filtros e valores do comparativo. O OFX traz antecipações e repasses creditados no período, com saldo equivalente à soma desses créditos. Cada download é registrado antes de sair do banco. Migration `202611260410_store_network_comparison_export.sql`.
+
 ## Auditoria
 
 Todo vínculo criado, alterado ou removido gera `audit_events` (`store.unit_access_insert|update|delete`), por trigger. Pedido: `store.unit_requested`; aprovação: `store.created` com `unit_of_owner`.
@@ -61,10 +63,11 @@ Todo vínculo criado, alterado ou removido gera `audit_events` (`store.unit_acce
 
 Notificações de uma unidade também são copiadas, uma vez, para quem tem vínculo com ela (trigger por comando em `user_notifications`). Push e e-mail de cobrança por unidade seguem as regras atuais por loja.
 
+O painel da unidade também recebe um sinal ao criar, alterar ou remover uma proposta. Cada aba se inscreve na unidade que o servidor confirmou. O banco verifica o vínculo ativo, a capacidade de ler propostas e o alcance do perfil. O sinal só pede uma nova leitura pelos caminhos normais do painel. Em caso de desconexão, use **Notificações → Atualizar painel**. Migration `202611260411_store_application_refresh.sql`.
+
 ## Limites conhecidos
 
 - Equipe: funcionário novo é criado dentro da unidade ativa. Vincular um funcionário que já é da equipe de outra unidade do mesmo responsável é feito pelo responsável em `/loja/equipe` (seção abaixo); `grant_branch_access` continua sendo do operador. Responsáveis (`store_admin`) que chegam por vínculo continuam em leitura: alterações são da CredMaisPay.
-- Atualização em tempo real do navegador usa a conta sem cabeçalho de unidade: eventos de unidades extras podem chegar só no próximo refresh.
 - "Responsável" = quem administra a loja (`store_admin`): quem recebe esse papel de um operador também pode pedir unidades (decisão de produto a confirmar se só o dono deve poder).
 - Unidade que perde o acesso (vínculo removido ou desativada): a aba recebe nenhuma unidade e vai para `/unidades`; nada cai na primeira unidade. Devolver para correção não existe para pedido de unidade (o dono reenvia); reanálise mantém a origem.
 - O pedido de unidade não anexa cartão CNPJ novo; o operador confere o documento (o dono já foi analisado).

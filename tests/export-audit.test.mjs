@@ -58,6 +58,14 @@ test("every panel export route registers the download or calls the audited LGPD 
       assert.match(migration, /insert into public\.audit_events\([\s\S]*?'data\.exported'[\s\S]*?'publication_id',p_publication_id[\s\S]*?'row_count',jsonb_array_length\(v_rows\)[\s\S]*?return v_rows/);
       continue;
     }
+    if (route === "unidades/resumo/exportar/route.ts") {
+      assert.match(source, /rpc\("export_store_network",\s*\{[\s\S]*?p_store: filters\.unit, p_format: format\.data/);
+      assert.match(source, /if \(error\) return unavailable\(\)/);
+      const migration = readFileSync(new URL("../supabase/migrations/202611260410_store_network_comparison_export.sql", import.meta.url), "utf8");
+      assert.match(migration, /create function public\.export_store_network/);
+      assert.match(migration, /insert into public\.audit_events\([\s\S]*?'data\.exported'[\s\S]*?'scope','unidades\/rede'[\s\S]*?'unit_id',p_store,'row_count',jsonb_array_length\(v_rows\)[\s\S]*?return jsonb_build_object/);
+      continue;
+    }
     assert.match(source, /auditDataExport\(|auditedCsvResponse\(|handleModuleExport\(|rpc\("customer_data_export"/, route);
   }
 });

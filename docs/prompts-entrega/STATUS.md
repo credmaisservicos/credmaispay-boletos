@@ -173,6 +173,13 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | --- | --- | --- |
 | F4-04 | Feito localmente, homologação pendente | A unidade pede a troca da chave, o servidor confere o titular, dois administradores aprovam com código recente e a unidade pode contestar. A troca só pode ser ativada 24 horas após a aceitação do aviso pelo provedor. As migrations `202611260400` e `202611260401` auditam as mudanças e bloqueiam a alteração direta. A troca em unidade com credenciamento protegido aguarda o Anexo I compatível. Passaram 24 testes Node e dois fixtures SQL, incluindo a preservação do fluxo de filiais. |
 
+### Fase 5 — Matriz e filiais
+
+| Tarefa | Estado | Evidência |
+| --- | --- | --- |
+| F5-01 / F5-02 / F5-07 | Feito localmente | O resumo da matriz compara vendas, aprovação, antecipações e atrasos por unidade e período. A migration `202611260410` usa o mesmo recorte no CSV, gera OFX de créditos confirmados e audita os arquivos. Equipe mostra alcance e permissões individuais por unidade. Passaram 28 testes Node e o fixture SQL de filtros e autorização. |
+| F5-09 | Feito localmente, navegador com Realtime pendente | A migration `202611260411` informa a alteração de solicitações usando apenas um sinal por unidade autorizada. A aba relê os dados pelas permissões normais. Node simulou duas abas, reconexão e atualização manual. O SQL confirmou escopo por unidade, perfil e revogação de vínculo. Foram 39 testes Node na rodada. |
+
 ### Fase 7 — Navegação e design
 
 | Tarefa | Estado | Evidência |
