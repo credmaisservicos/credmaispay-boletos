@@ -3,6 +3,9 @@ import { getBankConfig } from "@/lib/bank/asaas";
 import { processAsaasWebhook } from "@/lib/bank/asaas-webhook";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { Database } from "@/lib/supabase/database.types";
+
+type ClaimedEvent = Database["public"]["Functions"]["claim_asaas_webhooks"]["Returns"][number];
 
 export async function POST(request: Request) {
   if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -10,7 +13,7 @@ export async function POST(request: Request) {
   if (!config || !admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   const { data, error } = await admin.rpc("claim_asaas_webhooks", { p_environment: config.environment });
   if (error || !data) return NextResponse.json({ error: "claim_unavailable" }, { status: 503 });
-  const results = await Promise.all(data.map(async (event) => {
+  const results = await Promise.all(data.map(async (event: ClaimedEvent) => {
     const args = { p_event_id: event.event_id, p_lease_id: event.lease_id };
     const finish = async (outcome: string | null) => {
       const result = await admin.rpc("finish_asaas_webhook", { ...args, p_outcome: outcome });
