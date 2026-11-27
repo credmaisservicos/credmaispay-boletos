@@ -89,10 +89,11 @@ body a.capp-link-button.action-control { width: fit-content; height: auto; min-h
 html[data-theme="contrast"] :is(.action-control, summary.disclosure-button, button.table-link) { border: 2px solid currentColor; }
 
 @media (pointer: coarse) {
-  html body :is(.rail-button, .notification-enable, .cf-tag-x, .ob-chip:is(a, button), .filter-chip:is(a, button), .decision-choice label, .auth-links a, .document-upload .month-input) {
-    min-height: 44px !important;
+  html body :is(.rail-button, .notification-enable, .cf-tag-x, .ob-chip:is(a, button), .filter-chip:is(a, button), .decision-choice label, .auth-links a, .document-upload .month-input, .module-tabs a) {
+    min-height: var(--hit) !important;
   }
-  html body :is(.cf-tag-x, button.ob-chip, a.ob-chip, button.filter-chip, a.filter-chip) { min-width: 44px; }
+  html body .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { min-height: var(--hit) !important; }
+  html body :is(.cf-tag-x, button.ob-chip, a.ob-chip, button.filter-chip, a.filter-chip) { min-width: var(--hit); }
 }
 
 @media (max-width: 600px) {

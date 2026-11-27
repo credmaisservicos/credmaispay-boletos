@@ -172,6 +172,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
 | F4-04 | Feito localmente, homologação pendente | A unidade pede a troca da chave, o servidor confere o titular, dois administradores aprovam com código recente e a unidade pode contestar. A troca só pode ser ativada 24 horas após a aceitação do aviso pelo provedor. As migrations `202611260400` e `202611260401` auditam as mudanças e bloqueiam a alteração direta. A troca em unidade com credenciamento protegido aguarda o Anexo I compatível. Passaram 24 testes Node e dois fixtures SQL, incluindo a preservação do fluxo de filiais. |
+| F4-20 | Feito localmente | Mensalidades mantém a URL original e aparece no Financeiro e em Lojas. O teste de navegação confere o novo destino. |
 
 ### Fase 5 — Matriz e filiais
 
@@ -184,6 +185,7 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 
 | Tarefa | Estado | Evidência |
 | --- | --- | --- |
+| F7-03 / F7-12 / F7-13 | Feito localmente nos controles compartilhados | As bordas dos campos usam token com pelo menos 3:1 sobre as superfícies dos temas claro e escuro. Menus, filtros e campos em telas de toque compartilham o alvo mínimo de 44 px. O app oferece nova tentativa em erro global ou em Unidades. A Rua recebeu progresso de navegação e atalho de teclado para o conteúdo. Três testes Node e lint focado passaram. |
 | F7-17 / F7-18 | Feito localmente | Os caminhos de volta apontam para Dinheiro e Vendas no diretório. Ajuda e Suporte usam a mesma lista de destinos da ajuda contextual, conforme o perfil. |
 | F7-19 | Parcial | Histórico, Pagamentos realizados e Documentos do cliente têm abas compartilhadas e explicam a tela ativa. A lista consolidada Hoje, a Visão do CPF e as combinações restantes do operador continuam pendentes. |
 | F7-20 / F7-21 | Feito localmente | Mensalidades também aparece em Financeiro e Contatos inválidos em Cobrança. Mensagens e WhatsApp ficam em Integrações. Rede e vendas reúne Rua, Prospecção e Funil conforme o papel. Monitoramento do sistema fica em Ajustes. Mural e Metas permanecem em Mais ferramentas, com fixação e grupo visível. Passaram 17 testes Node e lint focado na rodada. |

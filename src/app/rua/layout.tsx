@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
+import { PendingFeedback } from "@/components/pending-feedback";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { requireRole } from "@/lib/auth/access";
 import { FieldModuleNav } from "./field-nav";
@@ -18,11 +19,13 @@ export const viewport: Viewport = { themeColor: "#0a0a0a" };
 export default async function FieldLayout({ children }: { children: ReactNode }) {
   await requireRole(["field_agent"]);
   return <div className="capp rua">
+    <PendingFeedback />
+    <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <header className="capp-top">
       <Link href="/rua"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority /></Link>
       <div className="capp-top-actions"><ThemeToggle className="capp-link-button" /><form action={signOut}><button type="submit" className="capp-link-button" aria-label="Sair"><LogOut size={18} /></button></form></div>
     </header>
-    <main className="capp-main">{children}</main>
+    <main id="conteudo" className="capp-main" tabIndex={-1}>{children}</main>
     <FieldModuleNav />
   </div>;
 }

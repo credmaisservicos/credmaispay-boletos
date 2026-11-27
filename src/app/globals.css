@@ -1826,10 +1826,11 @@ html[data-theme="dark"] .module-tabs a[aria-current="page"] { background: #39393
 .date-field > span { flex: none; color: #727272; font-size: 12px; font-weight: 650; }
 .date-field > input { flex: 1; min-width: 0; }
 @media (max-width: 900px) { .tv-link { display: none !important; } }
-/* Touch: filters, fields and table links at least ~40px tall. */
+/* Touch and compact viewports share the same target size. */
 @media (max-width: 480px), (pointer: coarse) {
-  .filter-chip { min-height: 38px; }
-  .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { min-height: 40px; }
+  :root { --hit: 44px; }
+  .filter-chip { min-height: var(--hit); }
+  .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { min-height: var(--hit); }
   .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) { font-size: 16px; }
   .table-link, .row-title { display: inline-block; padding-block: 9px; }
   .info-banner a { display: inline-block; padding-block: 8px; }
