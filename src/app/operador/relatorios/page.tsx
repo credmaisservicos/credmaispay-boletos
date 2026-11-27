@@ -6,29 +6,27 @@ import { ErrorNote } from "@/components/ui";
 import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
+import { loadPortfolioReport, PROVISION_LABELS, provisionPercent, readPortfolioFilter } from "@/lib/operator/portfolio-report";
+import { isPreviewMode } from "@/lib/preview/client";
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
-import { formatCents, formatDay, formatMonth } from "@/lib/ui/labels";
+import { STORE_SEGMENTS } from "@/lib/store/registration";
+import { formatCents, formatDateTime, formatDay, formatMonth } from "@/lib/ui/labels";
+import { ProvisionForm } from "./provision-form";
 import "./relatorios.css";
 
-/** Fixed standard provision rate per overdue bucket (basis points). Informative estimate, not an accounting rule. */
-const PROVISION_BUCKETS = [
-  { label: "1–30 dias", min: 1, max: 30, bps: 300 },
-  { label: "31–60 dias", min: 31, max: 60, bps: 1000 },
-  { label: "61–90 dias", min: 61, max: 90, bps: 3000 },
-  { label: "91–180 dias", min: 91, max: 180, bps: 5000 },
-  { label: "Mais de 180 dias", min: 181, max: 1_000_000, bps: 10_000 },
-];
-
-export default async function OperatorReportsPage({ searchParams }: { searchParams: Promise<{ periodo?: string; comparar?: string }> }) {
+export default async function OperatorReportsPage({ searchParams }: { searchParams: Promise<{ periodo?: string; comparar?: string; loja?: string; segmento?: string; provisao?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
   const { period, from, to } = reportPeriod(params.periodo);
-  const [{ data: monthData, error: monthError }, { data: agingData, error: agingError }] = await Promise.all([
+  const filters = readPortfolioFilter(params);
+  const [{ data: monthData, error: monthError }, portfolioReport, { data: stores, error: storesError }, { data: cohortData, error: cohortError }] = await Promise.all([
     client.rpc("financial_report", { p_from: from, p_to: to }),
-    client.rpc("receivables_aging"),
+    loadPortfolioReport(client, filters), loadOperatorStoreOptions(client, "reports"), client.rpc("sales_cohort_report", { p_from: from }),
   ]);
+  const canConfigure = operatorCan(membership.operator_role, "admin") && !await isPreviewMode();
   const months = numericRows<MonthRow>(monthData);
-  const aging = numericRows<AgingRow>(agingData);
+  const aging = portfolioReport?.aging ?? [];
   // Months without any movement are folded into one line so the table shows only what happened.
   const activeMonths = months.filter((row) => Object.entries(row).some(([key, value]) => key.endsWith("_cents") && Number(value) !== 0));
   const quietMonths = months.length - activeMonths.length;
@@ -40,22 +38,15 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
   const portfolio = overdueTotal + agingSum("current_cents");
   const pct = (part: number, total: number) => total ? `${(Math.round(part / total * 1000) / 10).toString().replace(".", ",")}%` : "—";
 
-  // Safra and bad-debt provision are summed in the database (one API request returns at most 1000 rows).
-  const [{ data: cohortData, error: cohortError }, { data: bucketData, error: provisionError }] = await Promise.all([
-    client.rpc("sales_cohort_report", { p_from: from }),
-    client.rpc("overdue_buckets", { p_mins: PROVISION_BUCKETS.map((bucket) => bucket.min), p_maxs: PROVISION_BUCKETS.map((bucket) => bucket.max) }),
-  ]);
   const cohorts = ((cohortData ?? []) as { month: string; sales: number; sold_cents: number; cancelled: number; financed_cents: number; paid_cents: number; late_cents: number; late30_cents: number }[])
     .map((row) => ({ month: row.month, sales: Number(row.sales), sold: Number(row.sold_cents), cancelled: Number(row.cancelled), financed: Number(row.financed_cents), paid: Number(row.paid_cents), late: Number(row.late_cents), late30: Number(row.late30_cents) }));
-  const bucketByIndex = new Map(((bucketData ?? []) as { bucket: number; item_count: number; amount_cents: number }[]).map((row) => [Number(row.bucket), row]));
-  const provision = PROVISION_BUCKETS.map((bucket, index) => {
-    const row = bucketByIndex.get(index + 1);
-    const amount = Number(row?.amount_cents ?? 0);
-    return { ...bucket, count: Number(row?.item_count ?? 0), amount, provision: Math.round(amount * bucket.bps / 10_000) };
-  });
+  const provision = portfolioReport?.buckets ?? [];
 
   // Compare: the previous window with the same number of months, ending the day before this one starts.
   const compare = params.comparar === "1";
+  const portfolioParams = { periodo: period.key, ...(compare ? { comparar: "1" } : {}), ...(filters.store ? { loja: filters.store } : {}),
+    ...(filters.segment ? { segmento: filters.segment } : {}) };
+  const storeMissingFromOptions = filters.store && !(stores ?? []).some(store => store.id === filters.store) ? filters.store : null;
   const previousFrom = new Date(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1 - period.months, 1)).toISOString().slice(0, 10);
   const previousTo = new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const { data: previousData, error: previousError } = compare ? await client.rpc("financial_report", { p_from: previousFrom, p_to: previousTo }) : { data: null, error: null };
@@ -82,6 +73,8 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       <Link className="ob-chip" href="#provisao">Qual é a perda estimada?</Link>
     </nav>
     <form className="ob-card ob-list-tools" action="/operador/relatorios" aria-label="Filtros do relatório" key={period.key + String(compare)}>
+      {filters.store && <input type="hidden" name="loja" value={filters.store} />}
+      {filters.segment && <input type="hidden" name="segmento" value={filters.segment} />}
       <label className="ob-list-field" htmlFor="financial-period">Período
         <select id="financial-period" name="periodo" defaultValue={period.key}>{REPORT_PERIODS.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select>
       </label>
@@ -151,10 +144,23 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     </details>
 
     <section className="ob-card">
-      <div className="ob-head"><div><h2 id="carteira">Carteira em aberto por atraso</h2><p>Posição atual das parcelas não pagas de vendas ativas{!agingError && <> · inadimplência {pct(overdueTotal, portfolio)} da carteira ({formatCents(overdueTotal)} de {formatCents(portfolio)})</>}</p></div></div>
-      {agingError && <ErrorNote retry>Não foi possível carregar a carteira em aberto.</ErrorNote>}
-      {!agingError && aging.length === 0 && <p className="empty-state">Nenhuma parcela em aberto.</p>}
-      {!agingError && aging.length > 0 && <div className="overflow-x-auto"><table className="data-table min-w-[900px]">
+      <div className="ob-head"><div><h2 id="carteira">Carteira em aberto por atraso</h2><p>Parcelas de vendas e acordos ativos{portfolioReport && <> · posição em {formatDay(portfolioReport.as_of)} · inadimplência {pct(overdueTotal, portfolio)} da carteira ({formatCents(overdueTotal)} de {formatCents(portfolio)})</>}</p></div></div>
+      <form className="ob-list-tools mb-3" action="/operador/relatorios#carteira" aria-label="Filtros da carteira">
+        <input type="hidden" name="periodo" value={period.key} />
+        {compare && <input type="hidden" name="comparar" value="1" />}
+        <label className="ob-list-field">Loja<select name="loja" defaultValue={filters.store ?? ""}>
+          <option value="">Todas as lojas</option>{storeMissingFromOptions && <option value={storeMissingFromOptions}>Loja selecionada</option>}
+          {(stores ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
+        </select></label>
+        <label className="ob-list-field">Segmento<select name="segmento" defaultValue={filters.segment ?? ""}>
+          <option value="">Todos os segmentos</option>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>
+        <button className="ob-btn is-dark" type="submit">Filtrar carteira</button>
+      </form>
+      {storesError && <ErrorNote retry>Não foi possível consultar as opções de loja.</ErrorNote>}
+      {!filters.valid ? <ErrorNote>Confira os filtros da carteira.</ErrorNote> : !portfolioReport && <ErrorNote retry>Não foi possível carregar a carteira em aberto.</ErrorNote>}
+      {portfolioReport && aging.length === 0 && <p className="empty-state">Nenhuma loja neste recorte.</p>}
+      {aging.length > 0 && <div className="overflow-x-auto"><table className="data-table min-w-[900px]">
         <thead><tr><th>Loja</th><th>A vencer</th><th>1–30 dias</th><th>31–60 dias</th><th>61–90 dias</th><th>Mais de 90</th><th>Inadimplência</th></tr></thead>
         <tbody>{aging.map((row) => {
           const overdue = row.d1_30_cents + row.d31_60_cents + row.d61_90_cents + row.d90_plus_cents;
@@ -169,17 +175,29 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
     </section>
 
     <section className="ob-card">
-      <div className="ob-head"><div><h2 id="provisao">Estimativa de perdas na carteira</h2><p>Percentuais fixos por faixa de atraso aplicados às parcelas vencidas em aberto, excluídas as baixadas como perda. Uso informativo.</p></div></div>
-      {provisionError ? <ErrorNote retry>Não foi possível calcular a provisão.</ErrorNote> : <div className="overflow-x-auto"><table className="data-table min-w-[640px]">
-        <thead><tr><th>Faixa de atraso</th><th>Parcelas</th><th>Valor vencido</th><th>Percentual padrão</th><th>Provisão estimada</th></tr></thead>
-        <tbody>{provision.map((row) => <tr key={row.label}>
-          <td className="font-semibold">{row.label}</td><td>{row.count}</td><td>{formatCents(row.amount)}</td><td>{row.bps / 100}%</td><td>{formatCents(row.provision)}</td>
+      <div className="ob-head"><div><h2 id="provisao">Estimativa de perdas na carteira</h2><p>Percentuais por faixa aplicados às parcelas vencidas em aberto no recorte da carteira. Uso informativo.</p></div></div>
+      {params.provisao === "1" && <p className="info-banner" role="status">Percentuais salvos.</p>}
+      {!portfolioReport ? <ErrorNote retry>Não foi possível calcular a provisão.</ErrorNote> : <><div className="overflow-x-auto"><table className="data-table min-w-[640px]">
+        <thead><tr><th>Faixa de atraso</th><th>Parcelas</th><th>Valor vencido</th><th>Percentual vigente</th><th>Provisão estimada</th></tr></thead>
+        <tbody>{provision.map((row) => <tr key={row.bucket}>
+          <td className="font-semibold">{PROVISION_LABELS[row.bucket - 1]}</td><td>{row.item_count}</td><td>{formatCents(row.amount_cents)}</td><td>{provisionPercent(row.rate_bps)}</td><td>{formatCents(row.provision_cents)}</td>
         </tr>)}
-          <tr className="font-bold"><td>Total</td><td>{provision.reduce((total, row) => total + row.count, 0)}</td><td>{formatCents(provision.reduce((total, row) => total + row.amount, 0))}</td><td /><td>{formatCents(provision.reduce((total, row) => total + row.provision, 0))}</td></tr>
+          <tr className="font-bold"><td>Total</td><td>{provision.reduce((total, row) => total + row.item_count, 0)}</td><td>{formatCents(provision.reduce((total, row) => total + row.amount_cents, 0))}</td><td /><td>{formatCents(provision.reduce((total, row) => total + row.provision_cents, 0))}</td></tr>
         </tbody>
-      </table></div>}
+      </table></div>
+      {canConfigure && <details className="ob-fold"><summary className="disclosure-button">Editar percentuais da estimativa</summary>
+        <div className="ob-fold-content"><ProvisionForm key={portfolioReport.policy.version} version={portfolioReport.policy.version}
+          labels={PROVISION_LABELS} rates={portfolioReport.policy.rates_bps} filters={portfolioParams} /></div>
+      </details>}
+      <details className="ob-fold"><summary className="disclosure-button">Histórico de percentuais</summary><div className="ob-fold-content overflow-x-auto">
+        <table className="data-table"><thead><tr><th>Registrado em</th>{PROVISION_LABELS.map(label => <th key={label}>{label}</th>)}</tr></thead>
+          <tbody>{portfolioReport.history.map(policy => <tr key={policy.version}><th scope="row">{formatDateTime(policy.changed_at)}</th>
+            {policy.rates_bps.map((rate, index) => <td key={index}>{provisionPercent(rate)}</td>)}</tr>)}</tbody>
+        </table>
+      </div></details>
+      </>}
     </section>
-    <p className="page-footnote">Recebimentos entram pela data do pagamento. Antecipações entram pela data em que foram geradas. Carteira em aberto e estimativa usam a posição atual e o valor original das parcelas.</p>
+    <p className="page-footnote">Recebimentos entram pela data do pagamento. Antecipações entram pela data em que foram geradas. Carteira em aberto e estimativa usam o saldo registrado nas parcelas e acordos ativos.</p>
     <FinanceTools title="Ferramentas financeiras" items={[
       { label: "Fechamento mensal", description: "Confira o demonstrativo mensal e os Pix efetivamente enviados.", href: "/operador/fechamento" },
       { label: "Tesouraria", description: "Consulte saldo no Asaas, compromissos e projeções.", href: "/operador/tesouraria" },

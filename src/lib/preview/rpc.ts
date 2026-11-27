@@ -1044,6 +1044,26 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     const open = table("installments").filter((row) => isOpen(row) && lateDays(row) > 0);
     return { data: mins.map((min, i) => { const items = open.filter((row) => lateDays(row) >= min && lateDays(row) <= maxs[i]); return { bucket: i + 1, item_count: items.length, amount_cents: cents(items) }; }) };
   }
+  if (name === "operator_portfolio_report" && !scope) {
+    const stores = table("stores").filter(store => (!args.p_store_id || store.id === args.p_store_id) && (!args.p_segment || store.segment === args.p_segment));
+    const ids = new Set(stores.map(store => store.id));
+    const open = table("installments").filter(row => ids.has(row.store_id) && isOpen(row) && !row.agreement_id && !row.written_off_at);
+    const rates = [300, 1000, 3000, 5000, 10000];
+    const starts = [1, 31, 61, 91, 181];
+    const band = (items: Row[], min: number, max: number) => items.filter(row => lateDays(row) >= min && lateDays(row) <= max);
+    const policy = { version: 1, rates_bps: rates, changed_at: "2026-11-01T12:00:00Z" };
+    const aging = stores.map(store => {
+      const items = open.filter(row => row.store_id === store.id);
+      return { store_id: store.id, store_name: store.name, current_cents: cents(band(items, -Infinity, 0)), d1_30_cents: cents(band(items, 1, 30)),
+        d31_60_cents: cents(band(items, 31, 60)), d61_90_cents: cents(band(items, 61, 90)), d90_plus_cents: cents(band(items, 91, Infinity)),
+        overdue_count: band(items, 1, Infinity).length };
+    });
+    const buckets = rates.map((rate, index) => {
+      const items = band(open, starts[index], starts[index + 1] ? starts[index + 1] - 1 : Infinity);
+      return { bucket: index + 1, item_count: items.length, amount_cents: cents(items), rate_bps: rate, provision_cents: Math.round(cents(items) * rate / 10000) };
+    });
+    return { data: { as_of: today(), policy, history: [policy], aging, buckets } };
+  }
   if (name === "sales_cohort_report" && !scope) {
     const from = String(args.p_from ?? "").slice(0, 7);
     const months = [...new Set(table("sales").map((sale) => brazilDay(sale.created_at).slice(0, 7)))].filter((month) => month >= from).sort();

@@ -9279,6 +9279,8 @@ export type Database = {
           item_count: number
         }[]
       }
+      operator_portfolio_report: { Args: { p_store_id: string | null; p_segment: string | null }; Returns: Json }
+      configure_operator_provision: { Args: { p_expected_version: number; p_rates: number[] }; Returns: string }
       passkey_login: {
         Args: {
           p_challenge: string
