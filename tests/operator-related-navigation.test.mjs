@@ -36,3 +36,11 @@ test("as notas internas da loja têm um único local de edição e leitura", () 
   assert.match(source, /id="notas"/);
   assert.match(source, /action=\{saveStoreNotes\}/);
 });
+
+test("a visão do CPF consulta exposição e histórico apenas com a capacidade de análise", () => {
+  const source = readFileSync(new URL("../src/app/operador/cpf/r/[ref]/page.tsx", import.meta.url), "utf8");
+  assert.match(source, /canCredit \? client\.rpc\("operator_cpf_principal"/);
+  assert.match(source, /canCredit \? client\.from\("bureau_consultations"\)\.select\("id, created_at, status"\)\.eq\("document", cpf\)/);
+  assert.match(source, /principal\?\.error \|\| principal\?\.data == null/);
+  assert.match(source, /openDocument\(ref\)/);
+});

@@ -14,6 +14,8 @@ import { grantPreapproval, revokePreapproval } from "@/app/actions/preapprovals"
 import { addOperatorCustomerNote, saveOperatorCustomerTags } from "@/app/actions/wave2";
 import { deleteOperatorCustomerNote, updateOperatorCustomerNote } from "@/app/actions/operator-edits";
 import { CustomerFile } from "@/components/customer-file";
+import { ErrorNote } from "@/components/ui";
+import { BUREAU_STATUS } from "@/lib/bureau/items";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
@@ -27,14 +29,16 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
   const [{ ref }, query] = await Promise.all([params, searchParams]);
   // Opaque, expiring reference: the CPF never appears in the address bar, history or logs.
   const cpf = openDocument(ref) ?? "";
-  if (cpf.length !== 11) notFound();
+  if (!/^[0-9]{11}$/.test(cpf)) notFound();
   const { client, membership, user } = await requireOperator();
   const canCredit = operatorCan(membership.operator_role, "credit");
-  const [{ data: customers }, { data: restriction }, { data: limit }, { data: preapproval }] = await Promise.all([
+  const [{ data: customers }, { data: restriction }, { data: limit, error: limitError }, { data: preapproval }, principal, bureau] = await Promise.all([
     client.from("customers").select("id, store_id, full_name, phone, email, city, state, created_at, archived_at").eq("cpf", cpf),
     client.from("cpf_restrictions").select("reason, created_at").eq("cpf", cpf).is("removed_at", null).maybeSingle(),
     client.from("cpf_credit_limits").select("limit_cents, reason, set_at").eq("cpf", cpf).maybeSingle(),
     client.from("cpf_preapprovals").select("id, amount_cents, max_installments, valid_until, note, created_at").eq("cpf", cpf).is("revoked_at", null).maybeSingle(),
+    canCredit ? client.rpc("operator_cpf_principal", { p_cpf: cpf }) : null,
+    canCredit ? client.from("bureau_consultations").select("id, created_at, status").eq("document", cpf).eq("document_type", "cpf").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(5) : null,
   ]);
   const today = todayInBrazil();
   const customerIds = (customers ?? []).map((row) => row.id);
@@ -79,15 +83,15 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
     {query.erro === "etiquetas" && <div className="form-error" role="alert">Não foi possível salvar as etiquetas e os pedidos de contato. Tente de novo.</div>}
     {query.erro === "naocontatar" && <div className="form-error" role="alert">Atenção: os pedidos de “não contatar” não foram salvos. Marque os canais e clique em Salvar de novo antes de contatar o cliente.</div>}
     <div className="fc-sticky">
-      <nav className="fc-tabs" aria-label="Seções da ficha"><a href="#visao">Compras e histórico</a><a href="#notas">Notas</a><a href="#cadastros">Cadastros</a><a href="#credito">Crédito</a><a href="#mesma-pessoa">Mesma pessoa</a></nav>
+      <nav className="fc-tabs" aria-label="Seções da ficha"><a href="#visao">Compras e histórico</a><a href="#notas">Notas</a><a href="#cadastros">Cadastros</a><a href="#credito">Crédito</a>{canCredit && <a href="#consultas-cpf">Consultas de crédito</a>}<a href="#mesma-pessoa">Mesma pessoa</a></nav>
       <div className="fc-actions" aria-label="Ações rápidas do cliente">
         {telHref(customers?.[0]?.phone) && <a className="ob-btn" href={telHref(customers?.[0]?.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
         {whatsappHref(customers?.[0]?.phone) && <a className="ob-btn" href={whatsappHref(customers?.[0]?.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
-        <Link className="ob-btn is-dark" href={`/operador/consultas?ref=${sealDocument(cpf) ?? ""}#consultar`}>Consultar CPF</Link>
+        {canCredit && <Link className="ob-btn is-dark" href={`/operador/consultas?ref=${sealDocument(cpf) ?? ""}#consultar`}>Consultar CPF</Link>}
         <Link className="ob-btn" href="#pre-aprovado">Pré-aprovar</Link>
         <Link className="ob-btn" href="#notas">Nova nota</Link>
         <Link className="ob-btn" href={`/operador/atendimentos?ref=${sealDocument(cpf) ?? ""}&filtro=todos`}>Atendimentos</Link>
-        <Link className="ob-btn" href={`/operador/restricoes?ref=${sealDocument(cpf) ?? ""}`}>Restringir CPF</Link>
+        <Link className="ob-btn" href={`/operador/restricoes?ref=${sealDocument(cpf) ?? ""}`}>{canCredit ? "Restrições do CPF" : "Ver restrições"}</Link>
       </div>
     </div>
     <div id="visao" className="fc-anchor"><CustomerFile client={client} customerIds={customerIds} area="operator" storeNames={storeName} /></div>
@@ -131,8 +135,10 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           {(references ?? []).length > 0 && <><h3 className="mt-3 text-sm font-semibold">Contatos de referência</h3><ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{ref.relation} · {ref.phone}</small></div>{canCredit && <ActionMenu title="Ações da referência"><details><summary className="table-link disclosure-button">Editar referência</summary><form action={updateCustomerReference} className="decision-form"><input type="hidden" name="id" value={ref.id}/><input type="hidden" name="customer_id" value={ref.customer_id}/><label>Nome<input name="name" required minLength={2} maxLength={120} defaultValue={ref.name}/></label><label>Telefone com DDD<input name="phone" type="tel" required maxLength={18} defaultValue={ref.phone}/></label><label>Relação<select name="relation" defaultValue={ref.relation}>{[["familiar","Familiar"],["conjuge","Cônjuge"],["amigo","Amigo(a)"],["trabalho","Trabalho"],["vizinho","Vizinho(a)"],["outro","Outro"]].map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><PendingSubmit className="button-primary">Salvar referência</PendingSubmit></form></details></ActionMenu>}</li>)}</ul></>}
         </section>
         <section className="ob-card fc-anchor" id="credito">
-          <h2>Limite de crédito manual</h2><p>Referência para a análise: o sistema avisa quando a proposta mais o saldo em aberto passam do limite. Não bloqueia.</p>
+          <h2>Limite de crédito manual</h2><p>Se a proposta passar do limite considerando o saldo atual, o analista precisa justificar a aprovação.</p>
+          {limitError && <ErrorNote retry>Não foi possível consultar o limite.</ErrorNote>}
           {limit && <p className="status-explainer">Atual: {formatCents(Number(limit.limit_cents))}{limit.reason ? ` · ${limit.reason}` : ""} · definido em {formatDateTime(limit.set_at)}</p>}
+          {canCredit && (principal?.error || principal?.data == null ? <ErrorNote retry>Não foi possível calcular a exposição de crédito.</ErrorNote> : <p>Principal em aberto e reservado <strong>{formatCents(Number(principal.data))}</strong>. Considera as compras ativas e aprovações vigentes sem venda deste CPF.</p>)}
           {canCredit ? <ModalAction label={limit ? "Alterar limite" : "Definir limite"} title="Limite de crédito do CPF" subtitle={`${name} · ${formatCpf(cpf)} · referência desta pessoa nas lojas`}><form action={setCreditLimit} className="decision-form">
             <input type="hidden" name="cpf" value={cpf} /><input type="hidden" name="return_to" value={back} />
             <div className="form-field"><label htmlFor="limit">Limite (R$)</label><input id="limit" name="limit" inputMode="decimal" defaultValue={limit ? (Number(limit.limit_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="Ex.: 2.000,00" /></div>
@@ -142,6 +148,13 @@ export default async function CpfOverviewPage({ params, searchParams }: { params
           {canCredit && limit && <div className="mt-2"><ConfirmAction action={setCreditLimit} hidden={{ cpf, return_to: back, remove: "1" }} label="Remover limite" warning="O CPF fica sem limite manual: a análise deixa de avisar quando a proposta passa do valor." confirmLabel="Confirmo a remoção do limite" /></div>}
         </section>
     </div>
+    {canCredit && <section className="ob-card fc-anchor mb-3" id="consultas-cpf">
+      <h2>Consultas de crédito do CPF</h2><p>Até cinco consultas registradas mais recentes.</p>
+      {bureau?.error ? <ErrorNote retry>Não foi possível consultar o histórico do bureau.</ErrorNote> : bureau?.data?.length ? <ol className="timeline">{bureau.data.map((row) => <li key={row.id}>
+        <Link className="table-link" href={`/operador/consultas/${row.id}`}>{formatDateTime(row.created_at)}</Link>
+        <span>{(BUREAU_STATUS[row.status] ?? [row.status])[0]}</span>
+      </li>)}</ol> : <p className="ob-quiet">Nenhuma consulta registrada para este CPF.</p>}
+    </section>}
     <section className="ob-card mb-3" id="pre-aprovado">
       <h2>Crédito pré-aprovado</h2><p>Oferta para o cliente comprar de novo: a loja e o app do cliente mostram o valor. Não aprova nada sozinho; cada compra passa pela análise normal.</p>
       {preapproval && <p className="status-explainer">{preapproval.valid_until < today ? "Vencida: " : "Atual: "}até {formatCents(Number(preapproval.amount_cents))}{preapproval.max_installments ? ` em até ${preapproval.max_installments}x` : ""} · válida até {formatDay(preapproval.valid_until)}{preapproval.note ? ` · ${preapproval.note}` : ""} · concedida em {formatDateTime(preapproval.created_at)}</p>}

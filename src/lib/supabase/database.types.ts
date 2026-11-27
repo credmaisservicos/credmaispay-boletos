@@ -9084,6 +9084,7 @@ export type Database = {
         Args: { p_store_id: string | null; p_score: number | null; p_comments: boolean }
         Returns: { group_name: string; stars: number; total: number }[]
       }
+      operator_cpf_principal: { Args: { p_cpf: string }; Returns: number }
       operator_reconciliation: {
         Args: { p_kind?: string; p_limit?: number }
         Returns: {

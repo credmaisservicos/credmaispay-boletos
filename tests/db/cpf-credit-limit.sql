@@ -2,11 +2,12 @@ do $$
 declare
   v_analyst uuid:=gen_random_uuid();
   v_admin uuid:=gen_random_uuid();
+  v_finance uuid:=gen_random_uuid();
   v_store_a uuid:=gen_random_uuid();
   v_store_b uuid:=gen_random_uuid();
   v_customer_a uuid:=gen_random_uuid();
   v_customer_b uuid:=gen_random_uuid();
-  v_cpf text:='19100000227';
+  v_cpf text:='19100000272';
   v_active uuid:=gen_random_uuid();
   v_reserved uuid:=gen_random_uuid();
   v_new uuid:=gen_random_uuid();
@@ -15,8 +16,8 @@ declare
   v_result text;
   v_claims jsonb;
 begin
-  insert into auth.users(id,email) values(v_analyst,v_analyst||'@example.invalid'),(v_admin,v_admin||'@example.invalid');
-  insert into public.user_memberships(user_id,role,operator_role) values(v_analyst,'operator','analyst'),(v_admin,'operator','admin');
+  insert into auth.users(id,email) values(v_analyst,v_analyst||'@example.invalid'),(v_admin,v_admin||'@example.invalid'),(v_finance,v_finance||'@example.invalid');
+  insert into public.user_memberships(user_id,role,operator_role) values(v_analyst,'operator','analyst'),(v_admin,'operator','admin'),(v_finance,'operator','finance');
   insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at) values(gen_random_uuid(),v_admin,'verified','totp',now(),now());
   insert into public.stores(id,slug,name) values
     (v_store_a,'credito-qa-'||v_store_a,'Loja A QA'),(v_store_b,'credito-qa-'||v_store_b,'Loja B QA');
@@ -95,6 +96,20 @@ begin
   if (select open_cents from public.store_credit_portfolios(array[v_store_b])) is distinct from 8000 then
     raise exception 'store balance does not include the approved operation';
   end if;
+  if public.operator_cpf_principal(v_cpf) is distinct from 15000 then
+    raise exception 'CPF overview did not include the outstanding principal and both live reservations';
+  end if;
+  begin
+    perform public.operator_cpf_principal('00000000000');
+    raise exception 'CPF overview accepted an invalid document';
+  exception when invalid_parameter_value then null; end;
+  reset role;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_finance,'role','authenticated','aal','aal2')::text,true);
+  set local role authenticated;
+  begin
+    perform public.operator_cpf_principal(v_cpf);
+    raise exception 'a finance operator queried the credit exposure by document';
+  exception when insufficient_privilege then null; end;
   reset role;
   if not exists(select from public.audit_events where application_id=v_new and event_type='application.approved'
     and details->'cpf_limit' @> '{"limit_cents":14000,"open_cents":7000,"new_cents":8000,"reason":"Exceção revisada no caso QA."}'::jsonb) then
