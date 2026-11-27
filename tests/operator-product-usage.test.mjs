@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as zod from "zod";
+import { loadTs } from "./_ts-module.mjs";
+
+const { loadProductUsage } = loadTs("src/lib/operator/product-usage.ts", { "server-only": {}, zod });
+const period = { from: "2026-11-01", to: "2026-11-27" };
+const active = "00000000-0000-4000-8000-000000000001";
+const usage = { counts: { "analysis.decided": 3 }, timings: { "analysis.decided": { samples: 2, p50: 10, p90: 38 } },
+  contract_counts: { offered: 4, accepted: 3 }, adoption: { rollout: "pilot", enabled_units: 1, events_units: 1 }, inactive_units: 2 };
+
+test("requests only aggregate product usage scoped to dates and the selected unit", async () => {
+  const requests = [];
+  const client = { rpc: async (name, args) => { requests.push([name, args]); return { data: usage }; } };
+  assert.deepEqual(await loadProductUsage(client, period, active), usage);
+  assert.deepEqual(requests, [["operator_product_usage", { p_from: period.from, p_to: period.to, p_store_id: active }]]);
+});
+
+test("unavailable or inconsistent usage never turns into a successful zero report", async () => {
+  for (const response of [{ data: null }, { data: usage, error: { code: "42501" } },
+    { data: { ...usage, contract_counts: { accepted: 2, offered: 1 } } }, { data: { ...usage, counts: { "analysis.decided": -1 } } }]) {
+    assert.equal(await loadProductUsage({ rpc: async () => response }, period, null), null);
+  }
+});
