@@ -51,6 +51,7 @@ export async function auditedCsvResponse(client: SupabaseClient, request: Reques
   if (auditError) return auditError;
   return csvResponse(filename, header, fullDocument || !header.includes("CPF") ? rows : rows.map(row => row.map((value, index) => {
     if (header[index] !== "CPF") return value;
+    if (typeof value === "string" && /^\*\*\*\.\*\*\*\.\*\*\*-\d{2}$/.test(value)) return value;
     const digits = typeof value === "string" ? value.replace(/\D/g, "") : "";
     return digits.length === 11 ? `***.***.***-${digits.slice(-2)}` : "";
   })));

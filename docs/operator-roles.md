@@ -17,4 +17,6 @@ Os papéis por função usam consultas próprias. As políticas e rotinas do ope
 
 O financeiro busca clientes por nome ou telefone e vê os dois últimos dígitos do CPF na lista, na busca global e na ficha financeira. A busca global também localiza vendas e boletos pelas referências já aceitas. A ficha financeira abre pelo identificador do cadastro e mantém compras, parcelas e carnês. Use o link atual na busca global, em vendas ou em contratos para abrir essa ficha. A ficha completa por CPF fica disponível para análise e administração. O auditor consulta o CPF na área de evidências da solicitação.
 
-A revisão de CPF no operador continua em outras telas e exportações, incluindo propostas, atendimentos, indicações e parcelas vencidas, e no acesso direto às tabelas legadas. Esta etapa cobre a lista, a busca e a ficha descritas acima.
+Os CSVs de parcelas vencidas e da página filtrada de indicações registram a exportação e mostram CPF mascarado ao financeiro. O CSV de parcelas preserva telefone, e-mail, protocolo, valores e situação do boleto. O administrador pode solicitar CPF completo no CSV de parcelas com confirmação recente. Em indicações, análise e administração também podem solicitar o CSV com CPF completo após confirmação recente.
+
+A revisão de CPF no operador continua em outras telas e exportações, incluindo propostas e atendimentos, e no acesso direto às tabelas legadas.

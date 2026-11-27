@@ -4,37 +4,28 @@ import { Gift } from "lucide-react";
 import { setReferralStatus } from "@/app/actions/referrals";
 import { ErrorNote } from "@/components/ui";
 import { CountUp } from "@/components/operator/count-up";
-import { CsvButton } from "@/components/operator/csv-button";
-import { ListPagination } from "@/components/list-pagination";
+import { ListPagination, positivePage } from "@/components/list-pagination";
+import { fullCpfExportHref } from "@/lib/auth/step-up-target";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
+import { REFERRAL_FILTERS as FILTERS, REFERRAL_STATUS as STATUS, referralFilter, type ReferralResult } from "@/lib/operator/referrals";
 import { formatCpf, formatDateTime } from "@/lib/ui/labels";
 import "./indicacoes.css";
 
-type Referral = {
-  id: string; status: string; code: string; created_at: string; qualified_at: string | null; rewarded_at: string | null; cancelled_at: string | null; note: string | null;
-  referrer_cpf: string; referrer_name: string; referred_name: string; store_id: string; store: string; application_id: string | null; rewarded_by: string | null;
-};
-type Result = { counts: Record<string, number>; total: number; rows: Referral[] };
-
-const STATUS: Record<string, { label: string; tone: string }> = {
-  pendente: { label: "Ficha enviada", tone: "status-pending" }, qualificada: { label: "Comprou: dar benefício", tone: "status-review" },
-  recompensada: { label: "Benefício concedido", tone: "status-approved" }, cancelada: { label: "Cancelada", tone: "status-cancelled" },
-};
-const FILTERS = ["qualificada", "pendente", "recompensada", "cancelada", "todas"] as const;
 const PAGE = 50;
 
 /** "Indique e ganhe": referrals from the customer app, and the benefit the operator grants outside the system. */
 export default async function OperatorReferralsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; erro?: string; salvo?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
-  const filter = FILTERS.find((item) => item === params.filtro) ?? "qualificada";
-  const page = Math.max(1, Number(params.pagina) || 1);
+  const filter = referralFilter(params.filtro);
+  const page = positivePage(params.pagina);
   const { data, error } = await client.rpc("operator_referrals", { p_status: filter === "todas" ? null : filter, p_page: page });
-  const result = (data ?? { counts: {}, total: 0, rows: [] }) as Result;
+  const result = (data ?? { counts: {}, total: 0, rows: [] }) as ReferralResult;
   const canGrant = operatorCan(membership.operator_role, "finance");
   const canConfigure = operatorCan(membership.operator_role, "admin");
   const hrefFor = (next: { filtro?: string; pagina?: number }) => `/operador/indicacoes?filtro=${next.filtro ?? filter}${next.pagina && next.pagina > 1 ? `&pagina=${next.pagina}` : ""}`;
+  const exportHref = `/operador/indicacoes/exportar?filtro=${filter}&pagina=${page}`;
 
   const count = (key: string) => Number(result.counts[key] ?? 0);
   const step = (key: (typeof FILTERS)[number], title: string, hint: string) => <Link key={key} href={hrefFor({ filtro: key })} aria-current={filter === key ? "page" : undefined} className={`ob-card ir-step${key === "qualificada" && count(key) ? " is-hot" : ""}`}>
@@ -44,7 +35,8 @@ export default async function OperatorReferralsPage({ searchParams }: { searchPa
     <header className="ob-hello">
       <div><p>Clientes que indicaram amigos pelo app. A indicação vale quando o indicado faz a primeira compra no crediário; depois de dar o benefício, marque aqui.</p><h1>Indique e ganhe</h1></div>
       <div className="ob-acts">
-        <CsvButton filename={`indicacoes-${filter}.csv`} label="Exportar esta página" rows={[["Quem indicou", "CPF", "Código", "Indicado", "Loja", "Situação", "Ficha", "Compra", "Benefício", "Observação"], ...result.rows.map((row) => [row.referrer_name, formatCpf(row.referrer_cpf), row.code, row.referred_name, row.store, (STATUS[row.status] ?? { label: row.status }).label, formatDateTime(row.created_at), row.qualified_at ? formatDateTime(row.qualified_at) : "", row.rewarded_at ? formatDateTime(row.rewarded_at) : "", row.note ?? ""])]} />
+        {!error && <a className="ob-btn" href={exportHref}>Exportar esta página</a>}
+        {!error && operatorCan(membership.operator_role, "credit") && <a className="ob-btn" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a>}
       </div>
     </header>
     <OperatorRelatedNav current="indicacoes" role={membership.operator_role} />
