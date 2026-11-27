@@ -23,6 +23,7 @@ test("dark and contrast palettes override the bento palette at the root and insi
   }
   const contrast = tokens.split('html[data-theme="contrast"]:root')[2].split("}")[0];
   assert.match(contrast, /--canvas:\s*#ffffff;.*--surface:\s*#ffffff;/);
+  assert.match(contrast, /--panel-canvas:\s*var\(--canvas\);/);
   assert.match(contrast, /--line:\s*#000000;.*--line-strong:\s*#000000;/);
   assert.match(contrast, /--ink:\s*#000000;/);
   assert.match(contrast, /--brand:\s*#0033cc;.*--on-brand:\s*#ffffff;/);

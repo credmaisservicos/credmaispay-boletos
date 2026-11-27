@@ -47,6 +47,7 @@ html[data-theme="dark"] :is(.operator-shell, .store-shell) {
 
 html[data-theme="contrast"]:root, html[data-theme="contrast"]:root :is(.store-shell, .operator-shell) {
   --canvas: #ffffff; --surface: #ffffff; --surface-soft: #ffffff; --line: #000000; --line-strong: #000000;
+  --panel-canvas: var(--canvas);
   --ink: #000000; --muted: #1f1f1f;
   --brand: #0033cc; --on-brand: #ffffff; --brand-soft: #eef3ff; --brand-deep: #0033cc; --accent: #0033cc;
 }
