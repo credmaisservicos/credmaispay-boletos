@@ -23,6 +23,11 @@ export function isPaymentFrequency(value: unknown): value is PaymentFrequency {
   return typeof value === "string" && PAYMENT_FREQUENCIES.includes(value as PaymentFrequency);
 }
 
+/** A few representative installment counts, including the configured limit. */
+export function installmentCounts(max: number) {
+  return [...new Set([1, 2, 3, 6, 10, 12, 18, 24, 36, 48, max])].filter(count => count >= 1 && count <= max).sort((a, b) => a - b);
+}
+
 export function formatInstallmentBreakdown(count: number | null | undefined, totalCents: number | null | undefined, money: (cents: number) => string) {
   if (typeof count !== "number" || !Number.isInteger(count) || count < 1
     || typeof totalCents !== "number" || !Number.isSafeInteger(totalCents) || totalCents < count) return "—";

@@ -504,7 +504,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   }
   if (name === "public_simulation_rates") {
     const settings = table("platform_settings")[0];
-    return { data: { monthly_bps: settings.default_addon_rate_bps, weekly_bps: settings.default_weekly_rate_bps, fortnightly_bps: settings.default_fortnightly_rate_bps } };
+    return { data: { monthly_bps: settings.default_addon_rate_bps, weekly_bps: settings.default_weekly_rate_bps, fortnightly_bps: settings.default_fortnightly_rate_bps, max_installments: settings.max_installments } };
   }
   if (name === "application_document_access" && scope) {
     const application = mine("applications").find((row) => row.id === args.p_application_id);

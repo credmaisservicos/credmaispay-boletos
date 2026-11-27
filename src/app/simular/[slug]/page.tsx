@@ -16,7 +16,7 @@ export default async function PublicSimulatorPage({ params, searchParams }: { pa
   const { slug } = await params;
   if (!/^[a-z0-9-]{2,80}$/.test(slug)) notFound();
   const [store, rates, query] = await Promise.all([
-    readPublicRpc<{ name: string }>("public_store_page", { p_slug: slug }),
+    readPublicRpc<{ name: string; max_installments: number }>("public_store_page", { p_slug: slug }),
     readPublicRpc<SimulationRates>("public_simulation_rates", {}),
     searchParams,
   ]);
@@ -32,8 +32,8 @@ export default async function PublicSimulatorPage({ params, searchParams }: { pa
     <div className="capp-main">
 
       <section className="capp-hero"><p className="capp-hero-hello">{store.status === "ok" && store.data?.name}</p><h1 className="capp-hero-title">Simule sua compra no carnê</h1><span>Os valores são estimados. A condição final depende da proposta aprovada.</span></section>
-      {store.status === "ok" && rates.status === "ok" && rates.data
-        ? <SimulatorWidget rates={rates.data} variant="app" />
+      {store.status === "ok" && store.data && Number.isInteger(store.data.max_installments) && rates.status === "ok" && rates.data
+        ? <SimulatorWidget rates={rates.data} maxInstallments={store.data.max_installments} variant="app" />
         : <ErrorNote retry>Não foi possível carregar a simulação agora.</ErrorNote>}
       <Link className="capp-button" href={ficha}>Iniciar ficha</Link>
     </div>

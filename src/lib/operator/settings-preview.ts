@@ -1,4 +1,4 @@
-import { calculateInstallmentTerms } from "@/lib/billing/payment-terms";
+import { calculateInstallmentTerms, installmentCounts } from "@/lib/billing/payment-terms";
 import { lateChargesCents } from "@/lib/billing/late-charges";
 import { parseMoneyCents } from "@/lib/ui/money";
 
@@ -29,10 +29,7 @@ export function parseReminderDays(text: string) {
   return days.every((day) => day !== null) ? [...new Set(days as number[])].sort((a, b) => a - b) : null;
 }
 
-/** Valid installment counts worth showing for a limit: a handful from 1x up to the limit itself. */
-export function installmentCounts(max: number) {
-  return [...new Set([1, 2, 3, 6, 10, 12, 18, 24, 36, 48, max])].filter((count) => count >= 1 && count <= max).sort((a, b) => a - b);
-}
+export { installmentCounts };
 
 /** One row per installment count for a R$ 1.000,00 sale without entry (same helper as the sale simulator). */
 export function installmentRows(max: number, rateBps: number, saleAmountCents = 100_000) {
