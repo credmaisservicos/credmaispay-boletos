@@ -103,8 +103,13 @@ export async function importPayments(rows: BatchRow[]): Promise<BatchResult[]> {
     if (!id) { results.push({ line: row.line, ok: false, message: "Parcela não encontrada." }); continue; }
     if (!paidOn) { results.push({ line: row.line, ok: false, message: "Data de pagamento inválida (use dd/mm/aaaa)." }); continue; }
     if (received !== null && !Number.isSafeInteger(received)) { results.push({ line: row.line, ok: false, message: "Valor recebido inválido." }); continue; }
-    const reservationId = await prepareManualWriteoff("installment", id, paidOn, received, context.client);
-    if (!reservationId) { results.push({ line: row.line, ok: false, message: "Não foi possível reservar a baixa ou cancelar uma cobrança ativa." }); continue; }
+    const reservationId = await prepareManualWriteoff("installment", id, paidOn, received, context.client, "Baixa em lote");
+    if (typeof reservationId !== "string") {
+      results.push({ line: row.line, ok: false, message: reservationId?.status === "awaiting_second"
+        ? "Baixa solicitada. Aguarda segundo aval em Financeiro › Aprovações financeiras."
+        : "Não foi possível reservar a baixa ou cancelar uma cobrança ativa." });
+      continue;
+    }
     let error: { code?: string } | null = null;
     try {
       ({ error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id, p_paid_on: paidOn, p_note: "Baixa em lote", p_received_cents: received, p_reservation_id: reservationId }));

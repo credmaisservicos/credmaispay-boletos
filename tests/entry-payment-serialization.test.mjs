@@ -100,6 +100,7 @@ test("manual Pix write-off cancels the reserved Asaas charges before invalidatin
     rpc: async (name, args) => {
       calls.push({ name, args });
       if (name === "reserve_manual_writeoff_for_confirmation") return { data: { reservation_id: "claim-1", charge_ids: ["asaas:sandbox:pay-one", "asaas:sandbox:pay-bundle"], authorizations: [] }, error: null };
+      if (name === "authorize_manual_payment_writeoff") return { data: "authorized", error: null };
       return { data: null, error: null };
     },
   };
@@ -119,7 +120,7 @@ test("a provider-paid Pix blocks manual write-off instead of booking a duplicate
   const calls = [];
   const admin = { rpc: async name => name === "reserve_manual_writeoff_for_confirmation"
     ? { data: { reservation_id: "claim-1", charge_ids: ["asaas:sandbox:pay-one"], authorizations: [] }, error: null }
-    : { data: null, error: null } };
+    : { data: name === "authorize_manual_payment_writeoff" ? "authorized" : null, error: null } };
   const api = load("../src/lib/bank/manual-writeoff.ts", {
     "@/lib/bank/asaas": { getBankConfig: () => config, cancelOpenCharge: async (_config, id) => { calls.push(id); return false; } },
     "@/lib/bank/asaas-api": { asaasRequest: async () => ({}) },

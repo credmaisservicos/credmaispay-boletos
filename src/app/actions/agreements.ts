@@ -96,12 +96,14 @@ export async function markAgreementInstallmentPaid(formData: FormData) {
   const received = receivedRaw ? moneyCents(receivedRaw) : null;
   if (!id.success || !paidOn.success || (received !== null && (!Number.isSafeInteger(received) || received <= 0))) redirect(`${back}?erro=acordo-baixa`);
   await requireFreshMfa(context.client, back);
-  const reservationId = await prepareManualWriteoff("agreement_installment", id.data, paidOn.data, received, context.client);
-  if (!reservationId) redirect(`${back}?erro=acordo-baixa`);
+  const note = field(formData, "note").slice(0, 300) || null;
+  const reservationId = await prepareManualWriteoff("agreement_installment", id.data, paidOn.data, received, context.client, note);
+  if (reservationId && typeof reservationId !== "string" && reservationId.status === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
+  if (typeof reservationId !== "string") redirect(`${back}?erro=acordo-baixa`);
   let failure: unknown;
   try {
     const { error } = await context.client.rpc("mark_agreement_installment_paid", {
-      p_id: id.data, p_paid_on: paidOn.data, p_note: field(formData, "note").slice(0, 300) || null,
+      p_id: id.data, p_paid_on: paidOn.data, p_note: note,
       p_received_cents: received, p_reservation_id: reservationId,
     });
     failure = error;

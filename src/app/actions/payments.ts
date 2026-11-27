@@ -131,8 +131,9 @@ export async function markInstallmentPaid(formData: FormData) {
   const received = receivedRaw ? (/^\d{1,9}(\.\d{1,2})?$/.test(receivedRaw) ? Math.round(Number(receivedRaw) * 100) : Number.NaN) : null;
   if (received !== null && (!Number.isSafeInteger(received) || received <= 0)) redirect(back("erro=baixa").href);
   await requireFreshMfa(context.client, back("baixa=1").path);
-  const reservationId = await prepareManualWriteoff("installment", id.data, parsed.data.paidOn, received, context.client);
-  if (!reservationId) redirect(back("erro=baixa").href);
+  const reservationId = await prepareManualWriteoff("installment", id.data, parsed.data.paidOn, received, context.client, parsed.data.note);
+  if (reservationId && typeof reservationId !== "string" && reservationId.status === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
+  if (typeof reservationId !== "string") redirect(back("erro=baixa").href);
   let error: { message: string } | null = null;
   try {
     ({ error } = await context.client.rpc("mark_installment_paid", { p_installment_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null, p_received_cents: received, p_reservation_id: reservationId }));
@@ -156,8 +157,9 @@ export async function markEntryPaid(formData: FormData) {
   const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: note ?? "" });
   if (!id.success || !parsed.success || !note) redirect(back("erro=baixa").href);
   await requireFreshMfa(context.client, back("baixa=1").path);
-  const reservationId = await prepareManualWriteoff("entry", id.data, parsed.data.paidOn, null, context.client);
-  if (!reservationId) redirect(back("erro=baixa").href);
+  const reservationId = await prepareManualWriteoff("entry", id.data, parsed.data.paidOn, null, context.client, parsed.data.note);
+  if (reservationId && typeof reservationId !== "string" && reservationId.status === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
+  if (typeof reservationId !== "string") redirect(back("erro=baixa").href);
   let error: { message: string } | null = null;
   try {
     ({ error } = await context.client.rpc("mark_entry_paid", { p_sale_id: id.data, p_paid_on: parsed.data.paidOn, p_note: parsed.data.note || null, p_reservation_id: reservationId }));
@@ -167,4 +169,43 @@ export async function markEntryPaid(formData: FormData) {
   revalidatePath(back("baixa=1").path);
   revalidatePath("/operador/repasses");
   redirect(back("baixa=1").href);
+}
+
+export async function approveManualPayment(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
+  const back = "/operador/financeiro/aprovacoes";
+  const requestId = z.uuid().safeParse(field(formData, "approval_id"));
+  if (!requestId.success) redirect(`${back}?erro=changed`);
+  await requireFreshMfa(context.client, back);
+  const { data, error } = await context.client.rpc("manual_payment_approval", { p_id: requestId.data });
+  const saved = z.object({
+    kind: z.enum(["installment", "entry", "agreement_installment"]),
+    object_id: z.uuid(), application_id: z.uuid(), paid_on: z.iso.date(),
+    received_cents: z.number().int().positive().nullable(), note: z.string().max(300).nullable(),
+  }).safeParse(data);
+  if (error || !saved.success) redirect(`${back}?erro=changed`);
+  const item = saved.data;
+  const reservation = await prepareManualWriteoff(item.kind, item.object_id, item.paid_on, item.received_cents, context.client, item.note, requestId.data);
+  if (typeof reservation !== "string") redirect(`${back}?erro=${reservation?.status ?? "unavailable"}`);
+  const params = { p_reservation_id: reservation, p_paid_on: item.paid_on, p_note: item.note };
+  let failed = false;
+  try {
+    const result = item.kind === "entry"
+      ? await context.client.rpc("mark_entry_paid", { ...params, p_sale_id: item.object_id })
+      : item.kind === "installment"
+        ? await context.client.rpc("mark_installment_paid", { ...params, p_installment_id: item.object_id, p_received_cents: item.received_cents })
+        : await context.client.rpc("mark_agreement_installment_paid", { ...params, p_id: item.object_id, p_received_cents: item.received_cents });
+    failed = Boolean(result.error);
+  } catch { failed = true; }
+  if (failed) {
+    await releaseManualWriteoff(reservation).catch(() => undefined);
+    redirect(`${back}?erro=unavailable`);
+  }
+  revalidatePath(back);
+  revalidatePath(`/operador/solicitacoes/${item.application_id}`);
+  revalidatePath("/operador/vencidas");
+  revalidatePath("/operador/repasses");
+  redirect(`${back}?resultado=aplicada`);
 }

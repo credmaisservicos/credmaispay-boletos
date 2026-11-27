@@ -7463,10 +7463,9 @@ export type Database = {
           installment_count: number
         }[]
       }
-      authorize_manual_payment_writeoff: {
-        Args: { p_reservation_id: string; p_paid_on: string; p_received_cents: number | null }
-        Returns: undefined
-      }
+      authorize_manual_payment_writeoff:
+        | { Args: { p_reservation_id: string; p_paid_on: string; p_received_cents: number | null }; Returns: undefined }
+        | { Args: { p_reservation_id: string; p_paid_on: string; p_received_cents: number | null; p_note: string | null; p_request_id: string | null }; Returns: string }
       branch_links_for_store: {
         Args: { p_store_id: string }
         Returns: {
@@ -8673,6 +8672,10 @@ export type Database = {
           id: string; action: string; object_id: string; store_id: string; store_name: string; amount_cents: number
           requested_at: string; requested_by_me: boolean; review_details: Json
         }[]
+      }
+      manual_payment_approval: {
+        Args: { p_id: string }
+        Returns: Json
       }
       pending_asaas_refund_approvals: {
         Args: { p_events: string[] }

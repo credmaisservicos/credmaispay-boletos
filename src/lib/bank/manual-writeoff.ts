@@ -12,7 +12,7 @@ const authorizationPattern = /^[A-Za-z0-9_-]{1,120}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Claim the sale, cancel attached Asaas charges/authorizations, then hide their codes before manual receipt. */
-export async function prepareManualWriteoff(kind: "installment" | "entry" | "agreement_installment", id: string, paidOn: string, receivedCents: number | null, client: SupabaseClient) {
+export async function prepareManualWriteoff(kind: "installment" | "entry" | "agreement_installment", id: string, paidOn: string, receivedCents: number | null, client: SupabaseClient, note: string | null = null, requestId: string | null = null) {
   const admin = createSupabaseAdminClient();
   if (!admin) return null;
   let data: unknown;
@@ -46,10 +46,12 @@ export async function prepareManualWriteoff(kind: "installment" | "entry" | "agr
     }
   };
   try {
-    const { error: authorizationError } = await client.rpc("authorize_manual_payment_writeoff", {
-      p_reservation_id: reservationId, p_paid_on: paidOn, p_received_cents: receivedCents,
+    const { data: status, error: authorizationError } = await client.rpc("authorize_manual_payment_writeoff", {
+      p_reservation_id: reservationId, p_paid_on: paidOn, p_received_cents: receivedCents, p_note: note, p_request_id: requestId,
     });
     if (authorizationError) return null;
+    if (status === "awaiting_second" || status === "own_request" || status === "changed") return { status };
+    if (status !== "authorized") return null;
     const chargeIds = reservation.charge_ids ?? [];
     const authorizations = reservation.authorizations ?? [];
     if (!Array.isArray(chargeIds) || !Array.isArray(authorizations)) return null;
@@ -112,7 +114,10 @@ export async function prepareManualWriteoff(kind: "installment" | "entry" | "agr
   } finally {
     if (!ready) {
       await persistConfirmedCancellations();
-      if (!retainReservation) await admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId });
+      if (!retainReservation) {
+        try { await admin.rpc("release_sale_payment_creation", { p_reservation_id: reservationId }); }
+        catch { logger.warn({ kind }, "Manual write-off reservation release failed"); }
+      }
     }
   }
 }

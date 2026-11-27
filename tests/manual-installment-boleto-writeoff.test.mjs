@@ -7,7 +7,7 @@ import ts from "typescript";
 const root = new URL("../", import.meta.url);
 const read = path => readFileSync(new URL(path, root), "utf8");
 const require = createRequire(import.meta.url);
-const verifiedClient = { rpc: async () => ({ error: null }) };
+const verifiedClient = { rpc: async () => ({ data: "authorized", error: null }) };
 
 function loadWriteoff(imports) {
   const source = read("src/lib/bank/manual-writeoff.ts");
@@ -63,7 +63,25 @@ test("the database must authorize the finance session before touching an active 
   assert.deepEqual(calls.map(call => call.name ?? call.kind), [
     "reserve_manual_writeoff_for_confirmation", "authorize_manual_payment_writeoff", "release_sale_payment_creation",
   ]);
-  assert.deepEqual(calls[1].args, { p_reservation_id: "claim-mfa", p_paid_on: "2026-11-20", p_received_cents: 1200 });
+  assert.deepEqual(calls[1].args, { p_reservation_id: "claim-mfa", p_paid_on: "2026-11-20", p_received_cents: 1200, p_note: null, p_request_id: null });
+});
+
+test("first approval records the receipt without cancelling anything in Asaas", async () => {
+  const { api, calls } = writeoffHarness({
+    config: { environment: "sandbox" },
+    reservation: { reservation_id: "claim-awaiting", charge_ids: ["asaas:sandbox:pay_active"] },
+    cancel: async () => assert.fail("Awaiting second approval"),
+  });
+  const client = { rpc: async (name, args) => {
+    calls.push({ name, args });
+    return { data: "awaiting_second", error: null };
+  } };
+  assert.deepEqual(await api.prepareManualWriteoff("installment", "installment-1", "2026-11-20", 1200, client, "Recibo QA"),
+    { status: "awaiting_second" });
+  assert.deepEqual(calls.map(call => call.name), [
+    "reserve_manual_writeoff_for_confirmation", "authorize_manual_payment_writeoff", "release_sale_payment_creation",
+  ]);
+  assert.equal(calls[1].args.p_note, "Recibo QA");
 });
 
 test("manual installment boleto data blocks write-off unless an Asaas charge is tracked", () => {

@@ -37,12 +37,20 @@ function setup({ role = "finance", rpcError = null, reservation = "claim-1" } = 
 test("batch payment imports reserve and consume manual write-off claims", async () => {
   const s = setup();
   const result = await s.actions.importPayments([{ line: 4, installment_id: id, paid_on: "2026-11-20", received: "120,00" }]);
-  assert.deepEqual(s.prepared, [["installment", id, "2026-11-20", 12000, s.client]]);
+  assert.deepEqual(s.prepared, [["installment", id, "2026-11-20", 12000, s.client, "Baixa em lote"]]);
   assert.equal(s.calls[0].name, "mark_installment_paid");
   assert.equal(s.calls[0].args.p_reservation_id, "claim-1");
   assert.equal(s.calls[0].args.p_received_cents, 12000);
   assert.deepEqual(s.released, []);
   assert.equal(result[0].ok, true);
+});
+
+test("batch payment imports report a pending approval without posting the receipt", async () => {
+  const s = setup({ reservation: { status: "awaiting_second" } });
+  const [result] = await s.actions.importPayments([{ line: 8, installment_id: id, paid_on: "2026-11-20" }]);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /segundo aval/);
+  assert.deepEqual(s.calls, []);
 });
 
 test("a failed batch RPC releases its write-off claim", async () => {

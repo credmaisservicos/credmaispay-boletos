@@ -43,7 +43,7 @@ test("operator without finance permission is denied before preparing or cancelli
 test("finance operator prepares the write-off and retains the database RPC check", async () => {
   const s = setup("finance");
   await assert.rejects(s.actions.markAgreementInstallmentPaid(s.form), error => error.path === `/operador/solicitacoes/${applicationId}?baixa=1`);
-  assert.deepEqual(s.prepared, [["agreement_installment", installmentId, "2026-11-22", null, s.client]]);
+  assert.deepEqual(s.prepared, [["agreement_installment", installmentId, "2026-11-22", null, s.client, null]]);
   assert.deepEqual(s.rpcCalls, [{
     name: "mark_agreement_installment_paid",
     args: {
