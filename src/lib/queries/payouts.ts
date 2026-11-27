@@ -93,7 +93,7 @@ export async function loadStorePayouts(client: SupabaseClient, filters: ReturnTy
   let cursor: PayoutRow | undefined;
   try {
     for (;;) {
-      const { data, error } = await client.rpc("store_payout_statement_export", {
+      const { data, error }: { data: { at: string; rows: { row: PayoutRow; digest: string }[] } | null; error: { code?: string; message: string } | null } = await client.rpc("store_payout_statement_export", {
         ...args, p_at: at, p_before_at: cursor?.created_at ?? null, p_before_id: cursor?.id ?? null, p_manifest: false,
       });
       if (error) return failed(error);
