@@ -75,6 +75,8 @@ function applicationHarness(entries = [], { unavailable = false, deferDocuments 
       require(dependency) {
         if (Object.hasOwn(overrides, dependency)) return overrides[dependency];
         if (dependency === "./application-document-rules") return load("application-document-rules.ts");
+        if (dependency === "./application-customer") return load("application-customer.tsx");
+        if (dependency === "./application-proposal") return load("application-proposal.tsx");
         if (dependency === "./application-review") return load("application-review.tsx");
         return require(dependency);
       },
@@ -87,6 +89,12 @@ function applicationHarness(entries = [], { unavailable = false, deferDocuments 
   function render(draftStorageKey, extra = {}) {
     cursor = 0; effects.length = 0;
     const tree = nodes(ApplicationForm({ ...props, draftStorageKey, ...extra }));
+    const { ApplicationCustomer } = load("application-customer.tsx");
+    const customer = tree.find(node => node.type === ApplicationCustomer);
+    if (customer) tree.push(...nodes(ApplicationCustomer(customer.props)));
+    const { ApplicationProposal } = load("application-proposal.tsx");
+    const proposal = tree.find(node => node.type === ApplicationProposal);
+    if (proposal) tree.push(...nodes(ApplicationProposal(proposal.props)));
     const documents = tree.find(node => node.type === LazyDocuments);
     if (documents && canLoadDocuments) tree.push(...nodes(load("application-documents.tsx").ApplicationDocuments(documents.props)));
     const { ApplicationReview } = load("application-review.tsx");
@@ -113,6 +121,43 @@ test("a new proposal opens as an individual and a saved company remains selected
   const key = scope("store-a", "user-a");
   assert.equal(type(applicationHarness().mount(key, { allowCompanyBuyer: true })), "individual");
   assert.equal(type(applicationHarness().mount(key, { allowCompanyBuyer: true, initialValues: { buyer_type: "company" } })), "company");
+});
+
+test("changing stages retains the customer fields and the CEP announcement", () => {
+  const key = scope("store-a", "user-a");
+  const harness = applicationHarness();
+  const props = { initialValues: { full_name: "Cliente QA", postal_code: "11700-000" } };
+  const customerFields = tree => tree.filter(node => ["full_name", "postal_code", "postal_code-check"].includes(node.props.id))
+    .map(node => {
+      const { props } = typeof node.type === "function" ? node.type(node.props) : node;
+      return [props.id, props.defaultValue, props["aria-describedby"], props["aria-live"]];
+    });
+  const initial = harness.mount(key, props);
+  assert.deepEqual(customerFields(initial), [
+    ["full_name", "Cliente QA", undefined, undefined],
+    ["postal_code", "11700-000", "postal_code-check", undefined],
+    ["postal_code-check", undefined, undefined, "polite"],
+  ]);
+  open(initial, 1);
+  const proposal = harness.render(key, props);
+  assert.equal(step(proposal, 1).props.open, true);
+  assert.deepEqual(customerFields(proposal), customerFields(initial));
+});
+
+test("choosing a product variation updates the sale price unless it is locked", () => {
+  const key = scope("store-a", "user-a");
+  const base = { products: [{ id: "p", name: "Produto QA", price_cents: 75001, entry_cents: 0,
+    installment_count: 6, payment_frequency: "monthly", variants: [{ id: "v", label: "Variação QA", price_cents: 82002 }] }],
+  initialValues: { product_id: "p", proposed_sale_amount: "750.01" } };
+  for (const locked of [false, true]) {
+    const harness = applicationHarness();
+    const props = locked ? { ...base, existingDocuments: [], savedCommission: { priceCents: 75001, rateBps: 500 } } : base;
+    const initial = harness.mount(key, props);
+    initial.find(node => node.props.id === "saved_variant").props.onChange({ target: { value: "v" } });
+    const selected = harness.render(key, props);
+    assert.equal(selected.find(node => node.props.id === "saved_variant").props.value, "v");
+    assert.equal(selected.find(node => node.props.id === "proposed_sale_amount").props.value, locked ? "750.01" : "820.02");
+  }
 });
 
 test("proposal previews Brazilian money without losing decimal cents", () => {

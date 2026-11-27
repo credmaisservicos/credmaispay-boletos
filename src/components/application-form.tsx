@@ -1,24 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createDraftApplication, submitDraftApplication } from "@/app/actions/applications";
 import { calculateCommissionChoice } from "@/app/loja/simulador/sale-comparison.mjs";
 import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { formatCents, formatLocalDateTime } from "@/lib/format";
-import { addDays, monthBefore } from "@/lib/ui/dates";
-import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
+import { monthBefore } from "@/lib/ui/dates";
 import { validCpf } from "@/lib/validation/cpf";
-import { fillAddressFromCep, UFS, validPhone } from "@/lib/ui/cep";
+import { validPhone } from "@/lib/ui/cep";
 import { parseMoneyCents } from "@/lib/ui/money";
-import { customerFieldError, type CheckedField } from "@/lib/ui/field-checks";
 import type { PhoneFile } from "@/components/phone-upload-panel";
-import { BuyerCompanyFields } from "@/components/buyer-company-fields";
 import { useConfirmation } from "@/components/confirmation-dialog";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
+import { ApplicationCustomer } from "./application-customer";
+import { ApplicationProposal, type ApplicationProduct } from "./application-proposal";
 import { ApplicationReview } from "./application-review";
 import { allowedTypes, COMPANY_REPRESENTATION, maxFileSize, maxIdentityFileSize, monthLabel, STATEMENT_LAYOUTS, statementSlot, type SendState, type StatementLayout } from "./application-document-rules";
 
@@ -32,11 +31,6 @@ type InitialValues = Partial<Record<
   "monthly_income" | "buyer_type" | "buyer_cnpj" | "buyer_legal_name" | "buyer_address" | "proposed_sale_amount" | "proposed_entry" | "proposed_installment_count" |
   "proposed_payment_frequency" | "proposed_first_due_on" | "sale_description" | "customer_waiting" | "product_id" | "variant_id" | `exp_${string}`, string
 >>;
-
-const EXPENSE_FIELDS: [string, string][] = [
-  ["moradia", "Moradia (aluguel, condomínio, financiamento)"], ["alimentacao", "Alimentação"], ["servicos", "Água, luz, internet e telefone"], ["transporte", "Transporte"],
-  ["saude", "Saúde"], ["educacao", "Educação"], ["pensao", "Pensão"], ["cartoes", "Cartões de crédito"], ["emprestimos", "Empréstimos e consignados"], ["outros", "Outras despesas fixas"],
-];
 
 /** `today` is the current date in Brazil, computed on the server so SSR and hydration agree. */
 type Props = {
@@ -60,7 +54,7 @@ type Props = {
   /** Resubmission after a request for information: documents already sent stay unless replaced. */
   existingDocuments?: { label: string; detail?: string }[];
   /** Products and plans saved by the store (fill the proposal in one click). */
-  products?: { id: string; name: string; price_cents: number; entry_cents: number; installment_count: number; payment_frequency: PaymentFrequency; variants?: { id: string; label: string; price_cents: number | null }[] }[];
+  products?: ApplicationProduct[];
   /** Photos already sent by the customer (self-service form), by slot. */
   initialPhoneFiles?: Record<string, PhoneFile>;
   allowCompanyBuyer?: boolean;
@@ -109,10 +103,6 @@ function fileExtension(mime: string) {
   return "png";
 }
 
-const masked = (mask: (value: string) => string) => (event: ChangeEvent<HTMLInputElement>) => {
-  event.currentTarget.value = mask(event.currentTarget.value);
-};
-
 /** Fields kept in the on-device draft: the sale only, no customer data. */
 const DRAFT_FIELDS = new Set(["product_id", "variant_id", "sale_description", "customer_waiting", "proposed_sale_amount", "include_commission", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
 const draftOnly = (values: Record<string, string>) => Object.fromEntries(Object.entries(values).filter(([name]) => DRAFT_FIELDS.has(name)));
@@ -123,9 +113,6 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   const initialBuyerType = initialValues.buyer_type ?? "individual";
   const [buyerType, setBuyerType] = useState(initialBuyerType);
   const company = buyerType === "company";
-  const saleExample = storeSegment === "otica" ? "Ex.: armação + lentes multifocais com antirreflexo"
-    : storeSegment === "pneus" ? "Ex.: 4 pneus 205/55 R16 91V + montagem"
-      : "Ex.: produto, quantidade e serviço incluído";
   const [statementLayout, setStatementLayout] = useState<StatementLayout>("separate");
   const statementGroups = STATEMENT_LAYOUTS[statementLayout];
   const statementKeys = statementGroups.map(([first]) => statementSlot(first));
@@ -222,7 +209,6 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     refreshForm();
     openStep(step + 1);
   }
-  const [emailHint, setEmailHint] = useState("");
   // Warn before leaving the page with data typed and not sent.
   useEffect(() => {
     const onLeave = (event: BeforeUnloadEvent) => {
@@ -250,6 +236,32 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   const [paymentFrequency, setPaymentFrequency] = useState<PaymentFrequency>(
     PAYMENT_FREQUENCIES.find((frequency) => frequency === initialValues.proposed_payment_frequency) ?? "monthly",
   );
+  function selectProduct(id: string) {
+    setProductId(id);
+    setVariantId("");
+    const product = products.find((item) => item.id === id);
+    if (!product) return;
+    const description = formRef.current?.elements.namedItem("sale_description");
+    if (description instanceof HTMLInputElement) description.value = product.name;
+    if (!priceLocked) setSaleAmount((product.price_cents / 100).toFixed(2));
+    setEntryAmount((product.entry_cents / 100).toFixed(2)); setHasEntry(product.entry_cents > 0);
+    setInstallmentCount(allowedInstallmentCount(product.installment_count, maxInstallments));
+    setPaymentFrequency(product.payment_frequency);
+  }
+  function selectVariant(id: string) {
+    setVariantId(id);
+    const variant = productVariants.find((item) => item.id === id);
+    const product = products.find((item) => item.id === productId);
+    if (product && !priceLocked) setSaleAmount(((variant?.price_cents ?? product.price_cents) / 100).toFixed(2));
+    const description = formRef.current?.elements.namedItem("sale_description");
+    if (product && description instanceof HTMLInputElement) description.value = variant ? `${product.name} · ${variant.label}` : product.name;
+  }
+  function chooseEntry(selected: boolean) {
+    setHasEntry(selected);
+    if (!selected) setEntryAmount("0");
+    else if (!(entryAmountCents > 0)) setEntryAmount("");
+  }
+
   const cashPriceCents = parseMoneyCents(saleAmount);
   const usesSavedPrice = savedCommission && savedCommission.priceCents === cashPriceCents;
   const quotedCommissionBps = includeCommission && usesSavedPrice ? savedCommission.rateBps : commissionRateBps;
@@ -318,18 +330,6 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     return () => window.clearInterval(timer);
   }, [localSavedAt]);
   const savedSeconds = localSavedAt === null ? null : Math.max(0, Math.round((clock - localSavedAt) / 1000));
-  // Inline checks of CPF, phone and CEP: shown after the first blur, then updated while typing.
-  const [checks, setChecks] = useState<Partial<Record<CheckedField, string>>>({});
-  const [cepLookup, setCepLookup] = useState<"" | "loading" | "found" | "missing">("");
-  function checkField(field: HTMLInputElement, blurred: boolean) {
-    const name = field.name as CheckedField;
-    if (!blurred && checks[name] === undefined) return;
-    const error = customerFieldError(name, field.value);
-    field.setCustomValidity(error);
-    setChecks((current) => current[name] === error ? current : { ...current, [name]: error });
-  }
-  const describedBy = (name: CheckedField, extra?: string) => [extra, `${name}-check`].filter(Boolean).join(" ");
-  const ariaInvalid = (name: CheckedField) => checks[name] ? true : undefined;
   function markChanged() {
     dirty.current = true;
     setReviewReady(false);
@@ -619,7 +619,6 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     }
   }
 
-  const v = (key: keyof InitialValues, fallback = "") => initialValues[key] ?? fallback;
   const documentItems = documentGroups.filter((item) => showDoc(item.group) || (item.group === "income" && showDoc("other"))).map((item) => {
     const attached = item.slots.filter((slot) => Boolean(picked[slot]?.has || phoneFiles[slot])).length;
     const kept = resubmission && attached === 0 && !requested(item.group) && !(item.group === "income" && requested("other"));
@@ -649,147 +648,26 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       </nav>
       <details id="application-step-0" data-form-step="0" open={activeStep === 0} className="application-stage" tabIndex={-1} aria-label={FORM_STEPS[0]}>
       <summary onClick={(event) => { event.preventDefault(); openStep(0); }}><span>1. Cliente</span><small>{completedSteps[0] ? "Dados preenchidos · editar" : "Dados pessoais e endereço"}</small></summary>
-      <section className="form-panel">
-        <div className="form-panel-heading"><span className="form-step">01</span><div><h2>{company ? "Empresa compradora e representante" : "Dados do cliente"}</h2><p>Use os dados que constam nos documentos apresentados.</p></div></div>
-        <div className="form-grid">
-          {allowCompanyBuyer && <>
-            <div className="form-field form-field-wide"><label htmlFor="buyer-type">Tipo de comprador</label>
-              <select id="buyer-type" name="buyer_type" value={buyerType} disabled={resubmission} onChange={event => changeBuyerType(event.currentTarget.value)}>
-                <option value="company">Empresa compradora</option><option value="individual">Pessoa física</option>
-              </select>
-              {resubmission && <input type="hidden" name="buyer_type" value={buyerType} />}
-            </div>
-            {company && <BuyerCompanyFields prefix="buyer-company" values={initialValues} readOnly={resubmission} />}
-          </>}
-          <div className="form-field form-field-wide"><label htmlFor="full_name">{company ? "Nome completo do representante" : "Nome completo"}</label><input id="full_name" name="full_name" defaultValue={v("full_name")} required minLength={2} maxLength={180} autoComplete="name" /></div>
-          <div className="form-field"><label htmlFor="cpf">{company ? "CPF do representante" : "CPF"}</label><input id="cpf" name="cpf" defaultValue={maskCpf(v("cpf"))} onChange={(event) => { event.currentTarget.value = maskCpf(event.currentTarget.value); event.currentTarget.setCustomValidity(""); checkField(event.currentTarget, false); }} onBlur={(event) => checkField(event.currentTarget, true)} required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} aria-invalid={ariaInvalid("cpf")} aria-describedby={describedBy("cpf")} /><FieldCheck id="cpf-check" error={checks.cpf} ok="CPF válido" /></div>
-          <div className="form-field"><label htmlFor="birth_date">Data de nascimento</label><input id="birth_date" name="birth_date" type="date" defaultValue={v("birth_date")} max={addDays(today, -18 * 365 - 4)} min="1900-01-01" required /></div>
-          <div className="form-field"><label htmlFor="phone">Celular com DDD</label><input id="phone" name="phone" type="tel" defaultValue={maskPhone(v("phone"))} onChange={(event) => { event.currentTarget.setCustomValidity(""); masked(maskPhone)(event); checkField(event.currentTarget, false); }} onBlur={(event) => checkField(event.currentTarget, true)} required autoComplete="tel" placeholder="(00) 00000-0000" minLength={14} maxLength={15} aria-invalid={ariaInvalid("phone")} aria-describedby={describedBy("phone", "phone-hint")} /><FieldCheck id="phone-check" error={checks.phone} ok="Celular válido" /><small id="phone-hint">Usado pela CredMaisPay para os lembretes de cobrança.</small></div>
-          <div className="form-field"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" defaultValue={v("email")} required autoComplete="email" onBlur={(event) => setEmailHint(emailSuggestion(event.currentTarget.value))} />{emailHint && <small className="field-warning">Quis dizer <button type="button" className="table-link" onClick={() => { const input = formRef.current?.elements.namedItem("email"); if (input instanceof HTMLInputElement) input.value = emailHint; setEmailHint(""); markChanged(); }}>{emailHint}</button>?</small>}</div>
-          {!company && <>
-            <div className="form-field"><label htmlFor="occupation">Profissão</label><input id="occupation" name="occupation" defaultValue={v("occupation")} maxLength={120} autoComplete="organization-title" list="occupation-options" /><datalist id="occupation-options">{OCCUPATIONS.map((item) => <option key={item} value={item} />)}</datalist></div>
-            <div className="form-field"><label htmlFor="monthly_income">Renda mensal (R$)</label><input id="monthly_income" name="monthly_income" type="text" placeholder="1.500,00" defaultValue={v("monthly_income")} onChange={(event) => setIncome(event.target.value)} inputMode="decimal" /></div>
-          </>}
-        </div>
-        {!company && <details className="form-field" open={Object.keys(initialValues).some((key) => key.startsWith("exp_"))}>
-          <summary>Despesas mensais do cliente (opcional)</summary>
-          <p className="status-explainer">O que o cliente declara pagar por mês. A análise usa o maior valor entre o declarado e o que aparece nos extratos de cada categoria, sem somar os dois. Deixe em branco o que não existe.</p>
-          <div className="form-grid">
-            {EXPENSE_FIELDS.map(([key, label]) => <div className="form-field" key={key}><label htmlFor={`exp_${key}`}>{label} (R$)</label><input id={`exp_${key}`} name={`exp_${key}`} type="text" inputMode="decimal" defaultValue={initialValues[`exp_${key}`] ?? ""} /></div>)}
-          </div>
-        </details>}
-      </section>
-
-      <section className="form-panel">
-        <div className="form-panel-heading"><span className="form-step">02</span><div><h2>{company ? "Endereço do representante" : "Endereço"}</h2><p>Informe o endereço atual.</p></div></div>
-        <div className="form-grid form-grid-address">
-          <div className="form-field"><label htmlFor="postal_code">CEP</label><input id="postal_code" name="postal_code" defaultValue={maskCep(v("postal_code"))} onChange={(event) => {
-            masked(maskCep)(event);
-            const field = event.currentTarget, cep = field.value.replace(/\D/g, "");
-            checkField(field, false);
-            if (cep.length !== 8) { setCepLookup(""); return; }
-            if (field.dataset.cepLookup !== cep) setCepLookup("loading");
-            void fillAddressFromCep(field, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }).then((found) => {
-              // A newer CEP typed meanwhile owns the hint.
-              if (found !== null && field.value.replace(/\D/g, "") === cep) setCepLookup(found ? "found" : "missing");
-              refreshForm(); saveDraft();
-            });
-          }} onBlur={(event) => checkField(event.currentTarget, true)} required inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" minLength={9} maxLength={9} aria-invalid={ariaInvalid("postal_code")} aria-describedby={describedBy("postal_code")} aria-busy={cepLookup === "loading" || undefined} />
-            {cepLookup === "loading" && !checks.postal_code
-              ? <small id="postal_code-check" className="field-check" aria-live="polite"><LoaderCircle size={13} className="spin" aria-hidden /> Buscando o endereço…</small>
-              : <FieldCheck id="postal_code-check" error={checks.postal_code ?? (cepLookup ? "" : undefined)} ok={cepLookup === "found" ? "CEP encontrado. Confira o endereço." : "CEP válido"} hint={cepLookup === "missing" ? "Não achamos este CEP na consulta. Preencha o endereço." : undefined} />}</div>
-          <div className="form-field"><label htmlFor="address_line">Rua ou avenida</label><input id="address_line" name="address_line" defaultValue={v("address_line")} required maxLength={180} autoComplete="address-line1" /></div>
-          <div className="form-field"><label htmlFor="address_number">Número</label><input id="address_number" name="address_number" defaultValue={v("address_number")} required maxLength={30} /></div>
-          <div className="form-field"><label htmlFor="address_complement">Complemento</label><input id="address_complement" name="address_complement" defaultValue={v("address_complement")} maxLength={100} autoComplete="address-line2" /></div>
-          <div className="form-field"><label htmlFor="neighborhood">Bairro</label><input id="neighborhood" name="neighborhood" defaultValue={v("neighborhood")} required maxLength={100} /></div>
-          <div className="form-field"><label htmlFor="city">Cidade</label><input id="city" name="city" defaultValue={v("city")} required maxLength={100} autoComplete="address-level2" /></div>
-          <div className="form-field"><label htmlFor="state">UF</label><select id="state" name="state" defaultValue={v("state")} required autoComplete="address-level1"><option value="">UF</option>{UFS.map((uf) => <option key={uf}>{uf}</option>)}</select></div>
-        </div>
-      </section>
+      <ApplicationCustomer initialValues={initialValues} today={today} buyerType={buyerType}
+        allowCompanyBuyer={allowCompanyBuyer} resubmission={resubmission}
+        onBuyerTypeChange={changeBuyerType} onIncomeChange={setIncome} onEdit={markChanged}
+        onAddressChange={() => { refreshForm(); saveDraft(); }} />
       <div className="application-stage-actions"><button type="button" className="button-primary" onClick={() => continueStep(0)}>Continuar para proposta <ArrowRight size={16} /></button></div>
       </details>
 
       <details id="application-step-1" data-form-step="1" open={activeStep === 1} className="application-stage" tabIndex={-1} aria-label={FORM_STEPS[1]}>
       <summary onClick={(event) => { event.preventDefault(); openStep(1); }}><span>2. Proposta</span><small>{completedSteps[1] ? `${count} parcelas · ${PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · editar` : "Valores e condições da compra"}</small></summary>
-      <section className="form-panel">
-        <div className="form-panel-heading"><span className="form-step">03</span><div><h2>Proposta de venda</h2><p>O operador poderá aprovar condições diferentes das propostas.</p></div></div>
-        <div className="proposal-layout">
-          <div className="form-grid">
-            {products.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_product">Produto salvo (opcional)</label><select id="saved_product" name="product_id" value={productId} onChange={(event) => {
-              setProductId(event.target.value);
-              setVariantId("");
-              const product = products.find((item) => item.id === event.target.value);
-              if (!product) return;
-              const description = formRef.current?.elements.namedItem("sale_description");
-              if (description instanceof HTMLInputElement) description.value = product.name;
-              if (!priceLocked) setSaleAmount((product.price_cents / 100).toFixed(2));
-              setEntryAmount((product.entry_cents / 100).toFixed(2)); setHasEntry(product.entry_cents > 0);
-              setInstallmentCount(allowedInstallmentCount(product.installment_count, maxInstallments));
-              setPaymentFrequency(product.payment_frequency);
-            }}><option value="">Escolha para preencher a proposta</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {formatCents(product.price_cents)}</option>)}</select></div>}
-            {productVariants.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_variant">Variação (tamanho, cor...)</label><select id="saved_variant" name="variant_id" value={variantId} onChange={(event) => {
-              setVariantId(event.target.value);
-              const variant = productVariants.find((item) => item.id === event.target.value);
-              const product = products.find((item) => item.id === productId);
-              if (product && !priceLocked) setSaleAmount(((variant?.price_cents ?? product.price_cents) / 100).toFixed(2));
-              const description = formRef.current?.elements.namedItem("sale_description");
-              if (product && description instanceof HTMLInputElement) description.value = variant ? `${product.name} · ${variant.label}` : product.name;
-            }}><option value="">Sem variação</option>{productVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}{variant.price_cents ? ` · ${formatCents(variant.price_cents)}` : ""}</option>)}</select></div>}
-            <div className="form-field"><label htmlFor="sale_description">Produto ou composição da venda</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder={saleExample}
-              aria-describedby={storeSegment === "otica" || storeSegment === "pneus" ? "sale_description-hint" : undefined} />
-              {storeSegment === "otica" && <small id="sale_description-hint">Descreva a armação, o tipo de lente e os tratamentos vendidos. Mantenha a receita, o grau e as medidas do cliente fora da proposta.</small>}
-              {storeSegment === "pneus" && <small id="sale_description-hint">Informe quantidade, medida, índice de carga e velocidade e os serviços incluídos. A compra empresarial fica vinculada ao CNPJ da compradora.</small>}
-            </div>
-            <div className="form-field"><label htmlFor="proposed_sale_amount">Preço à vista do produto (R$)</label><input id="proposed_sale_amount" name="proposed_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} readOnly={priceLocked} required inputMode="decimal" /></div>
-            <div className="form-field"><label htmlFor="entry-none">Entrada</label>
-              <div className="chip-row !px-0" role="group" aria-label="Entrada">
-                <button id="entry-none" type="button" className="filter-chip" aria-pressed={!hasEntry} onClick={() => { setHasEntry(false); setEntryAmount("0"); }}>Sem entrada</button>
-                <button type="button" className="filter-chip" aria-pressed={hasEntry} onClick={() => { setHasEntry(true); if (!(entryAmountCents > 0)) setEntryAmount(""); }}>Com entrada</button>
-              </div>
-              {hasEntry
-                ? <><label htmlFor="proposed_entry" className="mt-2">Valor da entrada (R$)</label><input id="proposed_entry" name="proposed_entry" type="text" value={entryAmount} onChange={(event) => setEntryAmount(event.target.value)} inputMode="decimal" required aria-invalid={entryTooHigh || undefined} /></>
-                : <input type="hidden" name="proposed_entry" value="0" />}
-              {entryTooHigh && <small className="field-error">A entrada precisa ser menor que o valor da venda.</small>}</div>
-            <div className="form-field"><label htmlFor="proposed_installment_count">Quantidade de parcelas</label><select id="proposed_installment_count" name="proposed_installment_count" value={installmentCount} onChange={(event) => setInstallmentCount(event.target.value)} required>{Array.from({ length: maxInstallments }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}x</option>)}</select></div>
-            <div className="form-field"><label htmlFor="proposed_payment_frequency">Frequência de pagamento</label><select id="proposed_payment_frequency" name="proposed_payment_frequency" value={paymentFrequency} onChange={(event) => setPaymentFrequency(event.target.value as PaymentFrequency)} required>
-              {PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}
-            </select></div>
-            <div className="form-field"><label htmlFor="proposed_first_due_on">Vencimento da primeira parcela</label><input id="proposed_first_due_on" name="proposed_first_due_on" type="date" defaultValue={v("proposed_first_due_on", addDays(today, 30))} min={today} required /></div>
-            {canChooseCommission && <div className="form-field-wide"><label className="waiting-check"><input type="checkbox" name="include_commission" value="yes" checked={includeCommission} onChange={(event) => setIncludeCommission(event.target.checked)} /><span><strong>Incluir a comissão no preço ao cliente</strong><small>As parcelas e os juros passam a usar o preço com a comissão incluída.</small></span></label></div>}
-            {priceLocked && <input type="hidden" name="include_commission" value="yes" />}
-            {includeCommission && <input type="hidden" name="quoted_commission_bps" value={quotedCommissionBps} />}
-          </div>
-          <aside className="quote-card" aria-live="polite">
-            <small>Estimativa da proposta</small>
-            {quote ? <>
-              <strong>{formatInstallmentBreakdown(count, quote.totalCents, formatCents)}</strong>
-              {commission && commission.commissionCents > 0 && <dl>
-                {includeCommission && <>
-                  <div><dt>Preço à vista</dt><dd>{formatCents(cashPriceCents)}</dd></div>
-                  <div><dt>Preço no crediário antes dos juros</dt><dd>{formatCents(saleAmountCents)}</dd></div>
-                </>}
-                <div><dt>Comissão {includeCommission ? "incluída no preço" : "descontada da loja"}</dt><dd>{formatCents(commission.commissionCents)}</dd></div>
-                <div><dt>Antecipação estimada da loja</dt><dd>{formatCents(commission.storeAdvanceCents)}</dd></div>
-              </dl>}
-              <details><summary className="cursor-pointer disclosure-button">Ver cálculo</summary><dl>
-                <div><dt>Saldo parcelado</dt><dd>{formatCents(saleAmountCents - entryAmountCents)}</dd></div>
-                <div><dt>Acréscimo por parcela ({(rateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{formatCents(quote.surchargePerInstallmentCents)}</dd></div>
-                <div><dt>Total parcelado</dt><dd>{formatCents(quote.totalCents)}</dd></div>
-              </dl></details>
-              <div className="quote-compare" aria-label="Comparar parcelamentos">{[...new Set([Math.max(1, count - 3), count, Math.min(maxInstallments, count + 3)])].map((option) => {
-                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} aria-pressed={option === count} onClick={() => { setInstallmentCount(String(option)); markChanged(); }}>{formatInstallmentBreakdown(option, alt.totalCents, formatCents)}</button>; } catch { return null; }
-              })}</div>
-              {entryForIncome !== null && <p>{entryForIncome <= entryAmountCents
-                ? "A parcela cabe em até 30% da renda informada."
-                : entryForIncome < cashPriceCents
-                  ? `Entrada sugerida para a parcela caber em 30% da renda: ${formatCents(entryForIncome)} (só uma referência; a análise é do operador).`
-                  : "Mesmo com entrada, a parcela passa de 30% da renda informada: considere mais parcelas."}</p>}
-              <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. Com a venda concluída, a loja recebe o valor menos a comissão de uma vez, por Pix, em até 24 horas; o cliente paga as parcelas à CredMaisPay.</p>
-            </> : <p>{commissionError ?? "Preencha o valor da venda, a entrada e as parcelas para ver a estimativa."}</p>}
-          </aside>
-        </div>
-        <label className="waiting-check"><input name="customer_waiting" type="checkbox" value="yes" defaultChecked={v("customer_waiting", "yes") === "yes"} /><span><strong>Cliente está aguardando na loja</strong><small>O operador verá esta informação para priorizar a análise.</small></span></label>
-      </section>
+      <ApplicationProposal initialValues={initialValues} today={today} storeSegment={storeSegment}
+        products={products} productId={productId} productVariants={productVariants} variantId={variantId}
+        saleAmount={saleAmount} priceLocked={priceLocked} hasEntry={hasEntry} entryAmount={entryAmount}
+        entryTooHigh={entryTooHigh} installmentCount={installmentCount} maxInstallments={maxInstallments}
+        paymentFrequency={paymentFrequency} canChooseCommission={canChooseCommission}
+        includeCommission={includeCommission} quotedCommissionBps={quotedCommissionBps}
+        estimate={{ quote, commission, commissionError, count, rateBps, saleAmountCents, entryAmountCents, cashPriceCents, entryForIncome }}
+        onProductChange={selectProduct} onVariantChange={selectVariant} onSaleAmountChange={setSaleAmount}
+        onEntryChoice={chooseEntry} onEntryChange={setEntryAmount} onInstallmentCountChange={setInstallmentCount}
+        onChooseInstallmentOption={(option) => { setInstallmentCount(String(option)); markChanged(); }}
+        onPaymentFrequencyChange={setPaymentFrequency} onCommissionChange={setIncludeCommission} />
       <div className="application-stage-actions"><button type="button" className="button-secondary" onClick={() => openStep(0)}><ArrowLeft size={16} /> Voltar</button><button type="button" className="button-primary" onClick={() => continueStep(1)}>Continuar para documentos <ArrowRight size={16} /></button></div>
       </details>
 
@@ -868,23 +746,6 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
 }
 
 
-const OCCUPATIONS = ["Assalariado(a) CLT", "Autônomo(a)", "Aposentado(a)", "Pensionista", "Servidor(a) público(a)", "Empresário(a)", "MEI", "Comerciante", "Vendedor(a)", "Motorista", "Professor(a)", "Enfermeiro(a)", "Pedreiro", "Eletricista", "Diarista", "Cozinheiro(a)", "Estudante", "Do lar"];
-const EMAIL_DOMAINS = ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com.br", "yahoo.com", "icloud.com", "live.com", "bol.com.br", "uol.com.br"];
-
-/** Suggests the right domain for common typos (gmial.com → gmail.com). */
-function emailSuggestion(value: string) {
-  const [user, domain] = value.trim().toLowerCase().split("@");
-  if (!user || !domain || EMAIL_DOMAINS.includes(domain)) return "";
-  const distance = (a: string, b: string) => {
-    const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-    for (let j = 1; j <= b.length; j++) rows[0][j] = j;
-    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    return rows[a.length][b.length];
-  };
-  const best = EMAIL_DOMAINS.map((item) => ({ item, score: distance(domain, item) })).sort((a, b) => a.score - b.score)[0];
-  return best && best.score > 0 && best.score <= 2 ? `${user}@${best.item}` : "";
-}
-
 /** Required documents at a glance: done, kept from the last submission, or missing; photo warnings never block. */
 function DocumentChecklist({ items }: { items: { label: string; done: boolean; kept: boolean; progress: string; warning: string }[] }) {
   return <ul className="doc-checklist" aria-label="Documentos exigidos">
@@ -893,11 +754,4 @@ function DocumentChecklist({ items }: { items: { label: string; done: boolean; k
       <span>{item.label}{item.progress ? ` · ${item.progress}` : ""}<small>{item.kept ? "Já enviado" : item.done ? "Anexado" : "Falta anexar"}</small>{item.warning && <small className="field-warning">{item.warning}</small>}</span>
     </li>)}
   </ul>;
-}
-
-/** Inline result of a field check (always rendered, so aria-describedby points to it): nothing before the first blur. */
-function FieldCheck({ id, error, ok, hint }: { id: string; error?: string; ok: string; hint?: string }) {
-  return <small id={id} className={`field-check${error ? " field-error" : hint ? " field-warning" : error === "" ? " is-ok" : ""}`} aria-live="polite">
-    {error === undefined ? null : error ? <><AlertCircle size={13} aria-hidden /> {error}</> : hint ? hint : <><CheckCircle2 size={13} aria-hidden /> {ok}</>}
-  </small>;
 }
