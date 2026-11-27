@@ -45,7 +45,9 @@ test('balance reader authenticates before GET and never invents a zero balance',
   const disabled = balanceModule({ configured: false }); assert.deepEqual(await disabled.read(), { status: 'unconfigured' }); assert.equal(disabled.calls(), 0);
   const preview = balanceModule({ preview: true }); assert.deepEqual(await preview.read(), { status: 'unconfigured' }); assert.equal(preview.calls(), 0);
   assert.deepEqual(await balanceModule().read(), { status: 'available', cents: 1234, environment: 'production' });
-  for (const options of [{ fail: true }, { payload: {} }, { payload: { balance: 1.234 } }, { payload: { balance: -1 } }]) assert.deepEqual(await balanceModule(options).read(), { status: 'unavailable' });
+  assert.deepEqual(await balanceModule({ payload: { balance: '-1.07' } }).read(), { status: 'available', cents: -107, environment: 'production' });
+  assert.deepEqual(await balanceModule({ payload: { balance: '-0.00' } }).read(), { status: 'available', cents: 0, environment: 'production' });
+  for (const options of [{ fail: true }, { payload: {} }, { payload: { balance: 1.234 } }, { payload: { balance: '-1.234' } }]) assert.deepEqual(await balanceModule(options).read(), { status: 'unavailable' });
 });
 
 test('prospect board moves one stage at a time and stops at the ends', () => {

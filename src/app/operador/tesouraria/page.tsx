@@ -5,31 +5,34 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CountUp } from "@/components/operator/count-up";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { shiftMonth } from "@/lib/operator/finance-view";
+import { loadTreasuryHorizons } from "@/lib/operator/treasury-horizons";
 import { readOperatorBalance } from "@/lib/operator-modules-balance";
 import { operatorMonthRange } from "@/lib/operator-modules";
+import { isPreviewMode } from "@/lib/preview/client";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { ErrorNote } from "@/components/ui";
+import { TreasuryHorizonPanel } from "./treasury-horizons";
 import "./tesouraria.css";
 
 type Treasury = { received_cents: number; net_cents: number; receipt_fees_cents: number; transfer_fees_cents: number; fees_cents: number; committed_payouts_cents: number; pending_operations: number; pending_transfers: number; charges_cents: number; expenses_planned_cents: number };
 type StoreResult = { store_id: string; name: string; received_cents: number; payouts_cents: number; result_cents: number };
 
-/** Treasury as a money panel: the Asaas balance now, the projected inflow drawn as a line, what came in this month and what is already committed. Read only. */
 export default async function TreasuryPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const { client, membership } = await requireOperatorPermission("finance");
-  const params = await searchParams;
+  const [params, preview] = await Promise.all([searchParams, isPreviewMode()]);
   const current = todayInBrazil().slice(0, 7);
   const month = operatorMonthRange(params.mes ?? "") ? params.mes! : current;
   const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
-  const [{ data, error }, balance, { data: forecast, error: forecastError }, { data: byStore, error: byStoreError }] = await Promise.all([
+  const [{ data, error }, balance, { data: forecast, error: forecastError }, { data: byStore, error: byStoreError }, projection] = await Promise.all([
     client.rpc("operator_treasury_summary", { p_month: `${month}-01` }), readOperatorBalance(),
     client.rpc("operator_cash_forecast"), client.rpc("monthly_closing_by_store", { p_month: `${month}-01` }),
+    preview ? null : loadTreasuryHorizons(client),
   ]);
   const summary = error ? null : data as Treasury | null;
   const committed = summary ? Number(summary.committed_payouts_cents) + Number(summary.expenses_planned_cents) : 0;
   const checkedAt = balance.status === "available" ? new Date().toISOString() : null;
   const after = balance.status === "available" && summary ? balance.cents - committed : null;
-  // Projected inflow per month (installments and agreements due), drawn as a line.
+  // Face value of the obligations due by month.
   const months = ((forecastError ? [] : forecast ?? []) as { month: string; installments_cents: number; agreements_cents: number }[]).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month}T12:00:00Z`)).replace(".", ""), cents: Number(row.installments_cents) + Number(row.agreements_cents) }));
   const top = Math.max(1, ...months.map((point) => point.cents));
   const point = (index: number, cents: number) => `${months.length > 1 ? 14 + index / (months.length - 1) * 572 : 300},${Math.round(150 - cents / top * 120)}`;
@@ -62,6 +65,8 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
       ]} />
     </div>
 
+    <TreasuryHorizonPanel projection={projection} balance={balance} preview={preview} />
+
     {!summary ? <ErrorNote retry>Não foi possível consultar os registros internos.</ErrorNote> : <>
       <div className="ts-mid">
         <section className="ob-card" aria-labelledby="ts-in-title"><div className="ob-head"><div><h2 id="ts-in-title">Recebimentos de {monthLabel}</h2><p>{formatCents(Number(summary.received_cents))} brutos registrados em produção</p></div></div>
@@ -88,16 +93,16 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
         <p className="ob-quiet">Cobranças são projeção e podem exigir conciliação. Tarifas e despesas são da CredMaisPay e não reduzem a antecipação da loja.</p>
       </section></>}
 
-    <details className="ob-card"><summary className="disclosure-button">Projeção de vencimentos futuros</summary>
-        <p className="ob-quiet">Estimativa de parcelas e acordos a vencer se os clientes pagarem nas datas previstas.</p>
+    <details className="ob-card"><summary className="disclosure-button">Calendário de vencimentos futuros</summary>
+        <p className="ob-quiet">Valores nominais de parcelas e acordos por mês de vencimento.</p>
         {months.length > 0 ? <>
-          <svg className="ts-line" viewBox="0 0 600 170" role="img" aria-label={`Entradas previstas: ${months.map((entry) => `${entry.label} ${formatCents(entry.cents)}`).join(", ")}`}>
+          <svg className="ts-line" viewBox="0 0 600 170" role="img" aria-label={`Vencimentos: ${months.map((entry) => `${entry.label} ${formatCents(entry.cents)}`).join(", ")}`}>
             <path d={`${line} L${point(months.length - 1, 0).split(",")[0]},150 L${point(0, 0).split(",")[0]},150 Z`} className="ts-area" />
             <path d={line} pathLength={1000} className="ts-stroke om-draw" />
             {months.map((entry, index) => <circle key={entry.key} cx={point(index, entry.cents).split(",")[0]} cy={point(index, entry.cents).split(",")[1]} r={index === 0 ? 5 : 3} className={index === 0 ? "ts-now" : "ts-dot"} />)}
           </svg>
           <ol className="ts-axis">{months.map((entry) => <li key={entry.key}><b>{entry.label}</b><span>{formatCents(entry.cents)}</span></li>)}</ol>
-        </> : <p className="ob-ghost">{forecastError ? "Não foi possível calcular a projeção agora." : "Sem parcelas a vencer nos próximos meses. Quando houver vendas, a projeção aparece aqui."}</p>}
+        </> : <p className="ob-ghost">{forecastError ? "Não foi possível consultar o calendário agora." : "Sem parcelas a vencer nos próximos meses."}</p>}
       </details>
 
     <section className="ob-card">
