@@ -141,8 +141,12 @@ test("Health displays milliseconds and localized seconds and hides absent or inv
   assert.equal(health.heartbeatDuration(), null);
 });
 
-test("Operator Health renders the stored duration in the job tile", async () => {
+test("Operator Health renders job duration and distinguishes queue depth from alerts", async () => {
   const last = "2026-11-27T13:10:00.000Z";
+  let checks = { data: [
+    { check_key: "imports_pending", item_count: 3 },
+    { check_key: "store_webhooks_pending", item_count: 0 },
+  ], error: null };
   const { default: Page } = loadTs("src/app/operador/saude/page.tsx", {
     "react/jsx-runtime": jsx,
     "next/link": { default: function Link({ href, children }) { return jsx.jsx("a", { href, children }); } },
@@ -156,7 +160,7 @@ test("Operator Health renders the stored duration in the job tile", async () => 
     "@/lib/ui/labels": { formatDateTime: () => "27/11/2026" },
     "@/lib/operator/context": { requireOperator: async () => ({
       client: {
-        rpc: async () => empty,
+        rpc: async () => checks,
         from(table) {
           const data = table === "system_heartbeats" ? [
             { job: "boletos", last_run_at: last, last_ok_at: last, last_error: null, details: { issued: 2, duration_ms: 1240 } },
@@ -176,4 +180,10 @@ test("Operator Health renders the stored duration in the job tile", async () => 
   assert.match(tile, /<dt>Duração da última execução<\/dt><dd>1,24 s<\/dd>/);
   assert.match(html, /<strong>Débitos do Pix Automático<\/strong>/);
   assert.equal(html.match(/Duração da última execução/g)?.length, 1);
+  assert.match(html, /Importações em segundo plano<\/strong>.*?<dt>Itens na fila<\/dt><dd>3<\/dd>.*?<\/li>/);
+  assert.match(html, /Entrega de webhooks das lojas<\/strong>.*?<dt>Itens na fila<\/dt><dd>0<\/dd>.*?<\/li>/);
+  assert.doesNotMatch(html, /imports_pending|store_webhooks_pending/);
+  checks = { data: [{ check_key: "imports_pending", item_count: null }], error: null };
+  const oldDatabase = renderToStaticMarkup(await Page());
+  assert.equal(oldDatabase.match(/<dt>Itens na fila<\/dt><dd>Indisponível<\/dd>/g)?.length, 2);
 });

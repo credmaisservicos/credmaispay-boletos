@@ -10,6 +10,11 @@ import { formatDateTime } from "@/lib/ui/labels";
 import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import "./saude.css";
 
+const JOB_QUEUE_CHECKS: Record<string, string> = {
+  importacoes: "imports_pending",
+  store_webhooks: "store_webhooks_pending",
+};
+
 const WEBHOOK_ANOMALIES: Record<string, string> = {
   event_id_payload_mismatch: "ID de evento reutilizado com dados diferentes",
   payment_received_status_pending: "Asaas recebeu o pagamento, mas o status ainda não confirma",
@@ -47,7 +52,8 @@ export default async function OperatorHealthPage() {
   const healthDataErrors = [beatsError, checksError, failuresError, storesWithoutAccountError, anomalyError].filter(Boolean).length;
   const attention = queues.filter((row) => row.count > 0 && row.meta?.alert).length + [...problems.keys()].filter((job) => job !== "repasses" || byJob.has("repasses")).length + (storesWithoutAccount ? 1 : 0) + (offsiteMissing && !problems.has("backup") ? 1 : 0) + (anomalies?.length ? 1 : 0) + healthDataErrors;
   const alert = byJob.get("alerta");
-  const pendingQueues = queues.filter((row) => row.count > 0);
+  const backlogChecks = Object.values(JOB_QUEUE_CHECKS);
+  const pendingQueues = queues.filter((row) => row.count > 0 && !backlogChecks.includes(row.check_key));
   const jobs = Object.entries(HEARTBEAT_LIMITS).sort(([a], [b]) => Number(problems.has(b)) - Number(problems.has(a)));
   const inOrder = beatsError ? 0 : jobs.filter(([job, limit]) => !problems.get(job) && (byJob.has(job) || !limit.optional || requiredJobs?.has(job))).length;
 
@@ -91,12 +97,15 @@ export default async function OperatorHealthPage() {
         const problem = problems.get(job);
         const waiting = !beat && limit.optional && !requiredJobs?.has(job);
         const duration = heartbeatDuration(beat?.details);
+        const queueCheck = JOB_QUEUE_CHECKS[job];
+        const queueCount = checksError ? undefined : checks?.find((row) => row.check_key === queueCheck)?.item_count;
         const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([key, value]) => key !== "duration_ms" && value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
         return <li key={job} className={`sd-tile ${waiting ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
           <div className="sd-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>
           <span className="sd-state">{waiting ? "Aguardando configuração" : problem ?? "Em dia"}</span>
           <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div>
             {duration && <div><dt>Duração da última execução</dt><dd>{duration}</dd></div>}
+            {queueCheck && <div><dt>Itens na fila</dt><dd>{typeof queueCount === "number" && Number.isSafeInteger(queueCount) && queueCount >= 0 ? queueCount : "Indisponível"}</dd></div>}
           </dl>
           <small>Esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}</small>
           {job === "analise_ia" && beat?.details && aiBatchSummary(beat.details).map(line => <small key={line}>{line}</small>)}
