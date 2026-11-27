@@ -230,6 +230,8 @@ Validação intermediária da Fase 1: 279 migrations e 86/86 arquivos SQL em Pos
 | F7-20 / F7-21 | Feito localmente | Mensalidades também aparece em Financeiro e Contatos inválidos em Cobrança. Mensagens e WhatsApp ficam em Integrações. Rede e vendas reúne Rua, Prospecção e Funil conforme o papel. Monitoramento do sistema fica em Ajustes. Mural e Metas permanecem em Mais ferramentas, com fixação e grupo visível. Passaram 17 testes Node e lint focado na rodada. |
 | F7-22 | Feito localmente | Agora no balcão agrupa pausa de análise, cobrança da unidade, atendimento, próximas ações e fichas online. Os cards secundários guardam a preferência de abertura por conta e unidade. As falhas de consulta continuam visíveis. Passaram 21 testes Node focados e lint. |
 
+As categorias de Configurações do operador exibem os destinos desde a abertura, inclusive antes de buscar. A busca mantém o filtro por texto. Os testes conferem a estrutura da navegação e o filtro.
+
 ### Fase 8 — Painéis e equipe de rua
 
 | Tarefa | Estado | Evidência |

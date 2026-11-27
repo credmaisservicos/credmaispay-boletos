@@ -35,17 +35,14 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
       {SETTINGS_GROUPS.map((group) => {
         const items = matches.filter((section) => section.group === group.label);
         if (!items.length) return null;
-        return <details className="settings-category-card" key={group.label} open={Boolean(query)}>
-          <summary className="settings-category-summary">
-            <span><strong>{group.label}</strong><small>{group.description}</small></span>
-            <ChevronRight size={17} aria-hidden="true" />
-          </summary>
+        return <section className="settings-category-card" key={group.label} aria-label={group.label}>
+          <div className="settings-category-heading"><h2>{group.label}</h2><p>{group.description}</p></div>
           <ul className="settings-category-list">
             {items.map((item) => <li key={item.slug}><Link href={settingsHref(item.slug)} className="settings-category-link">
               <span><strong>{item.label}</strong><small>{item.description}</small></span><ChevronRight size={17} aria-hidden="true" />
             </Link></li>)}
           </ul>
-        </details>;
+        </section>;
       })}
     </nav> : <div className="settings-empty-result"><strong>Nenhuma opção encontrada.</strong><p>Tente outro termo, como “taxa”, “horário” ou “documentos”.</p></div>}
   </>;
