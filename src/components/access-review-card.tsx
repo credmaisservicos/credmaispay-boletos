@@ -12,7 +12,7 @@ export async function AccessReviewCard({ client, area, result }: { client: Supab
     {result === "ok" && <p role="status">Revisão registrada.</p>}
     {result === "erro" && <p className="form-error" role="alert">Não foi possível registrar a revisão. Tente de novo.</p>}
     {!review ? <ErrorNote retry>Não foi possível consultar a última revisão.</ErrorNote> : <>
-      <p>{review.reviewed_at ? `Última revisão em ${formatDateTime(review.reviewed_at)}. Próxima em ${formatDateTime(review.due_at)}.` : "A primeira revisão está pendente."}</p>
+      <p>{review.reviewed_at && review.due_at ? `Última revisão em ${formatDateTime(review.reviewed_at)}. Próxima em ${formatDateTime(review.due_at)}.` : "A primeira revisão está pendente."}</p>
       <p>Confira na lista quem ainda precisa de acesso, seu papel e quando entrou pela última vez. Revise a equipe a cada 90 dias.</p>
       <form className="inline-actions" action={recordAccessReview}>
         <input type="hidden" name="area" value={area} />

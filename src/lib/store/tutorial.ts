@@ -618,13 +618,14 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Preencha O que você vende (nicho e categoria), Preço e plano no carnê, Características, Estoque e Fotos.",
           "Confira o Resumo e toque em Cadastrar.",
           "Para mudar depois, use Editar, Duplicar produto, Desativar produto ou Reativar produto no menu.",
+          "Em Ajustar preços em lote, confira a prévia dos valores antes de aplicar. Preços bloqueados pela matriz ficam fora do reajuste.",
         ],
         notes: [
           "Só o responsável cadastra e edita produtos. O custo só o responsável vê.",
           "O estoque não muda na edição do produto, só na tela de Estoque.",
           "Só dá para excluir um produto nunca utilizado.",
         ],
-        links: [{ href: "/loja/produtos", label: "Produtos e planos", access: "todos" }, { href: "/loja/produtos/novo", label: "Novo produto ou serviço" }],
+        links: [{ href: "/loja/produtos", label: "Produtos e planos", access: "todos" }, { href: "/loja/produtos/novo", label: "Novo produto ou serviço" }, { href: "/loja/produtos/precos", label: "Ajustar preços em lote" }],
         related: ["estoque", "etiquetas"],
       },
       {
@@ -928,9 +929,10 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Abra Avisos no menu Minha loja e escolha Notificações.",
           "Alterne entre Ativas, Não lidas e Arquivadas e filtre por Tipo de aviso.",
           "Use Marcar como lida ou Arquivar notificação; selecione várias para Marcar seleção como lida ou Arquivar seleção.",
+          "Em Preferências de avisos, escolha os canais disponíveis para esta unidade e salve. Os avisos continuam no painel.",
         ],
         notes: ["Para receber avisos no aparelho, ative as notificações em Minha conta, quando disponível."],
-        links: [{ href: "/loja/notificacoes", label: "Notificações" }],
+        links: [{ href: "/loja/notificacoes", label: "Notificações" }, { href: "/loja/notificacoes/preferencias", label: "Preferências de avisos" }],
         related: ["comunicados", "minha-conta"],
       },
       {

@@ -415,7 +415,7 @@ async function sendFeeBlockWarnings(admin: NonNullable<ReturnType<typeof createS
       p_store_id: row.store_id, p_kind: "setup_block_warning", p_channel: "email", p_user_ids: members.map((member) => member.user_id),
     });
     if (preferenceError) { logger.warn({ code: preferenceError.code }, "Failed to read store fee e-mail preferences"); continue; }
-    const to = (await Promise.all((recipients ?? []).map(async (userId) => (await admin.auth.admin.getUserById(userId)).data.user?.email))).filter((email): email is string => Boolean(email));
+    const to = (await Promise.all((recipients ?? []).map(async (userId: string) => (await admin.auth.admin.getUserById(userId)).data.user?.email))).filter((email): email is string => Boolean(email));
     if (!to.length) continue;
     const text = `O setup do sistema da ${row.store_name}, de ${money(Number(row.amount_cents))}, está em aberto. Sem o pagamento, a loja será bloqueada ${when} (${day}): ficam só Mensalidade e Minha conta, sem novos clientes, propostas e vendas.
 

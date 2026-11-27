@@ -28,7 +28,7 @@ export default async function StoreNotificationPreferencesPage({ searchParams }:
           <div className="min-w-0"><strong>{notice.label}</strong></div>
           <div className="flex flex-wrap items-center gap-2">
             {notice.channels.map(channel => {
-              const disabled = preferences?.data?.some(item => item.kind === notice.kind && item.channel === channel) ?? false;
+              const disabled = preferences?.data?.some((item: { kind: string; channel: string }) => item.kind === notice.kind && item.channel === channel) ?? false;
               const label = `${disabled ? "Ativar" : "Pausar"} ${STORE_NOTICE_CHANNEL_LABELS[channel].toLocaleLowerCase("pt-BR")}`;
               return <form action={saveStoreNotificationPreference} key={channel}>
                 <input type="hidden" name="unidade" value={storeId} />
