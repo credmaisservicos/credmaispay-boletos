@@ -28,6 +28,7 @@ import { CancellationRequestCard, type CancellationRequest } from "@/components/
 import { SaleNextAction } from "@/components/store/next-step-card";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
+import { DataTable } from "@/components/ui/data-table";
 import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery, fichasReturnParam } from "@/lib/store/application-list-return";
 import { sealQuery } from "@/lib/security/document-ref.mjs";
 import { storeApplicationStep, storeSaleStep } from "@/lib/workflow/store-sale";
@@ -391,13 +392,13 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
               {href ? <a className="button-secondary" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <p>{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "Boleto não disponível"}</p>}
             </li>;
           })}</ul>
-          <div className="store-financial-table mt-3 overflow-x-auto"><table className="installment-table min-w-[540px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto</th></tr></thead><tbody>
+          <DataTable caption="Parcelas da venda" className="installment-table min-w-[540px]" scrollClassName="store-financial-table mt-3"><thead><tr><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Boleto</th></tr></thead><tbody>
             {(installments ?? []).map((item) => {
               const display = installmentDisplay(item.status, item.due_on, today);
               const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
               return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{display.overdue && !item.agreement_id && <small>atualizado {formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</small>}</td><td>{href ? <a className="table-link action-control" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "—"}</span>}</td></tr>;
             })}
-          </tbody></table></div>
+          </tbody></DataTable>
         </section>}
         {sale && canReadAdvance && <AdvanceCard sale={sale} contract={contractRow} payout={advance} protocol={application.protocol} hasPayoutAccount={Boolean(payoutStore?.payout_method)} unavailable={advanceUnavailable} />}
         {sale && agreement && <AgreementCard agreement={agreement} area="store" applicationId={application.id} today={today} policy={policy} payoutModel={sale.payout_model} />}

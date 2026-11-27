@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { applyBulkProductPrices } from "@/app/actions/bulk-product-prices";
 import { PendingSubmit } from "@/components/pending-submit";
+import { DataTable } from "@/components/ui/data-table";
 import { adjustedProductPrice, MAX_PRODUCT_CENTS, parsePriceAdjustment, type PriceAdjustmentProduct } from "@/lib/store/product-price-adjustment";
 import { formatCents } from "@/lib/ui/labels";
 
@@ -29,8 +30,8 @@ export function BulkPriceAdjustmentForm({ products, preview }: { products: Price
       <small id="bulk-price-percent-help">Use um valor positivo para aumentar o preço ou um valor negativo para reduzir. O novo preço precisa superar a entrada.</small>
       {percent !== "" && bps === null && <p role="alert">Informe um percentual diferente de zero e maior que -100%, com até duas casas decimais.</p>}
     </div>
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Comparação de preços">
-      <table className="data-table"><thead><tr><th scope="col">Produto</th><th scope="col">Entrada</th><th scope="col">Preço atual</th><th scope="col">Novo preço</th></tr></thead>
+    <DataTable caption="Comparação de preços" className="data-table min-w-[420px]">
+      <thead><tr><th scope="col">Produto</th><th scope="col">Entrada</th><th scope="col">Preço atual</th><th scope="col">Novo preço</th></tr></thead>
         <tbody>{products.map(product => {
           const next = projected.get(product.id);
           const invalid = next !== undefined && (next <= product.entry_cents || next > MAX_PRODUCT_CENTS);
@@ -44,8 +45,7 @@ export function BulkPriceAdjustmentForm({ products, preview }: { products: Price
             <td>{invalid ? <strong>Fora dos limites</strong> : next !== undefined ? formatCents(next) : "—"}</td>
           </tr>;
         })}</tbody>
-      </table>
-    </div>
+    </DataTable>
     <p className="ob-quiet" role="status">{chosen.length} {chosen.length === 1 ? "produto selecionado" : "produtos selecionados"}.</p>
     {outsideLimits && <p className="ob-quiet" role="alert">Ajuste o percentual ou retire os produtos marcados como fora dos limites.</p>}
     {bps !== null && chosen.length > 0 && !outsideLimits && !anyChange && <p className="ob-quiet">O percentual não muda os preços após arredondar para centavos.</p>}

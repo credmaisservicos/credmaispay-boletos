@@ -8,6 +8,7 @@ import { CarnetPreview } from "@/components/billing/carnet-preview";
 import { SaleProgress, type SaleProgressStep } from "@/components/store/sale-progress";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
+import { DataTable } from "@/components/ui/data-table";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { requireStoreCan } from "@/lib/store/context";
@@ -80,8 +81,8 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
           <div><dt>Total parcelado</dt><dd>{formatCents(sale.total_installments_cents)}</dd></div>
           <div><dt>Situação</dt><dd>{sale.status === "active" ? "Ativa" : sale.status === "cancelled" ? "Cancelada" : "Encerrada"}</dd></div>
         </dl>
-        {installmentsError ? <ErrorNote retry>Não foi possível carregar as parcelas. Tente novamente antes de entregar o resumo.</ErrorNote> : installments?.length ? <table className="sale-summary-table max-sm:[&_td]:!px-1 max-sm:[&_th]:!px-1"><thead><tr><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th></tr></thead>
-          <tbody>{(installments ?? []).map((item) => <tr key={item.installment_number}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td>{formatCents(item.amount_cents)}</td><td>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : "A pagar"}</td></tr>)}</tbody></table>
+        {installmentsError ? <ErrorNote retry>Não foi possível carregar as parcelas. Tente novamente antes de entregar o resumo.</ErrorNote> : installments?.length ? <DataTable caption="Parcelas no resumo da compra" className="sale-summary-table max-sm:[&_td]:!px-1 max-sm:[&_th]:!px-1"><thead><tr><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th></tr></thead>
+          <tbody>{installments.map((item) => <tr key={item.installment_number}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td>{formatCents(item.amount_cents)}</td><td>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : "A pagar"}</td></tr>)}</tbody></DataTable>
           : <p className="sale-summary-note">Nenhuma parcela registrada para esta venda.</p>}
         <p className="sale-summary-note">{sale.status === "cancelled" ? "Venda cancelada. Este resumo fica disponível para consulta." : "Após o aceite do contrato, acompanhe as parcelas no app do cliente. Lá você também vê o contrato, paga adiantado e fala com o atendimento. Pague somente pelos boletos da CredMaisPay."}</p>
         {hasReceipt && <section className="sale-receipt">

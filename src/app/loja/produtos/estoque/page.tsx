@@ -12,6 +12,7 @@ import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { CountUp } from "@/components/operator/count-up";
 import { adjustStock } from "@/app/actions/products";
 import { ErrorNote } from "@/components/ui";
+import { DataTable } from "@/components/ui/data-table";
 import { StoreToast } from "@/components/store/store-toast";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { EmptyGuide } from "@/components/store/empty-guide";
@@ -144,18 +145,18 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos/estoque" />
       {!movementError && <StoreResultSummary page={page} count={movements?.length ?? 0} total={movementCount ?? 0} />}
       {movementError ? <ErrorNote retry>Histórico indisponível.</ErrorNote> : (movements ?? []).length === 0 ? <p className="ob-ghost">{productFilter || reasonFilter ? "Nenhuma movimentação com estes filtros." : "As entradas, vendas, ajustes e perdas aparecem aqui, da mais recente para a mais antiga."}</p>
-        : <div className="overflow-x-auto"><table className="data-table store-cards sk-history"><thead><tr><th scope="col">Quando</th><th scope="col">Produto</th><th scope="col">Motivo</th><th scope="col">Qtd.</th><th scope="col">Observação</th><th scope="col">Ações</th></tr></thead><tbody>
+        : <DataTable caption="Movimentações do estoque" className="data-table sk-history min-w-[640px]"><thead><tr><th scope="col">Quando</th><th scope="col">Produto</th><th scope="col">Motivo</th><th scope="col">Qtd.</th><th scope="col">Observação</th><th scope="col">Ações</th></tr></thead><tbody>
           {(movements ?? []).map((movement) => {
             const variant = movement.variant_id ? variantById.get(movement.variant_id) : null;
             return <tr key={movement.id}>
-              <td data-label="Quando">{formatDateTime(movement.created_at)}</td>
-              <td data-label="Produto">{byProduct.get(movement.product_id)?.name ?? "Produto"}{variant ? ` · ${variantLabel(variant.attributes ?? {})}` : ""}</td>
-              <td data-label="Motivo">{REASONS[movement.reason] ?? movement.reason}</td>
-              <td data-label="Quantidade" className={movement.delta < 0 ? "text-[var(--bad)]" : "text-[var(--good)]"}>{movement.delta > 0 ? `+${movement.delta}` : movement.delta}</td>
-              <td data-label="Observação">{movement.note ?? "—"}{movement.reversal_of && <small>Estorno da movimentação {movement.reversal_of}</small>}{reversed.has(movement.id) && <small>Estornada — original preservado</small>}</td>
-              {!movement.sale_id && !movement.reversal_of && !reversed.has(movement.id) && !reversalError ? <td data-label="Ações"><ActionMenu title="Ações da movimentação"><ConfirmAction action={reverseStockMovement} hidden={{id:movement.id}} label="Estornar movimentação" warning={`Estorno de ${byProduct.get(movement.product_id)?.name ?? "produto"}${variant ? ` · ${variantLabel(variant.attributes ?? {})}` : ""}. Movimento original: ${REASONS[movement.reason] ?? movement.reason}. O estorno ${movement.delta > 0 ? "retira" : "adiciona"} ${Math.abs(movement.delta)} unidade(s) e preserva o lançamento original. O saldo precisa continuar igual ou maior que zero.`} confirmLabel="Confirmo o estorno desta movimentação"><label>Motivo<input name="reason" required minLength={3} maxLength={250}/></label></ConfirmAction></ActionMenu></td> : <td />}
+              <td>{formatDateTime(movement.created_at)}</td>
+              <td>{byProduct.get(movement.product_id)?.name ?? "Produto"}{variant ? ` · ${variantLabel(variant.attributes ?? {})}` : ""}</td>
+              <td>{REASONS[movement.reason] ?? movement.reason}</td>
+              <td className={movement.delta < 0 ? "text-[var(--bad)]" : "text-[var(--good)]"}>{movement.delta > 0 ? `+${movement.delta}` : movement.delta}</td>
+              <td>{movement.note ?? "—"}{movement.reversal_of && <small>Estorno da movimentação {movement.reversal_of}</small>}{reversed.has(movement.id) && <small>Estornada — original preservado</small>}</td>
+              {!movement.sale_id && !movement.reversal_of && !reversed.has(movement.id) && !reversalError ? <td><ActionMenu title="Ações da movimentação"><ConfirmAction action={reverseStockMovement} hidden={{id:movement.id}} label="Estornar movimentação" warning={`Estorno de ${byProduct.get(movement.product_id)?.name ?? "produto"}${variant ? ` · ${variantLabel(variant.attributes ?? {})}` : ""}. Movimento original: ${REASONS[movement.reason] ?? movement.reason}. O estorno ${movement.delta > 0 ? "retira" : "adiciona"} ${Math.abs(movement.delta)} unidade(s) e preserva o lançamento original. O saldo precisa continuar igual ou maior que zero.`} confirmLabel="Confirmo o estorno desta movimentação"><label>Motivo<input name="reason" required minLength={3} maxLength={250}/></label></ConfirmAction></ActionMenu></td> : <td />}
             </tr>;
-          })}</tbody></table></div>}
+          })}</tbody></DataTable>}
     </section>
     <ListPagination page={page} count={movementCount ?? 0} pageSize={PAGE} href={(n) => `${href(reasonFilter)}&pagina=${n}#historico`} label="Páginas do estoque" />
   </div>;
