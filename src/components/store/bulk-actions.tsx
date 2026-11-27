@@ -11,7 +11,9 @@ const boxes = () => Array.from(document.querySelectorAll<HTMLInputElement>(`inpu
 
 /** Row checkbox of the bulk selection (native checkbox: Tab and Space work). `draft` marks rows that can be discarded. */
 export function BulkCheck({ id, draft, label }: { id: string; draft: boolean; label: string }) {
-  return <input className="lv-check" type="checkbox" form={FORM} name="ids" value={id} data-draft={draft ? "1" : undefined} aria-label={label} />;
+  return <label className="lv-check-target">
+    <input className="lv-check" type="checkbox" form={FORM} name="ids" value={id} data-draft={draft ? "1" : undefined} aria-label={label} />
+  </label>;
 }
 
 /** Header checkbox: selects or clears every row of the page. */
@@ -22,8 +24,10 @@ export function BulkSelectAll() {
     document.addEventListener("change", sync);
     return () => document.removeEventListener("change", sync);
   }, []);
-  return <input className="lv-check" type="checkbox" checked={state.all} ref={(input) => { if (input) input.indeterminate = state.some; }} aria-label="Selecionar todas as solicitações desta página"
-    onChange={(event) => { for (const box of boxes()) box.checked = event.target.checked; document.dispatchEvent(new Event("change")); }} />;
+  return <label className="lv-check-target">
+    <input className="lv-check" type="checkbox" checked={state.all} ref={(input) => { if (input) input.indeterminate = state.some; }} aria-label="Selecionar todas as solicitações desta página"
+      onChange={(event) => { for (const box of boxes()) box.checked = event.target.checked; document.dispatchEvent(new Event("change")); }} />
+  </label>;
 }
 
 /**
