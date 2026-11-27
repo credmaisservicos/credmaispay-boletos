@@ -565,6 +565,10 @@ html:root .topbar-actions .theme-picker select { min-height: 36px; font-size: 13
 html:root .topbar-actions .font-steps button { min-width: 34px; height: 36px; background: transparent; font-size: 13px; }
 html:root .topbar-actions .font-steps button + button { border-left: 0; }
 html:root .topbar-search { height: 38px; min-height: 38px; }
+html:root .topbar .topbar-search { height: auto; min-height: var(--hit, var(--control-height)); }
+html:root .topbar .topbar-search > input[type="search"] { min-width: var(--hit, var(--control-height)); min-height: var(--hit, var(--control-height)); }
+html:root .topbar .topbar-search:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+html:root .topbar .topbar-search > input[type="search"]:focus-visible { outline: none; }
 html:root .live-indicator { font-size: 12px; }
 /* Primary action: label with the icon in a white circle, as in the mockup. */
 html:root .button-primary { gap: 10px; }

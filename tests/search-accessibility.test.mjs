@@ -10,6 +10,13 @@ test("global search does not open the mobile keyboard automatically", () => {
   }
 });
 
+test("header search reserves a token-sized input and places the focus ring around the form", () => {
+  const css = read("src/styles/mono.css");
+  assert.ok(/\.topbar \.topbar-search\s*\{[^}]*height:\s*auto;[^}]*min-height:\s*var\(--hit,\s*var\(--control-height\)\)/.test(css));
+  assert.ok(/\.topbar \.topbar-search > input\[type="search"\]\s*\{[^}]*min-width:\s*var\(--hit,\s*var\(--control-height\)\)[^}]*min-height:\s*var\(--hit,\s*var\(--control-height\)\)/.test(css));
+  assert.ok(/\.topbar \.topbar-search:focus-within\s*\{[^}]*outline:\s*2px solid var\(--ink\)[^}]*outline-offset:\s*2px/.test(css));
+});
+
 test("responsive store dashboard has native desktop headers and labelled mobile card values", () => {
   const page = read("src/app/loja/page.tsx");
   assert.match(page, /<DataTable[^>]*scrollClassName="bento-recent-table"/);

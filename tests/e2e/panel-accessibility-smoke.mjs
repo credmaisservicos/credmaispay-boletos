@@ -59,13 +59,29 @@ try {
         await browser.tab();
         const focus = await browser.evaluate(`document.activeElement !== document.body &&
           document.activeElement.matches(':focus-visible')`);
+        const expectsHeaderSearch = (path.startsWith("/loja") && width > 850) || (path.startsWith("/operador") && width > 700);
+        const headerSearch = await browser.evaluate(`(() => {
+          const input = document.querySelector('.topbar .topbar-search > input[type="search"]');
+          if (!input?.getClientRects().length) return null;
+          const { width, height } = input.getBoundingClientRect();
+          const previous = document.activeElement;
+          input.focus({ preventScroll: true });
+          const { outlineStyle, outlineWidth } = getComputedStyle(input.form);
+          const visibleFocus = document.activeElement === input && input.matches(':focus-visible')
+            && outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2;
+          previous?.focus({ preventScroll: true });
+          return { width, height, visibleFocus, tabIndex: input.tabIndex };
+        })()`);
+        const headerSearchPass = expectsHeaderSearch
+          ? headerSearch?.width >= 44 && headerSearch.height >= 44 && headerSearch.visibleFocus && headerSearch.tabIndex === 0
+          : headerSearch === null;
         const audit = await browser.evaluate(AUDIT);
         const pass = document.path === path && document.visibility === "visible" && document.headings.length > 0 && document.overflow <= 1
-          && Boolean(focus) && browser.errors.length === 0
+          && Boolean(focus) && headerSearchPass && browser.errors.length === 0
           && (!tableRoles || (tableRoles.named && tableRoles.headers >= 4 && tableRoles.rows > 1 && tableRoles.cells > 0 && checkboxTargets))
           && (bulkSelect === null || bulkSelect === 1);
         if (!pass) failingRoutes++;
-        console.log(JSON.stringify({ path, width, pass, ...document, focus, landmarks, unnamed, tableRoles, bulkSelect, checkboxTargets, audit, errors: browser.errors }));
+        console.log(JSON.stringify({ path, width, pass, ...document, focus, headerSearch, landmarks, unnamed, tableRoles, bulkSelect, checkboxTargets, audit, errors: browser.errors }));
       }
     }
   }
