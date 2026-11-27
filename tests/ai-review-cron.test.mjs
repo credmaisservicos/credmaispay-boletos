@@ -13,7 +13,7 @@ const completeDocuments = [
   { id: "income", store_id: "store-1", document_type: "payslip", mime_type: "application/pdf", file_size_bytes: 1, object_path: "income" },
 ];
 
-function setup({ statements = { read: 0, failed: 0 }, approvalError = true, documents = completeDocuments, unreadPaths = [], aiConfigured = true, storedBytes = {} } = {}) {
+function setup({ statements = { read: 0, failed: 0, sampled: 0, claimed: 0, sampleLimit: 40 }, approvalError = true, documents = completeDocuments, unreadPaths = [], aiConfigured = true, storedBytes = {}, pending = [{ id: "app-1", store_id: "store-1" }] } = {}) {
   const calls = [];
   const admin = {
     from(table) {
@@ -30,7 +30,7 @@ function setup({ statements = { read: 0, failed: 0 }, approvalError = true, docu
       : { data: new Blob([new Uint8Array(storedBytes[path] ?? MAGIC[documents.find(row => row.object_path === path).mime_type])]), error: null } }) },
     async rpc(name, args) {
       calls.push({ name, args });
-      if (name === "ai_review_queue") return { data: [{ id: "app-1", store_id: "store-1" }], error: null };
+      if (name === "ai_review_queue") return { data: pending, error: null };
       if (name === "claim_ai_review") return { data: true, error: null };
       if (name === "ai_review_input" || name === "ai_review_identity") return { data: { eligible: true }, error: null };
       if (name === "auto_approve_application") return { data: approvalError ? null : "approved", error: approvalError ? { code: "XX000" } : null };
@@ -86,6 +86,22 @@ test("local statement OCR runs when the paid AI opinion provider is not configur
   assert.deepEqual(body.statements, { read: 2, failed: 0 });
   assert.equal(s.calls.some(call => call.name === "extractPendingStatements"), true);
   assert.equal(s.calls.some(call => call.name === "ai_review_queue"), false);
+});
+
+test("the cron records separately bounded queue samples, claimed counts and durations", async () => {
+  const pending = Array.from({ length: 50 }, (_, index) => ({ id: `app-${index}`, store_id: "store-1" }));
+  const s = setup({ pending, approvalError: false, statements: { read: 2, failed: 0, sampled: 4, claimed: 3, sampleLimit: 40 } });
+  const response = await s.post();
+  assert.equal(response.status, 200);
+  const details = s.calls.find(call => call.name === "record_heartbeat").args.p_details;
+  assert.equal(details.parecer_amostrados, 50);
+  assert.equal(details.parecer_limite_amostra, 50);
+  assert.equal(details.parecer_reservados, 3);
+  assert.equal(details.extratos_amostrados, 4);
+  assert.equal(details.extratos_limite_amostra, 40);
+  assert.equal(details.extratos_reservados, 3);
+  assert.ok(details.duracao_ms >= details.extratos_ms + details.parecer_ms);
+  assert.doesNotMatch(JSON.stringify(details), /app-\d|store-1/);
 });
 
 test("an AI approval cannot bypass a missing required document", async () => {

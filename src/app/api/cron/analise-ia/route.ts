@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { storedBytesProblem } from "@/lib/attachment-file.mjs";
 
 const BATCH = 3;
+const QUEUE_SAMPLE_LIMIT = 50;
 const BUCKET = "application-documents";
 // API limits: about 5 MB per image (base64) and 32 MB per request; the rest is listed as "not read".
 const MAX_IMAGE_BYTES = 3_700_000;
@@ -76,11 +77,13 @@ export async function POST(request: Request) {
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
 
+  const runStarted = performance.now();
   // Local OCR runs independently of the optional paid AI provider; unreadable statements never stop the opinions.
-  const statements = await extractPendingStatements(admin).catch(() => ({ read: 0, failed: 1 }));
+  const statements = await extractPendingStatements(admin).catch(() => ({ read: 0, failed: 1, sampled: null, claimed: 0, sampleLimit: null }));
+  const opinionsStarted = performance.now();
   if (!aiReviewConfigured()) return NextResponse.json({ error: "not_configured", statements }, { status: 503 });
 
-  const { data: pending, error } = await admin.rpc("ai_review_queue", { p_limit: 50 });
+  const { data: pending, error } = await admin.rpc("ai_review_queue", { p_limit: QUEUE_SAMPLE_LIMIT });
   if (error) return NextResponse.json({ error: "query_failed" }, { status: 500 });
 
   let reviewed = 0, approved = 0, failed = 0;
@@ -141,6 +144,20 @@ export async function POST(request: Request) {
     }
   }
   const totalFailed = failed + statements.failed;
-  await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: totalFailed === 0, p_error: totalFailed ? "falhas_na_analise_ou_extracao" : null, p_details: { reviewed, approved, failed: totalFailed, statements } });
+  const finished = performance.now();
+  await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: totalFailed === 0, p_error: totalFailed ? "falhas_na_analise_ou_extracao" : null, p_details: {
+    reviewed, approved, failed: totalFailed,
+    duracao_ms: Math.floor(finished - runStarted),
+    extratos_ms: Math.floor(opinionsStarted - runStarted),
+    parecer_ms: Math.floor(finished - opinionsStarted),
+    extratos_amostrados: statements.sampled,
+    extratos_limite_amostra: statements.sampleLimit,
+    extratos_reservados: statements.claimed,
+    extratos_lidos: statements.read,
+    extratos_falhas: statements.failed,
+    parecer_amostrados: pending?.length ?? 0,
+    parecer_limite_amostra: QUEUE_SAMPLE_LIMIT,
+    parecer_reservados: claimedCount,
+  } });
   return NextResponse.json({ ok: totalFailed === 0, reviewed, approved, failed: totalFailed, statements, usage }, { status: totalFailed ? 503 : 200 });
 }

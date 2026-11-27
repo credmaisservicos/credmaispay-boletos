@@ -270,6 +270,7 @@ As categorias de Configurações do operador exibem os destinos desde a abertura
 | --- | --- | --- |
 | F9-01 | Implementado localmente, homologação pendente | No modo de fila, o webhook responde após persistir os identificadores verificados. A migration `202611260434` conserva a ordem recebida de cada cobrança, separa ambientes, limita a concorrência e preserva a tentativa quando o provedor falha. O cron reutiliza a confirmação existente do Asaas. Passaram 73 testes Node, o fixture SQL e as regressões focadas. O piloto inicia desligado e aguarda prova no sandbox. [Runbook](../runbooks/README.md) |
 | F9-03 | Feito localmente | O `EXPLAIN ANALYZE` com 120 mil parcelas sintéticas manteve as mesmas 156 linhas e passou de 3.429 a 50 blocos locais. A migration `202611270435` indexa o vencimento de parcelas em aberto fora de acordos. O fixture SQL conferiu predicado e colunas. [Medição local](../qa/indice-vencimento-parcelas.md) |
+| F9-05 | Medição local implementada | Monitoramento do sistema mostra duração, itens amostrados, limite de amostra e reservas da extração de extratos e do parecer da IA. Essas contagens descrevem a amostra de cada execução e não contêm identificadores de fichas ou lojas. Passaram 20 testes Node com documentos fictícios e provedores simulados. Ainda falta medir o acúmulo no ambiente autorizado antes de mudar a concorrência ou separar os agendamentos. |
 
 ### Fase 10 — Aplicativos instaláveis
 

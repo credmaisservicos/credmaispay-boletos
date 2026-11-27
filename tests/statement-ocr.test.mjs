@@ -126,7 +126,7 @@ test("worker não configurado: comportamento anterior preservado, com ocr_error=
 test("extrato já lido não é lido de novo (idempotência: sem OCR, sem IA, sem reivindicação)", async () => {
   const s = setup({ ocr: okOcr, runs: [{ document_id: "doc1", status: "done", attempts: 1 }] });
   const result = await s.run();
-  assert.deepEqual(result, { read: 0, failed: 0 });
+  assert.deepEqual(result, { read: 0, failed: 0, sampled: 0, claimed: 0, sampleLimit: 40 });
   assert.deepEqual(s.log.calls, ["statement_extraction_queue"]);
 });
 

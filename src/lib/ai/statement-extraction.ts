@@ -11,14 +11,15 @@ import { storedBytesProblem } from "@/lib/attachment-file.mjs";
 const BUCKET = "application-documents";
 const MAX_IMAGE_BYTES = 3_700_000;
 const MAX_PDF_BYTES = 22_000_000;
+const QUEUE_SAMPLE_LIMIT = 40;
 
 /**
  * Reads the bank statements of submitted applications into structured lines (one document per claim, at most three
  * attempts). The AI only transcribes: classification, recurrence and the 30% cap are computed by code. Admin client.
  */
 export async function extractPendingStatements(admin: SupabaseClient, maxDocuments = 3) {
-  const { data: documents, error: queueError } = await admin.rpc("statement_extraction_queue", { p_limit: 40 });
-  if (queueError) return { read: 0, failed: 1 };
+  const { data: documents, error: queueError } = await admin.rpc("statement_extraction_queue", { p_limit: QUEUE_SAMPLE_LIMIT });
+  if (queueError) return { read: 0, failed: 1, sampled: null, claimed: 0, sampleLimit: QUEUE_SAMPLE_LIMIT };
   let read = 0, failed = 0;
   const touched = new Set<string>();
   let claimedCount = 0;
@@ -95,5 +96,5 @@ export async function extractPendingStatements(admin: SupabaseClient, maxDocumen
     }
   }
   for (const id of touched) await refreshCapacitySnapshot(admin, id);
-  return { read, failed };
+  return { read, failed, sampled: documents?.length ?? 0, claimed: claimedCount, sampleLimit: QUEUE_SAMPLE_LIMIT };
 }
