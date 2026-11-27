@@ -1,3 +1,4 @@
+import * as format from "../src/lib/format.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -108,7 +109,7 @@ function storeExport(result, canFinance = true, blockedError = null) {
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "store_admin", store_id: "native-store" }, client: { async rpc(name) { calls.push(name); return { data: name === "record_data_export", error: blockedError }; } } }) },
     "@/lib/store/permissions": { storeCan: () => canFinance },
     "@/lib/queries/payouts": { ...payouts, loadStorePayouts: async (_client, filters) => { calls.push(filters.term); return result; } },
-    "@/lib/ui/labels": { payoutSourceLabel: load("../src/lib/ui/labels.ts").payoutSourceLabel, PAYOUT_STATUS: { completed: { label: "Concluído" } } },
+    "@/lib/ui/labels": { payoutSourceLabel: load("../src/lib/ui/labels.ts", { "../format.ts": format }).payoutSourceLabel, PAYOUT_STATUS: { completed: { label: "Concluído" } } },
     "@/lib/csv": load("../src/lib/csv.ts"),
   });
   return { calls, run: () => GET(new Request("https://example.test/loja/repasses/exportar?q=Maria&store_id=foreign")) };

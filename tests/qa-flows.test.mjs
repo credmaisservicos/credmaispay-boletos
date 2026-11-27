@@ -1,3 +1,4 @@
+import * as format from "../src/lib/format.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -579,7 +580,7 @@ async function receivedForms(source = "equipe_rua", origin) {
       assert.equal(capability, "propostas_ler");
       return { client, storeId: "store-a", storeName: "Loja QA", membership: { role: "store_admin" } };
     } },
-    "@/lib/ui/labels": load("../src/lib/ui/labels.ts"),
+    "@/lib/ui/labels": load("../src/lib/ui/labels.ts", { "../format.ts": format }),
   }).default;
   return { tree: await Page({ searchParams: Promise.resolve({ origem: origin }) }), sourceFilters, visitDates };
 }

@@ -1,3 +1,4 @@
+import * as format from "../src/lib/format.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractText } from "unpdf";
@@ -21,7 +22,7 @@ function setup({ data = record, allowed = true, error = null } = {}) {
     }) },
     "@/lib/store/permissions": { storeCan: (_membership, capability) => capability === "mensalidade_ler" && allowed },
     "@/lib/pdf": loadTs("src/lib/pdf.ts"),
-    "@/lib/ui/labels": loadTs("src/lib/ui/labels.ts"),
+    "@/lib/ui/labels": loadTs("src/lib/ui/labels.ts", { "../format.ts": format }),
   });
   const url = new URL(`https://loja.example.invalid/loja/mensalidade/${fee}/recibo?unidade=${unit}`);
   return { calls, url, run: () => GET(new Request(url), { params: Promise.resolve({ id: fee }) }) };

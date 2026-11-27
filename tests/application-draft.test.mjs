@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import * as terms from "../src/lib/billing/payment-terms.ts";
+import * as format from "../src/lib/format.ts";
 import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { UFS } from "../src/lib/ui/cep.ts";
 import { monthBefore } from "../src/lib/ui/dates.ts";
@@ -42,7 +43,7 @@ function applicationHarness(entries = [], { unavailable = false, deferDocuments 
     "next/dynamic": { default: () => LazyDocuments },
     "next/link": { default: "link" }, "next/navigation": { useRouter: () => ({ push() { throw new Error("No navigation in draft tests"); } }) },
     "lucide-react": fakeComponent,
-    "@/app/actions/applications": {}, "@/lib/billing/payment-terms": terms,
+    "@/app/actions/applications": {}, "@/lib/billing/payment-terms": terms, "@/lib/format": format,
     "@/app/loja/simulador/sale-comparison.mjs": { calculateCommissionChoice },
     "@/lib/ui/dates": { addDays: value => value, monthBefore },
     "@/lib/ui/masks": { formatBytes: String, maskCep: String, maskCpf: String, maskPhone: String },

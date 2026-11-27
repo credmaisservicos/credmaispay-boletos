@@ -1,3 +1,4 @@
+import * as format from "../src/lib/format.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
@@ -49,7 +50,7 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     },
     async rpc(name) { reads.push({ rpc: name }); return { data: null }; },
   };
-  const labels = loadTs("src/lib/ui/labels.ts");
+  const labels = loadTs("src/lib/ui/labels.ts", { "../format.ts": format });
   const loader = loadTs("src/lib/operator/load-application.ts", {
     "@/lib/operator/customers": { loadCpfLinks: async () => [] },
     "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),

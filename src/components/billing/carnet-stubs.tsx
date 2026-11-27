@@ -1,9 +1,8 @@
 import Image from "next/image";
 import { Scissors } from "lucide-react";
+import { formatCalendarDate, formatCents } from "@/lib/format";
 import type { CarnetInstallment } from "@/components/billing/carnet-document";
 
-const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const day = (value: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${value}T12:00:00Z`));
 const formatCpf = (cpf?: string | null) => cpf && /^\d{11}$/.test(cpf) ? cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : "";
 
 /**
@@ -32,8 +31,8 @@ export function CarnetStubs({ installments, installmentCount, storeName, custome
           <p className="stub-caption">Recibo do cliente</p>
           <dl>
             <div><dt>Parcela</dt><dd>{number}</dd></div>
-            <div><dt>Vencimento</dt><dd>{day(item.due_on)}</dd></div>
-            <div><dt>Valor</dt><dd className="stub-amount">{currency.format(item.amount_cents / 100)}</dd></div>
+            <div><dt>Vencimento</dt><dd>{formatCalendarDate(item.due_on)}</dd></div>
+            <div><dt>Valor</dt><dd className="stub-amount">{formatCents(item.amount_cents)}</dd></div>
             <div><dt>Protocolo</dt><dd>{protocol}</dd></div>
           </dl>
           <p className="stub-paid">{paid ? "PAGA" : "Pago em ___/___/_____"}</p>
@@ -42,8 +41,8 @@ export function CarnetStubs({ installments, installmentCount, storeName, custome
           <header>
             <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={150} height={50} className="stub-logo" />
             <div className="stub-key"><span>Parcela</span><strong>{number}</strong></div>
-            <div className="stub-key"><span>Vencimento</span><strong>{day(item.due_on)}</strong></div>
-            <div className="stub-key is-amount"><span>Valor</span><strong>{currency.format(item.amount_cents / 100)}</strong></div>
+            <div className="stub-key"><span>Vencimento</span><strong>{formatCalendarDate(item.due_on)}</strong></div>
+            <div className="stub-key is-amount"><span>Valor</span><strong>{formatCents(item.amount_cents)}</strong></div>
           </header>
           <div className="stub-body">
             <dl>

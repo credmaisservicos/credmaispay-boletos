@@ -1,3 +1,4 @@
+import * as format from "../src/lib/format.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -31,7 +32,7 @@ function nodes(node, predicate) {
 }
 const facts = { saleCents: 1500, entryCents: 500, count: 2, totalInstallmentsCents: 1000, firstDue: "2026-11-15", lastDue: "2026-12-15", frequency: "Mensal" };
 function brief() {
-  const labels = load("../src/lib/ui/labels.ts");
+  const labels = load("../src/lib/ui/labels.ts", { "../format.ts": format });
   return load("../src/app/cliente/(app)/contract-flow.tsx", { "@/components/copy-button": { CopyButton: "CopyButton" }, "@/components/billing/pix-qr": { PixQr: "PixQr" }, "./pix-poll": { PixPoll: "PixPoll" }, "@/lib/ui/labels": labels, "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "@/lib/billing/payment-terms": load("../src/lib/billing/payment-terms.ts"), "./format": { money: n => `R$ ${(n / 100).toFixed(2)}`, dayLong: String } });
 }
 function saleLinksPanel(initialUrl, hasActiveLink, { hasPhone = true, hasEmail = false, phoneHint, emailHint } = {}) {
@@ -56,8 +57,7 @@ test("acceptance shows the Pix deadline in Brasília across a UTC date boundary"
   assert.match(body, /Válido até 27\/11\/2026, 21:15/);
 });
 test("customer money displays the shared BRL format without rounding cents", () => {
-  const labels = load("../src/lib/ui/labels.ts");
-  const { money } = load("../src/app/cliente/(app)/format.ts", { "@/lib/ui/labels": labels });
+  const { money } = load("../src/app/cliente/(app)/format.ts", { "@/lib/format": format });
   assert.match(money(150001), /^R\$\s1\.500,01$/);
   assert.match(money(-1), /^-R\$\s0,01$/);
 });

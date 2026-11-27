@@ -1,3 +1,4 @@
+import * as format from "../src/lib/format.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -35,7 +36,7 @@ function storeExport({ role = "store_staff", memberResult = { data: [], error: n
       return listResult ?? { data: { items, count: items.length }, error: null };
     } },
   });
-  const labels = load("../src/lib/ui/labels.ts");
+  const labels = load("../src/lib/ui/labels.ts", { "../format.ts": format });
   const filters = load("../src/lib/store/application-list.ts", {
     "./list-filters": storeListFilters,
     "../ui/labels": labels,

@@ -8,6 +8,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, FileText, LoaderCircl
 import { createDraftApplication, submitDraftApplication } from "@/app/actions/applications";
 import { calculateCommissionChoice } from "@/app/loja/simulador/sale-comparison.mjs";
 import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { formatCalendarDate, formatCents, formatLocalDateTime } from "@/lib/format";
 import { addDays, monthBefore } from "@/lib/ui/dates";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 import { validCpf } from "@/lib/validation/cpf";
@@ -75,8 +76,6 @@ type ManifestDocument = {
 };
 
 const bucket = "application-documents";
-const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const formatQuoteMoney = (cents: number) => currency.format(cents / 100);
 const FILE_LABELS: Record<string, string> = {
   identity: "RG ou CNH",
   address: "comprovante de endereço",
@@ -637,8 +636,8 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
 
   return <form ref={formRef} noValidate className="application-form" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); formRef.current?.requestSubmit(); } }} onSubmit={handleSubmit} onChange={(event) => { if (event.target instanceof HTMLInputElement && event.target.name === "consent") { dirty.current = true; refreshForm(); saveDraft(); } else markChanged(); }}>
     {dialog}
-    {draftSavedAt && <div className="info-banner" role="status">Há uma venda não enviada salva neste aparelho, sem os dados do cliente ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
-    {draftRestored && <div className="info-banner" role="status">Ficha recuperada. Confira: {count} parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · venda de {currency.format(saleAmountCents / 100)} · entrada de {currency.format(entryAmountCents / 100)}. O limite desta loja é {maxInstallments} parcelas. Anexe novamente os arquivos deste aparelho.</div>}
+    {draftSavedAt && <div className="info-banner" role="status">Há uma venda não enviada salva neste aparelho, sem os dados do cliente ({formatLocalDateTime(draftSavedAt)}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
+    {draftRestored && <div className="info-banner" role="status">Ficha recuperada. Confira: {count} parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · venda de {formatCents(saleAmountCents)} · entrada de {formatCents(entryAmountCents)}. O limite desta loja é {maxInstallments} parcelas. Anexe novamente os arquivos deste aparelho.</div>}
     <div className="lv-wizard">
     <div className="lv-wizard-main">
     <fieldset disabled={busy} className="application-fieldset">
@@ -726,7 +725,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
               setEntryAmount((product.entry_cents / 100).toFixed(2)); setHasEntry(product.entry_cents > 0);
               setInstallmentCount(allowedInstallmentCount(product.installment_count, maxInstallments));
               setPaymentFrequency(product.payment_frequency);
-            }}><option value="">Escolha para preencher a proposta</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {(product.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</option>)}</select></div>}
+            }}><option value="">Escolha para preencher a proposta</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {formatCents(product.price_cents)}</option>)}</select></div>}
             {productVariants.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_variant">Variação (tamanho, cor...)</label><select id="saved_variant" name="variant_id" value={variantId} onChange={(event) => {
               setVariantId(event.target.value);
               const variant = productVariants.find((item) => item.id === event.target.value);
@@ -734,7 +733,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
               if (product && !priceLocked) setSaleAmount(((variant?.price_cents ?? product.price_cents) / 100).toFixed(2));
               const description = formRef.current?.elements.namedItem("sale_description");
               if (product && description instanceof HTMLInputElement) description.value = variant ? `${product.name} · ${variant.label}` : product.name;
-            }}><option value="">Sem variação</option>{productVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}{variant.price_cents ? ` · ${(variant.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : ""}</option>)}</select></div>}
+            }}><option value="">Sem variação</option>{productVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}{variant.price_cents ? ` · ${formatCents(variant.price_cents)}` : ""}</option>)}</select></div>}
             <div className="form-field"><label htmlFor="sale_description">Produto ou composição da venda</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder={saleExample}
               aria-describedby={storeSegment === "otica" || storeSegment === "pneus" ? "sale_description-hint" : undefined} />
               {storeSegment === "otica" && <small id="sale_description-hint">Descreva a armação, o tipo de lente e os tratamentos vendidos. Mantenha a receita, o grau e as medidas do cliente fora da proposta.</small>}
@@ -762,27 +761,27 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
           <aside className="quote-card" aria-live="polite">
             <small>Estimativa da proposta</small>
             {quote ? <>
-              <strong>{formatInstallmentBreakdown(count, quote.totalCents, formatQuoteMoney)}</strong>
+              <strong>{formatInstallmentBreakdown(count, quote.totalCents, formatCents)}</strong>
               {commission && commission.commissionCents > 0 && <dl>
                 {includeCommission && <>
-                  <div><dt>Preço à vista</dt><dd>{currency.format(cashPriceCents / 100)}</dd></div>
-                  <div><dt>Preço no crediário antes dos juros</dt><dd>{currency.format(saleAmountCents / 100)}</dd></div>
+                  <div><dt>Preço à vista</dt><dd>{formatCents(cashPriceCents)}</dd></div>
+                  <div><dt>Preço no crediário antes dos juros</dt><dd>{formatCents(saleAmountCents)}</dd></div>
                 </>}
-                <div><dt>Comissão {includeCommission ? "incluída no preço" : "descontada da loja"}</dt><dd>{currency.format(commission.commissionCents / 100)}</dd></div>
-                <div><dt>Antecipação estimada da loja</dt><dd>{currency.format(commission.storeAdvanceCents / 100)}</dd></div>
+                <div><dt>Comissão {includeCommission ? "incluída no preço" : "descontada da loja"}</dt><dd>{formatCents(commission.commissionCents)}</dd></div>
+                <div><dt>Antecipação estimada da loja</dt><dd>{formatCents(commission.storeAdvanceCents)}</dd></div>
               </dl>}
               <details><summary className="cursor-pointer disclosure-button">Ver cálculo</summary><dl>
-                <div><dt>Saldo parcelado</dt><dd>{currency.format((saleAmountCents - entryAmountCents) / 100)}</dd></div>
-                <div><dt>Acréscimo por parcela ({(rateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{currency.format(quote.surchargePerInstallmentCents / 100)}</dd></div>
-                <div><dt>Total parcelado</dt><dd>{currency.format(quote.totalCents / 100)}</dd></div>
+                <div><dt>Saldo parcelado</dt><dd>{formatCents(saleAmountCents - entryAmountCents)}</dd></div>
+                <div><dt>Acréscimo por parcela ({(rateBps / 100).toFixed(2).replace(".", ",")}%)</dt><dd>{formatCents(quote.surchargePerInstallmentCents)}</dd></div>
+                <div><dt>Total parcelado</dt><dd>{formatCents(quote.totalCents)}</dd></div>
               </dl></details>
               <div className="quote-compare" aria-label="Comparar parcelamentos">{[...new Set([Math.max(1, count - 3), count, Math.min(maxInstallments, count + 3)])].map((option) => {
-                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} aria-pressed={option === count} onClick={() => { setInstallmentCount(String(option)); markChanged(); }}>{formatInstallmentBreakdown(option, alt.totalCents, formatQuoteMoney)}</button>; } catch { return null; }
+                try { const alt = calculateInstallmentTerms({ saleAmountCents, entryCents: entryAmountCents, count: option, rateBps }); return <button key={option} type="button" className={option === count ? "is-active" : ""} aria-pressed={option === count} onClick={() => { setInstallmentCount(String(option)); markChanged(); }}>{formatInstallmentBreakdown(option, alt.totalCents, formatCents)}</button>; } catch { return null; }
               })}</div>
               {entryForIncome !== null && <p>{entryForIncome <= entryAmountCents
                 ? "A parcela cabe em até 30% da renda informada."
                 : entryForIncome < cashPriceCents
-                  ? `Entrada sugerida para a parcela caber em 30% da renda: ${currency.format(entryForIncome / 100)} (só uma referência; a análise é do operador).`
+                  ? `Entrada sugerida para a parcela caber em 30% da renda: ${formatCents(entryForIncome)} (só uma referência; a análise é do operador).`
                   : "Mesmo com entrada, a parcela passa de 30% da renda informada: considere mais parcelas."}</p>}
               <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. Com a venda concluída, a loja recebe o valor menos a comissão de uma vez, por Pix, em até 24 horas; o cliente paga as parcelas à CredMaisPay.</p>
             </> : <p>{commissionError ?? "Preencha o valor da venda, a entrada e as parcelas para ver a estimativa."}</p>}
@@ -823,10 +822,10 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
           <div className="lv-receipt-head"><ReceiptText size={20} aria-hidden /><h2>Confira com o cliente</h2><p>Esta é a proposta enviada à análise. A CredMaisPay confirma as condições finais.</p></div>
           <div className="application-review-heading"><h3>{company ? "Empresa e representante" : "Cliente"}</h3><button type="button" className="button-secondary" onClick={() => openStep(0)}>{company ? "Conferir dados" : "Editar cliente"}</button></div>
           {company && <dl><div><dt>Empresa e CNPJ</dt><dd>{formValues.buyer_legal_name} · {formValues.buyer_cnpj}</dd></div><div><dt>Endereço da empresa</dt><dd>{formValues.buyer_address}</dd></div></dl>}
-          <dl><div><dt>{company ? "Nome e CPF do representante" : "Nome e CPF"}</dt><dd>{formValues.full_name} · {formValues.cpf}</dd></div><div><dt>Nascimento</dt><dd>{formValues.birth_date ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.birth_date}T12:00:00Z`)) : "—"}</dd></div><div><dt>Contato</dt><dd>{formValues.phone} · {formValues.email}</dd></div><div><dt>Endereço</dt><dd>{[formValues.address_line, formValues.address_number, formValues.address_complement, formValues.neighborhood, formValues.city, formValues.state, formValues.postal_code].filter(Boolean).join(", ")}</dd></div>{!company && <div><dt>Profissão / renda mensal</dt><dd>{formValues.occupation || "Não informada"} · {formValues.monthly_income ? currency.format(parseMoneyCents(formValues.monthly_income) / 100) : "Renda não informada"}</dd></div>}</dl>
+          <dl><div><dt>{company ? "Nome e CPF do representante" : "Nome e CPF"}</dt><dd>{formValues.full_name} · {formValues.cpf}</dd></div><div><dt>Nascimento</dt><dd>{formValues.birth_date ? formatCalendarDate(formValues.birth_date) : "—"}</dd></div><div><dt>Contato</dt><dd>{formValues.phone} · {formValues.email}</dd></div><div><dt>Endereço</dt><dd>{[formValues.address_line, formValues.address_number, formValues.address_complement, formValues.neighborhood, formValues.city, formValues.state, formValues.postal_code].filter(Boolean).join(", ")}</dd></div>{!company && <div><dt>Profissão / renda mensal</dt><dd>{formValues.occupation || "Não informada"} · {formValues.monthly_income ? formatCents(parseMoneyCents(formValues.monthly_income)) : "Renda não informada"}</dd></div>}</dl>
           <div className="application-review-heading"><h3>Proposta</h3><button type="button" className="button-secondary" onClick={() => openStep(1)}>Editar proposta</button></div>
-          <dl><div><dt>Produto</dt><dd>{formValues.sale_description || "Não informado"}</dd></div><div><dt>Venda / entrada</dt><dd>{currency.format(saleAmountCents / 100)} / {entryAmountCents > 0 ? currency.format(entryAmountCents / 100) : "sem entrada"}</dd></div><div><dt>Parcelamento estimado</dt><dd>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatQuoteMoney) : "—"} · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</dd></div><div><dt>Primeiro vencimento</dt><dd>{formValues.proposed_first_due_on ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${formValues.proposed_first_due_on}T12:00:00Z`)) : "—"}</dd></div><div><dt>Total das parcelas</dt><dd>{quote ? currency.format(quote.totalCents / 100) : "—"}</dd></div></dl>
-          <p className="lv-receipt-total"><span>Parcela estimada</span><strong>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatQuoteMoney) : "—"}</strong></p>
+          <dl><div><dt>Produto</dt><dd>{formValues.sale_description || "Não informado"}</dd></div><div><dt>Venda / entrada</dt><dd>{formatCents(saleAmountCents)} / {entryAmountCents > 0 ? formatCents(entryAmountCents) : "sem entrada"}</dd></div><div><dt>Parcelamento estimado</dt><dd>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatCents) : "—"} · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</dd></div><div><dt>Primeiro vencimento</dt><dd>{formValues.proposed_first_due_on ? formatCalendarDate(formValues.proposed_first_due_on) : "—"}</dd></div><div><dt>Total das parcelas</dt><dd>{quote ? formatCents(quote.totalCents) : "—"}</dd></div></dl>
+          <p className="lv-receipt-total"><span>Parcela estimada</span><strong>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatCents) : "—"}</strong></p>
           <div className="application-review-heading"><h3>Documentos</h3><button type="button" className="button-secondary" onClick={() => openStep(2)}>Conferir documentos</button></div>
           <DocumentChecklist items={documentItems} />
           <label className="consent-check"><input name="consent" type="checkbox" value="yes" required={reviewReady} /><span>O cliente apresentou documento original com foto e autorizou o envio dos dados e documentos à CredMaisPay para análise, contrato e cobrança desta compra, e o contato por WhatsApp, SMS, e-mail e telefone (<a href="/privacidade" target="_blank" rel="noreferrer" className="underline">Política de privacidade</a>).</span></label>
@@ -852,8 +851,8 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
         <span className="lv-meter" aria-hidden="true"><i style={{ width: `${completedCount * 25}%` }} /></span>
         <dl className="lv-wizard-sum">
           <div><dt>Cliente</dt><dd>{formValues.full_name || "A preencher"}{formValues.cpf ? <small>{formValues.cpf}</small> : null}</dd></div>
-          <div><dt>Venda</dt><dd>{saleAmountCents > 0 ? currency.format(saleAmountCents / 100) : "—"}<small>{entryAmountCents > 0 ? `Entrada de ${currency.format(entryAmountCents / 100)}` : "Sem entrada"}</small></dd></div>
-          <div><dt>Parcelas estimadas</dt><dd>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatQuoteMoney) : "—"}<small>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</small></dd></div>
+          <div><dt>Venda</dt><dd>{saleAmountCents > 0 ? formatCents(saleAmountCents) : "—"}<small>{entryAmountCents > 0 ? `Entrada de ${formatCents(entryAmountCents)}` : "Sem entrada"}</small></dd></div>
+          <div><dt>Parcelas estimadas</dt><dd>{quote ? formatInstallmentBreakdown(count, quote.totalCents, formatCents) : "—"}<small>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</small></dd></div>
           <div><dt>Documentos</dt><dd>{documentItems.filter((item) => item.done).length} de {documentItems.length} grupos<small>{documentsComplete ? "Prontos para revisar" : "Anexe aqui ou pelo celular"}</small></dd></div>
         </dl>
       </section>

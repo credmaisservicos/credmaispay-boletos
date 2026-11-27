@@ -1,3 +1,4 @@
+import * as format from "../src/lib/format.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -71,7 +72,7 @@ test("the overview distinguishes the current delinquency from monthly vintages w
   const { StoreRiskOverview } = loadTs("src/app/operador/lojas/[id]/store-risk-overview.tsx", {
     "react/jsx-runtime": jsxRuntime, "next/link": { default: props => createElement("a", props) },
     "@/components/ui": { ErrorNote: ({ children }) => createElement("p", { role: "alert" }, children) },
-    "@/lib/operator/vintage": vintage, "@/lib/ui/labels": loadTs("src/lib/ui/labels.ts"),
+    "@/lib/operator/vintage": vintage, "@/lib/ui/labels": loadTs("src/lib/ui/labels.ts", { "../format.ts": format }),
   });
   const risk = { delinquency: { asOf, openCents: 100000, overdueCents: 35000, overdueCount: 4 }, vintage: cohorts };
   const render = (overrides = {}) => renderToStaticMarkup(createElement(StoreRiskOverview, { storeId, risk, ceiling: null, ...overrides }));

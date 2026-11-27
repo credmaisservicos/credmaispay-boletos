@@ -1,9 +1,10 @@
+import * as format from "../src/lib/format.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
 
 const permissions = loadTs("src/lib/operator/permissions.ts");
-const labels = loadTs("src/lib/ui/labels.ts");
+const labels = loadTs("src/lib/ui/labels.ts", { "../format.ts": format });
 const referralProps = loadTs("src/lib/operator/referrals.ts");
 const pagination = loadTs("src/components/list-pagination.tsx");
 const req = path => new Request(`https://app.example.invalid/operador/${path}`);

@@ -1,3 +1,7 @@
+import { formatDay, formatMonth } from "../format.ts";
+
+export { brl, formatCents, formatDay, formatDateTime, formatMonth, formatShortDay, todayInBrazil } from "../format.ts";
+
 export const APPLICATION_STATUS_LABELS: Record<string, string> = {
   draft: "Rascunho",
   submitted: "Aguardando análise",
@@ -243,9 +247,6 @@ export const FEE_STATUS: Record<string, { label: string; tone: string }> = {
 /** Title of a store fee: the setup charge, or the monthly fee identified by its period start date. */
 export const feeTitle = (kind: string, periodStart: string) => kind === "setup" ? "Taxa de adesão" : `Mensalidade de ${formatDay(periodStart)}`;
 
-/** "outubro de 2026" for a YYYY-MM-01 reference month. */
-export const formatMonth = (day: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(`${day.slice(0, 10)}T12:00:00-03:00`));
-
 export const formatStatementMonths = (document: { statement_month: string | null; additional_statement_months?: string[] }) =>
   document.statement_month ? [document.statement_month, ...(document.additional_statement_months ?? [])].map(formatMonth).join(", ") : "";
 
@@ -294,27 +295,11 @@ export function installmentDisplay(status: string, dueOn: string, today: string)
   return { label, tone, overdue };
 }
 
-export const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "America/Sao_Paulo" });
-const shortDateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Sao_Paulo" });
-const dateTimeFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
-
-export const formatCents = (cents: number) => brl.format(cents / 100);
-/** Formats a `YYYY-MM-DD` calendar date without shifting it across time zones. */
-export const formatDay = (day: string) => dateFormat.format(new Date(`${day}T12:00:00-03:00`));
-export const formatShortDay = (day: string) => shortDateFormat.format(new Date(`${day}T12:00:00-03:00`));
-export const formatDateTime = (value: string) => dateTimeFormat.format(new Date(value));
 export const formatCpf = (cpf: string) => cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
 
 /** True when an ISO instant is still in the future (request-time check on the server). */
 export function isFutureInstant(iso: string | null | undefined, now = Date.now()) {
   return Boolean(iso) && new Date(iso!).getTime() > now;
-}
-
-/** Current calendar date in Brazil as `YYYY-MM-DD`. */
-export function todayInBrazil(offsetDays = 0) {
-  const date = new Date(Date.now() + offsetDays * 86_400_000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
 export function initials(name: string) {

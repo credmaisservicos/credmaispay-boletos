@@ -4,7 +4,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
 import { CarnetStubs } from "@/components/billing/carnet-stubs";
 import { PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
-import { todayInBrazil } from "@/lib/ui/labels";
+import { formatBrazilShortDate, formatCalendarDate, formatCents, formatLongDay, todayInBrazil } from "@/lib/format";
 
 export type CarnetSale = {
   sale_amount_cents: number;
@@ -69,8 +69,6 @@ type CarnetDocumentProps = {
   agreement?: { total_cents: number; installments: { id: string; number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; boleto_url: string | null; digitable_line: string | null }[] } | null;
 };
 
-const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
 
 export function CarnetDocument({ sale, customer, storeName, storeProfile, installments, backHref, demo = false, beneficiary, latePolicy, agreement, qrSvgs }: CarnetDocumentProps) {
@@ -122,15 +120,15 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
       </section>
 
       <section className="carnet-summary" aria-label="Resumo financeiro">
-        <Summary label="Valor da compra" value={currency.format(sale.sale_amount_cents / 100)} />
-        <Summary label={sale.entry_cents > 0 && sale.entry_status ? `Entrada (${sale.entry_status === "paid" ? `paga${sale.entry_paid_at ? ` em ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(sale.entry_paid_at))}` : ""}` : sale.entry_status === "cancelled" ? "cancelada" : "pendente, Pix da CredMaisPay"})` : "Entrada"} value={currency.format(sale.entry_cents / 100)} />
+        <Summary label="Valor da compra" value={formatCents(sale.sale_amount_cents)} />
+        <Summary label={sale.entry_cents > 0 && sale.entry_status ? `Entrada (${sale.entry_status === "paid" ? `paga${sale.entry_paid_at ? ` em ${formatBrazilShortDate(sale.entry_paid_at)}` : ""}` : sale.entry_status === "cancelled" ? "cancelada" : "pendente, Pix da CredMaisPay"})` : "Entrada"} value={formatCents(sale.entry_cents)} />
         <Summary label="Frequência" value={PAYMENT_FREQUENCY_LABELS[sale.payment_frequency]} />
-        <Summary label={`Acréscimo por parcela (${percent.format(sale.addon_rate_bps / 10000)})`} value={currency.format(feePerInstallmentCents / 100)} />
-        <Summary label={`Acréscimo total (${sale.installment_count} parcelas)`} value={currency.format(addonCents / 100)} />
-        <Summary label="Total das parcelas" value={currency.format(sale.total_installments_cents / 100)} strong />
+        <Summary label={`Acréscimo por parcela (${percent.format(sale.addon_rate_bps / 10000)})`} value={formatCents(feePerInstallmentCents)} />
+        <Summary label={`Acréscimo total (${sale.installment_count} parcelas)`} value={formatCents(addonCents)} />
+        <Summary label="Total das parcelas" value={formatCents(sale.total_installments_cents)} strong />
       </section>
 
-      <div className="carnet-total"><span>Total da compra com entrada</span><strong>{currency.format(totalSaleCents / 100)}</strong></div>
+      <div className="carnet-total"><span>Total da compra com entrada</span><strong>{formatCents(totalSaleCents)}</strong></div>
 
       <section className={demo ? "carnet-installments" : "carnet-installments print-hide"} aria-labelledby="carnet-installments-title">
         <div className="carnet-section-heading">
@@ -145,8 +143,8 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
               const status = item.status === "paid" ? "Pago" : item.status === "cancelled" ? (item.agreement_id ? "Renegociado (ver acordo)" : "Cancelado") : installmentStatus(item.status, item.due_on);
               return <tr key={item.id}>
                 <td>{String(item.installment_number).padStart(2, "0")} / {String(sale.installment_count).padStart(2, "0")}</td>
-                <td>{date.format(new Date(`${item.due_on}T00:00:00Z`))}</td>
-                <td className="font-bold">{currency.format(item.amount_cents / 100)}</td>
+                <td>{formatLongDay(item.due_on)}</td>
+                <td className="font-bold">{formatCents(item.amount_cents)}</td>
                 <td>{demo && item.status === "paid" ? "Pagamento simulado" : demo && item.status === "issued" ? "Emissão simulada" : status}</td>
                 {!demo && <td>{boletoUrl && item.status !== "paid" && item.status !== "cancelled"
                   ? <a className="carnet-boleto-link" href={boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto <ExternalLink size={12} /></a>
@@ -159,9 +157,9 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
       </section>
 
       {!demo && agreement && agreement.installments.length > 0 && <section className="carnet-lines" aria-label="Acordo de renegociação">
-        <h2>Acordo de renegociação · {currency.format(agreement.total_cents / 100)}</h2>
+        <h2>Acordo de renegociação · {formatCents(agreement.total_cents)}</h2>
         <p>As parcelas marcadas como renegociadas foram substituídas por estas:</p>
-        {agreement.installments.map((item) => <p key={item.id}><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}</strong> · vence {new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${item.due_on}T12:00:00Z`))} · {currency.format(item.amount_cents / 100)} · {item.status === "paid" ? "paga" : item.status === "cancelled" ? "cancelada" : "em aberto"}{item.status === "open" && item.digitable_line ? ` · linha digitável: ${item.digitable_line}` : ""}</p>)}
+        {agreement.installments.map((item) => <p key={item.id}><strong>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}</strong> · vence {formatCalendarDate(item.due_on)} · {formatCents(item.amount_cents)} · {item.status === "paid" ? "paga" : item.status === "cancelled" ? "cancelada" : "em aberto"}{item.status === "open" && item.digitable_line ? ` · linha digitável: ${item.digitable_line}` : ""}</p>)}
       </section>}
       {!demo && <>
         <CarnetStubs installments={installments} installmentCount={sale.installment_count} storeName={storeName} customerName={customer.full_name} customerCpf={customer.cpf}

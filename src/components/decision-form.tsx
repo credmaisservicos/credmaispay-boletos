@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Check, MessageSquareWarning, X } from "lucide-react";
 import { reviewApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
+import { formatCents } from "@/lib/format";
 import { addDays } from "@/lib/ui/dates";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { COMPANY_DOCUMENT_REQUESTS, COMPANY_REPRESENTATION_LABEL, CompanyApproval, type ApprovalCompany } from "@/components/operator/company-approval";
@@ -26,8 +27,6 @@ type Props = {
   today: string;
 };
 
-const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const brl = (cents: number) => currency.format(cents / 100);
 const ACTIONS = [
   { value: "approved", label: "Aprovar", icon: Check },
   { value: "needs_information", label: "Devolver à loja", icon: MessageSquareWarning },
@@ -92,19 +91,19 @@ export function DecisionForm({ applicationId, company, exposure, storeExposure, 
         {exposure && quote && <CreditLimitSummary exposure={exposure} newCents={saleCents - entryCents} />}
         {storeExposure && quote && <CreditLimitSummary store exposure={storeExposure} newCents={saleCents - entryCents} />}
         <div className="form-grid">
-          <div className="form-field"><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} readOnly={cashPrice != null} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /><small className={saleTooHigh ? "field-error" : "form-microcopy"}>{cashPrice != null ? "Preço da proposta com a comissão incluída." : saleTooHigh ? `O valor aprovado pode ser de até ${brl(proposedAmount)}.` : `Proposto: ${brl(proposedAmount)} (máximo)`}</small></div>
-          <div className="form-field"><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /><small className={entryTooHigh ? "field-error" : "form-microcopy"}>{entryTooHigh ? (cashPrice != null ? `A entrada precisa ser menor que o preço à vista de ${brl(cashPrice)}.` : "A entrada precisa ser menor que o valor aprovado.") : `Proposta: ${brl(proposedEntry)}`}</small></div>
+          <div className="form-field"><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} readOnly={cashPrice != null} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /><small className={saleTooHigh ? "field-error" : "form-microcopy"}>{cashPrice != null ? "Preço da proposta com a comissão incluída." : saleTooHigh ? `O valor aprovado pode ser de até ${formatCents(proposedAmount)}.` : `Proposto: ${formatCents(proposedAmount)} (máximo)`}</small></div>
+          <div className="form-field"><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /><small className={entryTooHigh ? "field-error" : "form-microcopy"}>{entryTooHigh ? (cashPrice != null ? `A entrada precisa ser menor que o preço à vista de ${formatCents(cashPrice)}.` : "A entrada precisa ser menor que o valor aprovado.") : `Proposta: ${formatCents(proposedEntry)}`}</small></div>
           <div className="form-field"><label htmlFor="approved_installment_count">Parcelas</label><input id="approved_installment_count" name="approved_installment_count" type="number" min="1" max={maxInstallments} value={count} onChange={(event) => setCount(event.target.value)} required /><small className="form-microcopy">Proposto: {proposedInstallmentCount}x · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · máximo {maxInstallments}x</small></div>
           <div className="form-field"><label htmlFor="approved_addon_percent">Acréscimo por parcela (%)</label><input id="approved_addon_percent" name="approved_addon_percent" type="number" min="0" max="100" step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} required inputMode="decimal" /><small className="form-microcopy">Padrão da frequência: {(defaultAddonRateBps / 100).toFixed(2).replace(".", ",")}%</small></div>
         </div>
         <div className="quote-card is-compact" aria-live="polite">
           <small>Condições que a loja vai receber{changed ? " · ajustadas" : ""}</small>
           {quote ? <>
-            <strong>{formatInstallmentBreakdown(Number(count), quote.totalCents, brl)}</strong>
+            <strong>{formatInstallmentBreakdown(Number(count), quote.totalCents, formatCents)}</strong>
             <dl>
-              <div><dt>Saldo parcelado</dt><dd>{brl(saleCents - entryCents)}</dd></div>
-              <div><dt>Acréscimo por parcela</dt><dd>{brl(quote.surchargePerInstallmentCents)}</dd></div>
-              <div><dt>Total parcelado</dt><dd>{brl(quote.totalCents)}</dd></div>
+              <div><dt>Saldo parcelado</dt><dd>{formatCents(saleCents - entryCents)}</dd></div>
+              <div><dt>Acréscimo por parcela</dt><dd>{formatCents(quote.surchargePerInstallmentCents)}</dd></div>
+              <div><dt>Total parcelado</dt><dd>{formatCents(quote.totalCents)}</dd></div>
             </dl>
           </> : <p>Confira valor, entrada, parcelas e taxa.</p>}
         </div>
