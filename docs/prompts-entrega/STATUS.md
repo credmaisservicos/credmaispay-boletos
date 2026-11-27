@@ -1,5 +1,11 @@
 # Status da execução
 
+## Contratos e manutenção de 27/11/2026
+
+- O commit `e917a4ed88f6` colocou os PDFs de credenciamento e compra e venda no painel administrativo, em Configurações › Contratos da loja › Minutas para conferência. As minutas são consultáveis pela administração. O aceite contratual depende da confirmação da credora e das condições de cada unidade. A consulta atual encontrou o CNPJ da Ágil no cadastro do carnê e nenhuma liberação contratual registrada.
+- A imagem `sha256:e33189555aa5235f33a7f7874c7054dca175d89c54e2f11bd6c8efd231910ae2` passou por lint, tipos, build local e 1.711 testes Node. No contêiner isolado, a administração abriu os dois PDFs íntegros. A conta de loja e o acesso anônimo foram bloqueados. Staging e produção receberam o mesmo artefato. O deploy não exigiu migration e o rollback da aplicação está em `crediario-boletos:rollback-pre-e917a4ed88f6`.
+- O aviso “Sistema em atualização” permanece nos endereços públicos do operador e da loja. A rota temporária está em `/etc/easypanel/traefik/config/crediario-maintenance.yaml` e aponta para `crediario-boletos-maintenance`. O cron usa o acesso interno e os webhooks de Asaas, autenticação SMS e Evolution seguem no aplicativo. Para reabrir quando autorizado, retirar a rota temporária do diretório dinâmico do Traefik, conferir os dois logins públicos e parar o contêiner do aviso.
+
 ## Publicação de 27/11/2026
 
 - `ea1d525a5f38` foi publicado em staging e em produção às 12h55 de Brasília. A imagem `sha256:d4c10440dd0429f1d637ba7010ce814a2c3fd059d48cbf4d94a56cbd27f9afac` está saudável nos dois ambientes. Além da verificação interna de `/api/ready`, os dois endereços públicos de produção responderam HTTP 200 no login.

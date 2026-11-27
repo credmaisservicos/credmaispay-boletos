@@ -222,7 +222,7 @@ begin
             raise exception 'capture accepted a hash absent from private storage';
           end if;
           v_result := public.submit_contract_identity_capture(v_portal, v_challenge, v_proof, v_contract.body_sha256, 'rg', repeat('d', 64), repeat('e', 64),
-            array[repeat('1', 64), repeat('2', 64), repeat('3', 64)], 1);
+            array[repeat('1', 64), repeat('2', 64), repeat('3', 64)], 2);
           if v_result is distinct from 'submitted' then raise exception 'valid capture returned %', v_result; end if;
           v_result := public.contract_identity_portal_state(v_portal, v_challenge);
           if v_result is distinct from 'pending_review' then raise exception 'saved capture state was %', v_result; end if;
@@ -239,12 +239,36 @@ begin
             raise exception 'store user opened private identity photos';
           exception when insufficient_privilege then null;
           end;
+          begin
+            perform public.reserve_contract_identity_document_ocr(v_proof);
+            raise exception 'store user reserved private document OCR';
+          exception when insufficient_privilege then null;
+          end;
           reset role;
           perform set_config('request.jwt.claims', jsonb_build_object('sub', v_analyst, 'role', 'authenticated', 'aal', 'aal2')::text, true);
           set local role authenticated;
           if not exists (select 1 from public.list_contract_identity_reviews() where id = v_proof and signer_cpf = v_cpf)
             or public.review_contract_identity(v_proof, 'approved', 'Conferência QA') is distinct from 'review_incomplete' then
             raise exception 'review did not enforce inspection of the relevant evidence';
+          end if;
+          reset role;
+          update private.contract_identity_verifications set consent_version = 1 where id = v_proof;
+          set local role authenticated;
+          if public.reserve_contract_identity_document_ocr(v_proof) is not null then
+            raise exception 'manual consent allowed document OCR';
+          end if;
+          reset role;
+          update private.contract_identity_verifications set consent_version = 2 where id = v_proof;
+          set local role authenticated;
+          if not exists (select 1 from public.list_contract_identity_reviews() where id = v_proof and document_ocr_available)
+            or public.reserve_contract_identity_document_ocr(v_proof) is distinct from
+              jsonb_build_object('cpf', v_cpf, 'front_sha256', repeat('d', 64), 'back_sha256', repeat('e', 64)) then
+            raise exception 'eligible capture did not reserve the exact document';
+          end if;
+          if public.reserve_contract_identity_document_ocr(v_proof) is not null
+            or exists (select 1 from public.list_contract_identity_reviews() where id = v_proof and document_ocr_available)
+            or public.review_contract_identity(v_proof, 'approved', 'Conferência QA') is distinct from 'review_incomplete' then
+            raise exception 'OCR was repeated or replaced human review';
           end if;
           foreach v_artifact in array array['document', 'document-back', 'frame-0', 'frame-1', 'frame-2'] loop
             if public.open_contract_identity_review_artifact(v_proof, v_artifact) is distinct from v_proof || '/' || v_artifact then

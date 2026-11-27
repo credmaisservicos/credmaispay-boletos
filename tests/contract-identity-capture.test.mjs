@@ -8,7 +8,7 @@ const token = "A".repeat(43);
 const sha = "a".repeat(64);
 const bytes = (number) => new Uint8Array([0xff, 0xd8, 0xff, number]);
 
-function setup({ state = "collect", outcome = "submitted", enabled = true } = {}) {
+function setup({ state = "collect", outcome = "submitted", enabled = true, ocrEnabled = false } = {}) {
   const calls = [];
   const admin = {
     rpc: async (name, args) => {
@@ -25,16 +25,18 @@ function setup({ state = "collect", outcome = "submitted", enabled = true } = {}
     "next/server": { NextResponse: nextResponse },
     "@/lib/identity/capture": capture,
     "@/lib/identity/contract-capture": { ...contractCapture, contractIdentityCaptureEnabled: () => enabled },
+    "@/lib/identity/contract-document-ocr": { contractDocumentOcrEnabled: () => ocrEnabled },
     "@/lib/http/bounded-body": { readBoundedFormData: (request) => { calls.push("body"); return request.formData(); } },
     "@/lib/customer/request-origin": { checkCustomerRequestOrigin: async () => "ok" },
     "@/lib/public-origin": { publicOrigin: () => "https://app.invalid" },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
   });
-  const submit = ({ consent = true, document = bytes(4) } = {}) => {
+  const submit = ({ consent = true, ocrConsent = false, document = bytes(4) } = {}) => {
     const form = new FormData();
     form.set("document_type", "rg");
     form.set("body_sha256", sha);
     form.set("consent", consent ? "yes" : "no");
+    if (ocrConsent) form.set("document_ocr_consent", "yes");
     form.set("identity_challenge", "B".repeat(43));
     form.set("document", new Blob([document]), "front.jpg");
     for (const number of [1, 2, 3]) form.append("frame", new Blob([bytes(number)]), "selfie.jpg");
@@ -47,6 +49,14 @@ test("pilot disabled or invalid portal link stops before reading any identity im
   for (const s of [setup({ enabled: false }), setup({ state: "closed" })]) {
     assert.equal((await s.submit()).ok, false);
     assert.ok(!s.calls.includes("body"));
+  }
+});
+
+test("document OCR consent is optional and applies only with the configured pilot", async () => {
+  for (const [ocrEnabled, ocrConsent, expected] of [[false, true, 1], [true, false, 1], [true, true, 2]]) {
+    const s = setup({ ocrEnabled });
+    assert.equal((await s.submit({ ocrConsent })).status, 200);
+    assert.equal(s.calls.find((item) => item.name === "submit_contract_identity_capture").args.p_consent_version, expected);
   }
 });
 

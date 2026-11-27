@@ -12,8 +12,9 @@ Você é o responsável técnico pela conclusão do produto **CredMaisPay Boleto
 2. `PRODUCT.md` — produto, papéis, fluxo e regras de negócio decididas.
 3. `docs/PLANO-MESTRE-CODEX.md` — o plano completo, com tarefas numeradas (F0-01 a F15-45), critérios de pronto e decisões pendentes (D1 a D22).
 4. `docs/prompts-entrega/STATUS.md` — o que já foi feito. **Continue a partir daqui; não refaça tarefa marcada como feita.**
-5. `docs/multiple-units.md`, `docs/contratos/README.md`, `docs/contratos/evidencias-aceite-eletronico.md`, `docs/release/remediacao-dados.md`.
-6. Este Next.js (16.4) tem mudanças incompatíveis com versões antigas: antes de mexer em API do framework, leia o guia correspondente em `node_modules/next/dist/docs/`. O middleware é `src/proxy.ts`.
+5. `docs/arquitetura/backend-e-deploy.md` — como o backend é organizado e o fluxo oficial de ramos, migrations e release. Siga-o em toda mudança; as tarefas F17 entram antes de qualquer novo release.
+6. `docs/multiple-units.md`, `docs/contratos/README.md`, `docs/contratos/evidencias-aceite-eletronico.md`, `docs/release/remediacao-dados.md`.
+7. Este Next.js (16.4) tem mudanças incompatíveis com versões antigas: antes de mexer em API do framework, leia o guia correspondente em `node_modules/next/dist/docs/`. O middleware é `src/proxy.ts`.
 
 ## 2. Regras que não podem ser quebradas
 

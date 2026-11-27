@@ -11,7 +11,7 @@ type Step = "idle" | "opening" | "camera" | "capturing" | "sending" | "done" | "
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Camera capture on the customer's own device. It only sends images: the verdict is computed and kept on the server. */
-export function CaptureForm({ token, contract }: { token: string; contract?: { sha256: string } }) {
+export function CaptureForm({ token, contract }: { token: string; contract?: { sha256: string; documentOcr?: boolean } }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const mounted = useRef(false);
@@ -19,6 +19,7 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
   const capturing = useRef(false);
   const speaking = useRef(false);
   const [consent, setConsent] = useState(false);
+  const [documentOcrConsent, setDocumentOcrConsent] = useState(false);
   const [audio, setAudio] = useState(true);
   const [step, setStep] = useState<Step>("idle");
   const [frame, setFrame] = useState(0);
@@ -105,6 +106,7 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
       form.set("capture_source", "camera");
       if (contract && documentFront) {
         form.set("body_sha256", contract.sha256);
+        if (contract.documentOcr && documentOcrConsent) form.set("document_ocr_consent", "yes");
         form.set("document_type", documentType);
         form.set("document", await compressImage(documentFront, 2000, 0.85, 2_500_000));
         if (documentBack) form.set("document_back", await compressImage(documentBack, 2000, 0.85, 2_500_000));
@@ -184,6 +186,10 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
         ? "Autorizo a CredMaisPay a conferir minha identidade para esta assinatura, comparando o documento e as fotos da câmera. O analista autorizado pode consultar as imagens durante a revisão, por até 72 horas. Depois da remoção das imagens, o registro da conferência fica vinculado ao contrato."
         : "Autorizo a CredMaisPay a comparar meu rosto, capturado agora pela câmera, com a foto do meu documento, apenas para conferir a identidade desta proposta. As imagens da câmera não ficam guardadas; só o resultado da comparação."}</span>
     </label>
+    {contract?.documentOcr && <label className="cancel-confirm">
+      <input type="checkbox" checked={documentOcrConsent} disabled={busy} onChange={(event) => setDocumentOcrConsent(event.target.checked)} />
+      <span>Autorizo a leitura assistida do CPF pela OpenAI. As imagens do documento serão enviadas para essa leitura. As selfies ficam na CredMaisPay. Esta opção é facultativa e a identidade continua sendo conferida por uma pessoa.</span>
+    </label>}
     {message && <p className="form-error" role="alert">{message}</p>}
     {(step === "camera" || step === "capturing") && <div className="identity-camera"><video ref={video} playsInline muted aria-label="Prévia da câmera" /><span className="identity-face-guide" aria-hidden="true" /></div>}
     {step === "idle" && <button className="button-primary" type="button" disabled={!consent || (Boolean(contract) && !documentFront)} onClick={openCamera}>Abrir a câmera</button>}

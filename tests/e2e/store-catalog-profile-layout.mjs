@@ -70,9 +70,17 @@ try {
         return !!field?.labels?.length && field.getBoundingClientRect().width > 100;
       })()`), `${id} tem rótulo associado e largura para edição`);
     }
+    assert.equal(await browser.evaluate("document.querySelector('#p-price').inputMode"), "decimal");
+    await browser.type("#p-price", "1,50,0");
+    assert.equal(await browser.evaluate("document.querySelector('#p-price').validity.customError"), true);
+    await browser.type("#p-price", "1.500,05");
+    assert.deepEqual(await browser.evaluate(`(() => {
+      const input = document.querySelector('#p-price');
+      return { value: input.value, valid: input.validity.valid };
+    })()`), { value: "1.500,05", valid: true });
   }
   assert.deepEqual(browser.errors, []);
-  console.log("Perfil, logotipo, busca e cadastro de produtos conferidos a 390 e 1.280 px.");
+  console.log("Perfil, logotipo, busca, cadastro de produtos e valor em reais conferidos a 390 e 1.280 px.");
 } finally {
   await browser.close();
 }

@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { checkCustomerRequestOrigin } from "@/lib/customer/request-origin";
 import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
 import { CAPTURE_LIMITS, CAPTURE_TOKEN_PATTERN, newCaptureToken } from "@/lib/identity/capture";
-import { CONTRACT_IDENTITY_BUCKET, contractIdentityCaptureEnabled, contractIdentityChallenge, contractIdentityCookie, contractIdentityCookieOptions } from "@/lib/identity/contract-capture";
+import { CONTRACT_IDENTITY_BUCKET, contractIdentityCaptureEnabled, contractIdentityChallenge, contractIdentityCookie, contractIdentityCookieOptions, contractIdentityMime } from "@/lib/identity/contract-capture";
+import { contractDocumentOcrEnabled } from "@/lib/identity/contract-document-ocr";
 import { publicOrigin } from "@/lib/public-origin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -13,8 +14,7 @@ const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 async function image(file: FormDataEntryValue | null) {
   if (!(file instanceof File) || file.size < 1 || file.size > CAPTURE_LIMITS.maxFrameBytes) return null;
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const contentType = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? "image/jpeg"
-    : [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => bytes[index] === byte) ? "image/png" : null;
+  const contentType = contractIdentityMime(bytes);
   if (!contentType) return null;
   return { bytes, contentType, sha256: createHash("sha256").update(bytes).digest("hex") };
 }
@@ -49,6 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   try { form = await readBoundedFormData(request, MAX_REQUEST_BYTES); }
   catch (error) { return reply(error instanceof BodyTooLargeError ? 413 : 400, "bad_images"); }
   if (form.get("consent") !== "yes") return reply(400, "consent_required");
+  const consentVersion = form.get("document_ocr_consent") === "yes" && contractDocumentOcrEnabled() ? 2 : 1;
   const type = form.get("document_type");
   const bodySha = form.get("body_sha256");
   const rawFrames = form.getAll("frame");
@@ -76,7 +77,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     const { data, error } = await admin.rpc("submit_contract_identity_capture", {
       p_token: token, p_identity_challenge: challenge, p_id: id, p_body_sha256: bodySha,
       p_document_type: type, p_document_sha256: front.sha256, p_document_back_sha256: back?.sha256 ?? null,
-      p_frame_sha256: frames.map((frame) => frame.sha256), p_consent_version: 1,
+      p_frame_sha256: frames.map((frame) => frame.sha256), p_consent_version: consentVersion,
     });
     if (!error) {
       if (data === "submitted") return success();

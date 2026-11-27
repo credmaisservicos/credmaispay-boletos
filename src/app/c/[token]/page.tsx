@@ -19,6 +19,7 @@ import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 import { CaptureForm } from "@/app/identidade/[token]/capture-form";
 import { CAPTURE_TOKEN_PATTERN } from "@/lib/identity/capture";
 import { contractIdentityCaptureEnabled, contractIdentityCookie } from "@/lib/identity/contract-capture";
+import { contractDocumentOcrEnabled } from "@/lib/identity/contract-document-ocr";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Meu carnê · CredMaisPay", robots: { index: false, follow: false } };
@@ -176,7 +177,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       {identity === "collect" || identity === "retry" ? <>
         <h3>Confirme sua identidade</h3>
         {identity === "retry" && <p className="info-banner" role="status">Precisamos de novas fotos do documento e do rosto. Envie a captura para continuar.</p>}
-        <CaptureForm token={token} contract={{ sha256: contract.sha256 }} />
+        <CaptureForm token={token} contract={{ sha256: contract.sha256, documentOcr: contractDocumentOcrEnabled() }} />
       </> : <>
         <ContractDocument body={contract.body} pdfHref={`/c/${token}/contrato`} accepted={contract.status === "accepted"} />
         {identity === "pending_review" && <p className="info-banner" role="status">Recebemos seu documento e suas selfies. A assinatura fica disponível neste navegador depois da conferência. Volte ao mesmo link em até 72 horas.</p>}

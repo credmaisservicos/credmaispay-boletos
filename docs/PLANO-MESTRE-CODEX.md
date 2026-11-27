@@ -632,6 +632,10 @@ Acrescentar à §15A.7: F15-01 (parcelas pagas com estorno), F15-09 (vendas acei
 
 O [prompt dos contratos](PROMPT-CODEX-CONTRATOS.md) define os 13 documentos, suas fontes no código e as tarefas F16-01 a F16-14 de aceite eletrônico versionado. O [índice de credenciamento](contratos/lojas/00-README.md) registra a origem dos dados e o que depende da D16. As minutas do modelo anterior estão em [arquivo-modelo-antigo](contratos/arquivo-modelo-antigo/README.md).
 
+## 15D. Fase 17 — Backend e deploy
+
+Definição oficial em `docs/arquitetura/backend-e-deploy.md`: onde cada tipo de código fica, padrão de rotina e de efeito externo, ambientes, ramos (`main` como verdade, release por tag), portão local, regras de migration (expandir, migrar, contrair), procedimento de release em 17 passos, rollback, janela e segredos. Tarefas F17-01 a F17-10 (colocar `main` em dia, versionar `verify-candidate.sh` e `activate.sh`, registro de migrations no banco, script de aplicação, pausa das rotinas, registro de releases, decisão D23, atualização do `AGENTS.md`, teste de compatibilidade de migration, monitor externo). F17-01 e F17-08 vêm antes de qualquer novo release.
+
 ## 16. Decisões que o usuário precisa tomar
 
 Cada tarefa marcada **[DECISÃO Dn]** espera a resposta correspondente.
