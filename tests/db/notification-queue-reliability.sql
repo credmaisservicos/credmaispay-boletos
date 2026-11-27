@@ -1,4 +1,8 @@
 -- Run in the isolated SQL suite after all migrations; the runner rolls back every fixture.
+-- This fixture tests delivery state. automatic-collection-hours.sql exercises the actual calendar.
+create or replace function private.automatic_collection_open(p_at timestamptz)
+returns boolean language sql stable strict set search_path = '' as $$ select true $$;
+
 do $$declare k text; begin
   for k in select unnest(array['user','store','customer','opted_customer','application','sale','installment','stuck_installment']) loop
     perform set_config('qa.notice.' || k, gen_random_uuid()::text, true);
