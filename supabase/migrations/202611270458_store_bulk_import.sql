@@ -278,17 +278,19 @@ end;
 $$;
 
 -- Only the service worker can enter this private scope. Its identity and MFA level come from the
--- confirmed request stored with the job. PostgreSQL restores these settings on function exit.
+-- confirmed request stored with the job. Preserve the worker's request context across batches.
 create function private.apply_confirmed_bulk_import_batch(p_job public.import_jobs,p_batch uuid)
 returns public.import_jobs language plpgsql set search_path=''
-  set "request.headers"=''
-  set "request.jwt.claims"=''
-  set "request.jwt.claim"=''
-  set "request.jwt.claim.sub"=''
-  set "request.jwt.claim.role"=''
 as $$
 declare v_can_read boolean; v_job public.import_jobs; v_result jsonb; v_reason text;
+  v_context_keys text[]:=array['request.headers','request.jwt.claims','request.jwt.claim','request.jwt.claim.sub','request.jwt.claim.role'];
+  v_previous_context text[]:='{}';
+  v_key text;
 begin
+  foreach v_key in array v_context_keys loop
+    v_previous_context:=array_append(v_previous_context,current_setting(v_key,true));
+    perform set_config(v_key,'',true);
+  end loop;
   if p_job.queued_at is not null and p_job.confirmation_aal is not null
     and exists(select 1 from auth.users u where u.id=p_job.created_by and u.deleted_at is null
       and (u.banned_until is null or u.banned_until<=statement_timestamp())) then
@@ -323,6 +325,9 @@ begin
   else
     update public.import_jobs j set status='failed',error_code=v_reason where j.id=p_job.id returning j.* into v_job;
   end if;
+  for v_index in 1..cardinality(v_context_keys) loop
+    perform set_config(v_context_keys[v_index],coalesce(v_previous_context[v_index],''),true);
+  end loop;
   return v_job;
 end;
 $$;

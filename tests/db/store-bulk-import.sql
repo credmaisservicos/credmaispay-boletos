@@ -8,6 +8,7 @@ declare
   v_other uuid:=current_setting('qa.delivery.user_b')::uuid;
   v_job uuid:=gen_random_uuid(); v_partial uuid:=gen_random_uuid(); v_customer_job uuid:=gen_random_uuid(); v_stale uuid:=gen_random_uuid();
   v_staff uuid:=gen_random_uuid(); v_count integer; v_rows jsonb; v_result jsonb; v_cpf text; v_final_cpf text;
+  v_worker_uid uuid;
   v_hdr text:=jsonb_build_object('x-active-store',v_store)::text;
 begin
   update public.feature_flags set state='pilot' where key='metricas_de_uso';
@@ -96,16 +97,26 @@ begin
 
   perform set_config('request.jwt.claims',jsonb_build_object('role','service_role')::text,true);
   set local role service_role;
+  perform set_config('request.jwt.claim.role','service_role',true);
+  perform set_config('request.jwt.claim.sub',v_other::text,true);
+  v_worker_uid:=auth.uid();
   begin
     if public.process_store_bulk_import_batch()->>'status'<>'running' then raise exception 'could not simulate an interrupted transaction'; end if;
     raise sqlstate 'ZA123';
   exception when sqlstate 'ZA123' then null; end;
   for v_count in 1..40 loop
     v_result:=public.process_store_bulk_import_batch();
+    if auth.role() is distinct from 'service_role' or current_setting('request.headers') is distinct from v_hdr
+      or current_setting('request.jwt.claim.role') is distinct from 'service_role'
+      or current_setting('request.jwt.claim.sub') is distinct from v_other::text then
+      raise exception 'processing changed the worker identity or active-unit headers';
+    end if;
     if v_result->>'status' is distinct from (case when v_count=40 then 'completed' else 'running' end)
       or v_result->>'job_id'<>v_job::text or (v_result->>'processed_rows')::int<>500 then raise exception 'invalid batch outcome: % at %',v_result,v_count; end if;
-    if auth.role() is distinct from 'service_role' or auth.uid() is not null then raise exception 'worker leaked its DB actor'; end if;
+    if auth.uid() is distinct from v_worker_uid then raise exception 'worker leaked its DB actor'; end if;
   end loop;
+  perform set_config('request.jwt.claim.role','',true);
+  perform set_config('request.jwt.claim.sub','',true);
   if public.process_store_bulk_import_batch()->>'status'<>'idle' then raise exception 'finished import was attempted again'; end if;
   reset role;
   if (select count(*) from public.store_products where store_id=v_store and created_by=v_author and sku like 'LARGE-QA-%')<>18998
