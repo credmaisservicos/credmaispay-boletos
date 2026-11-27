@@ -4,7 +4,7 @@ import { loadTs } from "./_ts-module.mjs";
 
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-function setup({ authorizationCount = 1, authorizationReadError = false, authorizationStatus = "active", failureTable = null,
+function setup({ authorizationCount = 1, authorizationReadError = false, authorizationStatus = "active", failureTable = null, installment = {},
   dueOn = "2026-11-26", holidays = [], calendarError = false } = {}) {
   const authorizations = Array.from({ length: authorizationCount }, (_, index) => ({
     id: uuid(index + 1), sale_id: `sale-${index + 1}`, remote_id: `auth-${index + 1}`, customer_id: "asaas-customer", status: authorizationStatus,
@@ -42,7 +42,7 @@ function setup({ authorizationCount = 1, authorizationReadError = false, authori
             }
           } else if (table === "installments") {
             result = { data: filters.sale_id === `sale-${authorizationCount}` ? [{
-              id: "installment-1", installment_number: 1, amount_cents: 12345, due_on: dueOn, status: "open", provider_charge_id: null,
+              id: "installment-1", installment_number: 1, amount_cents: 12345, due_on: dueOn, status: "open", provider_charge_id: null, ...installment,
             }] : [], error: null };
           } else if (table === "sales") result = { data: { store_id: "store-1", application_id: "app-1" }, error: null };
           else if (table === "applications") result = { data: { protocol: "CM-1", customer_id: "customer-1" }, error: null };
@@ -108,6 +108,14 @@ test("a failed existing-charge lookup never starts a duplicate provider charge",
   const s = setup({ failureTable: "asaas_operations" });
   assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1 });
   assert.equal(s.charges.length, 0);
+});
+
+test("Pix Automático skips an already charged or renegotiated installment", async () => {
+  for (const installment of [{ provider_charge_id: "asaas:sandbox:pay_old" }, { boleto_url: "https://example.invalid/boleto" }, { agreement_id: "prior-agreement" }]) {
+    const s = setup({ installment });
+    assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 0 });
+    assert.equal(s.charges.length, 0);
+  }
 });
 
 test("an authorization lookup error blocks switching to a second entry payment method", async () => {

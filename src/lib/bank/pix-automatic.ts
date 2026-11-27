@@ -231,7 +231,7 @@ export async function issueAutomaticInstallments(today: string) {
     }
     if (!authorizations?.length) break;
     for (const authorization of authorizations) {
-      const { data: installments, error: installmentsError } = await admin.from("installments").select("id, installment_number, amount_cents, due_on, status, provider_charge_id")
+      const { data: installments, error: installmentsError } = await admin.from("installments").select("id, installment_number, amount_cents, due_on, provider_charge_id, boleto_url, agreement_id")
         .eq("sale_id", authorization.sale_id).not("status", "in", "(paid,cancelled)").gt("due_on", today).order("installment_number");
       if (installmentsError) {
         failed++;
@@ -258,6 +258,7 @@ export async function issueAutomaticInstallments(today: string) {
         continue;
       }
       for (const item of installments) {
+        if (item.provider_charge_id || item.boleto_url || item.agreement_id) continue;
         const days = businessDaysBetween(today, item.due_on, holidays);
         if (days < 3 || days > 10) continue;
         const { data: existing, error: operationError } = await admin.from("asaas_operations").select("id").eq("environment", config.environment).eq("kind", "charge").eq("target_reference", `installment:${item.id}`).in("state", ["creating", "created", "uncertain"]).maybeSingle();
