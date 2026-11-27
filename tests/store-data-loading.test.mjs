@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
-import { storeSaleStep } from "../src/lib/workflow/store-sale.ts";
+import { storeApplicationStep, storeSaleStep } from "../src/lib/workflow/store-sale.ts";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { storeSetupProgress } from "../src/lib/store/setup-progress.mjs";
 import * as listFilters from "../src/lib/store/list-filters.ts";
@@ -24,7 +24,7 @@ function loadModule(path, overrides) {
   const compiled = { exports: {} };
   const dependencies = {
     "server-only": {},
-    "@/lib/workflow/store-sale": { storeSaleStep },
+    "@/lib/workflow/store-sale": { storeApplicationStep, storeSaleStep },
     "@/lib/store/permissions": { storeCan },
     "@/lib/store/setup-progress.mjs": { storeSetupProgress },
     "@/lib/store/list-filters": listFilters,
@@ -153,6 +153,30 @@ function applicationPage(response = {}, { onLoad, onMembers, memberError = null 
 
 const renderedRows = (tree) => nodes(tree, (node) => node.type === "tbody").flatMap((tbody) => tbody.props.children);
 const rowIds = (tree) => renderedRows(tree).map((row) => row.key);
+
+test("the list and preview identify who needs to act using only the available journey state", async () => {
+  const base = { ...applications().rows[0], customer_name: "Cliente QA" };
+  const cases = [
+    ["submitted", {}, "CredMaisPay"],
+    ["needs_information", {}, "Loja"],
+    ["approved", {}, "Loja"],
+    ["draft", { discarded_at: base.created_at }, null],
+    ["sale_completed", { sale_status: "active", contract_status: "pending" }, "Cliente e loja"],
+    ["sale_completed", { sale_status: "active", contract_status: "accepted", entry_status: "pending", entry_cents: 500, entry_charge_method: "store_pix" }, "Loja"],
+    ["sale_completed", { sale_status: "active", contract_status: "accepted", entry_status: "paid", entry_cents: 500 }, null],
+    ["cancelled", {}, null],
+  ];
+  for (const [status, fields, owner] of cases) {
+    const { render } = applicationPage({ items: [{ ...base, status, display_status: status, ...fields }] });
+    const tree = await render({ ver: base.id });
+    const preview = nodes(tree, node => node.type === "PreviewDrawer")[0];
+    for (const scope of [renderedRows(tree)[0], preview]) {
+      const labels = nodes(scope, node => ["small", "li"].includes(node.type) && Array.isArray(node.props.children) && node.props.children[0] === "Quem precisa agir: ");
+      assert.deepEqual(labels.map(node => node.props.children[1]), owner ? [owner] : [], status);
+    }
+  }
+});
+
 const statusSelect = (tree) => nodes(tree, (node) => node.type === "select" && node.props.id === "store-status")[0];
 const statusCount = (tree, key) => {
   const option = nodes(statusSelect(tree), (node) => node.type === "option" && node.props.value === key)[0];

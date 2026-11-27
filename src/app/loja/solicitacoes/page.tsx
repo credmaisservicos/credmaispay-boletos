@@ -3,7 +3,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { SearchForm } from "@/components/search-form";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { StoreCrumb } from "@/components/store/store-crumb";
-import { storeSaleStep } from "@/lib/workflow/store-sale";
+import { storeApplicationStep, storeSaleStep, type StoreSaleStep } from "@/lib/workflow/store-sale";
 import { storeListPage } from "@/lib/store/list-filters";
 import { STORE_APPLICATION_GROUPS as GROUPS, storeApplicationAuthor, storeApplicationFilters, type StoreApplicationMember } from "@/lib/store/application-list";
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
@@ -119,25 +119,28 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const returnParam = applicationReturnParam(applicationListQuery(listHref.split("?")[1]));
   const detailHref = (id: string) => `/loja/solicitacoes/${id}${returnParam ? `?${returnParam}` : ""}`;
   const newForCustomer = `/loja/solicitacoes/nova?cliente=`;
-  /** Next step for the store on a row (also the main button of the preview). */
-  const actionFor = (row: Row) => {
-    const status = row.display_status;
+  const saleStepFor = (row: Row) => {
     const saleHref = `/loja/solicitacoes/${row.id}/venda${returnParam ? `?${returnParam}` : ""}`;
-    if (status === "approved" && canComplete) return { href: `${saleHref}#confirmar-venda`, label: "Concluir venda" };
-    if (row.sale_status === "active" && (row.contract_status === "pending" || (row.contract_status === "accepted" && row.entry_status === "pending" && Number(row.entry_cents) > 0))) {
-      const step = storeSaleStep({
-        detailHref: detailHref(row.id),
-        saleHref,
-        approved: false,
-        sale: {
-          status: row.sale_status, entry_cents: Number(row.entry_cents), entry_status: row.entry_status ?? "",
-          entry_charge_method: row.entry_charge_method,
-        },
-        contractStatus: row.contract_status, contractUnavailable: false, canAccept, canComplete, canEditDelivery: false,
-        delivery: null, deliveryUnavailable: false,
-      });
-      if (step?.action) return step.action;
-    }
+    const approved = row.display_status === "approved";
+    const sale = !approved && row.sale_status === "active" && (row.contract_status === "pending" || (row.contract_status === "accepted" && row.entry_status === "pending" && Number(row.entry_cents) > 0))
+      ? { status: row.sale_status, entry_cents: Number(row.entry_cents), entry_status: row.entry_status ?? "", entry_charge_method: row.entry_charge_method }
+      : null;
+    if (row.discarded_at || (!approved && !sale)) return null;
+    return storeSaleStep({
+      detailHref: detailHref(row.id), saleHref, approved, sale, contractStatus: row.contract_status ?? undefined,
+      contractUnavailable: false, canAccept, canComplete, canEditDelivery: false, delivery: null, deliveryUnavailable: false,
+    });
+  };
+  const ownerFor = (row: Row, saleStep: StoreSaleStep | null) => {
+    if (saleStep) return saleStep.owner;
+    // The list has no delivery or advance data to assign an owner after payment.
+    if (row.status === "sale_completed" || row.display_status === "expired") return null;
+    return storeApplicationStep({ status: row.status, detailHref: detailHref(row.id), discarded: Boolean(row.discarded_at) }).owner;
+  };
+  /** Next step for the store on a row (also the main button of the preview). */
+  const actionFor = (row: Row, saleStep: StoreSaleStep | null) => {
+    if (saleStep?.action) return saleStep.action;
+    const status = row.display_status;
     return status === "expired" && canSell
       ? { href: `${newForCustomer}${row.customer_id}${returnParam ? `&${returnParam}` : ""}`, label: "Nova solicitação" }
       : canSell && (row.status === "rejected" || row.status === "cancelled")
@@ -152,7 +155,9 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   // Preview drawer (?ver=<id>): only a row of the current filtered list, so the URL never reaches another store's data.
   const previewHref = (id: string) => `${listHref}${listHref.includes("?") ? "&" : "?"}ver=${id}`;
   const preview = typeof params.ver === "string" ? rows.find((row) => row.id === params.ver) ?? null : null;
-  const previewAction = preview ? actionFor(preview) : null;
+  const previewSaleStep = preview ? saleStepFor(preview) : null;
+  const previewAction = preview ? actionFor(preview, previewSaleStep) : null;
+  const previewOwner = preview ? ownerFor(preview, previewSaleStep) : null;
   const previewNext = preview && previewAction && !preview.discarded_at && !["Abrir", "Ver solicitação"].includes(previewAction.label) ? previewAction : null;
   // Result of the bulk discard: "<discarded>-<kept>".
   const [bulkDone, bulkKept] = /^\d{1,2}-\d{1,2}$/.test(params.lote ?? "") ? params.lote!.split("-").map(Number) : [0, 0];
@@ -222,12 +227,15 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         <tbody role="rowgroup">{rows.map((row) => {
           const cpf = row.cpf;
           const status = row.display_status;
-          const action = actionFor(row);
+          const saleStep = saleStepFor(row);
+          const action = actionFor(row, saleStep);
+          const owner = ownerFor(row, saleStep);
           return <tr role="row" key={row.id} data-preview={previewHref(row.id)} data-tone={applicationTone(status)} className={[preview?.id === row.id ? "is-active" : "", isWaiting(row) ? "is-waiting" : ""].filter(Boolean).join(" ") || undefined}>
             {canSell && <td role="cell" className="lv-check-cell"><BulkCheck id={row.id} draft={row.status === "draft" && !row.discarded_at} label={`Selecionar ${row.customer_name ?? "cliente"}, ${row.protocol}`} /></td>}
             <td role="cell">{row.discarded_at ? <strong className="row-title">{row.customer_name ?? "Cliente"}</strong> : <IntentLink href={detailHref(row.id)} className="row-title">{row.customer_name ?? "Cliente"}</IntentLink>}<small>{row.protocol}{cpf ? ` · CPF ${hideCpf(cpf)}` : ""} · <Link href={`/loja/clientes/${row.customer_id}`} className="row-subtle-link">ver cliente</Link></small>{isWaiting(row) && <span className="lv-waiting"><span className="om-live" aria-hidden="true" /><WaitTimer since={row.submitted_at ?? row.created_at} /></span>}</td>
             <td role="cell" data-label="Valor e parcelas"><strong className="block">{formatCents(row.proposed_sale_amount_cents)}</strong><small>{row.proposed_installment_count} × {formatCents(row.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency]}</small></td>
             <td role="cell" data-label="Situação">{statusBadge(row)}
+              {owner && <small>Quem precisa agir: {owner}</small>}
               {status === "approved" && daysLeft(row) !== null && <small className={daysLeft(row)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row)} dia(s)`}</small>}
               {row.status === "sale_completed" && Number(row.entry_cents ?? 0) > 0 && <small className={row.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>{row.entry_charge_method === "store_pix" && row.entry_status !== "paid" ? "Envio da entrada pendente" : `Entrada ${row.entry_status === "paid" ? "paga" : "pendente"}`}</small>}
               {row.status === "sale_completed" && row.contract_status && row.contract_status !== "cancelled" && <small className={row.contract_status === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {row.contract_status === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>
@@ -244,6 +252,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       <strong className="ob-big">{formatCents(preview.proposed_sale_amount_cents)}</strong>
       <p className="ob-quiet">{preview.proposed_installment_count} × {formatCents(preview.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[preview.proposed_payment_frequency]}{preview.sale_description ? ` · ${preview.sale_description}` : ""}</p>
       <ul className="lv-drawer-facts">
+        {previewOwner && <li>Quem precisa agir: {previewOwner}</li>}
         <li>Criada em {formatDateTime(preview.created_at)}</li>
         {preview.submitted_at && <li>Enviada à análise em {formatDateTime(preview.submitted_at)}{["submitted", "in_review"].includes(preview.status) ? ` · esperando ${waitedFor(preview.submitted_at)}` : ""}</li>}
         {preview.display_status === "approved" && daysLeft(preview) !== null && <li>{daysLeft(preview) === 0 ? "Aprovação vence hoje" : `Aprovação vence em ${daysLeft(preview)} dia(s)`}</li>}
