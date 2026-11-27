@@ -15,6 +15,11 @@ function load(path, overrides) {
   return module.exports;
 }
 
+const contractIdentity = load("../src/lib/identity/contract-capture.ts", {
+  "server-only": {},
+  "@/lib/identity/capture": load("../src/lib/identity/capture.ts", {}),
+});
+
 function setup({ acceptResult = { data: "accepted" }, throwOnAccept = false, persistAfterThrow = false, contractStatus = "pending", entryResult = "created", leaseStatus = "ready", needsRecentAuth = false } = {}) {
   const calls = [];
   const uploads = [];
@@ -139,6 +144,7 @@ test("public portal acceptance hashes the final named PDF and sends its evidence
   const entryIssues = [];
   const contract = { sale_id: "123e4567-e89b-12d3-a456-426614174000", body: "Contrato do portal.", sha256: "c".repeat(64), version: 4, status: "pending", accepted_at: null };
   const api = load("../src/app/api/contratos/aceite/route.ts", {
+    "@/lib/identity/contract-capture": contractIdentity,
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (name, args) => { calls.push({ name, args }); return name === "portal_contract" ? { data: contract } : { data: "accepted" }; }, storage: { from: () => ({ upload: async (path, bytes, options) => { calls.push({ name: "upload", path, bytes, options }); return { error: null }; }, remove: async () => ({ error: null }) }) } }) },
     "@/lib/contracts/pdf": { reserveContractPdf: reservePdf, contractPdfResponse: value => new Response(`${value.body}|${value.accepted_at}|${value.accepted_name}`), discardContractPdf: remove => remove(), reconcileContractPdfAcceptance: async (_admin, _saleId, _path, remove) => { await remove(); return false; } },
@@ -164,6 +170,7 @@ test("public portal treats a retry after committed acceptance as success", async
   const entryIssues = [];
   const contract = { sale_id: saleId, body: "Contrato do portal.", sha256: "c".repeat(64), version: 4, status: "accepted", accepted_at: "2026-11-22T12:00:00.000Z" };
   const api = load("../src/app/api/contratos/aceite/route.ts", {
+    "@/lib/identity/contract-capture": contractIdentity,
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async name => { calls.push(name); return { data: contract }; }, storage: { from: () => ({ upload: async () => { throw new Error("already accepted must not upload a second PDF"); } }) } }) },
     "@/lib/contracts/pdf": { contractPdfResponse: () => { throw new Error("already accepted must not regenerate the PDF"); }, reconcileContractPdfAcceptance: async () => false },
@@ -182,6 +189,7 @@ test("public portal removes the uploaded PDF when its acceptance RPC fails", asy
   const removals = [];
   const contract = { sale_id: "123e4567-e89b-12d3-a456-426614174000", body: "Contrato do portal.", sha256: "c".repeat(64), version: 4, status: "pending", accepted_at: null };
   const api = load("../src/app/api/contratos/aceite/route.ts", {
+    "@/lib/identity/contract-capture": contractIdentity,
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (name, args) => { calls.push({ name, args }); return name === "portal_contract" ? { data: contract } : { data: null, error: { message: "database unavailable" } }; }, storage: { from: () => ({ upload: async (path, bytes) => { calls.push({ name: "upload", path, bytes }); return { error: null }; }, remove: async paths => { removals.push(...paths); return { error: null }; } }) } }) },
     "@/lib/contracts/pdf": { reserveContractPdf: reservePdf, contractPdfResponse: value => new Response(value.body), discardContractPdf: remove => remove(), reconcileContractPdfAcceptance: async (_admin, _saleId, _path, remove) => { await remove(); return false; } },
