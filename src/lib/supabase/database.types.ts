@@ -677,6 +677,7 @@ export type Database = {
           discarded_at: string | null
           field_agent_id: string | null
           id: string
+          operator_priority: boolean
           product_id: string | null
           proposed_entry_cents: number
           proposed_first_due_on: string
@@ -706,6 +707,7 @@ export type Database = {
           discarded_at?: string | null
           field_agent_id?: string | null
           id?: string
+          operator_priority?: boolean
           product_id?: string | null
           proposed_entry_cents?: number
           proposed_first_due_on: string
@@ -735,6 +737,7 @@ export type Database = {
           discarded_at?: string | null
           field_agent_id?: string | null
           id?: string
+          operator_priority?: boolean
           product_id?: string | null
           proposed_entry_cents?: number
           proposed_first_due_on?: string

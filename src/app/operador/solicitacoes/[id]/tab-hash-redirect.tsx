@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { queueReturnHref } from "@/app/operador/queue-context";
 
 const TAB_BY_HASH: Record<string, string> = {
-  venda: "venda", acordo: "venda", contrato: "venda", entrada: "venda", cobranca: "cobranca", conversa: "conversa",
+  venda: "venda", acordo: "venda", contrato: "venda", entrada: "venda", cobranca: "cobranca", antecipacao: "antecipacao", conversa: "conversa",
   analise: "analise", documentos: "analise", pendencia: "analise", bureau: "analise", checklist: "analise", notas: "analise", historico: "historico",
 };
 const RETURN_KEY = "operator-detail-queue-return";
