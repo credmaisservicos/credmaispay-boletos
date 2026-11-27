@@ -45,7 +45,9 @@ test("daily cash CSV treats formula text after whitespace as plain text", async 
   const GET = load("../src/app/loja/caixa/exportar/route.ts", {
     "@/lib/auth/access": access,
     "@/lib/store/daily-cash": { cashDay: () => "2026-11-21", PAID_METHOD_LABELS: {}, RETAIL_METHOD_LABELS: {}, sellerName: (name) => name },
+    "@/lib/store/cash-register": {},
     "@/lib/store/permissions": { storeCan: () => true },
+    "@/lib/ui/labels": {},
     "@/lib/csv": csv,
   }).GET;
   const url = "https://example.test/loja/caixa/exportar";

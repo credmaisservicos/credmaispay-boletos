@@ -39,7 +39,8 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
   const canExport = cash && received && retailSales && sellerRows && storeCan(membership, "financeiro_exportar");
   return <div className="page-content store-list-page store-daily-cash ob-page cx-page">
     <div className="no-print"><FinanceHeading title="Movimento do dia" backHref={`/loja/financeiro?dia=${day}`} description={`${storeName} · ${formatDay(day)}${isToday ? " · hoje, consulta parcial" : " · horário de Brasília"}`}>
-      {canExport && <a className="button-secondary" href={`/loja/caixa/exportar?dia=${day}`}><Download size={16} aria-hidden="true" /> Exportar CSV do dia</a>}
+      <Link className="button-primary" href="/loja/caixa/operacao">Caixa em dinheiro</Link>
+      {canExport && <a className="button-secondary" href={`/loja/caixa/exportar?${new URLSearchParams({ dia: day, unidade: storeId })}`}><Download size={16} aria-hidden="true" /> Exportar CSV do dia</a>}
       {cash && <PrintCarnetButton label={isToday || !canExport ? "Imprimir resumo parcial" : "Imprimir fechamento"} />}
       {unit.multi && membership.role === "store_admin" && <Link className="button-secondary" href={`/unidades/resumo?${new URLSearchParams({ unidade: storeId, de: day, ate: day })}`}>Resumo das unidades neste dia</Link>}
     </FinanceHeading></div>

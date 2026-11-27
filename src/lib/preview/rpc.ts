@@ -648,6 +648,8 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     }) };
   }
 
+  if (name === "store_cash_register" && scope) return { data: { active: null, rows: [], count: 0, page: 1 } };
+
   if (name === "store_daily_cash" && scope && args.p_store_id === scope) {
     const day = String(args.p_day ?? today());
     const onDay = (value: unknown) => Boolean(value) && brazilDay(value) === day;

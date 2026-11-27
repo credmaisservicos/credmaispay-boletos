@@ -2,7 +2,9 @@ import type { NextRequest } from "next/server";
 import { getAccessContext } from "@/lib/auth/access";
 import { cashDay, PAID_METHOD_LABELS, RETAIL_METHOD_LABELS, sellerName, type DailyCash } from "@/lib/store/daily-cash";
 import { storeCan } from "@/lib/store/permissions";
-import { auditedCsvResponse } from "@/lib/csv";
+import { auditedCsvResponse, csvDateTime, csvMoney } from "@/lib/csv";
+import { CASH_MOVEMENT_LABELS, loadCashRegister, readCashRegisterPeriod } from "@/lib/store/cash-register";
+import { todayInBrazil } from "@/lib/ui/labels";
 
 const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
@@ -15,7 +17,21 @@ export async function GET(request: NextRequest) {
   const { data: blocked, error: blockedError } = await context.client.rpc("store_billing_block", { p_store_id: context.membership.store_id });
   if (blockedError || typeof blocked !== "boolean") return new Response("Não foi possível confirmar o acesso da loja. Tente novamente.", { status: 503 });
   if (blocked === true) return new Response("Loja bloqueada: regularize a mensalidade para exportar.", { status: 403 });
-  const day = cashDay(request.nextUrl.searchParams.get("dia"));
+  const params = request.nextUrl.searchParams;
+  if (params.get("movimentos") === "1") {
+    const period = readCashRegisterPeriod(Object.fromEntries(params), todayInBrazil());
+    const { data, error } = await loadCashRegister(context.client, period, 1, true);
+    if (error?.code === "22023") return new Response("Confira o período informado.", { status: 400 });
+    if (error?.code === "42501") return new Response("Acesso negado.", { status: 403 });
+    if (!data) return new Response("Não foi possível confirmar os movimentos do caixa.", { status: 503 });
+    const moneyOrBlank = (cents: number | null) => cents === null ? "" : csvMoney(cents);
+    return auditedCsvResponse(context.client, request, "loja/caixa", `movimentos-caixa-${period.from}-${period.to}.csv`,
+      ["Data e hora", "Movimento", "Sessão", "Valor (R$)", "Saldo esperado (R$)", "Diferença (R$)", "Motivo"], data.rows.map(row => [
+        csvDateTime(row.happened_at), CASH_MOVEMENT_LABELS[row.kind], row.session_id, csvMoney(row.amount_cents),
+        moneyOrBlank(row.expected_cents), moneyOrBlank(row.difference_cents), row.reason,
+      ]));
+  }
+  const day = cashDay(params.get("dia"));
   const { data, error } = await context.client.rpc("store_daily_cash", { p_store_id: context.membership.store_id, p_day: day });
   const cash = data as DailyCash | null;
   if (error || !cash) return new Response("Não foi possível gerar o arquivo.", { status: 500 });

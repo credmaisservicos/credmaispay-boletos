@@ -10283,6 +10283,14 @@ export type Database = {
         Args: { p_day: string; p_store_id: string }
         Returns: Json
       }
+      store_cash_register: {
+        Args: { p_from: string; p_to: string; p_page: number; p_export: boolean }
+        Returns: Json
+      }
+      store_cash_register_record: {
+        Args: { p_store: string; p_session: string | null; p_request_key: string; p_kind: string; p_amount_cents: number; p_reason: string | null; p_revision: number | null }
+        Returns: string
+      }
       store_finance_period: {
         Args: { p_from: string; p_to: string }
         Returns: { period: string; starts_on: string; ends_on: string; retail_cents: number; payout_cents: number | null; paid_cents: number; sales_cents: number }[]

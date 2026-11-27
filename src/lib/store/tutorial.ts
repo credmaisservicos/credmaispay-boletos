@@ -709,7 +709,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       },
       {
         slug: "movimento-do-dia",
-        title: "Fechar o movimento do dia",
+        title: "Conferir o movimento do dia",
         summary: "Resumo de vendas, entradas, cancelamentos e antecipações de um dia, para imprimir ou baixar.",
         access: "financeiro",
         keywords: "caixa fechamento dia imprimir csv vendas por vendedor",
@@ -723,7 +723,22 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Os valores não são o caixa físico da loja: mostram o crediário. Vendas canceladas não entram em Vendas.",
         ],
         links: [{ href: "/loja/caixa", label: "Movimento do dia" }, { href: "/loja/caixa/exportar", label: "Baixar CSV de hoje" }],
-        related: ["recebimentos", "saude-da-carteira"],
+        related: ["caixa-em-dinheiro", "recebimentos", "saude-da-carteira"],
+      },
+      {
+        slug: "caixa-em-dinheiro",
+        title: "Abrir e fechar o caixa em dinheiro",
+        summary: "Conte o dinheiro do balcão, registre movimentos e confira o saldo no fechamento.",
+        access: "financeiro",
+        keywords: "caixa dinheiro abertura fechamento saída despesa sangria suprimento",
+        steps: [
+          "Em Movimento do dia, abra Caixa em dinheiro e informe o valor inicial da gaveta.",
+          "Registre saídas, sangrias e suprimentos com motivo. Vendas pagas em dinheiro durante a abertura entram no saldo automaticamente.",
+          "Conte o dinheiro, abra Conferir e fechar e informe o valor contado. Se houver diferença, registre o motivo.",
+          "No Histórico do caixa, escolha o período. Quem tem permissão de exportação pode baixar o CSV.",
+        ],
+        links: [{ href: "/loja/caixa/operacao", label: "Caixa em dinheiro" }],
+        related: ["movimento-do-dia"],
       },
       {
         slug: "saude-da-carteira",
