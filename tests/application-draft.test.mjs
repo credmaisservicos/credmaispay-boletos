@@ -16,7 +16,7 @@ const saved = (at = Date.now()) => JSON.stringify({ at, values: { full_name: "Cl
 const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree && typeof tree === "object" ? [tree, ...nodes(tree.props?.children)] : [];
 
 function applicationHarness(entries = [], { unavailable = false } = {}) {
-  const storage = new Map(entries), reads = [], removed = [];
+  const storage = new Map(entries), reads = [], removed = [], confirmations = [];
   const hooks = [], effects = [];
   let cursor = 0;
   const react = {
@@ -37,6 +37,7 @@ function applicationHarness(entries = [], { unavailable = false } = {}) {
     "@/lib/ui/masks": { formatBytes: String, maskCep: String, maskCpf: String, maskPhone: String },
     "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/cep": { UFS }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/ui/field-checks": { customerFieldError: () => "" }, "@/lib/ui/image": {},
     "@/components/phone-upload-panel": { PhoneUploadPanel: "phone-upload" },
+    "@/components/confirmation-dialog": { useConfirmation: () => ({ ask: (request) => confirmations.push(request), dialog: null }) },
     "@/components/buyer-company-fields": { BuyerCompanyFields: "buyer-company-fields" },
     "@/lib/billing/buyer-company": { parseBuyerCompany: () => ({ ok: true, value: null }) },
   };
@@ -63,7 +64,7 @@ function applicationHarness(entries = [], { unavailable = false } = {}) {
     for (const effect of [...effects]) effect();
     return nodes(tree);
   }
-  return { storage, reads, removed, render, mount(key, extra) { render(key, extra); return render(key, extra); } };
+  return { storage, reads, removed, confirmations, render, mount(key, extra) { render(key, extra); return render(key, extra); } };
 }
 const recover = tree => tree.find(node => node.type === "button" && node.props.children === "Recuperar");
 const discard = tree => tree.find(node => node.type === "button" && node.props.children === "Descartar");
@@ -150,6 +151,9 @@ test("discard removes only the current scoped draft and leaves other accounts an
   const app = applicationHarness([[own, saved()], [other, saved()], [LEGACY, saved()]]);
   const button = discard(app.mount(own));
   assert.ok(button); button.props.onClick();
+  assert.deepEqual(app.removed, []);
+  assert.match(app.confirmations[0].title, /Descartar/);
+  app.confirmations[0].onConfirm();
   assert.deepEqual(app.removed, [own]);
   assert.ok(app.storage.has(other)); assert.ok(app.storage.has(LEGACY));
 });

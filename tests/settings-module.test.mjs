@@ -20,6 +20,29 @@ const preview = load("../src/lib/operator/settings-preview.ts", {
 const labels = load("../src/lib/operator/setting-labels.ts", { "@/lib/ui/labels": { formatCents: cents => String(cents) } });
 const history = load("../src/lib/operator/settings-history.ts", { "@/lib/operator/setting-labels": labels });
 
+test("undo waits for confirmation and resubmits the original validated form", () => {
+  let pending;
+  const { ConfirmButton } = load("../src/app/operador/configuracoes/settings-actions.tsx", {
+    "@/components/operator/settings-form": { SettingsSubmitButton: () => null },
+    "@/components/confirmation-dialog": { useConfirmation: () => ({ ask: (request) => { pending = request; }, dialog: null }) },
+  });
+  const undo = ConfirmButton({ children: "Desfazer", message: "Voltar à taxa anterior?" }).props.children[0];
+  const submissions = [];
+  let valid = false;
+  let prevented = false;
+  const form = { reportValidity: () => valid, requestSubmit: (button) => submissions.push(button) };
+  const button = { form };
+  undo.props.onClick({ currentTarget: button, preventDefault: () => { prevented = true; } });
+  assert.equal(pending, undefined);
+  valid = true;
+  undo.props.onClick({ currentTarget: button, preventDefault: () => { prevented = true; } });
+  assert.ok(prevented);
+  assert.deepEqual(submissions, []);
+  assert.equal(pending.detail.props.children, "Voltar à taxa anterior?");
+  pending.onConfirm();
+  assert.deepEqual(submissions, [button]);
+});
+
 test("the fees page restores the commercial default without replacing a stored monthly fee", async () => {
   const named = () => null;
   const settings = { monthly_fee_cents: 14990 };

@@ -16,6 +16,7 @@ import { customerFieldError, type CheckedField } from "@/lib/ui/field-checks";
 import { compressImage, photoQualityWarning } from "@/lib/ui/image";
 import { PhoneUploadPanel, type PhoneFile } from "@/components/phone-upload-panel";
 import { BuyerCompanyFields } from "@/components/buyer-company-fields";
+import { useConfirmation } from "@/components/confirmation-dialog";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 
 type InitialValues = Partial<Record<
@@ -141,6 +142,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   const dirty = useRef(false);
   const changeFrame = useRef<number | null>(null);
   const leaving = useRef(false);
+  const { ask, dialog } = useConfirmation();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   // Per-file state while sending (the storage client gives no byte progress): queued, sending, sent.
@@ -377,7 +379,13 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
     } catch { /* ignore */ }
     setDraftSavedAt(null);
   }
-  function discardDraft() { if (!window.confirm("Descartar a venda salva neste aparelho? Não será possível recuperar.")) return; try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } setDraftSavedAt(null); setLocalSavedAt(null); }
+  function discardDraft() {
+    ask({ title: "Descartar rascunho?", detail: "A venda salva neste aparelho será apagada.", label: "Descartar rascunho", onConfirm: () => {
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      setDraftSavedAt(null);
+      setLocalSavedAt(null);
+    } });
+  }
 
   useEffect(() => {
     if (!busy) return;
@@ -388,25 +396,29 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
 
   // Unsaved changes: confirm before leaving by a link (menu, Cancelar, Voltar) or closing the tab.
   useEffect(() => {
+    let continuing = false;
+    const continueWith = (action: () => void) => () => {
+      continuing = true;
+      try { action(); } finally { continuing = false; }
+    };
     const warn = (event: BeforeUnloadEvent) => {
-      if (dirty.current && !leaving.current && !document.documentElement.hasAttribute("data-unit-switch-confirmed")) event.preventDefault();
+      if (dirty.current && !leaving.current && !continuing && !document.documentElement.hasAttribute("data-unit-switch-confirmed")) event.preventDefault();
     };
     const onClick = (event: MouseEvent) => {
-      if (!dirty.current || leaving.current || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!dirty.current || leaving.current || continuing || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null;
-      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
-      if (!window.confirm("Sair sem enviar? Os dados preenchidos nesta ficha serão perdidos.")) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download") || anchor.getAttribute("href")?.startsWith("#")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      ask({ title: "Sair sem enviar?", detail: "Os dados preenchidos nesta ficha serão perdidos.", label: "Sair da ficha", onConfirm: continueWith(() => anchor.click()) });
     };
     // Switching unit from the menu is a form (Server Action), not a link: ask before it changes the unit of this tab.
     const onSubmit = (event: SubmitEvent) => {
-      if (!dirty.current || leaving.current || !(event.target as HTMLElement | null)?.closest("[data-unit-switch]")) return;
-      if (!window.confirm("Trocar de unidade sem enviar? Os dados e anexos desta ficha serão perdidos.")) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      const form = event.target;
+      if (!dirty.current || leaving.current || continuing || event.defaultPrevented || !(form instanceof HTMLFormElement) || !form.matches("[data-unit-switch]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      ask({ title: "Trocar de unidade sem enviar?", detail: "Os dados e anexos desta ficha serão perdidos.", label: "Trocar de unidade", onConfirm: continueWith(() => form.requestSubmit(event.submitter ?? undefined)) });
     };
     window.addEventListener("beforeunload", warn);
     document.addEventListener("click", onClick, true);
@@ -416,7 +428,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("submit", onSubmit, true);
     };
-  }, []);
+  }, [ask]);
 
   function fail(text: string, field?: HTMLElement | null) {
     leaving.current = false;
@@ -620,6 +632,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   const completedCount = completedSteps.filter(Boolean).length;
 
   return <form ref={formRef} noValidate className="application-form" onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); formRef.current?.requestSubmit(); } }} onSubmit={handleSubmit} onChange={(event) => { if (event.target instanceof HTMLInputElement && event.target.name === "consent") { dirty.current = true; refreshForm(); saveDraft(); } else markChanged(); }}>
+    {dialog}
     {draftSavedAt && <div className="info-banner" role="status">Há uma venda não enviada salva neste aparelho, sem os dados do cliente ({new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(draftSavedAt))}). <button type="button" className="table-link" onClick={restoreDraft}>Recuperar</button> · <button type="button" className="table-link" onClick={discardDraft}>Descartar</button></div>}
     {draftRestored && <div className="info-banner" role="status">Ficha recuperada. Confira: {count} parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · venda de {currency.format(saleAmountCents / 100)} · entrada de {currency.format(entryAmountCents / 100)}. O limite desta loja é {maxInstallments} parcelas. Anexe novamente os arquivos deste aparelho.</div>}
     <div className="lv-wizard">
