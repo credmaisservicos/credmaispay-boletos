@@ -14,4 +14,4 @@ export type ContactChangeSummary = {
   requires_old: boolean; own: boolean;
   actor_id?: string | null; reason?: string | null; verification_method?: string | null; evidence_reference?: string | null;
 };
-export type CustomerContactInfo = { phone: string; email: string; history: ContactChangeSummary[] };
+export type CustomerContactInfo = { phone: string; email: string | null; history: ContactChangeSummary[] };

@@ -292,7 +292,8 @@ test("customer registration returns the typed values on error", async () => {
   assert.equal(invalid.values.full_name, "Maria Souza");
   assert.equal(calls.length, 1, "the invalid CPF never reaches the database");
   const registrationFormSource = readFileSync(src("components/customer-registration-form.tsx"), "utf8");
-  assert.match(registrationFormSource, /const value = String\(state\.values\?\.\[name\] \?\? customer\?\.\[name\]/);
+  assert.match(registrationFormSource, /const saved = name === "email" \? existingEmail : customer\?\.\[name\]/);
+  assert.match(registrationFormSource, /const value = String\(state\.values\?\.\[name\] \?\? saved/);
   assert.match(registrationFormSource, /defaultValue=\{mask \? mask\(value\) : value\}/);
 });
 

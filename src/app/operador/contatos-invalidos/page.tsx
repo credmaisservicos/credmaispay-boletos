@@ -5,11 +5,12 @@ import { CheckCircle2, MessageCircle, Phone } from "lucide-react";
 import { ActionMenu } from "@/components/action-menu";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
+import { isLegacyImportedCustomerEmail } from "@/lib/customer/email";
 import { initials, telHref, whatsappHref } from "@/lib/operator/sales-customers-view";
 import { formatCpf } from "@/lib/ui/labels";
 import "./contatos-invalidos.css";
 
-type Row = { customer_id: string; cpf: string; full_name: string; phone: string; email: string; store_name: string; problems: string[] };
+type Row = { customer_id: string; cpf: string; full_name: string; phone: string; email: string | null; store_name: string; problems: string[] };
 const PROBLEMS: Record<string, string> = { telefone: "Telefone incompleto", celular: "Celular sem o 9", email: "Sem e-mail válido" };
 
 /** Customers that can't receive reminders or collection messages, as an attention list: summary, causes, stores that need to update, and a card per customer. */
@@ -47,13 +48,13 @@ export default async function InvalidContactsPage({ searchParams }: { searchPara
         <button type="submit" className="ob-btn is-dark">Aplicar</button>
       </form>
       <div className="ob-list-meta">
-        <span>{visible.length} {visible.length === 1 ? "cadastro" : "cadastros"}{rows.length >= 1000 && " no recorte dos primeiros 1.000"}</span>
+        <span>{visible.length} {visible.length === 1 ? "cadastro" : "cadastros"}{rows.length >= 500 && " no recorte dos primeiros 500"}</span>
         {(query || problem) && <Link href="/operador/contatos-invalidos">Limpar filtros</Link>}
       </div>
     </section>}
     {!error && rows.length > 0 && visible.length === 0 && <p className="ob-card ob-quiet">Nenhum cadastro com estes filtros.</p>}
-    {!error && rows.length === 0 ? <section className="ob-card ci-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum contato inválido.</strong><span>Quando um cliente for cadastrado com telefone curto, celular sem o 9 ou e-mail de enchimento, ele aparece aqui para você corrigir ou pedir à loja.</span><Link className="ob-btn is-dark" href="/operador/clientes">Ver clientes</Link></section> : visible.length > 0 && <ul className="ci-cards om-stagger" aria-label="Clientes com contato inválido">{visible.map((row) => {
-      const noEmail = row.email.endsWith("@cliente.invalid");
+    {!error && rows.length === 0 ? <section className="ob-card ci-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum contato inválido.</strong><span>Cadastros sem e-mail válido ou com telefone incompleto aparecem aqui para conferência.</span><Link className="ob-btn is-dark" href="/operador/clientes">Ver clientes</Link></section> : visible.length > 0 && <ul className="ci-cards om-stagger" aria-label="Clientes com contato inválido">{visible.map((row) => {
+      const noEmail = !row.email || isLegacyImportedCustomerEmail(row.cpf, row.email);
       return <li key={row.customer_id} className="ob-card ci-card">
         <div className="ci-id"><span className="ob-ico" aria-hidden="true">{initials(row.full_name)}</span><div><Link className="row-title" href={cpfHref(row.cpf)}>{row.full_name}</Link><small>{formatCpf(row.cpf)} · {row.store_name}</small></div></div>
         <div className="ob-chips">{row.problems.map((problem) => <span key={problem} className="tag-pill">{PROBLEMS[problem] ?? problem}</span>)}</div>

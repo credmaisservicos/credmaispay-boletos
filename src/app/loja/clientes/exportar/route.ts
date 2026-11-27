@@ -1,4 +1,5 @@
 import { getAccessContext } from "@/lib/auth/access";
+import { isLegacyImportedCustomerEmail } from "@/lib/customer/email";
 import { csvDateTime, auditedCsvResponse } from "@/lib/csv";
 import { selectByIds } from "@/lib/queries/batch";
 import { storeCan } from "@/lib/store/permissions";
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
   const search = new URL(request.url).searchParams;
   // Same search term as the list page (including the document `ref`).
   const { term: rawQuery } = searchTerm(Object.fromEntries(search));
-  type Row = { id: string; full_name: string; cpf: string; birth_date: string | null; phone: string; email: string; city: string | null; state: string | null; created_at: string };
+  type Row = { id: string; full_name: string; cpf: string; birth_date: string | null; phone: string; email: string | null; city: string | null; state: string | null; created_at: string };
   const columns = "id, full_name, cpf, birth_date, phone, email, city, state, created_at";
   // Same filters as the customer list (segment, neighborhood, minimum spent): the ids come from the list function
   // (row-level security applies), 200 per page up to 20,000 customers, then the full rows by id.
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
     if (rowsError) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
     rows.sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR"));
     return auditedCsvResponse(context.client, request, "loja/clientes", "clientes.csv", ["Nome", "CPF", "Nascimento", "Telefone", "E-mail", "Cidade", "UF", "Cadastrado em"],
-      rows.map((row) => [row.full_name, row.cpf, row.birth_date ?? "", row.phone, row.email, row.city ?? "", row.state ?? "", csvDateTime(row.created_at)]));
+      rows.map((row) => [row.full_name, row.cpf, row.birth_date ?? "", row.phone, isLegacyImportedCustomerEmail(row.cpf, row.email) ? "" : row.email ?? "", row.city ?? "", row.state ?? "", csvDateTime(row.created_at)]));
   }
 
 }

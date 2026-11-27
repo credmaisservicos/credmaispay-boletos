@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
 import { customerRpc, customerToken, newSessionToken, requireCustomerOverview, sha256 } from "@/lib/customer/session";
 import { contactCodeHash, type CustomerContactInfo } from "@/lib/customer/contact-verification";
+import { usableCustomerEmail } from "@/lib/customer/email";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isPreviewMode } from "@/lib/preview/client";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
@@ -14,7 +15,7 @@ import { sendCustomerMessage } from "@/lib/messages/welcome";
 export type ContactChangeState = {
   message?: string; error?: boolean; id?: string; channel?: "phone" | "email"; requiresOld?: boolean; expiresAt?: string; complete?: boolean;
 };
-type Started = { status: string; id: string; channel: "phone" | "email"; new_value: string; old_contacts: { phone: string; email: string }[]; expires_at: string; requires_old: boolean };
+type Started = { status: string; id: string; channel: "phone" | "email"; new_value: string; old_contacts: { phone: string; email: string | null }[]; expires_at: string; requires_old: boolean };
 const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 const unavailable = { error: true, message: "Não foi possível concluir agora. Atualize a página e confira a solicitação antes de tentar novamente." };
 const RESULTS: Record<string, string> = {
@@ -65,7 +66,7 @@ export async function startCustomerContactChange(_previous: ContactChangeState, 
   const channel = z.enum(["phone", "email"]).safeParse(field(data, "channel"));
   if (!channel.success) return { error: true, message: RESULTS.invalid };
   const value = channel.data === "phone" ? field(data, "value").replace(/\D/g, "") : field(data, "value").toLowerCase();
-  if (!(channel.data === "phone" ? /^\d{10,11}$/.test(value) : z.email().max(254).safeParse(value).success)) return { error: true, message: RESULTS.invalid };
+  if (!(channel.data === "phone" ? /^\d{10,11}$/.test(value) : usableCustomerEmail(value) && z.email().max(254).safeParse(value).success)) return { error: true, message: RESULTS.invalid };
   const base = (process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL ?? "").replace(/\/+$/, "");
   if (authorized.actor && !base) return { error: true, message: "O endereço público do app precisa estar configurado para enviar a confirmação ao cliente." };
   let id: string = randomUUID();
@@ -106,14 +107,14 @@ export async function startCustomerContactChange(_previous: ContactChangeState, 
     const next = await sendCode(channel.data === "phone" ? { phone: value } : { email: value }, code, "o novo contato");
     const nextAccepted = channel.data === "phone" ? next.whatsapp : next.email;
     if (started.requires_old) {
-      const oldTargets = [...new Set(started.old_contacts.map((target) => channel.data === "phone" ? target.phone : target.email).filter(Boolean))];
+      const oldTargets = [...new Set(started.old_contacts.map((target) => channel.data === "phone" ? target.phone : usableCustomerEmail(target.email)).filter((target): target is string => Boolean(target)))];
       const oldResults = await Promise.all(oldTargets.map((target) => sendCode(channel.data === "phone" ? { phone: target } : { email: target }, oldCode, "o contato antigo")));
       accepted = nextAccepted && oldResults.some((result) => channel.data === "phone" ? result.whatsapp : result.email);
     } else {
       // Recovery alerts contain no OTP, new destination, CPF or purchase data.
       const oldTargets = [
         ...[...new Set(started.old_contacts.map((target) => target.phone).filter((phone) => /^\d{10,11}$/.test(phone)))].map((phone) => ({ phone, email: undefined })),
-        ...[...new Set(started.old_contacts.map((target) => target.email).filter((email) => z.email().safeParse(email).success))].map((email) => ({ email, phone: undefined })),
+        ...[...new Set(started.old_contacts.map((target) => usableCustomerEmail(target.email)).filter((email): email is string => email !== null))].map((email) => ({ email, phone: undefined })),
       ];
       const alerts = await Promise.all(oldTargets.map((target) => sendCustomerMessage({ ...target,
         whatsappText: "CredMaisPay: foi iniciada uma recuperação do seu contato de acesso pelo atendimento. Se não reconhece o pedido, fale com a CredMaisPay imediatamente.",

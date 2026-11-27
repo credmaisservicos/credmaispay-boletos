@@ -5,6 +5,7 @@ import test from "node:test";
 import ts from "typescript";
 import { storeContactPhone } from "../src/lib/store/list-filters.ts";
 import { operatorCan } from "../src/lib/operator/permissions.ts";
+import * as customerEmail from "../src/lib/customer/email.ts";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -14,6 +15,7 @@ function load(path, imports) {
   new Function("require", "module", "exports", js)(name => {
     if (Object.hasOwn(imports, name)) return imports[name];
     if (name === "server-only") return {};
+    if (name === "@/lib/customer/email") return customerEmail;
     if (name === "react/jsx-runtime" || name === "node:crypto") return require(name);
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;

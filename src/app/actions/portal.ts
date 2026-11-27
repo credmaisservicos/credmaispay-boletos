@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
+import { usableCustomerEmail } from "@/lib/customer/email";
 import { logger } from "@/lib/logger";
 import { emailLayout } from "@/lib/email/layout";
 
@@ -41,7 +42,8 @@ export async function createCustomerPortalLink(_previous: PortalLinkState, formD
   const { data: sale } = await context.client.from("sales").select("application_id").eq("id", saleId.data).maybeSingle();
   const { data: application } = sale ? await context.client.from("applications").select("customer_id, protocol").eq("id", sale.application_id).maybeSingle() : { data: null };
   const { data: customer } = application ? await context.client.from("customers").select("full_name, email").eq("id", application.customer_id).maybeSingle() : { data: null };
-  if (!customer?.email) return { url, emailed: false, message: "Link gerado, mas o cliente não tem e-mail cadastrado." };
+  const email = usableCustomerEmail(customer?.email);
+  if (!customer || !email) return { url, emailed: false, message: "Link gerado, mas o cliente não tem e-mail cadastrado." };
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -49,7 +51,7 @@ export async function createCustomerPortalLink(_previous: PortalLinkState, formD
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from,
-        to: [customer.email],
+        to: [email],
         subject: "Seu carnê CredMaisPay",
         html: emailLayout({ title: "Seu carnê CredMaisPay", paragraphs: [`Olá, ${customer.full_name.split(" ")[0] || "cliente"}.`, `Acompanhe as parcelas da sua compra${application?.protocol ? ` (protocolo ${application.protocol})` : ""}, abra os boletos e copie a linha digitável pelo botão abaixo. Você pode pagar qualquer parcela a qualquer momento.`], button: { label: "Abrir meu carnê", url }, note: "Este link é pessoal. Não compartilhe." }),
       }),

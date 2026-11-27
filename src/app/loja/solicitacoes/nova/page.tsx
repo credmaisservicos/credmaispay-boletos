@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { usableCustomerEmail } from "@/lib/customer/email";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -103,7 +104,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
           cpf: customer.cpf,
           birth_date: customer.birth_date ?? "",
           phone: customer.phone,
-          email: customer.email,
+          email: usableCustomerEmail(customer.email) ?? "",
           postal_code: customer.postal_code ?? "",
           address_line: customer.address_line ?? "",
           address_number: customer.address_number ?? "",
@@ -136,7 +137,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     if (customer) {
       draftOrigin = `cliente:${cliente}`;
       initialValues = {
-        full_name: customer.full_name, cpf: customer.cpf, birth_date: customer.birth_date ?? "", phone: customer.phone, email: customer.email,
+        full_name: customer.full_name, cpf: customer.cpf, birth_date: customer.birth_date ?? "", phone: customer.phone, email: usableCustomerEmail(customer.email) ?? "",
         postal_code: customer.postal_code ?? "", address_line: customer.address_line ?? "", address_number: customer.address_number ?? "",
         address_complement: customer.address_complement ?? "", neighborhood: customer.neighborhood ?? "", city: customer.city ?? "",
         state: customer.state ?? "", occupation: customer.occupation ?? "",

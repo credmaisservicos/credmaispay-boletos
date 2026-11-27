@@ -20,7 +20,7 @@ async function access() {
 }
 const schema = z.object({
   full_name: z.string().trim().min(2).max(180), cpf: z.string().refine(validCpf, "Informe um CPF válido."),
-  phone: z.string().regex(/^\d{10,11}$/, "Informe telefone com DDD."), email: z.email().max(254),
+  phone: z.string().regex(/^\d{10,11}$/, "Informe telefone com DDD."), email: z.email().max(254).nullable(),
   birth_date: z.iso.date().refine((v) => v >= "1900-01-01" && v < todayInBrazil()).nullable(),
   postal_code: z.string().regex(/^\d{8}$/).nullable(), address_line: z.string().max(180).nullable(), address_number: z.string().max(30).nullable(),
   address_complement: z.string().max(100).nullable(), neighborhood: z.string().max(100).nullable(), city: z.string().max(100).nullable(),
@@ -35,8 +35,10 @@ export async function saveCustomerRegistration(_previous: CustomerRegistrationSt
   const storeId = operator ? field(data, "store_id") : membership.store_id!;
   if ((id && !z.uuid().safeParse(id).success) || !z.uuid().safeParse(storeId).success || (operator && !id)) return { error: "Cadastro inválido. Abra a ficha novamente.", values };
   const optional = (key: string) => field(data, key) || null;
+  const email = optional("email");
+  if (!id && email === null) return { error: "Informe o e-mail do novo cadastro.", values };
   const parsed = schema.safeParse({
-    full_name: field(data, "full_name"), cpf: field(data, "cpf").replace(/\D/g, ""), phone: field(data, "phone").replace(/\D/g, ""), email: field(data, "email"),
+    full_name: field(data, "full_name"), cpf: field(data, "cpf").replace(/\D/g, ""), phone: field(data, "phone").replace(/\D/g, ""), email,
     birth_date: optional("birth_date"), postal_code: field(data,"postal_code").replace(/\D/g, "") || null,
     address_line: optional("address_line"), address_number: optional("address_number"), address_complement: optional("address_complement"), neighborhood: optional("neighborhood"),
     city: optional("city"), state: optional("state")?.toUpperCase() ?? null, occupation: optional("occupation"), monthly_income_cents: optional("monthly_income") ? parseMoneyCents(field(data,"monthly_income")) : null,

@@ -26,6 +26,7 @@ import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { formatCnpj } from "@/lib/validation/cnpj";
 import { hideEmail, hidePhone } from "@/lib/ui/masks";
+import { usableCustomerEmail } from "@/lib/customer/email";
 
 const ENTRY_ERRORS: Record<string, string> = {
   vencimento: "Confira o primeiro vencimento. Escolha uma data entre hoje e os próximos 90 dias.",
@@ -110,6 +111,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const accepted = contract?.status === "accepted";
   const waiting = Boolean(sale && sale.status === "active" && ((entryNeeded && !entryPaid && sale.entry_status !== "cancelled") || contract?.status === "pending"));
   const customerPhone = customer.phone.replace(/\D/g, "");
+  const customerEmail = usableCustomerEmail(customer.email);
   const firstBoletoReady = Boolean(firstInstallment?.boleto_url || firstInstallment?.digitable_line);
   const boletoPending = accepted && Boolean(firstInstallment && !["paid", "cancelled"].includes(firstInstallment.status) && !firstBoletoReady && automatic?.status !== "active");
   const entryIssue = sale && !sale.entry_pix_copy_paste && automatic?.status !== "active" ? entryIssueMessage(sale.entry_issue_status) : null;
@@ -184,8 +186,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         <div className="ob-head"><h2 id="await-accept">Link de aceite</h2><span className="om-live" aria-hidden="true" /></div>
         {canAccept ? <>
           <p>Envie o link ao contato cadastrado ou mostre o QR para o cliente aceitar o contrato no celular. Esta tela atualiza quando ele aceitar.</p>
-          <SaleLinksPanel saleId={sale.id} hasPhone={customerPhone.length >= 10} hasEmail={Boolean(customer.email?.trim())}
-            phoneHint={hidePhone(customer.phone)} emailHint={hideEmail(customer.email ?? "")} initialUrl={initialPortalUrl} hasActiveLink={Boolean(activePortalLink)} />
+          <SaleLinksPanel saleId={sale.id} hasPhone={customerPhone.length >= 10} hasEmail={Boolean(customerEmail)}
+            phoneHint={hidePhone(customer.phone)} emailHint={hideEmail(customerEmail ?? "")} initialUrl={initialPortalUrl} hasActiveLink={Boolean(activePortalLink)} />
           {(lastLinkAttempt || activePortalLink) && <p className="ob-quiet">
             {lastLinkAttempt && <>Última tentativa de envio: {formatDateTime(lastLinkAttempt.created_at)}. </>}
             {activePortalLink && <>Link ativo até {formatDateTime(activePortalLink.expires_at)}.</>}

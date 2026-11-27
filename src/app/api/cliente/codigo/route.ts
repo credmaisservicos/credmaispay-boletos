@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     try {
       const { data: contacts, error: lookupError } = await admin.rpc("customer_login_contacts", { p_cpf: cpf });
       if (lookupError) { logger.warn({}, "Customer login contact lookup failed"); return; }
-      const list = (contacts ?? []) as { phone: string; email: string }[];
+      const list = contacts ?? [];
       const requestId = randomUUID();
       const text = `CredMaisPay: seu código para entrar no app do cliente é ${code}. Vale por 10 minutos. Não compartilhe.`;
       for (const [index, contact] of list.entries()) {

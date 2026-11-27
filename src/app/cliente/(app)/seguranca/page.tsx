@@ -14,6 +14,7 @@ import { CustomerContactHistory } from "@/components/customer-contact-history";
 import { BackToAccount } from "../back-to-account";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CONTACT_PREFERENCES_ANCHOR } from "@/lib/customer/contact-preferences";
+import { usableCustomerEmail } from "@/lib/customer/email";
 import { CustomerTransferConsents } from "./transfer-consents";
 import { CustomerRepurchaseConsents } from "./repurchase-consents";
 
@@ -60,7 +61,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     <section className="capp-card" id="contatos">
       <div className="capp-card-head"><Smartphone size={18} /><h3 className="flex-1 text-[length:var(--c-text-lg)] font-bold leading-tight">Meus contatos de acesso</h3></div>
       {contactInfo ? <>
-        <p className="capp-muted">Telefone: {contactInfo.phone} · E-mail: {contactInfo.email}</p>
+        <p className="capp-muted">Telefone: {contactInfo.phone} · E-mail: {usableCustomerEmail(contactInfo.email) ?? "Sem e-mail cadastrado"}</p>
         <CustomerContactVerification active={contactInfo.history.find((change) => change.status === "active" && !change.expired)} />
         <CustomerContactHistory history={contactInfo.history} />
       </> : <p className="capp-muted" role="status">{token ? "Não foi possível carregar seus contatos. Atualize a página para tentar novamente." : "Na demonstração, a troca de contatos fica desativada."}</p>}

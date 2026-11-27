@@ -1,5 +1,6 @@
 import { ModalAction } from "@/components/modal-action";
 import { maskPhone } from "@/lib/ui/masks";
+import { isLegacyImportedCustomerEmail } from "@/lib/customer/email";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import { updateCustomerReference } from "@/app/actions/customer-management";
 import { ActionMenu } from "@/components/action-menu";
@@ -124,7 +125,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
       <summary className="disclosure-button"><UserRound size={15} className="mr-1 inline" aria-hidden /> Dados cadastrais</summary>
       {canManage && <p className="ob-quiet">Use Ações para editar o cadastro.</p>}
       <div className="detail-data-grid">
-        <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
+        <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={isLegacyImportedCustomerEmail(customer.cpf, customer.email) ? null : customer.email} />
         <Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} /><Data label="Profissão" value={customer.occupation ?? "—"} />
         <Data label="Renda informada" value={customer.monthly_income_cents == null ? "—" : formatCents(customer.monthly_income_cents)} />
         <Data label="Endereço" value={[customer.address_line, customer.address_number, customer.address_complement].filter(Boolean).join(", ")} />

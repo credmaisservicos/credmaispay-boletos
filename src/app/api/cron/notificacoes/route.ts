@@ -12,6 +12,7 @@ import { collectionNoticeContact } from "@/lib/messages/collection-contact";
 import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, sendTextWithFallbackReceipt, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { evolutionCollectionInboundConfig } from "@/lib/whatsapp/collection-inbound";
 import { emailFromText, emailLayout } from "@/lib/email/layout";
+import { usableCustomerEmail } from "@/lib/customer/email";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { pushFeeBlockWarning } from "@/lib/push/send";
@@ -23,7 +24,7 @@ import { deliverStoreTermsChangeNotice } from "@/lib/contracts/store-terms-chang
 type NotificationJob = {
   job_id: string;
   channel: "email" | "whatsapp";
-  customer_email: string;
+  customer_email: string | null;
   customer_phone: string;
   customer_name: string;
   due_on: string;
@@ -99,6 +100,8 @@ function lateSentence(job: NotificationJob, policy: CollectionPolicy, late: numb
 }
 
 async function deliverEmail(job: NotificationJob, contact: NoticeContact) {
+  const email = usableCustomerEmail(job.customer_email);
+  if (!email) throw new Error("email_unavailable");
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from) throw new Error("resend_not_configured");
@@ -121,7 +124,7 @@ async function deliverEmail(job: NotificationJob, contact: NoticeContact) {
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-${job.job_id}` },
     body: JSON.stringify({
       from,
-      to: [job.customer_email],
+      to: [email],
       subject: message.subject.slice(0, 200) || "Lembrete de boleto CredMaisPay",
       html: finalHtml,
     }),
@@ -324,7 +327,7 @@ export async function POST(request: Request) {
   return finishRun({ claimed: jobs.length, sent, failed }, receipts);
 }
 
-type Receipt = { receipt_id: string; channel: "email" | "whatsapp"; customer_email: string; customer_phone: string; customer_name: string; amount_cents: number; paid_amount_cents: number | null; label: string; protocol: string };
+type Receipt = { receipt_id: string; channel: "email" | "whatsapp"; customer_email: string | null; customer_phone: string; customer_name: string; amount_cents: number; paid_amount_cents: number | null; label: string; protocol: string };
 
 /** "Payment received" messages (queued by the database when an installment is paid). */
 async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, channels: Array<"email" | "whatsapp">) {
@@ -343,12 +346,13 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
     let errorCode: string | null = null;
     try {
       if (receipt.channel === "email") {
+        const email = usableCustomerEmail(receipt.customer_email);
         const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
-        if (!apiKey || !from || !receipt.customer_email) throw new Error("email_unavailable");
+        if (!apiKey || !from || !email) throw new Error("email_unavailable");
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST", signal: AbortSignal.timeout(15_000),
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-receipt-${receipt.receipt_id}` },
-          body: JSON.stringify({ from, to: [receipt.customer_email], subject: renderMessage(template.subject ?? "Pagamento recebido", values).slice(0, 200),
+          body: JSON.stringify({ from, to: [email], subject: renderMessage(template.subject ?? "Pagamento recebido", values).slice(0, 200),
             html: emailFromText(body, { title: "Pagamento recebido", tone: "good", note: "Guarde este e-mail como comprovante do recebimento." }) }),
         });
         if (!response.ok) throw new Error(`resend_http_${response.status}`);

@@ -2,11 +2,12 @@
 import { useActionState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { saveCustomerRegistration, type CustomerRegistrationState } from "@/app/actions/customer-management";
+import { isLegacyImportedCustomerEmail } from "@/lib/customer/email";
 import { fillAddressFromCep, UFS } from "@/lib/ui/cep";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 
 export type CustomerRegistration = {
-  id:string; store_id:string; full_name:string; cpf:string; phone:string; email:string; birth_date:string|null; postal_code:string|null;
+  id:string; store_id:string; full_name:string; cpf:string; phone:string; email:string|null; birth_date:string|null; postal_code:string|null;
   address_line:string|null; address_number:string|null; address_complement:string|null; neighborhood:string|null; city:string|null; state:string|null;
   occupation:string|null; monthly_income_cents:number|null;
 };
@@ -26,12 +27,14 @@ export function CustomerRegistrationForm({ customer, contactsLocked = false, rec
   useEffect(() => {
     if (state.error) errorRef.current?.focus();
   }, [state]);
+  const existingEmail = customer && !isLegacyImportedCustomerEmail(customer.cpf, customer.email) ? customer.email : null;
 
   const input = (name: keyof CustomerRegistration, label: string, maxLength: number, type = "text") => {
-    const required = ["full_name", "cpf", "phone", "email"].includes(name);
+    const required = ["full_name", "cpf", "phone"].includes(name) || (name === "email" && (!customer || Boolean(existingEmail?.trim())));
     const lockedContact = contactsLocked && (name === "phone" || name === "email");
     const mask = MASKS[name];
-    const value = String(state.values?.[name] ?? customer?.[name] ?? prefill?.[name as "full_name" | "phone"] ?? "");
+    const saved = name === "email" ? existingEmail : customer?.[name];
+    const value = String(state.values?.[name] ?? saved ?? prefill?.[name as "full_name" | "phone"] ?? "");
     return <div className="form-field">
       <label htmlFor={`registration-${name}`}>{label}{required && !lockedContact ? " (obrigatório)" : ""}</label>
       <input id={`registration-${name}`} name={name} type={type} inputMode={INPUT_MODES[name]} maxLength={mask ? undefined : maxLength}

@@ -6,6 +6,7 @@ import ts from "typescript";
 import * as commercial from "../src/lib/commercial-reporting.ts";
 import * as rules from "../src/lib/store-modules.ts";
 import { noteUndoRemaining } from "../src/lib/store/note-undo.ts";
+import * as customerEmail from "../src/lib/customer/email.ts";
 const require = createRequire(import.meta.url);
 const ID = "11111111-1111-4111-8111-111111111111";
 function load(path, imports = {}) {
@@ -93,7 +94,7 @@ test("preview aftersale RPC filters name, product and protocol before pagination
     { id: "qa-late", store_id: "own", sale_id: "a1204", kind: "in_review", scheduled_on: "2020-01-01", created_at: "2026-11-10T12:00:00Z" },
     { id: "qa-done", store_id: "own", sale_id: "a1203", kind: "delivered", scheduled_on: "2020-01-01", created_at: "2026-11-10T12:00:00Z" },
   ];
-  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "server-only": {}, "@/lib/preview/fixtures": { PREVIEW_TABLES: { customers, applications, sales, store_aftersale_events } } });
+  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "server-only": {}, "@/lib/customer/email": customerEmail, "@/lib/preview/fixtures": { PREVIEW_TABLES: { customers, applications, sales, store_aftersale_events } } });
   const result = previewRpc("store_aftersales_page", { p_query: "ana", p_page: 51, p_id: "foreign" }, "own").data;
   assert.equal(result.total, 1205); assert.equal(result.items.length, 20); assert.equal(result.focused, null);
   assert.equal(previewRpc("store_aftersales_page", { p_query: "Geladeira" }, "own").data.total, 1205);

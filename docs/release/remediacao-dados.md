@@ -118,10 +118,13 @@ where a.status = 'approved'
 
 ## F14-25 / F6-05 — E-mails inventados na importação
 
+O importador antigo gravava o CPF da própria ficha no endereço. A contagem abaixo considera apenas essa combinação exata. A migration `202611260440` permite e-mail nulo, e a limpeza dos registros existentes depende da decisão D20.
+
 ```sql
 select count(*) as clientes, count(distinct store_id) as lojas
 from public.customers
-where email like 'sem-email+%@cliente.invalid';
+where cpf ~ '^[0-9]{11}$'
+  and email = 'sem-email+' || cpf || '@cliente.invalid';
 ```
 
 ## F15-01 — Parcelas pagas com estorno ou chargeback no Asaas

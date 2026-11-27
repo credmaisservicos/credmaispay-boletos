@@ -2449,7 +2449,7 @@ export type Database = {
           cpf: string
           created_at: string
           created_by: string
-          email: string
+          email: string | null
           full_name: string
           id: string
           monthly_income_cents: number | null
@@ -2471,7 +2471,7 @@ export type Database = {
           cpf: string
           created_at?: string
           created_by: string
-          email: string
+          email?: string | null
           full_name: string
           id?: string
           monthly_income_cents?: number | null
@@ -2493,7 +2493,7 @@ export type Database = {
           cpf?: string
           created_at?: string
           created_by?: string
-          email?: string
+          email?: string | null
           full_name?: string
           id?: string
           monthly_income_cents?: number | null
@@ -7741,7 +7741,7 @@ export type Database = {
           amount_cents: number
           boleto_url: string
           channel: string
-          customer_email: string
+          customer_email: string | null
           customer_name: string
           customer_phone: string
           digitable_line: string
@@ -7809,7 +7809,7 @@ export type Database = {
         Returns: {
           amount_cents: number
           channel: string
-          customer_email: string
+          customer_email: string | null
           customer_name: string
           customer_phone: string
           label: string
@@ -8252,7 +8252,7 @@ export type Database = {
       customer_login_contacts: {
         Args: { p_cpf: string }
         Returns: {
-          email: string
+          email: string | null
           name: string
           phone: string
         }[]
@@ -9000,7 +9000,7 @@ export type Database = {
         Returns: {
           cpf: string
           customer_id: string
-          email: string
+          email: string | null
           full_name: string
           phone: string
           problems: string[]

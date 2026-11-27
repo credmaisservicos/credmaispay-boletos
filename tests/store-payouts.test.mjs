@@ -7,6 +7,7 @@ import ts from "typescript";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { operatorCan } from "../src/lib/operator/permissions.ts";
 import * as documentRef from "../src/lib/security/document-ref.mjs";
+import * as customerEmail from "../src/lib/customer/email.ts";
 const require = createRequire(import.meta.url);
 function load(path, overrides = {}) {
   const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -200,7 +201,7 @@ test("preview RPC search joins all 1205 matches before paging and shares exact e
   applications.push({ id: "foreign", store_id: "other", customer_id: "other", protocol: "CP-foreign" });
   const sales = applications.map(app => ({ id: app.id, store_id: app.store_id, application_id: app.id }));
   const ledger = applications.map((app, i) => ({ id: String(i).padStart(4, "0"), store_id: app.store_id, sale_id: app.id, source: "entry", gross_cents: 1000, commission_cents: 50, amount_cents: 950, status: "pending", attempts: 0, created_at: "2026-11-10T12:00:00Z", provider_transfer_id: "operator-only" }));
-  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/preview/fixtures": { PREVIEW_TABLES: { customers, applications, sales, store_payouts: ledger, stores: [{ id: "own", name: "Loja A", payout_method: "pix" }] } } });
+  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/customer/email": customerEmail, "@/lib/preview/fixtures": { PREVIEW_TABLES: { customers, applications, sales, store_payouts: ledger, stores: [{ id: "own", name: "Loja A", payout_method: "pix" }] } } });
   const page = previewRpc("store_payout_page", { p_page: 21, p_query: "Maria" }, "own").data;
   const csv = previewRpc("store_payout_page", { p_query: "Maria", p_export: true }, "own").data;
   assert.equal(page.count, 1205); assert.equal(page.rows.length, 50); assert.equal(csv.rows.length, 1205); assert.equal(page.amount_cents, 1144750); assert.equal(csv.amount_cents, page.amount_cents);
@@ -218,7 +219,7 @@ test("advances to approve are paged by the server: item 201+ stays reachable eve
     amount_cents: 950, gross_cents: 1000, commission_cents: 50, created_at: new Date(Date.UTC(2026, 10, 1, 12, i)).toISOString() }));
   ledger.push({ id: "done", store_id: "ok", sale_id: "sx", source: "advance", status: "pending", amount_cents: 1, gross_cents: 1, commission_cents: 0, created_at: "2026-11-01T00:00:00Z" });
   const sales = ledger.map((row, i) => ({ id: row.sale_id, store_id: row.store_id, application_id: `a${i}` }));
-  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/preview/fixtures": { PREVIEW_TABLES: { store_payouts: ledger, sales, stores } } });
+  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/customer/email": customerEmail, "@/lib/preview/fixtures": { PREVIEW_TABLES: { store_payouts: ledger, sales, stores } } });
   const client = { async rpc(name, args) { const data = previewRpc(name, args, null); return { data: data?.data ?? data, error: null }; } };
   const first = await operator.loadAdvanceQueue(client, 1);
   assert.equal(first.error, null); assert.equal(first.count, 205); assert.equal(first.amount_cents, 205 * 950); assert.equal(first.gross_cents, 205000); assert.equal(first.commission_cents, 205 * 50);

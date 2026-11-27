@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { usableCustomerEmail } from "@/lib/customer/email";
 import { PREVIEW_FIELD_ID, PREVIEW_OPERATOR_ID, PREVIEW_TABLES } from "@/lib/preview/fixtures";
 
 /**
@@ -1375,8 +1376,8 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
     }
     case "operator_invalid_contacts": {
       return table("customers").flatMap((customer) => {
-        const phone = digitsOf(customer.phone), email = String(customer.email ?? "");
-        const problems = [phone.length < 10 || phone.length > 11 ? "telefone" : null, phone.length === 11 && phone[2] !== "9" ? "celular" : null, email.endsWith("@cliente.invalid") || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? "email" : null].filter(Boolean);
+        const phone = digitsOf(customer.phone), email = typeof customer.email === "string" ? customer.email : null;
+        const problems = [phone.length < 10 || phone.length > 11 ? "telefone" : null, phone.length === 11 && phone[2] !== "9" ? "celular" : null, !usableCustomerEmail(email) ? "email" : null].filter(Boolean);
         return problems.length ? [{ customer_id: customer.id, cpf: customer.cpf, full_name: customer.full_name, phone: customer.phone, email, store_name: storeNameOf(customer.store_id), problems }] : [];
       }).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), "pt-BR")).slice(0, 500);
     }

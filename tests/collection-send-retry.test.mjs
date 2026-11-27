@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import * as customerEmail from "../src/lib/customer/email.ts";
 
 let providerOutcome = "timeout";
 let providerAccepted = false;
@@ -30,6 +31,7 @@ const evolution = loadTs("src/lib/whatsapp/evolution.ts", {
 });
 const delivery = loadTs("src/lib/messages/delivery.ts", {
   "server-only": {},
+  "@/lib/customer/email": customerEmail,
   "@/lib/email/layout": { emailFromText: () => "<p>cobrança</p>" },
   "@/lib/whatsapp/evolution": evolution,
 });

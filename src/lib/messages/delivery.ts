@@ -1,4 +1,5 @@
 import "server-only";
+import { usableCustomerEmail } from "@/lib/customer/email";
 import { emailFromText, type EmailContent } from "@/lib/email/layout";
 import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 
@@ -43,11 +44,12 @@ export async function sendCustomerMessageDelivery(message: CustomerMessage): Pro
     result.whatsapp = "failed";
     if (number) result.whatsapp = await sendTextWithFallback(number, message.whatsappText);
   }
-  if (message.email) {
+  const email = usableCustomerEmail(message.email);
+  if (email) {
     result.email = "failed";
     try {
       const html = emailFromText(message.emailText, { title: message.emailTitle ?? message.emailSubject, buttonLabel: message.emailButton, code: message.emailCode, note: message.emailNote, tone: message.emailTone });
-      result.email = await sendDeliveryEmail({ to: [message.email], subject: message.emailSubject, idempotencyKey: message.idempotencyKey, html });
+      result.email = await sendDeliveryEmail({ to: [email], subject: message.emailSubject, idempotencyKey: message.idempotencyKey, html });
     } catch { /* Content construction failed before the e-mail request. */ }
   }
   return result;

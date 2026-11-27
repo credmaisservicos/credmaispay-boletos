@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import * as customerEmail from "../src/lib/customer/email.ts";
 
 const health = loadTs("src/lib/health.ts", { "server-only": {} });
 
@@ -93,10 +94,11 @@ test("a failed health alert is retried even when its previous successful send wa
   assert.equal(health.shouldSuppressHealthAlert({ ...previous, last_error: null }, "outro_problema", now), false);
 });
 
-async function runNotifications({ failingRpc, email = true, heartbeatThrows = false, feeRecipients } = {}) {
+async function runNotifications({ failingRpc, email = true, heartbeatThrows = false, feeRecipients, notificationJobs = [], receipts = [] } = {}) {
   const empty = { data: null, error: null };
   const heartbeats = [];
   const feeLookups = [], feePushes = [], emails = [];
+  const finishes = [];
   const feeWarning = { fee_id: "fee-test", store_id: "store-test", store_name: "Unidade de teste", amount_cents: 9990, block_on: "2026-11-26", days_before: 1 };
   const admin = {
     rpc: async (name, args) => {
@@ -105,6 +107,9 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
         if (heartbeatThrows) throw new Error("test persistence error");
       }
       if (name === "collection_policy_calendar" && name !== failingRpc) return { data: { holidays: [] }, error: null };
+      if (name === "claim_due_notification_jobs" && name !== failingRpc) return { data: notificationJobs, error: null };
+      if (name === "claim_payment_receipts" && name !== failingRpc) return { data: receipts, error: null };
+      if (name === "finish_notification_job" || name === "finish_payment_receipt") finishes.push(args);
       if (feeRecipients !== undefined && name === "claim_store_fee_warnings") return { data: [feeWarning], error: null };
       if (feeRecipients !== undefined && name === "store_notification_recipients") {
         assert.deepEqual(args, { p_store_id: "store-test", p_kind: "setup_block_warning", p_channel: "email", p_user_ids: ["paused", "enabled"] });
@@ -141,6 +146,8 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
     "@/lib/push/send": { pushDueReminders: queue, pushFeeBlockWarning: async (_, unit) => { feePushes.push(unit); } },
     "@/lib/bank/store-fee-charge": { issueStoreFeeCharge: async () => {} },
     "@/lib/email/layout": { emailFromText: text => text },
+    "@/lib/customer/email": customerEmail,
+    "@/lib/messages/templates": { DEFAULT_MESSAGES: { email_paid: { body: "QA" } }, renderCustomerMessageBody: () => "QA" },
     "@/lib/customer/notices": { deliverCustomerNotices: queue },
     "@/lib/messages/collection-contact": { collectionNoticeContact: async () => ({ footer: "Preferências no app" }) },
     "@/lib/contracts/store-terms-pdf-copy": { deliverStoreTermsCopy: async () => "empty" },
@@ -156,8 +163,20 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
   }, { CRON_SECRET: "test-secret", ...(email ? { RESEND_API_KEY: "test-key", RESEND_FROM_EMAIL: "test@app.test" } : {}) });
   const response = await POST(new Request("https://app.test/api/cron/notificacoes", { method: "POST", headers: { authorization: "Bearer test-secret" } }));
   assert.equal(heartbeats.length, 1);
-  return { response, body: await response.json(), heartbeat: heartbeats[0], emails, feeLookups, feePushes };
+  return { response, body: await response.json(), heartbeat: heartbeats[0], emails, feeLookups, feePushes, finishes };
 }
+
+test("email payment reminders and receipts skip the retired addresses without calling their provider", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-25T15:00:00Z") });
+  const { emails, finishes } = await runNotifications({
+    notificationJobs: [{ job_id: "reminder-qa", channel: "email", customer_email: "sem-email+00000000000@cliente.invalid" }],
+    receipts: [{ receipt_id: "receipt-qa", channel: "email", customer_email: null, customer_name: "Cliente QA" }],
+  });
+  assert.deepEqual(emails, []);
+  assert.deepEqual(finishes.map(row => [row.p_job_id ?? row.p_receipt_id, row.p_success, row.p_error_code]), [
+    ["reminder-qa", false, "email_unavailable"], ["receipt-qa", false, "email_unavailable"],
+  ]);
+});
 
 test("fee warning e-mail only resolves allowed recipients while push stays independent", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-25T15:00:00Z") });

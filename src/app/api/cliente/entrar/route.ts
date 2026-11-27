@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       if (error) { logger.warn({}, "Customer code lock contact lookup failed"); return; }
       const text = "CredMaisPay: bloqueamos temporariamente o acesso por código após várias tentativas. Se você não fez essas tentativas, avise a CredMaisPay pelo atendimento oficial.";
       const noticeId = randomUUID();
-      const recipients = (contacts ?? []) as { phone: string; email: string }[];
+      const recipients = contacts ?? [];
       for (const [index, contact] of recipients.entries()) {
         await sendCustomerMessageDelivery({ phone: contact.phone, email: contact.email, whatsappText: text,
           emailSubject: "Verificação de segurança CredMaisPay", emailText: text, emailTitle: "Acesso por código bloqueado",
