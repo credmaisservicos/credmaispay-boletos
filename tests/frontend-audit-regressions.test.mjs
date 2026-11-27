@@ -85,6 +85,49 @@ test("the help tour uses visible controls and skips steps without a reachable ta
   assert.equal(view.render().length, 0);
 });
 
+test("store tour waits for the real dashboard and visible targets and opens once per user and unit", () => {
+  const persisted = new Map();
+  function boot(scope, { autoOpen = true, storage = true } = {}) {
+    const window = fakeWindow();
+    window.innerWidth = 390; window.innerHeight = 844;
+    window.localStorage = { getItem: key => persisted.get(key), setItem: (key, value) => { if (!storage) throw Error("storage blocked"); persisted.set(key, value); } };
+    let dashboard = false, visible = false, modal = false, mutation;
+    const target = { getBoundingClientRect: () => ({ width: 250, height: 42, top: 20, bottom: 62, left: 10, right: 260 }), closest: () => null };
+    const document = {
+      body: {},
+      querySelector: selector => selector.includes(".store-home") ? dashboard : selector.includes("dialog") ? modal : null,
+      querySelectorAll: selector => visible && selector === ".mobile-tabbar" ? [target] : [],
+    };
+    const view = mount("components/store/store-tour.tsx", "StoreTour", { canSell: false, autoOpen, scope }, {}, {
+      window, document,
+      MutationObserver: class { constructor(fn) { mutation = fn; } observe() {} disconnect() {} },
+      requestAnimationFrame: callback => { callback(); return 1; }, cancelAnimationFrame() {},
+    });
+    view.render();
+    return { view, window, ready: (home, target, otherModal = false) => { dashboard = home; visible = target; modal = otherModal; mutation?.(); } };
+  }
+  const first = boot("seller:unit-1");
+  first.ready(true, false);
+  assert.equal(first.view.render().length, 0);
+  first.ready(true, true, true);
+  assert.equal(first.view.render().length, 0);
+  first.ready(true, true, false);
+  assert.match(first.view.render().find(node => node.type === "h2").props.children, /Conheça o painel/);
+  first.view.buttons().find(button => first.view.label(button) === "Pular tour").props.onClick();
+  const seen = boot("seller:unit-1");
+  seen.ready(true, true);
+  assert.equal(seen.view.render().length, 0);
+  seen.window.dispatchEvent(new Event("cmp-store-tour-start"));
+  assert.ok(seen.view.render().length);
+  const other = boot("seller:unit-2");
+  other.ready(true, true);
+  assert.ok(other.view.render().length);
+  for (const skipped of [boot(undefined), boot("seller:unit-3", { autoOpen: false }), boot("seller:blocked-storage", { storage: false })]) {
+    skipped.ready(true, true);
+    assert.equal(skipped.view.render().length, 0);
+  }
+});
+
 // 1 — checklist of the phone upload follows the proposal rules
 test("phone checklist: three statements and a separate proof of income are required", async () => {
   const { phoneChecklist } = await import("../src/lib/uploads/phone-checklist.ts");

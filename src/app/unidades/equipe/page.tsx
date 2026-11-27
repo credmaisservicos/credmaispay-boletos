@@ -21,6 +21,7 @@ export const metadata: Metadata = { title: "Equipe e acessos · CredMaisPay" };
 
 type Unit = { store_id: string; name: string; is_head_office: boolean; active: boolean; neighborhood?: string | null; city: string | null; state: string | null };
 type Grant = NonNullable<TeamUnitOption["grant"]> & { store_id: string; active: boolean };
+type TeamManager = { store_id: string; user_id: string; name: string; delegated: boolean };
 type Member = {
   user_id: string; email: string | null; display_name: string | null;
   status: keyof typeof states; can_resend: boolean; can_grant: boolean; grants: Grant[];
@@ -155,6 +156,7 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
     preview ? null : client.rpc("network_branch_team_managers", selectedUnit ? { p_store_id: selectedUnit } : {}),
   ]);
   const team = (rows ?? []) as Member[];
+  const localManagers = (managers?.data ?? []) as TeamManager[];
   const resultKey = queryText(params.salvo);
   const errorKey = queryText(params.erro);
   const message = Object.hasOwn(messages, resultKey) ? messages[resultKey] : null;
@@ -181,13 +183,13 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
       {message && <p className="info-banner" role="status">{message}</p>}
       {error && <p className="panel-error" role="alert">{error}</p>}
       {failed && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}
-      {managers && (managers.error || Boolean(managers.data?.length) || localResult) && <details className="units-panel" id="gestao-local" open={localResult ? true : undefined}>
+      {managers && (managers.error || localManagers.length > 0 || localResult) && <details className="units-panel" id="gestao-local" open={localResult ? true : undefined}>
         <summary className="disclosure-button">Gestão local da equipe</summary>
         <p>Autorize um responsável ativo da filial a ajustar as capacidades operacionais dos funcionários daquela unidade.</p>
         {localResult === "erro" && <p className="panel-error" role="alert">Não foi possível atualizar a autorização. Confira se o responsável ainda tem acesso à filial.</p>}
         {(localResult === "autorizada" || localResult === "retirada") && <p className="info-banner" role="status">{localResult === "autorizada" ? "Gestão local autorizada." : "Autorização retirada."}</p>}
         {managers.error ? <p className="panel-error" role="alert">Não foi possível consultar os responsáveis das filiais. <RetryButton /></p> : <ul className="units-list">
-          {managers.data?.map((manager) => <li key={`${manager.store_id}:${manager.user_id}`}>
+          {localManagers.map((manager) => <li key={`${manager.store_id}:${manager.user_id}`}>
             <div><strong>{manager.name}</strong><p>{units.get(manager.store_id)?.name} · {manager.delegated ? "Pode editar capacidades locais" : "Somente consulta"}</p></div>
             <ConfirmAction action={changeBranchTeamDelegation} hidden={{ user_id: manager.user_id, store_id: manager.store_id, enabled: manager.delegated ? "no" : "yes" }}
               label={manager.delegated ? "Retirar autorização" : "Autorizar gestão local"}

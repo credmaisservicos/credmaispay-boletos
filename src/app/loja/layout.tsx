@@ -18,23 +18,26 @@ import { loadStoreNetworkAdmin, requireStore } from "@/lib/store/context";
 import { loadPlatformNotice } from "@/lib/notice";
 import { loadStoreCounts } from "@/lib/nav-counts";
 import { formatDay } from "@/lib/ui/labels";
+import { isPreviewMode } from "@/lib/preview/client";
 import { z } from "zod";
 
 const contractNotice = z.object({ version: z.string(), effective_on: z.iso.date() });
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const { storeName, storeId, membership, blocked, client, unit, user } = await requireStore(true);
+  const { storeName, storeId, membership, blocked, billingCheckError, client, unit, user } = await requireStore(true);
   // Only accounts with several units get the guard and the switcher; a single-unit account keeps the plain flow.
   const counts = blocked ? Promise.resolve({}) : loadStoreCounts(client, storeId).catch(() => ({}));
-  const [notice, units, networkAdmin, terms, nextTerms] = await Promise.all([
+  const [notice, units, networkAdmin, terms, nextTerms, preview] = await Promise.all([
     loadPlatformNotice(client),
     unit.multi ? client.rpc("my_units").then(({ data }) => data ?? []) : [],
     loadStoreNetworkAdmin(),
     client.rpc("store_terms_required"),
     membership.role === "store_admin" ? client.rpc("store_terms_notice_banner") : { data: null },
+    isPreviewMode(),
   ]);
   const upcoming = contractNotice.safeParse(nextTerms.data);
-  return <AppShell area="store" navigationScope={`${user.id}:${storeId}`} storeId={storeId} storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts} networkAdmin={networkAdmin} unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} networkAdmin={networkAdmin} /> : null}>
+  const storeTourEnabled = !preview && !blocked && !unit.needsChoice && !billingCheckError && !terms.error && terms.data === false;
+  return <AppShell area="store" navigationScope={`${user.id}:${storeId}`} storeId={storeId} storeName={storeName} role={membership.role} staffProfile={"staff_profile" in membership ? membership.staff_profile ?? null : null} staffPermissions={"staff_permissions" in membership ? membership.staff_permissions ?? null : null} blocked={blocked} notice={notice} counts={counts} networkAdmin={networkAdmin} storeTourEnabled={storeTourEnabled} unitSwitcher={unit.multi ? <UnitSwitcher units={switcherUnits(units)} currentId={storeId} networkAdmin={networkAdmin} /> : null}>
     {unit.multi && <UnitGuard unitId={storeId} />}
     <PreviewStrip area="store" />
     <ConnectionNotice />

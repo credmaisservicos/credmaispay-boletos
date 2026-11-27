@@ -41,13 +41,14 @@ const saveNavigation = (key: string, value: ReturnType<typeof readNavigationPref
   try { window.localStorage.setItem(key, JSON.stringify(value)); window.dispatchEvent(new Event(NAVIGATION_CHANGED)); } catch { /* Storage blocked. */ }
 };
 
-export function AppShell({ children, area, storeName, storeId, role, staffProfile = null, staffPermissions = null, blocked = false, operatorRole = "admin", notice = null, counts, unitSwitcher = null, networkAdmin = false, navigationScope }: {
+export function AppShell({ children, area, storeName, storeId, role, staffProfile = null, staffPermissions = null, blocked = false, operatorRole = "admin", notice = null, counts, unitSwitcher = null, networkAdmin = false, navigationScope, storeTourEnabled = false }: {
   children: ReactNode;
   area: "operator" | "store";
   /** Accounts with several units: current unit and the others, in the top bar. */
   unitSwitcher?: ReactNode;
   networkAdmin?: boolean;
   navigationScope?: string;
+  storeTourEnabled?: boolean;
   storeName?: string;
   storeId?: string;
   role?: keyof typeof ROLE_LABELS;
@@ -278,7 +279,7 @@ export function AppShell({ children, area, storeName, storeId, role, staffProfil
           </>}
           {children}
           {area === "store" && !blocked && currentGroup !== helpGroup && <Link href={storeHelpHref} className="store-help-fab" aria-label="Ajuda"><CircleHelp size={20} aria-hidden /><span>Ajuda</span></Link>}
-          {area === "store" && !blocked && <StoreTour canSell={canSell} />}
+          {area === "store" && !blocked && <StoreTour key={navigationScope} canSell={canSell} scope={storeTourEnabled ? navigationScope : undefined} autoOpen={pathname === "/loja" && storeTourEnabled} />}
         </main>
       </div>
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
