@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | F17-01 | Validado | O ramo de implementação está em `main`. A tag pública e os dois ambientes apontaram nesta etapa para `3e77a9e8e4a7`. O convite e a preservação da evidência contratual foram conferidos no código atual. |
 | F17-02 | Validado em produção | Os scripts verificaram a imagem isolada, o manifesto, os backups, os endpoints e a recusa de ativar produção sem a aprovação de staging. Ativaram o release `8d4af7012aa9` nos dois ambientes. |
-| F17-03 | Parcial | As migrations até a 486 foram verificadas nos dois ambientes. Cada banco tem 199 comprovantes com hashes conferidos contra o Git. Há 274 arquivos históricos sem recibo. |
+| F17-03 | Parcial | As migrations até a 487 foram verificadas nos dois ambientes. Cada banco tem 200 comprovantes com hashes conferidos contra o Git. Há 274 arquivos históricos sem recibo. |
 | F17-04 | Validado em produção | O teste em staging confirmou o plano somente leitura, a recusa de arquivo alterado e a repetição que preserva o registro original. O aplicador foi usado nos dois ambientes na migration 479. |
 | F17-05 | Validado em staging e publicado | A prova confirmou a espera pelo bloqueio em curso, a ausência de novos disparos e a exibição da pausa e retomada no painel. O agendador de produção foi conferido após a ativação. |
 | F17-06 | Validado | [Modelo](../release/registro/modelo.md) e [registro da publicação](../release/registro/release-14903a0cb1d8.md) versionados. |
@@ -15,6 +15,8 @@
 | F17-10 | Parcial | O verificador fora do VPS confirmou a manutenção dos painéis, a resposta 401 da API e o bloqueio externo da prontidão durante a manutenção. O teste simulado confirma o webhook de alerta. O agendamento permanente e o destino autorizado seguem pendentes. [Monitoramento externo](../runbooks/README.md#monitoramento-externo) |
 
 ## Retomada da conclusão em 27/11/2026
+
+- Em 28/11 às 03h35 de Brasília, b1778597f237 publicou o catálogo paginado de Vendas pagas, a fila de leituras sob latência e a resolução de códigos ambíguos. A mesma imagem foi validada com MFA, comprovante e estoque em homologação, com verificação de backup e rollback. [Registro da publicação](../release/registro/release-b1778597f237.md)
 
 - Em 28/11 às 02h58 de Brasília, 9203e430a558 publicou o histórico paginado de Vencidas e o 404 com nonce. O registro reúne as provas autenticadas de perfis, a homologação nos dois navegadores e os comprovantes de recuperação. [Registro da publicação](../release/registro/release-9203e430a558.md)
 
