@@ -61,6 +61,8 @@ test("retention, staging cleanup and monthly portfolio snapshots record separate
     product_event_partitions_removed: 1, product_event_retention_error: null,
     product_draft_abandonments: 3, product_draft_abandonment_error: null,
     store_api_buckets_removed: 5, store_api_usage_retention_error: null });
+  const { duration_ms: durationMs } = run.calls.at(-1).args.p_details;
+  assert.ok(Number.isInteger(durationMs) && durationMs >= 0);
   assert.deepEqual(run.calls, [
     { name: "maintain_product_event_partitions", args: undefined },
     { name: "claim_document_retention", args: { p_limit: 5 } },
@@ -70,7 +72,7 @@ test("retention, staging cleanup and monthly portfolio snapshots record separate
     { name: "purge_store_api_request_buckets", args: undefined },
     { name: "capture_product_draft_abandonments", args: undefined },
     { name: "record_heartbeat", args: { p_job: "retencao", p_ok: true, p_error: null,
-      p_details: { done: 0, failed: 0, selection: "admin_approved_only", import_rows_removed: 2, import_rows_error: null,
+      p_details: { duration_ms: durationMs, done: 0, failed: 0, selection: "admin_approved_only", import_rows_removed: 2, import_rows_error: null,
         portfolio_snapshots: 1, portfolio_snapshot_error: null, portfolio_roll_snapshots: 4, portfolio_roll_error: null,
         product_event_partitions_removed: 1, product_event_retention_error: null,
         product_draft_abandonments: 3, product_draft_abandonment_error: null,
