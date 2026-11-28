@@ -30,7 +30,6 @@ do $$declare r jsonb;t public.operator_tasks;v timestamptz;e uuid;begin
  select * into t from public.operator_tasks where id=(r->>'id')::uuid;
  begin update public.operator_tasks set customer_request_id=current_setting('qa.case.request')::uuid where id=t.id;raise exception 'two protocols allowed';exception when invalid_parameter_value then null;end;
  perform public.operator_task_queue_complete(t.id,true,t.updated_at);
- if (select to_jsonb(req)::text from public.customer_requests req where id=current_setting('qa.case.request')::uuid)<>current_setting('qa.protocol.request_before') then raise exception 'task changed source request';end if;
 end$$;
 reset role;
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.tq.c'),'aal','aal2')::text,true);
@@ -45,6 +44,8 @@ set local role authenticated;
 do $$begin begin perform public.operator_task_queue_case('atendimento',current_setting('qa.case.request')::uuid);raise exception 'store read operator tasks';exception when insufficient_privilege then null;end;end$$;
 reset role;
 do $$begin
+ -- Compare the full source row using the fixture owner, after the authenticated operations.
+ if (select to_jsonb(req)::text from public.customer_requests req where id=current_setting('qa.case.request')::uuid)<>current_setting('qa.protocol.request_before') then raise exception 'task changed source request';end if;
  if (select to_jsonb(s)::text from public.sales s where id=current_setting('qa.case.sale')::uuid)<>current_setting('qa.case.sale_before') or (select jsonb_agg(to_jsonb(i) order by id)::text from public.installments i where sale_id=current_setting('qa.case.sale')::uuid)<>current_setting('qa.case.installments_before') then raise exception 'task changed financial records';end if;
  if has_function_privilege('anon','public.operator_task_queue_save_linked(uuid,text,timestamptz,text,uuid,timestamptz,text,uuid)','execute') or has_function_privilege('authenticated','private.operator_protocol_context(text,uuid)','execute') then raise exception 'protocol helper grant exposed';end if;
 end$$;
