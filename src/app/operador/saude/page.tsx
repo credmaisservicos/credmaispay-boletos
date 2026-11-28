@@ -30,6 +30,11 @@ const JOB_QUEUE_CHECKS: Record<string, string> = {
   store_webhooks: "store_webhooks_pending",
 };
 
+const AI_QUEUE_CHECKS = [
+  ["ai_reviews_pending", "Pareceres disponíveis"],
+  ["statement_extractions_pending", "Extratos disponíveis"],
+] as const;
+
 const WEBHOOK_ANOMALIES: Record<string, string> = {
   event_id_payload_mismatch: "ID de evento reutilizado com dados diferentes",
   payment_received_status_pending: "Asaas recebeu o pagamento, mas o status ainda não confirma",
@@ -121,8 +126,8 @@ export default async function OperatorHealthPage() {
     const status = typeof state === "string" ? ALERT_DELIVERY_LABELS.get(state) : undefined;
     return status ? [{ label, status }] : [];
   });
-  const backlogChecks = Object.values(JOB_QUEUE_CHECKS);
-  const pendingQueues = queues.filter((row) => row.count > 0 && !backlogChecks.includes(row.check_key));
+  const backlogChecks = new Set([...Object.values(JOB_QUEUE_CHECKS), ...AI_QUEUE_CHECKS.map(([key]) => key)]);
+  const pendingQueues = queues.filter((row) => row.count > 0 && !backlogChecks.has(row.check_key));
   const jobs = Object.entries(HEARTBEAT_LIMITS).sort(([a], [b]) => Number(problems.has(b)) - Number(problems.has(a)));
   const inOrder = beatsError ? 0 : jobs.filter(([job, limit]) => scheduledHeartbeat(job, requiredJobs) && !problems.has(job)
     && (byJob.has(job) || !limit.optional)).length;
@@ -172,7 +177,8 @@ export default async function OperatorHealthPage() {
         const duration = heartbeatDuration(beat?.details);
         const pixEligible = beat?.details?.issuance_eligible;
         const queueCheck = JOB_QUEUE_CHECKS[job];
-        const queueCount = checksError ? undefined : queues.find((row) => row.check_key === queueCheck)?.item_count;
+        const queueFields = job === "analise_ia" ? AI_QUEUE_CHECKS
+          : queueCheck ? [[queueCheck, job === "boletos" ? "Aguardando emissão" : "Itens na fila"]] : [];
         const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([key, value]) => key !== "duration_ms" && key !== "issuance_eligible" && value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
         return <li key={job} className={`sd-tile ${jobPaused || waiting || firstPixRun ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
           <div className="sd-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>
@@ -180,7 +186,10 @@ export default async function OperatorHealthPage() {
           <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div>
             {duration && <div><dt>Duração da última execução</dt><dd>{duration}</dd></div>}
             {job === "pix_automatico" && beat && <div><dt>Elegíveis na última execução</dt><dd>{typeof pixEligible === "number" && Number.isSafeInteger(pixEligible) && pixEligible >= 0 ? pixEligible : "Indisponível"}</dd></div>}
-            {queueCheck && <div><dt>{job === "boletos" ? "Aguardando emissão" : "Itens na fila"}</dt><dd>{typeof queueCount === "number" && Number.isSafeInteger(queueCount) && queueCount >= 0 ? queueCount : "Indisponível"}</dd></div>}
+            {queueFields.map(([key, label]) => {
+              const count = checksError ? undefined : queues.find((row) => row.check_key === key)?.item_count;
+              return <div key={key}><dt>{label}</dt><dd>{typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : "Indisponível"}</dd></div>;
+            })}
           </dl>
           <small>Esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}</small>
           {job === "analise_ia" && beat?.details && aiBatchSummary(beat.details).map(line => <small key={line}>{line}</small>)}

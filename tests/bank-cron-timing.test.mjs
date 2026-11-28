@@ -176,6 +176,8 @@ test("Operator Health renders job duration and distinguishes queue depth from al
     { check_key: "asaas_webhooks_pending", item_count: 1 },
     { check_key: "boleto_issuance_pending", item_count: 6 },
     { check_key: "bureau_pending", item_count: 2 },
+    { check_key: "ai_reviews_pending", item_count: 203 },
+    { check_key: "statement_extractions_pending", item_count: 0 },
   ], error: null };
   const { default: Page } = loadTs("src/app/operador/saude/page.tsx", {
     "react/jsx-runtime": jsx,
@@ -221,7 +223,10 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   assert.match(html, /Cron de lembretes e mensalidades<\/strong>.*?<dt>Itens na fila<\/dt><dd>4<\/dd>.*?<\/li>/);
   assert.match(html, /Envio das antecipações<\/strong>.*?<dt>Itens na fila<\/dt><dd>2<\/dd>.*?<\/li>/);
   assert.match(html, /Processamento do webhook Asaas<\/strong>.*?<dt>Itens na fila<\/dt><dd>1<\/dd>.*?<\/li>/);
-  assert.doesNotMatch(html, /imports_pending|store_webhooks_pending|asaas_webhooks_pending/);
+  const analysis = html.match(/<strong>Parecer da IA nas fichas<\/strong>.*?<\/li>/)?.[0] ?? "";
+  assert.match(analysis, /<dt>Pareceres dispon\u00edveis<\/dt><dd>203<\/dd>/);
+  assert.match(analysis, /<dt>Extratos dispon\u00edveis<\/dt><dd>0<\/dd>/);
+  assert.doesNotMatch(html, /imports_pending|store_webhooks_pending|asaas_webhooks_pending|ai_reviews_pending|statement_extractions_pending/);
   assert.match(html, /<dt>Falhas<\/dt><dd>2<\/dd>/);
   assert.match(html, /<dt>Latência média<\/dt><dd>130 ms<\/dd>/);
   assert.match(html, /Histórico por hora/);
@@ -236,7 +241,9 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   providerMetrics = { data: null, error: { code: "unavailable" } };
   checks = { data: [{ check_key: "imports_pending", item_count: null }], error: null };
   const oldDatabase = renderToStaticMarkup(await Page());
-  assert.equal(oldDatabase.match(/<dt>Itens na fila<\/dt><dd>Indisponível<\/dd>/g)?.length, 6);
+  assert.equal(oldDatabase.match(/<dt>Itens na fila<\/dt><dd>Indispon\u00edvel<\/dd>/g)?.length, 6);
+  assert.match(oldDatabase, /<dt>Pareceres dispon\u00edveis<\/dt><dd>Indispon\u00edvel<\/dd>/);
+  assert.match(oldDatabase, /<dt>Extratos dispon\u00edveis<\/dt><dd>Indispon\u00edvel<\/dd>/);
   assert.match(oldDatabase, /Não foi possível consultar as métricas das integrações/);
   paused = true;
   const pausedPage = renderToStaticMarkup(await Page());
