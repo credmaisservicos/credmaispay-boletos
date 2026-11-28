@@ -120,6 +120,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     {params.removido === "1" && <div className="info-banner" role="status">Filtro removido.</div>}
     {params.atribuida && <div className="info-banner" role="status">Atribuição registrada ({Number(params.atribuida) || 1} ficha(s)).</div>}
     {params.vazia && <div className="info-banner" role="status">Nenhuma ficha livre para pegar agora.</div>}
+    {params.erro === "reservar" && <div className="form-error" role="alert">Não foi possível reservar a próxima ficha. Confira se ela aparece em Minhas e tente novamente.</div>}
     {params.erro === "filtro" && <div className="form-error" role="alert">Não foi possível salvar ou remover. Confira o nome, o limite de 10 filtros e a conexão.</div>}
     {params.erro === "meta" && <div className="form-error" role="alert">Não foi possível salvar a meta (use de 5 a 1440 minutos; só administradores).</div>}
     {params.erro === "pausa" && <div className="form-error" role="alert">Não foi possível pausar a fila (só analistas e administradores).</div>}

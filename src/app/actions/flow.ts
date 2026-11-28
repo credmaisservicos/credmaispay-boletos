@@ -45,6 +45,22 @@ export async function saveAutoApproval(formData: FormData) {
   redirect("/operador/configuracoes/aprovacao-automatica?automatica=1");
 }
 
+export async function saveCreditSecondReviewThreshold(formData: FormData) {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator" || context.membership.operator_role !== "admin") redirect("/acesso-negado");
+  const back = "/operador/configuracoes/aprovacao-automatica";
+  const value = field(formData, "second_review_reais");
+  const cents = parseMoneyCents(value);
+  if (!/^\d+(?:[,.]\d{1,2})?$/.test(value) || !Number.isSafeInteger(cents) || cents < 0 || cents > 100_000_000) {
+    redirect(`${back}?erro=revisao2#revisao2`);
+  }
+  await requireFreshMfa(context.client, back);
+  const { error } = await context.client.rpc("set_credit_second_review_threshold", { p_cents: cents });
+  if (error) redirect(`${back}?erro=revisao2#revisao2`);
+  revalidatePath(back);
+  redirect(`${back}?revisao2=1#revisao2`);
+}
+
 // Phone upload session (QR code) -----------------------------------------------------------------------
 
 export async function createUploadSession(): Promise<{ ok: boolean; url?: string; sessionId?: string; message?: string }> {

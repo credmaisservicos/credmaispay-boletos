@@ -4092,6 +4092,7 @@ export type Database = {
           bureau_reuse_days: number
           bureau_store_enabled: boolean
           commission_rate_bps: number
+          credit_second_review_threshold_cents: number
           default_addon_rate_bps: number
           default_fortnightly_rate_bps: number
           default_weekly_rate_bps: number
@@ -4153,6 +4154,7 @@ export type Database = {
           bureau_reuse_days?: number
           bureau_store_enabled?: boolean
           commission_rate_bps?: number
+          credit_second_review_threshold_cents?: number
           default_addon_rate_bps?: number
           default_fortnightly_rate_bps?: number
           default_weekly_rate_bps?: number
@@ -4214,6 +4216,7 @@ export type Database = {
           bureau_reuse_days?: number
           bureau_store_enabled?: boolean
           commission_rate_bps?: number
+          credit_second_review_threshold_cents?: number
           default_addon_rate_bps?: number
           default_fortnightly_rate_bps?: number
           default_weekly_rate_bps?: number
@@ -7735,6 +7738,16 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_next_analysis_application: { Args: never; Returns: string | null }
+      credit_second_review_status: {
+        Args: { p_application_id: string }
+        Returns: { decision_id: string; threshold_cents: number; confirmed_at: string | null; can_confirm: boolean }[]
+      }
+      record_credit_second_review: {
+        Args: { p_application_id: string; p_decision_id: string; p_note?: string }
+        Returns: undefined
+      }
+      set_credit_second_review_threshold: { Args: { p_cents: number }; Returns: undefined }
       claim_collection_send: {
         Args: { p_channels: string[]; p_sale_id: string }
         Returns: string[]

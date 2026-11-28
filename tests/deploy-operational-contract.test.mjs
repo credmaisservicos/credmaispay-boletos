@@ -39,6 +39,14 @@ test("full QA smoke cannot report success when QA cleanup fails", () => {
   assert.match(script, /cleanup\.sql[\s\S]*?else[\s\S]*?rc=1/);
 });
 
+test("QA cleanup preserves the ordinary contract title when templates have no QA owner", () => {
+  const cleanup = readFileSync(new URL("../tests/e2e/cleanup.sql", import.meta.url), "utf8");
+  const nameFilters = [...cleanup.matchAll(/t\.body like '([^']+)'/g)].map(([, pattern]) => pattern);
+  assert.ok(nameFilters.length > 0);
+  assert.ok(nameFilters.every((pattern) => pattern.startsWith("QA ")));
+  assert.doesNotMatch(cleanup, /body like 'CONTRATO DE COMPRA A PRAZO/i);
+});
+
 test("QA runner accepts only the dedicated staging app and database projects", () => {
   const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
   assert.match(script, /CREDIMAISPAY_TEST_PROJECT/);

@@ -46,6 +46,8 @@ Na ficha, a loja assume a comissão por padrão. Uma unidade habilitada pode inc
 
 ## Regras decididas
 
+- **Segunda revisão de crédito.** O administrador configura, com confirmação recente em duas etapas, o limite em centavos do valor financiado após a entrada. Zero desativa. A ficha mostra a conferência das decisões humanas elegíveis. Outro operador com permissão de crédito pode registrar a revisão da decisão exibida. Uma nova decisão requer sua própria conferência. O registro tem trilha de auditoria e a venda segue as regras de conclusão já definidas.
+
 - **Comissões da equipe de rua (2026-11-26)**. O administrador do gateway configura o início e o prazo de liberação. As opções começam no aceite do contrato, no aceite com entrada paga se houver, ou após o pagamento da primeira parcela. Os prazos são imediato, 7, 15 ou 30 dias. A regra é aplicada às comissões em aberto. Em venda cancelada, uma comissão já paga conserva o registro e segue para revisão, manutenção ou devolução pendente, conforme a configuração. O administrador pode decidir cada caso no painel da equipe de rua. O financeiro registra pagamentos feitos externamente e o administrador registra devoluções conferidas.
 - **Limite por CPF.** O limite considera o principal financiado em aberto em todas as lojas e as aprovações válidas que ainda podem virar venda. A automação deixa compras acima do limite para revisão humana. Um analista pode aprovar a exceção com justificativa registrada no histórico e exibida à loja no campo de observação da decisão.
 

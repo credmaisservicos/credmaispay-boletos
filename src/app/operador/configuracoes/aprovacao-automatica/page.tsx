@@ -1,6 +1,6 @@
 import { SettingsForm } from "@/components/operator/settings-form";
 import { Save, ShieldCheck } from "lucide-react";
-import { saveAutoApproval } from "@/app/actions/flow";
+import { saveAutoApproval, saveCreditSecondReviewThreshold } from "@/app/actions/flow";
 import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 import { ImpactSubmit, RestoreDefaults } from "../settings-actions";
@@ -25,6 +25,26 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
       </SettingsForm>
     </section>
     <AutoApprovalPreview initial={{ enabled: settings?.auto_approve_enabled ?? false, max: (Number(settings?.auto_approve_max_cents ?? 50000) / 100).toFixed(2).replace(".", ","), paid: String(settings?.auto_approve_min_paid ?? 3) }} />
+      <section className="detail-card" id="revisao2">
+        <div className="form-panel-heading"><span className="form-step"><ShieldCheck size={15} /></span><div>
+          <h2>Segunda revisão de crédito</h2>
+          <p>Nas decisões humanas, um segundo analista pode registrar a conferência quando o valor financiado atingir o limite abaixo. Use R$ 0,00 para desativar.</p>
+        </div></div>
+        {params.revisao2 && <p className="info-banner" role="status">Limite de segunda revisão salvo.</p>}
+        {params.erro === "revisao2" && <p className="form-error" role="alert">Não foi possível salvar. Informe um valor de R$ 0,00 a R$ 1.000.000,00 sem separador de milhar.</p>}
+        <SettingsForm formKey="saveCreditSecondReviewThreshold" action={saveCreditSecondReviewThreshold} className="decision-form">
+          <div className="form-field">
+            <label htmlFor="second-review-reais">Limite para segunda revisão (R$, sem a entrada)</label>
+            <input id="second-review-reais" name="second_review_reais" inputMode="decimal" required
+              defaultValue={(Number(settings?.credit_second_review_threshold_cents ?? 0) / 100).toFixed(2).replace(".", ",")} />
+          </div>
+          <div className="settings-form-actions">
+            <ImpactSubmit className="button-primary" impact="A ficha mostra a conferência pendente para decisões elegíveis." fields={{ second_review_reais: "Limite de segunda revisão (R$)" }}>
+              <Save size={14} /> Salvar limite
+            </ImpactSubmit>
+          </div>
+        </SettingsForm>
+      </section>
     </div>
   </>;
 }

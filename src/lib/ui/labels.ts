@@ -157,6 +157,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "store.unblocked": "Loja desbloqueada temporariamente",
   "store.unblock_ended": "Desbloqueio temporário encerrado",
   "application.assigned": "Solicitação atribuída a operador",
+  "application.second_review_confirmed": "Segunda revisão de crédito registrada",
   "application.reopened": "Análise reaberta após recusa",
   "credit_limit.changed": "Limite de crédito do CPF alterado",
   "preapproval.granted": "Crédito pré-aprovado concedido",

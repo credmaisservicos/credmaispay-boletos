@@ -111,8 +111,7 @@ delete from public.contract_templates where created_by in (select id from qa_use
 delete from public.contract_templates t
 where t.body like 'QA MODELO %'
    or t.body like 'QA MODELO DE TESTE %'
-   or t.body like 'QA SANDBOX %'
-   or t.body like 'CONTRATO DE COMPRA A PRAZO%';
+   or t.body like 'QA SANDBOX %';
 delete from public.notification_jobs where store_id in (select id from qa_stores);
 delete from public.store_payouts where store_id in (select id from qa_stores);
 update public.installments set agreement_id = null where store_id in (select id from qa_stores);
@@ -157,7 +156,7 @@ begin
   if exists (select 1 from public.stores where slug like 'loja-teste-qa%' or slug like 'loja-sandbox-asaas-%') then
     raise exception 'QA cleanup incomplete: QA stores remain';
   end if;
-  if exists (select 1 from public.contract_templates t where t.body like 'QA MODELO %' or t.body like 'QA MODELO DE TESTE %' or t.body like 'QA SANDBOX %' or t.body like 'CONTRATO DE COMPRA A PRAZO%') then
+  if exists (select 1 from public.contract_templates t where t.body like 'QA MODELO %' or t.body like 'QA MODELO DE TESTE %' or t.body like 'QA SANDBOX %') then
     raise exception 'QA cleanup incomplete: synthetic contract templates remain';
   end if;
 end $$;

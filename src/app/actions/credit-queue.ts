@@ -7,7 +7,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 import { queueReturnHref } from "@/app/operador/queue-context";
-import { selectByIds } from "@/lib/queries/batch";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -46,17 +45,11 @@ export async function assignFromQueue(formData: FormData) {
 export async function claimNextApplication(formData: FormData) {
   const context = await requireOperatorAction("credit");
   const back = queueReturnHref(field(formData, "return_to"));
-  const { data: rows } = await context.raw.from("applications").select("id, customer_waiting, operator_priority, submitted_at").eq("status", "submitted").order("submitted_at", { ascending: true }).limit(300);
-  const list = (rows ?? []) as { id: string; customer_waiting: boolean; operator_priority: boolean | null; submitted_at: string | null }[];
-  const { data: taken } = await selectByIds<{ application_id: string }>(context.client, "application_assignments", "application_id", list.map((row) => row.id), "application_id");
-  const takenIds = new Set(taken.map((row) => row.application_id));
-  const rank = (row: { customer_waiting: boolean; operator_priority: boolean | null }) => (row.operator_priority ? 0 : 2) + (row.customer_waiting ? 0 : 1);
-  const next = list.filter((row) => !takenIds.has(row.id)).sort((a, b) => rank(a) - rank(b) || String(a.submitted_at).localeCompare(String(b.submitted_at)))[0];
-  if (!next) redirect(withParam(back, "vazia=1"));
-  const { error } = await context.client.rpc("assign_application", { p_application_id: next.id, p_user_id: context.user.id });
-  if (error) redirect(withParam(back, "erro=atribuir"));
+  const { data: id, error } = await context.client.rpc("claim_next_analysis_application");
+  if (error) redirect(withParam(back, "erro=reservar"));
+  if (!id) redirect(withParam(back, "vazia=1"));
   revalidatePath("/operador/fila");
-  redirect(`/operador/analise?id=${next.id}&queue_return=${encodeURIComponent(back)}`);
+  redirect(`/operador/analise?id=${id}&queue_return=${encodeURIComponent(back)}`);
 }
 
 /** Manual priority of a request (on top of "customer waiting in the store"). */

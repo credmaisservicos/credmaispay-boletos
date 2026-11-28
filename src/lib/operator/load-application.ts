@@ -13,7 +13,7 @@ export type OperatorApplicationDetailQuery = {
   checklist?: string; nota?: string; reaberta?: string; documento?: string; cobranca?: string;
   via?: string; motivo?: string; proposta?: string; decidida?: string; promessa?: string;
   bureau?: string; capacidade?: string; queue_return?: string; aba?: string; mensagem?: string;
-  anexo?: string; prioridade?: string; tarefa?: string; pedir?: string;
+  anexo?: string; prioridade?: string; tarefa?: string; pedir?: string; revisao2?: string;
 };
 
 export async function loadOperatorApplication(
@@ -35,6 +35,7 @@ export async function loadOperatorApplication(
     { data: commitment }, { data: signals }, { count: openedDocuments },
     { data: assignment }, { data: checklist }, { data: notes }, { data: flags },
     { data: nextRows }, { data: aiReview }, similarity, { data: precheckRows }, { data: verifications },
+    { data: reviewRows, error: secondReviewError },
   ] = await Promise.all([
     client.from("customers").select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents")
       .eq("id", application.customer_id).maybeSingle(),
@@ -56,6 +57,9 @@ export async function loadOperatorApplication(
     !company && canCredit ? client.rpc("operator_customer_similarity_badges", { p_application_ids: [id] }) : null,
     client.from("document_ai_prechecks").select("document_id, status, summary, findings, created_at").eq("application_id", id),
     client.from("customer_verifications").select("channel, destination_hint, created_at, expires_at, verified_at, attempts").eq("application_id", id).order("created_at", { ascending: false }).limit(10),
+    canCredit && ["approved", "sale_completed", "expired"].includes(application.status)
+      ? client.rpc("credit_second_review_status", { p_application_id: id })
+      : { data: null, error: null },
   ]);
   if (!customer) return null;
   const hasAdvance = canFinance && sale?.payout_model === "advance";
@@ -120,6 +124,6 @@ export async function loadOperatorApplication(
     canCredit, canFinance, hasAdvance, tabs, tab, inReview, waitingStore, canDecide, today,
     installments, automatic, contractRow, payoffs, proposals, portalLink, restriction, contactRows, advance,
     advanceError, linkedLate, creditExposure, storeExposure, cancellationPreview, cancelBlocker, settings,
-    replies, messageRows, audit, documentAccess, agreement, policy,
+    replies, messageRows, audit, documentAccess, agreement, policy, secondReview: reviewRows?.[0], secondReviewError,
   };
 }

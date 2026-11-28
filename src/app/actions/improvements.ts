@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { getAccessContext } from "@/lib/auth/access";
+import { queueReturnHref } from "@/app/operador/queue-context";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { PLATFORM_NOTICE_TAG } from "@/lib/notice";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
@@ -32,6 +33,31 @@ async function store() {
 }
 
 const applicationPath = (id: string) => `/operador/solicitacoes/${id}`;
+
+export async function confirmCreditSecondReview(formData: FormData) {
+  const context = await operator("credit");
+  const applicationId = uuid(field(formData, "application_id"));
+  const decisionId = uuid(field(formData, "decision_id"));
+  if (!applicationId.success) redirect("/operador/fila");
+
+  const path = applicationPath(applicationId.data);
+  const params = new URLSearchParams({ aba: "analise" });
+  const queueReturn = field(formData, "queue_return");
+  if (queueReturn) params.set("queue_return", queueReturnHref(queueReturn));
+  const returnWith = (key: string, value: string) => {
+    params.set(key, value);
+    return `${path}?${params}#revisao2`;
+  };
+  const note = field(formData, "note");
+  if (!decisionId.success || note.length > 500) redirect(returnWith("erro", "revisao2"));
+
+  const { error } = await context.client.rpc("record_credit_second_review", {
+    p_application_id: applicationId.data, p_decision_id: decisionId.data, p_note: note,
+  });
+  if (error) redirect(returnWith("erro", "revisao2"));
+  revalidatePath(path);
+  redirect(returnWith("revisao2", "1"));
+}
 
 // Settings ------------------------------------------------------------------------------------
 

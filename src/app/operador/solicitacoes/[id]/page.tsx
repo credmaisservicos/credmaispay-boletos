@@ -39,7 +39,8 @@ import { formatInstallmentBreakdown, frequencyLabel, paymentComposition, storeMa
 import { requireOperator } from "@/lib/operator/context";
 import { contactLinks } from "@/lib/operator/service-rules.mjs";
 import { CountUp } from "@/components/operator/count-up";
-import { assignApplication } from "@/app/actions/improvements";
+import { assignApplication, confirmCreditSecondReview } from "@/app/actions/improvements";
+import { PendingSubmit } from "@/components/pending-submit";
 import { setApplicationPriorityOnSheet } from "@/app/actions/application-detail";
 import { DetailNavigation } from "./tab-hash-redirect";
 import "./ficha-solicitacao.css";
@@ -78,7 +79,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     canCredit, canFinance, hasAdvance, tabs, tab, inReview, waitingStore, canDecide, today,
     installments, automatic, contractRow, payoffs, proposals, portalLink, restriction, contactRows, advance,
     advanceError, linkedLate, creditExposure, storeExposure, cancellationPreview, cancelBlocker, settings,
-    replies, messageRows, audit, documentAccess, agreement, policy,
+    replies, messageRows, audit, documentAccess, agreement, policy, secondReview, secondReviewError,
   } = data;
   const decision = decisions?.[0];
   const { erro, boleto, baixa, cancelado, entrada } = query;
@@ -370,6 +371,25 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {decision.action === "approved" && <p className="status-explainer !mt-0 mb-2">Em relação à proposta: valor {Number(decision.approved_sale_amount_cents) === Number(application.proposed_sale_amount_cents) ? "igual" : `${formatCents(Number(decision.approved_sale_amount_cents))} (proposta ${formatCents(Number(application.proposed_sale_amount_cents))})`} · entrada {Number(decision.approved_entry_cents) === Number(application.proposed_entry_cents) ? "igual" : `${formatCents(Number(decision.approved_entry_cents))} (proposta ${formatCents(Number(application.proposed_entry_cents))})`} · parcelas {decision.approved_installment_count === application.proposed_installment_count ? "iguais" : `${decision.approved_installment_count}x (proposta ${application.proposed_installment_count}x)`}.</p>}
           <div className="decision-reason">{decision.reason || (decision.action === "approved" ? "Proposta aprovada." : "Sem observação adicional.")}</div>
           {sale && <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary mt-3"><ReceiptText size={14} /> Abrir carnê da venda</Link>}
+        </section>}
+        {canCredit && (secondReview || (!preview && secondReviewError) || query.erro === "revisao2") && <section className="detail-card" id="revisao2">
+          <h2>Segunda revisão de crédito</h2>
+          {query.revisao2 && secondReview?.confirmed_at && <p role="status">Segunda revisão registrada.</p>}
+          {query.erro === "revisao2" && <p className="form-error" role="alert">Não foi possível registrar a revisão. Confira a decisão atual e tente novamente.</p>}
+          {!preview && secondReviewError && <p className="form-error" role="alert">Não foi possível consultar a segunda revisão. Atualize a página.</p>}
+          {secondReview?.confirmed_at
+            ? <p>Conferência registrada em {formatDateTime(secondReview.confirmed_at)}.</p>
+            : secondReview && <p>Conferência pendente de outro analista. Limite aplicável: {formatCents(secondReview.threshold_cents)}.</p>}
+          {secondReview?.can_confirm && !preview && <form action={confirmCreditSecondReview} className="decision-form">
+            <input type="hidden" name="application_id" value={application.id} />
+            <input type="hidden" name="decision_id" value={secondReview.decision_id} />
+            {query.queue_return && <input type="hidden" name="queue_return" value={queueReturn} />}
+            <div className="form-field">
+              <label htmlFor="second-review-note">Observação (opcional)</label>
+              <textarea id="second-review-note" name="note" maxLength={500} rows={2} />
+            </div>
+            <PendingSubmit className="button-primary" pendingLabel="Registrando…">Confirmar segunda revisão</PendingSubmit>
+          </form>}
         </section>}
       </div>
       <aside className="sd-col">
