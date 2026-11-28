@@ -18,6 +18,7 @@ import { contractPdfResponse, contractRejected, reconcileContractPdfAcceptance, 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { cancelSaleCharges, releaseSaleCancellation } from "@/lib/bank/sale-cancellation";
 import { issueEntryCharge, type EntryChargeResult } from "@/lib/bank/entry-charge";
+import type { AuditedSaleContract } from "@/lib/contracts/template";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const cents = parseMoneyCents;
@@ -227,7 +228,7 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (!saleId.success || formData.get("agree") !== "yes") return { message: "O cliente precisa marcar que leu e concorda." };
   const { data: contract, error: contractError } = await context.client
-    .rpc("read_audited_sale_contract", { p_sale_id: saleId.data }).maybeSingle();
+    .rpc("read_audited_sale_contract", { p_sale_id: saleId.data }).maybeSingle<AuditedSaleContract>();
   if (contractError || !contract) return { message: "Não foi possível localizar o contrato desta venda." };
   const accepted = async (): Promise<CounterAcceptState> => {
     const entryCharge = await issueEntryCharge(context.client, saleId.data, "customer_pix", true);

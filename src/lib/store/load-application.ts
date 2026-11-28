@@ -3,6 +3,7 @@ import type { AgreementView } from "@/components/billing/agreement-card";
 import type { CancellationRequest } from "@/components/store/cancellation-request";
 import type { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
+import type { AuditedSaleContract } from "@/lib/contracts/template";
 
 export async function loadStoreApplication({ client, membership, storeId }: Awaited<ReturnType<typeof requireStoreCan>>, id: string) {
   const { data: application } = await client.from("applications").select("id, archived_at, discarded_at, protocol, status, customer_id, customer_waiting, proposed_cash_price_cents, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, submitted_at, created_at, updated_at")
@@ -52,7 +53,7 @@ export async function loadStoreApplication({ client, membership, storeId }: Awai
         .eq("sale_id", sale.id).order("installment_number", { ascending: true })
       : { data: [] },
     sale && storeCan(membership, "documentos_ler")
-      ? client.rpc("read_audited_sale_contract", { p_sale_id: sale.id }).maybeSingle()
+      ? client.rpc("read_audited_sale_contract", { p_sale_id: sale.id }).maybeSingle<AuditedSaleContract>()
       : { data: null, error: null },
     sale
       ? client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")

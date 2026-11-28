@@ -6,6 +6,7 @@ import { loadCpfLinks } from "@/lib/operator/customers";
 import { operatorCan } from "@/lib/operator/permissions";
 import { todayInBrazil } from "@/lib/ui/labels";
 import { maskCpfLastTwo } from "@/lib/ui/masks";
+import type { AuditedSaleContract } from "@/lib/contracts/template";
 
 export type OperatorApplicationDetailQuery = {
   gestao?: string; perda?: string; erro?: string; boleto?: string; baixa?: string; cancelado?: string;
@@ -89,7 +90,7 @@ export async function loadOperatorApplication(
   ] = await Promise.all([
     sale ? client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id, written_off_at, paid_method").eq("sale_id", sale.id).order("installment_number", { ascending: true }) : { data: [] },
     viewSale ? client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", viewSale.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
-    viewSale ? client.rpc("read_audited_sale_contract", { p_sale_id: viewSale.id }).maybeSingle()
+    viewSale ? client.rpc("read_audited_sale_contract", { p_sale_id: viewSale.id }).maybeSingle<AuditedSaleContract>()
       : sale ? client.from("sale_contracts").select("status").eq("sale_id", sale.id).maybeSingle() : { data: null, error: null },
     viewSale ? client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
       .eq("sale_id", viewSale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1) : { data: [] },

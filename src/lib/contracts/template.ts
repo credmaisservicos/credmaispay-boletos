@@ -1,3 +1,8 @@
+import type { Database } from "@/lib/supabase/database.types";
+
+/** One row of the audited contract read; the session client is untyped, so callers name the row. */
+export type AuditedSaleContract = Database["public"]["Functions"]["read_audited_sale_contract"]["Returns"][number];
+
 /** Placeholders filled by the database (private.render_contract) when the contract is generated. */
 export const CONTRACT_PLACEHOLDERS: { key: string; label: string }[] = [
   { key: "{{cliente}}", label: "nome completo do cliente" },
