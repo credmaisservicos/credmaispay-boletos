@@ -24,6 +24,23 @@ Fontes para conferir as combinações de capacidades e papéis antes de rodar a 
 
 Para completar a planilha por tela e ação, use um registro por rota, papel, perfil e unidade. Registre também método de acesso, estado inicial, resultado esperado e observado, resultado da gravação, trilha e commit. Repetir para acesso pelo menu e pela rota direta e para o servidor retornar a recusa sem alteração. Quando houver exportação ou documento privado, conferir o escopo do arquivo entregue. Casos bloqueados ou pulados ficam com justificativa no registro.
 
+### Rodada autenticada de 28/11/2026
+
+As contas e os cadastros desta rodada eram sintéticos, no Supabase de homologação. Os acessos de teste foram revogados após as verificações. Os registros de auditoria foram preservados.
+
+| Recorte | Resultado conferido |
+| --- | --- |
+| Administração, Financeiro e Análise | Com segundo fator nativo, Administração abriu Equipe, Financeiro abriu Tesouraria e Análise abriu a fila. Financeiro e Análise receberam recusa na Equipe. Análise também recebeu recusa na Tesouraria. |
+| Cobrança, Atendimento e Auditoria | As três contas tiveram acesso negado antes do segundo fator, abriram a área própria após o código e receberam HTTP 403 nas outras duas projeções. A administração legada ficou fora do escopo das três funções. |
+| Contato de cobrança | O formulário registrou um retorno na parcela vencida. Uma parcela futura e a tentativa do Atendimento foram recusadas. A venda sintética foi cancelada pelo fluxo do app, com as duas parcelas encerradas e o evento de cobrança preservado. |
+| Chamado de atendimento | A função respondeu um chamado de acesso pelo formulário. O segundo envio e um chamado de repasse foram recusados. A loja titular abriu a resposta, e a segunda loja recebeu a recusa. |
+| Acesso à evidência | O Auditor abriu o arquivo de teste por URL assinada e recebeu os mesmos bytes enviados ao bucket privado. O Atendimento e o acesso anônimo receberam HTTP 403. O arquivo foi removido e restou um evento de acesso. |
+| Responsável e funcionários da loja | O responsável e o gerente abriram Caixa e Solicitações. O vendedor abriu Solicitações, e o caixa abriu Caixa. A concessão de Financeiro permitiu ao vendedor abrir Caixa. A revogação retirou o acesso na mesma sessão. |
+| Vendedor e coordenador da Rua | Duas equipes com quatro sessões abriram a ficha da própria equipe. A ficha da outra ficou fora do painel e da consulta. Os controles de equipe apareceram para os coordenadores. |
+| Sessão do cliente | Dois titulares abriram a própria lista e os detalhes da própria compra. A compra alheia ficou indisponível. A sessão expirada voltou à entrada. As três sessões foram criadas para a prova e removidas ao final. A entrega de código permanece para homologação. |
+
+A rodada usou os releases `9298c71e3d42` e `9203e430a558`. O registro datado descreve o ambiente e a extensão de cada prova. [Inventário e registros](../prompts-entrega/STATUS.md)
+
 ## F13-02 · Jornadas
 
 Comece com duas unidades de uma rede e uma terceira unidade sem vínculo, dois clientes fictícios, perfis separados e uma venda por cenário financeiro. Registre o protocolo e o estado entre cada etapa. Confira a ação no papel de origem e o resultado no painel de destino. Use o relógio do cenário para vencimento e feriado quando o teste tiver controle sobre ele.
