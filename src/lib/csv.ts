@@ -4,7 +4,6 @@ import { platform, tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { logger } from "@/lib/logger";
 
 export const csvMoney = (cents: number | string | null | undefined) => (Number(cents ?? 0) / 100).toFixed(2).replace(".", ",");
 export const csvDateTime = (value: string | null | undefined) => value ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(value)) : "";
@@ -103,7 +102,7 @@ export async function auditedCsvBatchResponse(client: SupabaseClient, request: R
     if (auditError) return auditError;
     request.signal.throwIfAborted();
     const stream = handle.createReadStream({ start: 0, signal: request.signal });
-    stream.once("close", () => { void removeTemporaryFile().catch(() => logger.warn({}, "CSV export cleanup failed")); });
+    stream.once("close", () => { void removeTemporaryFile().catch(() => console.warn("CSV export cleanup failed")); });
     const body = Readable.toWeb(stream) as ReadableStream<Uint8Array>;
     const response = new Response(body, { headers: csvHeaders(filename) });
     streamOwnsFile = true;
