@@ -8,6 +8,8 @@ Em nova consulta somente leitura de 27/11/2026, a conta de sandbox retornou `ban
 
 Às 03h52 de Brasília de 28/11/2026, uma consulta pontual retornou HTTP 200 nos dois ambientes. O sandbox informou aprovação nos quatro indicadores. Na conta de produção, dados comerciais, documentação e situação geral estavam aprovados. Os dados bancários retornaram `bankAccountInfo=PENDING`. [Situação cadastral no Asaas](https://docs.asaas.com/reference/consultar-situacao-cadastral-da-conta)
 
+Às 05h53 de Brasília, a consulta pontual repetiu HTTP 200 e os mesmos indicadores nos dois ambientes. O Asaas define `bankAccountInfo=PENDING` como dados bancários ainda por enviar. O teste de repasse real depende do cadastro bancário feito pelo responsável da conta. [Interpretação dos indicadores do Asaas](https://docs.asaas.com/reference/consultar-situacao-cadastral-da-conta)
+
 ## Mensalidades da rede e fila de webhooks
 
 Em 28/11/2026, o piloto do Pix conjunto foi ligado apenas para uma matriz fictícia e sua filial em homologação. A sessão da loja usou o segundo fator nativo. O app reservou duas mensalidades que somavam R$ 11,00 e o Asaas Sandbox gerou uma cobrança PIX pelo total. A consulta ao QR retornou HTTP 400 com `invalid_action`, mesmo com uma chave ativa confirmada na conta de teste. Em duas tentativas, o app confirmou o encerramento no Asaas e liberou as duas mensalidades. O piloto voltou a ficar desligado. As contas e unidades de teste foram desativadas e os registros do sandbox foram preservados. A exposição do código Pix e a baixa conjunta continuam pendentes da liberação do QR pelo Asaas. [Consulta do QR](https://docs.asaas.com/reference/obter-qr-code-para-pagamentos-via-pix)
