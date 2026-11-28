@@ -257,3 +257,29 @@ test("accepted PDF loader reads only the private contract bucket", async () => {
   assert.deepEqual(await loadAcceptedContractPdf("sale/contract.pdf"), original);
   assert.deepEqual(calls, [{ bucket: "sale-contracts", path: "sale/contract.pdf" }]);
 });
+
+test("stored contract lookup ties the private object to the authorized sale", async () => {
+  const original = Uint8Array.from([37, 80, 68, 70]);
+  const calls = [];
+  let found = true;
+  const admin = {
+    from(table) { calls.push(table); return this; },
+    select(fields) { calls.push(fields); return this; },
+    eq(field, value) { calls.push([field, value]); return this; },
+    async maybeSingle() { return { data: found ? { accepted_pdf_path: "sale/preserved.pdf" } : null, error: null }; },
+    storage: { from: bucket => ({ async download(path) {
+      calls.push([bucket, path]);
+      return { data: new Blob([original]), error: null };
+    } }) },
+  };
+  const { loadAcceptedContractPdfBySale } = load("../src/lib/contracts/pdf.ts", {
+    "@/lib/pdf": load("../src/lib/pdf.ts"), "node:crypto": { createHash },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
+    "@/lib/logger": { logger: { warn: () => {} } },
+  });
+  assert.deepEqual(await loadAcceptedContractPdfBySale("authorized-sale"), original);
+  assert.deepEqual(calls.splice(0), ["sale_contracts", "accepted_pdf_path", ["sale_id", "authorized-sale"], ["sale-contracts", "sale/preserved.pdf"]]);
+  found = false;
+  assert.equal(await loadAcceptedContractPdfBySale("missing-sale"), null);
+  assert.deepEqual(calls, ["sale_contracts", "accepted_pdf_path", ["sale_id", "missing-sale"]]);
+});

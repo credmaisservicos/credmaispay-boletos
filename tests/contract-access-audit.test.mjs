@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { loadTs } from "./_ts-module.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = path => readFileSync(new URL(path, root), "utf8");
@@ -37,4 +38,44 @@ test("contract reads and customer portal links require selling permission for st
   assert.match(policy, /private\.is_operator\(\)/i, "operator contract access must remain available");
   assert.match(audit, /private\.is_operator\(\)/i, "operator contract audit must remain available");
   assert.match(create, /private\.is_operator\(\)/i, "operator portal links must remain available");
+});
+
+test("contract download uses the sale ID for private storage only after authorization and audit", async () => {
+  const sale = "a0000000-0000-4000-8000-000000000001";
+  const bytes = new Uint8Array([37, 80, 68, 70]);
+  const calls = [];
+  let auditError = null;
+  let acceptedSha = "a".repeat(64);
+  const query = {
+    select(fields) { calls.push("select"); assert.doesNotMatch(fields, /accepted_pdf_path/); return this; },
+    eq(field, value) { assert.equal(field, "sale_id"); assert.equal(value, sale); return this; },
+    async maybeSingle() { return { data: { body: "Contrato de homologação", accepted_pdf_sha256: acceptedSha } }; },
+  };
+  const context = { membership: { active: true }, client: {
+    from(table) { assert.equal(table, "sale_contracts"); return query; },
+    async rpc(name, args) {
+      assert.equal(name, "audit_sale_contract_access");
+      assert.equal(args.p_sale_id, sale);
+      calls.push("audit");
+      return { error: auditError };
+    },
+  } };
+  const { GET } = loadTs("src/app/api/contratos/[saleId]/route.ts", {
+    "@/lib/auth/access": { getAccessContext: async () => context },
+    "@/lib/contracts/pdf": {
+      async loadAcceptedContractPdfBySale(id) { assert.equal(id, sale); calls.push("private blob"); return bytes; },
+      contractPdfResponse(_contract, _name, pdf) { return new Response(pdf ?? "legacy contract"); },
+    },
+  });
+  const request = () => GET(new Request("https://test.invalid"), { params: Promise.resolve({ saleId: sale }) });
+
+  assert.deepEqual(new Uint8Array(await (await request()).arrayBuffer()), bytes);
+  assert.deepEqual(calls.splice(0), ["select", "audit", "private blob"]);
+  auditError = { code: "42501" };
+  assert.equal((await request()).status, 404);
+  assert.deepEqual(calls.splice(0), ["select", "audit"]);
+  auditError = null;
+  acceptedSha = null;
+  assert.equal(await (await request()).text(), "legacy contract");
+  assert.deepEqual(calls, ["select", "audit"]);
 });

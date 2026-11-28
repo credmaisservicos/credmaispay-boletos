@@ -65,11 +65,18 @@ function renderContractPdf(contract: Contract) {
 }
 
 /** Load the immutable PDF from the private bucket; callers authorize the linked contract first. */
-export async function loadAcceptedContractPdf(path: string) {
-  const admin = createSupabaseAdminClient();
+export async function loadAcceptedContractPdf(path: string, admin = createSupabaseAdminClient()) {
   if (!admin) return null;
   const { data, error } = await admin.storage.from("sale-contracts").download(path);
   return error || !data ? null : new Uint8Array(await data.arrayBuffer());
+}
+
+/** Load the private storage location by sale after the caller has authorized and audited access. */
+export async function loadAcceptedContractPdfBySale(saleId: string) {
+  const admin = createSupabaseAdminClient();
+  if (!admin) return null;
+  const { data, error } = await admin.from("sale_contracts").select("accepted_pdf_path").eq("sale_id", saleId).maybeSingle();
+  return !error && data?.accepted_pdf_path ? loadAcceptedContractPdf(data.accepted_pdf_path, admin) : null;
 }
 
 /** Return the original accepted bytes only when their digest matches the immutable database record. */
