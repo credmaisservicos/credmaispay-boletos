@@ -22,6 +22,8 @@ import { buyerCompanyInitialValues } from "@/lib/billing/buyer-company";
 import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery, fichasReturnParam } from "@/lib/store/application-list-return";
 
 const PRODUCT_COLUMNS = "id, name, price_cents, entry_cents, installment_count, payment_frequency";
+const VARIANT_PRODUCT_BATCH_SIZE = 100;
+type ProposalVariant = { id: string; label: string; price_cents: number | null };
 
 export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; refazer?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string; voltar?: string; voltarFichas?: string; origem?: string }> }) {
   const { client, storeId, storeSegment, user, membership } = await requireStoreCan("propostas_criar");
@@ -41,10 +43,9 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     redirect(`/loja/solicitacoes/nova?${kept}`);
   }
   const cpf = openDocument(query.ref) ?? undefined;
-  const catalogAndSettings = Promise.all([
-    client.from("store_products").select(PRODUCT_COLUMNS).eq("store_id", storeId).eq("active", true).order("name").limit(200),
-    // Every variant, page by page (the API caps a response at 1000 rows).
-    selectAllPages((from, to) => client.from("product_variants").select("id, product_id, attributes, price_cents").eq("active", true).order("created_at").order("id").range(from, to)),
+  const catalogRead = Promise.resolve(client.from("store_products").select(PRODUCT_COLUMNS)
+    .eq("store_id", storeId).eq("active", true).order("name").order("id").limit(200));
+  const settingsRead = Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps, commission_rate_bps").eq("singleton", true).maybeSingle(),
     client.rpc("store_effective_fees").maybeSingle<{ commission_rate_bps: number | null }>(),
     client.rpc("my_max_installments"),
@@ -202,21 +203,36 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   // The CPF is ready before the independent catalog/configuration queries finish.
   const individualPrefill = initialValues?.buyer_type !== "company";
   const preapprovalCpf = individualPrefill && !retomar && initialValues?.cpf && /^\d{11}$/.test(initialValues.cpf) ? initialValues.cpf : null;
-  const [
-    [{ data: productRows, error: productsError }, { data: variantRows, error: variantsError }, { data: settings, error: settingsError }, { data: storeFees, error: feesError }, { data: maxInstallmentsData, error: limitError }, { data: commissionAvailable }],
-    { data: preapproval },
-  ] = await Promise.all([
-    catalogAndSettings,
-    preapprovalCpf ? client.rpc("store_cpf_preapproval", { p_cpf: preapprovalCpf }) : Promise.resolve({ data: null }),
-  ]);
-  if (produto && (productsError || variantsError)) prefillUnavailable = true;
+  const preapprovalRead = Promise.resolve(preapprovalCpf ? client.rpc("store_cpf_preapproval", { p_cpf: preapprovalCpf }) : { data: null });
+  const { data: productRows, error: productsError } = await catalogRead;
   // The list stops at 200: a product linked to the form (Vender este, saved proposal) outside it is read on its own.
   const wanted = productsError ? { rows: [], failed: false } : await withWantedProduct(client, storeId, PRODUCT_COLUMNS, productRows ?? [], typeof produto === "string" ? produto : initialValues?.product_id);
   if (wanted.failed) prefillUnavailable = true;
   const listedRows = wanted.rows;
+  const variantsRead = Promise.all(Array.from({ length: Math.ceil(listedRows.length / VARIANT_PRODUCT_BATCH_SIZE) }, (_, index) => {
+    const start = index * VARIANT_PRODUCT_BATCH_SIZE;
+    const ids = listedRows.slice(start, start + VARIANT_PRODUCT_BATCH_SIZE).map((product) => product.id);
+    return selectAllPages((from, to) => client.from("product_variants")
+      .select("id, product_id, attributes, price_cents").eq("store_id", storeId).eq("active", true)
+      .in("product_id", ids).order("created_at").order("id").range(from, to), Infinity);
+  }));
+  const [variantResults, settingsResults, { data: preapproval }] = await Promise.all([variantsRead, settingsRead, preapprovalRead]);
+  const [{ data: settings, error: settingsError }, { data: storeFees, error: feesError }, { data: maxInstallmentsData, error: limitError }, { data: commissionAvailable }] = settingsResults;
+  const variantsError = variantResults.some(result => result.error);
+  if (produto && (productsError || variantsError)) prefillUnavailable = true;
+  const variantsByProduct = new Map<string, ProposalVariant[]>();
+  if (!variantsError) {
+    for (const { data } of variantResults) {
+      for (const variant of data) {
+        const variants = variantsByProduct.get(variant.product_id) ?? [];
+        variants.push({ id: variant.id, label: variantLabel(variant.attributes ?? {}), price_cents: variant.price_cents === null ? null : Number(variant.price_cents) });
+        variantsByProduct.set(variant.product_id, variants);
+      }
+    }
+  }
   const products = (productsError || variantsError ? [] : listedRows).map((row) => ({
     ...row, price_cents: Number(row.price_cents), entry_cents: Number(row.entry_cents), payment_frequency: row.payment_frequency as PaymentFrequency,
-    variants: (variantRows ?? []).filter((variant) => variant.product_id === row.id).map((variant) => ({ id: variant.id as string, label: variantLabel(variant.attributes ?? {}), price_cents: variant.price_cents === null ? null : Number(variant.price_cents) })),
+    variants: variantsByProduct.get(row.id) ?? [],
   }));
   if (initialValues?.product_id || initialValues?.variant_id) {
     const savedProduct = products.find((item) => item.id === initialValues?.product_id);

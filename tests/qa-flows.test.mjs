@@ -256,14 +256,36 @@ async function newApplicationPage(failure, params = {}, tables = {}, identity = 
     ...tables,
   };
   const client = {
-    from(table) { const response = responses[table] ?? { data: null, error: null }; const query = new Proxy({}, { get: (_, key) => key === "then" ? (resolve, reject) => Promise.resolve(response).then(resolve, reject) : () => query }); return query; },
+    from(table) {
+      const response = responses[table] ?? { data: null, error: null };
+      if (table === "product_variants" && identity.variantQueries) {
+        const read = { filters: {}, ids: [], range: [] };
+        identity.variantQueries.push(read);
+        const query = {
+          select: () => query,
+          eq: (key, value) => { read.filters[key] = value; return query; },
+          in: (_key, ids) => { read.ids = ids; return query; },
+          order: () => query,
+          range: (from, to) => {
+            read.range = [from, to];
+            if (from === identity.failVariantPage) return Promise.resolve({ data: null, error: { message: "offline" } });
+            return Promise.resolve({ ...response, data: response.data.filter(row => read.ids.includes(row.product_id)).slice(from, to + 1) });
+          },
+        };
+        return query;
+      }
+      const query = new Proxy({}, { get: (_, key) => key === "then" ? (resolve, reject) => Promise.resolve(response).then(resolve, reject) : () => query });
+      return query;
+    },
     rpc(name) { const response = { data: name === "my_max_installments" ? 12 : { commission_rate_bps: 500 }, error: failure === name ? { message: "offline" } : null }; return Object.assign(Promise.resolve(response), { maybeSingle: () => Promise.resolve(response) }); },
   };
   const Page = load("../src/app/loja/solicitacoes/nova/page.tsx", {
     "node:crypto": require("node:crypto"),
     react: require("react"),
     "@/lib/store/context": { requireStoreCan: async () => ({ client, storeId: identity.storeId, storeSegment: identity.storeSegment, user: { id: identity.userId } }) },
-    "@/lib/queries/batch": { selectAllPages: async () => tables.product_variants ?? ({ data: [], error: failure === "variants" ? { message: "offline" } : null }) },
+    "@/lib/queries/batch": identity.variantQueries
+      ? load("../src/lib/queries/batch.ts", { "server-only": {} })
+      : { selectAllPages: async () => tables.product_variants ?? ({ data: [], error: failure === "variants" ? { message: "offline" } : null }) },
     "@/lib/store/niches": { variantLabel: String },
     "@/lib/ui/labels": { DOCUMENT_LABELS: {}, formatMonth: String, todayInBrazil: () => "2026-11-06" },
   }).default;
@@ -284,6 +306,23 @@ test("a fresh proposal remains available with verified configuration", async () 
   const tree = await newApplicationPage(null);
   const form = nodes(tree, node => node.type === "ApplicationForm")[0];
   assert.ok(form); assert.equal(form.props.maxInstallments, 12); assert.equal(form.props.commissionRateBps, 500);
+});
+
+test("the proposal pages variants only for the listed products of the active unit", async () => {
+  const products = Array.from({ length: 101 }, (_, index) => ({ id: "product-" + index, name: "Produto " + index, price_cents: 10000, entry_cents: 0, payment_frequency: "monthly" }));
+  const variants = Array.from({ length: 20001 }, (_, index) => ({ id: "variant-" + index, product_id: "product-0", attributes: {}, price_cents: null }));
+  variants.push({ id: "second-batch", product_id: "product-100", attributes: {}, price_cents: 12345 });
+  variants.push({ id: "outside-list", product_id: "outside-list", attributes: {}, price_cents: 12345 });
+  const variantQueries = [];
+  const tree = await newApplicationPage(null, {}, {
+    store_products: { data: products, error: null }, product_variants: { data: variants, error: null },
+  }, { storeId: "store-1", userId: "user-1", variantQueries });
+  const catalog = nodes(tree, node => node.type === "ApplicationForm")[0].props.products;
+  assert.equal(catalog[0].variants.length, 20001);
+  assert.equal(catalog[0].variants.at(-1).id, "variant-20000");
+  assert.equal(catalog[100].variants[0].id, "second-batch");
+  assert.ok(variantQueries.every(query => query.filters.store_id === "store-1" && query.filters.active === true && query.ids.length <= 100 && !query.ids.includes("outside-list")));
+  assert.ok(variantQueries.some(query => query.range[0] === 20000));
 });
 test("opening a public company ficha preserves the company and representative for the tire store", async () => {
   const tree = await newApplicationPage(null, { ficha: "00000000-0000-4000-8000-000000000001" }, {
@@ -323,6 +362,20 @@ test("resuming a valid product retains its saved product and variant", async () 
   const tree = await newApplicationPage(null, { retomar: resumedProduct.applications.data.id }, resumedProduct);
   const form = nodes(tree, node => node.type === "ApplicationForm")[0];
   assert.ok(form); assert.equal(form.props.initialValues.product_id, "product-1"); assert.equal(form.props.initialValues.variant_id, "variant-1");
+});
+
+test("a late variant page failure leaves a resumed application recoverable", async () => {
+  const variants = Array.from({ length: 1001 }, (_, index) => ({
+    id: index === 0 ? "variant-1" : "variant-late-" + index,
+    product_id: "product-1", attributes: {}, price_cents: null,
+  }));
+  const variantQueries = [];
+  const tree = await newApplicationPage(null, { retomar: resumedProduct.applications.data.id }, {
+    ...resumedProduct, product_variants: { data: variants, error: null },
+  }, { storeId: "store-1", userId: "user-1", variantQueries, failVariantPage: 1000 });
+  assert.ok(variantQueries.some(query => query.range[0] === 1000));
+  assert.equal(nodes(tree, node => node.type === "ApplicationForm").length, 0);
+  assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length);
 });
 
 async function streetHome(equipe, kind = "coordinator") {

@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | F17-01 | Validado | O ramo de implementação está em `main`. A tag pública e os dois ambientes apontaram nesta etapa para `3e77a9e8e4a7`. O convite e a preservação da evidência contratual foram conferidos no código atual. |
 | F17-02 | Validado em produção | Os scripts verificaram a imagem isolada, o manifesto, os backups, os endpoints e a recusa de ativar produção sem a aprovação de staging. Ativaram o release `8d4af7012aa9` nos dois ambientes. |
-| F17-03 | Parcial | As migrations até a 488 foram verificadas nos dois ambientes. Cada banco tinha 201 comprovantes com hashes conferidos contra o Git na publicação de Repasses. A migration 489 foi validada em homologação. Há 274 arquivos históricos sem recibo. |
+| F17-03 | Parcial | As migrations até a 489 foram verificadas nos dois ambientes. Cada banco tem 202 comprovantes com hashes conferidos contra o Git. Há 274 arquivos históricos sem recibo. |
 | F17-04 | Validado em produção | O teste em staging confirmou o plano somente leitura, a recusa de arquivo alterado e a repetição que preserva o registro original. O aplicador foi usado nos dois ambientes na migration 479. |
 | F17-05 | Validado em staging e publicado | A prova confirmou a espera pelo bloqueio em curso, a ausência de novos disparos e a exibição da pausa e retomada no painel. O agendador de produção foi conferido após a ativação. |
 | F17-06 | Validado | [Modelo](../release/registro/modelo.md) e [registro da publicação](../release/registro/release-14903a0cb1d8.md) versionados. |
@@ -24,6 +24,12 @@
 | F17-10 | Parcial | O verificador fora do VPS confirmou a manutenção dos painéis, a resposta 401 da API e o bloqueio externo da prontidão durante a manutenção. O teste simulado confirma o webhook de alerta. O agendamento permanente e o destino autorizado seguem pendentes. [Monitoramento externo](../runbooks/README.md#monitoramento-externo) |
 
 ## Retomada da conclusão em 27/11/2026
+
+- Em Nova solicitação, a proposta consulta as variantes da unidade apenas para os produtos exibidos e o item vinculado. A leitura usa lotes pequenos e percorre todas as páginas. A prova passou por 20.001 variantes e confirmou que a falha depois da primeira página impede retomar uma proposta incompleta. A seleção rápida mostra os primeiros 200 produtos e a opção Vender este no catálogo continua abrindo os demais itens.
+
+- Em 28/11 às 04h41 de Brasília, e89c00050040 publicou a entrada pelo contrato vigente e a correção do modo offline do Cliente. A matriz foi escolhida com MFA nativo em homologação. No Edge, o cache foi atualizado sem guardar páginas autenticadas, e o código copiado ficou vinculado à sessão. [Registro da publicação](../release/registro/release-e89c00050040.md)
+
+- Em 28/11 às 04h38 de Brasília, a603826f3123 publicou a paginação e as permissões de Comunicados. A homologação confirmou consulta pelo financeiro e edição e cancelamento pela administração na segunda página. [Registro da publicação](../release/registro/release-a603826f3123.md)
 
 - Em 28/11 às 04h07 de Brasília, o commit ae379df035db publicou o calendário e a paginação diária de Repasses após homologação com MFA nativo. A verificação conferiu centavos, a última página e a prontidão dos dois ambientes. [Registro da publicação](../release/registro/release-ae379df035db.md)
 
