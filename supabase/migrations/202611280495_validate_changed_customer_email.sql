@@ -44,8 +44,10 @@ begin
       or (nullif(lower(trim(v.email)),'') is distinct from lower(v_email) and not (v_email is null and private.is_legacy_customer_import_email(v.cpf,v.email)))) then
       raise exception 'verified contact required' using errcode='55000';
     end if;
-    if v_email is not null and v_email is distinct from nullif(trim(v.email),'')
-      and (length(v_email)>254 or private.usable_customer_email(v_email) is null) then
+    if v_email is distinct from nullif(trim(v.email),'') and (
+      coalesce(p_data->'keep_existing_email'='true'::jsonb,false)
+      or (v_email is not null and (length(v_email)>254 or private.usable_customer_email(v_email) is null))
+    ) then
       raise exception 'invalid new customer email' using errcode='P04A2';
     end if;
     update public.customers set full_name=v_name,phone=p_data->>'phone',email=v_email,

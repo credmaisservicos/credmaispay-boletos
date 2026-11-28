@@ -333,17 +333,7 @@ test("operator palette seals documents through the operator guard and returns to
 test("customer registration returns the typed values on error", async () => {
   const calls = [];
   let failure = "23505";
-  const storedEmail = { email: "x" };
-  const selections = [];
-  const query = {
-    select: (column) => { assert.equal(column, "email"); return query; },
-    eq: (column, value) => { selections.push([column, value]); return query; },
-    maybeSingle: async () => ({ data: storedEmail }),
-  };
-  const client = {
-    from: (table) => { assert.equal(table, "customers"); return query; },
-    rpc: async (name, fields) => { calls.push({ name, fields }); return { data: null, error: { code: failure } }; },
-  };
+  const client = { rpc: async (name, fields) => { calls.push({ name, fields }); return { data: null, error: { code: failure } }; } };
   const actions = loadModule(src("app/actions/customer-management.ts"), {
     "next/cache": { revalidatePath() {} }, "next/navigation": { redirect: (path) => { throw new Error(path); } },
     "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "store_admin", store_id: "00000000-0000-4000-8000-000000000001" } }) },
@@ -374,13 +364,13 @@ test("customer registration returns the typed values on error", async () => {
   failure = "P04A2";
   const fakeEdit = await actions.saveCustomerRegistration({}, form({ ...typed, id: editId, email: "sem-email+52998224725@cliente.invalid" }));
   assert.match(fakeEdit.error, /e-mail/);
-  failure = "23505";
-  const callsBeforeInvalidEdit = calls.length;
-  const invalidChange = await actions.saveCustomerRegistration({}, form({ ...typed, id: editId, email: "alterado" }));
+  assert.equal(calls.at(-1).fields.p_data.keep_existing_email, false);
+  const invalidChange = await actions.saveCustomerRegistration({}, form({ ...typed, id: editId, email: "a..b@example.test" }));
   assert.match(invalidChange.error, /e-mail/);
-  assert.equal(calls.length, callsBeforeInvalidEdit);
-  await actions.saveCustomerRegistration({}, form({ ...typed, id: editId, email: storedEmail.email, address_line: "Rua B" }));
-  assert.deepEqual(selections.slice(-2), [["id", editId], ["store_id", "00000000-0000-4000-8000-000000000001"]]);
+  assert.equal(calls.at(-1).fields.p_data.keep_existing_email, true);
+  failure = "23505";
+  await actions.saveCustomerRegistration({}, form({ ...typed, id: editId, email: "x", address_line: "Rua B" }));
+  assert.equal(calls.at(-1).fields.p_data.keep_existing_email, true);
   assert.equal(calls.at(-1).fields.p_data.email, "x");
   assert.equal(calls.at(-1).fields.p_data.address_line, "Rua B");
   const registrationFormSource = readFileSync(src("components/customer-registration-form.tsx"), "utf8");

@@ -49,11 +49,10 @@ export async function saveCustomerRegistration(_previous: CustomerRegistrationSt
     city: optional("city"), state: optional("state")?.toUpperCase() ?? null, occupation: optional("occupation"), monthly_income_cents: optional("monthly_income") ? parseMoneyCents(field(data,"monthly_income")) : null,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira os dados cadastrais.", values };
-  if (id && email && !emailSchema.safeParse(email).success) {
-    const { data: stored } = await client.from("customers").select("email").eq("id", id).eq("store_id", storeId).maybeSingle();
-    if (stored?.email?.trim() !== email) return { error: "Informe um e-mail válido para atualizar o cadastro.", values };
-  }
-  const { data: savedId, error } = await client.rpc("save_customer_registration", { p_id: id || null, p_store_id: storeId, p_data: parsed.data });
+  const keepExistingEmail = Boolean(id && email && !emailSchema.safeParse(email).success);
+  const { data: savedId, error } = await client.rpc("save_customer_registration", {
+    p_id: id || null, p_store_id: storeId, p_data: { ...parsed.data, keep_existing_email: keepExistingEmail },
+  });
   if (error?.code === "P04A1") return { error: "Este cadastro está anonimizado.", values };
   if (error?.code === "P04A2") return { error: "Informe um e-mail válido para atualizar o cadastro.", values };
   if (error || !savedId) return { error: error?.code === "23505" ? "Este CPF já está cadastrado nesta loja." : error?.code === "55000" ? "O cadastro está em análise ou a troca do contato de acesso exige verificação. Preserve telefone e e-mail atuais e tente após a análise." : "Não foi possível salvar o cadastro. Confira os dados e tente novamente.", values };

@@ -104,11 +104,21 @@ begin
   reset role;
   update public.customers set email='x' where id=v_registration;
   set local role authenticated;
-  if public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"x"}') is distinct from v_registration then
+  if public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"x","keep_existing_email":true}') is distinct from v_registration then
     raise exception 'an unchanged malformed historical email blocked unrelated edits';
   end if;
   reset role;
   update public.customers set email='cadastro@example.test' where id=v_registration;
+  if private.usable_customer_email('a..b@example.test') is null then
+    raise exception 'stale email test needs a value accepted by the SQL validator';
+  end if;
+  set local role authenticated;
+  begin
+    perform public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"a..b@example.test","keep_existing_email":true}');
+    raise exception 'a stale historical value overwrote the current email';
+  exception when sqlstate 'P04A2' then null;
+  end;
+  reset role;
 
   update public.customers set full_name='Titular anonimizado' where id=v_registration;
   set local role authenticated;
