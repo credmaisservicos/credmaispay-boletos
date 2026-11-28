@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
+import * as payoutCalendar from "../src/lib/store/payout-calendar.ts";
 import ts from "typescript";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { operatorCan } from "../src/lib/operator/permissions.ts";
@@ -145,6 +146,17 @@ test("store page preserves filters after page ten and does not display false emp
       };
     },
     rpc(name, args) {
+      if (name === "store_payout_calendar") {
+        assert.match(args.p_month, /^\d{4}-\d{2}-01$/);
+        return Promise.resolve({ data: { landed: [], planning: [], undated_cents: 0 }, error: null });
+      }
+      if (name === "store_payout_credit_page") {
+        assert.deepEqual(args, { p_day: "2020-11-10", p_page: 99 });
+        return Promise.resolve({ data: { count: 12, cents: 1200, page: 2, rows: [
+          { id: "11111111-1111-4111-8111-111111111111", amount_cents: 100, application_id: null, completed_at: "2020-11-10T13:00:00+00:00" },
+          { id: "22222222-2222-4222-8222-222222222222", amount_cents: 100, application_id: null, completed_at: "2020-11-10T14:00:00+00:00" },
+        ] }, error: null });
+      }
       if (name === "store_payout_account") {
         assert.equal(args.p_store_id, "native-store");
         return { maybeSingle: async () => ({ data: { payout_method: "pix" }, error: null }) };
@@ -157,7 +169,7 @@ test("store page preserves filters after page ten and does not display false emp
     "@/lib/ui/labels": { formatCents: String, formatDateTime: String, formatDay: String, STORE_PAYOUT_STATUS: {} },
     "@/lib/store/context": { requireStoreCan: async () => ({ storeId: "native-store", client, membership: { role: "store_admin" } }) },
     "@/lib/store/permissions": { storeCan },
-    "@/lib/queries/batch": load("../src/lib/queries/batch.ts"),
+    "@/lib/store/payout-calendar": payoutCalendar,
     "@/lib/queries/payouts": { ...payouts, loadStorePayoutPage: async (_client, _filters, page) => ({ ...payload({ page, count: 675, amount_cents: 12000 }), error: fail ? { code: "XX000" } : null }) },
   };
   dependencies["@/lib/store/load-payout-dashboard"] = load("../src/lib/store/load-payout-dashboard.ts", dependencies);
@@ -177,6 +189,12 @@ test("store page preserves filters after page ten and does not display false emp
     assert.equal(url.searchParams.get("ref"), ref);
     assert.equal(url.searchParams.has("q"), false);
   }
+  const day = await page({ searchParams: Promise.resolve({ q: "Maria", credito: "2020-11-10", creditoPagina: "99" }) });
+  const creditPager = nodes(day, node => node.type === "ListPagination" && node.props.label === "Páginas dos créditos do dia")[0];
+  assert.equal(creditPager.props.count, 12);
+  assert.equal(creditPager.props.page, 2);
+  assert.equal(creditPager.props.pageSize, 10);
+  assert.match(creditPager.props.href(1), /q=Maria.*credito=2020-11-10.*#credito$/);
   fail = true; const failed = await page({ searchParams: Promise.resolve({ q: "Maria" }) });
   assert.equal(nodes(failed, node => node.type === "ListPagination").length, 0); assert.equal(nodes(failed, node => node.type === "StoreResultSummary").length, 0);
   assert.ok(nodes(failed, node => node.type === "ErrorNote" && node.props.retry).length); assert.equal(nodes(failed, node => node.props?.className === "empty-state").length, 0);
@@ -206,7 +224,7 @@ test("preview RPC search joins all 1205 matches before paging and shares exact e
   applications.push({ id: "foreign", store_id: "other", customer_id: "other", protocol: "CP-foreign" });
   const sales = applications.map(app => ({ id: app.id, store_id: app.store_id, application_id: app.id }));
   const ledger = applications.map((app, i) => ({ id: String(i).padStart(4, "0"), store_id: app.store_id, sale_id: app.id, source: "entry", gross_cents: 1000, commission_cents: 50, amount_cents: 950, status: "pending", attempts: 0, created_at: "2026-11-10T12:00:00Z", provider_transfer_id: "operator-only" }));
-  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/customer/email": customerEmail, "@/lib/preview/fixtures": { PREVIEW_TABLES: { customers, applications, sales, store_payouts: ledger, stores: [{ id: "own", name: "Loja A", payout_method: "pix" }] } } });
+  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/store/payout-calendar": payoutCalendar, "@/lib/customer/email": customerEmail, "@/lib/preview/fixtures": { PREVIEW_TABLES: { customers, applications, sales, store_payouts: ledger, stores: [{ id: "own", name: "Loja A", payout_method: "pix" }] } } });
   const page = previewRpc("store_payout_page", { p_page: 21, p_query: "Maria" }, "own").data;
   const csv = previewRpc("store_payout_page", { p_query: "Maria", p_export: true }, "own").data;
   assert.equal(page.count, 1205); assert.equal(page.rows.length, 50); assert.equal(csv.rows.length, 1205); assert.equal(page.amount_cents, 1144750); assert.equal(csv.amount_cents, page.amount_cents);
@@ -224,7 +242,7 @@ test("advances to approve are paged by the server: item 201+ stays reachable eve
     amount_cents: 950, gross_cents: 1000, commission_cents: 50, created_at: new Date(Date.UTC(2026, 10, 1, 12, i)).toISOString() }));
   ledger.push({ id: "done", store_id: "ok", sale_id: "sx", source: "advance", status: "pending", amount_cents: 1, gross_cents: 1, commission_cents: 0, created_at: "2026-11-01T00:00:00Z" });
   const sales = ledger.map((row, i) => ({ id: row.sale_id, store_id: row.store_id, application_id: `a${i}` }));
-  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/customer/email": customerEmail, "@/lib/preview/fixtures": { PREVIEW_TABLES: { store_payouts: ledger, sales, stores } } });
+  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/store/payout-calendar": payoutCalendar, "@/lib/customer/email": customerEmail, "@/lib/preview/fixtures": { PREVIEW_TABLES: { store_payouts: ledger, sales, stores } } });
   const client = { async rpc(name, args) { const data = previewRpc(name, args, null); return { data: data?.data ?? data, error: null }; } };
   const first = await operator.loadAdvanceQueue(client, 1);
   assert.equal(first.error, null); assert.equal(first.count, 205); assert.equal(first.amount_cents, 205 * 950); assert.equal(first.gross_cents, 205000); assert.equal(first.commission_cents, 205 * 50);

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { PAYOUT_CREDIT_PAGE_SIZE } from "@/lib/store/payout-calendar";
 import { usableCustomerEmail } from "@/lib/customer/email";
 import { PREVIEW_FIELD_ID, PREVIEW_OPERATOR_ID, PREVIEW_TABLES } from "@/lib/preview/fixtures";
 
@@ -1127,6 +1128,54 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: { rows, count: filtered.length, page, amount_cents: cents(filtered), by_customer: [...per.values()].sort((a, b) => Number(b.amount_cents) - Number(a.amount_cents)).slice(0, 10) } };
   }
 
+  if (name === "store_payout_calendar" && scope) {
+    const month = String(args.p_month).slice(0, 7);
+    const landed = new Map<string, number>();
+    const planning = new Map<string, { day: string; kind: string; cents: number; count: number; first_generated: string; last_generated: string; application_id: unknown }>();
+    let undated = 0;
+    for (const row of mine("store_payouts")) {
+      const generated = brazilDay(row.created_at);
+      if (row.status === "completed" && row.completed_at) {
+        const day = brazilDay(row.completed_at);
+        if (day.startsWith(month)) landed.set(day, (landed.get(day) ?? 0) + Number(row.amount_cents));
+        continue;
+      }
+      const awaiting = row.status === "awaiting_approval";
+      const open = row.status === "pending" || row.status === "processing";
+      if (!awaiting && !open) continue;
+      if (open && !row.approved_at) {
+        if (generated.startsWith(month)) undated += Number(row.amount_cents);
+        continue;
+      }
+      const day = awaiting ? generated : brazilDay(new Date(Date.parse(String(row.approved_at)) + 86_400_000).toISOString());
+      if (!day.startsWith(month)) continue;
+      const kind = awaiting ? "awaiting" : "expected";
+      const key = day + "/" + kind;
+      const group = planning.get(key);
+      if (group) {
+        group.count++;
+        group.cents += Number(row.amount_cents);
+        if (generated < group.first_generated) group.first_generated = generated;
+        if (generated > group.last_generated) group.last_generated = generated;
+        group.application_id = null;
+      } else {
+        const sale = table("sales").find(sale => sale.id === row.sale_id && sale.store_id === scope);
+        planning.set(key, { day, kind, cents: Number(row.amount_cents), count: 1, first_generated: generated,
+          last_generated: generated, application_id: sale?.application_id ?? null });
+      }
+    }
+    return { data: { landed: [...landed].map(([day, cents]) => ({ day, cents })), planning: [...planning.values()], undated_cents: undated } };
+  }
+  if (name === "store_payout_credit_page" && scope) {
+    const credits = mine("store_payouts").filter(row => row.status === "completed" && row.completed_at && brazilDay(row.completed_at) === args.p_day);
+    credits.sort((left, right) => String(left.completed_at).localeCompare(String(right.completed_at)) || String(left.id).localeCompare(String(right.id)));
+    const page = Math.min(Number(args.p_page) || 1, Math.max(1, Math.ceil(credits.length / PAYOUT_CREDIT_PAGE_SIZE)));
+    const rows = credits.slice((page - 1) * PAYOUT_CREDIT_PAGE_SIZE, page * PAYOUT_CREDIT_PAGE_SIZE).map(row => {
+      const sale = table("sales").find(sale => sale.id === row.sale_id && sale.store_id === scope);
+      return { id: row.id, amount_cents: Number(row.amount_cents), completed_at: row.completed_at, application_id: sale?.application_id ?? null };
+    });
+    return { data: { count: credits.length, cents: cents(credits), page, rows } };
+  }
   if (name === "payout_summary") {
     const rows = table("store_payouts").filter(inScope);
     return { data: ["pending", "processing", "completed", "failed"].map((status) => {

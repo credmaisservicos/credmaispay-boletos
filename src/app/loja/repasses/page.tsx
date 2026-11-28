@@ -17,35 +17,19 @@ import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { PAYOUT_FILTERS, readPayoutFilters, type PayoutFilterParams, type PayoutRow } from "@/lib/queries/payouts";
 import { requireStoreCan } from "@/lib/store/context";
-import { loadStorePayoutDashboard, type PlanningRow } from "@/lib/store/load-payout-dashboard";
+import { loadStorePayoutDashboard } from "@/lib/store/load-payout-dashboard";
+import { PAYOUT_CREDIT_PAGE_SIZE } from "@/lib/store/payout-calendar";
 import { storeCan } from "@/lib/store/permissions";
 import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, payoutSourceLabel } from "@/lib/ui/labels";
 
 const DAY_MS = 86_400_000;
 type PlanningBucket = { cents: number; count: number; firstGenerated: string; lastGenerated: string; applicationId?: string };
 const brDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
-const localDay = (iso: string) => brDay.format(new Date(iso));
 function shiftMonth(month: string, step: number) {
   const date = new Date(`${month}-01T12:00:00Z`);
   date.setUTCMonth(date.getUTCMonth() + step);
   return date.toISOString().slice(0, 7);
 }
-function planningApplicationId(row: PlanningRow) {
-  return (Array.isArray(row.sales) ? row.sales[0] : row.sales)?.application_id;
-}
-function trackPlanningRow(byDay: Map<string, PlanningBucket>, day: string, row: PlanningRow) {
-  const generated = localDay(row.created_at);
-  const group = byDay.get(day);
-  if (group) {
-    group.count += 1;
-    group.cents += Number(row.amount_cents);
-    if (generated < group.firstGenerated) group.firstGenerated = generated;
-    if (generated > group.lastGenerated) group.lastGenerated = generated;
-  } else {
-    byDay.set(day, { cents: Number(row.amount_cents), count: 1, firstGenerated: generated, lastGenerated: generated, applicationId: planningApplicationId(row) });
-  }
-}
-
 export default async function StorePayoutsPage({ searchParams }: { searchParams: Promise<PayoutFilterParams & { pagina?: string; mes?: string; visao?: string; credito?: string; creditoPagina?: string; voltarDia?: string }> }) {
   const context = await requireStoreCan("repasses_ler");
   const { storeId, storeName, membership } = context;
@@ -65,17 +49,12 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const returnDay = requestedReturnDay && requestedReturnDay <= today ? requestedReturnDay : "";
   const financeDay = creditDay || returnDay;
   const month = creditDay ? creditDay.slice(0, 7) : selectedMonth;
-  const monthFrom = new Date(`${month}-01T00:00:00-03:00`).toISOString(), monthTo = new Date(`${shiftMonth(month, 1)}-01T00:00:00-03:00`).toISOString();
-  const creditFrom = creditDay ? new Date(`${creditDay}T00:00:00-03:00`).toISOString() : "";
-  const creditTo = creditFrom ? new Date(Date.parse(creditFrom) + DAY_MS).toISOString() : "";
-  const { store, storeError, summaryRows, summaryError, payoutPage, landedRows, landedError, openRows, openError,
-    awaitingRows, awaitingError, creditResult, payouts, resultCount, page, receiptIds, historyById, historyIncomplete } = await loadStorePayoutDashboard(context, filters, storeListPage(params.pagina), { monthFrom, monthTo, creditFrom, creditTo });
+  const monthTo = new Date(`${shiftMonth(month, 1)}-01T00:00:00-03:00`).toISOString();
+  const { store, storeError, summaryRows, summaryError, payoutPage, calendar, credits,
+    payouts, resultCount, page, receiptIds, historyById, historyIncomplete } = await loadStorePayoutDashboard(context, filters, storeListPage(params.pagina),
+    { month: `${month}-01`, creditDay, creditPage: Math.min(100_000, storeListPage(params.creditoPagina)) });
   const receiptHref = (id: string) => `/loja/repasses/${id}/comprovante?unidade=${storeId}`;
-  const credits = creditResult && !creditResult.error ? creditResult.data : null;
-  const creditsCents = credits?.reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  const creditPageSize = 10;
-  const creditPage = Math.min(storeListPage(params.creditoPagina), Math.max(1, Math.ceil((credits?.length ?? 0) / creditPageSize)));
-  const visibleCredits = credits?.slice((creditPage - 1) * creditPageSize, creditPage * creditPageSize) ?? [];
+  const creditPage = credits?.page ?? 1;
   const error = Boolean(payoutPage.error), customerError = error;
   const exportSearch = new URLSearchParams();
   if (filters.status.key !== "todos") exportSearch.set("filtro", filters.status.key);
@@ -119,28 +98,14 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const filterCents = payoutPage.amount_cents, filterCount = resultCount;
   const perCustomer = byCustomer.map((row) => ({ name: row.customer_name, applicationId: row.application_id, cents: Number(row.amount_cents), count: Number(row.payout_count) }));
   const topCustomer = Math.max(1, ...perCustomer.map((row) => row.cents));
-  const landedIncomplete = Boolean(landedError);
-  const calendarError = Boolean(landedError || openError || awaitingError);
-  const landed = new Map<string, number>();
+  const calendarError = calendar === null;
+  const landed = new Map(calendar?.landed.map(row => [row.day, row.cents]));
   const expected = new Map<string, PlanningBucket>(), awaiting = new Map<string, PlanningBucket>();
-  let undatedCents = 0;
-  for (const row of landedRows ?? []) {
-    if (!row.completed_at) continue;
-    const day = localDay(row.completed_at);
-    landed.set(day, (landed.get(day) ?? 0) + Number(row.amount_cents));
-  }
-  for (const row of awaitingRows ?? []) {
-    const day = localDay(row.created_at);
-    if (day.startsWith(month)) trackPlanningRow(awaiting, day, row);
-  }
-  // The date marks the end of the existing approval window.
-  for (const row of openRows ?? []) {
-    if (!row.approved_at) {
-      if (localDay(row.created_at).startsWith(month)) undatedCents += Number(row.amount_cents);
-      continue;
-    }
-    const day = localDay(new Date(Date.parse(row.approved_at) + DAY_MS).toISOString());
-    if (day.startsWith(month)) trackPlanningRow(expected, day, row);
+  const undatedCents = calendar?.undated_cents ?? 0;
+  for (const row of calendar?.planning ?? []) {
+    const target = row.kind === "expected" ? expected : awaiting;
+    target.set(row.day, { cents: row.cents, count: row.count, firstGenerated: row.first_generated,
+      lastGenerated: row.last_generated, applicationId: row.application_id ?? undefined });
   }
   const firstWeekday = new Date(`${month}-01T12:00:00Z`).getUTCDay();
   const lastDay = new Date(Date.parse(monthTo) - DAY_MS).toISOString().slice(0, 10);
@@ -182,7 +147,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         { label: "Previsto · em aprovação", value: summaryUnavailable ? "—" : formatCents(total(["awaiting_approval"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["awaiting_approval"])} aguardando conferência da CredMaisPay`, href: statusHref("aprovacao") },
         { label: "Liberado · a enviar", value: summaryUnavailable ? "—" : formatCents(total(["pending", "processing"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["pending", "processing"])} com envio pendente ou em andamento`, href: statusHref("receber") },
         { label: "Envio em revisão", value: summaryUnavailable ? "—" : formatCents(total(["failed"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["failed"])} aguardando confirmação da CredMaisPay`, href: statusHref("revisao") },
-        { label: "Confirmado na conta", value: landedIncomplete ? "—" : formatCents(landedTotal), detail: landedIncomplete ? `Total de ${monthLabel} indisponível` : `${monthLabel} · por data do crédito`, href: "#calendario" },
+        { label: "Confirmado na conta", value: calendarError ? "—" : formatCents(landedTotal), detail: calendarError ? `Total de ${monthLabel} indisponível` : `${monthLabel} · por data do crédito`, href: "#calendario" },
       ]} />
     </section>
     <nav className="ob-chips no-print" aria-label="Seções de recebimentos">
@@ -305,13 +270,13 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     {creditDay && <section id="credito" className="ob-card rp-credit" tabIndex={-1} aria-labelledby="rp-credit-title">
       <div className="ob-head"><div><h2 id="rp-credit-title">Créditos em {formatDay(creditDay)}</h2><p>Antecipações confirmadas na conta, pela data em que o envio foi concluído.</p></div><Link className="button-secondary" href={`/loja/caixa?dia=${creditDay}#repasses`}>Abrir caixa deste dia</Link></div>
       {!credits ? <ErrorNote retry>Não foi possível confirmar todos os créditos deste dia.</ErrorNote> : <>
-        <p className="rp-credit-total"><strong>{formatCents(creditsCents!)}</strong><span>{credits.length} crédito(s) confirmado(s)</span></p>
-        {credits.length > 0 && <details open><summary className="disclosure-button">Ver créditos do dia</summary>
-          <ul className="rp-cal-list">{visibleCredits.map((row) => {
-            const applicationId = planningApplicationId(row);
+        <p className="rp-credit-total"><strong>{formatCents(credits.cents)}</strong><span>{credits.count} crédito(s) confirmado(s)</span></p>
+        {credits.count > 0 && <details open><summary className="disclosure-button">Ver créditos do dia</summary>
+          <ul className="rp-cal-list">{credits.rows.map((row) => {
+            const applicationId = row.application_id;
             return <li key={row.id}><span>{row.completed_at ? formatDateTime(row.completed_at) : "Crédito confirmado"}</span><strong>{formatCents(Number(row.amount_cents))}</strong>{applicationId && <Link className="row-subtle-link" href={`/loja/solicitacoes/${applicationId}`}>Ver venda</Link>}</li>;
           })}</ul>
-          <ListPagination page={creditPage} count={credits.length} pageSize={creditPageSize} href={next => `${link({ creditoPagina: next > 1 ? String(next) : "", pagina: page > 1 ? String(page) : "" })}#credito`} label="Páginas dos créditos do dia" />
+          <ListPagination page={creditPage} count={credits.count} pageSize={PAYOUT_CREDIT_PAGE_SIZE} href={next => `${link({ creditoPagina: next > 1 ? String(next) : "", pagina: page > 1 ? String(page) : "" })}#credito`} label="Páginas dos créditos do dia" />
         </details>}
       </>}
     </section>}
