@@ -89,10 +89,19 @@ test("health expects first heartbeats only for scheduled optional routines", () 
   const invalidAsaas = health.requiredHeartbeatJobs({ ...settings, asaasEnabled: true });
   assert.deepEqual([...invalidAsaas], ["asaas_config"]);
   const enabled = health.requiredHeartbeatJobs({ ...settings, ai: true, asaasEnabled: true, asaasConfigured: true, bureau: true, storeWebhooks: true, vision: true });
-  const problems = health.heartbeatProblems([], Date.now(), enabled);
-  for (const job of ["analise_ia", "boletos", "repasses", "pix_automatico", "asaas_webhook_worker", "bureau", "store_webhooks", "vision"]) {
+  const now = Date.parse("2026-11-28T12:10:00Z");
+  const problems = health.heartbeatProblems([], now, enabled);
+  for (const job of ["analise_ia", "boletos", "repasses", "asaas_webhook_worker", "bureau", "store_webhooks", "vision"]) {
     assert.equal(problems.find((problem) => problem.job === job)?.problem, "nunca executou");
   }
+  assert.equal(problems.some((item) => item.job === "pix_automatico"), false);
+  const old = ["bureau", "store_webhooks", "boletos", "pix_automatico"].map(job => ({
+    job, last_run_at: "2026-11-28T10:00:00Z", last_ok_at: "2026-11-28T10:00:00Z", last_error: null, details: {},
+  }));
+  assert.ok(old.every(beat => !health.heartbeatProblems(old, now, health.requiredHeartbeatJobs(settings)).some(item => item.job === beat.job)));
+  assert.equal(health.heartbeatProblems(old, now, enabled).find(item => item.job === "pix_automatico")?.problem, "atrasado");
+  const paused = health.heartbeatProblems([...old, { job: "cron_pause", details: { paused: true } }], now, enabled);
+  assert.deepEqual(paused.map(item => item.job), ["backup"]);
 });
 
 test("failed notification queue items are included in health attention", () => {

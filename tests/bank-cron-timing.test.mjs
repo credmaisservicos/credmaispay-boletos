@@ -208,7 +208,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
         },
       },
     }) },
-  });
+  }, { ASAAS_ENABLED: "true" });
   const html = renderToStaticMarkup(await Page());
   const tile = html.match(/<strong>Boletos do carnê<\/strong>.*?<\/li>/)?.[0] ?? "";
   assert.match(tile, /<dt>Duração da última execução<\/dt><dd>1,24 s<\/dd>/);
@@ -225,6 +225,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   assert.match(html, /<dt>Falhas<\/dt><dd>2<\/dd>/);
   assert.match(html, /<dt>Latência média<\/dt><dd>130 ms<\/dd>/);
   assert.match(html, /Histórico por hora/);
+  assert.match(html, /Configuração do Asaas<\/strong><\/div><span class="sd-state">configuração inválida/);
   assert.match(html, /<strong>E-mail<\/strong><small>Enviado<\/small>/);
   assert.match(html, /<strong>WhatsApp<\/strong><small>Envio parcial<\/small>/);
   assert.match(html, /<strong>OpenAI<\/strong><small>Sem chamadas registradas/);
@@ -241,4 +242,6 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   const pausedPage = renderToStaticMarkup(await Page());
   assert.match(pausedPage, /Rotinas do aplicativo pausadas para manutenção/);
   assert.match(pausedPage, /Boletos do carnê<\/strong><\/div><span class="sd-state">Pausada/);
+  assert.match(pausedPage, /Configuração do Asaas<\/strong><\/div><span class="sd-state">Pausada/);
+  assert.doesNotMatch(pausedPage, /configuração inválida/);
 });

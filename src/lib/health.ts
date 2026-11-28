@@ -40,7 +40,8 @@ export const HEARTBEAT_LIMITS: Record<string, { label: string; maxAgeMinutes: nu
 HEARTBEAT_LIMITS.identity_capture_cleanup = { label: "Limpeza de capturas de identidade", maxAgeMinutes: 30 };
 
 /** Jobs that only run with the Asaas integration on; without it their heartbeat is not expected. */
-export const BANK_JOBS = new Set(["repasses", "boletos", "pix_automatico", "asaas_webhook_worker"]);
+const BANK_JOBS = ["repasses", "boletos", "pix_automatico", "asaas_webhook_worker"];
+const CONFIGURED_ROUTINES = new Set([...BANK_JOBS, "analise_ia", "bureau", "store_webhooks", "vision"]);
 
 export function requiredHeartbeatJobs({
   ai, asaasEnabled, asaasConfigured, bureau, storeWebhooks, vision,
@@ -59,6 +60,10 @@ export function requiredHeartbeatJobs({
   if (storeWebhooks) jobs.add("store_webhooks");
   if (vision) jobs.add("vision");
   return jobs;
+}
+
+export function scheduledHeartbeat(job: string, requiredJobs: ReadonlySet<string>) {
+  return !CONFIGURED_ROUTINES.has(job) || requiredJobs.has(job);
 }
 
 export const ASAAS_WEBHOOK_STALE_AFTER_MINUTES = 15;
@@ -135,14 +140,17 @@ export function cronPaused(heartbeats: Heartbeat[]) {
   return heartbeats.find((heartbeat) => heartbeat.job === "cron_pause")?.details?.paused === true;
 }
 
-/** Problems with the background jobs: never ran, failing, or late. Optional jobs only count once they ran. */
-export function heartbeatProblems(heartbeats: Heartbeat[], now = Date.now(), requiredJobs: ReadonlySet<string> = new Set()) {
+/** Problems with scheduled jobs: never ran, failing, or late. */
+export function heartbeatProblems(heartbeats: Heartbeat[], now = Date.now(), requiredJobs?: ReadonlySet<string>) {
   const byJob = new Map(heartbeats.map((item) => [item.job, item]));
   const paused = cronPaused(heartbeats);
   return Object.entries(HEARTBEAT_LIMITS).flatMap(([job, limit]) => {
     if (paused && job !== "backup") return [];
+    if (requiredJobs && !scheduledHeartbeat(job, requiredJobs)) return [];
     const beat = byJob.get(job);
-    if (!beat) return limit.optional && !requiredJobs.has(job) ? [] : [{ job, label: limit.label, problem: "nunca executou" }];
+    // Pix runs only at minute 05 and we have no activation timestamp for its first scheduled run.
+    if (!beat && job === "pix_automatico") return [];
+    if (!beat) return limit.optional && !requiredJobs?.has(job) ? [] : [{ job, label: limit.label, problem: "nunca executou" }];
     if (beat.last_error) return [{ job, label: limit.label, problem: `falhou: ${beat.last_error}` }];
     if (job === "backup" && backupOffsiteWarning(beat.details?.info)) return [{ job, label: limit.label, problem: "cópia externa não configurada" }];
     const okAt = beat.last_ok_at ? new Date(beat.last_ok_at).getTime() : 0;

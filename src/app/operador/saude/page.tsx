@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ErrorNote } from "@/components/ui";
-import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, requiredHeartbeatJobs, type Heartbeat } from "@/lib/health";
+import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, requiredHeartbeatJobs, scheduledHeartbeat, type Heartbeat } from "@/lib/health";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
@@ -109,7 +109,7 @@ export default async function OperatorHealthPage() {
   });
   const problems = new Map((beatsError ? [] : heartbeatProblems(heartbeats, now, requiredJobs)).map((item) => [item.job, item.problem]));
   const asaasConfigProblem = asaasConfigurationProblem(asaasEnabled, asaasConfigured);
-  if (asaasConfigProblem) problems.set("asaas_config", "configuração inválida");
+  if (asaasConfigProblem && !paused) problems.set("asaas_config", "configuração inválida");
   else problems.delete("asaas_config");
   const queues = ((checks ?? []) as { check_key: string; item_count: number }[]).map((row) => ({ ...row, count: Number(row.item_count), meta: HEALTH_CHECKS[row.check_key] }));
   const offsiteMissing = String(byJob.get("backup")?.details?.info ?? "").includes("offsite=not_configured");
@@ -124,7 +124,8 @@ export default async function OperatorHealthPage() {
   const backlogChecks = Object.values(JOB_QUEUE_CHECKS);
   const pendingQueues = queues.filter((row) => row.count > 0 && !backlogChecks.includes(row.check_key));
   const jobs = Object.entries(HEARTBEAT_LIMITS).sort(([a], [b]) => Number(problems.has(b)) - Number(problems.has(a)));
-  const inOrder = beatsError ? 0 : jobs.filter(([job, limit]) => !problems.get(job) && (byJob.has(job) || !limit.optional || requiredJobs?.has(job))).length;
+  const inOrder = beatsError ? 0 : jobs.filter(([job, limit]) => scheduledHeartbeat(job, requiredJobs) && !problems.has(job)
+    && (byJob.has(job) || !limit.optional)).length;
 
   return <div className="page-content ob-page">
     {/* The panel looks again every minute: the dot stays on while the page is watching. */}
@@ -166,15 +167,16 @@ export default async function OperatorHealthPage() {
         const beat = byJob.get(job);
         const problem = problems.get(job);
         const jobPaused = paused && job !== "backup";
-        const waiting = !beat && limit.optional && !requiredJobs?.has(job);
+        const waiting = !scheduledHeartbeat(job, requiredJobs) || (!beat && limit.optional && !requiredJobs.has(job));
+        const firstPixRun = job === "pix_automatico" && !beat && !waiting;
         const duration = heartbeatDuration(beat?.details);
         const pixEligible = beat?.details?.issuance_eligible;
         const queueCheck = JOB_QUEUE_CHECKS[job];
         const queueCount = checksError ? undefined : queues.find((row) => row.check_key === queueCheck)?.item_count;
         const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([key, value]) => key !== "duration_ms" && key !== "issuance_eligible" && value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
-        return <li key={job} className={`sd-tile ${jobPaused || waiting ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
+        return <li key={job} className={`sd-tile ${jobPaused || waiting || firstPixRun ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
           <div className="sd-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>
-          <span className="sd-state">{jobPaused ? "Pausada" : waiting ? "Aguardando configuração" : problem ?? "Em dia"}</span>
+          <span className="sd-state">{jobPaused ? "Pausada" : waiting ? "Aguardando configuração" : firstPixRun ? "Aguardando primeira execução" : problem ?? "Em dia"}</span>
           <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div>
             {duration && <div><dt>Duração da última execução</dt><dd>{duration}</dd></div>}
             {job === "pix_automatico" && beat && <div><dt>Elegíveis na última execução</dt><dd>{typeof pixEligible === "number" && Number.isSafeInteger(pixEligible) && pixEligible >= 0 ? pixEligible : "Indisponível"}</dd></div>}
