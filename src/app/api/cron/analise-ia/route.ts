@@ -7,6 +7,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { extractPendingStatements } from "@/lib/ai/statement-extraction";
 import { randomUUID } from "node:crypto";
 import { storedBytesProblem } from "@/lib/attachment-file.mjs";
+import { heartbeatWriteError } from "@/lib/health";
 
 const BATCH = 3;
 const QUEUE_SAMPLE_LIMIT = 50;
@@ -82,16 +83,47 @@ export async function POST(request: Request) {
   // Local OCR runs independently of the optional paid AI provider; unreadable statements never stop the opinions.
   const statements = await extractPendingStatements(admin).catch(() => ({ read: 0, failed: 1, sampled: null, claimed: 0, sampleLimit: null }));
   const opinionsStarted = performance.now();
-  if (!aiReviewConfigured()) return NextResponse.json({ error: "not_configured", statements }, { status: 503 });
+  const report = async (problem: string | null, sampled: number | null, claimed = 0, review = { reviewed: 0, approved: 0, failed: statements.failed }) => {
+    const finished = performance.now();
+    const persistenceError = await heartbeatWriteError(() => admin.rpc("record_heartbeat", {
+      p_job: "analise_ia", p_ok: problem === null, p_error: problem, p_details: {
+        duration_ms: Math.floor(finished - runStartedAt),
+        ...review,
+        duracao_ms: Math.floor(finished - runStarted),
+        extratos_ms: Math.floor(opinionsStarted - runStarted),
+        parecer_ms: Math.floor(finished - opinionsStarted),
+        extratos_amostrados: statements.sampled,
+        extratos_limite_amostra: statements.sampleLimit,
+        extratos_reservados: statements.claimed,
+        extratos_lidos: statements.read,
+        extratos_falhas: statements.failed,
+        parecer_amostrados: sampled,
+        parecer_limite_amostra: QUEUE_SAMPLE_LIMIT,
+        parecer_reservados: claimed,
+      },
+    }));
+    if (persistenceError) logger.warn({ code: persistenceError }, "AI review heartbeat could not be saved");
+    return !persistenceError;
+  };
+  if (!aiReviewConfigured()) {
+    const saved = await report("not_configured", null);
+    const error = saved ? "not_configured" : "heartbeat_persistence_failed";
+    return NextResponse.json({ error, statements }, { status: 503 });
+  }
 
-  const { data: pending, error } = await admin.rpc("ai_review_queue", { p_limit: QUEUE_SAMPLE_LIMIT });
-  if (error) return NextResponse.json({ error: "query_failed" }, { status: 500 });
+  const queue = await Promise.resolve(admin.rpc("ai_review_queue", { p_limit: QUEUE_SAMPLE_LIMIT })).catch(() => null);
+  if (!queue || queue.error || !Array.isArray(queue.data)) {
+    const saved = await report("query_failed", null);
+    if (saved) return NextResponse.json({ error: "query_failed" }, { status: 500 });
+    return NextResponse.json({ error: "heartbeat_persistence_failed", statements }, { status: 503 });
+  }
+  const pending = queue.data;
 
   let reviewed = 0, approved = 0, failed = 0;
   const usage: { application: string; model: string; input_tokens: number; output_tokens: number; ms: number }[] = [];
   const workerId = `analise-ia:${randomUUID()}`;
   let claimedCount = 0;
-  for (const row of pending ?? []) {
+  for (const row of pending) {
     if (claimedCount >= BATCH) break;
     const { data: claimed, error: claimError } = await admin.rpc("claim_ai_review", { p_application_id: row.id, p_worker_id: workerId });
     if (claimError) { failed++; continue; }
@@ -145,21 +177,8 @@ export async function POST(request: Request) {
     }
   }
   const totalFailed = failed + statements.failed;
-  const finished = performance.now();
-  await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: totalFailed === 0, p_error: totalFailed ? "falhas_na_analise_ou_extracao" : null, p_details: {
-    duration_ms: Math.floor(performance.now() - runStartedAt),
-    reviewed, approved, failed: totalFailed,
-    duracao_ms: Math.floor(finished - runStarted),
-    extratos_ms: Math.floor(opinionsStarted - runStarted),
-    parecer_ms: Math.floor(finished - opinionsStarted),
-    extratos_amostrados: statements.sampled,
-    extratos_limite_amostra: statements.sampleLimit,
-    extratos_reservados: statements.claimed,
-    extratos_lidos: statements.read,
-    extratos_falhas: statements.failed,
-    parecer_amostrados: pending?.length ?? 0,
-    parecer_limite_amostra: QUEUE_SAMPLE_LIMIT,
-    parecer_reservados: claimedCount,
-  } });
-  return NextResponse.json({ ok: totalFailed === 0, reviewed, approved, failed: totalFailed, statements, usage }, { status: totalFailed ? 503 : 200 });
+  const results = { reviewed, approved, failed: totalFailed, statements, usage };
+  const saved = await report(totalFailed ? "falhas_na_analise_ou_extracao" : null, pending.length, claimedCount, { reviewed, approved, failed: totalFailed });
+  if (!saved) return NextResponse.json({ ok: false, ...results, error: "heartbeat_persistence_failed" }, { status: 503 });
+  return NextResponse.json({ ok: totalFailed === 0, ...results }, { status: totalFailed ? 503 : 200 });
 }
