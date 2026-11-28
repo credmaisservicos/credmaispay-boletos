@@ -33,24 +33,25 @@
     var details = document.getElementById("last");
     var code = document.getElementById("last-code");
     var timer;
+    function hideLastCode() {
+      code.value = "";
+      details.style.display = "none";
+    }
     function showLastCode() {
       clearTimeout(timer);
-      details.style.display = "none";
-      code.value = "";
       try {
         var current = /(?:^|;\s*)__Host-cmp_cliente_offline=(\d{10}\.[A-Za-z0-9_-]{43})(?:;|$)/.exec(document.cookie);
         var remaining = current ? Number(current[1].split(".")[0]) * 1000 - Date.now() : 0;
-        if (remaining <= 0) return;
+        if (remaining <= 0) return hideLastCode();
         var saved = JSON.parse(localStorage.getItem("cmp-last-code") || "null");
-        if (!saved || saved.marker !== current[1] || typeof saved.value !== "string" || !saved.value) return;
+        if (!saved || saved.marker !== current[1] || typeof saved.value !== "string" || !saved.value) return hideLastCode();
         var when = new Date(saved.at);
         document.getElementById("last-date").textContent = (isNaN(when.getTime()) ? "" : "Copiado em " + when.toLocaleString("pt-BR") + ". ") + "Pode estar desatualizado: confira o valor e a validade no app quando a conexão voltar.";
         details.style.display = "block";
-        if (details.open) {
-          code.value = saved.value;
-          timer = setTimeout(showLastCode, Math.min(remaining, 1000));
-        }
-      } catch (error) { /* storage blocked or invalid data */ }
+        if (!details.open) { code.value = ""; return; }
+        if (code.value !== saved.value) code.value = saved.value;
+        timer = setTimeout(showLastCode, Math.min(remaining, 1000));
+      } catch (error) { hideLastCode(); }
     }
     showLastCode();
     details.addEventListener("toggle", showLastCode);
