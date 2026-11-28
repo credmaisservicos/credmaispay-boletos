@@ -12,20 +12,26 @@ const finance = client => ({ client, membership: { active: true, role: "operator
 
 test("finance downloads audited CPF-masked overdue data with the same contact and payment columns", async () => {
   const audit = [];
-  const context = finance({ rpc: async (name, args) => {
+  const rows = [{ id: "parcel-qa", store_id: "unit-qa", sale_id: "sale-qa", installment_number: 2, due_on: "2026-11-20", amount_cents: 10000, boleto_url: "https://example.invalid/conta" }];
+  const redirect = new Error("step-up redirect");
+  let recent = false;
+  const query = { select: () => query, not: () => query, lt: () => query, order: () => query, range: async () => ({ data: rows }) };
+  const context = finance({ from: () => query, rpc: async (name, args) => {
     if (name === "collection_policy_calendar") return { data: {} };
     audit.push(args);
     return { data: true };
   } });
+  const csv = loadTs("src/lib/csv.ts", { "@/lib/auth/step-up": { requireFreshMfa: async () => { if (!recent) throw redirect; } } });
   const { GET } = loadTs("src/app/operador/vencidas/exportar/route.ts", {
+    "next/navigation": { unstable_rethrow: error => { if (error === redirect) throw error; } },
     "@/lib/auth/access": { getAccessContext: async () => context }, "@/lib/operator/permissions": permissions,
-    "@/lib/csv": loadTs("src/lib/csv.ts"), "@/lib/ui/labels": { todayInBrazil: () => "2026-11-27" },
+    "@/lib/csv": csv, "@/lib/csv-batches": loadTs("src/lib/csv-batches.ts", { "@/lib/csv": csv }),
+    "@/lib/ui/labels": { todayInBrazil: () => "2026-11-27" },
     "@/lib/billing/late-charges": { readCollectionPolicy: () => null, lateChargesCents: () => 150 },
     "@/lib/queries/batch": {
-      selectAllPages: async () => ({ data: [{ id: "parcel-qa", store_id: "unit-qa", sale_id: "sale-qa", installment_number: 2, due_on: "2026-11-20", amount_cents: 10000, boleto_url: "https://example.invalid/conta" }] }),
       selectByIds: async (_client, table) => ({ data: table === "stores" ? [{ id: "unit-qa", name: "Loja QA" }] : [{ id: "customer-qa", cpf: "19000000001", phone: "11900000001", email: "customer@example.invalid" }] }),
     },
-    "@/lib/queries/billing": { loadSaleContexts: async () => new Map([["sale-qa", { customerId: "customer-qa", customerName: "Pessoa QA", protocol: "PROTOCOLO-QA", installmentCount: 4 }]]) },
+    "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map([["sale-qa", { customerId: "customer-qa", customerName: "Pessoa QA", protocol: "PROTOCOLO-QA", installmentCount: 4 }]]) }) },
   });
   const denied = await GET(req("vencidas/exportar?cpf_completo=1"));
   assert.equal(denied.status, 403);
@@ -37,6 +43,13 @@ test("finance downloads audited CPF-masked overdue data with the same contact an
   assert.doesNotMatch(content, /19000000001/);
   assert.equal(audit[0].p_scope, "operador/vencidas");
   assert.equal(audit[0].p_full_document, false);
+  context.membership.operator_role = "admin";
+  await assert.rejects(GET(req("vencidas/exportar?cpf_completo=1")), /step-up redirect/);
+  assert.equal(audit.length, 1);
+  recent = true;
+  const full = await GET(req("vencidas/exportar?cpf_completo=1"));
+  assert.match(await full.text(), /;19000000001;/);
+  assert.equal(audit.at(-1).p_full_document, true);
 });
 
 test("referrals export uses the requested page and acknowledges audit before returning CPF and benefit data", async () => {

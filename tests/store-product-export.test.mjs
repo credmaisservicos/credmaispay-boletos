@@ -46,11 +46,13 @@ function route({ products = [], storeId = unit, preview = false, needsChoice = f
       return query;
     },
   };
+  const csv = loadTs("src/lib/csv.ts");
   const { GET } = loadTs("src/app/loja/produtos/exportar/route.ts", {
     "@/lib/auth/access": { getAccessContext: async () => { contextReads++; return { client, unit: { needsChoice }, membership: membership && { ...membership, store_id: storeId } }; } },
     "@/lib/preview/client": { isPreviewMode: async () => preview },
     "@/lib/store/permissions": loadTs("src/lib/store/permissions.ts"),
-    "@/lib/csv": loadTs("src/lib/csv.ts"),
+    "@/lib/csv": csv,
+    "@/lib/csv-batches": loadTs("src/lib/csv-batches.ts", { "@/lib/csv": csv }),
   });
   return { reads, audits, contextReads: () => contextReads,
     run: (query = "") => GET(new Request(`https://example.invalid/loja/produtos/exportar${query}`)) };
@@ -116,6 +118,7 @@ test("catalog fails closed on later data errors, over-limit rows and unsuccessfu
   const exactLimit = route({ products: products.slice(0, 20_000) });
   const response = await exactLimit.run();
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-length"), null);
   assert.match(await response.text(), /Pneu 20000;/);
   assert.equal(exactLimit.audits[0].p_row_count, 20_000);
 });

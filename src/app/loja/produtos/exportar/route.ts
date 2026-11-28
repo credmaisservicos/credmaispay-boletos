@@ -1,5 +1,6 @@
 import { getAccessContext } from "@/lib/auth/access";
-import { auditedCsvResponse, csvMoney } from "@/lib/csv";
+import { csvMoney } from "@/lib/csv";
+import { auditedCsvBatchResponse } from "@/lib/csv-batches";
 import { isPreviewMode } from "@/lib/preview/client";
 import { storeCan } from "@/lib/store/permissions";
 
@@ -31,24 +32,34 @@ export async function GET(request: Request) {
   if (billingError || typeof blocked !== "boolean") return reject("Não foi possível confirmar o acesso da loja. Tente novamente.", 503);
   if (blocked) return reject("Loja bloqueada: regularize a mensalidade para exportar.", 403);
 
-  const products: Product[] = [];
-  let cursor: string | undefined;
-  for (;;) {
-    let query = client.from("store_products").select(columns).eq("store_id", storeId).order("id");
-    if (cursor) query = query.gt("id", cursor);
-    // Read one beyond the limit so a catalog with exactly 20,000 rows can still be exported.
-    const { data, error } = await query.limit(Math.min(PAGE_SIZE, MAX_PRODUCTS + 1 - products.length));
-    if (error || !data) return reject("Não foi possível consultar o catálogo completo. Tente novamente.", 503);
-    const page = data as Product[];
-    const lastProduct = page.at(-1);
-    if (!lastProduct) break;
-    products.push(...page);
-    if (products.length > MAX_PRODUCTS) return reject("O catálogo excede o limite de 20.000 produtos e serviços por arquivo.", 422);
-    cursor = lastProduct.id;
+  const overLimit = Symbol("catalog exceeds export limit");
+  async function* batches() {
+    let cursor: string | undefined;
+    let count = 0;
+    for (;;) {
+      request.signal.throwIfAborted();
+      let query = client.from("store_products").select(columns).eq("store_id", storeId).order("id");
+      if (cursor) query = query.gt("id", cursor);
+      // Check the first row beyond 20,000 before allowing a full export.
+      const { data, error } = await query.limit(Math.min(PAGE_SIZE, MAX_PRODUCTS + 1 - count));
+      if (error || !Array.isArray(data)) throw error ?? new Error("Missing catalog page");
+      const page = data as Product[];
+      if (page.length === 0) return;
+      count += page.length;
+      if (count > MAX_PRODUCTS) throw overLimit;
+      yield page.map(product => {
+        if (cursor && product.id <= cursor) throw new Error("Unordered catalog page");
+        cursor = product.id;
+        return [product.name, product.kind, product.niche, product.category, product.unit, product.brand, product.sku, product.barcode,
+          csvMoney(product.price_cents), csvMoney(product.entry_cents), product.installment_count, product.payment_frequency, product.active ? "Sim" : "Não"];
+      });
+    }
   }
 
-  return auditedCsvResponse(client, request, "loja/produtos", "produtos.csv", header, products.map(product => [
-    product.name, product.kind, product.niche, product.category, product.unit, product.brand, product.sku, product.barcode,
-    csvMoney(product.price_cents), csvMoney(product.entry_cents), product.installment_count, product.payment_frequency, product.active ? "Sim" : "Não",
-  ]));
+  try {
+    return await auditedCsvBatchResponse(client, request, "loja/produtos", "produtos.csv", header, batches());
+  } catch (error) {
+    if (error === overLimit) return reject("O catálogo excede o limite de 20.000 produtos e serviços por arquivo.", 422);
+    return reject("Não foi possível consultar o catálogo completo. Tente novamente.", 503);
+  }
 }

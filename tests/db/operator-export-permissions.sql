@@ -28,6 +28,19 @@ begin
         end;
       end if;
     end loop;
+    if public.record_data_export('operador/cobrancas/lote/modelo',array['tipo','cpf'],20_000) is not true then
+      raise exception 'eligible role % could not audit installment template',v_role;
+    end if;
+    begin
+      perform public.record_data_export('operador/cobrancas/lote/modelo',array['tipo'],20_001);
+      raise exception 'an oversized template export could be audited';
+    exception when invalid_parameter_value then null;
+    end;
+    begin
+      perform public.record_data_export('operador/cobrancas/lote/modelo',array['tipo'],500,true);
+      raise exception 'the template allowed full document export';
+    exception when insufficient_privilege then null;
+    end;
     if v_role = 'analyst' then
       perform public.operator_payout_page();
       begin
@@ -53,6 +66,11 @@ begin
     reset role;
   end loop;
 
+  if (select count(*) from public.audit_events where actor_id=v_actor and event_type='data.exported'
+    and details->>'scope'='operador/cobrancas/lote/modelo' and details->'filters'='["tipo"]'::jsonb
+    and (details->>'row_count')::int=20_000 and not (details->>'full_document')::boolean) <> 3 then
+    raise exception 'billing template audit omitted the count or leaked another filter';
+  end if;
   if (select count(*) from public.audit_events where actor_id = v_actor and event_type = 'lgpd.export') <> 1 then
     raise exception 'expected one audit event from the authorized export';
   end if;

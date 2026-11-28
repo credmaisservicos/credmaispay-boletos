@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { loadTs } from "./_ts-module.mjs";
 import { storeContactPhone } from "../src/lib/store/list-filters.ts";
 import { operatorCan } from "../src/lib/operator/permissions.ts";
 import * as customerEmail from "../src/lib/customer/email.ts";
@@ -102,8 +103,12 @@ test("financial audit CSV applies the exact reference and rejects unsupported fo
   const { GET } = load("../src/app/operador/auditoria/exportar/route.ts", {
     "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "operator", operator_role: "admin" }, client: { from: () => query } }) },
     "@/lib/operator/permissions": { operatorCan },
-    "@/lib/csv": { auditedCsvResponse: (_client, _request, _scope, name) => new Response(name), csvDateTime: String },
-    "@/lib/queries/batch": { selectAllPages: getPage => getPage(0, 999), selectByIds: async () => ({ data: [] }) },
+    "@/lib/csv": { csvDateTime: String },
+    "@/lib/csv-batches": { auditedCsvBatchResponse: async (_client, _request, _scope, name, _header, batches) => {
+      for await (const _page of batches) { /* Execute the query built by the route. */ }
+      return new Response(name);
+    } },
+    "@/lib/queries/batch": { selectByIds: async () => ({ data: [] }) },
     "@/lib/ui/labels": { AUDIT_EVENT_LABELS: eventLabels },
     "@/lib/operator/audit-groups": groups,
     "../financial-scope": scopes,
@@ -116,6 +121,53 @@ test("financial audit CSV applies the exact reference and rejects unsupported fo
   assert.equal((await GET(new Request("https://test/operador/auditoria/exportar?foco=desconhecido"))).status, 400);
   assert.equal((await GET(new Request("https://test/operador/auditoria/exportar?foco=conciliacao&referencia=evento%2C123"))).status, 400);
   assert.equal(calls.length, 0);
+});
+
+test("audit download bounds each page and never audits a partial CSV", async () => {
+  const csv = loadTs("src/lib/csv.ts");
+  const stream = loadTs("src/lib/csv-batches.ts", { "@/lib/csv": csv });
+  const request = new Request("https://test/operador/auditoria/exportar");
+  const pages = [];
+  const exports = [];
+  let fail = false;
+  const query = {
+    select: () => query, order: () => query, lte: () => query,
+    async range(start, end) {
+      pages.push([start, end]);
+      if (start === 1000 && fail) return { data: null, error: { code: "XX000" } };
+      return { error: null, data: Array.from({ length: Math.min(10_051 - start, end - start + 1) }, (_, index) => ({
+        created_at: "2026-10-01T12:00:00Z", event_type: "fixture.audit", actor_id: null,
+        store_id: null, application_id: null, details: { number: start + index + 1 },
+      })) };
+    },
+  };
+  const client = { from: () => query, rpc: async (name, args) => { assert.equal(name, "record_data_export"); exports.push(args); return { data: true }; } };
+  const { GET } = load("../src/app/operador/auditoria/exportar/route.ts", {
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: "operator", operator_role: "admin" }, client }) },
+    "@/lib/operator/permissions": { operatorCan },
+    "@/lib/csv": { ...csv, csvDateTime: String },
+    "@/lib/csv-batches": stream,
+    "@/lib/queries/batch": { selectByIds: async () => ({ data: [], error: null }) },
+    "@/lib/ui/labels": { AUDIT_EVENT_LABELS: {} },
+    "@/lib/operator/audit-groups": { isAuditGroup: () => false },
+    "../financial-scope": { readAuditFinancialScope: () => null, readAuditReference: () => null },
+  });
+  const response = await GET(request);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-length"), null);
+  const lines = (await response.text()).split("\r\n");
+  assert.equal(lines.length, 10_001);
+  assert.match(lines.at(-1), /10000/);
+  assert.deepEqual(pages, Array.from({ length: 10 }, (_, index) => [index * 1000, index * 1000 + 999]));
+  assert.equal(exports.length, 1);
+  assert.equal(exports[0].p_row_count, 10_000);
+
+  fail = true;
+  exports.length = 0;
+  const rejected = await GET(request);
+  assert.equal(rejected.status, 500);
+  assert.equal(rejected.headers.get("content-disposition"), null);
+  assert.deepEqual(exports, []);
 });
 
 test("agenda groups phone channels and history, accepts local or +55 phones and keeps the contact form available", () => {

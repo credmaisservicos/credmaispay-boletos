@@ -1,41 +1,46 @@
 import { getAccessContext } from "@/lib/auth/access";
-import { selectAllPages, selectByIds } from "@/lib/queries/batch";
-import { loadSaleContexts } from "@/lib/queries/billing";
+import { auditedCsvBatchResponse } from "@/lib/csv-batches";
+import { csvDay, csvMoney } from "@/lib/csv";
+import { selectByIds } from "@/lib/queries/batch";
+import { loadSaleContextResult } from "@/lib/queries/billing";
 
-const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
-const day = (iso: string) => iso.split("-").reverse().join("/");
-const cell = (value: string) => {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
-
-/** CSV template for the batch page: installments without boleto, or open installments to write off. */
+/** CSV model for installments to issue or write off. Applying it is separately authorized. */
 export async function GET(request: Request) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  const { client } = context;
   const kind = new URL(request.url).searchParams.get("tipo") === "baixas" ? "baixas" : "boletos";
-  // Paged reads: one request returns at most 1000 rows.
-  const { data, error } = await selectAllPages<{ id: string; sale_id: string; store_id: string; installment_number: number; due_on: string; amount_cents: number }>((start, end) => {
-    let query = context.client.from("installments").select("id, sale_id, store_id, installment_number, due_on, amount_cents, status, boleto_url")
-      .not("status", "in", "(paid,cancelled)").is("agreement_id", null);
-    if (kind === "boletos") query = query.is("boleto_url", null);
-    return query.order("due_on").order("id").range(start, end);
-  });
-  if (error) return new Response("Não foi possível gerar o modelo.", { status: 500 });
-  const rows = data ?? [];
-  const [sales, { data: stores }] = await Promise.all([
-    loadSaleContexts(context.client, rows.map((row) => row.sale_id)),
-    selectByIds<{ id: string; name: string }>(context.client, "stores", "id, name", rows.map((row) => row.store_id)),
-  ]);
-  const storeName = new Map(stores.map((row) => [row.id, row.name]));
-  const header = kind === "boletos"
-    ? ["id_parcela", "protocolo", "parcela", "cliente", "loja", "vencimento", "valor", "link_boleto", "linha_digitavel"]
-    : ["id_parcela", "protocolo", "parcela", "cliente", "loja", "vencimento", "valor", "data_pagamento", "valor_recebido"];
-  const lines = rows.map((row) => {
-    const sale = sales.get(row.sale_id);
-    return [row.id, sale?.protocol ?? "", String(row.installment_number), sale?.customerName ?? "", storeName.get(row.store_id) ?? "", day(row.due_on), money(Number(row.amount_cents)), "", ""].map(cell).join(";");
-  });
-  return new Response(`﻿${[header.join(";"), ...lines].join("\r\n")}\r\n`, {
-    headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="modelo-${kind}.csv"`, "Cache-Control": "no-store" },
-  });
+  const header = ["id_parcela", "protocolo", "parcela", "cliente", "loja", "vencimento", "valor",
+    ...(kind === "boletos" ? ["link_boleto", "linha_digitavel"] : ["data_pagamento", "valor_recebido"])];
+
+  async function* batches() {
+    const batchSize = 1000;
+    for (let start = 0; start < 20_000; start += batchSize) {
+      request.signal.throwIfAborted();
+      let query = client.from("installments").select("id, sale_id, store_id, installment_number, due_on, amount_cents")
+        .not("status", "in", "(paid,cancelled)").is("agreement_id", null);
+      if (kind === "boletos") query = query.is("boleto_url", null);
+      const { data, error } = await query.order("due_on").order("id").range(start, start + batchSize - 1);
+      if (error || !Array.isArray(data)) throw error ?? new Error("Missing installment page");
+      if (!data.length) return;
+      const [sales, stores] = await Promise.all([
+        loadSaleContextResult(client, data.map(row => row.sale_id)),
+        selectByIds<{ id: string; name: string }>(client, "stores", "id, name", data.map(row => row.store_id)),
+      ]);
+      if (sales.error || stores.error) throw sales.error ?? stores.error;
+      const storeName = new Map(stores.data.map(row => [row.id, row.name]));
+      yield data.map(row => {
+        const sale = sales.contexts.get(row.sale_id);
+        return [row.id, sale?.protocol ?? "", row.installment_number, sale?.customerName ?? "",
+          storeName.get(row.store_id) ?? "", csvDay(row.due_on), csvMoney(row.amount_cents), "", ""];
+      });
+      if (data.length < batchSize) return;
+    }
+  }
+
+  try {
+    return await auditedCsvBatchResponse(client, request, "operador/cobrancas/lote/modelo", "modelo-" + kind + ".csv", header, batches());
+  } catch {
+    return new Response("Não foi possível gerar o modelo.", { status: 500, headers: { "Cache-Control": "no-store" } });
+  }
 }

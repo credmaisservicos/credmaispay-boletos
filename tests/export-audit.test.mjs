@@ -45,6 +45,107 @@ test("the complete CPF option requires a fresh confirmation and a database audit
   assert.match(await (await use()).text(), /123\.456\.789-09/);
 });
 
+test("stores CSV exports more than five thousand rows and keeps one audit record", async () => {
+  const csv = loadTs("src/lib/csv.ts");
+  const audit = [];
+  const ranges = [];
+  const query = {
+    select: () => query, order: () => query,
+    not(column, operation, pattern) {
+      assert.deepEqual([column, operation, pattern], ["slug", "like", "loja-teste-qa-%"]);
+      return query;
+    },
+    async range(from, to) {
+      ranges.push([from, to]);
+      return { error: null, data: Array.from({ length: Math.min(to - from + 1, 5205 - from) }, (_, index) => ({
+        name: "Loja " + (from + index + 1), created_at: "2026-10-01T12:00:00Z", active: true,
+      })) };
+    },
+  };
+  const client = { from: () => query, rpc: async (name, args) => { assert.equal(name, "record_data_export"); audit.push(args); return { data: true }; } };
+  const { GET } = loadTs("src/app/operador/exportar-lojas/route.ts", {
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { role: "operator", operator_role: "admin", active: true }, client }) },
+    "@/lib/operator/permissions": { operatorCan: (role, ability) => role === "admin" && ability === "admin" },
+    "@/lib/csv-batches": loadTs("src/lib/csv-batches.ts", { "@/lib/csv": csv }),
+  });
+  const response = await GET(new Request("https://test.invalid/operador/exportar-lojas"));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-length"), null);
+  const content = (await response.text()).split("\r\n");
+  assert.equal(content.length, 5206);
+  assert.match(content.at(-1), /^Loja 5205;.*;sim;2026-10-01$/);
+  assert.equal(ranges.length, 6);
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].p_scope, "operador/lojas");
+  assert.equal(audit[0].p_row_count, 5205);
+});
+
+test("report builder streams the chosen columns, audits the full result and masks CPF", async () => {
+  const csv = loadTs("src/lib/csv.ts");
+  const audits = [];
+  const pages = [];
+  const query = {
+    select: () => query, order: () => query, gte: () => query, lt: () => query,
+    async range(from, to) {
+      pages.push([from, to]);
+      return { error: null, data: Array.from({ length: Math.min(to - from + 1, 5205 - from) }, (_, index) => ({
+        stores: { name: "Loja " + (from + index + 1) }, applications: { customers: { cpf: "12345678909" } },
+      })) };
+    },
+  };
+  const client = { from: () => query, rpc: async (name, args) => { assert.equal(name, "record_data_export"); audits.push(args); return { data: true }; } };
+  const { GET } = loadTs("src/app/operador/relatorios/montar/csv/route.ts", {
+    "next/navigation": { unstable_rethrow: () => undefined },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { role: "operator", active: true }, client }) },
+    "@/lib/operator/report-builder": loadTs("src/lib/operator/report-builder.ts", { "@/lib/csv": csv }),
+    "@/lib/csv-batches": loadTs("src/lib/csv-batches.ts", { "@/lib/csv": csv }),
+  });
+  const response = await GET(new Request("https://test.invalid/operador/relatorios/montar/csv?base=vendas&c=loja&c=cpf"));
+  assert.equal(response.status, 200);
+  const lines = (await response.text()).split("\r\n");
+  assert.equal(lines[0], "Loja;CPF");
+  assert.equal(lines.length, 5206);
+  assert.equal(lines.at(-1), "Loja 5205;***.***.***-09");
+  assert.equal(pages.length, 6);
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0].p_row_count, 5205);
+});
+
+test("prefilled billing templates keep both column sets and require a registered download", async () => {
+  const csv = loadTs("src/lib/csv.ts");
+  const audits = [];
+  let confirmed = true;
+  const clauses = [];
+  const query = {
+    select: () => query, order: () => query, not: () => query,
+    is(...args) { clauses.push(args); return query; },
+    range: async () => ({ data: [{ id: "parcela-qa", sale_id: "sale", store_id: "store", installment_number: 2,
+      due_on: "2026-11-23", amount_cents: 1234 }] }),
+  };
+  const client = { from: () => query, rpc: async (name, args) => { assert.equal(name, "record_data_export"); audits.push(args); return { data: confirmed }; } };
+  const { GET } = loadTs("src/app/operador/cobrancas/lote/modelo/route.ts", {
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { role: "operator", operator_role: "analyst", active: true }, client }) },
+    "@/lib/csv": csv, "@/lib/csv-batches": loadTs("src/lib/csv-batches.ts", { "@/lib/csv": csv }),
+    "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map([["sale", { protocol: "PROTOCOLO QA", customerName: "=1+1" }]]) }) },
+    "@/lib/queries/batch": { selectByIds: async () => ({ data: [{ id: "store", name: "Loja QA" }] }) },
+  });
+  const base = "https://test.invalid/operador/cobrancas/lote/modelo";
+  const slip = await GET(new Request(base + "?tipo=boletos"));
+  assert.equal(slip.status, 200);
+  assert.match(await slip.text(), /id_parcela;protocolo;parcela;cliente;loja;vencimento;valor;link_boleto;linha_digitavel/);
+  assert.ok(clauses.some(([column, value]) => column === "boleto_url" && value === null));
+  clauses.length = 0;
+  const writeOff = await GET(new Request(base + "?tipo=baixas"));
+  assert.equal(writeOff.status, 200);
+  assert.match(await writeOff.text(), /data_pagamento;valor_recebido\r\nparcela-qa;PROTOCOLO QA;2;'=1\+1;Loja QA;23\/11\/2026;12,34;;/);
+  assert.deepEqual(clauses, [["agreement_id", null]]);
+  assert.deepEqual(audits.map(event => [event.p_scope,event.p_row_count]), [["operador/cobrancas/lote/modelo",1],["operador/cobrancas/lote/modelo",1]]);
+  confirmed = false;
+  const rejected = await GET(new Request(base));
+  assert.equal(rejected.status, 503);
+  assert.equal(rejected.headers.get("content-disposition"), null);
+});
+
 test("every panel export route registers the download or calls the audited LGPD function", () => {
   const app = new URL("../src/app/", import.meta.url);
   const files = readdirSync(app, { recursive: true }).map(name =>name.replaceAll("\\", "/"));
