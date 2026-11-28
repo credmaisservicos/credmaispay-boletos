@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -56,6 +57,12 @@ type ProviderMetric = {
   max_ms: number;
 };
 
+function ScrollableHistory({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="sd-history-scroll" role="region" aria-label={label} tabIndex={0}>
+    <ol className="timeline">{children}</ol>
+  </div>;
+}
+
 function ProviderHealth({ rows, unavailable }: { rows: ProviderMetric[]; unavailable: boolean }) {
   return <section className="ob-card" aria-labelledby="sd-providers">
     <div className="ob-head"><div><h2 id="sd-providers">Integrações externas</h2><p>Hora atual e 23 anteriores. Tempo até a resposta HTTP e falhas de rede ou respostas com erro.</p></div></div>
@@ -75,13 +82,13 @@ function ProviderHealth({ rows, unavailable }: { rows: ProviderMetric[]; unavail
             </dl>
             <details className="sd-info">
               <summary>Histórico por hora</summary>
-              <ol className="timeline sd-failures">
+              <ScrollableHistory label={`Histórico por hora de ${label}`}>
                 {history.map((row) => <li key={row.hour_start}>
                   <strong>{formatDateTime(row.hour_start)}</strong>
                   <small>{row.request_count} chamadas · {row.failure_count} falhas</small>
                   <span>{Math.round(row.total_ms / row.request_count)} ms em média · pico de {row.max_ms} ms</span>
                 </li>)}
-              </ol>
+              </ScrollableHistory>
             </details>
           </>}
         </li>;
@@ -160,13 +167,13 @@ export default async function OperatorHealthPage() {
         {!checksError && !storesWithoutAccountError && pendingQueues.length === 0 && !storesWithoutAccount && <p className="ob-ghost">Nenhuma fila com itens pendentes.</p>}
       </section>
       <section className="ob-card" aria-labelledby="sd-failures"><div className="ob-head"><div><h2 id="sd-failures">Histórico de falhas</h2><p>Últimas 30 falhas registradas pelas rotinas</p></div><span className="ob-label">{failuresError ? "—" : (failures ?? []).length}</span></div>
-        {failuresError ? <p className="ob-ghost" role="alert">Não foi possível consultar o histórico de falhas.</p> : (failures ?? []).length === 0 ? <p className="ob-ghost">Nenhuma falha registrada. Quando uma rotina falhar, o erro aparece aqui com data e hora.</p> : <ol className="timeline sd-failures">{(failures ?? []).map((row) => <li key={row.id}><strong>{HEARTBEAT_LIMITS[row.job]?.label ?? (row.job === "app" ? "Erro no servidor" : row.job)}</strong><small>{formatDateTime(row.created_at)}</small><span>{row.error ?? "erro não informado"}</span></li>)}</ol>}
+        {failuresError ? <p className="ob-ghost" role="alert">Não foi possível consultar o histórico de falhas.</p> : (failures ?? []).length === 0 ? <p className="ob-ghost">Nenhuma falha registrada. Quando uma rotina falhar, o erro aparece aqui com data e hora.</p> : <ScrollableHistory label="Falhas registradas">{(failures ?? []).map((row) => <li key={row.id}><strong>{HEARTBEAT_LIMITS[row.job]?.label ?? (row.job === "app" ? "Erro no servidor" : row.job)}</strong><small>{formatDateTime(row.created_at)}</small><span>{row.error ?? "erro não informado"}</span></li>)}</ScrollableHistory>}
       </section>
     </div>
     <ProviderHealth rows={providerMetrics ?? []} unavailable={Boolean(providerMetricsError)} />
     <section className="ob-card" aria-labelledby="sd-asaas-anomalies">
       <div className="ob-head"><div><h2 id="sd-asaas-anomalies">Divergências do Asaas</h2><p>Eventos reconhecidos que não foram liquidados automaticamente.</p></div><span className="ob-label">{anomalyError ? "—" : anomalies?.length ?? 0}</span></div>
-      {anomalyError ? <p className="ob-ghost" role="alert">Não foi possível consultar as divergências do Asaas.</p> : !anomalies?.length ? <p className="ob-ghost">Nenhuma divergência recente.</p> : <ol className="timeline sd-failures">{anomalies.map((row) => <li key={row.id}><strong>{WEBHOOK_ANOMALIES[row.reason] ?? row.reason}</strong><small>Asaas: {row.recorded_remote_id} → {row.received_remote_id} · {row.recorded_event_type} → {row.received_event_type} · {formatDateTime(row.created_at)}</small><span>{row.reason === "pix_automatic_authorization_unmatched" ? "A tentativa de pagamento permanece bloqueada. Confira a autorização no Asaas e cancele-a ou concilie a entrada antes de liberar outra forma de pagamento." : "Confira a cobrança ou transferência no Asaas e reconcilie antes de fazer uma baixa manual."}</span></li>)}</ol>}
+      {anomalyError ? <p className="ob-ghost" role="alert">Não foi possível consultar as divergências do Asaas.</p> : !anomalies?.length ? <p className="ob-ghost">Nenhuma divergência recente.</p> : <ScrollableHistory label="Divergências registradas no Asaas">{anomalies.map((row) => <li key={row.id}><strong>{WEBHOOK_ANOMALIES[row.reason] ?? row.reason}</strong><small>Asaas: {row.recorded_remote_id} → {row.received_remote_id} · {row.recorded_event_type} → {row.received_event_type} · {formatDateTime(row.created_at)}</small><span>{row.reason === "pix_automatic_authorization_unmatched" ? "A tentativa de pagamento permanece bloqueada. Confira a autorização no Asaas e cancele-a ou concilie a entrada antes de liberar outra forma de pagamento." : "Confira a cobrança ou transferência no Asaas e reconcilie antes de fazer uma baixa manual."}</span></li>)}</ScrollableHistory>}
     </section>
     <section className="ob-card" aria-labelledby="sd-routines">
       <div className="ob-head"><div><h2 id="sd-routines">Rotinas automáticas</h2></div></div>

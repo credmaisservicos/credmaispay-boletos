@@ -27,7 +27,7 @@
 .capp .customer-dashboard .customer-dashboard-payment-actions :is(.capp-pay-hint, .capp-pay-note, .capp-details) { color: inherit; }
 .capp .customer-dashboard .customer-dashboard-payment-actions button.capp-home-hero-cta { border: 0; cursor: pointer; }
 .capp .customer-dashboard .capp-home-hero-cta { min-height: 48px; gap: 8px; padding: 12px 18px; line-height: 1.4; text-align: center; }
-.capp .customer-dashboard .capp-home-hero.is-clear h3 { color: var(--c-ink); font-size: var(--c-text-xl); font-weight: 700; line-height: 1.25; }
+.capp .customer-dashboard .capp-home-hero.is-clear h3 { color: inherit; font-size: var(--c-text-xl); font-weight: 700; line-height: 1.25; }
 .capp .customer-dashboard .capp-home-hero h3 { margin: 0; }
 .capp .customer-dashboard .capp-home-hero.is-clear .capp-home-hero-detail { max-width: 100%; font-size: var(--c-text-sm); }
 .capp .customer-dashboard-feedback { display: flex; align-items: center; gap: 12px; }

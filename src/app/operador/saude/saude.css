@@ -15,7 +15,8 @@
 .sd-tile dd { margin: 0; font-variant-numeric: tabular-nums; }
 .sd-tile small { color: var(--muted); font-size: 11px; }
 .sd-info summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--muted); font-size: 11px; cursor: pointer; }
-.sd-failures { max-height: 420px; overflow-y: auto; }
+.sd-history-scroll { max-height: 420px; overflow-y: auto; }
+.sd-history-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @media (max-width: 1100px) {
   .ob-grid.sd-bottom { grid-template-columns: minmax(0, 1fr); }
 }
