@@ -20,10 +20,11 @@ async function access() {
   if (!membership?.active || !(storeCan(membership, "clientes_editar") || (membership.role === "operator" && operatorCan(membership.operator_role, "credit")))) redirect("/acesso-negado");
   return { ...context!, membership };
 }
+const emailSchema = z.email().max(254);
 const schema = z.object({
   full_name: z.string().trim().min(2).max(180).refine((name) => name !== ANONYMIZED_CUSTOMER_NAME, "Informe o nome do cliente."),
   cpf: z.string().refine(validCpf, "Informe um CPF válido."),
-  phone: z.string().regex(/^\d{10,11}$/, "Informe telefone com DDD."), email: z.email().max(254).nullable(),
+  phone: z.string().regex(/^\d{10,11}$/, "Informe telefone com DDD."), email: z.string().nullable(),
   birth_date: customerBirthDate.nullable(),
   postal_code: z.string().regex(/^\d{8}$/).nullable(), address_line: z.string().max(180).nullable(), address_number: z.string().max(30).nullable(),
   address_complement: z.string().max(100).nullable(), neighborhood: z.string().max(100).nullable(), city: z.string().max(100).nullable(),
@@ -40,7 +41,7 @@ export async function saveCustomerRegistration(_previous: CustomerRegistrationSt
   const optional = (key: string) => field(data, key) || null;
   const email = optional("email");
   if (!id && email === null) return { error: "Informe o e-mail do novo cadastro.", values };
-  if (!id && !usableCustomerEmail(email)) return { error: "Informe um e-mail válido para o novo cadastro.", values };
+  if (!id && (!usableCustomerEmail(email) || !emailSchema.safeParse(email).success)) return { error: "Informe um e-mail válido para o novo cadastro.", values };
   const parsed = schema.safeParse({
     full_name: field(data, "full_name"), cpf: field(data, "cpf").replace(/\D/g, ""), phone: field(data, "phone").replace(/\D/g, ""), email,
     birth_date: optional("birth_date"), postal_code: field(data,"postal_code").replace(/\D/g, "") || null,
@@ -48,8 +49,13 @@ export async function saveCustomerRegistration(_previous: CustomerRegistrationSt
     city: optional("city"), state: optional("state")?.toUpperCase() ?? null, occupation: optional("occupation"), monthly_income_cents: optional("monthly_income") ? parseMoneyCents(field(data,"monthly_income")) : null,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira os dados cadastrais.", values };
+  if (id && email && !emailSchema.safeParse(email).success) {
+    const { data: stored } = await client.from("customers").select("email").eq("id", id).eq("store_id", storeId).maybeSingle();
+    if (stored?.email?.trim() !== email) return { error: "Informe um e-mail válido para atualizar o cadastro.", values };
+  }
   const { data: savedId, error } = await client.rpc("save_customer_registration", { p_id: id || null, p_store_id: storeId, p_data: parsed.data });
   if (error?.code === "P04A1") return { error: "Este cadastro está anonimizado.", values };
+  if (error?.code === "P04A2") return { error: "Informe um e-mail válido para atualizar o cadastro.", values };
   if (error || !savedId) return { error: error?.code === "23505" ? "Este CPF já está cadastrado nesta loja." : error?.code === "55000" ? "O cadastro está em análise ou a troca do contato de acesso exige verificação. Preserve telefone e e-mail atuais e tente após a análise." : "Não foi possível salvar o cadastro. Confira os dados e tente novamente.", values };
   revalidatePath("/loja/clientes"); revalidatePath("/operador/clientes");
   revalidatePath(`/loja/clientes/${savedId}`); revalidatePath("/operador/cpf/r/[ref]", "page");

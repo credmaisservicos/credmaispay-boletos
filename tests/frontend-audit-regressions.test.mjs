@@ -333,7 +333,17 @@ test("operator palette seals documents through the operator guard and returns to
 test("customer registration returns the typed values on error", async () => {
   const calls = [];
   let failure = "23505";
-  const client = { rpc: async (name) => { calls.push(name); return { data: null, error: { code: failure } }; } };
+  const storedEmail = { email: "x" };
+  const selections = [];
+  const query = {
+    select: (column) => { assert.equal(column, "email"); return query; },
+    eq: (column, value) => { selections.push([column, value]); return query; },
+    maybeSingle: async () => ({ data: storedEmail }),
+  };
+  const client = {
+    from: (table) => { assert.equal(table, "customers"); return query; },
+    rpc: async (name, fields) => { calls.push({ name, fields }); return { data: null, error: { code: failure } }; },
+  };
   const actions = loadModule(src("app/actions/customer-management.ts"), {
     "next/cache": { revalidatePath() {} }, "next/navigation": { redirect: (path) => { throw new Error(path); } },
     "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "store_admin", store_id: "00000000-0000-4000-8000-000000000001" } }) },
@@ -360,6 +370,19 @@ test("customer registration returns the typed values on error", async () => {
   failure = "P04A1";
   const anonymized = await actions.saveCustomerRegistration({}, form({ ...typed, id: "00000000-0000-4000-8000-000000000002" }));
   assert.match(anonymized.error, /anonimizado/);
+  const editId = "00000000-0000-4000-8000-000000000002";
+  failure = "P04A2";
+  const fakeEdit = await actions.saveCustomerRegistration({}, form({ ...typed, id: editId, email: "sem-email+52998224725@cliente.invalid" }));
+  assert.match(fakeEdit.error, /e-mail/);
+  failure = "23505";
+  const callsBeforeInvalidEdit = calls.length;
+  const invalidChange = await actions.saveCustomerRegistration({}, form({ ...typed, id: editId, email: "alterado" }));
+  assert.match(invalidChange.error, /e-mail/);
+  assert.equal(calls.length, callsBeforeInvalidEdit);
+  await actions.saveCustomerRegistration({}, form({ ...typed, id: editId, email: storedEmail.email, address_line: "Rua B" }));
+  assert.deepEqual(selections.slice(-2), [["id", editId], ["store_id", "00000000-0000-4000-8000-000000000001"]]);
+  assert.equal(calls.at(-1).fields.p_data.email, "x");
+  assert.equal(calls.at(-1).fields.p_data.address_line, "Rua B");
   const registrationFormSource = readFileSync(src("components/customer-registration-form.tsx"), "utf8");
   assert.match(registrationFormSource, /const saved = name === "email" \? existingEmail : customer\?\.\[name\]/);
   assert.match(registrationFormSource, /const value = String\(state\.values\?\.\[name\] \?\? saved/);
@@ -378,8 +401,13 @@ test("the registration form preserves anonymized records and shows the normal fo
   assert.equal(anonymized.render().some(node => node.type === "form"), false);
   const legacy = form({ ...base, full_name: "Titular anonimizado", phone: "11999990000" });
   assert.ok(legacy.render().some(node => node.type === "form"));
-  const active = form({ ...base, full_name: "Cliente QA", phone: "11999990000" });
-  assert.ok(active.render().some(node => node.type === "form"));
+  const active = form({ ...base, full_name: "Cliente QA", phone: "11999990000", email: "x" });
+  const editEmail = active.render().find(node => node.type === "input" && node.props.name === "email");
+  assert.equal(editEmail.props.type, "text");
+  assert.equal(editEmail.props.inputMode, "email");
+  assert.equal(editEmail.props.defaultValue, "x");
+  const createEmail = form(undefined).render().find(node => node.type === "input" && node.props.name === "email");
+  assert.equal(createEmail.props.type, "email");
 });
 
 // 7 — a temporary failure keeps the valid login link

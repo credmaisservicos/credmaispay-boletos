@@ -78,6 +78,38 @@ begin
   end if;
   reset role;
 
+  set local role authenticated;
+  begin
+    perform public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"endereco-invalido"}');
+    raise exception 'manual edit accepted a malformed new address';
+  exception when sqlstate 'P04A2' then null;
+  end;
+  begin
+    perform public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"sem-email+52998224725@cliente.invalid"}');
+    raise exception 'manual edit accepted a new importer placeholder';
+  exception when sqlstate 'P04A2' then null;
+  end;
+  reset role;
+  if (select email from public.customers where id=v_registration) is distinct from 'cadastro@example.test' then
+    raise exception 'rejected edits changed the original email';
+  end if;
+  update public.customers set email='sem-email+52998224725@cliente.invalid' where id=v_registration;
+  set local role authenticated;
+  if public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"sem-email+52998224725@cliente.invalid"}') is distinct from v_registration then
+    raise exception 'an unchanged older placeholder blocked unrelated edits';
+  end if;
+  if public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"cadastro@example.test"}') is distinct from v_registration then
+    raise exception 'manual edit blocked correction to a usable email';
+  end if;
+  reset role;
+  update public.customers set email='x' where id=v_registration;
+  set local role authenticated;
+  if public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"x"}') is distinct from v_registration then
+    raise exception 'an unchanged malformed historical email blocked unrelated edits';
+  end if;
+  reset role;
+  update public.customers set email='cadastro@example.test' where id=v_registration;
+
   update public.customers set full_name='Titular anonimizado' where id=v_registration;
   set local role authenticated;
   if public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"cadastro@example.test"}') is distinct from v_registration then

@@ -63,7 +63,7 @@ export function CustomerRegistrationForm({ customer, contactsLocked = false, rec
       {input("full_name", "Nome completo", 180)}
       {!customer && input("cpf", "CPF", 14)}
       {input("phone", "Telefone com DDD", 18, "tel")}
-      {input("email", "E-mail", 254, "email")}
+      {input("email", "E-mail", 254, customer ? "text" : "email")}
       {contactsLocked && <p id="registration-contact-help" className="status-explainer col-span-full">Telefone e e-mail estão protegidos. Oriente o cliente a atualizar em Segurança e privacidade no app. Se perdeu acesso ao contato anterior, peça a recuperação ao administrador.</p>}
       {customer && recoveryHref && <p><Link className="button-secondary" href={recoveryHref}>Recuperar contato com verificação</Link></p>}
     </fieldset>
