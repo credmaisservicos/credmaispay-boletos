@@ -6,7 +6,7 @@ import { confirmStoreTermsCodes, requestStoreTermsCodes } from "@/app/actions/st
 export function StoreTermsSigningForm({ offerId, existingChallenge, storeName }: { offerId: string; existingChallenge: string | null; storeName: string }) {
   const [request, sendCodes, sending] = useActionState(requestStoreTermsCodes, {});
   const [confirmation, sign, signing] = useActionState(confirmStoreTermsCodes, {});
-  const challenge = request.challenge ?? existingChallenge;
+  const challenge = request.challenge === undefined ? existingChallenge : request.challenge;
   return <section className="detail-card mt-3" aria-labelledby="store-terms-confirm-heading">
     <h2 id="store-terms-confirm-heading">Confirmar o aceite</h2>
     {!challenge && <form action={sendCodes} className="decision-form">
@@ -27,6 +27,11 @@ export function StoreTermsSigningForm({ offerId, existingChallenge, storeName }:
       </div>
       {confirmation.message && <p className="form-error" role="alert">{confirmation.message}</p>}
       <div><button type="submit" className="button-primary" disabled={signing}>{signing ? "Confirmando…" : "Assinar contrato"}</button></div>
+    </form>}
+    {challenge && <form action={sendCodes} className="mt-3">
+      <input type="hidden" name="offer" value={offerId} />
+      <input type="hidden" name="intent" value="status" />
+      <button type="submit" className="button-secondary" disabled={sending || signing}>{sending ? "Consultando…" : "Consultar disponibilidade de novos códigos"}</button>
     </form>}
   </section>;
 }

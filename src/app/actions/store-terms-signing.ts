@@ -14,8 +14,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 const codeSchema = z.string().trim().regex(/^\d{6}$/);
 const stateSchema = z.object({ id: z.uuid(), accepted: z.boolean(), challenge_id: z.uuid().nullable() });
 const recipientSchema = z.object({ id: z.uuid(), email: z.email(), phone: z.string().regex(/^\d{10,11}$/) });
-type SigningState = { message?: string; success?: boolean; challenge?: string };
+type SigningState = { message?: string; success?: boolean; challenge?: string | null };
 const unavailable = { message: "O aceite está indisponível para esta unidade ou a versão mudou. Atualize a página antes de tentar novamente." };
+const activeChallengeMessage = "Use os códigos enviados para os contatos cadastrados. Se precisar de novos códigos, consulte novamente após 10 minutos.";
 
 async function signingAccess() {
   const context = await requireRole(["store_admin"]);
@@ -29,8 +30,12 @@ async function signingAccess() {
 export async function requestStoreTermsCodes(_previous: SigningState, form: FormData): Promise<SigningState> {
   const access = await signingAccess();
   if (!access || access.offer.accepted || form.get("offer") !== access.offer.id) return unavailable;
+  if (form.get("intent") === "status") {
+    const challenge = access.offer.challenge_id;
+    return { success: true, challenge, message: challenge ? activeChallengeMessage : "Confirme a declaração abaixo para solicitar um novo envio." };
+  }
   if (form.get("authority") !== "yes") return { message: "Confirme a declaração de poderes e a leitura dos documentos." };
-  if (access.offer.challenge_id) return { success: true, challenge: access.offer.challenge_id, message: "Use os códigos enviados para os contatos cadastrados." };
+  if (access.offer.challenge_id) return { success: true, challenge: access.offer.challenge_id, message: activeChallengeMessage };
 
   const secret = process.env.CRON_SECRET || process.env.SUPABASE_SECRET_KEY;
   const admin = createSupabaseAdminClient();
@@ -83,6 +88,6 @@ export async function confirmStoreTermsCodes(_previous: SigningState, form: Form
   if (error) return unavailable;
   if (data === "accepted") redirect("/loja/contratos?aceito=1");
   if (data === "wrong_code") return { message: "Os códigos não conferem. Confira os dois canais." };
-  if (data === "expired" || data === "locked") return { message: "O código expirou ou atingiu o limite de tentativas. Atualize a página depois do prazo para solicitar novos códigos." };
+  if (data === "expired" || data === "locked") return { message: "O código expirou ou atingiu o limite de tentativas. Consulte a disponibilidade de novos códigos." };
   return unavailable;
 }

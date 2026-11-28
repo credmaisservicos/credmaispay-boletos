@@ -10,7 +10,7 @@ export default async function SetPasswordPage() {
   if (!context.membership?.active && !context.operatorFunction && !context.scopedPasswordSetup) redirect("/acesso-negado");
   const email = context.user.email ?? "";
 
-  return <AuthCard title="Definir senha" description="Use pelo menos 12 caracteres. Depois de salvar, seu painel abre direto.">
+  return <AuthCard title="Definir senha" description="Use pelo menos 12 caracteres para continuar.">
     <SetPasswordForm email={email} /><Link href="/entrar" className="auth-preview-link action-control">Voltar para entrar</Link>
   </AuthCard>;
 }

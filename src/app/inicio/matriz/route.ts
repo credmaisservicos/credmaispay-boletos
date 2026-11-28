@@ -10,7 +10,7 @@ export async function GET() {
   if (!context) redirect("/entrar");
   if (!context.membership?.active) redirect("/acesso-negado");
   if (context.membership.role === "operator" || context.membership.role === "field_agent") redirect("/inicio");
-  if (!context.unit.needsChoice) redirect("/loja");
+  if (!context.unit.needsChoice) redirect("/inicio");
   if (context.membership.role !== "store_admin" || (await requestUnitSelection()).explicit) redirect("/unidades");
 
   const { data, error } = await context.client.rpc("my_store_network");
@@ -19,5 +19,6 @@ export async function GET() {
 
   const selection = new FormData();
   selection.set("unit_id", matrix.store_id);
-  redirect((await selectUnitForNavigation(selection)).href);
+  const selected = await selectUnitForNavigation(selection);
+  redirect(selected.unitId ? "/inicio?matriz=1" : selected.href);
 }

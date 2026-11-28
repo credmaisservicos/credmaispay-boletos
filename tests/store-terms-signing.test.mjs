@@ -53,3 +53,33 @@ test("signing sends distinct codes only to the contacts returned by the database
   assert.notEqual(phone.whatsappText.match(/\d{6}/)?.[0], email.emailCode);
   assert.doesNotMatch(result.message, /\d{6}/);
 });
+
+test("consulting signing status clears an expired challenge without sending other codes", async () => {
+  const offer = "c9812b68-53e5-4ea8-aed9-7339f5369921";
+  let challenge = "4551fc15-9ffb-4ccc-b447-937707716619";
+  const { requestStoreTermsCodes } = loadTs("src/app/actions/store-terms-signing.ts", {
+    zod: { z },
+    "@/lib/auth/access": { requireRole: async roles => {
+      assert.deepEqual(roles, ["store_admin"]);
+      return { client: { rpc: async name => {
+        assert.equal(name, "store_terms_signing_context");
+        return { data: { id: offer, accepted: false, challenge_id: challenge }, error: null };
+      } } };
+    } },
+    "@/lib/preview/client": { isPreviewMode: async () => false },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => assert.fail("status used privileged access") },
+  });
+  const form = new FormData();
+  form.set("offer", offer);
+  form.set("intent", "status");
+  assert.equal((await requestStoreTermsCodes({}, form)).challenge, challenge);
+  challenge = null;
+  const next = await requestStoreTermsCodes({}, form);
+  assert.equal(next.success, true);
+  assert.equal(next.challenge, null);
+  form.delete("intent");
+  assert.match((await requestStoreTermsCodes({}, form)).message, /declaração/);
+  form.set("offer", "incorrect-offer");
+  form.set("intent", "status");
+  assert.match((await requestStoreTermsCodes({}, form)).message, /indisponível/);
+});

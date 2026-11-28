@@ -32,7 +32,7 @@ test("a entrada automática escolhe somente a matriz ativa retornada para a sess
   const branch = "00000000-0000-4000-8000-000000000012";
   const network = [{ store_id: branch, active: true, is_head_office: false }, { store_id: matrix, active: true, is_head_office: true }];
   for (const [rows, explicit, role, path, chosen] of [
-    [network, false, "store_admin", "/loja", [matrix]],
+    [network, false, "store_admin", "/inicio?matriz=1", [matrix]],
     [network, true, "store_admin", "/unidades", []],
     [network, false, "store_staff", "/unidades", []],
     [[network[0], { ...network[1], active: false }], false, "store_admin", "/unidades", []],
@@ -45,7 +45,7 @@ test("a entrada automática escolhe somente a matriz ativa retornada para a sess
         client: { rpc: async (name) => { assert.equal(name, "my_store_network"); return { data: rows, error: rows ? null : { code: "unavailable" } }; } },
       }) },
       "@/lib/store/active-unit": { requestUnitSelection: async () => ({ explicit }) },
-      "@/app/actions/units": { selectUnitForNavigation: async data => { picks.push(data.get("unit_id")); return { href: "/loja" }; } },
+      "@/app/actions/units": { selectUnitForNavigation: async data => { picks.push(data.get("unit_id")); return { href: "/loja", unitId: matrix }; } },
     });
     await assert.rejects(route.GET(), error => error.path === path);
     assert.deepEqual(picks, chosen);
