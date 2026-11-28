@@ -34,6 +34,16 @@ Em 28/11/2026, o piloto do Pix conjunto foi ligado apenas para uma matriz fictí
 
 A fila de webhooks foi exercitada no Asaas Sandbox com uma cobrança sintética já confirmada pelo provedor. O endpoint recusou a tentativa sem assinatura com HTTP 401, gravou o evento assinado antes de responder e manteve um único registro durante a repetição concorrente. O worker consultou o Asaas e concluiu o evento sem repetir a baixa. A prova registrou uma conclusão, zero falhas e o resultado financeiro `duplicate`. A repetição posterior também retornou duplicidade. O teste usou um worker temporário e o piloto regular permaneceu desligado.
 
+## Aprovação dupla e recuperação no banco de homologação
+
+Em 28/11/2026, dez ensaios do commit `6387add79f79` passaram no PostgreSQL de homologação. Cada cenário usou registros sintéticos em transação revertida. A configuração original foi conferida depois de cada reversão.
+
+- Aprovação dupla de antecipação, baixa por perda, baixa manual e configurações financeiras. O banco rejeitou a aprovação da própria solicitação e exigiu a confirmação recente aplicável.
+- Confirmação recente para política de crédito e vigência de tarifas.
+- Estornos de parcelas, corrida entre cancelamento e repasse, recuperação de transferência pendente e recuperação de cobranças sem duplicar a baixa.
+
+O limite monetário da aprovação dupla estava sem valor configurado na homologação. No ensaio, o limite foi definido dentro da transação para testar a regra. Os estornos que exigem duas aprovações continuaram sujeitos a essa regra sem valor configurado. A homologação financeira real permanece nas etapas com o Asaas abaixo.
+
 ## Preparar a execução
 
 1. Use o mesmo commit do release em homologação, com Supabase isolado, fixtures sintéticas, Asaas sandbox e credenciais próprias. Confira o destino do webhook, `/api/ready` e o ambiente efetivo na tela do Asaas antes de emitir a primeira cobrança. [Ambiente de homologação](../release/homologacao.md) · [Configuração da integração](../integrations/asaas.md)
