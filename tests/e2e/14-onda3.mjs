@@ -87,17 +87,20 @@ try {
     check("dados extras da compra", extras && "store_address" in extras);
     check("extras de compra de outra pessoa vazios", (await call("POST", "/rest/v1/rpc/customer_purchase_extras", { body: { p_token: token, p_sale_id: randomUUID() } })).data === null);
     const requestCreated = await call("POST", "/rest/v1/rpc/customer_create_request", { body: { p_token: token, p_kind: "outro", p_sale_id: overview.purchases[0].sale_id, p_message: "Comprovante do pagamento para teste QA" } });
-    const request = (await get(A, `customer_requests?cpf=eq.${CPF}&sale_id=eq.${overview.purchases[0].sale_id}&order=created_at.desc&limit=1&select=id,kind`)).data?.[0];
+    const requestId = typeof requestCreated.data === "string" && /^[0-9a-f-]{36}$/i.test(requestCreated.data) ? requestCreated.data : null;
+    const request = requestId ? (await get(A, `customer_requests?id=eq.${requestId}&select=id,kind`)).data?.[0] : null;
     check("cliente abre pedido de atendimento pela RPC autenticada", requestCreated.ok && requestCreated.data === request?.id && request?.kind === "outro", `${requestCreated.status} ${JSON.stringify(requestCreated.data)}`);
     if (!request?.id) throw new Error("A RPC de atendimento não criou o pedido necessário para testar o anexo.");
     const body = new FormData(); body.set("request_id", request.id); body.set("file", new Blob([png], { type: "image/png" }), "comprovante.png");
     const upload = await fetch(`${STORE_HOST}/api/cliente/anexo`, { method: "POST", body, headers: { Origin: STORE_HOST, cookie: `__Host-cmp_cliente=${token}` }, redirect: "manual" });
     check("cliente anexa comprovante", upload.status === 303 && (upload.headers.get("location") ?? "").includes("anexo=1"), `${upload.status} ${upload.headers.get("location")}`);
-    const attachment = (await get(A, `customer_request_attachments?select=id,object_path&request_id=eq.${request.id}`)).data?.[0];
+    const attachment = (await get(A, `customer_request_attachments?select=id&request_id=eq.${request.id}`)).data?.[0];
     check("operador vê o anexo", Boolean(attachment?.id));
     if (attachment?.id) { const open = await fetch(`${ADMIN_HOST}/api/operador/anexo/${attachment.id}`, { headers: { cookie: cookie(A) }, redirect: "manual" }); check("operador abre o anexo (link assinado)", open.status === 302); }
     check("loja não vê anexos de clientes", ((await get(S, "customer_request_attachments?select=id")).data ?? []).length === 0);
-    if (attachment?.object_path) await call("DELETE", "/storage/v1/object/customer-attachments", { key: SECRET, token: SECRET, body: { prefixes: [attachment.object_path] } });
+    const stored = attachment?.id ? (await call("GET", `/rest/v1/customer_request_attachments?select=object_path&id=eq.${attachment.id}&request_id=eq.${request.id}`,
+      { key: SECRET, token: SECRET })).data?.[0] : null;
+    if (stored?.object_path) await call("DELETE", "/storage/v1/object/customer-attachments", { key: SECRET, token: SECRET, body: { prefixes: [stored.object_path] } });
     await service("DELETE", `/rest/v1/customer_requests?id=eq.${request.id}`);
     const headers = { cookie: `__Host-cmp_cliente=${token}` };
     for (const path of [`/cliente/compras/${overview.purchases[0].sale_id}`, "/cliente/ajuda", "/cliente/atendimento", "/cliente/pagamentos"]) check(`app do cliente ${path}`, await okPage(STORE_HOST, path, headers));
