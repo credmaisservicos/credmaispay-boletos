@@ -12,7 +12,7 @@ O modo a seco produz o manifesto e o Dockerfile sem executar build, Docker ou SS
 
 Num release autorizado, compare o inventário do banco com as migrations do manifesto. Envie o artefato, manifesto, Dockerfile e migrations conferidas ao diretório do release na VPS. Confira `sha256sum -c app.sha256`, extraia `app.tar.gz` e monte a imagem de cópia com a tag do manifesto e o rótulo `org.opencontainers.image.revision` apontando para o mesmo commit.
 
-Envie também `common.sh`, `verify-candidate.sh`, `apply-migrations.sh`, `activate.sh` e `cron-pause.sh` do mesmo commit para `/opt/crediario-boletos/releases/<sha de 12 caracteres>`. Os scripts recebem o diretório do pacote. O verificador confere o manifesto, o hash, a imagem e o BUILD_ID. Também confere a revisão e a arquitetura da imagem de runtime e a sequência de camadas herdadas pelo candidato. Com uma base de runtime anterior, compara os módulos Linux e os documentos incluídos no runtime com a versão publicada. Ele valida autenticação, assets e prévias em contêineres temporários.
+Envie também `common.sh`, `verify-candidate.sh`, `apply-migrations.sh`, `activate.sh`, `rollback_oci.py` e `cron-pause.sh` do mesmo commit para `/opt/crediario-boletos/releases/<sha de 12 caracteres>`. Os scripts recebem o diretório do pacote. O verificador confere o manifesto, o hash, a imagem e o BUILD_ID. Também confere a revisão e a arquitetura da imagem de runtime e a sequência de camadas herdadas pelo candidato. Com uma base de runtime anterior, compara os módulos Linux e os documentos incluídos no runtime com a versão publicada. Ele valida autenticação, assets e prévias em contêineres temporários.
 
 ```bash
 bash "$release/verify-candidate.sh" "$release"
@@ -41,6 +41,10 @@ bash "$release/activate.sh" production "$release"
 ```
 
 `--check` consulta a imagem, os registros e os endpoints antes de ativar. A ativação guarda a imagem anterior em um arquivo com SHA-256 dentro do release. Staging e produção reutilizam o arquivo quando o digest anterior coincide. Se as verificações falharem depois da troca, a ativação recupera a imagem anterior e confere o app.
+
+Para usar o rollback compacto no Docker com armazenamento OCI, crie `rollback-basis.txt` na raiz `/opt/crediario-boletos/releases`. A única linha contém o caminho relativo de um arquivo de reversão completo, no formato `<sha-do-release>/rollback-image-<digest>.tar.gz`. Confira o `.sha256` antes de selecionar a base e retenha o arquivo e o checksum enquanto qualquer cópia compacta depender deles. Cada cópia fixa o caminho e o hash da base utilizados. Os arquivos completos existentes continuam aceitos, e releases sem essa configuração usam o formato completo.
+
+A ativação confere a reconstrução antes de substituir o contêiner. A cópia compacta fica em `rollback-image-<digest>.oci/`. Para repetir a verificação, use `python3 -I "$release/rollback_oci.py" restore "$release" sha256:<digest> >/dev/null`. A rotação de `rollback-basis.txt` afeta apenas novas cópias.
 
 Para recriar a tag de rollback a partir do arquivo, execute `bash "$release/activate.sh" --restore-image production "$release"`. O comando deixa a imagem pronta para o procedimento de rollback. Registre a publicação em [docs/release/registro](../../docs/release/registro/modelo.md).
 

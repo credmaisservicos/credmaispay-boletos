@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-source "$(dirname -- "$(realpath -- "$0")")/common.sh"
+release_tools=$(dirname -- "$(realpath -- "$0")")
+source "$release_tools/common.sh"
 
 mode=activate
 case "${1:-}" in --check|--restore-image) mode=$1; shift ;; esac
@@ -30,24 +31,37 @@ case "$target" in
   *) exit 2 ;;
 esac
 
-archive_name() {
+legacy_name() {
   [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]] || return 2
   printf 'rollback-image-%s.tar.gz\n' "${1#sha256:}"
 }
 
-verify_archive() {
+verify_legacy() {
   local archive="$1" checksum recorded
   read -r checksum recorded < "$archive.sha256" || return 1
   [[ "$checksum" =~ ^[a-f0-9]{64}$ ]] && [ "$recorded" = "$archive" ] || return 1
   printf '%s  %s\n' "$checksum" "$archive" | sha256sum --status --check --strict -
 }
 
-save_rollback_archive() (
-  local archive partial checksum
-  archive=$(archive_name "$current")
-  if [ -f "$archive" ] && [ -f "$archive.sha256" ] && verify_archive "$archive"; then
-    printf 'Reusing verified rollback archive %s\n' "$archive"
+verify_rollback_archive() {
+  local expected=$1 archive
+  archive=$(legacy_name "$expected") || return 1
+  if [ -e "$archive" ]; then
+    verify_legacy "$archive"
   else
+    python3 -I "$release_tools/rollback_oci.py" restore . "$expected" >/dev/null
+  fi
+}
+
+save_rollback_archive() (
+  local archive compact partial checksum
+  exec 6>.rollback-artifacts.lock
+  flock -w 120 6
+  archive=$(legacy_name "$current")
+  compact="${archive%.tar.gz}.oci"
+  if [ -f "$archive" ] && [ -f "$archive.sha256" ] && verify_legacy "$archive"; then
+    printf 'Reusing verified rollback archive %s\n' "$archive"
+  elif [ -e "$archive" ] || { [ ! -e "$compact" ] && [ ! -e ../rollback-basis.txt ]; }; then
     partial=$(mktemp "$archive.XXXXXXXX")
     trap 'rm -f -- "$partial"' EXIT
     docker image save "$rollback" | gzip -1 > "$partial"
@@ -55,17 +69,27 @@ save_rollback_archive() (
     checksum=$(sha256sum "$partial")
     mv -T -- "$partial" "$archive"
     printf '%s  %s\n' "${checksum%% *}" "$archive" > "$archive.sha256"
-    verify_archive "$archive"
+    verify_legacy "$archive"
     printf 'Verified rollback archive %s\n' "$archive"
+  else
+    if [ ! -e "$compact" ]; then
+      docker image save "$rollback" | python3 -I "$release_tools/rollback_oci.py" create . "$current"
+    fi
+    verify_rollback_archive "$current"
+    printf 'Verified compact rollback archive %s\n' "$compact"
   fi
   printf '%s\n' "$current" > "rollback-$target.digest"
 )
 
 install_rollback_image() {
   local expected="$1" archive
-  archive=$(archive_name "$expected") || return 1
+  archive=$(legacy_name "$expected") || return 1
   if ! inspect_image '{{.Id}}' "$expected" >/dev/null 2>&1; then
-    verify_archive "$archive" && docker image load -i "$archive" || return 1
+    if [ -e "$archive" ]; then
+      verify_legacy "$archive" && docker image load -i "$archive" || return 1
+    else
+      python3 -I "$release_tools/rollback_oci.py" restore . "$expected" | docker image load || return 1
+    fi
   fi
   test "$(inspect_image '{{.Id}}' "$expected")" = "$expected" || return 1
   test "$(image_revision "$expected")" = "$base_revision" || return 1
@@ -74,8 +98,7 @@ install_rollback_image() {
 
 if [ "$mode" = --restore-image ]; then
   restored=$(cat "rollback-$target.digest")
-  archive=$(archive_name "$restored")
-  verify_archive "$archive"
+  verify_rollback_archive "$restored"
   install_rollback_image "$restored"
   printf 'Verified image %s tagged as %s\n' "$restored" "$rollback"
   exit
