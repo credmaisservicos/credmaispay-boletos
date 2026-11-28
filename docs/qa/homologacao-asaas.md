@@ -1,5 +1,7 @@
 # Homologação financeira com o Asaas
 
+Em 28/11 às 06h49 de Brasília, o agendador de homologação recebeu a chamada que faltava para processar a fila do Asaas Sandbox. A fila estava vazia antes da alteração. O disparo automático das 06h50m06s atualizou o registro do worker com zero eventos e zero falhas. A configuração do agendador anterior foi preservada no diretório de rollback do release.
+
 ## Estado atual
 
 Em 27/11/2026, o staging executou as provas abaixo na conta Asaas sandbox, com o app `58336b5f0a40` e vendas sintéticas. O teste de troca de cartão e Pix da loja passou em 15 de 15 verificações. O recorte de cancelamento, acordo e reentrega do webhook passou em 12 de 12. As lojas e matrículas de teste foram desativadas e os registros financeiros foram preservados. [STATUS da entrega](../prompts-entrega/STATUS.md)
