@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
-import { submitFieldForm, type FieldFormState } from "@/app/actions/field";
+import { submitFieldForm, submitQueuedFieldForm, type FieldFormState } from "@/app/actions/field";
+import { FieldQueueConflictError, fieldQueueValues, listFieldQueue, openFieldQueueEntry, removeFieldQueueEntry, saveFieldQueueEntry } from "@/lib/field-queue.mjs";
 import { fillAddressFromCep } from "@/lib/ui/cep";
 import { maskCpf } from "@/lib/ui/masks";
 import { FieldBuyerCompany, type FieldBuyerType } from "../buyer-company-form";
@@ -14,8 +16,12 @@ const ERRORS: Record<string, string> = {
   buyer_type: "Confira o tipo de comprador.", buyer_cnpj: "Informe um CNPJ válido da empresa compradora.",
   buyer_legal_name: "Informe a razão social da empresa compradora.", buyer_address: "Informe o endereço completo da empresa compradora.",
   invalid_buyer_company: "A ficha para empresa está disponível em lojas de pneus. Confira a loja e os dados da empresa.",
-  submission_expired: "O envio expirou. Revise a ficha e envie novamente para gerar um novo link.", submission_conflict: "Este envio pertence a outra ficha. Revise e envie novamente.", submission_token: "Não foi possível validar o envio. Tente novamente.",
+  submission_expired: "A sessão de envio expirou.", submission_conflict: "O identificador pertence a outra ficha enviada.", submission_token: "O identificador do envio é inválido.",
   envio: "Não foi possível confirmar o envio. Confira as fichas enviadas no painel antes de tentar novamente.",
+  sessao: "Entre novamente com a conta que salvou esta ficha.",
+  fila_cheia: "A fila deste navegador está cheia. Envie uma ficha pendente antes de salvar outra.",
+  fila_indisponivel: "Não foi possível salvar a ficha neste navegador. Mantenha a página aberta e tente após reconectar.",
+  fila_conflito: "O identificador deste formulário já está vinculado a uma ficha pendente. Os dados preenchidos continuam aqui.",
 };
 /** Step that holds the field each error code talks about, so a returned error opens the right step. */
 const ERROR_STEP: Record<string, number> = {
@@ -25,9 +31,17 @@ const ERROR_STEP: Record<string, number> = {
   monthly_income: 2, amount: 2, consent: 3,
 };
 const STEPS = ["Loja", "Cliente", "Compra", "Revisão"];
+const CORRECTABLE = new Set([
+  "full_name", "cpf", "phone", "email", "birth_date", "monthly_income", "amount", "store", "consent",
+  "invalid_cpf", "store_not_found", "buyer_type", "buyer_cnpj", "buyer_legal_name", "buyer_address", "invalid_buyer_company",
+]);
+const TERMINAL_SUBMISSION = new Set(["submission_expired", "submission_conflict", "submission_token"]);
 const newSubmissionToken = () => btoa(Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => String.fromCharCode(byte)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 type Store = { slug: string; name: string; city: string | null; state: string | null; segment?: string | null };
+type QueuedEntry = ReturnType<typeof listFieldQueue>[number];
+type IntakeState = FieldFormState & { queued?: string };
+type QueueFeedback = { id: string; code: string; values?: Record<string, string> };
 
 /** Summary shown before sending; `get` reads a field by name (typed values after an error, the form while typing). */
 const summarize = (get: (name: string) => string, stores: Store[]) => {
@@ -54,13 +68,103 @@ export function ClearFieldSubmissionToken({ agentId, token }: { agentId: string;
   return null;
 }
 
-export function FieldForm({ stores, agentId }: { stores: Store[]; agentId: string }) {
-  const [state, action, pending] = useActionState<FieldFormState, FormData>(submitFieldForm, {});
-  const v = state.values ?? {};
-  const errorCode = state.error && Object.hasOwn(ERRORS, state.error) ? state.error : "envio";
+export function FieldForm({ stores, agentId, queueKey }: { stores: Store[]; agentId: string; queueKey?: string | null }) {
+  const router = useRouter();
+  const [entries, setEntries] = useState<QueuedEntry[]>([]);
+  const [feedback, setFeedback] = useState<QueueFeedback | null>(null);
+  const [receipts, setReceipts] = useState<string[]>([]);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [sending, setSending] = useState(false);
+  const queueLock = useRef(false);
+  const [editing, setEditing] = useState<QueueFeedback | null>(null);
+  const [localAction, setLocalAction] = useState<IntakeState | null>(null);
   const storageKey = `credmaispay:field-ficha:${agentId}`;
   const submissionToken = useRef("");
   const submissionInput = useRef<HTMLInputElement>(null);
+  const renewSubmissionToken = useCallback(() => {
+    const token = newSubmissionToken();
+    submissionToken.current = token;
+    if (submissionInput.current) submissionInput.current.value = token;
+    try { sessionStorage.setItem(storageKey, token); } catch { /* Continue with an in-memory token. */ }
+  }, [storageKey]);
+  const refreshQueue = () => {
+    try { setEntries(listFieldQueue(window.localStorage, agentId)); }
+    catch { /* Storage can be blocked independently of network access. */ }
+  };
+  useEffect(() => {
+    if (!queueKey) return;
+    const refresh = () => {
+      try { setEntries(listFieldQueue(window.localStorage, agentId)); }
+      catch { /* Keep online intake available. */ }
+    };
+    const timer = window.setTimeout(refresh, 0);
+    window.addEventListener("storage", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [agentId, queueKey]);
+  const clearEntry = (id: string) => {
+    try { removeFieldQueueEntry(window.localStorage, agentId, id); } catch { /* A retry retains the same submission identifier. */ }
+    refreshQueue();
+  };
+  const openReceipt = (reference: string) => router.replace(`/rua/nova?referencia=${reference}`);
+  const [serverState, action, pending] = useActionState<IntakeState, FormData>(queueKey ? async (_previous, data) => {
+    if (queueLock.current) return _previous;
+    queueLock.current = true;
+    try {
+      const values = fieldQueueValues(data);
+      let saved: string | null = null;
+      let storageFailed = false;
+      try { saved = await saveFieldQueueEntry(window.localStorage, agentId, queueKey, data, { replace: Boolean(editing) }); }
+      catch (error) {
+        if (error instanceof FieldQueueConflictError) return { error: "fila_conflito", values };
+        storageFailed = true;
+      }
+      if (saved) {
+        // After a reload a new ficha gets a new identifier, even if this request was interrupted.
+        try { if (sessionStorage.getItem(storageKey) === values.submission_token) sessionStorage.removeItem(storageKey); }
+        catch { /* A queued retry still uses the original payload and identifier. */ }
+        refreshQueue();
+      }
+      const keepQueued = () => {
+        renewSubmissionToken();
+        setEditing(null);
+        setHasDraft(false);
+        setLocalAction(null);
+        return { queued: saved! };
+      };
+      if (!navigator.onLine) {
+        if (saved) return keepQueued();
+        return { error: storageFailed ? "fila_indisponivel" : "fila_cheia", values };
+      }
+      try {
+        const queuedData = saved ? await openFieldQueueEntry(window.localStorage, agentId, queueKey, saved) : data;
+        const result = await submitQueuedFieldForm(agentId, queuedData);
+        if (result.receipt) {
+          if (saved) clearEntry(saved);
+          openReceipt(result.receipt);
+          return {};
+        }
+        if (saved && !TERMINAL_SUBMISSION.has(result.error ?? "") && result.error !== "sessao" && !CORRECTABLE.has(result.error ?? "")) return keepQueued();
+        if (saved && !editing && CORRECTABLE.has(result.error ?? "")) clearEntry(saved);
+        return result.error === "sessao" ? { ...result, values } : result;
+      } catch {
+        if (saved) return keepQueued();
+        return { error: "envio", values };
+      }
+    } finally { queueLock.current = false; }
+  } : submitFieldForm, {});
+  const [lastServerState, setLastServerState] = useState(serverState);
+  if (lastServerState !== serverState) {
+    setLastServerState(serverState);
+    setLocalAction(null);
+  }
+  const state = localAction ?? serverState;
+  const v = state.values ?? {};
+  const errorCode = state.error && Object.hasOwn(ERRORS, state.error) ? state.error : "envio";
   const [storeSlug, setStoreSlug] = useState(v.store ?? "");
   const [buyerType, setBuyerType] = useState<FieldBuyerType>(v.buyer_type === "company" ? "company" : "individual");
   const allowCompany = stores.find(store => store.slug === storeSlug)?.segment === "pneus";
@@ -77,7 +181,14 @@ export function FieldForm({ stores, agentId }: { stores: Store[]; agentId: strin
   const [review, setReview] = useState(summarize((name) => v[name] ?? "", stores));
   // A new answer from the server reopens the step that holds the problem (state derived during render, no effect).
   const [answer, setAnswer] = useState(state);
-  if (answer !== state) { setAnswer(state); setStep(state.error ? ERROR_STEP[errorCode] ?? 3 : 0); setReview(summarize((name) => v[name] ?? "", stores)); }
+  if (answer !== state) {
+    setAnswer(state);
+    setStep(state.error ? ERROR_STEP[errorCode] ?? 3 : 0);
+    setStoreSlug(v.store ?? "");
+    setBuyerType(v.buyer_type === "company" ? "company" : "individual");
+    setCpf(v.cpf ? maskCpf(v.cpf) : "");
+    setReview(summarize((name) => v[name] ?? "", stores));
+  }
   useEffect(() => {
     let token = "";
     try { token = sessionStorage.getItem(storageKey) ?? ""; } catch { /* Continue with an in-memory token. */ }
@@ -89,12 +200,38 @@ export function FieldForm({ stores, agentId }: { stores: Store[]; agentId: strin
     if (submissionInput.current) submissionInput.current.value = token;
   }, [storageKey]);
   useEffect(() => {
-    if (!state.error || !["submission_expired", "submission_conflict", "submission_token"].includes(state.error)) return;
-    const token = newSubmissionToken();
-    submissionToken.current = token;
-    if (submissionInput.current) submissionInput.current.value = token;
-    try { sessionStorage.setItem(storageKey, token); } catch { /* Continue with an in-memory token. */ }
-  }, [state.error, storageKey]);
+    if (queueKey || !state.error || !TERMINAL_SUBMISSION.has(state.error)) return;
+    renewSubmissionToken();
+  }, [queueKey, state.error, renewSubmissionToken]);
+  const sendEntry = async (id: string) => {
+    if (!queueKey || queueLock.current) return;
+    if (!navigator.onLine) { setFeedback({ id, code: "offline" }); return; }
+    queueLock.current = true;
+    setSending(true);
+    setFeedback(null);
+    try {
+      let data: FormData;
+      try { data = await openFieldQueueEntry(window.localStorage, agentId, queueKey, id); }
+      catch { setFeedback({ id, code: "leitura" }); return; }
+      const result = await submitQueuedFieldForm(agentId, data);
+      const receipt = result.receipt;
+      if (receipt) {
+        clearEntry(id);
+        setReceipts(current => current.includes(receipt) ? current : [...current, receipt]);
+        return;
+      }
+      const code = result.error ?? "envio";
+      setFeedback({ id, code, ...(CORRECTABLE.has(code) || TERMINAL_SUBMISSION.has(code) ? { values: result.values } : {}) });
+    } catch { setFeedback({ id, code: "envio" }); }
+    finally { queueLock.current = false; setSending(false); }
+  };
+  const editEntry = (entry: QueueFeedback) => {
+    if (hasDraft || !entry.values?.submission_token) return;
+    setEditing(entry);
+    setLocalAction({ error: entry.code, values: entry.values });
+    submissionToken.current = entry.values.submission_token;
+    setFeedback(null);
+  };
   const ensureSubmissionToken = () => {
     let token = submissionToken.current;
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
@@ -118,9 +255,55 @@ export function FieldForm({ stores, agentId }: { stores: Store[]; agentId: strin
     <p className="capp-toast is-bad" role="alert">{ERRORS[errorCode]}</p>
     {/* Full navigation avoids a cached panel after an unconfirmed submission. */}
     {errorCode === "envio" && <a className="capp-button is-secondary" href="/rua">Ver fichas enviadas</a>}
+    {queueKey && (errorCode === "fila_conflito" || TERMINAL_SUBMISSION.has(errorCode)) && <>
+      <a className="capp-button is-secondary" href="/rua" target="_blank" rel="noreferrer">Conferir fichas enviadas em nova aba</a>
+      <button type="button" className="ob-btn" onClick={() => {
+        if (!window.confirm("Use outro identificador somente depois de conferir que a ficha ainda precisa ser enviada.")) return;
+        renewSubmissionToken();
+        setEditing(null);
+        setLocalAction({ values: v });
+      }}>Usar novo identificador</button>
+    </>}
   </> : null;
   // Remount on each answer so the inputs show the values sent back with the error.
-  return <form key={JSON.stringify(v)} action={action} onSubmit={ensureSubmissionToken} className="ob-card rua-wizard">
+  return <>
+  {queueKey && (entries.length > 0 || receipts.length > 0) && <section className="ob-card rua-wizard" aria-labelledby="rua-local-queue">
+    <h2 id="rua-local-queue">Fila de fichas neste navegador</h2>
+    {entries.length > 0 && <p className="capp-muted">Cada cópia fica neste navegador por até 48 horas.</p>}
+    {entries.some(entry => entry.id === state.queued) && <p role="status">Ficha guardada por até 48 horas. Abra esta página com conexão para fazer o envio.</p>}
+    {receipts.length > 0 && <ul aria-label="Fichas enviadas nesta página" aria-live="polite" className="is-list">
+      {receipts.map(reference => <li key={reference}>Ficha enviada. <a href={`/rua/nova?referencia=${reference}`} target="_blank" rel="noreferrer">Ver confirmação {reference.slice(0, 8)} em nova aba</a>.</li>)}
+    </ul>}
+    {entries.length > 0 && <ul className="is-list">
+      {entries.map((entry, index) => <li key={entry.id} className="action-item">
+        <div><strong>Ficha pendente {index + 1}</strong><small>{new Date(entry.createdAt).toLocaleString("pt-BR")}</small></div>
+        <div className="ob-acts">
+          {editing?.id !== entry.id && <button type="button" className="ob-btn" disabled={sending || pending || editing !== null} onClick={() => void sendEntry(entry.id)}>Enviar</button>}
+          <button type="button" className="ob-btn" disabled={sending || pending || editing !== null} onClick={() => {
+            if (window.confirm("Remover a cópia local desta ficha? Se o envio ficou sem confirmação, consulte primeiro as fichas enviadas.")) {
+              clearEntry(entry.id);
+              if (feedback?.id === entry.id) setFeedback(null);
+            }
+          }}>Remover cópia</button>
+        </div>
+        {feedback && feedback.id === entry.id && <div>
+          <p role="alert">{feedback.code === "offline" ? "Aguarde a conexão para enviar."
+            : feedback.code === "leitura" ? "Não foi possível abrir a cópia local desta ficha."
+            : Object.hasOwn(ERRORS, feedback.code) ? ERRORS[feedback.code] : ERRORS.envio}</p>
+          {TERMINAL_SUBMISSION.has(feedback.code) && <a href="/rua" target="_blank" rel="noreferrer">Conferir fichas enviadas em nova aba</a>}
+          {feedback.values && <button type="button" className="ob-btn" disabled={sending || pending || hasDraft} onClick={() => editEntry(feedback)}>Corrigir ficha</button>}
+          {feedback.values && hasDraft && <p>Conclua a ficha no formulário para corrigir esta pendência.</p>}
+        </div>}
+      </li>)}
+    </ul>}
+    {editing && <button type="button" className="ob-btn" disabled={sending || pending} onClick={() => {
+      renewSubmissionToken();
+      setEditing(null);
+      setHasDraft(false);
+      setLocalAction({});
+    }}>Cancelar edição</button>}
+  </section>}
+  <form key={JSON.stringify(v) + (state.queued ?? "")} action={action} onSubmit={ensureSubmissionToken} onChange={() => setHasDraft(true)} className="ob-card rua-wizard">
     <input ref={submissionInput} type="hidden" name="submission_token" defaultValue="" />
     <ol className="rua-steps" aria-label="Etapas da ficha">{STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={index < step ? "is-done" : undefined}><b aria-hidden>{index + 1}</b>{label}<span className="sr-only">{index < step ? " (concluída)" : index === step ? " (etapa atual)" : ""}</span></li>)}</ol>
     <p className="capp-muted">{company ? "Informe os dados da empresa, o nome, o CPF e o celular do representante. Confirme a autorização dele antes do envio." : "Informe a loja, o nome, o CPF e o celular do cliente. Confirme a autorização dele antes do envio."}</p>
@@ -189,7 +372,8 @@ export function FieldForm({ stores, agentId }: { stores: Store[]; agentId: strin
     <div className="rua-nav">
       {step > 0 && <button type="button" className="ob-btn" onClick={(event) => go(event.currentTarget.form, step - 1)}>Voltar</button>}
       {step < 3 ? <button type="button" className="ob-btn is-dark" onClick={(event) => go(event.currentTarget.form, step + 1)}>Continuar</button>
-        : <button className="ob-btn is-dark" type="submit" disabled={pending}>{pending && <LoaderCircle size={18} className="spin" aria-hidden />} Enviar ficha para a loja</button>}
+        : <button className="ob-btn is-dark" type="submit" disabled={pending || sending}>{pending && <LoaderCircle size={18} className="spin" aria-hidden />} Enviar ficha para a loja</button>}
     </div>
-  </form>;
+  </form>
+  </>;
 }

@@ -67,6 +67,8 @@ function load(path, overrides = {}) {
     if (name === "@/lib/customer/email") return customerEmail;
     if (name === "@/lib/security/document-ref.mjs") return documentRef;
     if (name === "@/lib/security/field-receipt.mjs") return fieldReceipt;
+    if (name === "@/lib/security/field-queue-key.mjs") return { fieldQueueKey: () => null };
+    if (name === "@/lib/preview/client") return { isPreviewMode: async () => false };
     if (name === "@/lib/store/active-unit.mjs") return activeUnit;
     if (name === "@/lib/store/wanted-product") return load("../src/lib/store/wanted-product.ts");
     if (name === "@/lib/store/application-list-return") return load("../src/lib/store/application-list-return.ts");
@@ -499,12 +501,24 @@ test("street intake drops the old query credentials and keeps valid receipts on 
 
 function streetSubmission(response, role = "field_agent", consent = "yes") {
   const effects = { rpc: [], messages: [], paths: [], redirects: [], receipts: [] };
+  let reserved = false;
   const action = load("../src/app/actions/field.ts", {
     "node:crypto": require("node:crypto"), zod: require("zod"),
     "next/cache": { revalidatePath: path => effects.paths.push(path) },
     "next/headers": { cookies: async () => ({ set: (...args) => effects.receipts.push(args) }) },
     "next/navigation": { redirect: location => { effects.redirects.push(location); throw Object.assign(new Error("redirect"), { location }); } },
-    "@/lib/auth/access": { getAccessContext: async () => ({ user: { id: "agent-qa" }, membership: { active: true, role }, client: { rpc: async (name, args) => { effects.rpc.push({ name, args }); if (response instanceof Error) throw response; return response; } } }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ user: { id: "agent-qa" }, membership: { active: true, role }, client: {
+      rpc: async (name, args) => {
+        effects.rpc.push({ name, args });
+        if (name === "claim_field_ficha_confirmation") {
+          const data = !reserved;
+          reserved = true;
+          return { data, error: null };
+        }
+        if (response instanceof Error) throw response;
+        return response;
+      },
+    } }) },
     "@/lib/auth/invite": {},
     "@/lib/messages/welcome": { sendCustomerMessage: async input => effects.messages.push(input) },
     "@/lib/operator/permissions": {},
@@ -548,15 +562,20 @@ test("street submission only announces a confirmed UUID and keeps the photo cred
     assert.equal(url.searchParams.get("referencia"), "00000000-0000-4000-8000-000000000001");
     return true;
   });
-  assert.equal(effects.rpc.length, 1); assert.equal(effects.messages.length, 1);
+  assert.deepEqual(effects.rpc.map(call => call.name), ["submit_field_pre_application", "claim_field_ficha_confirmation"]);
+  assert.equal(effects.messages.length, 1);
   assert.deepEqual(effects.paths, ["/rua"]);
   assert.equal(effects.receipts.length, 1);
+  await assert.rejects(run, error => error.location.startsWith("/rua/nova?referencia="));
+  assert.equal(effects.messages.length, 1);
 });
 
 async function streetFormState(error) {
   return load("../src/app/rua/nova/field-form.tsx", {
-    react: { useActionState: () => [{ error, values: { cpf: "529.982.247-25", full_name: "Cliente Teste" } }, () => {}, false], useRef: initial => ({ current: initial }), useEffect() {}, useState: initial => [initial, () => {}] },
+    react: { useActionState: () => [{ error, values: { cpf: "529.982.247-25", full_name: "Cliente Teste" } }, () => {}, false], useCallback: (callback) => callback, useRef: initial => ({ current: initial }), useEffect() {}, useState: initial => [initial, () => {}] },
+    "next/navigation": { useRouter: () => ({ replace() {} }) },
     "@/app/actions/field": { submitFieldForm: () => {} },
+    "@/lib/field-queue.mjs": {},
     "@/lib/ui/cep": {}, "@/lib/ui/masks": { maskCpf: String },
     "../buyer-company-form": { FieldBuyerCompany: "FieldBuyerCompany" },
   }).FieldForm({ stores: [{ slug: "loja-qa", name: "Loja QA", city: null, state: null }] });

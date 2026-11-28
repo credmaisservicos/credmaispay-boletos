@@ -51,10 +51,11 @@ const submissionResultSchema = z.object({
 /** Errors come back to the form with the typed values, so nothing has to be typed again. */
 export type FieldFormState = { error?: string; values?: Record<string, string> };
 
-export async function submitFieldForm(_previous: FieldFormState, formData: FormData): Promise<FieldFormState> {
-  const values = Object.fromEntries([...formData.entries()].filter(([key, item]) => typeof item === "string" && !key.startsWith("$")).map(([key, item]) => [key, String(item).slice(0, key === "buyer_address" ? 300 : key === "email" ? 254 : 200)]));
+async function persistFieldForm(formData: FormData, expectedAgent?: string): Promise<FieldFormState & { receipt?: string }> {
   const context = await getAccessContext();
+  if (expectedAgent !== undefined && (context?.user.id !== expectedAgent || !context?.membership?.active || context.membership.role !== "field_agent")) return { error: "sessao" };
   if (!context?.membership?.active || context.membership.role !== "field_agent") redirect("/entrar");
+  const values = Object.fromEntries([...formData.entries()].filter(([key, item]) => typeof item === "string" && !key.startsWith("$")).map(([key, item]) => [key, String(item).slice(0, key === "buyer_address" ? 300 : key === "email" ? 254 : 200)]));
   const parsed = formSchema.safeParse({
     store: field(formData, "store"), full_name: field(formData, "full_name"), cpf: field(formData, "cpf"),
     birth_date: field(formData, "birth_date"), phone: field(formData, "phone"), email: field(formData, "email").toLowerCase(),
@@ -97,11 +98,29 @@ export async function submitFieldForm(_previous: FieldFormState, formData: FormD
   if (outcome.error || !outcome.id) return { error: outcome.error || "envio", values };
   const first = data.full_name.split(" ")[0];
   const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. CredMaisPay`;
-  // Automated tests use names ending in "QA": never message them.
-  if (!/QA$/.test(data.full_name)) await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
+  // Automated tests use names ending in "QA". Reserve notices at most once, including after an unconfirmed submission.
+  if (!/QA$/.test(data.full_name)) {
+    try {
+      const claim = await context.client.rpc("claim_field_ficha_confirmation", { p_id: outcome.id });
+      if (!claim.error && claim.data === true) {
+        await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` });
+      }
+    } catch { /* Notification failure does not change an accepted ficha or its receipt. */ }
+  }
   (await cookies()).set(fieldReceiptCookie(context.user.id, outcome.id, token));
   revalidatePath("/rua");
-  redirect(`/rua/nova?referencia=${outcome.id}`);
+  return { receipt: outcome.id };
+}
+
+export async function submitFieldForm(_previous: FieldFormState, formData: FormData): Promise<FieldFormState> {
+  const result = await persistFieldForm(formData);
+  if (result.receipt) redirect(`/rua/nova?referencia=${result.receipt}`);
+  return result;
+}
+
+export async function submitQueuedFieldForm(agentId: string, formData: FormData): Promise<FieldFormState & { receipt?: string }> {
+  if (!z.uuid().safeParse(agentId).success) return { error: "sessao" };
+  return persistFieldForm(formData, agentId);
 }
 
 async function requireOperatorWith(permission: "admin" | "finance") {

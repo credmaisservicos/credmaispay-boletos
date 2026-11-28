@@ -77,5 +77,20 @@ begin
     jsonb_build_object('consent',true,'full_name','Outro Cliente QA','cpf','529.982.247-25','phone','11999999999'),
     current_setting('qa.field_ficha.hash'));
   if conflict_result->>'error' <> 'submission_conflict' then raise exception 'another agent reused the upload token'; end if;
+  if public.claim_field_ficha_confirmation(current_setting('qa.field_ficha.id')::uuid) then
+    raise exception 'another agent claimed the confirmation';
+  end if;
+end $$;
+reset role;
+
+select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub',current_setting('qa.field_ficha.agent'),'aal','aal2')::text, true);
+set local role authenticated;
+do $$ begin
+  if not public.claim_field_ficha_confirmation(current_setting('qa.field_ficha.id')::uuid) then
+    raise exception 'the field agent could not reserve the first confirmation';
+  end if;
+  if public.claim_field_ficha_confirmation(current_setting('qa.field_ficha.id')::uuid) then
+    raise exception 'the field confirmation was reserved again on retry';
+  end if;
 end $$;
 reset role;

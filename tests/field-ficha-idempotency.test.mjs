@@ -25,7 +25,7 @@ test("street ficha retries reuse the same upload token and recover the committed
     "@/lib/security/field-receipt.mjs": fieldReceipt,
     "next/navigation": { redirect(path) { redirects.push(path); throw new Error("redirect"); } },
     "zod": await import("zod"),
-    "@/lib/auth/access": { getAccessContext: async () => ({ user: { id: "agent-qa" }, membership: { active: true, role: "field_agent" }, client: { rpc: async (_name, args) => {
+    "@/lib/auth/access": { getAccessContext: async () => ({ user: { id: "123e4567-e89b-42d3-a456-426614174111" }, membership: { active: true, role: "field_agent" }, client: { rpc: async (_name, args) => {
       calls.push(args);
       attempts++;
       if (attempts === 1) throw new Error("response lost after commit");
@@ -58,7 +58,12 @@ test("street ficha retries reuse the same upload token and recover the committed
   assert.equal(flags.httpOnly, true);
   assert.equal(flags.sameSite, "strict");
   assert.equal(flags.path, "/rua/nova");
-  assert.equal(fieldReceipt.readFieldReceipt(value, "agent-qa", reference), token);
+  const agent = "123e4567-e89b-42d3-a456-426614174111";
+  assert.equal(fieldReceipt.readFieldReceipt(value, agent, reference), token);
+  assert.deepEqual(await action.submitQueuedFieldForm("123e4567-e89b-42d3-a456-426614174222", formData()), { error: "sessao" });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(await action.submitQueuedFieldForm(agent, formData()), { receipt: reference });
+  assert.deepEqual(calls[2], calls[0]);
 });
 
 test("street ficha form keeps the submission token in session storage across retries", () => {
@@ -83,6 +88,8 @@ test("field ficha database RPC serializes retries and binds an existing token to
 
 test("street ficha keeps retry error handling without setting React state inside effects", () => {
   const form = readFileSync(new URL("../src/app/rua/nova/field-form.tsx", import.meta.url), "utf8");
-  assert.match(form, /\["submission_expired", "submission_conflict", "submission_token"\]\.includes\(state\.error\)/);
+  assert.match(form, /TERMINAL_SUBMISSION = new Set\(\["submission_expired", "submission_conflict", "submission_token"\]\)/);
+  assert.match(form, /TERMINAL_SUBMISSION\.has\(state\.error\)/);
+  assert.match(form, /TERMINAL_SUBMISSION\.has\(errorCode\)[\s\S]*?Conferir fichas enviadas em nova aba[\s\S]*?Usar novo identificador/);
   assert.doesNotMatch(form, /setSubmissionToken/);
 });

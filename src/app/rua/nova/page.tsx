@@ -6,6 +6,8 @@ import { z } from "zod";
 import { ErrorNote } from "@/components/ui";
 import { requireRole } from "@/lib/auth/access";
 import { fieldReceiptName, readFieldReceipt } from "@/lib/security/field-receipt.mjs";
+import { fieldQueueKey } from "@/lib/security/field-queue-key.mjs";
+import { isPreviewMode } from "@/lib/preview/client";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { formatDateTime } from "@/lib/ui/labels";
 import { ClearFieldSubmissionToken, FieldForm } from "./field-form";
@@ -58,7 +60,7 @@ export default async function NewFieldForm({ searchParams }: { searchParams: Pro
     <Link className="capp-button is-secondary" href="/rua/nova">Iniciar outra ficha</Link>
   </section>;
 
-  const { data, error } = await client.rpc("field_store_list");
+  const [{ data, error }, preview] = await Promise.all([client.rpc("field_store_list"), isPreviewMode()]);
   const parsedStores = storeListSchema.safeParse(data);
   if (error || !parsedStores.success) return <section className="capp-card">
     <Link href="/rua" className="capp-back action-control">Voltar ao painel</Link>
@@ -71,6 +73,6 @@ export default async function NewFieldForm({ searchParams }: { searchParams: Pro
   </section>;
   return <div className="ob-page">
     <div className="ob-hello om-rise"><h1>Nova ficha de cliente</h1></div>
-    <FieldForm key={user.id} agentId={user.id} stores={stores} />
+    <FieldForm key={user.id} agentId={user.id} stores={stores} queueKey={preview ? null : fieldQueueKey(user.id)} />
   </div>;
 }

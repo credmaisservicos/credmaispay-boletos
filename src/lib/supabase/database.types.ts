@@ -4272,6 +4272,7 @@ export type Database = {
           created_at: string
           email: string | null
           field_agent_id: string | null
+          field_confirmation_claimed_at: string | null
           full_name: string
           handled_at: string | null
           handled_by: string | null
@@ -4301,6 +4302,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           field_agent_id?: string | null
+          field_confirmation_claimed_at?: string | null
           full_name: string
           handled_at?: string | null
           handled_by?: string | null
@@ -4330,6 +4332,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           field_agent_id?: string | null
+          field_confirmation_claimed_at?: string | null
           full_name?: string
           handled_at?: string | null
           handled_by?: string | null
@@ -7798,6 +7801,7 @@ export type Database = {
         Args: { p_channels: string[]; p_sale_id: string }
         Returns: string[]
       }
+      claim_field_ficha_confirmation: { Args: { p_id: string }; Returns: boolean }
       claim_contract_deliveries: {
         Args: { p_limit?: number }
         Returns: {
