@@ -4,6 +4,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import { documentTerm } from "../src/lib/security/document-term.mjs";
 
 const fixtureMetrics = {
   days: Array.from({ length: 14 }, (_, i) => ({ day: `2026-11-${14 + i}`, count: i === 13 ? 5201 : 0 })),
@@ -17,10 +18,10 @@ function inbox(metrics = { data: fixtureMetrics }, { role = "admin", items = [],
   const client = {
     rpc: async (...args) => {
       calls.push(args);
-      if (args[0] === "customer_request_inbox_page") {
+      if (args[0] === "operator_customer_request_inbox") {
         await new Promise(resolve => setImmediate(resolve));
         calls.push(["inbox loaded"]);
-        return { data: { items, count: 10 }, error: null };
+        return { data: { items, count: 10, selected: null, contacts }, error: null };
       }
       if (args[0] === "operator_customer_inbox_metrics") return metrics;
       if (args[0] === "customer_request_history_pages") return { data: {} };
@@ -34,7 +35,7 @@ function inbox(metrics = { data: fixtureMetrics }, { role = "admin", items = [],
         lt() { late = true; return query; },
         order: () => query,
         in: () => query,
-        limit: async () => ({ data: table === "customers" ? contacts : [], error: null }),
+        limit: async () => ({ data: [], error: null }),
         then: resolve => resolve({ data: [], count: late ? 12 : 77, error: null }),
       };
       return query;
@@ -55,11 +56,11 @@ function inbox(metrics = { data: fixtureMetrics }, { role = "admin", items = [],
     "@/lib/ui/labels": { formatCpf: () => "000.000.001-91", formatDateTime: String, waitLabel: () => "hoje" },
     "@/lib/operator/service-rules.mjs": { contactLinks: () => ({ wa: "https://wa.me/5511900000000", tel: "tel:+5511900000000" }) },
     "@/lib/case-followup.mjs": { caseFocusedItems: rows => rows },
-    "@/lib/security/document-ref.mjs": { searchTerm: () => ({ term: "", ref: "" }), cpfHref: () => "/operador/cpf/r/referencia-de-credito" },
+    "@/lib/security/document-ref.mjs": { documentTerm, searchTerm: ({ q, ref }) => ({ term: q ?? "", ref: ref ?? "" }), cpfHref: () => "/operador/cpf/r/referencia-de-credito" },
     "@/lib/queries/batch": { selectByIds: async () => ({ data: [] }) },
     "@/lib/queries/operator-stores": { loadOperatorStoreOptions: async () => ({ data: [], error: null }) },
   });
-  return { calls, requests, render: async () => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) })) };
+  return { calls, requests, render: async (params = {}) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve(params) })) };
 }
 
 test("the inbox renders complete monthly metrics and starts their RPC with the paged inbox", async () => {
@@ -95,7 +96,10 @@ test("the legacy inbox masks CPF for finance and keeps its contact and customer 
     created_at: "2026-11-28T12:00:00Z", responded_at: null };
   const customerId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const data = { items: [item], contacts: [{ id: customerId, phone: "11900000000" }] };
-  const finance = await inbox(undefined, { ...data, role: "finance" }).render();
+  const financeInbox = inbox(undefined, { ...data, items: [{ ...item, cpf: "***.***.***-91" }], role: "finance" });
+  const finance = await financeInbox.render({ q: "000.000.001-91" });
+  assert.equal(financeInbox.calls.find(([name]) => name === "operator_customer_request_inbox")[1].p_query, "");
+  assert.match(finance, /Busque o atendimento por nome, loja ou protocolo/);
   assert.match(finance, /CPF \*\*\*\.\*\*\*\.\*\*\*-91/);
   assert.doesNotMatch(finance, /000[. ]?000[. ]?001-?91|referencia-de-credito/);
   assert.match(finance, new RegExp(`href="/operador/cpf/r/${customerId}"`));

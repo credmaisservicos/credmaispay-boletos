@@ -21,4 +21,4 @@ Os CSVs de parcelas vencidas e da página filtrada de indicações registram a e
 
 A análise e a administração têm acesso aos cadastros de restrições, vínculos de identidade, limites e pré-aprovados por CPF. O acesso é aplicado nas telas e nas políticas do banco. A loja consulta ofertas pelas rotinas de atendimento e da unidade ativa.
 
-A revisão de CPF continua nas exportações, no acesso direto às tabelas legadas e na busca e projeção de dados da caixa de Atendimento.
+A busca por CPF no painel de Atendimento fica com Análise e Administração. O Financeiro pode localizar o pedido por nome, loja ou protocolo. O banco entrega o CPF mascarado e as opções de contato do pedido selecionado. A revisão continua nas exportações, na consulta antiga de Atendimento e na leitura direta das tabelas legadas.

@@ -9408,6 +9408,17 @@ export type Database = {
       }
       operator_treasury_horizons: { Args: never; Returns: Json }
       operator_service_report: { Args: never; Returns: Json }
+      operator_customer_request_inbox: {
+        Args: {
+          p_filter: string
+          p_page: number
+          p_page_size: number
+          p_query: string
+          p_request_id?: string
+          p_store_id?: string
+        }
+        Returns: Json
+      }
       operator_customer_inbox_metrics: { Args: never; Returns: Json }
       operator_treasury_summary: { Args: { p_month: string }; Returns: Json }
       operator_receipt_components: { Args: { p_from: string; p_to: string; p_store_id: string | null; p_segment: string | null }; Returns: Json }

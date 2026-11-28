@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { loadTs } from "./_ts-module.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = path => readFileSync(new URL(path, root), "utf8");
@@ -57,16 +58,53 @@ test("operator attachment route performs RLS read and audit before signing with 
   const route = read("src/app/api/operador/anexo/[id]/route.ts");
   const roleCheck = route.indexOf('context.membership.role !== "operator"');
   const rowRead = route.indexOf('context.client.from("customer_request_attachments")');
+  const adminRead = route.indexOf('admin.from("customer_request_attachments")');
   const audit = route.indexOf('admin.from("audit_events").insert');
-  const signedUrl = route.indexOf('admin.storage.from("customer-attachments").createSignedUrl');
+  const signedUrl = route.indexOf('storage.createSignedUrl');
+  const download = route.indexOf('storage.download');
 
   assert.ok(roleCheck >= 0 && roleCheck < rowRead);
   assert.match(route, /!context\?\.membership\?\.active/);
-  assert.ok(rowRead >= 0 && rowRead < audit);
-  assert.ok(audit >= 0 && audit < signedUrl);
+  assert.ok(rowRead >= 0 && rowRead < adminRead && adminRead < audit);
+  assert.ok(audit >= 0 && audit < signedUrl && audit < download);
+  assert.doesNotMatch(route.slice(rowRead, adminRead), /select\("[^"]*object_path/);
   assert.match(route.slice(audit, signedUrl), /if \(auditError\) return/);
   assert.doesNotMatch(route, /context\.client\.storage\.from\("customer-attachments"\)/);
   assert.match(read("supabase/migrations/202611210216_signature_attachment_rls.sql"), /drop policy if exists customer_attachments_operator_read on storage\.objects/i);
+});
+
+test("an old attachment key stays on the server while its authorized operator receives the file", async () => {
+  const calls = [];
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const requestId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const key = `00000000191/${id}.pdf`;
+  const table = (data, label) => ({
+    select() { calls.push(label); return this; },
+    eq() { return this; },
+    maybeSingle: async () => ({ data }),
+  });
+  const { GET } = loadTs("src/app/api/operador/anexo/[id]/route.ts", {
+    "@/lib/auth/access": { getAccessContext: async () => ({
+      user: { id: "synthetic-operator" },
+      membership: { active: true, role: "operator" },
+      client: { from: () => table({ request_id: requestId, storage_removed_at: null }, "session read") },
+    }) },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({
+      from: name => name === "customer_request_attachments"
+        ? table({ object_path: key, mime_type: "application/pdf", storage_removed_at: null }, "private key read")
+        : { insert: async () => { calls.push("audit"); return { error: null }; } },
+      storage: { from: () => ({
+        download: async value => { assert.equal(value, key); calls.push("download"); return { data: new Blob(["synthetic"]) }; },
+        createSignedUrl: async () => assert.fail("old attachment paths must not appear in a redirect"),
+      }) },
+    }) },
+  });
+  const response = await GET(new Request("https://example.invalid/"), { params: Promise.resolve({ id }) });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("location"), null);
+  assert.equal(response.headers.get("content-type"), "application/pdf");
+  assert.equal(await response.text(), "synthetic");
+  assert.deepEqual(calls, ["session read", "private key read", "audit", "download"]);
 });
 
 test("SQL regression fixture covers staff visibility, operator access and private attachments", () => {

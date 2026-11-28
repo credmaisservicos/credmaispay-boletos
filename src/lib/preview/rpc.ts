@@ -614,7 +614,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: { items: visible.slice(offset, offset + size), count: visible.length, counts } };
   }
 
-  if (name === "support_inbox_page" || (name === "customer_request_inbox_page" && !scope)) {
+  if (name === "support_inbox_page" || ((name === "customer_request_inbox_page" || name === "operator_customer_request_inbox") && !scope)) {
     const support = name === "support_inbox_page";
     const query = String(args.p_query ?? "").trim().toLowerCase();
     const filter = String(args.p_filter ?? "abertos");
@@ -632,6 +632,14 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     const size = Math.min(100, Math.max(1, Number(args.p_page_size) || 50));
     const page = Math.min(1_000_000, Math.max(1, Number(args.p_page) || 1));
     const items = rows.slice((page - 1) * size, page * size).map(row => support ? { ...row, first_reply_at: table("support_messages").filter(message => message.ticket_id === row.id && message.from_operator).map(message => String(message.created_at)).sort()[0] ?? null } : row);
+    if (name === "operator_customer_request_inbox") {
+      const selected = table("customer_requests").find(row => row.id === args.p_request_id) ?? null;
+      const active = selected ?? items[0];
+      const contacts = active ? table("customers").filter(row => row.cpf === active.cpf)
+        .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)) || String(b.id).localeCompare(String(a.id)))
+        .slice(0, 5).map(({ id, phone }) => ({ id, phone })) : [];
+      return { data: { items, count: rows.length, selected, contacts } };
+    }
     return { data: { items, count: rows.length } };
   }
 

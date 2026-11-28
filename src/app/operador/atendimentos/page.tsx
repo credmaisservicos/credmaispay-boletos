@@ -1,4 +1,4 @@
-import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
+import { cpfHref, documentTerm, searchTerm } from "@/lib/security/document-ref.mjs";
 import { SearchForm } from "@/components/search-form";
 import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
@@ -30,6 +30,13 @@ import "./service.css";
 
 type CustomerRequestRow = { id: string; cpf: string; customer_name: string; store_id: string | null; sale_id: string | null; kind: string; message: string; status: string; response: string | null; created_at: string; responded_at: string | null };
 
+type CustomerRequestInbox = {
+  items: CustomerRequestRow[];
+  count: number;
+  selected: CustomerRequestRow | null;
+  contacts: { id: string; phone: string | null }[];
+};
+
 const clock = () => Date.now();
 const metricCount = z.int().nonnegative();
 const inboxMetrics = z.object({
@@ -48,19 +55,24 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const canSeeCpf = operatorCan(membership.operator_role, "credit");
   const params = await searchParams;
   const filter = ["abertos", "respondidos", "encerrados", "todos", "nao-reconhece"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
-  const { term, ref } = searchTerm(params), page = positivePage(params.pagina), pageSize = 50;
+  const search = searchTerm(params);
+  const documentSearchUnavailable = !canSeeCpf && Boolean(search.ref || documentTerm(search.term));
+  const { term, ref } = documentSearchUnavailable ? { term: "", ref: "" } : search;
+  const page = positivePage(params.pagina), pageSize = 50;
+  const requestedId = typeof params.pedido === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.pedido)
+    ? params.pedido : null;
   const storeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.loja ?? "") ? params.loja! : "";
   const [{ data, error }, { data: replies }, { data: storeOptions, error: storesError }, metricsResult] = await Promise.all([
-    client.rpc("customer_request_inbox_page", { p_filter: filter, p_query: term, p_store_id: storeId || null, p_page: page, p_page_size: pageSize }),
+    client.rpc("operator_customer_request_inbox", {
+      p_filter: filter, p_query: term, p_store_id: storeId || undefined, p_page: page, p_page_size: pageSize, p_request_id: requestedId || undefined,
+    }),
     client.from("reply_templates").select("id, title, body").order("title").limit(200),
     loadOperatorStoreOptions(client),
     Promise.resolve().then(() => client.rpc("operator_customer_inbox_metrics")).catch(() => null),
   ]);
-  const requestedId=typeof params.pedido==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.pedido)?params.pedido:null;
-  const selectedResult=requestedId?await client.from("customer_requests").select("id,cpf,customer_name,store_id,sale_id,kind,message,status,response,created_at,responded_at").eq("id",requestedId).maybeSingle():null;
-  const selected=selectedResult?.data as CustomerRequestRow|null;
-  const result = data as { items: CustomerRequestRow[]; count: number } | null;
-  const rows = caseFocusedItems(result?.items??[],selected) as CustomerRequestRow[];
+  const result = data as CustomerRequestInbox | null;
+  const selected = result?.selected ?? null;
+  const rows = caseFocusedItems(result?.items ?? [], selected) as CustomerRequestRow[];
   const { data: structuredRequests } = await selectByIds<{ request_id: string }>(client, "customer_renegotiation_requests", "request_id", rows.filter(row => row.kind === "renegociacao").map(row => row.id), "request_id");
   const structuredIds = new Set(structuredRequests.map(row => row.request_id));
   const listHref = (nextPage: number, nextFilter = filter) => {
@@ -100,16 +112,15 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const shown = (value: number | null | undefined, failed: unknown) => failed || value == null ? "—" : value;
   const active = (selected && rows.find((row) => row.id === selected.id)) ?? rows[0] ?? null;
   // Team data lives in columns of a newer migration: each read fails alone and its block shows "—" or hides.
-  const [teamRes, operatorRes, noteRes, phoneRes] = await Promise.all([
+  const [teamRes, operatorRes, noteRes] = await Promise.all([
     rows.length ? client.from("customer_requests").select("id, assignee_id").in("id", rows.map((row) => row.id)) : null,
     client.from("user_memberships").select("user_id, display_name").eq("role", "operator").eq("active", true).limit(100),
     active ? client.from("operator_internal_notes").select("id, body, created_at, author_id").eq("entity", "customer_request").eq("entity_id", active.id).order("created_at") : null,
-    active ? client.from("customers").select("id,phone").eq("cpf", active.cpf).order("updated_at", { ascending: false }).limit(5) : null,
   ]);
   const assigneeOf = new Map((teamRes?.data ?? []).map((row: { id: string; assignee_id: string | null }) => [row.id, row.assignee_id]));
   const operators = (operatorRes.data ?? []) as TeamOperator[];
   const authors = new Map(operators.map((item) => [item.user_id, item.display_name || "Operador"]));
-  const contactRows = phoneRes?.data ?? [];
+  const contactRows = result?.contacts ?? [];
   const customerContact = contactRows.map((row) => contactLinks(row.phone, active?.customer_name ?? "")).find(Boolean) ?? null;
   const financialFile = contactRows[0] ? `/operador/cpf/r/${contactRows[0].id}` : null;
   const openHref = (id: string) => { const search = new URLSearchParams(listHref(page).split("?")[1]); search.set("pedido", id); return `/operador/atendimentos?${search}#detalhe`; };
@@ -150,6 +161,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const canReplyInBulk = rows.some((row) => row.status === "open") && (replies ?? []).length > 0;
   return <div className="page-content ob-page desk-page">
     <header className="ob-hello"><h1>Atendimento ao cliente</h1></header>
+    {documentSearchUnavailable && <p className="info-banner" role="status">Busque o atendimento por nome, loja ou protocolo.</p>}
     {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
     {params.lote && <div className="info-banner" role="status">{params.lote} resposta(s) salva(s) no app do cliente{Number(params.sem_aviso) > 0 ? `; em ${params.sem_aviso} o aviso por WhatsApp ou e-mail não foi enviado (a resposta já aparece no app; avise o cliente por outro canal)` : ""}{Number(params.falhas) > 0 ? `; ${params.falhas} não puderam ser respondidas (já respondidas, encerradas ou com dados da resposta pronta faltando)` : ""}.</div>}
     {params.equipe && <div className="info-banner" role="status">Responsável e tipo do pedido salvos.</div>}
@@ -159,7 +171,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     {params.atualizado && <div className="info-banner" role="status">Situação do atendimento atualizada. O motivo foi registrado no histórico.</div>}
     {historyError && <ErrorNote retry>Não foi possível carregar o histórico completo das respostas.</ErrorNote>}
     {params.erro && <div className="form-error" role="alert">{params.erro === "lote_limite" ? `Marque no máximo ${BULK_REPLY_LIMIT} pedidos por vez. Nenhuma resposta foi enviada.` : params.erro === "lote" ? "Marque pedidos abertos e escolha uma resposta pronta sem campos pendentes (como {protocolo})." : params.erro === "salvar" ? "Não foi possível salvar. O pedido pode já ter sido encerrado ou a alteração não foi permitida; atualize a página." : "Escreva a resposta (2 a 2000 caracteres)."}</div>}
-    {requestedId && (!selected || selectedResult?.error) && <ErrorNote>Não foi possível abrir o atendimento selecionado.</ErrorNote>}
+    {requestedId && !selected && <ErrorNote>Não foi possível abrir o atendimento selecionado.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
     {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     {!metrics && <ErrorNote retry>Não foi possível carregar os indicadores de atendimento.</ErrorNote>}
@@ -167,7 +179,7 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
       <aside className="desk-list" aria-label="Pedidos">
         <SearchForm key={listHref(1)} to="/operador/atendimentos" className="ob-list-tools" role="search">
           <label className="ob-list-field ob-list-search" htmlFor="request-search">Buscar atendimento
-            <input id="request-search" name="q" type="search" maxLength={100} defaultValue={term} placeholder="Nome, CPF, loja ou protocolo" />
+            <input id="request-search" name="q" type="search" maxLength={100} defaultValue={term} placeholder={canSeeCpf ? "Nome, CPF, loja ou protocolo" : "Nome, loja ou protocolo"} />
           </label>
           <label className="ob-list-field" htmlFor="request-state">Situação
             <select id="request-state" name="filtro" defaultValue={filter}>
