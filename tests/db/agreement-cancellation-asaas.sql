@@ -90,4 +90,3 @@ begin
   exception when invalid_parameter_value then null; end;
 end;
 $$;
-

@@ -78,10 +78,16 @@ try {
   const expired = await follow("/auth/erro?motivo=convite");
   check("erro oferece recuperação", expired.status === 200 && (await expired.text()).includes('href="/recuperar-senha"'));
 
+  const forged = await fetch(host + "/auth/confirm", { method: "POST", redirect: "manual",
+    headers: { origin: "https://origem-nao-autorizada.example", "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token_hash: hash, type: "invite" }),
+  });
+  check("envio de outra origem recusado", forged.status === 303 && pathOf(forged) === "/auth/erro?motivo=convite");
+
   const inviteSession = await authSession(first);
   const enrolled = await call("POST", "/auth/v1/factors", { token: inviteSession.access_token, body: { factor_type: "totp", friendly_name: "QA authenticator" } });
-  const activationCounter = Math.floor(Date.now() / 30000);
   const elevated = await verifyQaMfa(call, inviteSession, enrolled.data);
+  const activationCounter = Math.floor(Date.now() / 30000);
   const resume = await follow("/entrar/ativar?senha=1", cookieFor(elevated));
   check("ativação retorna para a senha após o código", pathOf(resume) === "/definir-senha");
   const passwordForm = await follow("/definir-senha", cookieFor(elevated));
@@ -103,7 +109,7 @@ try {
   if (remaining >= 0) await new Promise(resolve => setTimeout(resolve, remaining + 400));
   const recoveredSession = await verifyQaMfa(call, await authSession(recovered), enrolled.data);
   const recoveredForm = await follow("/definir-senha", cookieFor(recoveredSession));
-  requireCheck("recuperação volta ao formulário após o código", recoveredForm.status === 200 && (await recoveredForm.text()).includes('autocomplete="new-password"'));
+  requireCheck("recuperação volta ao formulário após o código", recoveredForm.status === 200 && /autocomplete="new-password"/i.test(await recoveredForm.text()));
   const newPassword = randomBytes(18).toString("base64url");
   const changed = await call("PUT", "/auth/v1/user", { token: recoveredSession.access_token, body: { password: newPassword } });
   requireCheck("Auth grava a nova senha da recuperação", changed.ok);
