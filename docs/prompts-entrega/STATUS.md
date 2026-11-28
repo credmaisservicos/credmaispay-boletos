@@ -1,5 +1,14 @@
 # Status da execução
 
+## Dependências para concluir a homologação
+
+- O Asaas de produção mantém os dados bancários pendentes. O estorno real depende da autorização de ação crítica no provedor. O teste da cobrança conjunta depende da liberação do QR Pix no sandbox. [Provas e estado da conta](../qa/homologacao-asaas.md)
+- A liberação contratual depende da confirmação da credora, das condições de cada unidade e do aval de dois administradores autorizados. [Minutas e regras de aceite](../contratos/README.md)
+- A identidade depende de um participante autorizado com aparelho e câmera reais. A distribuição Android e Windows depende das chaves e certificados de assinatura e da conferência da associação com o domínio de produção.
+- A abertura pública depende da observação da CSP, do relatório externo de segurança e da aplicação das regras de borda com acesso autorizado à zona. [Configuração de borda](../security/configuracao-borda.md)
+- A cópia externa depende de destino e chave aprovados. O ensaio completo de recuperação depende de host dedicado. O monitoramento permanente depende de um destino autorizado para alertas. [Backup externo](../runbooks/backup-externo.md) · [Recuperação](../runbooks/recuperacao-desastre.md) · [Monitoramento](../runbooks/README.md#monitoramento-externo)
+- A API para parceiros depende da aprovação das condições comerciais da D19 e de um piloto autorizado. [Contrato da API](../api/README.md) · [Piloto](../qa/piloto.md)
+
 ## Entrega de infraestrutura
 
 | ID | Situação | Evidência |
