@@ -986,6 +986,48 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     }) };
   }
 
+  if (!scope && (name === "operator_billing_installment_page" || name === "operator_billing_reminder_page")) {
+    const isInstallment = name === "operator_billing_installment_page";
+    const query = String(args.p_query ?? "").slice(0, 100).toLocaleLowerCase("pt-BR");
+    const filter = args.p_filter;
+    const start = String(args.p_today);
+    const end = isInstallment ? addDays(start, 7) : "";
+    const targetInstallment = (job: Row) => table("installments").find((item) => item.id === job.installment_id && item.store_id === job.store_id);
+    const agreementSaleId = (job: Row) => {
+      const item = table("agreement_installments").find((row) => row.id === job.agreement_installment_id && row.store_id === job.store_id);
+      return item ? table("agreements").find((row) => row.id === item.agreement_id && row.store_id === job.store_id)?.sale_id : undefined;
+    };
+    const matches = (row: Row) => {
+      if (!inScope(row)) return false;
+      if (isInstallment) {
+        const dueOn = String(row.due_on);
+        if (args.p_day && dueOn !== args.p_day) return false;
+        if (filter === "abertas" && !isOpen(row)) return false;
+        if (filter === "vencidas" && (!isOpen(row) || dueOn >= start)) return false;
+        if (filter === "semana" && (!isOpen(row) || dueOn < start || dueOn > end)) return false;
+        if (filter === "sem-boleto" && (row.status !== "scheduled" || row.boleto_url != null)) return false;
+        if (filter === "pagas" && row.status !== "paid") return false;
+      } else if ((args.p_status && row.status !== args.p_status) || (args.p_channel && row.channel !== args.p_channel)) {
+        return false;
+      }
+      if (!query) return true;
+      const saleId = isInstallment ? row.sale_id : targetInstallment(row)?.sale_id ?? agreementSaleId(row);
+      const sale = table("sales").find((item) => item.id === saleId && item.store_id === row.store_id);
+      const application = sale ? appOf(sale) : undefined;
+      const customer = application ? table("customers").find((item) => item.id === application.customer_id && item.store_id === row.store_id) : undefined;
+      const store = table("stores").find((item) => item.id === row.store_id);
+      return [customer?.full_name, application?.protocol, store?.name].some((item) => typeof item === "string" && item.toLocaleLowerCase("pt-BR").includes(query));
+    };
+    const dateColumn = isInstallment ? "due_on" : "scheduled_on";
+    const ascending = isInstallment ? filter !== "pagas" && filter !== "todas" : ["scheduled", "sending"].includes(String(args.p_status));
+    const rows = table(isInstallment ? "installments" : "notification_jobs").filter(matches).sort((a, b) => {
+      const byDate = String(a[dateColumn]).localeCompare(String(b[dateColumn]));
+      return (ascending ? byDate : -byDate) || String(a.id).localeCompare(String(b.id));
+    });
+    const page = Math.min(Math.max(1, Number(args.p_page) || 1), Math.max(1, Math.ceil(rows.length / 50)));
+    return { data: { page, total: rows.length, rows: rows.slice((page - 1) * 50, page * 50) } };
+  }
+
   if (!scope && name === "operator_billing_agenda") {
     const from = String(args.p_from), until = addDays(from, 34);
     const totals = new Map<string, { due_on: string; installment_count: number; amount_cents: number }>();

@@ -27,12 +27,26 @@ const STATUS = {
   cancelled: { label: "Cancelada", tone: "status-review" },
 } as Record<string, { label: string; tone: string }>;
 const FILTERS = [
-  { key: "falhas", label: "Falhas", statuses: ["failed"] },
-  { key: "programadas", label: "Programadas", statuses: ["scheduled"] },
-  { key: "enviando", label: "Em processamento", statuses: ["sending"] },
-  { key: "enviadas", label: "Enviadas", statuses: ["sent"] },
-  { key: "todas", label: "Todas", statuses: null },
-] as { key: string; label: string; statuses: string[] | null }[];
+  { key: "falhas", label: "Falhas", status: "failed" },
+  { key: "programadas", label: "Programadas", status: "scheduled" },
+  { key: "enviando", label: "Em processamento", status: "sending" },
+  { key: "enviadas", label: "Enviadas", status: "sent" },
+  { key: "todas", label: "Todas", status: null },
+];
+type Reminder = {
+  id: string;
+  store_id: string;
+  installment_id: string | null;
+  agreement_installment_id: string | null;
+  channel: string;
+  scheduled_on: string;
+  status: string;
+  attempts: number;
+  last_error_code: string | null;
+  provider_message_id: string | null;
+  sent_at: string | null;
+  reminder_kind: string;
+};
 const CHANNELS = [{ key: "", label: "Todos os canais" }, { key: "email", label: "E-mail" }, { key: "whatsapp", label: "WhatsApp" }];
 
 /** Automatic collection notices: failures first, then the queue of notices as cards, the delivery by channel and the reminder ladder. */
@@ -58,16 +72,18 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const countsUnavailable = [failedResult, scheduledResult, sendingResult, sentResult].some((result) => result.error || result.count === null);
   const filter = FILTERS.find((item) => item.key === params.filtro) ?? (failedCount ? FILTERS[0] : FILTERS[1]);
   const channel = CHANNELS.find((item) => item.key && item.key === params.canal)?.key ?? "";
-  let listQuery = client.from("notification_jobs").select("id, store_id, installment_id, agreement_installment_id, channel, scheduled_on, status, attempts, last_error_code, provider_message_id, sent_at, reminder_kind");
-  if (filter.statuses) listQuery = listQuery.in("status", filter.statuses);
-  if (channel) listQuery = listQuery.eq("channel", channel);
-  // Pending work oldest first; failures, sent and "all" newest first.
-  const ascending = filter.key === "programadas" || filter.key === "enviando";
-  const { data: jobs, error } = await listQuery.order("scheduled_on", { ascending }).order("id").limit(500);
-  const all = jobs ?? [];
-  const installmentIds = [...new Set(all.flatMap((job) => job.installment_id ? [job.installment_id] : []))];
-  const agreementInstallmentIds = [...new Set(all.flatMap((job) => job.agreement_installment_id ? [job.agreement_installment_id] : []))];
-  const storeIds = [...new Set(all.map((job) => job.store_id))];
+  const rawQuery = queryText(params.q);
+  const requestedPage = positivePage(params.pagina);
+  const pageSize = 50;
+  const { data: result, error } = await client.rpc("operator_billing_reminder_page", {
+    p_status: filter.status, p_channel: channel || null, p_query: rawQuery, p_page: requestedPage,
+  });
+  const pageRows = (result?.rows ?? []) as Reminder[];
+  const itemCount = Number(result?.total ?? 0);
+  const page = Number(result?.page ?? requestedPage);
+  const installmentIds = [...new Set(pageRows.flatMap((job) => job.installment_id ? [job.installment_id] : []))];
+  const agreementInstallmentIds = [...new Set(pageRows.flatMap((job) => job.agreement_installment_id ? [job.agreement_installment_id] : []))];
+  const storeIds = [...new Set(pageRows.map((job) => job.store_id))];
   const [{ data: installments }, { data: stores }, { data: agreementItems }] = await Promise.all([
     selectByIds<{ id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; boleto_url: string | null }>(client, "installments", "id, sale_id, installment_number, due_on, amount_cents, boleto_url", installmentIds),
     selectByIds<{ id: string; name: string }>(client, "stores", "id, name", storeIds),
@@ -85,15 +101,6 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const storeName = new Map(stores.map((item) => [item.id, item.name]));
   const sales = await loadSaleContexts(client, [...installmentById.values()].map((item) => item.sale_id).filter(Boolean));
 
-  const rawQuery = queryText(params.q);
-  const q = rawQuery.toLocaleLowerCase("pt-BR");
-  const rows = q ? all.filter((job) => {
-    const sale = sales.get(targetOf(job)?.sale_id ?? "");
-    return [sale?.customerName, sale?.protocol, storeName.get(job.store_id)].some((value) => value?.toLocaleLowerCase("pt-BR").includes(q));
-  }) : all;
-  const pageSize = 50;
-  const page = Math.min(positivePage(params.pagina), Math.max(1, Math.ceil(rows.length / pageSize)));
-  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
   const countOf = (status: string) => counts[status] ?? 0;
   const hrefFor = (key: string, canalKey = channel) => {
     const search = new URLSearchParams({ filtro: key });
@@ -139,15 +146,15 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
 
     <div className="lm-main">
       <section className="ob-card lm-list" aria-labelledby="lm-list-title">
-        <div className="ob-head"><div><h2 id="lm-list-title">Fila de avisos</h2><p>{filter.label}{channel ? ` · ${CHANNELS.find((item) => item.key === channel)?.label}` : ""} · até 500 envios{q ? " · busca nesta lista" : ""}</p></div><span className="ob-chip is-on">{rows.length}</span></div>
-        <nav className="ob-chips" aria-label="Situação dos envios">{FILTERS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor(item.key)} aria-current={item.key === filter.key ? "page" : undefined}>{item.label}{item.statuses ? ` · ${item.statuses.reduce((total, status) => total + countOf(status), 0)}` : ""}</Link>)}</nav>
+        <div className="ob-head"><div><h2 id="lm-list-title">Fila de avisos</h2><p>{filter.label}{channel ? ` · ${CHANNELS.find((item) => item.key === channel)?.label}` : ""}</p></div><span className="ob-chip is-on">{error ? "—" : itemCount}</span></div>
+        <nav className="ob-chips" aria-label="Situação dos envios">{FILTERS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor(item.key)} aria-current={item.key === filter.key ? "page" : undefined}>{item.label}{item.status ? ` · ${countOf(item.status)}` : ""}</Link>)}</nav>
         <form method="get" className="lm-filters" role="search">
           <input type="hidden" name="filtro" value={filter.key} />
           <div className="ob-search"><Search size={16} aria-hidden="true" /><label className="screen-reader-only" htmlFor="billing-search">Buscar cliente, protocolo ou loja</label><input id="billing-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /><button className="ob-chip" type="submit">Buscar</button></div>
           <label className="lm-channel">Canal<select name="canal" defaultValue={channel}>{CHANNELS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
         </form>
         {error && <ErrorNote retry>Não foi possível carregar a fila de lembretes.</ErrorNote>}
-        {!error && rows.length === 0 && <div className="lm-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum envio neste filtro</strong><span>{filter.key === "falhas" ? "Quando um aviso falhar, ele aparece aqui para reagendar." : "Os avisos entram na fila quando a parcela tem boleto e a régua de cobrança marca a data."}</span><Link className="ob-btn is-dark" href={hrefFor("todas")}>Ver todos os envios</Link></div>}
+        {!error && itemCount === 0 && <div className="lm-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum envio neste filtro</strong><span>{filter.key === "falhas" ? "Quando um aviso falhar, ele aparece aqui para reagendar." : "Os avisos entram na fila quando a parcela tem boleto e a régua de cobrança marca a data."}</span><Link className="ob-btn is-dark" href={hrefFor("todas")}>Ver todos os envios</Link></div>}
         <ul className="lm-cards">{pageRows.map((job) => {
           const installment = targetOf(job);
           const sale = sales.get(installment?.sale_id ?? "");
@@ -176,8 +183,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             </div>
           </li>;
         })}</ul>
-        <ListPagination page={page} count={rows.length} pageSize={pageSize} href={pageHref} label="Páginas dos avisos" />
-        {all.length >= 500 && <p className="ob-quiet">A fila mostra os 500 envios mais recentes deste filtro e a busca vale só para eles.</p>}
+        {!error && <ListPagination page={page} count={itemCount} pageSize={pageSize} href={pageHref} label="Páginas dos avisos" />}
       </section>
 
       <aside aria-label="Diagnóstico dos avisos"><details className="ob-card"><summary className="disclosure-button">Diagnóstico de envios</summary><div className="lm-side">
