@@ -32,10 +32,11 @@ begin
   if exists (
     select 1 from pg_attribute a
     where a.attrelid = 'public.sale_contracts'::regclass and a.attnum > 0 and not a.attisdropped
-      and a.attname <> 'accepted_pdf_path'
+      -- Text and acceptance evidence are read through public.read_audited_sale_contract (migration 510).
+      and a.attname not in ('accepted_pdf_path', 'body', 'accepted_ip', 'accepted_user_agent')
       and not has_column_privilege('authenticated', 'public.sale_contracts', a.attnum, 'SELECT')
   ) then
-    raise exception 'a column outside the private object key lost its read grant';
+    raise exception 'a column outside the private contract fields lost its read grant';
   end if;
 end;
 $$;
