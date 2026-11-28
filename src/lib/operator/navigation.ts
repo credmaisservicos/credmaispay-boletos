@@ -86,6 +86,7 @@ const descriptions: Record<string, string> = {
 
 export function operatorNavigation(operatorRole: string | null | undefined) {
   const canAdmin = operatorRole === "admin";
+  const canManageCredit = operatorCan(operatorRole, "credit");
   const canManageFinance = operatorCan(operatorRole, "finance");
   const mod = (label: string, icon: LucideIcon, ...all: Tab[]): NavGroup["items"] => {
     const tabs = all.filter((tab) => !tab.admin || canAdmin).map((tab) => ({ ...tab, description: descriptions[tab.href] }));
@@ -99,9 +100,9 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
       ] },
       { label: "Crédito", items: [
         ...mod("Crédito", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/solicitacoes", label: "Todas as solicitações" }, { href: "/operador/analise", label: "Analisar em sequência", contextual: true }),
-        ...page("/operador/restricoes", "Restrições de CPF", ShieldAlert),
+        ...(canManageCredit ? page("/operador/restricoes", "Restrições de CPF", ShieldAlert) : []),
         ...page("/operador/consultas", "Consultas de crédito", SearchCheck),
-        ...page("/operador/pre-aprovados", "Crédito pré-aprovado", Sparkles),
+        ...(canManageCredit ? page("/operador/pre-aprovados", "Crédito pré-aprovado", Sparkles) : []),
       ] },
       { label: "Cobrança", items: [
         ...mod("Cobrança", PhoneCall,

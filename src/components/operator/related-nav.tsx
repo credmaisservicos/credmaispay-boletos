@@ -51,7 +51,7 @@ const groups = [
   {
     label: "Histórico e consultas de crédito",
     views: [
-      { key: "restricoes", href: "/operador/restricoes", label: "Restrições de CPF", description: "Consulte os alertas internos de crédito de um CPF." },
+      { key: "restricoes", href: "/operador/restricoes", label: "Restrições de CPF", description: "Consulte os alertas internos de crédito de um CPF.", permission: "credit" },
       { key: "consultas", href: "/operador/consultas", label: "Consultas de crédito", description: "Consulte o histórico do bureau, a finalidade e o uso de créditos." },
     ],
   },

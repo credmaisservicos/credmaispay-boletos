@@ -190,8 +190,10 @@ test("global search read failure never claims no results", async () => {
 test("preapproval filters reject inherited keys before querying", async () => {
   let selected;
   const Page = load("../src/app/operador/pre-aprovados/page.tsx", {
-    "@/lib/operator/context": { requireOperator: async () => ({ client: { rpc: async (name, args) => { if (name === "operator_preapproval_list") { selected = args.p_filter; return { data: [], error: null }; } return { data: null, error: null }; } }, membership: { operator_role: "admin" } }) },
-    "@/lib/operator/permissions": { operatorCan: () => true },
+    "@/lib/operator/context": { requireOperatorPermission: async permission => {
+      assert.equal(permission, "credit");
+      return { client: { rpc: async (name, args) => { if (name === "operator_preapproval_list") { selected = args.p_filter; return { data: [], error: null }; } return { data: null, error: null }; } } };
+    } },
     "@/app/actions/preapprovals": {},
     "@/app/actions/credit-lists": {},
     "@/lib/queries/batch": { selectByIds: async () => ({ data: [], error: null }) },

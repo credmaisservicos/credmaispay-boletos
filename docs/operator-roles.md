@@ -15,8 +15,10 @@ Em **Equipe → Acessos por função**, o administrador convida ou administra co
 
 Os papéis por função usam consultas próprias. As políticas e rotinas do operador legado continuam exigindo o vínculo de operador. O financeiro fica fora da leitura dos documentos de crédito, dos anexos desse chat e das pré-checagens e marcações desses arquivos.
 
-O financeiro busca clientes por nome ou telefone e vê os dois últimos dígitos do CPF na lista, na busca global e na ficha financeira. A busca global também localiza vendas e boletos pelas referências já aceitas. A ficha financeira abre pelo identificador do cadastro e mantém compras, parcelas e carnês. Use o link atual na busca global, em vendas ou em contratos para abrir essa ficha. A ficha completa por CPF fica disponível para análise e administração. O auditor consulta o CPF na área de evidências da solicitação.
+O financeiro busca clientes por nome ou telefone e vê os dois últimos dígitos do CPF na lista, na busca global e na ficha financeira. A busca global também localiza vendas e boletos pelas referências já aceitas. A ficha financeira abre pelo identificador do cadastro e mantém compras, parcelas e carnês. Use o link atual na busca global, em vendas ou em contratos para abrir essa ficha. Na consulta de propostas em sequência, o Financeiro também vê os dois últimos dígitos. A ficha completa por CPF fica disponível para análise e administração. O auditor consulta o CPF na área de evidências da solicitação.
 
 Os CSVs de parcelas vencidas e da página filtrada de indicações registram a exportação e mostram CPF mascarado ao financeiro. O CSV de parcelas preserva telefone, e-mail, protocolo, valores e situação do boleto. O administrador pode solicitar CPF completo no CSV de parcelas com confirmação recente. Em indicações, análise e administração também podem solicitar o CSV com CPF completo após confirmação recente.
+
+A análise e a administração têm acesso aos cadastros de restrições, vínculos de identidade, limites e pré-aprovados por CPF. O acesso é aplicado nas telas e nas políticas do banco. A loja consulta ofertas pelas rotinas de atendimento e da unidade ativa.
 
 A revisão de CPF no operador continua em outras telas e exportações, incluindo propostas e atendimentos, e no acesso direto às tabelas legadas.

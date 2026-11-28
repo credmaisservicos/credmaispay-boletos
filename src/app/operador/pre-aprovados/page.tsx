@@ -10,8 +10,7 @@ import { CountUp } from "@/components/operator/count-up";
 import { CsvButton } from "@/components/operator/csv-button";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination, positivePage } from "@/components/list-pagination";
-import { requireOperator } from "@/lib/operator/context";
-import { operatorCan } from "@/lib/operator/permissions";
+import { requireOperatorPermission } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatCpf, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { CopyMessage } from "./copy-message";
@@ -32,13 +31,12 @@ const WHATSAPP = "Olá, {nome}! Aqui é da CredMaisPay. Você tem crédito pré-
 
 /** Pre-approved offers per CPF. An offer shown to stores and customers; every purchase still goes to human analysis. */
 export default async function PreapprovalsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; preaprovado?: string; n?: string; erro?: string; sugeridos?: string; ref?: string }> }) {
-  const { client, membership } = await requireOperator();
+  const { client } = await requireOperatorPermission("credit");
   const params = await searchParams;
-  const canCredit = operatorCan(membership.operator_role, "credit");
   const { term: q, ref } = searchTerm(params, "q", 80);
   const filter: Filter = typeof params.filtro === "string" && Object.hasOwn(FILTERS, params.filtro) ? params.filtro as Filter : "active";
   const page = positivePage(params.pagina);
-  const withSuggestions = params.sugeridos === "1" && canCredit;
+  const withSuggestions = params.sugeridos === "1";
   const [{ data, error }, { data: summaryData, error: summaryError }, { data: candidates, error: suggestionsError }] = await Promise.all([
     client.rpc("operator_preapproval_list", { p_query: q, p_filter: filter, p_page: page, p_page_size: PAGE_SIZE }),
     client.rpc("operator_preapproval_summary"),
@@ -106,7 +104,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
     {params.preaprovado && <div className="info-banner" role="status">{({ revogado: "Pré-aprovação revogada.", prorrogado: "Validade prorrogada em 30 dias.", editado: "Pré-aprovação atualizada." } as Record<string, string>)[params.preaprovado] ?? "Pré-aprovação concedida."}{params.n && /^\d+$/.test(params.n) ? ` (${params.n})` : ""}</div>}
     {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? MESSAGES.preaprovado}</div>}
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
-    {canCredit && <div className="ob-card pa-bar" role="toolbar" aria-label="Ações de pré-aprovados">
+    <div className="ob-card pa-bar" role="toolbar" aria-label="Ações de pré-aprovados">
       <ModalAction label="+ Conceder pré-aprovado" title="Conceder pré-aprovado" triggerClassName="ob-btn is-dark">{grantForm()}</ModalAction>
       <Link className="ob-btn" href={href({ sugeridos: !withSuggestions })}>{withSuggestions ? "Ocultar sugeridos" : "Sugeridos pelo histórico"}</Link>
       <span className="pa-sep" aria-hidden="true" />
@@ -114,7 +112,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
       <button className="ob-btn" type="submit" form="pa-bulk" formAction={extendPreapprovals}>Prorrogar selecionados por 30 dias</button>
       <button className="ob-btn" type="submit" form="pa-bulk" formAction={revokePreapprovals}>Revogar selecionados</button>
       <CsvButton filename="pre-aprovados.csv" label="Exportar" rows={[["Nome", "CPF", "Valor (R$)", "Parcelas", "Válida até", "Situação"], ...rows.map((row) => [row.full_name ?? "", row.cpf, (Number(row.amount_cents) / 100).toFixed(2).replace(".", ","), row.max_installments ? String(row.max_installments) : "", row.valid_until, row.revoked_at ? "Revogada" : row.valid_until >= today ? "Em vigor" : "Vencida"])]} />
-    </div>}
+    </div>
     <nav className="ob-chips" aria-label="Filtros">{(Object.keys(FILTERS) as Filter[]).map((key) => <Link key={key} className="ob-chip" href={href({ filtro: key })} aria-current={key === filter ? "true" : undefined}>{FILTERS[key]}</Link>)}</nav>
     {!error && (rows.length > 0 || page === 1) && <p className="ob-quiet">{total} pré-aprovação(ões) · página {page} de {totalPages}</p>}
     <form id="pa-bulk" />
@@ -126,7 +124,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
         const person = personOf.get(row.cpf);
         return <li key={row.id} className={`pa-coupon om-lift${active ? "" : " is-off"}${active && left <= 7 ? " is-soon" : ""}`}>
           <div className="pa-coupon-main">
-            <div className="pa-coupon-top"><small>{person ? storeName.get(person.store_id) ?? "Loja" : "Sem cadastro em loja"}</small>{canCredit && active && <label className="pa-pick"><input type="checkbox" form="pa-bulk" name="selection" value={`${row.id}:${row.valid_until}`} aria-label={`Selecionar ${row.full_name ?? row.cpf}`} /></label>}</div>
+            <div className="pa-coupon-top"><small>{person ? storeName.get(person.store_id) ?? "Loja" : "Sem cadastro em loja"}</small>{active && <label className="pa-pick"><input type="checkbox" form="pa-bulk" name="selection" value={`${row.id}:${row.valid_until}`} aria-label={`Selecionar ${row.full_name ?? row.cpf}`} /></label>}</div>
             <strong className="pa-amount">{formatCents(Number(row.amount_cents))}</strong>
             <Link className="row-title" href={`${cpfHref(row.cpf)}#pre-aprovado`}>{row.full_name ?? "CPF sem cadastro"}</Link>
             <small className="text-muted">CPF {formatCpf(row.cpf)} · {row.max_installments ? `em até ${row.max_installments}x` : "parcelas pela regra da loja"}{row.note ? ` · ${row.note}` : ""}</small>
@@ -134,7 +132,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
             <small className="text-muted">{row.revoked_at ? "Revogada" : active ? `Vence em ${left} dia(s) · ${formatDay(row.valid_until)}` : `Venceu em ${formatDay(row.valid_until)}`}{remindedOn.has(row.id) ? ` · lembrete enviado em ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(remindedOn.get(row.id)!))}` : ""}</small>
           </div>
           <div className="pa-coupon-stub"><b>{row.revoked_at ? "—" : active ? left : 0}</b>dias</div>
-          {canCredit && <div className="pa-coupon-acts">
+          <div className="pa-coupon-acts">
             {active && <form action={extendPreapprovals}><input type="hidden" name="selection" value={`${row.id}:${row.valid_until}`} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit">Prorrogar 30 dias</button></form>}
             {active && <ModalAction label="Editar limite" title="Editar limite" triggerClassName="ob-chip">
               <form action={editPreapproval} className="boleto-form"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="return_to" value={self} />
@@ -145,7 +143,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
             {active && person && <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={person.store_id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit">Avisar a loja</button></form>}
             <Link className="ob-chip" href={`${cpfHref(row.cpf)}#pre-aprovado`}>Ver cliente</Link>
             {active && <ConfirmAction action={revokePreapproval} hidden={{ id: row.id, return_to: self }} label="Revogar" warning="A loja e o cliente deixam de ver a oferta." confirmLabel="Confirmo a revogação" />}
-          </div>}
+          </div>
         </li>;
       })}</ul>}
     {!error && (rows.length || page === 1 ? <ListPagination page={page} count={total} pageSize={PAGE_SIZE} href={(n) => href({ pagina: n })} label="Paginação" /> : <Link className="ob-btn" href={href({ pagina: 1 })}>Primeira página</Link>)}
@@ -162,10 +160,10 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
           : <ul className="pa-stores">{storeStats.map((store) => <li key={store.store_id}>
             <span className="pa-store-name"><b>{store.name}</b><small>{store.active} ativo(s) · {store.used}/{store.offered} usados</small></span>
             <span className="ob-track" role="img" aria-label={`Conversão de ${store.name}: ${store.rate}%`}><i className="om-grow" style={{ width: `${store.rate}%` }} /></span><b>{store.rate}%</b>
-            {canCredit && <span className="pa-store-acts">
+            <span className="pa-store-acts">
               {store.active > 0 && <a className="ob-chip" href={`/operador/pre-aprovados/campanha?loja=${store.store_id}`}>Baixar lista</a>}
               <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={store.store_id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit" disabled={!store.active}>Lembrar a loja</button></form>
-            </span>}</li>)}</ul>}
+            </span></li>)}</ul>}
         <CopyMessage text={WHATSAPP} /></details>
     </div> : <ErrorNote retry>Não foi possível carregar os totais de pré-aprovações.</ErrorNote>}
     {withSuggestions && <section className="ob-card" aria-labelledby="pa-sug"><div className="ob-head"><div><h2 id="pa-sug">Candidatos sem oferta vigente</h2><p>Clientes com 3 ou mais parcelas pagas e nenhuma em atraso, sem pré-aprovado em vigor. É só sugestão: a concessão é sua.</p></div><span className="ob-chip">{suggestions.length}</span></div>

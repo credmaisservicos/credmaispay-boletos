@@ -8,8 +8,7 @@ import { removeCpfRestriction } from "@/app/actions/operations";
 import { addCpfRestrictionDetailed, editCpfRestriction } from "@/app/actions/credit-lists";
 import { CsvButton } from "@/components/operator/csv-button";
 import { ErrorNote } from "@/components/ui";
-import { requireOperator } from "@/lib/operator/context";
-import { operatorCan } from "@/lib/operator/permissions";
+import { requireOperatorPermission } from "@/lib/operator/context";
 import { RESTRICTION_CATEGORIES } from "@/lib/operator/restriction-csv.mjs";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime, todayInBrazil } from "@/lib/ui/labels";
@@ -34,9 +33,8 @@ const clock = () => Date.now();
 
 /** Internal list of restricted CPFs: only a warning in the analysis; the decision stays human. */
 export default async function CpfRestrictionsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; removido?: string; editado?: string; q?: string; f?: string; cat?: string; ref?: string }> }) {
-  const { client, membership } = await requireOperator();
+  const { client, membership } = await requireOperatorPermission("credit");
   const params = await searchParams;
-  const canEdit = operatorCan(membership.operator_role, "credit");
   const { term, ref } = searchTerm(params);
   const q = term.replace(/\D/g, "").slice(0, 11);
   const filter = typeof params.f === "string" && Object.hasOwn(FILTERS, params.f) ? params.f as FilterKey : null;
@@ -50,7 +48,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
   const [{ data: activeData, error: activeError }, { data: removedData, error: removedError }, { data: operators }, linksResult] = await Promise.all([
     list(false), list(true),
     client.from("user_memberships").select("user_id, display_name").eq("role", "operator").limit(200),
-    canEdit ? client.rpc("cpf_restriction_links") : Promise.resolve({ data: [] as unknown[], error: null }),
+    client.rpc("cpf_restriction_links"),
   ]);
   const error = activeError ?? removedError;
   const active = (activeData ?? []) as Restriction[];
@@ -108,14 +106,14 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
       <div className="rs-acts">
         {!gone && open[0] && <Link className="ob-chip" href={`/operador/solicitacoes/${open[0].id}`}>Abrir ficha</Link>}
         <Link className="ob-chip" href={cpfHref(row.cpf)}>Histórico do CPF</Link>
-        {canEdit && !gone && <ModalAction label="Editar" title="Editar restrição" triggerClassName="ob-chip">
+        {!gone && <ModalAction label="Editar" title="Editar restrição" triggerClassName="ob-chip">
           <form action={editCpfRestriction} className="boleto-form"><input type="hidden" name="id" value={row.id} />
             <label>Categoria<select name="category" defaultValue={row.category}>{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
             <label>Motivo<textarea name="reason" rows={3} required minLength={5} maxLength={500} defaultValue={row.reason} /></label>
             <label>Validade (vazio = permanente)<input name="expires_on" type="date" min={today} defaultValue={row.expires_on ?? ""} /></label>
             <button className="button-primary" type="submit">Salvar</button>
           </form></ModalAction>}
-        {canEdit && !gone && <ModalAction label="Retirar…" title="Retirar CPF da lista" tone="danger" triggerClassName="ob-chip">
+        {!gone && <ModalAction label="Retirar…" title="Retirar CPF da lista" tone="danger" triggerClassName="ob-chip">
           <form action={removeCpfRestriction} className="boleto-form"><input type="hidden" name="id" value={row.id} />
             <label>Motivo da retirada<input name="reason" required minLength={5} maxLength={500} /></label>
             <button className="button-secondary" type="submit">Retirar da lista</button>
@@ -127,9 +125,9 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
   return <div className="page-content ob-page rs-page">
     <header className="ob-hello">
       <div><p>Avisam o analista; nunca recusam sozinhas. As lojas não veem esta lista.</p><h1>Restrições de CPF</h1></div>
-      {canEdit && <a className="ob-btn is-dark" href="#rs-incluir">+ Incluir CPF</a>}
+      <a className="ob-btn is-dark" href="#rs-incluir">+ Incluir CPF</a>
     </header>
-    <OperatorRelatedNav current="restricoes" />
+    <OperatorRelatedNav current="restricoes" role={membership.operator_role} />
     {params.salvo && <div className="info-banner" role="status">CPF incluído na lista.</div>}
     {params.editado && <div className="info-banner" role="status">Restrição atualizada.</div>}
     {params.removido && <div className="info-banner" role="status">CPF retirado da lista. O histórico fica guardado.</div>}
@@ -146,8 +144,8 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
         <input id="restriction-search" name="q" inputMode="numeric" defaultValue={q} placeholder="Buscar por CPF" />
         <button className="ob-btn is-dark" type="submit">Buscar</button>
       </SearchForm>
-      {canEdit && <CsvButton filename="restricoes.csv" label="Exportar CSV" rows={[["CPF", "Categoria", "Motivo", "Validade", "Incluído em"], ...active.map((row) => [row.cpf, row.category, row.reason, row.expires_on ?? "", row.created_at.slice(0, 10)])]} />}
-      {canEdit && <details className="rs-import-box"><summary className="ob-btn">Importar lista (CSV)</summary><RestrictionImport /></details>}
+      <CsvButton filename="restricoes.csv" label="Exportar CSV" rows={[["CPF", "Categoria", "Motivo", "Validade", "Incluído em"], ...active.map((row) => [row.cpf, row.category, row.reason, row.expires_on ?? "", row.created_at.slice(0, 10)])]} />
+      <details className="rs-import-box"><summary className="ob-btn">Importar lista (CSV)</summary><RestrictionImport /></details>
       <nav className="ob-chips" aria-label="Filtros">
         {(Object.keys(FILTERS) as FilterKey[]).map((key) => <Link key={key} className="ob-chip" href={hrefFor({ f: filter === key ? null : key })} aria-current={filter === key ? "true" : undefined}>{FILTERS[key]} · {key === "aberta" ? withOpen.length : key === "retirados" ? removed.length : expiring.length}</Link>)}
         {counts.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor({ cat: category === item.key ? null : item.key })} aria-current={category === item.key ? "true" : undefined}>{item.label} · {item.total}</Link>)}
@@ -159,13 +157,13 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
           : <div className="ob-ghost">{active.length || removed.length ? "Nenhum CPF neste filtro." : `Nenhum CPF na lista${q ? " para esta busca" : ""}. Inclua um CPF com motivo; quem incluiu e quando ficam registrados.`}</div>}
       </section>
       <section className="ob-card" id="rs-incluir" aria-labelledby="rs-add"><div className="ob-head"><div><h2 id="rs-add">Incluir CPF</h2><p>Para fraude confirmada, documento falso ou dívida em aberto com a CredMaisPay. Registre o motivo com fatos.</p></div></div>
-      {canEdit ? <form action={addCpfRestrictionDetailed} className="rs-form">
+      <form action={addCpfRestrictionDetailed} className="rs-form">
         <div className="form-field"><label htmlFor="restriction-cpf">CPF</label><input id="restriction-cpf" name="cpf" inputMode="numeric" required minLength={11} maxLength={14} autoComplete="off" /></div>
         <div className="form-field"><label htmlFor="restriction-category">Categoria</label><select id="restriction-category" name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
         <div className="form-field"><label htmlFor="restriction-until">Validade (opcional)</label><input id="restriction-until" name="expires_on" type="date" min={todayInBrazil(1)} /></div>
         <div className="form-field rs-wide"><label htmlFor="restriction-reason">Motivo</label><textarea id="restriction-reason" name="reason" rows={3} required minLength={5} maxLength={500} /></div>
         <button className="ob-btn is-dark" type="submit">Incluir na lista</button>
-      </form> : <p className="status-explainer">Somente analistas de crédito e administradores alteram a lista.</p>}
+      </form>
     </section></div>
       <div className="rs-side">
         <section className="ob-card" aria-labelledby="rs-donut"><details><summary id="rs-donut">Por categoria</summary>
@@ -178,7 +176,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
         <section className="ob-card" aria-labelledby="rs-links"><h2 id="rs-links">CPFs ligados</h2>
           <p className="ob-quiet">Mesmo telefone ou endereço de um CPF da lista. Serve para conferir; nada é bloqueado.</p>
           {links.length ? <ul className="ob-list">{links.map((item) => <li key={`${item.cpf}-${item.linked_to}`}><Link href={cpfHref(item.cpf)}><span className="ob-txt"><strong>{mask(item.cpf)}</strong><small>mesmo {item.via} de {mask(item.linked_to)}{item.last_application_at ? ` · ficha ${formatDateTime(item.last_application_at)}` : ""}</small></span></Link></li>)}</ul>
-            : <div className="ob-ghost">{canEdit ? "Nenhum CPF ligado a um CPF da lista." : "Somente a equipe de crédito vê as ligações."}</div>}</section>
+            : <div className="ob-ghost">Nenhum CPF ligado a um CPF da lista.</div>}</section>
         <section className="ob-card" aria-labelledby="rs-time"><details><summary id="rs-time">Linha do tempo</summary>
           {timeline.length ? <ol className="rs-timeline">{timeline.map((item, index) => <li key={`${item.row.id}-${item.kind}-${index}`}><b>{item.kind}</b> {mask(item.row.cpf)} · {item.note}<small>{item.by ? who.get(item.by) ?? "Equipe" : "Sistema"} · {formatDateTime(item.at)}</small></li>)}</ol>
             : <div className="ob-ghost">Inclusões e retiradas aparecem aqui, com quem fez e quando.</div>}</details></section>

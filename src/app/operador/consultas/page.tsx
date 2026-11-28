@@ -117,7 +117,7 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
         {isAdmin && <form action={refreshBureauCatalog}><PendingSubmit className="ob-btn"><RefreshCw size={14} aria-hidden="true" /> Atualizar catálogo</PendingSubmit></form>}
       </div>
     </header>
-    <OperatorRelatedNav current="consultas" />
+    <OperatorRelatedNav current="consultas" role={membership.operator_role} />
     {params.catalogo && <div className="info-banner task-workspace" role="status">{CATALOG[params.catalogo] ?? CATALOG.failed}</div>}
     {params.ajuste && <div className="info-banner task-workspace" role="status">Ajuste de saldo registrado.</div>}
     {params.erro && !CONSULT_ERRORS[params.erro] && <div className="form-error" role="alert">{params.erro === "ajuste-saldo" ? "O ajuste deixaria o saldo negativo." : "Confira a loja, o valor (ex.: 50,00 ou -50,00) e o motivo (3 a 300 caracteres)."}</div>}

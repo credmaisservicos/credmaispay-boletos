@@ -2,16 +2,17 @@ import { HelpCenter } from "./help-center";
 import type { HelpSection } from "@/components/help-page";
 import "./ajuda.css";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 
 export default async function OperatorHelpPage() {
-  await requireOperator();
+  const { membership } = await requireOperator();
   const shortcuts = ["/ — ir para a busca", "Alt+Shift+F — abrir a fila de análise", "Analisar em sequência: a aprovar, x recusar, i pedir informação, d documentos, n próxima (nenhum atalho envia a decisão)", "A− / A+ no topo — tamanho do texto"];
   const sections: HelpSection[] = [
     { title: "Análise de crédito", items: [
       { q: "Por onde começo?", a: "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro. Use “Atribuir a mim” para outro operador não pegar a mesma.", href: "/operador/fila", link: "Fila de análise" },
       { q: "O que conferir?", a: "Siga o checklist da solicitação: documento, endereço, três extratos, renda, contatos e o histórico do CPF (botão “Visão do CPF”)." },
       { q: "Documento ruim", a: "Em Documentos, use “Marcar problema”. A loja é avisada e vê o motivo na solicitação." },
-      { q: "Avisos de CPF", a: "Restrição interna e limite manual só avisam. Você decide e registra o motivo.", href: "/operador/restricoes", link: "Restrições de CPF" },
+      ...(operatorCan(membership.operator_role, "credit") ? [{ q: "Avisos de CPF", a: "Restrição interna e limite manual só avisam. Você decide e registra o motivo.", href: "/operador/restricoes", link: "Restrições de CPF" }] : []),
       { q: "Recusei por engano", a: "Em até 30 dias, a solicitação recusada mostra “Reabrir análise”, com motivo na auditoria." },
     ] },
     { title: "Cobrança", items: [

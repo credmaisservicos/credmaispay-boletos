@@ -30,6 +30,7 @@ import { requireOperator } from "@/lib/operator/context";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
+import { maskCpfLastTwo } from "@/lib/ui/masks";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 import { nextAnalysis, parseSeen } from "@/lib/operator/analysis-next";
 import "./workspace.css";
@@ -75,7 +76,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     const [{ data: stats }, { count: waitingStore }, { count: openRestricted }, { data: recentDecisions }] = await Promise.all([
       client.rpc("analyst_stats"),
       client.from("applications").select("id", { count: "exact", head: true }).eq("status", "needs_information"),
-      client.from("cpf_restrictions").select("id", { count: "exact", head: true }).is("removed_at", null),
+      canCredit ? client.from("cpf_restrictions").select("id", { count: "exact", head: true }).is("removed_at", null) : { count: null },
       client.from("application_decisions").select("application_id, action, created_at").eq("operator_id", user.id).order("created_at", { ascending: false }).limit(5),
     ]);
     const today = stats ? Number(stats.today) : 0;
@@ -98,7 +99,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           <h2 id="aw-next-title">Enquanto isso</h2>
           <ul className="ob-list">
             <li><Link href="/operador/fila?filtro=informacao"><span className="ob-ico">{waitingStore ?? 0}</span><span className="ob-txt"><strong>Aguardando a loja</strong><small>fichas com pedido de documento ou ajuste</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
-            <li><Link href="/operador/restricoes"><span className="ob-ico">{openRestricted ?? 0}</span><span className="ob-txt"><strong>Restrições de CPF</strong><small>lista de atenção em vigor</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
+            {canCredit && <li><Link href="/operador/restricoes"><span className="ob-ico">{openRestricted ?? 0}</span><span className="ob-txt"><strong>Restrições de CPF</strong><small>lista de atenção em vigor</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>}
             <li><Link href="/operador/cobranca-hoje"><span className="ob-ico">$</span><span className="ob-txt"><strong>Cobrança de hoje</strong><small>vencidas e promessas</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
             <li><Link href="/operador/solicitacoes"><span className="ob-ico">≡</span><span className="ob-txt"><strong>Todas as solicitações</strong><small>funil e histórico</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
           </ul>
@@ -138,11 +139,11 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     client.from("user_memberships").select("user_id, display_name").eq("role", "operator").eq("active", true).limit(100),
   ]);
   const operatorName = new Map((team ?? []).map((member) => [member.user_id, member.display_name ?? "Operador"]));
-  const personalRef = !company && customer ? sealDocument(customer.cpf) : null;
+  const personalRef = canCredit && !company && customer ? sealDocument(customer.cpf) : null;
   const [linkedLate, { data: restriction }, { data: creditLimit }, { data: sameCpf }, { data: creditExposure }] = customer && !company ? await Promise.all([
-    loadCpfLinks(client, customer.cpf).then((links) => links.filter((link) => link.overdue > 0)),
-    client.from("cpf_restrictions").select("reason").eq("cpf", customer.cpf).is("removed_at", null).maybeSingle(),
-    client.from("cpf_credit_limits").select("limit_cents, reason").eq("cpf", customer.cpf).maybeSingle(),
+    canCredit ? loadCpfLinks(client, customer.cpf).then((links) => links.filter((link) => link.overdue > 0)) : [],
+    canCredit ? client.from("cpf_restrictions").select("reason").eq("cpf", customer.cpf).is("removed_at", null).maybeSingle() : { data: null },
+    canCredit ? client.from("cpf_credit_limits").select("limit_cents, reason").eq("cpf", customer.cpf).maybeSingle() : { data: null },
     client.from("customers").select("id").eq("cpf", customer.cpf).limit(50),
     canCredit ? client.rpc("cpf_credit_exposure", { p_application_id: application.id }) : { data: null },
   ]) : [[], { data: null }, { data: null }, { data: null }, { data: null }];
@@ -236,7 +237,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       <span className="aw-sep" aria-hidden="true" />
       {!company && <ModalAction label={`Compras anteriores (${earlier.length})`} title="Fichas anteriores deste CPF" subtitle="Em todas as lojas." triggerClassName="aw-btn">
         {earlier.length ? <ul className="ob-list">{earlier.map((row) => <li key={row.id}><Link href={`/operador/solicitacoes/${row.id}`}><span className="ob-txt"><strong>{formatCents(row.proposed_sale_amount_cents)} · {APPLICATION_STATUS_LABELS[row.status] ?? row.status}</strong><small>{earlierStoreName.get(row.store_id) ?? "Loja"} · {row.protocol} · {formatDay(row.created_at.slice(0, 10))}</small></span></Link></li>)}</ul> : <p className="ob-label">Nenhuma ficha anterior deste CPF.</p>}
-        {customer && <p><Link className="table-link action-control" href={cpfHref(customer.cpf)}>Histórico completo do CPF</Link></p>}
+        {canCredit && customer && <p><Link className="table-link action-control" href={cpfHref(customer.cpf)}>Histórico completo do CPF</Link></p>}
       </ModalAction>}
       <a className="aw-btn" href="#analysis-note">Nota interna</a>
     </div>
@@ -245,7 +246,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       <div className="aw-facts om-stagger">
         <section className="ob-card aw-fact"><span className="ob-label">{company ? "Representante da empresa" : "Cliente"}</span><strong>{customer?.full_name ?? "—"}</strong>
           <span className="ob-label">{age !== null ? `${age} anos · ` : ""}{!company && `${customer?.occupation ?? "profissão não informada"} · `}{customer?.city ? `${customer.city}/${customer.state ?? ""}` : "cidade não informada"}</span>
-          <span className="ob-label">CPF {customer ? formatCpf(customer.cpf) : "—"}{!company && ` · ${earlier.length} ficha(s) anterior(es)`}</span></section>
+          <span className="ob-label">CPF {customer ? (canCredit ? formatCpf(customer.cpf) : maskCpfLastTwo(customer.cpf)) : "—"}{!company && ` · ${earlier.length} ficha(s) anterior(es)`}</span></section>
         <section className="ob-card aw-fact"><span className="ob-label">Proposta</span><strong><CountUp value={application.proposed_sale_amount_cents} format="brl" /></strong>
           <span className="ob-label">{application.proposed_installment_count}× {formatCents(application.proposed_installment_cents)} · {frequencyLabel(application.proposed_payment_frequency).toLowerCase()} · entrada {formatCents(application.proposed_entry_cents)}</span>
           <span className="ob-label">1º vencimento {formatDay(application.proposed_first_due_on)}</span>
