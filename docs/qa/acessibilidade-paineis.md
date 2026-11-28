@@ -34,3 +34,12 @@ Em `b63bb354fd05`, a mesma prova com zoom nativo foi repetida sem injetar CSS no
 A inspeção visual no release `cd933c2348a1`, em `/cliente/pagamentos` com zoom nativo a 200%, registrou o campo de mês na oitava parada, com seleção do segmento e contorno, e o acionador do calendário na décima, com uma moldura preta em volta do ícone. O foco do acionador nativo permaneceu visível. O elemento externo deixou de corresponder a `:focus-visible` porque o foco estava no controle interno. O teste com NVDA e a cobertura integral por teclado seguem pendentes.
 
 No mesmo release, três jornadas autenticadas passaram sem uso de ponteiro. Operador, Loja e Cliente usaram o link Pular para o conteúdo e receberam foco na região principal. No Operador, a paleta manteve o foco no modal, respondeu a setas, Home, End, Tab e Shift+Tab, fechou com Esc devolvendo o foco e abriu Monitoramento do sistema pelo atalho Ctrl+K e Enter. Na Loja, o menu de Clientes manteve o foco com Tab e Shift+Tab e devolveu o foco ao fechar com Esc. No Cliente, Shift+Tab retornou o foco ao segmento do seletor de mês. As sessões e contas sintéticas foram desativadas.
+
+## Matriz de largura, temas e contraste
+
+No release `cd933c2348a1`, o Chromium em homologação executou 195 cenários com axe-core 4.14.0. A matriz combina 13 rotas públicas e autenticadas, cinco larguras de 360 a 1.440 px e os temas claro, escuro e alto contraste. Todas as rotas mantiveram título visível e ficaram na largura do viewport. As contas sintéticas e suas sessões foram desativadas. [API do axe-core](https://github.com/dequelabs/axe-core/blob/develop/doc/API.md)
+
+- Em 15 cenários de Saúde do sistema, o histórico de falhas precisava de foco próprio. Em seis desses cenários, as divergências do Asaas também precisavam de foco. Ambas as listas podem exceder o espaço disponível.
+- No tema claro, nas cinco larguras, o título do cartão de prioridade do Cliente teve contraste de 1,06 para 1 no estado sem pagamentos. O mínimo aplicável a esse título grande é 3 para 1. [WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+- Os três filtros de período do Painel gerencial mediram 40 px a 768 px de largura e 34 px a 1.280 e 1.440 px, nos três temas. A meta interna para ações verificadas é de 44 px.
+- O axe marcou 97 cenários para verificação adicional de contraste. Entre os elementos sinalizados estão textos sobrepostos aos gráficos, formulários e setas decorativas. O relatório automático registra esses pontos como indeterminados.
