@@ -5,12 +5,16 @@
 | ID | Situação | Evidência |
 | --- | --- | --- |
 | F17-01 | Validado | O ramo de implementação está em `main`. A tag pública e os dois ambientes apontam para `3e77a9e8e4a7`. O convite e a preservação da evidência contratual foram conferidos no código atual. |
-| F17-02 | Verificado | Os scripts verificaram a imagem isolada, o manifesto, os backups, os endpoints e a recusa de ativar produção sem a aprovação de staging. |
-| F17-05 | Implementado | O controle por arquivo impede novos disparos, espera as rotinas em curso e mostra o estado no painel. |
+| F17-02 | Validado em produção | Os scripts verificaram a imagem isolada, o manifesto, os backups, os endpoints e a recusa de ativar produção sem a aprovação de staging. Ativaram o release `8d4af7012aa9` nos dois ambientes. |
+| F17-03 | Parcial | A migration 479 cria o registro interno. Encontrados comprovantes de aplicação das 186 migrations do release `ea1d525a5f38` e das migrations 474 a 478 em staging e produção. A reconciliação das versões mais antigas segue em andamento. |
+| F17-04 | Implementado | O aplicador calcula o plano, confere arquivos e registros, verifica o backup e registra cada migration na transação da aplicação. |
+| F17-05 | Validado em staging e publicado | A prova confirmou a espera pelo bloqueio em curso, a ausência de novos disparos e a exibição da pausa e retomada no painel. O agendador de produção foi conferido após a ativação. |
 | F17-06 | Validado | [Modelo](../release/registro/modelo.md) e [registro da publicação](../release/registro/release-3e77a9e8e4a7.md) versionados. |
 | F17-08 | Feito | O guia do projeto adota o fluxo local e delimita produção e homologação aos projetos Easypanel autorizados. |
 
 ## Retomada da conclusão em 27/11/2026
+
+- Staging e produção executam `8d4af7012aa9`, que coloca a pausa das rotinas no painel do operador e usa os scripts versionados de publicação. Lint, build com tipos, sintaxe dos scripts e 1.726 testes Node passaram. [Registro da publicação](../release/registro/release-8d4af7012aa9.md)
 
 - Staging e produção executam a imagem de `3e77a9e8e4a7` desde as 22h47 de Brasília. A migration 478 deu ao painel do operador o histórico horário das integrações, validado em staging com uma consulta ao Asaas Sandbox. O rollback foi conferido. [Registro da publicação](../release/registro/release-3e77a9e8e4a7.md)
 

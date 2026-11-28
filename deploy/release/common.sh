@@ -21,12 +21,14 @@ assert re.fullmatch("[0-9a-f]{64}", artifact) and re.fullmatch("[A-Za-z0-9_-]{8,
 assert manifest["dryRun"] is False
 assert manifest["image"] == "crediario-boletos:release-" + commit[:12]
 migrations = []
+versions = []
 for item in manifest["migrations"]:
     path, digest = item["path"], item["sha256"]
-    assert re.fullmatch(r"supabase/migrations/[0-9]+_[a-z0-9_]+\.sql", path)
-    assert re.fullmatch("[0-9a-f]{64}", digest)
+    match = re.fullmatch(r"supabase/migrations/([0-9]{12})_[a-z0-9_]+\.sql", path)
+    assert match and re.fullmatch("[0-9a-f]{64}", digest)
+    versions.append(match.group(1))
     migrations.append(digest + "  " + path.rsplit("/", 1)[1])
-assert len(set(migrations)) == len(migrations)
+assert versions == sorted(set(versions))
 print(base, commit, build, artifact, *migrations, sep="\n")
 PY
   )
@@ -54,6 +56,32 @@ check_artifact() {
   printf '%s  app.tar.gz\n' "$artifact_sha" | sha256sum -c --strict -
   test "$(image_revision "$image")" = "$revision"
   digest=$(inspect_image '{{.Id}}' "$image")
+}
+
+check_release_backup() {
+  local directory=$1 record=$2 snapshot name
+  snapshot=$(cat "$record")
+  name=${snapshot##*/}
+  test "${snapshot%/*}" = "$directory"
+  [[ "$name" =~ ^pre-$short-[0-9]{8}T[0-9]{6}Z\.sql\.gz$ ]]
+  gzip -t "$snapshot"
+  sha256sum -c "$snapshot.sha256"
+}
+
+release_backup() {
+  local db=$1 directory=$2 record=$3 snapshot
+  if [ ! -s "$record" ]; then
+    mkdir -p -- "$directory"
+    snapshot="$directory/pre-$short-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+    test ! -e "$snapshot"
+    docker exec -u postgres "$db" pg_dumpall -U postgres | gzip -1 > "$snapshot.partial"
+    test -s "$snapshot.partial"
+    gzip -t "$snapshot.partial"
+    mv -- "$snapshot.partial" "$snapshot"
+    sha256sum "$snapshot" > "$snapshot.sha256"
+    printf '%s\n' "$snapshot" > "$record"
+  fi
+  check_release_backup "$directory" "$record"
 }
 
 ready() {

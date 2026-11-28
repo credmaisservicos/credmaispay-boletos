@@ -43,13 +43,6 @@ if [ "${#migrations[@]}" -gt 0 ]; then
 fi
 
 backup_record=db-backup-$target.txt
-check_backup() {
-  local snapshot
-  snapshot=$(cat "$backup_record")
-  case "$snapshot" in "$compose/backups/"*.sql.gz) ;; *) return 4 ;; esac
-  gzip -t "$snapshot"
-  (cd "$compose/backups" && test -f "$snapshot" && sha256sum -c "$snapshot.sha256")
-}
 
 read_live() {
   current=$(docker inspect --format '{{.Image}}' "$app")
@@ -85,7 +78,7 @@ check_endpoints() {
 
 if "$check_only"; then
   read_live
-  if [ -s "$backup_record" ]; then check_backup; fi
+  if [ -s "$backup_record" ]; then check_release_backup "$compose/backups" "$backup_record"; fi
   check_endpoints
   printf '%s preflight passed for %s\n' "$target" "$revision"
   exit
@@ -98,24 +91,13 @@ flock -n 9
 read_live
 if [ "$current" = "$digest" ]; then
   grep -Fxq "$digest" "activated-$target.txt"
-  check_backup
+  check_release_backup "$compose/backups" "$backup_record"
   check_endpoints
   echo "Already active and healthy in $target"
   exit
 fi
 
-if [ ! -s "$backup_record" ]; then
-  mkdir -p -- "$compose/backups"
-  snapshot="$compose/backups/pre-$short-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
-  test ! -e "$snapshot"
-  docker exec -u postgres "$db" pg_dumpall -U postgres | gzip -1 > "$snapshot.partial"
-  test -s "$snapshot.partial"
-  gzip -t "$snapshot.partial"
-  mv -- "$snapshot.partial" "$snapshot"
-  sha256sum "$snapshot" > "$snapshot.sha256"
-  printf '%s\n' "$snapshot" > "$backup_record"
-fi
-check_backup
+release_backup "$db" "$compose/backups" "$backup_record"
 docker tag "$current" "$rollback"
 test "$(inspect_image '{{.Id}}' "$rollback")" = "$current"
 

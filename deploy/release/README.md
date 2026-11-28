@@ -10,7 +10,7 @@ O modo a seco produz o manifesto e o Dockerfile sem executar build, Docker ou SS
 
 Num release autorizado, compare o inventário do banco com as migrations do manifesto. Envie o artefato, manifesto, Dockerfile e migrations conferidas ao diretório do release na VPS. Confira `sha256sum -c app.sha256`, extraia `app.tar.gz` e monte a imagem de cópia com a tag do manifesto e o rótulo `org.opencontainers.image.revision` apontando para o mesmo commit.
 
-Envie também `common.sh`, `verify-candidate.sh` e `activate.sh` do mesmo commit para `/opt/crediario-boletos/releases/<sha de 12 caracteres>`. Os scripts recebem o diretório do pacote. O verificador confere o manifesto, o hash, a imagem e o BUILD_ID. Ele valida autenticação, assets e prévias em contêineres temporários.
+Envie também `common.sh`, `verify-candidate.sh`, `apply-migrations.sh`, `activate.sh` e `cron-pause.sh` do mesmo commit para `/opt/crediario-boletos/releases/<sha de 12 caracteres>`. Os scripts recebem o diretório do pacote. O verificador confere o manifesto, o hash, a imagem e o BUILD_ID. Ele valida autenticação, assets e prévias em contêineres temporários.
 
 ```bash
 bash "$release/verify-candidate.sh" "$release"
@@ -18,7 +18,18 @@ bash "$release/activate.sh" --check staging "$release"
 bash "$release/activate.sh" staging "$release"
 ```
 
-Para releases com migration, antes da ativação de cada ambiente, faça e confira o backup. Salve o caminho do backup em `db-backup-<ambiente>.txt` e o checksum do backup no arquivo `.sha256` ao lado dele. Depois de aplicar as migrations com `ON_ERROR_STOP` e transação única, grave `db-applied-<ambiente>.sha256` no diretório do release com a lista do manifesto, na ordem original e com os nomes dos arquivos. Sem migration, a ativação cria e verifica o backup do banco.
+Para releases com migration, confira o plano e aplique antes de ativar cada ambiente. Repita em produção depois da aprovação de staging.
+
+```bash
+bash "$release/apply-migrations.sh" --plan staging "$release"
+bash "$release/cron-pause.sh" staging pause
+bash "$release/apply-migrations.sh" staging "$release"
+bash "$release/activate.sh" --check staging "$release"
+bash "$release/activate.sh" staging "$release"
+bash "$release/cron-pause.sh" staging resume
+```
+
+O aplicador confere os hashes do manifesto e do registro no banco. Ele cria e verifica o backup, aplica cada arquivo e grava seu registro na mesma transação. A primeira falha interrompe a rodada. A lista final fica em `db-applied-<ambiente>.sha256`. Para retomar a execução após uma falha, confira o log indicado. A execução seguinte pula arquivos já registrados com o mesmo hash. Aplique a mesma sequência com `production` quando o release incluir migrations. Sem migrations, basta verificar e ativar conforme o exemplo anterior.
 
 Execute a homologação do release em staging. Após aprovação, grave o digest de `activated-staging.txt` em `staging-smoke-verified.txt`. Só então execute:
 
