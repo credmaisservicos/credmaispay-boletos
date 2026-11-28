@@ -7,15 +7,18 @@ import { createRequire } from "node:module";
 import { cpus, tmpdir, totalmem } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { benchmarkHttp, httpBenchmarkConfig } from "./load-benchmark-http.mjs";
 
 const bin = process.env.PG_BIN;
 const modules = process.env.PG_MODULES;
 if (!bin || !modules) throw new Error("PG_BIN and PG_MODULES are required");
 const args = process.argv.slice(2);
-if (new Set(args).size !== args.length || args.some((arg) => !["--smoke", "--explain-stores", "--diagnose-sales", "--wait-for-measurements"].includes(arg))
-  || (args.includes("--explain-stores") && args.includes("--diagnose-sales"))) {
-  throw new Error("Usage: node scripts/run-load-benchmark-local.mjs [--smoke] [--explain-stores | --diagnose-sales] [--wait-for-measurements]");
+const modes = ["--http", "--explain-stores", "--diagnose-sales"];
+if (new Set(args).size !== args.length || args.some((arg) => !["--smoke", ...modes, "--wait-for-measurements"].includes(arg))
+  || modes.filter((mode) => args.includes(mode)).length > 1) {
+  throw new Error("Usage: node scripts/run-load-benchmark-local.mjs [--smoke] [--http | --explain-stores | --diagnose-sales] [--wait-for-measurements]");
 }
+const httpConfig = args.includes("--http") ? httpBenchmarkConfig() : null;
 const smoke = args.includes("--smoke");
 const explainStores = args.includes("--explain-stores");
 const diagnoseSales = args.includes("--diagnose-sales");
@@ -302,7 +305,9 @@ try {
     await admin.end();
   }
   if (waitForMeasurements) await awaitMeasurementSignal();
-  if (diagnoseSales) {
+  if (httpConfig) {
+    await benchmarkHttp({ port, operator, concurrency, perWorker, targetMs, customers }, httpConfig);
+  } else if (diagnoseSales) {
     await diagnoseSalesPlans();
   } else {
     const workers = [];
