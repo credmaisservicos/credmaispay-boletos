@@ -7645,6 +7645,17 @@ export type Database = {
         Args: { p_agreement_id: string; p_charge_id: string }
         Returns: undefined
       }
+      save_store_application_draft: {
+        Args: {
+          p_request_key: string
+          p_customer: Json
+          p_application: Json
+          p_expenses: Json
+          p_existing_application_id?: string
+          p_expected_status?: string
+        }
+        Returns: string
+      }
       cancel_agreement: {
         Args: { p_agreement_id: string; p_reason: string }
         Returns: undefined

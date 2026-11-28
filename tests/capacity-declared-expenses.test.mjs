@@ -15,15 +15,14 @@ const buyerCompany = loadTs("src/lib/billing/buyer-company.ts", { "@/lib/validat
 
 function setup({ segment = "pneus", permissions = {} } = {}) {
   const rpcs = [];
-  const rows = [];
   const result = (table) => table === "platform_settings" ? { data: { default_addon_rate_bps: 1299, default_weekly_rate_bps: 999, default_fortnightly_rate_bps: 899 }, error: null }
     : table === "stores" ? { data: { segment }, error: null } : { data: null, error: null };
   const client = {
     from(table) {
-      const query = { select: () => query, eq: () => query, insert: (data) => { rows.push({ table, data }); return query; }, update: () => query, maybeSingle: async () => result(table), single: async () => ({ data: { id: `${table}-id` }, error: null }), then: (resolve) => resolve(result(table)) };
+      const query = { select: () => query, eq: () => query, maybeSingle: async () => result(table) };
       return query;
     },
-    async rpc(name, args) { rpcs.push({ name, args }); return { error: null }; },
+    async rpc(name, args) { rpcs.push({ name, args }); return { data: "application-id", error: null }; },
   };
   const overrides = {
     zod: require("zod"), "next/cache": {}, "next/navigation": {}, "next/server": { after() {} },
@@ -44,40 +43,42 @@ function setup({ segment = "pneus", permissions = {} } = {}) {
       proposed_entry: "0", proposed_installment_count: "5", proposed_payment_frequency: "monthly", proposed_first_due_on: "2026-12-01", sale_description: "", customer_waiting: "no", consent: "yes", ...extra };
     for (const [key, value] of Object.entries(base)) data.set(key, value);
     return module.exports.createDraftApplication(data);
-  }, rpcs, rows };
+  }, rpcs };
 }
 
 test("despesas declaradas viram centavos e vão ao banco junto com a proposta", async () => {
-  const { create, rpcs, rows } = setup();
+  const { create, rpcs } = setup();
   const result = await create({ proposed_sale_amount: "1.500,00", exp_moradia: "1.200,50", exp_alimentacao: "800", exp_pensao: "" });
   assert.equal(result.ok, true);
-  assert.equal(rows.find((row) => row.table === "applications").data.proposed_sale_amount_cents, 150_000);
-  assert.deepEqual(rpcs.find((call) => call.name === "save_declared_expenses").args.p_items, [{ category: "moradia", monthly_cents: 120050 }, { category: "alimentacao", monthly_cents: 80000 }]);
+  assert.equal(result.applicationId, "application-id");
+  assert.equal(rpcs.length, 1);
+  assert.equal(rpcs[0].name, "save_store_application_draft");
+  assert.equal(rpcs[0].args.p_application.proposed_sale_amount_cents, 150_000);
+  assert.deepEqual(rpcs[0].args.p_expenses, [{ category: "moradia", monthly_cents: 120050 }, { category: "alimentacao", monthly_cents: 80000 }]);
 });
 
 test("valor de despesa inválido recusa o envio sem gravar nada", async () => {
   const { create, rpcs } = setup();
   const result = await create({ exp_moradia: "abc" });
   assert.equal(result.ok, false);
-  assert.equal(rpcs.some((call) => call.name === "save_declared_expenses"), false);
+  assert.deepEqual(rpcs, []);
 });
 
 test("complementar propostas não concede criação de proposta", async () => {
-  const { create, rpcs, rows } = setup({ permissions: { propostas_criar: false, propostas_complementar: true } });
+  const { create, rpcs } = setup({ permissions: { propostas_criar: false, propostas_complementar: true } });
   const result = await create({ exp_moradia: "1200,50" });
   assert.equal(result.ok, false);
   assert.match(result.message, /seu perfil/i);
-  assert.deepEqual(rows, []);
   assert.deepEqual(rpcs, []);
 });
 
 const company = { buyer_type: "company", buyer_cnpj: "12.ABC.345/01de-35", buyer_legal_name: "  Oficina QA LTDA  ", buyer_address: "Rua A, 10,   São Paulo" };
 
 test("tire-store draft stores the normalized buyer company apart from the representative CPF", async () => {
-  const { create, rows } = setup();
+  const { create, rpcs } = setup();
   assert.equal((await create(company)).ok, true);
-  const customer = rows.find(({ table }) => table === "customers").data;
-  const draft = rows.find(({ table }) => table === "applications").data;
+  assert.equal(rpcs.length, 1);
+  const { p_customer: customer, p_application: draft } = rpcs[0].args;
   assert.equal(customer.cpf, "52998224725");
   assert.equal(customer.full_name, "Maria Souza");
   assert.deepEqual(draft.buyer_company, { cnpj: "12ABC34501DE35", legal_name: "Oficina QA LTDA", address: "Rua A, 10, São Paulo" });
@@ -85,8 +86,8 @@ test("tire-store draft stores the normalized buyer company apart from the repres
 
 test("incomplete company data and company requests from another segment cause no writes", async () => {
   for (const [options, payload] of [[{}, { ...company, buyer_address: "" }], [{ segment: "otica" }, company]]) {
-    const { create, rows } = setup(options);
+    const { create, rpcs } = setup(options);
     assert.equal((await create(payload)).ok, false);
-    assert.deepEqual(rows, []);
+    assert.deepEqual(rpcs, []);
   }
 });

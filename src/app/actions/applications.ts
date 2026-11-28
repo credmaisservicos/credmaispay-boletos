@@ -66,18 +66,17 @@ function value(formData: FormData, key: string) {
 
 const EXPENSE_FIELDS = ["moradia", "alimentacao", "servicos", "transporte", "saude", "educacao", "pensao", "cartoes", "emprestimos", "outros"] as const;
 
-/** Monthly expenses declared by the store (optional, blank = none). Saved apart from the proposal; the database replaces them as a whole. */
-async function saveDeclaredExpenses(client: NonNullable<Awaited<ReturnType<typeof getAccessContext>>>["client"], applicationId: string, formData: FormData | null) {
+/** Parse optional monthly expenses before the draft transaction. */
+function parseDeclaredExpenses(formData: FormData | null) {
   const items: { category: string; monthly_cents: number }[] = [];
   for (const category of EXPENSE_FIELDS) {
     const raw = formData ? value(formData, `exp_${category}`).trim() : "";
     if (!raw) continue;
     const cents = moneyToCents(raw);
-    if (!Number.isFinite(cents) || cents < 0 || cents > 100_000_000) return "Confira os valores das despesas mensais.";
+    if (!Number.isFinite(cents) || cents < 0 || cents > 100_000_000) return null;
     if (cents > 0) items.push({ category, monthly_cents: cents });
   }
-  const { error } = await client.rpc("save_declared_expenses", { p_application_id: applicationId, p_items: items });
-  return error ? "Não foi possível salvar as despesas mensais. Tente novamente." : null;
+  return items;
 }
 
 export type DraftActionResult = {
@@ -179,6 +178,9 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     if (store.segment !== "pneus") return { ok: false, message: "A ficha para empresa compradora está disponível para lojas de pneus." };
   }
 
+  const expenses = parseDeclaredExpenses(company.value ? null : formData);
+  if (!expenses) return { ok: false, message: "Confira os valores das despesas mensais." };
+
   const customerValues = {
     full_name: fields.full_name,
     cpf: fields.cpf,
@@ -193,37 +195,13 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     city: fields.city,
     state: fields.state,
     ...(!company.value ? { occupation: fields.occupation || null, monthly_income_cents: fields.monthly_income } : {}),
-    updated_at: new Date().toISOString(),
   };
-
-  let customerId: string;
-  const { data: existingCustomer, error: lookupError } = await client.from("customers")
-    .select("id").eq("store_id", storeId).eq("cpf", fields.cpf).maybeSingle();
-  if (lookupError) return { ok: false, message: "Não foi possível conferir o cadastro do cliente." };
-
-  if (existingCustomer) {
-    customerId = existingCustomer.id;
-    // The CPF identifies the customer and is not updatable (column privilege): never send it here.
-    const { cpf: _cpf, ...updatable } = customerValues;
-    void _cpf;
-    const { error } = await client.from("customers").update(updatable).eq("id", customerId);
-    if (error) return { ok: false, message: error.code === "55001" ? "Este contato já foi verificado. O cliente deve alterá-lo em Segurança no aplicativo ou solicitar recuperação ao administrador." : error.code === "55000" ? "Este cliente tem uma solicitação em análise ou aprovada. Os dados dele não podem ser alterados até a decisão ou a venda." : "Não foi possível atualizar os dados deste cliente." };
-  } else {
-    const { data: createdCustomer, error } = await client.from("customers")
-      .insert({ ...customerValues, store_id: storeId, created_by: context.user.id })
-      .select("id").single();
-    if (error || !createdCustomer) {
-      return { ok: false, message: error?.code === "55001" ? "Use o contato já verificado deste cliente. Para alterá-lo, o cliente deve acessar Segurança no aplicativo ou solicitar recuperação ao administrador." : error?.code === "23505" ? "Este CPF já está cadastrado nesta loja. Atualize a página e tente novamente." : "Não foi possível cadastrar o cliente." };
-    }
-    customerId = createdCustomer.id;
-  }
 
   // Product sold (optional). Composite foreign keys in the database refuse a product of another store
   // or a variant of another product.
   const productId = z.uuid().safeParse(value(formData, "product_id"));
   const variantId = z.uuid().safeParse(value(formData, "variant_id"));
   const applicationValues = {
-    customer_id: customerId,
     buyer_company: company.value,
     product_id: productId.success ? productId.data : null,
     variant_id: productId.success && variantId.success ? variantId.data : null,
@@ -236,26 +214,28 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     proposed_first_due_on: fields.proposed_first_due_on,
     sale_description: fields.sale_description || null,
     customer_waiting: fields.customer_waiting,
-    consent_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
   };
 
-  if (previous) {
-    const { error } = await client.from("applications").update(applicationValues).eq("id", previous.id);
-    if (error) return { ok: false, message: error.code === "P0C01" ? "O preço ou a comissão mudou. Atualize a página e confira os valores."
-      : error.code === "55000" ? "O CPF de uma solicitação já enviada não pode ser trocado. Cancele esta e envie uma nova solicitação." : "Não foi possível atualizar a proposta. Tente novamente." };
-    const expensesError = await saveDeclaredExpenses(client, previous.id, company.value ? null : formData);
-    return expensesError ? { ok: false, message: expensesError } : { ok: true, applicationId: previous.id, storeId };
-  }
+  const { data: applicationId, error } = await client.rpc("save_store_application_draft", {
+    p_request_key: fields.request_key,
+    p_customer: customerValues,
+    p_application: applicationValues,
+    p_expenses: expenses,
+    ...(previous ? { p_existing_application_id: previous.id, p_expected_status: previous.status } : {}),
+  });
+  if (!error && applicationId) return { ok: true, applicationId, storeId };
 
-  const { data: application, error } = await client.from("applications")
-    .insert({ ...applicationValues, store_id: storeId, request_key: fields.request_key, created_by: context.user.id }).select("id").single();
-  if (error || !application) {
-    return { ok: false, message: error?.code === "P0C01" ? "O preço ou a comissão mudou. Atualize a página e confira os valores."
-      : error?.code === "23505" ? "Esta solicitação já foi iniciada. Atualize a página e continue." : "Não foi possível iniciar a solicitação." };
+  switch (error?.code) {
+    case "P0C01": return { ok: false, message: "O preço ou a comissão mudou. Atualize a página e confira os valores." };
+    case "P0S01": return { ok: false, message: "Esta solicitação mudou. Atualize a página para continuar." };
+    case "P0S02": return { ok: false, message: "Este CPF já está cadastrado nesta loja. Atualize a página e tente novamente." };
+    case "P0S03": return { ok: false, message: "Não foi possível salvar as despesas mensais. Confira os valores." };
+    case "P0S04": return { ok: false, message: "Este cliente tem uma solicitação em análise ou aprovada. Os dados dele não podem ser alterados até a decisão ou a venda." };
+    case "55000": return { ok: false, message: "O CPF de uma solicitação já enviada não pode ser trocado. Cancele esta e envie uma nova solicitação." };
+    case "55001": return { ok: false, message: "Use o contato verificado deste cliente. Para alterá-lo, acesse Segurança no aplicativo ou solicite recuperação ao administrador." };
+    case "23505": return { ok: false, message: "Esta solicitação já foi iniciada. Atualize a página e continue." };
+    default: return { ok: false, message: "Não foi possível salvar a solicitação. Tente novamente." };
   }
-  const expensesError = await saveDeclaredExpenses(client, application.id, company.value ? null : formData);
-  return expensesError ? { ok: false, message: expensesError } : { ok: true, applicationId: application.id, storeId };
 }
 
 const documentSchema = z.object({
