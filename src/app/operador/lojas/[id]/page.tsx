@@ -119,7 +119,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const feeCard = (
       <section className={`ob-card${openFee ? " fc-fee-open" : ""}`} id="mensalidade">
         <h2>Taxa de adesão e mensalidade</h2>
-        {(fees ?? []).length === 0 && <p>Período grátis até {formatDay(billingStart)}. Nesse dia vencem a taxa de adesão ({formatCents(Number(billing?.setup_fee_cents ?? 9990))}) e a primeira mensalidade ({formatCents(Number(billing?.monthly_fee_cents ?? 9990))}).</p>}
+        {(fees ?? []).length === 0 && <p>Período grátis até {formatDay(billingStart)}. Nesse dia vencem a taxa de adesão ({formatCents(Number(billing?.setup_fee_cents ?? 9990))}) e a primeira mensalidade ({formatCents(Number(billing?.monthly_fee_cents ?? 12900))}).</p>}
         {openFeeError && <ErrorNote retry>Não foi possível consultar a mensalidade em aberto.</ErrorNote>}
         {(fees ?? []).length > 0 && !openFee && !openFeeError && <p>Nada em aberto.{lastFee ? ` Última cobrança: ${feeTitle(lastFee.kind, lastFee.reference_month)} (${FEE_STATUS[lastFee.status]?.label ?? lastFee.status}).` : ""}</p>}
         {openFee && <>
