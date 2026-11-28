@@ -7637,6 +7637,14 @@ export type Database = {
           store_count: number
         }[]
       }
+      agreement_cancellation_charge_ids: {
+        Args: { p_agreement_id: string }
+        Returns: string[]
+      }
+      reconcile_cancelled_agreement_charge: {
+        Args: { p_agreement_id: string; p_charge_id: string }
+        Returns: undefined
+      }
       cancel_agreement: {
         Args: { p_agreement_id: string; p_reason: string }
         Returns: undefined

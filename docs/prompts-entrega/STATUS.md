@@ -1,5 +1,12 @@
 # Status da execução
 
+## Retomada da conclusão em 27/11/2026
+
+- Staging e produção executam `58336b5f0a40`, com a migration 475 conferida, saúde aprovada e rollback identificado. A `main` corresponde à imagem. Lint, tipos, build, 1.718 testes Node e 239 arquivos SQL passaram no release. Os logins públicos estão em manutenção.
+- F1-13: emissão e baixa de Pix, boleto, cartão, quitação e Pix em lote confirmadas no sandbox. Cancelamento da venda, encerramento do boleto substituído no acordo, pagamento do novo boleto e reentrega idempotente do webhook também passaram. Estorno aguarda autorização de ação crítica no Asaas. A antecipação está pendente no provedor. [Provas por cenário](../qa/homologacao-asaas.md)
+- Cancelamento de acordo: o teste com boleto pendente reproduziu a restauração das parcelas originais enquanto o boleto do acordo seguia aberto. A migration 476 exige o encerramento das cobranças do acordo antes da restauração. O teste SQL confirmou bloqueio de cobrança concorrente ou sem referência, isolamento do ambiente e preservação da auditoria.
+- F14-18 a F14-27: as dez consultas de remediação executaram em produção em transação somente leitura. Os nove recortes de problemas históricos voltaram vazios ou zerados. A impressão de controle foi calculada para a base sem contratos aceitos. [Consultas de remediação](../release/remediacao-dados.md)
+
 ## Contratos e manutenção de 27/11/2026
 
 - O commit `e917a4ed88f6` colocou os PDFs de credenciamento e compra e venda no painel administrativo, em Configurações › Contratos da loja › Minutas para conferência. As minutas são consultáveis pela administração. O aceite contratual depende da confirmação da credora e das condições de cada unidade. A consulta atual encontrou o CNPJ da Ágil no cadastro do carnê e nenhuma liberação contratual registrada.
@@ -128,7 +135,7 @@ Verificação Fase 0: `pnpm.cmd lint` e `pnpm.cmd typecheck` saíram com código
 | F1-10 | Feito localmente | Migration `202611260303`, tela Conciliação → Avisos do Asaas e processador compartilhado com o webhook. O reprocessamento usa evento registrado, ambiente atual e confirmação do provedor. Testes SQL conferiram serialização, permissão e auditoria. Teste Node reenviou o evento registrado após confirmar o recebimento no provedor simulado. |
 | F1-11 | Feito localmente | `payment-terms.ts` formata a divisão de centavos na ordem real de emissão. A decisão, o simulador, a proposta e o resumo do contrato mostram as parcelas mais altas no começo e as demais em seguida. Testes Node cobrem divisão exata, um ou mais centavos restantes e a apresentação no resumo do contrato. |
 | F1-12 | Feito localmente | Fichas usa `todayInBrazil(-30)`. O teste de página confirma o filtro correto às 23h30 de Brasília. |
-| F1-13 | Roteiro preparado, homologação pendente | [Homologação financeira](../qa/homologacao-asaas.md) deixa os passos, dados esperados e campos de evidência para sandbox e produção controlada. Provas locais com respostas simuladas não substituem confirmação na conta do Asaas. |
+| F1-13 | Sandbox parcial, produção pendente | [Homologação financeira](../qa/homologacao-asaas.md) registra os cenários comprovados na conta sandbox e as etapas que aguardam retorno do provedor ou teste controlado. |
 
 Validação da Fase 1: `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` (1.156/1.156) e `node scripts/run-sql-tests-local.mjs` (91/91, 284 migrations). A homologação F1-13 permanece pendente.
 

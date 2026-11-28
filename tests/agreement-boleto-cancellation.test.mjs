@@ -34,3 +34,39 @@ test("failed boleto cancellation releases the agreement reservation and stops fi
   assert.equal(await prepare(), null);
   assert.deepEqual(calls.map(call => call.name), ["reserve_agreement_boletos", "cancel", "release_sale_payment_creation"]);
 });
+
+function agreementClosure(charges, providerClosed) {
+  const calls = [];
+  const { closeAgreementCharges } = loadTs("src/lib/bank/agreement-boletos.ts", {
+    "@/lib/bank/asaas": {
+      getBankConfig: () => ({ environment: "sandbox" }),
+      cancelOpenCharge: async (_config, id) => { calls.push(["provider", id]); return providerClosed; },
+    },
+    "@/lib/bank/reserved-boletos": {},
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({
+      rpc: async (name, args) => { calls.push([name, args.p_charge_id]); return { error: null }; },
+    }) },
+  });
+  return { calls, close: () => closeAgreementCharges({ rpc: async () => ({ data: charges, error: null }) }, "agreement") };
+}
+
+test("closing an agreement records only provider-confirmed cancellations", async () => {
+  const charge = "asaas:sandbox:pay_agreement";
+  const success = agreementClosure([charge], true);
+  assert.equal(await success.close(), true);
+  assert.deepEqual(success.calls, [["provider", charge], ["reconcile_cancelled_agreement_charge", charge]]);
+
+  const alreadyPaid = agreementClosure([charge], false);
+  assert.equal(await alreadyPaid.close(), false);
+  assert.deepEqual(alreadyPaid.calls, [["provider", charge]]);
+});
+
+test("an agreement can close without charges and rejects mixed environments before making requests", async () => {
+  const noCharges = agreementClosure([], false);
+  assert.equal(await noCharges.close(), true);
+  assert.deepEqual(noCharges.calls, []);
+
+  const wrongEnvironment = agreementClosure(["asaas:sandbox:pay_1", "asaas:production:pay_2"], true);
+  assert.equal(await wrongEnvironment.close(), false);
+  assert.deepEqual(wrongEnvironment.calls, []);
+});

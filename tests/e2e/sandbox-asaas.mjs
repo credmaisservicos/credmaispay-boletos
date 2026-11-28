@@ -234,6 +234,128 @@ try {
   });
   check("entrada no cartão (na confirmação) e Pix da loja baixados", Boolean(cdPaid));
 
+  group("Cancelamento de venda e acordo com cobrança aberta");
+  const lifecycleFinance = await makeOperator("ciclo", "finance");
+  const fin = lifecycleFinance.session;
+  const installment = async (sale) => (await rows(`installments?sale_id=eq.${sale.saleId}&select=id&order=installment_number&limit=1`))[0];
+  const charge = async (reference) => (await operations(storeId)).findLast((item) => item.target_reference === reference && item.remote_id);
+  const emit = (sale, id, kind = "installment") => action(ADMIN_HOST, `/operador/solicitacoes/${sale.app.id}`, fin, "emitAsaasBoleto", { id, kind, confirm: "yes" }, {});
+  const cancelledAtProvider = async (operation) => {
+    const remote = await asaas("GET", `/payments/${operation.remote_id}`);
+    return remote.ok && (remote.data?.deleted === true || ["DELETED", "CANCELLED"].includes(remote.data?.status));
+  };
+  const cancelledSale = await makeSale(0, 3, 21000, day(20));
+  const negotiatedSale = await makeSale(0, 3, 21000, day(20));
+  for (const sale of [cancelledSale, negotiatedSale]) {
+    if (!sale?.saleId || (await acceptSale(sale)).data?.result !== "accepted") throw new Error("Venda de ciclo sem aceite no sandbox.");
+  }
+  const cancelledInstallment = await installment(cancelledSale);
+  await emit(cancelledSale, cancelledInstallment.id);
+  const cancelledCharge = await charge(`installment:${cancelledInstallment.id}`);
+  if (!cancelledCharge) throw new Error("Boleto original do cancelamento não encontrado.");
+  const cancellation = await action(ADMIN_HOST, `/operador/solicitacoes/${cancelledSale.app.id}`, fin, "cancelSale", {
+    sale_id: cancelledSale.saleId, application_id: cancelledSale.app.id, reason: "Cancelamento sintético de homologação", confirm: "yes",
+  });
+  const cancelledSaleRow = (await rows(`sales?id=eq.${cancelledSale.saleId}&select=status`))[0];
+  const cancelledInstallments = await rows(`installments?sale_id=eq.${cancelledSale.saleId}&select=status`);
+  check("venda e parcelas canceladas sem baixa", cancellation.redirect.includes("cancelado=1")
+    && cancelledSaleRow?.status === "cancelled" && cancelledInstallments.length === 3 && cancelledInstallments.every((row) => row.status === "cancelled"), `HTTP ${cancellation.status}`);
+  check("boleto da venda cancelado no Asaas", await cancelledAtProvider(cancelledCharge));
+
+  const negotiatedInstallment = await installment(negotiatedSale);
+  await emit(negotiatedSale, negotiatedInstallment.id);
+  const oldCharge = await charge(`installment:${negotiatedInstallment.id}`);
+  if (!oldCharge) throw new Error("Boleto original do acordo não encontrado.");
+  const agreement = await action(ADMIN_HOST, `/operador/solicitacoes/${negotiatedSale.app.id}`, fin, "createAgreement", {
+    sale_id: negotiatedSale.saleId, application_id: negotiatedSale.app.id, installment_ids: negotiatedInstallment.id,
+    discount_percent: "0", entry: "0", installment_count: "1", first_due_on: day(10), note: "Acordo sintético de homologação",
+  }, {});
+  const agreementRow = (await rows(`agreements?sale_id=eq.${negotiatedSale.saleId}&select=id,status`))[0];
+  if (!check("acordo formalizado no app", agreement.redirect.includes("acordo=1") && agreementRow?.status === "active", `HTTP ${agreement.status}`)) {
+    throw new Error("Não foi possível validar as cobranças do acordo.");
+  }
+  check("boleto antigo encerrado no Asaas antes da cobrança do acordo", await cancelledAtProvider(oldCharge));
+  const agreementPart = (await rows(`agreement_installments?agreement_id=eq.${agreementRow.id}&select=id&limit=1`))[0];
+  await emit(negotiatedSale, agreementPart.id, "agreement_installment");
+  const agreementCharge = await charge(`agreement_installment:${agreementPart.id}`);
+  if (!agreementCharge) throw new Error("Boleto do acordo não encontrado.");
+  const agreementPaymentError = await confirmRemote(agreementCharge);
+  check("sandbox confirma o pagamento do acordo", !agreementPaymentError, agreementPaymentError);
+  const agreementStatus = async () => (await rows(`agreement_installments?id=eq.${agreementPart.id}&select=status`))[0]?.status;
+  check("webhook dá baixa na parcela do acordo", Boolean(await waitFor("baixa do acordo", async () => await agreementStatus() === "paid")));
+  const receiptEvent = await waitFor("registro do webhook do acordo", async () =>
+    (await rows(`asaas_webhook_log?remote_id=eq.${agreementCharge.remote_id}&event_type=eq.PAYMENT_RECEIVED&processed_at=not.is.null&select=event_id,processed_at`))[0], 30);
+  if (receiptEvent?.event_id?.startsWith("sandbox:") && process.env.ASAAS_WEBHOOK_TOKEN) {
+    const repeat = await fetch(`${STORE_HOST}/api/webhooks/asaas`, {
+      method: "POST", headers: { "Content-Type": "application/json", "asaas-access-token": process.env.ASAAS_WEBHOOK_TOKEN },
+      body: JSON.stringify({ id: receiptEvent.event_id.slice("sandbox:".length), event: "PAYMENT_RECEIVED", payment: { id: agreementCharge.remote_id } }),
+    });
+    const repeatedEvent = await repeat.json().catch(() => null);
+    const log = await rows(`asaas_webhook_log?event_id=eq.${encodeURIComponent(receiptEvent.event_id)}&select=processed_at`);
+    const receipts = await rows(`asaas_receipts?operation_id=eq.${agreementCharge.id}&select=operation_id`);
+    check("reentrega controlada do evento mantém uma única baixa", repeat.ok && repeatedEvent?.outcome === "duplicate" &&
+      log.length === 1 && log[0].processed_at === receiptEvent.processed_at && receipts.length === 1 && await agreementStatus() === "paid");
+  } else {
+    check("registro original do webhook do acordo disponível para reentrega", false);
+  }
+
+  group("Cancelamento do acordo com boleto em aberto");
+  const reversibleSale = await makeSale(0, 3, 21000, day(20));
+  if (!reversibleSale?.saleId || (await acceptSale(reversibleSale)).data?.result !== "accepted") {
+    throw new Error("Venda de cancelamento de acordo sem aceite no sandbox.");
+  }
+  const originalPart = await installment(reversibleSale);
+  const reversiblePath = `/operador/solicitacoes/${reversibleSale.app.id}`;
+  const createdAgreement = await action(ADMIN_HOST, reversiblePath, fin, "createAgreement", {
+    sale_id: reversibleSale.saleId, application_id: reversibleSale.app.id, installment_ids: originalPart.id,
+    discount_percent: "0", entry: "0", installment_count: "1", first_due_on: day(10), note: "Acordo sintético para cancelar",
+  }, {});
+  const reversible = (await rows(`agreements?sale_id=eq.${reversibleSale.saleId}&select=id,status`))[0];
+  if (!createdAgreement.redirect.includes("acordo=1") || reversible?.status !== "active") {
+    throw new Error("Acordo para cancelamento não foi criado.");
+  }
+  const reversiblePart = (await rows(`agreement_installments?agreement_id=eq.${reversible.id}&select=id&limit=1`))[0];
+  await emit(reversibleSale, reversiblePart.id, "agreement_installment");
+  const reversibleCharge = await charge(`agreement_installment:${reversiblePart.id}`);
+  if (!reversibleCharge) throw new Error("Boleto do acordo a cancelar não encontrado.");
+  const reversed = await action(ADMIN_HOST, reversiblePath, fin, "cancelAgreement", {
+    agreement_id: reversible.id, application_id: reversibleSale.app.id, reason: "Cancelamento sintético de homologação", confirm: "yes",
+  });
+  const restored = (await rows(`installments?id=eq.${originalPart.id}&select=status,agreement_id`))[0];
+  check("boleto encerrado no Asaas antes de restaurar a parcela original", reversed.redirect.includes("acordo=cancelado") &&
+    restored?.agreement_id === null && restored.status !== "cancelled" && await cancelledAtProvider(reversibleCharge));
+
+  group("Estorno no Asaas e registro na conciliação");
+  const refundSale = await makeSale(0, 3, 21000, day(20));
+  if (!refundSale?.saleId || (await acceptSale(refundSale)).data?.result !== "accepted") throw new Error("Venda de estorno sem aceite no sandbox.");
+  const refundPart = await installment(refundSale);
+  const pixForRefund = await customerPost("/api/cliente/pix", { sale_id: refundSale.saleId, number: 1 });
+  const refundCharge = await charge(`installment:${refundPart.id}`);
+  if (!check("Pix individual para estorno emitido", pixForRefund.status === 200 && Boolean(refundCharge), `HTTP ${pixForRefund.status}`)) {
+    throw new Error("Pix de estorno não emitido.");
+  }
+  const refundPaymentError = await confirmRemote(refundCharge);
+  check("sandbox confirma o Pix antes do estorno", !refundPaymentError, refundPaymentError);
+  const installedStatus = async () => (await rows(`installments?id=eq.${refundPart.id}&select=status`))[0]?.status;
+  if (!await waitFor("baixa do Pix do estorno", async () => await installedStatus() === "paid")) throw new Error("Pagamento anterior ao estorno não baixado.");
+  const refund = await asaas("POST", `/payments/${refundCharge.remote_id}/refund`, { description: "Estorno sintético de homologação" });
+  if (!check("Asaas recebe a solicitação de estorno", refund.ok, `HTTP ${refund.status}`)) throw new Error("Asaas sandbox recusou o estorno.");
+  const refundPayment = await asaas("GET", `/payments/${refundCharge.remote_id}`);
+  const awaitingAuthorization = refundPayment.data?.refunds?.some((item) => item.status === "AWAITING_CRITICAL_ACTION_AUTHORIZATION");
+  if (awaitingAuthorization) {
+    check("Asaas autoriza a ação crítica para o estorno", false, "AWAITING_CRITICAL_ACTION_AUTHORIZATION");
+    check("a baixa original é preservada enquanto aguarda autorização", await installedStatus() === "paid");
+  } else {
+    if (refundPayment.data?.status !== "REFUNDED") {
+      const doneRefund = await asaas("POST", `/sandbox/payment/${refundCharge.remote_id}/refund/confirm`, {});
+      check("Asaas sandbox confirma o estorno pendente", doneRefund.ok && doneRefund.data?.status === "REFUNDED", `HTTP ${doneRefund.status}`);
+    }
+    const refundedEvent = await waitFor("webhook de estorno", async () =>
+      (await rows(`provider_webhook_events?charge_id=eq.asaas:sandbox:${refundCharge.remote_id}&outcome=eq.asaas:PAYMENT_REFUNDED&select=asaas_refunded_cents`))[0], 60);
+    check("estorno chegou à conciliação sem apagar a baixa original",
+      Number(refundedEvent?.asaas_refunded_cents) === Number(refundCharge.amount_cents) && await installedStatus() === "paid");
+  }
+
   // Advance model (docs/superpowers/plans/2026-11-10-antecipacao.md): no payout per installment; one advance per sale.
   group("Antecipação à loja (contrato aceito → aprovação → Pix no sandbox)");
   check("parcelas e entrada pagas não geram repasse por parcela", (await rows(`store_payouts?store_id=eq.${storeId}&source=neq.advance&select=id`)).length === 0);
@@ -262,8 +384,9 @@ try {
   check("execução sem exceção", false, String(error?.stack ?? error).slice(0, 400));
 } finally {
   if (storeId) {
-    await service("PATCH", `/rest/v1/stores?id=eq.${storeId}`, { active: false }, { Prefer: "return=minimal" });
-    note(`loja ${storeId} desativada; registros financeiros sandbox preservados`);
+    const retired = await service("PATCH", `/rest/v1/stores?id=eq.${storeId}`, { active: false }, { Prefer: "return=minimal" });
+    if (retired.ok) note("loja sintética desativada; registros financeiros sandbox preservados");
+    else check("desativar a loja sintética", false, `HTTP ${retired.status}`);
   }
   for (const id of qaUserIds) {
     const disabled = await service("PATCH", `/rest/v1/user_memberships?user_id=eq.${id}`, { active: false }, { Prefer: "return=minimal" });

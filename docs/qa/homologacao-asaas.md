@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-As provas locais usam Postgres descartável e respostas do provedor simuladas. Cobrem substituição de boleto por Pix, cobrança e transferência com timeout, reemissão da entrada, acordo, atualização por webhook e idempotência. A validação com uma conta do Asaas segue pendente. Registre o resultado de cada etapa abaixo assim que houver uma execução no provedor. [STATUS da entrega](../prompts-entrega/STATUS.md)
+Em 27/11/2026, o staging executou as provas abaixo na conta Asaas sandbox, com o app `58336b5f0a40` e vendas sintéticas. O teste de troca de cartão e Pix da loja passou em 15 de 15 verificações. O recorte de cancelamento, acordo e reentrega do webhook passou em 12 de 12. As lojas e matrículas de teste foram desativadas e os registros financeiros foram preservados. [STATUS da entrega](../prompts-entrega/STATUS.md)
 
 ## Preparar a execução
 
@@ -14,15 +14,15 @@ As provas locais usam Postgres descartável e respostas do provedor simuladas. C
 
 | Etapa | Execução e evidência esperada | Sandbox | Produção controlada |
 | --- | --- | --- | --- |
-| Boleto | Emitir, abrir PDF, conferir vencimento, valor e linha digitável no app e no Asaas. | Pendente | Pendente |
-| Pix | Gerar entrada e parcela, comparar o valor, receber pelo fluxo de teste do Asaas e verificar a identificação da cobrança. | Pendente | Pendente |
-| Reemissão | Usar entrada com QR vencido e gerar outro. Confirmar cancelamento da cobrança anterior e uma única substituição em tentativas repetidas. | Pendente | Pendente |
-| Webhook e baixa | Conferir confirmação, recebimento, baixa e tarifa. Uma reentrega do mesmo evento mantém o saldo e a baixa. | Pendente | Pendente |
-| Cancelamento | Cancelar venda com cobranças abertas, conferir as cobranças no Asaas e o estado da venda e parcelas no app. | Pendente | Pendente |
-| Acordo | Criar acordo com boleto antigo, conferir o cancelamento antes de gerar cobrança do acordo e receber uma parcela do acordo. | Pendente | Pendente |
-| Quitação e Pix em lote | Para vendas separadas, substituir cobranças rastreadas, conferir o total e pagar. Conferir a baixa de cada parcela incluída. | Pendente | Pendente |
-| Antecipação | Iniciar envio, conferir valor e destino, acompanhar até `DONE` e conferir a entrada no destino de teste e o extrato da loja. | Pendente | Pendente |
-| Estorno | Usar cenário permitido pelo provedor e conferir o registro do evento, a conciliação e o histórico da baixa original. | Pendente | Pendente |
+| Boleto | Emitir, abrir PDF, conferir vencimento, valor e linha digitável no app e no Asaas. | Validado com o boleto do acordo. | Pendente |
+| Pix e cartão | Gerar entrada e parcela, receber pelo fluxo de teste do Asaas e conferir a baixa. | Pix da entrada e da parcela, Pix pago pela loja e cartão na entrada validados. | Pendente |
+| Reemissão | Usar entrada com QR vencido e gerar outro. Confirmar cancelamento da cobrança anterior e uma única substituição em tentativas repetidas. | Troca de Pix do cliente para cartão e para Pix da loja validada. QR vencido e repetição seguem pendentes. | Pendente |
+| Webhook e baixa | Conferir confirmação, recebimento, baixa e tarifa. Uma reentrega do mesmo evento mantém o saldo e a baixa. | Baixa e tarifa verificadas. O runner reapresentou o mesmo identificador de um evento real de recebimento do acordo. O app respondeu `duplicate` e conservou uma única baixa. | Pendente |
+| Cancelamento | Cancelar venda com cobranças abertas, conferir as cobranças no Asaas e o estado da venda e parcelas no app. | Validado com boleto aberto. O Asaas retornou a cobrança cancelada e o app cancelou a venda e as três parcelas. | Pendente |
+| Acordo | Criar acordo com boleto antigo, conferir o cancelamento antes de gerar cobrança do acordo e receber uma parcela do acordo. | Validado. Boleto antigo encerrado, boleto do acordo emitido e parcela baixada pelo webhook. | Pendente |
+| Quitação e Pix em lote | Para vendas separadas, substituir cobranças rastreadas, conferir o total e pagar. Conferir a baixa de cada parcela incluída. | Emissão e baixa das parcelas verificadas nos dois fluxos. A prova de substituição de boleto nesses fluxos segue no teste local. | Pendente |
+| Antecipação | Iniciar envio, conferir valor e destino, acompanhar até `DONE` e conferir a entrada no destino de teste e o extrato da loja. | Envio aprovado e transferência criada. O Asaas retorna `PENDING`, sem identificador fim a fim. | Pendente. A conta retorna `bankAccountInfo=PENDING`. |
+| Estorno | Usar cenário permitido pelo provedor e conferir o registro do evento, a conciliação e o histórico da baixa original. | Pix pago e solicitação registrada. O Asaas retorna `AWAITING_CRITICAL_ACTION_AUTHORIZATION`. A baixa original continua registrada. | Pendente |
 | Contestação | Usar cenário habilitado ou evento de teste fornecido pelo Asaas. Conferir o item de revisão e a associação com a cobrança. | Pendente | Pendente |
 | Aviso divergente | Reconsultar um recebimento que chegou antes da confirmação da API. Conferir reprocessamento posterior, resultado e auditoria. | Pendente | Pendente |
 

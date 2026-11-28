@@ -251,7 +251,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {query.acordo === "cancelado" && <div className="info-banner" role="status">Acordo cancelado. As parcelas originais voltaram a valer.</div>}
     {query.erro === "acordo-cobranca" && <div className="form-error mb-4" role="alert">O acordo aguarda a conferência das parcelas e o cancelamento das cobranças anteriores.</div>}
     {query.erro === "acordo-baixa" && <div className="form-error mb-4" role="alert">Não foi possível dar baixa na parcela do acordo. Confira a data e o valor recebido: ele não pode passar da parcela com multa e juros da data.</div>}
-    {query.erro === "acordo-cancelar" && <div className="form-error mb-4" role="alert">Não foi possível cancelar o acordo (informe o motivo; acordos com parcela paga não podem ser cancelados).</div>}
+    {query.erro === "acordo-cancelar" && <div className="form-error mb-4" role="alert">Informe um motivo de 3 a 300 caracteres e confirme o cancelamento.</div>}
+    {query.erro === "acordo-cancelamento-cobranca" && <div className="form-error mb-4" role="alert">O acordo continua ativo. Confira se há parcela paga, cobrança pendente ou pagamento em processamento antes de tentar novamente.</div>}
     {entrada && <div className="info-banner" role="status">Pix da entrada gerado. A loja também vê o código na solicitação.</div>}
     {cancelado && <div className="info-banner">Cancelamento registrado na auditoria. Boletos e cobranças abertas no Asaas foram cancelados automaticamente.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique o status atual.</div>}

@@ -8,7 +8,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
 import { prepareManualWriteoff, releaseManualWriteoff } from "@/lib/bank/manual-writeoff";
-import { prepareAgreementBoletos } from "@/lib/bank/agreement-boletos";
+import { closeAgreementCharges, prepareAgreementBoletos } from "@/lib/bank/agreement-boletos";
 
 export type AgreementState = { message?: string };
 
@@ -133,14 +133,19 @@ export async function registerAgreementBoleto(formData: FormData) {
 
 export async function cancelAgreement(formData: FormData) {
   const context = await requireOperatorAction();
+  if (!operatorCan(context.membership?.operator_role, "finance")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "agreement_id"));
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
   if (!applicationId.success) redirect("/operador/solicitacoes");
   const back = `/operador/solicitacoes/${applicationId.data}`;
   const reason = field(formData, "reason");
-  if (!id.success || reason.length < 3 || field(formData, "confirm") !== "yes") redirect(`${back}?erro=acordo-cancelar`);
+  if (!id.success || reason.length < 3 || reason.length > 300 || field(formData, "confirm") !== "yes") {
+    redirect(`${back}?erro=acordo-cancelar`);
+  }
+  const chargesClosed = await closeAgreementCharges(context.client, id.data).catch(() => false);
+  if (!chargesClosed) redirect(`${back}?erro=acordo-cancelamento-cobranca`);
   const { error } = await context.client.rpc("cancel_agreement", { p_agreement_id: id.data, p_reason: reason });
-  if (error) redirect(`${back}?erro=acordo-cancelar`);
+  if (error) redirect(`${back}?erro=acordo-cancelamento-cobranca`);
   revalidatePath(back);
   redirect(`${back}?acordo=cancelado`);
 }
