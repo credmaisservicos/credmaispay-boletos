@@ -46,7 +46,7 @@ No item F15-04, o gatilho que bloqueia o cancelamento de venda com cobrança Asa
 
 ## Ensaio de desativação do piloto
 
-Duas lojas sintéticas testaram o piloto de métricas no banco de homologação do release `7f39f0f6026b`. A unidade incluída registrou os eventos, e a outra ficou fora da coleta. Depois da desativação, a importadora concluiu outro lote, os eventos anteriores ficaram preservados e a alteração apareceu no histórico. A transação foi revertida e o ambiente confirmou o mesmo estado desligado e a mesma revisão. A D18 continua necessária para iniciar a operação com unidades reais.
+Duas lojas sintéticas testaram o piloto de métricas no banco de homologação do release `7f39f0f6026b`. A unidade incluída registrou os eventos, e a outra ficou fora da coleta. Depois da desativação, a importadora concluiu outro lote, os eventos anteriores ficaram preservados e a alteração apareceu no histórico. A transação foi revertida e o ambiente confirmou o mesmo estado desligado e a mesma revisão. A D18 continua necessária para iniciar a operação com unidades reais. A consulta dos dois bancos confirmou `metricas_de_uso` e `network_fee_pix` desligados, na revisão zero e sem unidades incluídas. O credenciamento também tem zero unidades com o piloto habilitado.
 
 ## Auditoria local das dependências
 
