@@ -19,6 +19,7 @@
 | Validação no cadastro manual | Formulário reusa a validação de nascimento. A função de cadastro exige CPF e e-mail válidos na criação e permite corrigir cadastro antigo. | Publicado em `7f39f0f6026b` às 06h36. [Registro](../release/registro/release-7f39f0f6026b.md) |
 | Monitoramento do Pix Automático | A rotina preserva as contagens de débitos e retorna erro se falhar a gravação do registro da execução. | Publicado em `86cfa1f982c6` às 06h38. [Registro](../release/registro/release-86cfa1f982c6.md) |
 | Saúde do sistema e Caixa de entrada | A Caixa, o painel e o cron interpretam juntos as rotinas configuradas, desativadas e pausadas. O agendador de homologação recuperou a execução da fila do Asaas Sandbox. | Publicado em `31262a47eb01` às 06h53. [Registro](../release/registro/release-31262a47eb01.md) |
+| Totais da fila de análise | O painel mostra separadamente pareceres e extratos disponíveis. A homologação com MFA confirmou os valores do banco e a limpeza da conta sintética. | Publicado em `fe4c290c30e9` às 07h10. [Registro](../release/registro/release-fe4c290c30e9.md) |
 
 Horários de Brasília. [Estoque](../release/registro/release-9298c71e3d42.md) · [Vencidas](../release/registro/release-9203e430a558.md) · [Vendas pagas](../release/registro/release-b1778597f237.md) · [Repasses](../release/registro/release-ae379df035db.md) · [Comunicados](../release/registro/release-a603826f3123.md) · [Primeiro acesso e modo offline](../release/registro/release-e89c00050040.md) · [Propostas](../release/registro/release-6fd686939e1e.md)
 
