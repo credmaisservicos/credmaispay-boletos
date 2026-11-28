@@ -3,25 +3,27 @@
 // Only immutable assets are cache-first: hashed build files (/_next/static), app icons and fonts.
 const OFFLINE = "/cliente-offline.html";
 // shortcut: old build files and replaced icons stay cached until STATIC is bumped; bump it when /brand changes.
-const STATIC = "cliente-static-v2";
+const STATIC = "cliente-static-v3";
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open("cliente-v1").then((cache) => cache.addAll([OFFLINE, "/brand/app-icon-192.png"])));
-  self.skipWaiting();
+  const assets = [OFFLINE, "/brand/app-icon-192.png"].map((path) =>
+    new Request(new URL(path, self.location.origin), { credentials: "omit", cache: "reload" }));
+  event.waitUntil(caches.open(STATIC).then((cache) => cache.addAll(assets)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((key) => key.startsWith("cliente-static-") && key !== STATIC).map((key) => caches.delete(key))))
+    .then((keys) => Promise.all(keys.filter((key) => (key.startsWith("cliente-static-") || key === "cliente-v1") && key !== STATIC).map((key) => caches.delete(key))))
     .then(() => self.clients.claim()));
 });
-const cacheFirst = (url) => url.origin === self.location.origin
-  && (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/brand/") || /\.(?:woff2?|ttf|otf)$/.test(url.pathname));
 self.addEventListener("fetch", (event) => {
   const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE)));
+    if (!/^\/cliente(\/|$)/.test(url.pathname)) return;
+    event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE, { cacheName: STATIC })) ?? Response.error()));
     return;
   }
-  if (request.method !== "GET" || !cacheFirst(new URL(request.url))) return;
+  if (!url.pathname.startsWith("/_next/static/") && !url.pathname.startsWith("/brand/")) return;
   event.respondWith(caches.open(STATIC).then((cache) => cache.match(request).then((hit) => hit || fetch(request).then((response) => {
     if (response.ok) cache.put(request, response.clone());
     return response;
