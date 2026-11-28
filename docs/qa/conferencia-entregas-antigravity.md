@@ -38,6 +38,12 @@ O pedido de revisão da importação F6-03 foi registrado na conversa do Claude 
 
 Os 254 identificadores nas primeiras colunas das tabelas do plano mestre aparecem no inventário. O inventário inclui ainda 14 itens de credenciamento da fase 16 e nove de publicação da fase 17. Entre os 254 do plano, 153 usam uma situação iniciada por “Feito localmente” e 36 usam uma situação iniciada por “Parcial”. A situação registrada descreve a evidência de cada tarefa. A tabela acima confirma as entregas cuja publicação foi conferida nesta auditoria. [Plano mestre](../PLANO-MESTRE-CODEX.md) · [Inventário por tarefa](../prompts-entrega/STATUS.md)
 
+## Recibos de banco na publicação a19162cd5eaf
+
+Os 204 recibos de cada ambiente têm o mesmo hash e correspondem aos arquivos do commit publicado. Entre as 151 linhas do inventário iniciadas por “Feito localmente”, 83 têm comprovante para todas as migrations citadas, 67 omitem número completo de migration e uma cita uma migration histórica sem recibo. A contagem é por linha, inclusive quando ela agrupa mais de um item.
+
+No item F15-04, o gatilho que bloqueia o cancelamento de venda com cobrança Asaas ativa está habilitado em homologação e produção, com a mesma definição da função nos dois bancos. O arquivo histórico 202611220241 segue sem recibo. A conferência estabelece a presença do objeto. A homologação financeira tem evidências próprias. [Homologação Asaas](homologacao-asaas.md)
+
 ## Conferência das fontes contratuais
 
 A busca no Google Drive conectado pelo nome da securitizadora, pelo CNPJ e pelo credenciamento não retornou comprovante cadastral, minutas aprovadas ou condições assinadas. O arquivo do plano mestre é uma fonte de requisitos. A consulta oficial localizada não devolveu um comprovante para a conferência nesta rodada. A confirmação do arranjo que concede o crédito, as condições das unidades e os dois avais continuam pendentes. [Receita Federal](https://solucoes.receita.fazenda.gov.br/Servicos/cnpjreva/Cnpjreva_S.aspx) · [Consulta de instituições do Banco Central](https://www.bcb.gov.br/meubc/encontreinstituicao)
