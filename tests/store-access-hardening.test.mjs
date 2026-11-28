@@ -64,7 +64,8 @@ test("paid retail CSV uses the active store and honors explicit export denial", 
       return { storeId: "store-1", membership, client: { from: () => { queries += 1; return query; } } };
     } },
     "@/lib/store/permissions": { storeCan },
-    "@/lib/csv": { csvDateTime: String, csvMoney: String, async auditedCsvBatchResponse(_client, _request, _scope, _name, _header, batches) {
+    "@/lib/csv": { csvDateTime: String, csvMoney: String },
+    "@/lib/csv-batches": { async auditedCsvBatchResponse(_client, _request, _scope, _name, _header, batches) {
       for await (const _batch of batches) { }
       return new Response("csv");
     } },

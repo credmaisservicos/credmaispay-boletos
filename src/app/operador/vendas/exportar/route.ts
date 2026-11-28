@@ -1,6 +1,7 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
-import { csvDateTime, csvMoney, auditedCsvBatchResponse } from "@/lib/csv";
+import { csvDateTime, csvMoney } from "@/lib/csv";
+import { auditedCsvBatchResponse } from "@/lib/csv-batches";
 import { iterateSalesExport, type SaleFilters } from "@/lib/queries/sales";
 import { todayInBrazil } from "@/lib/ui/labels";
 

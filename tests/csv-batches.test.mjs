@@ -17,7 +17,9 @@ async function withExport(run, { auditAllowed = true, onAudit } = {}) {
     onAudit?.();
     return { data: auditAllowed, error: null };
   } };
-  const csv = loadTs("src/lib/csv.ts", { "node:os": { tmpdir: () => root, platform } });
+  const csv = loadTs("src/lib/csv-batches.ts", {
+    "node:os": { tmpdir: () => root, platform }, "@/lib/csv": loadTs("src/lib/csv.ts"),
+  });
   const exportCsv = (batches, exportRequest = request) => csv.auditedCsvBatchResponse(
     client, exportRequest, "operador/vendas", "vendas.csv", ["Nome", "CPF", "Ação"], batches,
   );

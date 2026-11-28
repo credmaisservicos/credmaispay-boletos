@@ -1,8 +1,4 @@
 import "server-only";
-import { mkdtemp, open, rm } from "node:fs/promises";
-import { platform, tmpdir } from "node:os";
-import { join } from "node:path";
-import { Readable } from "node:stream";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const csvMoney = (cents: number | string | null | undefined) => (Number(cents ?? 0) / 100).toFixed(2).replace(".", ",");
@@ -16,8 +12,8 @@ const cell = (value: unknown) => {
   return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
-const csvLine = (line: unknown[]) => line.map(cell).join(";");
-const csvHeaders = (filename: string) => ({
+export const csvLine = (line: unknown[]) => line.map(cell).join(";");
+export const csvHeaders = (filename: string) => ({
   "Content-Type": "text/csv; charset=utf-8",
   "Content-Disposition": 'attachment; filename="' + filename + '"',
   "Cache-Control": "no-store",
@@ -44,7 +40,7 @@ export async function auditDataExport(client: SupabaseClient, request: Request, 
   return new Response("Não foi possível registrar a exportação. Tente novamente.", { status: 503, headers: { "Cache-Control": "no-store" } });
 }
 
-async function exportFullDocument(client: SupabaseClient, request: Request, header: string[]) {
+export async function exportFullDocument(client: SupabaseClient, request: Request, header: string[]) {
   const url = new URL(request.url);
   const fullDocument = header.includes("CPF") && url.searchParams.get("cpf_completo") === "1";
   if (fullDocument) {
@@ -54,7 +50,7 @@ async function exportFullDocument(client: SupabaseClient, request: Request, head
   return fullDocument;
 }
 
-function exportRows(header: string[], rows: unknown[][], fullDocument: boolean) {
+export function exportRows(header: string[], rows: unknown[][], fullDocument: boolean) {
   return fullDocument || !header.includes("CPF") ? rows : rows.map(row => row.map((value, index) => {
     if (header[index] !== "CPF") return value;
     if (typeof value === "string" && /^\*\*\*\.\*\*\*\.\*\*\*-\d{2}$/.test(value)) return value;
@@ -67,50 +63,4 @@ export async function auditedCsvResponse(client: SupabaseClient, request: Reques
   const fullDocument = await exportFullDocument(client, request, header);
   const auditError = await auditDataExport(client, request, scope, rows.length, fullDocument);
   return auditError ?? csvResponse(filename, header, exportRows(header, rows, fullDocument));
-}
-
-/** Stage bounded CSV batches before auditing the exact count and streaming the file. */
-export async function auditedCsvBatchResponse(client: SupabaseClient, request: Request, scope: string, filename: string,
-  header: string[], batches: AsyncIterable<unknown[][]>) {
-  const fullDocument = await exportFullDocument(client, request, header);
-  const directory = await mkdtemp(join(tmpdir(), "credmais-csv-"));
-  const path = join(directory, "export.csv");
-  let handle: Awaited<ReturnType<typeof open>> | undefined;
-  let streamOwnsFile = false;
-  let directoryRemoved = false;
-  const removeTemporaryFile = async () => {
-    if (directoryRemoved) return;
-    await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 40 });
-    directoryRemoved = true;
-  };
-
-  try {
-    handle = await open(path, "wx+", 0o600);
-    // On the production Linux host the open descriptor keeps the file available without a path.
-    if (platform() !== "win32") await removeTemporaryFile();
-    await handle.writeFile("\uFEFF" + csvLine(header));
-    let count = 0;
-    for await (const batch of batches) {
-      request.signal.throwIfAborted();
-      if (batch.length) {
-        await handle.writeFile("\r\n" + exportRows(header, batch, fullDocument).map(csvLine).join("\r\n"));
-        count += batch.length;
-      }
-    }
-    request.signal.throwIfAborted();
-    const auditError = await auditDataExport(client, request, scope, count, fullDocument);
-    if (auditError) return auditError;
-    request.signal.throwIfAborted();
-    const stream = handle.createReadStream({ start: 0, signal: request.signal });
-    stream.once("close", () => { void removeTemporaryFile().catch(() => console.warn("CSV export cleanup failed")); });
-    const body = Readable.toWeb(stream) as ReadableStream<Uint8Array>;
-    const response = new Response(body, { headers: csvHeaders(filename) });
-    streamOwnsFile = true;
-    return response;
-  } finally {
-    if (!streamOwnsFile) {
-      try { await handle?.close(); }
-      finally { await removeTemporaryFile(); }
-    }
-  }
 }

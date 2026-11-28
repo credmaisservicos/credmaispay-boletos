@@ -24,7 +24,8 @@ function fixture({ change = false, duplicate = false } = {}) {
   const { GET } = loadTs("src/app/loja/vendas-pagas/exportar/route.ts", {
     "@/lib/store/context": { requireStoreCan: async () => ({ client, storeId: "unidade-qa", membership: { role: "store_admin" } }) },
     "@/lib/store/permissions": { storeCan: () => true },
-    "@/lib/csv": { csvDateTime: String, csvMoney: String, auditedCsvBatchResponse: async (_, _request, _scope, _filename, _header, batches) => {
+    "@/lib/csv": { csvDateTime: String, csvMoney: String },
+    "@/lib/csv-batches": { auditedCsvBatchResponse: async (_, _request, _scope, _filename, _header, batches) => {
       const rows = [];
       for await (const batch of batches) rows.push(...batch);
       audits.push(rows.length);

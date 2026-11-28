@@ -26,7 +26,7 @@ for (const [path, capability] of Object.entries(routes)) {
       "@/lib/auth/access": { getAccessContext: async () => ({ membership, client }) },
       "@/lib/operator/permissions": permissions,
       "@/lib/queries/sales": { iterateSalesExport: touched },
-      "@/lib/csv": { async auditedCsvBatchResponse(_client, _request, _scope, _name, _header, batches) {
+      "@/lib/csv-batches": { async auditedCsvBatchResponse(_client, _request, _scope, _name, _header, batches) {
         for await (const _batch of batches) { }
         return new Response("export");
       } },
