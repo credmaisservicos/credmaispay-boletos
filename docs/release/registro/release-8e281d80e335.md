@@ -1,0 +1,10 @@
+# Publicação de 27/11/2026
+
+- Tag `release-8e281d80e335`, commit `8e281d80e335d92fea77dceca5e01ef993529e69` em `main`. Execução e conferência pelo Codex.
+- Imagem `sha256:c2612c118289986841ca96ee7960e813bbb9b95e02e2699d078701f4b0a97501`, sobre `8d4af7012aa9`. SHA-256 do pacote `c228ffbb880b5d8d00106c654af8dd4dc88390024e73de26bb04f6a0e2450b8d`.
+- Migration `202611270479_release_migration_ledger.sql`, SHA-256 `899e84fb371be91ede0da3d290bb548c4df493b0a418a3023fa81ba39632e239`. O aplicador gravou a migration na própria transação. O registro recebeu também 191 comprovantes verificados em cada ambiente. As demais versões antigas continuam em conferência.
+- Lint, build com TypeScript, sintaxe dos scripts, 1.726 testes Node e 243 arquivos SQL aprovados. O PostgreSQL descartável aplicou 466 migrations.
+- Staging ativado às 23h11 de Brasília. O modo de planejamento preservou o banco, a alteração de checksum foi recusada, a reaplicação conservou o timestamp do registro e a imagem anterior respondeu a saúde e login após a mudança de esquema. O acesso ao registro ficou restrito às funções de manutenção do banco.
+- Produção ativada às 23h16 de Brasília. Os dois contêineres ficaram saudáveis. Foram conferidos `/api/ready`, a retomada das rotinas e os 192 registros por ambiente. Os dois logins internos e o CSS deram 200. Os logins públicos deram 503 durante a manutenção e a API deu 401 para acesso anônimo.
+- Backup de staging `pre-8e281d80e335-20261128T021114Z.sql.gz`, SHA-256 `17c1c241a2cce8917e995b12b122b003134ed60c3ea251c51e5448bdfeff2933`. Backup de produção `pre-8e281d80e335-20261128T021544Z.sql.gz`, SHA-256 `b8dbe6543840e44d3f706903e5d8f97507255bce06f0968df2e32744e1ffee1d`.
+- Imagem anterior `8d4af7012aa9` disponível na tag `crediario-boletos:rollback-pre-8e281d80e335` e no arquivo `/opt/crediario-boletos/releases/8d4af7012aa9/image-8d4af7012aa9.tar.gz`. O arquivo passou pela recarga com o mesmo digest e tem SHA-256 `b9355347cb61fd10ab8f70adfbcd0bb836da7ea3448d227cd0b586a03441bd2e`.

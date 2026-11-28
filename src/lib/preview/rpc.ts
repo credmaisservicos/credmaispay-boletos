@@ -1629,9 +1629,13 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
     }
     case "case_followup_aftersales": case "case_followup_history": return { items: [], count: 0 }; // no aftersale events in this dataset
     case "system_health": {
+      const day = today();
       const check = (key: string, total: number) => ({ check_key: key, item_count: total });
       return [check("payouts_failed", table("store_payouts").filter((row) => row.status === "failed").length), check("payouts_stuck", 0), check("payout_events_unmatched", 0),
-        check("notifications_failed", table("notification_jobs").filter((row) => row.status === "failed").length), check("notifications_stuck", 0), check("payments_review", 0),
+        check("notifications_failed", table("notification_jobs").filter((row) => row.status === "failed").length), check("notifications_stuck", 0),
+        check("notifications_pending", table("notification_jobs").filter((row) => row.status === "sending" || (row.status === "scheduled" && String(row.scheduled_on) <= day)).length),
+        check("payouts_pending", table("store_payouts").filter((row) => row.status === "pending" || row.status === "processing").length),
+        check("asaas_webhooks_pending", 0), check("payments_review", 0),
         check("payments_unknown_charge", 0), check("payments_duplicate", 0), check("stores_blocked", 0)];
     }
     case "operator_alert_phones": return "";

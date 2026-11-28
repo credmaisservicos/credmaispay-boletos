@@ -151,6 +151,9 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   let checks = { data: [
     { check_key: "imports_pending", item_count: 3 },
     { check_key: "store_webhooks_pending", item_count: 0 },
+    { check_key: "notifications_pending", item_count: 4 },
+    { check_key: "payouts_pending", item_count: 2 },
+    { check_key: "asaas_webhooks_pending", item_count: 1 },
   ], error: null };
   const { default: Page } = loadTs("src/app/operador/saude/page.tsx", {
     "react/jsx-runtime": jsx,
@@ -171,6 +174,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
           const data = table === "system_heartbeats" ? [
             { job: "boletos", last_run_at: last, last_ok_at: last, last_error: null, details: { issued: 2, duration_ms: 1240 } },
             { job: "pix_automatico", last_run_at: last, last_ok_at: last, last_error: null, details: {} },
+            { job: "alerta", last_run_at: last, last_ok_at: last, last_error: null, details: { email: "sent", whatsapp: "partial", sent_at: last } },
             ...paused ? [{ job: "cron_pause", details: { paused } }] : [],
           ] : null;
           const query = {
@@ -189,15 +193,20 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   assert.equal(html.match(/Duração da última execução/g)?.length, 1);
   assert.match(html, /Importações em segundo plano<\/strong>.*?<dt>Itens na fila<\/dt><dd>3<\/dd>.*?<\/li>/);
   assert.match(html, /Entrega de webhooks das lojas<\/strong>.*?<dt>Itens na fila<\/dt><dd>0<\/dd>.*?<\/li>/);
-  assert.doesNotMatch(html, /imports_pending|store_webhooks_pending/);
+  assert.match(html, /Cron de lembretes e mensalidades<\/strong>.*?<dt>Itens na fila<\/dt><dd>4<\/dd>.*?<\/li>/);
+  assert.match(html, /Envio das antecipações<\/strong>.*?<dt>Itens na fila<\/dt><dd>2<\/dd>.*?<\/li>/);
+  assert.match(html, /Processamento do webhook Asaas<\/strong>.*?<dt>Itens na fila<\/dt><dd>1<\/dd>.*?<\/li>/);
+  assert.doesNotMatch(html, /imports_pending|store_webhooks_pending|asaas_webhooks_pending/);
   assert.match(html, /<dt>Falhas<\/dt><dd>2<\/dd>/);
   assert.match(html, /<dt>Latência média<\/dt><dd>130 ms<\/dd>/);
   assert.match(html, /Histórico por hora/);
+  assert.match(html, /<strong>E-mail<\/strong><small>Enviado<\/small>/);
+  assert.match(html, /<strong>WhatsApp<\/strong><small>Envio parcial<\/small>/);
   assert.match(html, /<strong>OpenAI<\/strong><small>Sem chamadas registradas/);
   providerMetrics = { data: null, error: { code: "unavailable" } };
   checks = { data: [{ check_key: "imports_pending", item_count: null }], error: null };
   const oldDatabase = renderToStaticMarkup(await Page());
-  assert.equal(oldDatabase.match(/<dt>Itens na fila<\/dt><dd>Indisponível<\/dd>/g)?.length, 2);
+  assert.equal(oldDatabase.match(/<dt>Itens na fila<\/dt><dd>Indisponível<\/dd>/g)?.length, 5);
   assert.match(oldDatabase, /Não foi possível consultar as métricas das integrações/);
   paused = true;
   const pausedPage = renderToStaticMarkup(await Page());

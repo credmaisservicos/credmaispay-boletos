@@ -11,7 +11,18 @@ import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { PROVIDERS } from "@/lib/provider-observability";
 import "./saude.css";
 
+const ALERT_CHANNEL_LABELS = { email: "E-mail", whatsapp: "WhatsApp" } as const;
+const ALERT_DELIVERY_LABELS = new Map([
+  ["sent", "Enviado"],
+  ["partial", "Envio parcial"],
+  ["failed", "Falhou"],
+  ["unavailable", "Canal ou destino indisponível"],
+]);
+
 const JOB_QUEUE_CHECKS: Record<string, string> = {
+  notificacoes: "notifications_pending",
+  repasses: "payouts_pending",
+  asaas_webhook_worker: "asaas_webhooks_pending",
   importacoes: "imports_pending",
   store_webhooks: "store_webhooks_pending",
 };
@@ -98,6 +109,11 @@ export default async function OperatorHealthPage() {
   const healthDataErrors = [beatsError, checksError, failuresError, storesWithoutAccountError, anomalyError, providerMetricsError].filter(Boolean).length;
   const attention = queues.filter((row) => row.count > 0 && row.meta?.alert).length + [...problems.keys()].filter((job) => job !== "repasses" || byJob.has("repasses")).length + (storesWithoutAccount ? 1 : 0) + (offsiteMissing && !problems.has("backup") ? 1 : 0) + (anomalies?.length ? 1 : 0) + healthDataErrors;
   const alert = byJob.get("alerta");
+  const alertChannels = Object.entries(ALERT_CHANNEL_LABELS).flatMap(([key, label]) => {
+    const state = alert?.details?.[key];
+    const status = typeof state === "string" ? ALERT_DELIVERY_LABELS.get(state) : undefined;
+    return status ? [{ label, status }] : [];
+  });
   const backlogChecks = Object.values(JOB_QUEUE_CHECKS);
   const pendingQueues = queues.filter((row) => row.count > 0 && !backlogChecks.includes(row.check_key));
   const jobs = Object.entries(HEARTBEAT_LIMITS).sort(([a], [b]) => Number(problems.has(b)) - Number(problems.has(a)));
@@ -118,7 +134,7 @@ export default async function OperatorHealthPage() {
       <div className="ob-head"><h2>{attention ? "Pontos de atenção" : "Tudo em ordem"}</h2><strong className="ob-label">{attention}</strong></div>
       <p className="ob-quiet">{beatsError ? "Rotinas indisponíveis." : paused ? "Rotinas do aplicativo pausadas para manutenção." : inOrder + " de " + jobs.length + " rotinas em dia."}</p>
     </section>
-    {alert?.last_error && <p className="form-error" role="status">O último aviso por e-mail falhou. Haverá nova tentativa na próxima verificação.</p>}
+    {alert?.last_error && <p className="form-error" role="status">O último aviso do sistema falhou. Haverá nova tentativa na próxima verificação.</p>}
 
     <div className="ob-grid sd-bottom">
       <section className="ob-card" aria-labelledby="sd-queues"><div className="ob-head"><div><h2 id="sd-queues">Filas que precisam de atenção</h2></div></div>
@@ -163,10 +179,11 @@ export default async function OperatorHealthPage() {
     </section>
 
     <details className="ob-card ob-fold">
-      <summary className="disclosure-button">Avisos por e-mail</summary>
+      <summary className="disclosure-button">Avisos do sistema</summary>
       <div className="ob-fold-content">
         <p className="ob-quiet">Último envio {typeof alert?.details?.sent_at === "string" ? formatDateTime(alert.details.sent_at) : "ainda não registrado"}.</p>
-        <p className="ob-quiet">Falhas, atrasos e filas marcadas como alerta geram e-mail aos operadores ativos, no máximo a cada 6 horas.</p>
+        {alertChannels.length > 0 && <ul className="ob-list">{alertChannels.map(({ label, status }) => <li key={label}><div><span className="ob-txt"><strong>{label}</strong><small>{status}</small></span></div></li>)}</ul>}
+        <p className="ob-quiet">Falhas, atrasos e filas marcadas como alerta geram avisos por e-mail e WhatsApp nos canais configurados. O mesmo aviso é reavaliado após 6 horas quando algum envio é confirmado.</p>
       </div>
     </details>
   </div>;

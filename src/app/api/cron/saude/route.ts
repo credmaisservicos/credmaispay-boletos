@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { asaasRequest, missingRequiredWebhookEvents } from "@/lib/bank/asaas-api";
 import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
-import { ASAAS_WEBHOOK_STALE_AFTER_MINUTES, asaasConfigurationProblem, BANK_JOBS, HEALTH_CHECKS, heartbeatProblems, heartbeatWriteError, shouldSuppressHealthAlert, staleAsaasWebhookProblem, type Heartbeat } from "@/lib/health";
+import { ASAAS_WEBHOOK_STALE_AFTER_MINUTES, asaasConfigurationProblem, BANK_JOBS, HEALTH_CHECKS, heartbeatProblems, heartbeatWriteError, shouldSuppressHealthAlert, staleAsaasWebhookProblem, type HealthAlertDelivery, type Heartbeat } from "@/lib/health";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -162,9 +162,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, problems: signature.split("|").length, alerted: false });
   }
 
-  const [emailed, whatsapped] = await Promise.all([emailOperators(admin, jobProblems, queueProblems), whatsappOperators(admin, jobProblems, queueProblems)]);
-  const sent = emailed || whatsapped;
-  if (!(await recordHeartbeat("alerta", () => admin.rpc("record_heartbeat", { p_job: "alerta", p_ok: sent, p_error: sent ? null : "alert_email_failed", p_details: { signature, sent_at: sent ? new Date().toISOString() : previous?.details?.sent_at ?? null } })))) return heartbeatUnavailable();
+  const [email, whatsapp] = await Promise.allSettled([
+    emailOperators(admin, jobProblems, queueProblems), whatsappOperators(admin, jobProblems, queueProblems),
+  ]);
+  const emailStatus = alertDeliveryStatus("email", email);
+  const whatsappStatus = alertDeliveryStatus("whatsapp", whatsapp);
+  const sent = [emailStatus, whatsappStatus].some((status) => status === "sent" || status === "partial");
+  if (!(await recordHeartbeat("alerta", () => admin.rpc("record_heartbeat", {
+    p_job: "alerta", p_ok: sent, p_error: sent ? null : "alert_delivery_failed",
+    p_details: { signature, sent_at: sent ? new Date().toISOString() : previous?.details?.sent_at ?? null, email: emailStatus, whatsapp: whatsappStatus },
+  })))) return heartbeatUnavailable();
   return NextResponse.json({ ok: sent, problems: signature.split("|").length, alerted: sent }, { status: sent ? 200 : 503 });
 }
 
@@ -187,38 +194,51 @@ async function asaasWebhookProblem(config: ReturnType<typeof getBankConfig> = ge
   } catch { return "não foi possível consultar o Asaas"; }
 }
 
+function alertDeliveryStatus(channel: "email" | "whatsapp", result: PromiseSettledResult<HealthAlertDelivery>): HealthAlertDelivery {
+  if (result.status === "fulfilled") return result.value;
+  logger.warn({ channel }, "Health alert channel failed");
+  return "failed";
+}
+
 /** Same alert by WhatsApp to the operator alert phones (Política de crédito → WhatsApp), when connected. */
 async function whatsappOperators(
   admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
   jobs: { label: string; problem: string }[],
   queues: { label: string; count: number; action: string }[],
-) {
+): Promise<HealthAlertDelivery> {
   const configs = await getEvolutionConfigs();
-  if (!configs.length) return false;
+  if (!configs.length) return "unavailable";
+  const { data: phonesRaw, error } = await admin.rpc("operator_alert_phones");
+  if (error) return "failed";
+  const phones = [...new Set(String(phonesRaw ?? "").split(",").map((value) => toWhatsAppNumber(value)).filter((value): value is string => Boolean(value)))];
+  if (!phones.length) return "unavailable";
   let connected = false;
   for (const config of configs) try { if (await getConnectionState(config) === "open") { connected = true; break; } } catch { /* Try the contingency sender. */ }
-  if (!connected) return false;
-  const { data: phonesRaw } = await admin.rpc("operator_alert_phones");
-  const phones = String(phonesRaw ?? "").split(",").map((value) => toWhatsAppNumber(value)).filter((value): value is string => Boolean(value));
-  if (!phones.length) return false;
+  if (!connected) return "failed";
   const base = process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : "";
   const text = ["Alerta CredMaisPay Boletos", ...jobs.map((item) => `• ${item.label}: ${item.problem}`), ...queues.map((item) => `• ${item.label}: ${item.count}. ${item.action}`), base ? `Abrir: ${base}/operador/saude` : ""].filter(Boolean).join("\n");
-  let ok = false;
-  for (const phone of phones) { if (await sendTextWithFallback(phone, text, configs) === "accepted") ok = true; else logger.warn({}, "Health alert WhatsApp failed"); }
-  return ok;
+  let accepted = 0;
+  for (const phone of phones) {
+    if (await sendTextWithFallback(phone, text, configs).catch(() => "unknown") === "accepted") accepted++;
+    else logger.warn({}, "Health alert WhatsApp failed");
+  }
+  if (accepted === phones.length) return "sent";
+  return accepted ? "partial" : "failed";
 }
 
 async function emailOperators(
   admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
   jobs: { label: string; problem: string }[],
   queues: { label: string; count: number; action: string; href: string }[],
-) {
+): Promise<HealthAlertDelivery> {
   const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
-  if (!apiKey || !from) return false;
-  const { data: operators } = await admin.from("user_memberships").select("user_id").eq("role", "operator").eq("active", true);
-  const emails = (await Promise.all((operators ?? []).map(async (row) => (await admin.auth.admin.getUserById(row.user_id)).data.user?.email)))
-    .filter((email): email is string => Boolean(email) && !TEST_EMAIL.test(email!));
-  if (!emails.length) return false;
+  if (!apiKey || !from) return "unavailable";
+  const { data: operators, error } = await admin.from("user_memberships").select("user_id").eq("role", "operator").eq("active", true);
+  if (error) return "failed";
+  const accounts = await Promise.all((operators ?? []).map((row) => admin.auth.admin.getUserById(row.user_id)));
+  const emails = [...new Set(accounts.map(({ data }) => data?.user?.email).filter((email): email is string => Boolean(email) && !TEST_EMAIL.test(email!)))];
+  const lookupFailed = accounts.some((account) => account.error);
+  if (!emails.length) return lookupFailed ? "failed" : "unavailable";
   const base = process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : "";
   const items = [
     ...jobs.map((item) => `<li><strong>${escapeHtml(item.label)}</strong>: ${escapeHtml(item.problem)}</li>`),
@@ -232,10 +252,13 @@ async function emailOperators(
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from, to: emails, subject: "Alerta do sistema CredMaisPay Boletos", html }),
     });
-    if (!response.ok) logger.warn({ status: response.status }, "Health alert e-mail failed");
-    return response.ok;
+    if (!response.ok) {
+      logger.warn({ status: response.status }, "Health alert e-mail failed");
+      return "failed";
+    }
+    return lookupFailed ? "partial" : "sent";
   } catch {
     logger.warn({}, "Health alert e-mail failed");
-    return false;
+    return "failed";
   }
 }

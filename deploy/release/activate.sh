@@ -3,9 +3,9 @@ set -Eeuo pipefail
 umask 077
 source "$(dirname -- "$(realpath -- "$0")")/common.sh"
 
-check_only=false
-if [ "${1:-}" = --check ]; then check_only=true; shift; fi
-if [ "$#" -ne 2 ]; then echo "Usage: activate.sh [--check] staging|production RELEASE_DIR" >&2; exit 2; fi
+mode=activate
+case "${1:-}" in --check|--restore-image) mode=$1; shift ;; esac
+if [ "$#" -ne 2 ]; then echo "Usage: activate.sh [--check|--restore-image] staging|production RELEASE_DIR" >&2; exit 2; fi
 target=$1
 read_release "$2"
 case "$target" in
@@ -29,6 +29,58 @@ case "$target" in
     ;;
   *) exit 2 ;;
 esac
+
+archive_name() {
+  [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]] || return 2
+  printf 'rollback-image-%s.tar.gz\n' "${1#sha256:}"
+}
+
+verify_archive() {
+  local archive="$1" checksum recorded
+  read -r checksum recorded < "$archive.sha256" || return 1
+  [[ "$checksum" =~ ^[a-f0-9]{64}$ ]] && [ "$recorded" = "$archive" ] || return 1
+  printf '%s  %s\n' "$checksum" "$archive" | sha256sum --status --check --strict -
+}
+
+save_rollback_archive() (
+  local archive partial checksum
+  archive=$(archive_name "$current")
+  if [ -f "$archive" ] && [ -f "$archive.sha256" ] && verify_archive "$archive"; then
+    printf 'Reusing verified rollback archive %s\n' "$archive"
+  else
+    partial=$(mktemp "$archive.XXXXXXXX")
+    trap 'rm -f -- "$partial"' EXIT
+    docker image save "$rollback" | gzip -1 > "$partial"
+    gzip -t "$partial"
+    checksum=$(sha256sum "$partial")
+    mv -T -- "$partial" "$archive"
+    printf '%s  %s\n' "${checksum%% *}" "$archive" > "$archive.sha256"
+    verify_archive "$archive"
+    printf 'Verified rollback archive %s\n' "$archive"
+  fi
+  printf '%s\n' "$current" > "rollback-$target.digest"
+)
+
+install_rollback_image() {
+  local expected="$1" archive
+  archive=$(archive_name "$expected") || return 1
+  if ! inspect_image '{{.Id}}' "$expected" >/dev/null 2>&1; then
+    verify_archive "$archive" && docker image load -i "$archive" || return 1
+  fi
+  test "$(inspect_image '{{.Id}}' "$expected")" = "$expected" || return 1
+  test "$(image_revision "$expected")" = "$base_revision" || return 1
+  docker tag "$expected" "$rollback"
+}
+
+if [ "$mode" = --restore-image ]; then
+  restored=$(cat "rollback-$target.digest")
+  archive=$(archive_name "$restored")
+  verify_archive "$archive"
+  install_rollback_image "$restored"
+  printf 'Verified image %s tagged as %s\n' "$restored" "$rollback"
+  exit
+fi
+
 check_artifact
 grep -Fxq "$digest" candidate-verified.txt
 if [ "$target" = production ]; then
@@ -76,7 +128,7 @@ check_endpoints() {
   fi
 }
 
-if "$check_only"; then
+if [ "$mode" = --check ]; then
   read_live
   if [ -s "$backup_record" ]; then check_release_backup "$compose/backups" "$backup_record"; fi
   check_endpoints
@@ -100,6 +152,7 @@ fi
 release_backup "$db" "$compose/backups" "$backup_record"
 docker tag "$current" "$rollback"
 test "$(inspect_image '{{.Id}}' "$rollback")" = "$current"
+save_rollback_archive
 
 apply_image() {
   docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" up -d --no-build --pull never --no-deps --wait --wait-timeout 120 app
@@ -109,7 +162,7 @@ restore() {
   local status=$?
   trap - EXIT INT TERM HUP
   if [ "$status" -ne 0 ]; then
-    if docker tag "$rollback" "$tag" && apply_image && ready "$app" "$current"; then
+    if install_rollback_image "$current" && docker tag "$rollback" "$tag" && apply_image && ready "$app" "$current"; then
       printf 'Previous image restored in %s.\n' "$target" >&2
     else
       printf 'Image rollback failed in %s.\n' "$target" >&2

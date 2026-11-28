@@ -9,6 +9,13 @@ declare
   v_endpoint uuid := gen_random_uuid();
   v_disabled_endpoint uuid := gen_random_uuid();
   v_secret_box text := 'v1.' || repeat('a',16) || '.' || repeat('b',86) || '.' || repeat('c',22);
+  v_other_unit uuid := current_setting('qa.delivery.store_b')::uuid;
+  v_sale uuid := current_setting('qa.delivery.sale_a')::uuid;
+  v_other_sale uuid := current_setting('qa.delivery.sale_b')::uuid;
+  v_installment uuid := gen_random_uuid();
+  v_other_installment uuid := gen_random_uuid();
+  v_today date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_suffix text := gen_random_uuid()::text;
 begin
   insert into auth.users(id,email) values(v_operator,v_operator||'@example.invalid');
   insert into public.user_memberships(user_id,role,operator_role) values(v_operator,'operator','admin');
@@ -30,6 +37,26 @@ begin
     (gen_random_uuid(),v_disabled_endpoint,v_unit,'parcela.paga','{}','pending',now()+interval '2 hours',now(),null,null),
     (gen_random_uuid(),v_endpoint,v_unit,'parcela.paga','{}','failed',now()+interval '2 hours',now(),null,null);
 
+  insert into public.installments(id,store_id,sale_id,installment_number,due_on,amount_cents,status) values
+    (v_installment,v_unit,v_sale,1,v_today,10000,'issued'),
+    (v_other_installment,v_other_unit,v_other_sale,1,v_today,10000,'issued');
+  insert into public.notification_jobs(store_id,installment_id,channel,scheduled_on,reminder_kind,status) values
+    (v_unit,v_installment,'email',v_today,'due','scheduled'),
+    (v_unit,v_installment,'whatsapp',v_today-1,'due','sending'),
+    (v_unit,v_installment,'email',v_today+1,'overdue_7','scheduled'),
+    (v_other_unit,v_other_installment,'whatsapp',v_today,'due','sent');
+  insert into public.store_payouts(store_id,sale_id,source,amount_cents,gross_cents,commission_cents,status) values
+    (v_unit,v_sale,'advance',9500,10000,500,'pending'),
+    (v_other_unit,v_other_sale,'advance',9500,10000,500,'processing'),
+    (v_unit,v_sale,'entry',9500,10000,500,'failed');
+  insert into public.asaas_webhook_log(event_id,event_type,remote_id,processed_at) values
+    ('sandbox:queueA-'||v_suffix,'PAYMENT_RECEIVED','pay_a',null),
+    ('sandbox:queueB-'||v_suffix,'PAYMENT_RECEIVED','pay_b',null),
+    ('sandbox:sent-'||v_suffix,'PAYMENT_RECEIVED','pay_c',now());
+  insert into private.asaas_webhook_queue(event_id,environment,family,remote_id,next_attempt_at,lease_id,lease_until) values
+    ('sandbox:queueA-'||v_suffix,'sandbox','payment','pay_a',now()+interval '4 minutes',null,null),
+    ('sandbox:queueB-'||v_suffix,'sandbox','payment','pay_b',now(),gen_random_uuid(),now()+interval '4 minutes');
+
   perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',v_owner,'aal','aal2')::text,true);
   set local role authenticated;
   begin
@@ -40,6 +67,9 @@ begin
   perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',v_operator,'aal','aal2')::text,true);
   if (select item_count from public.system_health() where check_key='imports_pending') is distinct from 1::bigint
     or (select item_count from public.system_health() where check_key='store_webhooks_pending') is distinct from 2::bigint
+    or (select item_count from public.system_health() where check_key='notifications_pending') is distinct from 2::bigint
+    or (select item_count from public.system_health() where check_key='payouts_pending') is distinct from 2::bigint
+    or (select item_count from public.system_health() where check_key='asaas_webhooks_pending') is distinct from 2::bigint
     or not exists(select 1 from public.system_health() where check_key='payouts_failed') then
     raise exception 'operator queue counts are incorrect or existing health checks were lost';
   end if;

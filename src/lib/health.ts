@@ -44,6 +44,7 @@ export const BANK_JOBS = new Set(["repasses", "boletos", "pix_automatico", "asaa
 
 export const ASAAS_WEBHOOK_STALE_AFTER_MINUTES = 15;
 export const HEALTH_ALERT_INTERVAL_MS = 6 * 60 * 60 * 1000;
+export type HealthAlertDelivery = "sent" | "partial" | "failed" | "unavailable";
 
 /** Suppress repeat alerts only after a successful recent delivery of the same problem set. */
 export function shouldSuppressHealthAlert(

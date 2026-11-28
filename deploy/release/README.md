@@ -38,6 +38,8 @@ bash "$release/activate.sh" --check production "$release"
 bash "$release/activate.sh" production "$release"
 ```
 
-`--check` consulta a imagem, os registros e os endpoints antes de ativar. A ativação preserva a imagem anterior e restaura o app se as verificações falharem depois da troca. Registre a publicação em [docs/release/registro](../../docs/release/registro/modelo.md).
+`--check` consulta a imagem, os registros e os endpoints antes de ativar. A ativação guarda a imagem anterior em um arquivo com SHA-256 dentro do release. Staging e produção reutilizam o arquivo quando o digest anterior coincide. Se as verificações falharem depois da troca, a ativação recupera a imagem anterior e confere o app.
+
+Para recriar a tag de rollback a partir do arquivo, execute `bash "$release/activate.sh" --restore-image production "$release"`. O comando deixa a imagem pronta para o procedimento de rollback. Registre a publicação em [docs/release/registro](../../docs/release/registro/modelo.md).
 
 Para preparar uma recuperação em host isolado, use o [roteiro de recuperação](../../docs/runbooks/recuperacao-desastre.md) com o snapshot completo e a exportação da imagem validada.
