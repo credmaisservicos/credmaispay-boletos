@@ -9,6 +9,7 @@ declare
   v_next uuid := current_setting('qa.payments.installment2')::uuid;
   v_auth uuid;
   v_operation uuid;
+  v_queue_before bigint;
 begin
   update public.sales set entry_status='paid' where id=v_sale;
   insert into public.pix_automatic_authorizations(sale_id,store_id,environment,remote_id,status,frequency,value_cents,customer_id)
@@ -27,11 +28,23 @@ begin
   if not exists(select 1 from public.carnet_installments_to_issue(current_date,100) where installment_id=v_next) then
     raise exception 'cancelling consent hid a different installment without active charges';
   end if;
+  select item_count into v_queue_before from public.system_health() where check_key='boleto_issuance_pending';
   update public.asaas_operations set state='closed' where id=v_operation;
   if exists(select 1 from public.installments where id=v_item and provider_charge_id is not null) then
     raise exception 'verified closure did not release the debit link';
   end if;
   if not exists(select 1 from public.carnet_installments_to_issue(current_date,100) where installment_id=v_item) then
     raise exception 'verified closure did not release issuance';
+  end if;
+  if (select item_count from public.system_health() where check_key='boleto_issuance_pending') is distinct from v_queue_before+1 then
+    raise exception 'boleto health count diverged from the worker';
+  end if;
+end $$;
+reset role;
+do $$
+begin
+  if has_table_privilege('authenticated','private.carnet_boleto_candidates','SELECT')
+    or has_table_privilege('authenticated','private.agreement_boleto_candidates','SELECT') then
+    raise exception 'private issuance candidates exposed to API accounts';
   end if;
 end $$;

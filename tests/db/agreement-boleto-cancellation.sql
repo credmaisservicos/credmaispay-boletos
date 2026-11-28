@@ -47,5 +47,15 @@ begin
     or exists(select 1 from public.sale_payment_creations where reservation_id=current_setting('qa.agreement.claim')::uuid) then
     raise exception 'finalized agreement did not clear its old payment reference and reservation';
   end if;
+  if not exists (
+    select from public.agreement_installments_to_issue(current_date,100) candidate
+    where candidate.agreement_installment_id in (
+      select i.id from public.agreement_installments i where i.agreement_id=(
+        select agreement_id from public.installments where id=current_setting('qa.payments.installment')::uuid
+      )
+    )
+  ) then
+    raise exception 'active agreement without a charge disappeared from the boleto issuance queue';
+  end if;
 end;
 $$;

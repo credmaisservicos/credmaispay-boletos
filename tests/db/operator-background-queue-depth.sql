@@ -49,6 +49,11 @@ begin
     (v_unit,v_sale,'advance',9500,10000,500,'pending'),
     (v_other_unit,v_other_sale,'advance',9500,10000,500,'processing'),
     (v_unit,v_sale,'entry',9500,10000,500,'failed');
+  insert into public.bureau_consultations(requested_by,source,document_type,document,items,item_prices,status,consent_at,created_at,finished_at,purpose)
+  values
+    (v_operator,'operator','cpf','68002000110',array['synthetic'],'{}','processando',now()-interval '1 minute',now()-interval '1 minute',null,'Análise de crédito de cliente'),
+    (v_operator,'operator','cpf','68002000111',array['synthetic'],'{}','processando',now(),now(),null,'Análise de crédito de cliente'),
+    (v_operator,'operator','cpf','68002000112',array['synthetic'],'{}','concluido',now()-interval '1 minute',now()-interval '1 minute',now(),'Análise de crédito de cliente');
   insert into public.asaas_webhook_log(event_id,event_type,remote_id,processed_at) values
     ('sandbox:queueA-'||v_suffix,'PAYMENT_RECEIVED','pay_a',null),
     ('sandbox:queueB-'||v_suffix,'PAYMENT_RECEIVED','pay_b',null),
@@ -70,6 +75,7 @@ begin
     or (select item_count from public.system_health() where check_key='notifications_pending') is distinct from 2::bigint
     or (select item_count from public.system_health() where check_key='payouts_pending') is distinct from 2::bigint
     or (select item_count from public.system_health() where check_key='asaas_webhooks_pending') is distinct from 2::bigint
+    or (select item_count from public.system_health() where check_key='bureau_pending') is distinct from 1::bigint
     or not exists(select 1 from public.system_health() where check_key='payouts_failed') then
     raise exception 'operator queue counts are incorrect or existing health checks were lost';
   end if;

@@ -23,6 +23,8 @@ const JOB_QUEUE_CHECKS: Record<string, string> = {
   notificacoes: "notifications_pending",
   repasses: "payouts_pending",
   asaas_webhook_worker: "asaas_webhooks_pending",
+  boletos: "boleto_issuance_pending",
+  bureau: "bureau_pending",
   importacoes: "imports_pending",
   store_webhooks: "store_webhooks_pending",
 };
@@ -161,15 +163,17 @@ export default async function OperatorHealthPage() {
         const jobPaused = paused && job !== "backup";
         const waiting = !beat && limit.optional && !requiredJobs?.has(job);
         const duration = heartbeatDuration(beat?.details);
+        const pixEligible = beat?.details?.issuance_eligible;
         const queueCheck = JOB_QUEUE_CHECKS[job];
         const queueCount = checksError ? undefined : queues.find((row) => row.check_key === queueCheck)?.item_count;
-        const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([key, value]) => key !== "duration_ms" && value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
+        const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([key, value]) => key !== "duration_ms" && key !== "issuance_eligible" && value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
         return <li key={job} className={`sd-tile ${jobPaused || waiting ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
           <div className="sd-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>
           <span className="sd-state">{jobPaused ? "Pausada" : waiting ? "Aguardando configuração" : problem ?? "Em dia"}</span>
           <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div>
             {duration && <div><dt>Duração da última execução</dt><dd>{duration}</dd></div>}
-            {queueCheck && <div><dt>Itens na fila</dt><dd>{typeof queueCount === "number" && Number.isSafeInteger(queueCount) && queueCount >= 0 ? queueCount : "Indisponível"}</dd></div>}
+            {job === "pix_automatico" && beat && <div><dt>Elegíveis na última execução</dt><dd>{typeof pixEligible === "number" && Number.isSafeInteger(pixEligible) && pixEligible >= 0 ? pixEligible : "Indisponível"}</dd></div>}
+            {queueCheck && <div><dt>{job === "boletos" ? "Aguardando emissão" : "Itens na fila"}</dt><dd>{typeof queueCount === "number" && Number.isSafeInteger(queueCount) && queueCount >= 0 ? queueCount : "Indisponível"}</dd></div>}
           </dl>
           <small>Esperado a cada {limit.maxAgeMinutes >= 60 ? `${Math.round(limit.maxAgeMinutes / 60)} h` : `${limit.maxAgeMinutes} min`}</small>
           {job === "analise_ia" && beat?.details && aiBatchSummary(beat.details).map(line => <small key={line}>{line}</small>)}

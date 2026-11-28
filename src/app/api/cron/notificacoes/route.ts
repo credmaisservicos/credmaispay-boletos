@@ -163,6 +163,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
+  const runStartedAt = performance.now();
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "database_admin_not_configured" }, { status: 503 });
   // Every routine RPC that fails is named in the heartbeat and turns the run unhealthy (503); the next run retries it.
@@ -273,6 +274,7 @@ export async function POST(request: Request) {
     };
     const persistenceError = await heartbeatWriteError(() => admin.rpc("record_heartbeat", {
       p_job: "notificacoes", p_ok: !heartbeatError, p_error: heartbeatError, p_details: {
+        duration_ms: Math.floor(performance.now() - runStartedAt),
         ...response, channels: channels.length, available_channels: channels, fee_generation_failed: feeFailed,
         overdue_reminders_failed: overdueRemindersFailed, promise_reminders_claim_failed: promiseReminderClaimFailed,
         ...(receipts && { sent: result.sent, receipts_sent: receipts.sent, receipts_failed: receipts.failed }),

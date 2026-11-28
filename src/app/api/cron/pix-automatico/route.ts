@@ -8,11 +8,11 @@ import { todayInBrazil } from "@/lib/ui/labels";
 export async function POST(request: Request) {
   if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const started = performance.now();
-  const result = await issueAutomaticInstallments(todayInBrazil());
+  const { eligible, ...result } = await issueAutomaticInstallments(todayInBrazil());
   const durationMs = Math.floor(performance.now() - started);
   await createSupabaseAdminClient()?.rpc("record_heartbeat", {
     p_job: "pix_automatico", p_ok: !result.failed, p_error: result.failed ? "falhas_nos_debitos" : null,
-    p_details: { ...result, duration_ms: durationMs },
+    p_details: { ...result, duration_ms: durationMs, issuance_eligible: eligible },
   });
   return NextResponse.json(result, { status: result.failed ? 503 : 200 });
 }

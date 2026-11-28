@@ -74,6 +74,7 @@ export async function POST(request: Request) {
   if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+  const runStartedAt = performance.now();
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
 
@@ -146,6 +147,7 @@ export async function POST(request: Request) {
   const totalFailed = failed + statements.failed;
   const finished = performance.now();
   await admin.rpc("record_heartbeat", { p_job: "analise_ia", p_ok: totalFailed === 0, p_error: totalFailed ? "falhas_na_analise_ou_extracao" : null, p_details: {
+    duration_ms: Math.floor(performance.now() - runStartedAt),
     reviewed, approved, failed: totalFailed,
     duracao_ms: Math.floor(finished - runStarted),
     extratos_ms: Math.floor(opinionsStarted - runStarted),

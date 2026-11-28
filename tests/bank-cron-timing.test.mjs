@@ -63,12 +63,12 @@ test("Boletos records elapsed work and the batch counts without changing its JSO
 
 test("Pix Automático records measured elapsed work including a run with no new debits", async (t) => {
   const app = setup(t, "pix-automatico", (advance) => ({
-    "@/lib/bank/pix-automatic": { issueAutomaticInstallments: async () => { advance(22); return { created: 0, failed: 0 }; } },
+    "@/lib/bank/pix-automatic": { issueAutomaticInstallments: async () => { advance(22); return { created: 0, failed: 0, eligible: 0 }; } },
   }));
   const response = await app.post();
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { created: 0, failed: 0 });
-  assert.deepEqual(app.beats, [{ p_job: "pix_automatico", p_ok: true, p_error: null, p_details: { created: 0, failed: 0, duration_ms: 22 } }]);
+  assert.deepEqual(app.beats, [{ p_job: "pix_automatico", p_ok: true, p_error: null, p_details: { created: 0, failed: 0, duration_ms: 22, issuance_eligible: 0 } }]);
 });
 
 test("Repasses keeps grouped transfer attempts separate from individual claims and preserves its response", async (t) => {
@@ -154,6 +154,8 @@ test("Operator Health renders job duration and distinguishes queue depth from al
     { check_key: "notifications_pending", item_count: 4 },
     { check_key: "payouts_pending", item_count: 2 },
     { check_key: "asaas_webhooks_pending", item_count: 1 },
+    { check_key: "boleto_issuance_pending", item_count: 6 },
+    { check_key: "bureau_pending", item_count: 2 },
   ], error: null };
   const { default: Page } = loadTs("src/app/operador/saude/page.tsx", {
     "react/jsx-runtime": jsx,
@@ -173,7 +175,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
         from(table) {
           const data = table === "system_heartbeats" ? [
             { job: "boletos", last_run_at: last, last_ok_at: last, last_error: null, details: { issued: 2, duration_ms: 1240 } },
-            { job: "pix_automatico", last_run_at: last, last_ok_at: last, last_error: null, details: {} },
+            { job: "pix_automatico", last_run_at: last, last_ok_at: last, last_error: null, details: { issuance_eligible: 4 } },
             { job: "alerta", last_run_at: last, last_ok_at: last, last_error: null, details: { email: "sent", whatsapp: "partial", sent_at: last } },
             ...paused ? [{ job: "cron_pause", details: { paused } }] : [],
           ] : null;
@@ -189,7 +191,9 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   const html = renderToStaticMarkup(await Page());
   const tile = html.match(/<strong>Boletos do carnê<\/strong>.*?<\/li>/)?.[0] ?? "";
   assert.match(tile, /<dt>Duração da última execução<\/dt><dd>1,24 s<\/dd>/);
-  assert.match(html, /<strong>Débitos do Pix Automático<\/strong>/);
+  assert.match(tile, /<dt>Aguardando emissão<\/dt><dd>6<\/dd>/);
+  assert.match(html, /Consultas de crédito \(bureau\)<\/strong>.*?<dt>Itens na fila<\/dt><dd>2<\/dd>/);
+  assert.match(html, /<strong>Débitos do Pix Automático<\/strong>.*?<dt>Elegíveis na última execução<\/dt><dd>4<\/dd>/);
   assert.equal(html.match(/Duração da última execução/g)?.length, 1);
   assert.match(html, /Importações em segundo plano<\/strong>.*?<dt>Itens na fila<\/dt><dd>3<\/dd>.*?<\/li>/);
   assert.match(html, /Entrega de webhooks das lojas<\/strong>.*?<dt>Itens na fila<\/dt><dd>0<\/dd>.*?<\/li>/);
@@ -206,7 +210,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   providerMetrics = { data: null, error: { code: "unavailable" } };
   checks = { data: [{ check_key: "imports_pending", item_count: null }], error: null };
   const oldDatabase = renderToStaticMarkup(await Page());
-  assert.equal(oldDatabase.match(/<dt>Itens na fila<\/dt><dd>Indisponível<\/dd>/g)?.length, 5);
+  assert.equal(oldDatabase.match(/<dt>Itens na fila<\/dt><dd>Indisponível<\/dd>/g)?.length, 6);
   assert.match(oldDatabase, /Não foi possível consultar as métricas das integrações/);
   paused = true;
   const pausedPage = renderToStaticMarkup(await Page());

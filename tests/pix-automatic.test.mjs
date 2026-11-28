@@ -5,7 +5,7 @@ import { loadTs } from "./_ts-module.mjs";
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 function setup({ authorizationCount = 1, authorizationReadError = false, authorizationStatus = "active", failureTable = null, installment = {},
-  dueOn = "2026-11-26", holidays = [], calendarError = false } = {}) {
+  dueOn = "2026-11-26", holidays = [], calendarError = false, issueError = false } = {}) {
   const authorizations = Array.from({ length: authorizationCount }, (_, index) => ({
     id: uuid(index + 1), sale_id: `sale-${index + 1}`, remote_id: `auth-${index + 1}`, customer_id: "asaas-customer", status: authorizationStatus,
   }));
@@ -60,7 +60,7 @@ function setup({ authorizationCount = 1, authorizationReadError = false, authori
     "server-only": {},
     "@/lib/bank/asaas": {
       getBankConfig: () => ({ environment: "sandbox" }),
-      createPixCharge: async (_config, args) => { charges.push(args); return { id: "charge-1" }; },
+      createPixCharge: async (_config, args) => { charges.push(args); if (issueError) throw new Error("test provider failure"); return { id: "charge-1" }; },
       centsToAmount: cents => (cents / 100).toFixed(2),
     },
     "@/lib/bank/asaas-api": { asaasRequest: async (...args) => { providerCalls.push(args); return {}; } },
@@ -73,47 +73,53 @@ function setup({ authorizationCount = 1, authorizationReadError = false, authori
 test("Pix Automático paginates active authorizations past the first 500", async () => {
   const s = setup({ authorizationCount: 501 });
   const result = await s.module.issueAutomaticInstallments("2026-11-20");
-  assert.deepEqual(result, { created: 1, failed: 0 });
+  assert.deepEqual(result, { created: 1, failed: 0, eligible: 1 });
   assert.equal(s.charges.length, 1);
   assert.equal(s.charges[0].externalReference, "installment:installment-1");
 });
 
 test("Pix Automático observes a Friday holiday when deciding whether to issue", async () => {
   const withoutHoliday = setup({ dueOn: "2026-11-24" });
-  assert.deepEqual(await withoutHoliday.module.issueAutomaticInstallments("2026-11-19"), { created: 1, failed: 0 });
+  assert.deepEqual(await withoutHoliday.module.issueAutomaticInstallments("2026-11-19"), { created: 1, failed: 0, eligible: 1 });
   const withHoliday = setup({ dueOn: "2026-11-24", holidays: ["2026-11-20"] });
-  assert.deepEqual(await withHoliday.module.issueAutomaticInstallments("2026-11-19"), { created: 0, failed: 0 });
+  assert.deepEqual(await withHoliday.module.issueAutomaticInstallments("2026-11-19"), { created: 0, failed: 0, eligible: 0 });
   assert.equal(withHoliday.charges.length, 0);
 });
 
 test("Pix Automático reports an unavailable calendar and issues no instruction", async () => {
   const unavailable = setup({ calendarError: true });
-  assert.deepEqual(await unavailable.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1 });
+  assert.deepEqual(await unavailable.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1, eligible: null });
   assert.equal(unavailable.charges.length, 0);
 });
 
 test("a failed Pix authorization query is reported as a failed job", async () => {
   const s = setup({ authorizationReadError: true });
-  assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1 });
+  assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1, eligible: null });
   assert.equal(s.charges.length, 0);
 });
 
 test("a failed installment query does not disappear as an empty due list", async () => {
   const s = setup({ failureTable: "installments" });
-  assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1 });
+  assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1, eligible: null });
   assert.equal(s.charges.length, 0);
 });
 
 test("a failed existing-charge lookup never starts a duplicate provider charge", async () => {
   const s = setup({ failureTable: "asaas_operations" });
-  assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1 });
+  assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1, eligible: null });
   assert.equal(s.charges.length, 0);
+});
+
+test("a failed Pix provider attempt still counts as an eligible installment", async () => {
+  const s = setup({ issueError: true });
+  assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 1, eligible: 1 });
+  assert.equal(s.charges.length, 1);
 });
 
 test("Pix Automático skips an already charged or renegotiated installment", async () => {
   for (const installment of [{ provider_charge_id: "asaas:sandbox:pay_old" }, { boleto_url: "https://example.invalid/boleto" }, { agreement_id: "prior-agreement" }]) {
     const s = setup({ installment });
-    assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 0 });
+    assert.deepEqual(await s.module.issueAutomaticInstallments("2026-11-20"), { created: 0, failed: 0, eligible: 0 });
     assert.equal(s.charges.length, 0);
   }
 });

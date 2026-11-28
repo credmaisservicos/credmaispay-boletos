@@ -11,6 +11,7 @@ function capturedCount(result: PromiseSettledResult<{ data: unknown; error: unkn
 /** Runs approved retention and captures the first portfolio positions of the month. */
 export async function POST(request: Request) {
   if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const runStartedAt = performance.now();
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   const productPartitions = Promise.resolve(admin.rpc("maintain_product_event_partitions"));
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
     product_draft_abandonments: draftAbandonments, product_draft_abandonment_error: draftError,
     store_api_buckets_removed: removedApiBuckets, store_api_usage_retention_error: apiBucketsError };
   const { error } = await admin.rpc("record_heartbeat", { p_job: "retencao", p_ok: result.failed === 0, p_error: result.error,
-    p_details: { done: documents.done, failed: documents.failed, selection: "admin_approved_only",
+    p_details: { duration_ms: Math.floor(performance.now() - runStartedAt), done: documents.done, failed: documents.failed, selection: "admin_approved_only",
       import_rows_removed: imports.removed, import_rows_error: imports.error, portfolio_snapshots: snapshots, portfolio_snapshot_error: snapshotError,
       portfolio_roll_snapshots: rollSnapshots, portfolio_roll_error: rollError,
       product_event_partitions_removed: removedPartitions, product_event_retention_error: productEventError,

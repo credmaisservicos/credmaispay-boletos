@@ -210,14 +210,14 @@ function businessDaysBetween(from: string, to: string, holidays: ReadonlySet<str
 export async function issueAutomaticInstallments(today: string) {
   const config = getBankConfig();
   const admin = createSupabaseAdminClient();
-  if (!config || !admin) return { created: 0, failed: 1 };
+  if (!config || !admin) return { created: 0, failed: 1, eligible: null };
   const { data: calendar, error: calendarError } = await admin.rpc("collection_policy_calendar");
   if (calendarError || !Array.isArray(calendar?.holidays)) {
     logger.warn({ code: calendarError?.code ?? "invalid_calendar" }, "Pix Automático collection calendar unavailable");
-    return { created: 0, failed: 1 };
+    return { created: 0, failed: 1, eligible: null };
   }
   const holidays = new Set<string>(calendar.holidays);
-  let created = 0, failed = 0;
+  let created = 0, failed = 0, issuanceFailures = 0;
   let afterId = "";
   while (true) {
     let query = admin.from("pix_automatic_authorizations").select("id, sale_id, remote_id, customer_id")
@@ -278,6 +278,7 @@ export async function issueAutomaticInstallments(today: string) {
           created++;
         } catch (caught) {
           failed++;
+          issuanceFailures++;
           logger.warn({ installment: item.id, code: caught instanceof Error ? caught.message : "unknown" }, "Pix Automático installment failed");
         }
       }
@@ -285,5 +286,5 @@ export async function issueAutomaticInstallments(today: string) {
     afterId = authorizations[authorizations.length - 1].id;
     if (authorizations.length < 500) break;
   }
-  return { created, failed };
+  return { created, failed, eligible: failed === issuanceFailures ? created + issuanceFailures : null };
 }

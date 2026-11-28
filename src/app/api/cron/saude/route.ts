@@ -28,6 +28,7 @@ export async function POST(request: Request) {
   if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+  const runStartedAt = performance.now();
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   const recordHeartbeat = async (job: string, write: () => PromiseLike<{ error: { code?: string } | null }>) => {
@@ -98,10 +99,11 @@ export async function POST(request: Request) {
   const asaasEnabled = process.env.ASAAS_ENABLED === "true";
   const visionEnabled = Boolean(process.env.VISION_URL && process.env.VISION_TOKEN);
   if (visionEnabled) {
+    const visionStartedAt = performance.now();
     const visionReady = await checkVisionReadiness(process.env.VISION_URL!, process.env.VISION_TOKEN!);
     if (!(await recordHeartbeat("vision", () => admin.rpc("record_heartbeat", {
       p_job: "vision", p_ok: visionReady, p_error: visionReady ? null : "vision_worker_unready",
-      p_details: { ready: visionReady },
+      p_details: { ready: visionReady, duration_ms: Math.floor(performance.now() - visionStartedAt) },
     })))) return heartbeatUnavailable();
   }
   const bankConfig = getBankConfig();
@@ -119,7 +121,7 @@ export async function POST(request: Request) {
     admin.from("asaas_webhook_log").select("received_at").is("processed_at", null).lt("received_at", webhookCutoff).order("received_at", { ascending: true }).limit(1).maybeSingle(),
   ]);
   if (beatsError || error || appErrorsError) {
-    if (!(await recordHeartbeat("saude", () => admin.rpc("record_heartbeat", { p_job: "saude", p_ok: false, p_error: "health_data_unavailable" })))) return heartbeatUnavailable();
+    if (!(await recordHeartbeat("saude", () => admin.rpc("record_heartbeat", { p_job: "saude", p_ok: false, p_error: "health_data_unavailable", p_details: { duration_ms: Math.floor(performance.now() - runStartedAt) } })))) return heartbeatUnavailable();
     return NextResponse.json({ error: "health_failed" }, { status: 500 });
   }
   const localWebhookProblem = webhookLogError ? null : staleAsaasWebhookProblem(oldestPendingWebhook?.received_at ?? null);
@@ -150,7 +152,7 @@ export async function POST(request: Request) {
   const queueProblems = ((checks ?? []) as { check_key: string; item_count: number }[])
     .filter((row) => Number(row.item_count) > 0 && HEALTH_CHECKS[row.check_key]?.alert)
     .map((row) => ({ key: row.check_key, count: Number(row.item_count), ...HEALTH_CHECKS[row.check_key] }));
-  if (!(await recordHeartbeat("saude", () => admin.rpc("record_heartbeat", { p_job: "saude", p_ok: true, p_details: { job_problems: jobProblems.length, queue_problems: queueProblems.length, signup_document_cleanup: documentCleanup, contract_identity_images_removed: contractArtifactsRemoved, similar_customers_refreshed: similarCustomersRefreshed } })))) return heartbeatUnavailable();
+  if (!(await recordHeartbeat("saude", () => admin.rpc("record_heartbeat", { p_job: "saude", p_ok: true, p_details: { duration_ms: Math.floor(performance.now() - runStartedAt), job_problems: jobProblems.length, queue_problems: queueProblems.length, signup_document_cleanup: documentCleanup, contract_identity_images_removed: contractArtifactsRemoved, similar_customers_refreshed: similarCustomersRefreshed } })))) return heartbeatUnavailable();
 
   const signature = [...jobProblems.map((item) => `${item.job}:${item.problem}`), ...queueProblems.map((item) => item.key)].sort().join("|");
   if (!signature) {

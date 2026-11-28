@@ -1635,7 +1635,7 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
         check("notifications_failed", table("notification_jobs").filter((row) => row.status === "failed").length), check("notifications_stuck", 0),
         check("notifications_pending", table("notification_jobs").filter((row) => row.status === "sending" || (row.status === "scheduled" && String(row.scheduled_on) <= day)).length),
         check("payouts_pending", table("store_payouts").filter((row) => row.status === "pending" || row.status === "processing").length),
-        check("asaas_webhooks_pending", 0), check("payments_review", 0),
+        check("asaas_webhooks_pending", 0), check("boleto_issuance_pending", 0), check("bureau_pending", 0), check("payments_review", 0),
         check("payments_unknown_charge", 0), check("payments_duplicate", 0), check("stores_blocked", 0)];
     }
     case "operator_alert_phones": return "";
