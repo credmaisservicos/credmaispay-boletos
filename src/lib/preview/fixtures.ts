@@ -180,6 +180,7 @@ const notificationJobs: Row[] = [];
         attempts: status === "scheduled" ? 0 : status === "failed" ? 3 : 1,
         last_error_code: status === "failed" ? (channel === "email" ? "resend_not_configured" : "evolution_instance_offline") : null,
         sent_at: status === "sent" ? at(offset, 9) : null,
+        reminder_kind: "due", updated_at: at(offset, 9),
       });
     }
   }

@@ -40,10 +40,12 @@ export function reconciliationAge(happenedAt: string | null, now: number): "rece
   return days <= 2 ? "recente" : days <= 7 ? "semana" : "antigo";
 }
 
-/** Sums `{ due_on, amount_cents }` rows per day, for `length` days starting at `from` (YYYY-MM-DD). */
-export function dueDays(rows: { due_on: string; amount_cents: number }[], from: string, length: number) {
-  const totals = new Map<string, { count: number; cents: number }>();
-  for (const row of rows) { const entry = totals.get(row.due_on) ?? { count: 0, cents: 0 }; entry.count += 1; entry.cents += Number(row.amount_cents); totals.set(row.due_on, entry); }
+/** Fills days without installments in the agenda's daily totals. */
+export function dueDays(rows: { due_on: string; installment_count: number; amount_cents: number }[], from: string, length: number) {
+  const totals = new Map(rows.map((row) => [row.due_on, {
+    count: Number(row.installment_count),
+    cents: Number(row.amount_cents),
+  }]));
   return Array.from({ length }, (_, index) => {
     const key = new Date(Date.parse(`${from}T12:00:00Z`) + index * 86_400_000).toISOString().slice(0, 10);
     return { key, ...(totals.get(key) ?? { count: 0, cents: 0 }) };

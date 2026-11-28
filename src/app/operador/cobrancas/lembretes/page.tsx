@@ -19,7 +19,6 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { formatCents, formatDay, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import "./lembretes.css";
 
-const clock = () => Date.now();
 const STATUS = {
   scheduled: { label: "Programada", tone: "status-pending" },
   sending: { label: "Enviando", tone: "status-review" },
@@ -44,7 +43,14 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const params = await searchParams;
   // Status counts come from the database, so old history never hides new failures.
   const statusCount = (status: string) => client.from("notification_jobs").select("id", { count: "exact", head: true }).eq("status", status);
-  const [failedResult, scheduledResult, sendingResult, sentResult] = await Promise.all(["failed", "scheduled", "sending", "sent"].map(statusCount));
+  const [failedResult, scheduledResult, sendingResult, sentResult, { data: policy, error: policyError }, { data: totals, error: totalsError }] = await Promise.all([
+    statusCount("failed"),
+    statusCount("scheduled"),
+    statusCount("sending"),
+    statusCount("sent"),
+    client.from("platform_settings").select("reminder_days_before, overdue_reminder_days").eq("singleton", true).maybeSingle(),
+    client.rpc("operator_billing_reminder_totals"),
+  ]);
   const counts: Record<string, number> = {
     failed: failedResult.count ?? 0, scheduled: scheduledResult.count ?? 0, sending: sendingResult.count ?? 0, sent: sentResult.count ?? 0,
   };
@@ -96,18 +102,16 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     return `/operador/cobrancas/lembretes?${search}`;
   };
   const pageHref = (target: number) => `${hrefFor(filter.key)}${target > 1 ? `&pagina=${target}` : ""}`;
-  // Collection ladder (settings), what is scheduled at each step, and per-channel delivery of the last 7 days.
-  const since = new Date(clock() - 7 * 86_400_000).toISOString();
-  const [{ data: policy, error: policyError }, { data: scheduledKinds, count: kindsCount, error: kindsError }, { data: recent, count: recentCount, error: recentError }] = await Promise.all([
-    client.from("platform_settings").select("reminder_days_before, overdue_reminder_days").eq("singleton", true).maybeSingle(),
-    client.from("notification_jobs").select("reminder_kind", { count: "exact" }).eq("status", "scheduled").limit(1000),
-    client.from("notification_jobs").select("channel, status", { count: "exact" }).in("status", ["sent", "failed"]).gte("updated_at", since).limit(1000),
-  ]);
-  const recentComplete = !recentError && recentCount === (recent?.length ?? 0);
-  const kindsComplete = !kindsError && kindsCount === (scheduledKinds?.length ?? 0);
-  const before = Number(policy?.reminder_days_before ?? 0), after = ((policy?.overdue_reminder_days ?? []) as number[]);
-  const ladder = [...(before > 0 ? [`before_${before}`] : []), "due", ...after.map((day) => `overdue_${day}`)].map((kind) => ({ kind, label: reminderKindLabel(kind), scheduled: ((scheduledKinds ?? []) as { reminder_kind: string }[]).filter((row) => row.reminder_kind === kind).length }));
-  const channelStats = (key: string) => { const list = ((recent ?? []) as { channel: string; status: string }[]).filter((row) => row.channel === key); return { sent: list.filter((row) => row.status === "sent").length, failed: list.filter((row) => row.status === "failed").length }; };
+  const rollup = new Map<string, number>();
+  for (const row of totals ?? []) rollup.set([row.metric, row.dimension].join(":"), Number(row.total));
+  const before = Number(policy?.reminder_days_before ?? 0);
+  const after = (policy?.overdue_reminder_days ?? []) as number[];
+  const ladder = [...(before > 0 ? ["before_" + before] : []), "due", ...after.map((day) => "overdue_" + day)]
+    .map((kind) => ({ kind, label: reminderKindLabel(kind), scheduled: rollup.get("scheduled:" + kind) ?? 0 }));
+  const channelStats = (channel: string) => ({
+    sent: rollup.get("sent:" + channel) ?? 0,
+    failed: rollup.get("failed:" + channel) ?? 0,
+  });
   const whatsappConfig = (await getEvolutionConfigs()).length > 0;
   const whatsappState = await getAnyConnectionState();
   const emailReady = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
@@ -183,11 +187,11 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
         <section className="ob-card"><div className="ob-head"><div><h2>Canais nos últimos 7 dias</h2><p>Enviados e falhas por canal</p></div></div>
           <ul className="lm-channels">{channelList.map((item) => { const stats = channelStats(item.key); return <li key={item.key} className={item.ok ? undefined : "is-off"}>
             <header><strong>{item.label}</strong><span>{item.state}</span></header>
-            {recentComplete ? <ul className="ob-bars"><li><div><span>Aceitos</span><span className="ob-track"><i className="om-grow" style={{ width: `${stats.sent / channelMax * 100}%` }} /></span><b>{stats.sent}</b></div></li><li><div><span>Falhas</span><span className="ob-track"><i className="om-grow lm-bad" style={{ width: `${stats.failed / channelMax * 100}%` }} /></span><b>{stats.failed}</b></div></li></ul> : <small>Contagem dos últimos sete dias indisponível ou acima do limite.</small>}
+            {!totalsError ? <ul className="ob-bars"><li><div><span>Aceitos</span><span className="ob-track"><i className="om-grow" style={{ width: `${stats.sent / channelMax * 100}%` }} /></span><b>{stats.sent}</b></div></li><li><div><span>Falhas</span><span className="ob-track"><i className="om-grow lm-bad" style={{ width: `${stats.failed / channelMax * 100}%` }} /></span><b>{stats.failed}</b></div></li></ul> : <small>Contagem dos últimos sete dias indisponível.</small>}
           </li>; })}</ul>
         </section>
         <section className="ob-card" aria-labelledby="ladder-title"><div className="ob-head"><div><h2 id="ladder-title">Régua de cobrança</h2><p>Quando cada aviso sai e quantos estão programados</p></div></div>
-          {policyError || !policy ? <ErrorNote retry>Não foi possível carregar a régua.</ErrorNote> : <ol className="lm-ladder">{ladder.map((step) => <li key={step.kind} className={step.kind === "due" ? "is-due" : undefined}><i aria-hidden="true" /><strong>{step.label}</strong><span>{kindsComplete ? `${step.scheduled} programado(s)` : "Contagem indisponível"}</span></li>)}</ol>}
+          {policyError || !policy ? <ErrorNote retry>Não foi possível carregar a régua.</ErrorNote> : <ol className="lm-ladder">{ladder.map((step) => <li key={step.kind} className={step.kind === "due" ? "is-due" : undefined}><i aria-hidden="true" /><strong>{step.label}</strong><span>{!totalsError ? `${step.scheduled} programado(s)` : "Contagem indisponível"}</span></li>)}</ol>}
         </section>
       </div></details></aside>
     </div>

@@ -46,7 +46,7 @@ test("reconciliation age groups items by waiting time", () => {
 });
 
 test("due days sum cents per day and keep empty days at zero", () => {
-  const days = view.dueDays([{ due_on: "2026-11-13", amount_cents: 1000 }, { due_on: "2026-11-13", amount_cents: 250 }, { due_on: "2026-11-20", amount_cents: 99 }], "2026-11-12", 3);
+  const days = view.dueDays([{ due_on: "2026-11-13", installment_count: 2, amount_cents: 1250 }, { due_on: "2026-11-20", installment_count: 1, amount_cents: 99 }], "2026-11-12", 3);
   assert.deepEqual(days, [{ key: "2026-11-12", count: 0, cents: 0 }, { key: "2026-11-13", count: 2, cents: 1250 }, { key: "2026-11-14", count: 0, cents: 0 }]);
 });
 

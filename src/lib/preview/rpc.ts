@@ -986,6 +986,35 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     }) };
   }
 
+  if (!scope && name === "operator_billing_agenda") {
+    const from = String(args.p_from), until = addDays(from, 34);
+    const totals = new Map<string, { due_on: string; installment_count: number; amount_cents: number }>();
+    for (const row of table("installments").filter(inScope).filter(isOpen)) {
+      const day = String(row.due_on);
+      if (day < from || day > until) continue;
+      const entry = totals.get(day) ?? { due_on: day, installment_count: 0, amount_cents: 0 };
+      entry.installment_count++;
+      entry.amount_cents += Number(row.amount_cents);
+      totals.set(day, entry);
+    }
+    return { data: [...totals.values()] };
+  }
+
+  if (!scope && name === "operator_billing_reminder_totals") {
+    const since = daysAgoIso(7);
+    const totals = new Map<string, { metric: string; dimension: string; total: number }>();
+    for (const job of table("notification_jobs")) {
+      const metric = String(job.status);
+      const dimension = metric === "scheduled" ? String(job.reminder_kind) : String(job.channel);
+      if (metric !== "scheduled" && (!(metric === "sent" || metric === "failed") || String(job.updated_at) < since)) continue;
+      const key = [metric, dimension].join(":");
+      const entry = totals.get(key) ?? { metric, dimension, total: 0 };
+      entry.total++;
+      totals.set(key, entry);
+    }
+    return { data: [...totals.values()] };
+  }
+
   if (name === "billing_summary") {
     const day = today();
     const rows = table("installments").filter(inScope);

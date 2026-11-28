@@ -12,7 +12,6 @@ import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { ReversalNotice, ReversePaymentForm } from "@/components/billing/reverse-payment-form";
 import { ErrorNote } from "@/components/ui";
 import { CountUp } from "@/components/operator/count-up";
-import { addDays } from "@/lib/ui/dates";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
@@ -72,12 +71,13 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     if (where.noBoleto) query = query.is("boleto_url", null);
     return query.order("due_on", { ascending: where.ascending }).order("id").limit(500);
   };
-  const [{ data: summaryRows, error: summaryError }, { data, error: listError }, { data: stores, error: storesError }, saved] = await Promise.all([
+  const [{ data: summaryRows, error: summaryError }, { data, error: listError }, { data: stores, error: storesError }, saved, { data: upcoming, error: upcomingError }] = await Promise.all([
     // Totals are aggregated in the database (responses are capped at max_rows).
     client.rpc("billing_summary", { p_store_id: storeFilter || null }),
     listQuery(),
     loadOperatorStoreOptions(client),
     loadOperatorListFilters(client, "cobrancas", user.id),
+    client.rpc("operator_billing_agenda", { p_from: today, p_store_id: storeFilter || null }),
   ]);
   const summary = new Map(((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[])
     .map((row) => [row.bucket, { count: Number(row.installment_count), cents: Number(row.amount_cents) }]));
@@ -114,13 +114,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const open = sum("abertas"), overdue = sum("vencidas"), noBoleto = sum("sem-boleto"), paid = sum("pagas");
   const toCome = Math.max(0, open.count - overdue.count);
   const cycleMax = Math.max(1, toCome, overdue.count, paid.count);
-  // Due agenda: installments still open with due date in the next 35 days (all stores or the chosen one).
-  const until = addDays(today, 34);
-  let upcomingQuery = client.from("installments").select("due_on, amount_cents", { count: "exact" }).gte("due_on", today).lte("due_on", until).not("status", "in", "(paid,cancelled)").order("due_on").order("id").limit(1000);
-  if (storeFilter) upcomingQuery = upcomingQuery.eq("store_id", storeFilter);
-  const { data: upcoming, count: upcomingCount, error: upcomingError } = await upcomingQuery;
-  const agendaComplete = !upcomingError && upcomingCount === (upcoming?.length ?? 0);
-  const days = dueDays((upcoming ?? []) as { due_on: string; amount_cents: number }[], today, 35);
+  const days = dueDays(upcoming ?? [], today, 35);
   const sumDays = (list: typeof days) => ({ count: list.reduce((total, day) => total + day.count, 0), cents: list.reduce((total, day) => total + day.cents, 0) });
   // dd/mm from the ISO day (the long date cut at 5 characters left only "21 de").
   const dayMonth = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
@@ -208,7 +202,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
         <div className="cb-agenda">
           <section className="ob-card ob-dark" aria-labelledby="cb-week-title">
             <div className="ob-head"><div><h2 id="cb-week-title">Agenda de vencimentos</h2><p>{storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas"} · próximos 7 dias · toque num dia para ver as parcelas</p></div></div>
-            {!agendaComplete ? <ErrorNote retry>{upcomingError ? "Não foi possível carregar a agenda." : "A agenda supera mil parcelas. Use os filtros da lista para consultar vencimentos."}</ErrorNote> : <>
+            {upcomingError ? <ErrorNote retry>Não foi possível carregar a agenda.</ErrorNote> : <>
               <div className="cb-week-total"><strong className="ob-big"><CountUp value={weekTotal.cents} format="brl" /></strong><small>a receber em {plural(weekTotal.count)} nos próximos 7 dias</small></div>
               <ol className="cb-week">{days.slice(0, 7).map((day, index) => <li key={day.key}><Link href={hrefFor(filter.key, { dia: dayFilter === day.key ? "" : day.key }) + "#parcelas"} className={`${index === 0 ? "is-today" : ""}${dayFilter === day.key ? " is-picked" : ""}`} aria-current={dayFilter === day.key ? "true" : undefined} aria-label={`${formatDay(day.key)}: ${formatCents(day.cents)} em ${plural(day.count)}`}>
                 <small>{index === 0 ? "hoje" : WEEKDAYS[new Date(`${day.key}T12:00:00Z`).getUTCDay()]}</small><b>{day.key.slice(8, 10)}</b>
