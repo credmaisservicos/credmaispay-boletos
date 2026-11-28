@@ -15,11 +15,12 @@ begin
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   select jsonb_object_agg(check_key,item_count) into v_baseline from public.system_health();
   if not (v_baseline ?& array['ai_reviews_pending','statement_extractions_pending']) then
-    raise exception 'empty analysis queues were omitted';
+    raise exception 'analysis queue counts were omitted';
   end if;
 
   insert into auth.users(id,email) values(v_operator,v_operator||'@example.invalid');
   insert into public.user_memberships(user_id,role,operator_role) values(v_operator,'operator','admin');
+  update public.stores set segment='pneus' where id=v_store;
   select array_agg(gen_random_uuid() order by n),array_agg(gen_random_uuid() order by n)
     into v_apps,v_docs from generate_series(1,207) as g(n);
 
