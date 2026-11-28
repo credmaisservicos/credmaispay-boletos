@@ -1,0 +1,11 @@
+# Publicação de 14903a0cb1d8
+
+- Commit 14903a0cb1d8999325cbb7faa3e22808cf10addd e tag release-14903a0cb1d8, com referência remota conferida.
+- Imagem sha256:1251aefc5a31bea39eec9f80838bba85934d81bc369b40baea0f13d9f11d1521. Base sha256:c2612c118289986841ca96ee7960e813bbb9b95e02e2699d078701f4b0a97501. Pacote com SHA-256 2867657e01eccf343b6d0224620500944df5f558ec469da02ed7e707a3d25502.
+- Lint, tipos no build local, 1.728 testes Node e 243 arquivos SQL aprovados. O contêiner isolado respondeu nos painéis de operador, loja e rua.
+- A migration 202611270480 acrescentou as contagens de lembretes, antecipações e webhooks Asaas. O aplicador conferiu uma migration pendente por ambiente, verificou os backups e manteve íntegros os 193 comprovantes registrados em cada banco. A imagem anterior respondeu com prontidão, login e CSS após a migration.
+- Staging ativado em 27/11/2026 às 23h30 de Brasília. Com sessão de operador e segundo fator de teste, foram conferidas as três contagens no painel de saúde e a seção de alertas por canal. A conta de homologação foi removida.
+- Produção ativada em 27/11/2026 às 23h47 de Brasília, com pausa e retomada do agendamento confirmadas. Nos dois ambientes, a imagem foi conferida e a rota interna de prontidão retornou HTTP 200. Os logins internos e o CSS responderam HTTP 200. Os painéis públicos permaneceram com manutenção HTTP 503 e o host da API devolveu HTTP 401 sem credenciais.
+- Backup de produção pre-14903a0cb1d8-20261128T024714Z.sql.gz com SHA-256 3e736ffc994b1c4af8dd0cf30658472d39271a771ab9bbeb928b7d078d17abd7. Backup de staging pre-14903a0cb1d8-20261128T022927Z.sql.gz com SHA-256 c41883ee84794843fc0862c6c292c7db5912898095f536c82e5c963e0920d4ec.
+- O arquivo de rollback da imagem anterior foi salvo no diretório do release, com SHA-256 82028e1bed4929ae4cd21253ae96946f2a495280e207ec77c80f19b83e584805. O ensaio recarregou a imagem da cópia com o mesmo digest e a tornou disponível pelas tags de rollback de staging e produção.
+- A observação que autorizou esta ativação fez 31 verificações da versão anterior durante 30 minutos. Todas retornaram prontidão, sem erros do aplicativo e sem webhooks Asaas pendentes ou atrasados. A observação deste release começou às 23h47 de Brasília.

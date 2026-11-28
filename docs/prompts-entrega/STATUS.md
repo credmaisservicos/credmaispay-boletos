@@ -4,23 +4,25 @@
 
 | ID | Situação | Evidência |
 | --- | --- | --- |
-| F17-01 | Validado | O ramo de implementação está em `main`. A tag pública e os dois ambientes apontam para `3e77a9e8e4a7`. O convite e a preservação da evidência contratual foram conferidos no código atual. |
+| F17-01 | Validado | O ramo de implementação está em `main`. A tag pública e os dois ambientes apontaram nesta etapa para `3e77a9e8e4a7`. O convite e a preservação da evidência contratual foram conferidos no código atual. |
 | F17-02 | Validado em produção | Os scripts verificaram a imagem isolada, o manifesto, os backups, os endpoints e a recusa de ativar produção sem a aprovação de staging. Ativaram o release `8d4af7012aa9` nos dois ambientes. |
-| F17-03 | Parcial | A migration 479 está nos dois bancos. Cada ambiente tem 192 registros conferidos, incluindo 191 comprovantes históricos. As versões antigas sem comprovante por ambiente continuam em conferência. |
+| F17-03 | Parcial | A migration 480 está nos dois bancos. Cada ambiente tem 193 registros conferidos, incluindo 191 comprovantes históricos. As versões antigas sem comprovante por ambiente continuam em conferência. |
 | F17-04 | Validado em produção | O teste em staging confirmou o plano somente leitura, a recusa de arquivo alterado e a repetição que preserva o registro original. O aplicador foi usado nos dois ambientes na migration 479. |
 | F17-05 | Validado em staging e publicado | A prova confirmou a espera pelo bloqueio em curso, a ausência de novos disparos e a exibição da pausa e retomada no painel. O agendador de produção foi conferido após a ativação. |
-| F17-06 | Validado | [Modelo](../release/registro/modelo.md) e [registro da publicação](../release/registro/release-3e77a9e8e4a7.md) versionados. |
+| F17-06 | Validado | [Modelo](../release/registro/modelo.md) e [registro da publicação](../release/registro/release-14903a0cb1d8.md) versionados. |
 | F17-08 | Feito | O guia do projeto adota o fluxo local e delimita produção e homologação aos projetos Easypanel autorizados. |
 | F17-09 | Validado em staging | Após a migration 479, a imagem anterior respondeu a `/api/ready`, login e CSS no banco atualizado. [Registro da publicação](../release/registro/release-8e281d80e335.md) |
 | F17-10 | Parcial | O verificador fora do VPS confirmou a manutenção dos painéis, a resposta 401 da API e o bloqueio externo da prontidão durante a manutenção. O teste simulado confirma o webhook de alerta. O agendamento permanente e o destino autorizado seguem pendentes. [Monitoramento externo](../runbooks/README.md#monitoramento-externo) |
 
 ## Retomada da conclusão em 27/11/2026
 
-- Staging e produção executam `8e281d80e335`. O aplicador registrou a migration 479 nos dois bancos e importou os comprovantes históricos conferidos. A imagem anterior foi carregada do arquivo de rollback com o mesmo digest. [Registro da publicação](../release/registro/release-8e281d80e335.md)
+- Staging e produção receberam `14903a0cb1d8`. A migration 480 e os 193 comprovantes em cada banco foram conferidos. A cópia da imagem anterior foi recarregada com o mesmo digest. A manutenção dos painéis continua ativa. [Registro da publicação](../release/registro/release-14903a0cb1d8.md)
 
-- Staging e produção executam `8d4af7012aa9`, que coloca a pausa das rotinas no painel do operador e usa os scripts versionados de publicação. Lint, build com tipos, sintaxe dos scripts e 1.726 testes Node passaram. [Registro da publicação](../release/registro/release-8d4af7012aa9.md)
+- Staging e produção executaram `8e281d80e335`. O aplicador registrou a migration 479 nos dois bancos e importou os comprovantes históricos conferidos. A imagem anterior foi carregada do arquivo de rollback com o mesmo digest. [Registro da publicação](../release/registro/release-8e281d80e335.md)
 
-- Staging e produção executam a imagem de `3e77a9e8e4a7` desde as 22h47 de Brasília. A migration 478 deu ao painel do operador o histórico horário das integrações, validado em staging com uma consulta ao Asaas Sandbox. O rollback foi conferido. [Registro da publicação](../release/registro/release-3e77a9e8e4a7.md)
+- Staging e produção receberam `8d4af7012aa9`, que coloca a pausa das rotinas no painel do operador e usa os scripts versionados de publicação. Lint, build com tipos, sintaxe dos scripts e 1.726 testes Node passaram. [Registro da publicação](../release/registro/release-8d4af7012aa9.md)
+
+- Staging e produção receberam a imagem de `3e77a9e8e4a7` às 22h47 de Brasília. A migration 478 deu ao painel do operador o histórico horário das integrações, validado em staging com uma consulta ao Asaas Sandbox. O rollback foi conferido. [Registro da publicação](../release/registro/release-3e77a9e8e4a7.md)
 
 - Staging e produção receberam `2400f8f71bbd` às 22h29 de Brasília, com a migration 477, saúde interna aprovada e rollback para `53c8d28b59dd`. A entrega passou em lint, tipos, build, 1.721 testes Node e quatro arquivos SQL focados. Em staging, o fluxo de ficha e o isolamento entre unidades passaram nas sete verificações HTTP. Os logins públicos de produção estão em manutenção.
 - F1-13: emissão e baixa de Pix, boleto, cartão, quitação e Pix em lote confirmadas no sandbox. Cancelamento da venda, encerramento do boleto substituído no acordo, pagamento do novo boleto e reentrega idempotente do webhook também passaram. Estorno aguarda autorização de ação crítica no Asaas. A antecipação está pendente no provedor. [Provas por cenário](../qa/homologacao-asaas.md)

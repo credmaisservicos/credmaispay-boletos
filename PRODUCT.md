@@ -86,9 +86,9 @@ Next.js 16 com Supabase auto-hospedado em VPS (Easypanel). O app é compilado lo
 
 ## Pendências e decisões em aberto
 
-- Concluir a homologação de Pix, boleto, cartão, baixa automática e antecipações pelo Asaas. Em 12/11/2026, a integração estava ativa em produção, com cobranças de teste de R$ 5,00 emitidas e WhatsApp conectado. Um comprovante bancário corresponde ao boleto de teste, ainda pendente de compensação na consulta. Emissão não comprova recebimento, baixa ou transferência.
+- O Asaas Sandbox já confirmou emissão e baixa por Pix, boleto e cartão, mais quitação e renegociação. O teste de antecipação segue pendente no provedor, e o estorno aguarda autorização de ação crítica. A homologação financeira em produção continua em aberto. [Provas por cenário](docs/qa/homologacao-asaas.md).
 - Multa e juros por atraso: modelados no sistema, mas a aplicação no boleto depende do banco.
-- A conta Asaas está aprovada e as credenciais configuradas na VPS; a situação bancária foi retornada como pendente e o saldo estava negativo na consulta de 12/11/2026. Conferir recebimento, webhook, saldo e destino antes de concluir a homologação de repasses. Sem ativação válida, os fluxos continuam indisponíveis. Instruções em `docs/integrations/asaas.md`.
+- Em 27/11/2026, o Asaas de produção informou cadastro comercial e situação geral aprovados, com dados bancários pendentes. O fluxo de antecipação real depende de confirmação do Asaas, saldo e destino validados, além da prova de crédito na conta da loja. [Integração Asaas](docs/integrations/asaas.md).
 - Retenção: confirmar os prazos de anexos do app, documentos, aprovações expiradas e propostas recusadas antes de configurar a política. A presença da migration 127 no repositório não comprova sua aplicação em produção.
 - Fila de análise usa busca, contagens e paginação no banco (`operator_analysis_queue`), em páginas de 40; não depende de carregar 3.000 propostas na memória do servidor.
 - Cobrança: o sistema reserva o envio por venda, canal e dia antes de mandar a mensagem (`claim_collection_send`), então não repete a mesma cobrança no dia. Um canal que falhou é liberado para nova tentativa; se o provedor entregar e depois der erro, pode haver reenvio.
