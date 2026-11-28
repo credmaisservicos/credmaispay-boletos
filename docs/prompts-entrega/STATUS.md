@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | F17-01 | Validado | O ramo de implementação está em `main`. A tag pública e os dois ambientes apontaram nesta etapa para `3e77a9e8e4a7`. O convite e a preservação da evidência contratual foram conferidos no código atual. |
 | F17-02 | Validado em produção | Os scripts verificaram a imagem isolada, o manifesto, os backups, os endpoints e a recusa de ativar produção sem a aprovação de staging. Ativaram o release `8d4af7012aa9` nos dois ambientes. |
-| F17-03 | Parcial | A migration 480 está nos dois bancos. Cada ambiente tem 193 registros conferidos, incluindo 191 comprovantes históricos. As versões antigas sem comprovante por ambiente continuam em conferência. |
+| F17-03 | Parcial | A migration 481 está nos dois bancos. Cada ambiente tem 194 comprovantes. A comparação com o Git encontrou 274 arquivos históricos sem recibo e zero divergências nos hashes registrados. |
 | F17-04 | Validado em produção | O teste em staging confirmou o plano somente leitura, a recusa de arquivo alterado e a repetição que preserva o registro original. O aplicador foi usado nos dois ambientes na migration 479. |
 | F17-05 | Validado em staging e publicado | A prova confirmou a espera pelo bloqueio em curso, a ausência de novos disparos e a exibição da pausa e retomada no painel. O agendador de produção foi conferido após a ativação. |
 | F17-06 | Validado | [Modelo](../release/registro/modelo.md) e [registro da publicação](../release/registro/release-14903a0cb1d8.md) versionados. |
@@ -15,6 +15,8 @@
 | F17-10 | Parcial | O verificador fora do VPS confirmou a manutenção dos painéis, a resposta 401 da API e o bloqueio externo da prontidão durante a manutenção. O teste simulado confirma o webhook de alerta. O agendamento permanente e o destino autorizado seguem pendentes. [Monitoramento externo](../runbooks/README.md#monitoramento-externo) |
 
 ## Retomada da conclusão em 27/11/2026
+
+- Em 28/11, staging e produção receberam bda88a54ab50, com a migration 481, novos indicadores de filas e rollback conferido. O Auth usa limite por IP e os endereços HTTPS publicam HSTS. [Registro da publicação](../release/registro/release-bda88a54ab50.md)
 
 - Staging e produção receberam `14903a0cb1d8`. A migration 480 e os 193 comprovantes em cada banco foram conferidos. A cópia da imagem anterior foi recarregada com o mesmo digest. A manutenção dos painéis continua ativa. [Registro da publicação](../release/registro/release-14903a0cb1d8.md)
 
@@ -178,12 +180,12 @@ Validação da Fase 1: `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` (1
 | F2-08 | Feito localmente | Migration `202611260308` soma erros de códigos do cliente, bloqueia por 24 horas no 15º erro e dispara aviso ao contato cadastrado uma vez. SQL descartável confirmou o bloqueio entre códigos e o fim da janela. Teste de rota verificou que avisos posteriores não são enviados. |
 | F2-09 | Feito localmente | A rota pública de Pix rejeita JSON acima de 4 KiB antes de processar o pagamento. |
 | F2-10 | Feito localmente | A migration `202611260309` confere vínculo, versão e quantidade de anexos antes do Storage. O QR aplica o próprio limite antes de ler o arquivo. O banco revalida sob bloqueio de linha ao registrar anexos simultâneos. A migration `202611260310` reserva a geração do PDF entre os canais de aceite. Testes descartáveis confirmaram limites, reuso do aceite, recuperação após vencimento da reserva e preservação da evidência. |
-| F2-11 | Política em observação implementada | A build local em modo de produção enviou HSTS e uma política de conteúdo em observação com nonce por documento. O Chromium abriu sete páginas de login, recuperação e painéis sem violações após a correção das três páginas pré-geradas. Consulta HTTPS pública aos três hosts ainda mostrou respostas sem HSTS. O período de uma semana em homologação está pendente. |
+| F2-11 | Política em observação implementada | A build local em modo de produção enviou HSTS e uma política de conteúdo em observação com nonce por documento. O Chromium abriu sete páginas de login, recuperação e painéis sem violações após a correção das três páginas pré-geradas. Em 28/11 o HSTS foi confirmado nos três hosts públicos de produção, incluindo a manutenção. O período de uma semana de observação da política de conteúdo em homologação está pendente. |
 | F2-12 | Feito localmente | `/pagar`, `/ficha` e `/cliente/link` devolvem `private, no-store`, `no-referrer` e `noindex`. |
 | F2-13 | Feito localmente | Retirado o perfil administrativo padrão dos painéis e ações. Testes verificam que operador sem papel válido perde acesso e que baixa manual recusa o pedido antes de preparar a cobrança. |
 | F2-14 | Feito localmente | Teste do Pino conferiu a remoção de dados pessoais, tokens e detalhes de erro em objetos aninhados. |
 | F2-15 | Feito localmente | Cadastro público usa resposta genérica para documento existente. Links de demonstração usam somente `DEMO_LINK_SECRET`. Links emitidos com a chave anterior precisam ser gerados novamente. |
-| F2-16 | Parcial | Os três hosts recusaram acesso direto à origem. Os roteadores HTTPS usam as faixas oficiais do Cloudflare, e o PostgREST ativo expõe apenas `public`, `storage` e `graphql_public`. Faltam a conferência do WAF e o teste dos limites por IP com clientes distintos. [Configuração de borda](../security/configuracao-borda.md) |
+| F2-16 | Parcial | Os três hosts recusaram acesso direto à origem. Os roteadores HTTPS usam as faixas oficiais do Cloudflare, e o PostgREST ativo expõe apenas `public`, `storage` e `graphql_public`. O Auth passou a receber o IP do Cloudflare em staging e produção. Em staging, a 31ª confirmação sintética de um IP gerou HTTP 429 e um segundo IP continuou recebendo 403 de código expirado. Falta conferir a configuração do WAF. [Configuração de borda](../security/configuracao-borda.md) |
 | F2-17 | Feito localmente | O formulário informa a câmera, a rota registra essa origem ou uma origem desconhecida e o analista vê a indicação na evidência. Teste de rota confirma câmera declarada, foto enviada e origem desconhecida sem alterar o parecer. |
 | F2-18 | Pendente | A verificação de acesso desta fase foi feita com testes defensivos, dados sintéticos e banco descartável. O relatório externo previsto para antes da abertura da API e dos apps segue pendente. |
 

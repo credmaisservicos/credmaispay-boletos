@@ -51,3 +51,30 @@ test("scope, limits and invalid database responses remain distinct", async () =>
   assert.deepEqual(await fixture({ data: { result: "limited", retry_after: -1 } }).authorize(request()), { kind: "unavailable" });
   assert.deepEqual(await fixture({ data: { result: "ok", store_id: "unverified" } }).authorize(request()), { kind: "unavailable" });
 });
+
+test("privileged clients and internal transport follow the configured runtime project", async () => {
+  const env = {
+    NEXT_PUBLIC_SUPABASE_URL: "https://staging.sejacredmais.com/",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "staging-public-fixture",
+    SUPABASE_SECRET_KEY: "staging-secret-fixture",
+    SUPABASE_INTERNAL_URL: "http://staging-kong:8000/",
+    SUPABASE_REST_INTERNAL_URL: "http://staging-rest:3000/",
+  };
+  const requests = [];
+  const { getServerSupabaseConfig, serverFetch } = loadTs("src/lib/supabase/env.ts", {
+    zod, fetch: async (url) => { requests.push(String(url)); return new Response(); },
+  }, env);
+  assert.deepEqual(getServerSupabaseConfig(), {
+    url: env.NEXT_PUBLIC_SUPABASE_URL, publishableKey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, secretKey: env.SUPABASE_SECRET_KEY,
+  });
+  await serverFetch(new URL("https://staging.sejacredmais.com/rest/v1/rpc/authorize_store_api_request"));
+  await serverFetch("https://staging.sejacredmais.com/storage/v1/object/example");
+  await serverFetch("https://staging.sejacredmais.com.example.invalid/rest/v1/example");
+  assert.deepEqual(requests, [
+    "http://staging-rest:3000/rpc/authorize_store_api_request",
+    "http://staging-kong:8000/storage/v1/object/example",
+    "https://staging.sejacredmais.com.example.invalid/rest/v1/example",
+  ]);
+  delete env.NEXT_PUBLIC_SUPABASE_URL;
+  assert.equal(getServerSupabaseConfig(), null);
+});

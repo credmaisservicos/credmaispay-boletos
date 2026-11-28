@@ -7,8 +7,9 @@ const encrypted = /^v1\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{86})\.([A-Za-z0-9_-]
 const associatedData = (unitId: string, endpointId: string) => Buffer.from(`store-webhook:v1:${unitId.toLowerCase()}:${endpointId.toLowerCase()}`);
 
 export function storeWebhookKey() {
-  const value = process.env.STORE_WEBHOOK_ENCRYPTION_KEY ?? "";
-  return process.env.STORE_WEBHOOKS_ENABLED === "true" && hexKey.test(value) && apiEnvironment(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")
+  const env = process.env;
+  const value = env.STORE_WEBHOOK_ENCRYPTION_KEY ?? "";
+  return env.STORE_WEBHOOKS_ENABLED === "true" && hexKey.test(value) && apiEnvironment(env.NEXT_PUBLIC_SUPABASE_URL ?? "")
     ? Buffer.from(value, "hex") : null;
 }
 
