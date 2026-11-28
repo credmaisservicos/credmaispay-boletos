@@ -43,3 +43,5 @@ No release `cd933c2348a1`, o Chromium em homologação executou 195 cenários co
 - No tema claro, nas cinco larguras, o título do cartão de prioridade do Cliente teve contraste de 1,06 para 1 no estado sem pagamentos. O mínimo aplicável a esse título grande é 3 para 1. [WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 - Os três filtros de período do Painel gerencial mediram 40 px a 768 px de largura e 34 px a 1.280 e 1.440 px, nos três temas. A meta interna para ações verificadas é de 44 px.
 - O axe marcou 97 cenários para verificação adicional de contraste. Entre os elementos sinalizados estão textos sobrepostos aos gráficos, formulários e setas decorativas. O relatório automático registra esses pontos como indeterminados.
+
+A leitura de pixels complementou o contraste indeterminado de textos selecionados em `/entrar` e no acesso do Cliente. A prova mede a cor de fundo sob os próprios glifos no Chromium e a cor de texto aplicada pelo navegador. Em 54 medições nos três temas, a 390 e 1.280 px, a menor razão foi 5,95 para 1. Permanecem outras verificações de contraste fora dessa amostra.
