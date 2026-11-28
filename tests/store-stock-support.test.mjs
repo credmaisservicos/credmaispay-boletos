@@ -9,15 +9,17 @@ const historicalId = "00000000-0000-4000-8000-000000000002";
 const historicalVariantId = "00000000-0000-4000-8000-000000000003";
 const redirect = (path) => { throw Object.assign(new Error("redirect"), { path }); };
 
-function setupActions({ error = null, status = 200, allow = true } = {}) {
+function setupActions({ error = null, status = 200, allow = true, throws = false } = {}) {
   const calls = [];
   const context = {
     membership: { active: true, role: "store_admin", store_id: "unit" },
-    client: { rpc: async (name, args) => { calls.push({ name, args }); return { error, status }; } },
+    client: { rpc: async (name, args) => { calls.push({ name, args });
+      if (throws) throw new Error("Request interrupted");
+      return { error, status }; } },
   };
   const actions = loadTs("src/app/actions/products.ts", {
     "next/cache": { revalidatePath: () => {} },
-    "next/navigation": { redirect },
+    "next/navigation": { redirect, unstable_rethrow: (error) => { if (error.path) throw error; } },
     "zod": require("zod"),
     "@/lib/auth/access": { getAccessContext: async () => context },
     "@/lib/store/niches": { UNIT_KEYS: ["un"] },
@@ -142,7 +144,7 @@ test("stock can select a product beyond row 500 and labels an inactive variation
   assert.match(html, /Produto 501 \(estoque 2\)/);
   assert.match(html, /Produto de estoque desativado · Grande/);
   assert.deepEqual(read.filter(({ table }) => table !== "stock_movements").map(({ filter }) => filter), [
-    { store_id: "unit", track_stock: true }, { store_id: "unit", active: true },
+    { store_id: "unit", track_stock: true }, { store_id: "unit", active: true, "store_products.active": true, "store_products.track_stock": true },
   ]);
 });
 
@@ -168,6 +170,10 @@ test("a connection failure preserves the stock form and asks it to verify the hi
     form.set("back", "lista");
     await assert.rejects(actions.adjustStock(form), ({ path }) => path === "/loja/produtos?erro=1");
   }
+  const { actions, form } = setupActions({ throws: true });
+  const state = await actions.adjustStockFromForm({}, form);
+  assert.equal(state.error, "conexao");
+  assert.equal(state.values.note, "  Avaria na vitrine  ");
 });
 
 test("a stock read-only profile sees the history but has no movement form", async () => {

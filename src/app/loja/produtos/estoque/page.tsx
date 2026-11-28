@@ -53,8 +53,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const [productsResult, variantsResult, initial] = await Promise.all([
     readStockPages((from, to) => client.from("store_products").select("id, name, stock_qty, min_stock, active, sku, barcode")
       .eq("store_id", storeId).eq("track_stock", true).order("name").order("id").range(from, to)),
-    readStockPages((from, to) => client.from("product_variants").select("id, product_id, attributes, stock_qty, sku")
-      .eq("store_id", storeId).eq("active", true).order("created_at").order("id").range(from, to)),
+    readStockPages((from, to) => client.from("product_variants").select("id, product_id, attributes, stock_qty, sku, store_products!inner()")
+      .eq("store_id", storeId).eq("active", true).eq("store_products.active", true).eq("store_products.track_stock", true)
+      .order("created_at").order("id").range(from, to)),
     buildMovements(page),
   ]);
   let { data: movements, count: movementCount, error: movementError } = initial;

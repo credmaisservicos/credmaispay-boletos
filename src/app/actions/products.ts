@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { storeCan } from "@/lib/store/permissions";
@@ -163,7 +163,13 @@ export async function adjustStock(formData: FormData) {
 export type StockFormState = { error?: string; values?: { item: string; reason: string; quantity: string; note: string } };
 
 export async function adjustStockFromForm(_previous: StockFormState, formData: FormData): Promise<StockFormState> {
-  const error = await recordStockMovement(formData);
+  let error: string | null;
+  try {
+    error = await recordStockMovement(formData);
+  } catch (cause) {
+    unstable_rethrow(cause);
+    error = "conexao";
+  }
   if (error) {
     const raw = (key: string, max: number) => {
       const value = formData.get(key);

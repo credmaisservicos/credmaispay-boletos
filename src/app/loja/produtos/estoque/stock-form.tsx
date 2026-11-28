@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { unstable_rethrow } from "next/navigation";
 import { adjustStockFromForm, type StockFormState } from "@/app/actions/products";
 import { PendingSubmit } from "@/components/pending-submit";
 import { BarcodeScanButton } from "@/components/store/barcode-scan";
@@ -9,23 +8,12 @@ import { BarcodeScanButton } from "@/components/store/barcode-scan";
 export type StockOption = { value: string; label: string; codes: string[] };
 export type StockOptionGroup = { label: string | null; options: StockOption[] };
 
-const formValues = (data: FormData) => {
-  const text = (key: string) => { const value = data.get(key); return typeof value === "string" ? value : ""; };
-  return { item: text("item"), reason: text("reason"), quantity: text("quantity"), note: text("note").slice(0, 280) };
-};
-
 /** Movement form. A failed movement keeps what was typed, in memory only; the key (unit and product filter) starts a clean form elsewhere. */
 export function StockMovementForm({ groups, preselected, hint, filters, errors }: {
   groups: StockOptionGroup[]; preselected: string; hint: string;
   filters: { produto: string; motivo: string }; errors: Record<string, string>;
 }) {
-  const [state, action] = useActionState<StockFormState, FormData>(async (previous, data) => {
-    try { return await adjustStockFromForm(previous, data); }
-    catch (error) {
-      unstable_rethrow(error);
-      return { error: "conexao", values: formValues(data) };
-    }
-  }, {});
+  const [state, action] = useActionState<StockFormState, FormData>(adjustStockFromForm, {});
   const values = state.values;
   const message = state.error === "conexao" ? "A conexão falhou. Confira o histórico antes de tentar de novo." : state.error ? errors[state.error] ?? "Não foi possível movimentar o estoque. Tente de novo." : null;
   return <form action={action} key={JSON.stringify(values ?? {})}>
