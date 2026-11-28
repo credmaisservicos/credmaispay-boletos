@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { checkAvailability, notifyAvailabilityFailure } from "../deploy/monitor-externo.mjs";
+
+const ready = '{"ready":true}';
+const updates = "<main>Sistema em atualização</main>";
+const login = '<main class="auth-page">Entrar</main>';
+
+function fakeHost({ maintenance = false, readyBody = ready, apiStatus = 401 } = {}) {
+  return async (url, options) => {
+    assert.equal(options.redirect, "manual");
+    assert.equal(options.cache, "no-store");
+    if (url === "https://api.sejacredmais.com/rest/v1/") return new Response(null, { status: apiStatus });
+    if (maintenance) return new Response(updates, { status: 503 });
+    return new Response(url.endsWith("/api/ready") ? readyBody : login);
+  };
+}
+
+test("live external monitoring proves both panels, the API boundary and readiness", async () => {
+  const result = await checkAvailability("live", fakeHost());
+  assert.equal(result.status, "healthy");
+  assert.deepEqual(result.checks.map(({ http }) => http), [200, 200, 401, 200]);
+  assert.ok(result.checks.every(({ status }) => status === "available"));
+});
+
+test("planned maintenance distinguishes a masked readiness response from health", async () => {
+  const result = await checkAvailability("maintenance", fakeHost({ maintenance: true }));
+  assert.equal(result.status, "maintenance");
+  assert.deepEqual(result.checks.map(({ status }) => status), ["maintenance", "maintenance", "available", "not_observable"]);
+  assert.equal((await checkAvailability("live", fakeHost({ maintenance: true }))).status, "failed");
+});
+
+test("a failed readiness or anonymous API exposure is redacted and notifies the configured webhook", async () => {
+  const report = await checkAvailability("live", fakeHost({ readyBody: "private diagnostic", apiStatus: 200 }));
+  assert.equal(report.status, "failed");
+  assert.deepEqual(report.checks.filter(({ status }) => status === "failed").map(({ name }) => name), ["api", "prontidao"]);
+  const url = "https://alerts.example.invalid/receive";
+  const delivered = await notifyAvailabilityFailure(report, { url, token: "synthetic", fetcher: async (destination, request) => {
+    assert.equal(destination.href, url);
+    assert.equal(request.method, "POST");
+    assert.equal(request.redirect, "manual");
+    assert.equal(request.headers.Authorization, "Bearer synthetic");
+    assert.deepEqual(JSON.parse(request.body), report);
+    assert.doesNotMatch(request.body, /private diagnostic|synthetic/);
+    return new Response(null, { status: 204 });
+  } });
+  assert.equal(delivered, true);
+  await assert.rejects(notifyAvailabilityFailure(report, { url: "http://example.invalid" }), /HTTPS/);
+});
+
+test("normal responses avoid contacting the webhook", async () => {
+  const report = await checkAvailability("live", fakeHost());
+  assert.equal(await notifyAvailabilityFailure(report, { fetcher: () => { throw new Error("unexpected network call"); } }), false);
+});

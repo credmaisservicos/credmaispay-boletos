@@ -4,6 +4,8 @@
 
 Em 27/11/2026, o staging executou as provas abaixo na conta Asaas sandbox, com o app `58336b5f0a40` e vendas sintéticas. O teste de troca de cartão e Pix da loja passou em 15 de 15 verificações. O recorte de cancelamento, acordo e reentrega do webhook passou em 12 de 12. As lojas e matrículas de teste foram desativadas e os registros financeiros foram preservados. [STATUS da entrega](../prompts-entrega/STATUS.md)
 
+Em nova consulta somente leitura de 27/11/2026, a conta de sandbox retornou `bankAccountInfo=APPROVED`. A transferência vinculada ao teste continuava `PENDING` e sem identificador Pix de ponta a ponta. A recuperação do QR de uma cobrança sintética existente retornou HTTP 400. Em produção, o indicador geral da conta retornou `APPROVED` e os dados bancários retornaram `PENDING`.
+
 ## Preparar a execução
 
 1. Use o mesmo commit do release em homologação, com Supabase isolado, fixtures sintéticas, Asaas sandbox e credenciais próprias. Confira o destino do webhook, `/api/ready` e o ambiente efetivo na tela do Asaas antes de emitir a primeira cobrança. [Ambiente de homologação](../release/homologacao.md) · [Configuração da integração](../integrations/asaas.md)

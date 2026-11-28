@@ -12,10 +12,17 @@ Requisições públicas HTTPS `HEAD` devolveram `Server: cloudflare` e `CF-Ray` 
 
 O [AGENTS.md](../../AGENTS.md) documenta a restrição `cloudflare-only` no Traefik. Os cabeçalhos públicos confirmam o caminho pelo Cloudflare. A lista de origens permitidas no Traefik, os limites efetivos do GoTrue, os schemas expostos pelo PostgREST e as regras do WAF seguem sem conferência da configuração ativa.
 
+## Conferência da configuração ativa em 27/11/2026
+
+- As rotas HTTPS do operador, da loja, da API e de staging usam `cloudflare-only`. As 22 faixas da configuração coincidem com as listas oficiais. Uma requisição HTTPS por host a partir da origem local recebeu 403 nos três casos. [Faixas IPv4](https://www.cloudflare.com/ips-v4) · [Faixas IPv6](https://www.cloudflare.com/ips-v6)
+- O PostgREST ativo publica `public`, `storage` e `graphql_public`. O endpoint público da API devolveu 401 em consulta anônima.
+- A imagem do Auth ativo é `supabase/gotrue:v2.186.0`. A conferência da inicialização encontrou os padrões dessa versão para limites e cabeçalho de rate limit. O teste do IP efetivo atrás dos proxies e a configuração do WAF seguem em investigação. [Configuração da versão instalada](https://github.com/supabase/auth/blob/v2.186.0/internal/conf/configuration.go) · [Limites do Auth](https://supabase.com/docs/guides/auth/rate-limits)
+- O aplicativo retornou `Strict-Transport-Security: max-age=31536000` nos dois logins internos. As respostas públicas de manutenção e da API consultadas nessa rodada vieram sem esse cabeçalho.
+
 ## Conferência com o administrador da infraestrutura
 
-- Confirmar que as rotas da loja, do operador e da API usam `cloudflare-only` e as faixas publicadas pelo Cloudflare. Em homologação, usar clientes sintéticos com IPs distintos para confirmar que o serviço Auth mantém limites por IP e recebe a identificação do visitante através dos proxies confiáveis. [Cabeçalhos do Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/)
-- Registrar apenas os valores efetivos de `GOTRUE_RATE_LIMIT_*` e os schemas em `PGRST_DB_SCHEMAS`. Conferir que `private` fica fora da API e que os limites por IP do Auth complementam os limites por conta do app. [Configuração do Auth auto-hospedado](https://supabase.com/docs/guides/self-hosting/auth/config)
+- Em homologação, usar clientes sintéticos com IPs distintos para confirmar que o serviço Auth mantém limites por IP e recebe a identificação do visitante através dos proxies confiáveis. [Cabeçalhos do Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/)
+- Conferir em homologação que os limites por IP do Auth complementam os limites por conta do app. [Configuração do Auth auto-hospedado](https://supabase.com/docs/guides/self-hosting/auth/config)
 - Conferir as regras de limite por IP para escritas em `/entrar`, `/api/cliente/entrar`, `/api/cliente/codigo` e `/api/ficha/*`. Validar em homologação com a mesma política. Avaliar bloqueios indevidos em lojas que compartilham a conexão. [Limites de requisições do Cloudflare](https://developers.cloudflare.com/waf/rate-limiting-rules/)
 - A configuração local dos painéis emite HSTS nas builds de produção com duração de um ano. Na primeira publicação, conferir o cabeçalho nos hosts dos painéis. A API tem configuração própria. Se for configurada na borda, aplicar ao host da API sem ampliar a política para os demais projetos. [HSTS no Cloudflare](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/http-strict-transport-security/)
 
