@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ErrorNote } from "@/components/ui";
-import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, monthlyReportsConfigured, requiredHeartbeatJobs, scheduledHeartbeat, type Heartbeat } from "@/lib/health";
+import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, monthlyReportsScheduled, requiredHeartbeatJobs, scheduledHeartbeat, type Heartbeat } from "@/lib/health";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
@@ -110,7 +110,7 @@ export default async function OperatorHealthPage() {
   const asaasEnabled = process.env.ASAAS_ENABLED === "true";
   const asaasConfigured = Boolean(getBankConfig());
   const requiredJobs = requiredHeartbeatJobs({
-    monthlyReports: monthlyReportsConfigured(),
+    monthlyReports: monthlyReportsScheduled(),
     ai: aiReviewConfigured(), asaasEnabled, asaasConfigured, bureau: bureauConfigured(),
     storeWebhooks: process.env.STORE_WEBHOOKS_ENABLED === "true", vision: Boolean(process.env.VISION_URL && process.env.VISION_TOKEN),
   });

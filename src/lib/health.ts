@@ -48,6 +48,10 @@ export function monthlyReportsConfigured() {
   return Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
 }
 
+export function monthlyReportsScheduled() {
+  return monthlyReportsConfigured() && process.env.MONTHLY_REPORTS_SCHEDULED !== "false";
+}
+
 export function requiredHeartbeatJobs({
   ai, asaasEnabled, asaasConfigured, bureau, storeWebhooks, vision, monthlyReports,
 }: {

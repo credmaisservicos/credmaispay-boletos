@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { asaasRequest, missingRequiredWebhookEvents } from "@/lib/bank/asaas-api";
 import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
-import { ASAAS_WEBHOOK_STALE_AFTER_MINUTES, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, heartbeatProblems, heartbeatWriteError, monthlyReportsConfigured, requiredHeartbeatJobs, shouldSuppressHealthAlert, staleAsaasWebhookProblem, type HealthAlertDelivery, type Heartbeat } from "@/lib/health";
+import { ASAAS_WEBHOOK_STALE_AFTER_MINUTES, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, heartbeatProblems, heartbeatWriteError, monthlyReportsScheduled, requiredHeartbeatJobs, shouldSuppressHealthAlert, staleAsaasWebhookProblem, type HealthAlertDelivery, type Heartbeat } from "@/lib/health";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -135,7 +135,7 @@ export async function POST(request: Request) {
   const heartbeats = (beats ?? []) as Heartbeat[];
   // This run records its own result below; do not report the monitor as missing by removing its heartbeat.
   const requiredJobs = requiredHeartbeatJobs({
-    monthlyReports: monthlyReportsConfigured(),
+    monthlyReports: monthlyReportsScheduled(),
     ai: aiReviewConfigured(), asaasEnabled, asaasConfigured: Boolean(bankConfig), bureau: bureauConfigured(),
     storeWebhooks: process.env.STORE_WEBHOOKS_ENABLED === "true", vision: visionEnabled,
   });

@@ -139,6 +139,16 @@ test("configured bureau cron records its first queue-query failure and is requir
   assert.match(inbox, /heartbeatProblems\([^;]+, now, requiredJobs\)/);
 });
 
+test("monthly report health can omit an intentionally unscheduled provider", () => {
+  const email = { RESEND_API_KEY: "fake", RESEND_FROM_EMAIL: "from@example.invalid" };
+  const configured = loadTs("src/lib/health.ts", { "server-only": {} }, email);
+  assert.equal(configured.monthlyReportsScheduled(), true);
+  const unscheduled = loadTs("src/lib/health.ts", { "server-only": {} }, { ...email, MONTHLY_REPORTS_SCHEDULED: "false" });
+  assert.equal(unscheduled.monthlyReportsConfigured(), true);
+  assert.equal(unscheduled.monthlyReportsScheduled(), false);
+  assert.equal(health.monthlyReportsScheduled(), false);
+});
+
 test("health expects first heartbeats only for scheduled optional routines", () => {
   const settings = { ai: false, asaasEnabled: false, asaasConfigured: false, bureau: false, storeWebhooks: false, vision: false, monthlyReports: false };
   assert.equal(health.requiredHeartbeatJobs(settings).size, 0);
