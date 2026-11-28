@@ -26,7 +26,8 @@ begin
     or v_result#>>'{rows,0,open_cents}' is distinct from '3000'
     or v_result#>>'{rows,0,overdue_cents}' is distinct from '1000'
     or v_second#>>'{rows,0,cpf}' is distinct from '19000000002'
-    or v_second#>>'{rows,0,open_cents}' is distinct from '0' then
+    or v_second#>>'{rows,0,open_cents}' is distinct from '0'
+    or public.operator_customer_list(null,'',1,2) is distinct from '{"total":2,"rows":[]}'::jsonb then
     raise exception 'customer list page counts, representatives or balances differ: %, %',v_result,v_second;
   end if;
   v_scoped:=public.operator_customer_list('newer',null,1,0);
@@ -42,6 +43,19 @@ begin
   if v_birthday->>'total' is distinct from '1' or v_birthday#>>'{rows,0,sort_day}' is distinct from '20'
     or v_birthday#>>'{rows,0,purchases}' is distinct from '1' then
     raise exception 'birthday search ignored the other matching registration: %',v_birthday;
+  end if;
+end$$;
+reset role;
+
+update public.customers set created_at=now() where cpf='19000000001';
+select set_config('qa.customer_list.tie_name', (
+  select full_name from public.customers where cpf='19000000001' order by id limit 1
+), true);
+set local role authenticated;
+do $$begin
+  if public.operator_customer_list(null,null,1,0)#>>'{rows,0,name}'
+    is distinct from current_setting('qa.customer_list.tie_name') then
+    raise exception 'the unfiltered page did not break equal timestamps by customer ID';
   end if;
 end$$;
 reset role;
