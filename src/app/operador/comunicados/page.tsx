@@ -58,9 +58,6 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     <OperatorRelatedNav current="comunicados" role={membership.operator_role} />
     {params.enviado && <div className="info-banner" role="status">Comunicado publicado{Number(params.emails) ? ` e enviado por e-mail para ${params.emails} loja(s)` : ""}.</div>}
     {params.duplicado && <div className="info-banner" role="status">Nova publicação agendada. Leituras e notificações anteriores não foram copiadas.</div>}
-    {params.editado && <div className="info-banner" role="status">Comunicado atualizado.</div>}
-    {params.cancelado && <div className="info-banner" role="status">Comunicado cancelado. Ele saiu do painel das lojas.</div>}
-    {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Confira o título, o texto e o público."}</ErrorNote>}
     {Boolean(storesError) && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
 
     {canManage && <div className="task-workspace">
@@ -76,7 +73,10 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
         </aside>
       </div>
     </div>}
-    <section className="ob-card" id="comunicados-enviados">
+    <section className="ob-card scroll-mt-24" id="comunicados-enviados">
+      {params.editado && <div className="info-banner" role="status">Comunicado atualizado.</div>}
+      {params.cancelado && <div className="info-banner" role="status">Comunicado cancelado. Ele saiu do painel das lojas.</div>}
+      {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Confira o título, o texto e o público."}</ErrorNote>}
       <div className="ob-head"><div><h2>Enviados</h2><p>O número ao lado mostra quantas lojas leram e o tamanho atual do público.</p></div></div>
       {!dashboard ? <ErrorNote retry>Não foi possível carregar os comunicados.</ErrorNote> : announcements.length === 0 ? <div className="cm-empty"><strong>Nenhum comunicado ainda.</strong><span>{canManage ? "Escreva o primeiro no formulário acima. Ele aparece no painel das lojas e aqui você acompanha quantas leram." : "Os comunicados publicados para as lojas aparecerão aqui."}</span></div> : <ul className="action-list">{announcements.map((item) => <li key={item.id} className="action-item">
         <div className="min-w-0"><strong>{item.title}</strong><small>{Date.parse(item.visible_from) > Date.parse(item.created_at) + 60_000 ? `Agendado para ${formatDateTime(item.visible_from)}` : formatDateTime(item.created_at)} · {item.audience === "all" ? "Todas as lojas" : item.audience === "segment" ? `Segmento ${SEGMENTS[item.segment ?? ""] ?? item.segment}` : item.target_name ?? "Uma loja"}</small><p className="mt-1 text-[12px] whitespace-pre-wrap">{item.body}</p>
