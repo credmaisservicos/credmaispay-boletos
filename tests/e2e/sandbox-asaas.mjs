@@ -13,6 +13,7 @@ const ASAAS = "https://api-sandbox.asaas.com/v3";
 if (process.env.ASAAS_ENV !== "sandbox" || process.env.ASAAS_ENABLED !== "true") { console.log("Asaas não está em sandbox: teste não executado."); process.exit(1); }
 const tag = Date.now().toString(36);
 const results = []; let failures = 0;
+const qaUserIds = [];
 const group = (name) => results.push(`\n## ${name}`);
 const check = (n, ok, d = "") => { results.push(`${ok ? "OK  " : "FAIL"} ${n}${d && !ok ? ` — ${d}` : ""}`); if (!ok) failures++; return ok; };
 const note = (text) => results.push(`     ${text}`);
@@ -30,12 +31,15 @@ const rows = async (p) => (await service("GET", `/rest/v1/${p}`)).data ?? [];
 const rpc = (s, n, a) => call("POST", `/rest/v1/rpc/${n}`, { token: s.access_token, body: a });
 async function appPost(path, body) {
   const r = await fetch(`${STORE_HOST}${path}`, { method: "POST", headers: { Origin: STORE_HOST, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  return { status: r.status, data: await r.json() };
+  return { status: r.status, data: await r.json().catch(() => null) };
 }
 async function makeUser(label) {
   const email = `sandbox-asaas-${label}-${tag}@example.com`, password = randomBytes(18).toString("base64url");
   const c = await service("POST", "/auth/v1/admin/users", { email, password, email_confirm: true });
+  if (!c.ok || typeof c.data?.id !== "string") throw new Error("Falha ao criar usuário de sandbox");
+  qaUserIds.push(c.data.id);
   const l = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
+  if (!l.ok || !l.data?.access_token) throw new Error("Falha ao autenticar usuário de sandbox");
   return { id: c.data.id, session: l.data };
 }
 async function makeOperator(label, role) {
@@ -112,10 +116,24 @@ try {
     const sale = await rpc(S, "complete_sale", { p_application_id: app.id, p_first_due_on: firstDue });
     return { app, saleId: approved.ok && sale.ok ? sale.data : null, error: approved.ok ? JSON.stringify(sale.data).slice(0, 200) : JSON.stringify(approved.data).slice(0, 200) };
   }
+  async function acceptSale(sale) {
+    const link = (await rpc(S, "create_portal_link", { p_sale_id: sale.saleId })).data;
+    const contract = (await rows(`sale_contracts?sale_id=eq.${sale.saleId}&select=body_sha256`))[0];
+    return appPost("/api/contratos/aceite", {
+      token: link, full_name: `Cliente Sandbox ${tag}`, sha256: contract?.body_sha256, accepted: true,
+    });
+  }
   const saleA = await makeSale(10000, 3, 18000, day(20));
   check("venda A (com entrada) concluída", typeof saleA?.saleId === "string", saleA?.error);
   const saleB = await makeSale(0, 3, 21000, day(20));
   check("venda B concluída", typeof saleB?.saleId === "string", saleB?.error);
+  check("antecipação não liberada sem contrato aceito", (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=id`)).length === 0);
+  for (const [label, sale] of [["A", saleA], ["B", saleB]]) {
+    const accepted = await acceptSale(sale);
+    if (!check(`contrato da venda ${label} aceito antes da cobrança`, accepted.data?.result === "accepted", `HTTP ${accepted.status} ${accepted.data?.result ?? ""}`)) {
+      throw new Error("O aceite do contrato é necessário para a prova de cobrança.");
+    }
+  }
   const instA = await rows(`installments?sale_id=eq.${saleA.saleId}&select=id,installment_number,amount_cents,status&order=installment_number`);
   const instB = await rows(`installments?sale_id=eq.${saleB.saleId}&select=id,installment_number,amount_cents,status&order=installment_number`);
 
@@ -177,6 +195,8 @@ try {
   group("Quitação antecipada");
   const payoffSale = await makeSale(0, 3, 21000, day(20));
   check("venda de teste para quitação concluída", typeof payoffSale?.saleId === "string", payoffSale?.error);
+  const payoffContract = await acceptSale(payoffSale);
+  check("contrato da quitação aceito", payoffContract.data?.result === "accepted", `HTTP ${payoffContract.status}`);
   const payoff = await customerPost("/api/cliente/quitacao", { sale_id: payoffSale.saleId });
   check("Pix de quitação emitido", payoff.status === 200, `${payoff.status} ${JSON.stringify(payoff.data).slice(0, 160)}`);
   const payoffOp = (await operations(storeId)).filter((op) => op.kind === "charge" && !issued.some((item) => item.id === op.id)).at(-1);
@@ -188,6 +208,10 @@ try {
   const saleC = await makeSale(10000, 3, 18000, day(20));
   const saleD = await makeSale(10000, 3, 18000, day(20));
   check("vendas C e D concluídas", typeof saleC?.saleId === "string" && typeof saleD?.saleId === "string");
+  for (const [label, sale] of [["C", saleC], ["D", saleD]]) {
+    const accepted = await acceptSale(sale);
+    check(`contrato da venda ${label} aceito`, accepted.data?.result === "accepted", `HTTP ${accepted.status}`);
+  }
   const firstPix = await action(ADMIN_HOST, `/operador/solicitacoes/${saleC.app.id}`, FI, "createEntryCharge", { sale_id: saleC.saleId, application_id: saleC.app.id, method: "customer_pix" });
   const cardSwitch = await action(ADMIN_HOST, `/operador/solicitacoes/${saleC.app.id}`, FI, "createEntryCharge", { sale_id: saleC.saleId, application_id: saleC.app.id, method: "card" });
   check("troca do Pix do cliente para cartão", firstPix.redirect.includes("entrada=1") && cardSwitch.redirect.includes("entrada=1"), `${firstPix.redirect} | ${cardSwitch.redirect}`);
@@ -210,11 +234,6 @@ try {
   group("Antecipação à loja (contrato aceito → aprovação → Pix no sandbox)");
   check("parcelas e entrada pagas não geram repasse por parcela", (await rows(`store_payouts?store_id=eq.${storeId}&source=neq.advance&select=id`)).length === 0);
   const saleARow = (await rows(`sales?id=eq.${saleA.saleId}&select=sale_amount_cents,commission_cents`))[0];
-  check("antecipação ainda não liberada sem contrato aceito", (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=id`)).length === 0);
-  const link = (await rpc(S, "create_portal_link", { p_sale_id: saleA.saleId })).data;
-  const contract = (await call("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleA.saleId}&select=body_sha256`, { token: S.access_token })).data?.[0];
-  const accepted = await appPost("/api/contratos/aceite", { token: link, full_name: `Cliente Sandbox ${tag}`, sha256: contract?.body_sha256, accepted: true });
-  check("cliente aceita o contrato da venda A com hash do PDF", accepted.data.result === "accepted", JSON.stringify(accepted.data));
   const evidence = (await rows(`sale_contracts?sale_id=eq.${saleA.saleId}&select=accepted_pdf_sha256,accepted_channel`))[0];
   check("hash do PDF aceito persistido", /^[0-9a-f]{64}$/.test(evidence?.accepted_pdf_sha256 ?? "") && evidence.accepted_channel === "portal_link");
   const advance = await waitFor("antecipação", async () => (await rows(`store_payouts?sale_id=eq.${saleA.saleId}&source=eq.advance&select=id,status,amount_cents,gross_cents,commission_cents`))[0] ?? null, 20);
@@ -223,7 +242,8 @@ try {
   const cronBefore = await fetch(`${ADMIN_HOST}/api/cron/repasses`, { method: "POST", headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } });
   check("envio automático não paga antecipação sem aprovação", cronBefore.ok && (await operations(storeId)).every((op) => op.kind !== "transfer"));
   if (advance) {
-    const approve = await action(ADMIN_HOST, "/operador/repasses", FI, "approveStoreAdvance", { payout_id: advance.id });
+    const freshFinance = await makeOperator("repasse", "finance");
+    const approve = await action(ADMIN_HOST, "/operador/repasses", freshFinance.session, "approveStoreAdvance", { payout_id: advance.id });
     check("financeiro aprova a antecipação", approve.redirect.includes("antecipacao=aprovada"), `${approve.status} ${approve.redirect}`);
   }
   const cron = await fetch(`${ADMIN_HOST}/api/cron/repasses`, { method: "POST", headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } });
@@ -241,7 +261,12 @@ try {
     await service("PATCH", `/rest/v1/stores?id=eq.${storeId}`, { active: false }, { Prefer: "return=minimal" });
     note(`loja ${storeId} desativada; registros financeiros sandbox preservados`);
   }
+  for (const id of qaUserIds) {
+    const disabled = await service("PATCH", `/rest/v1/user_memberships?user_id=eq.${id}`, { active: false }, { Prefer: "return=minimal" });
+    if (!disabled.ok) check("encerrar acesso do usuário sintético", false, `HTTP ${disabled.status}`);
+  }
   console.log(results.join("\n"));
   const total = results.filter((line) => /^(OK|FAIL)/.test(line)).length;
   console.log(`${total - failures}/${total} ok`);
+  if (failures) process.exitCode = 1;
 }

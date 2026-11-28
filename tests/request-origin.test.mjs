@@ -29,6 +29,19 @@ test("protected write routes accept only a trusted browser origin before opening
   }
 });
 
+test("single-host deployments allow only the configured HTTPS origin for writes", async () => {
+  const staging = "https://staging.example.test";
+  const send = (proxy, origin) => proxy(new NextRequest("http://127.0.0.1:3000/api/contratos/aceite", {
+    method: "POST", headers: { Origin: origin, "X-Forwarded-Host": new URL(staging).host },
+  }));
+  const single = buildProxy({ NODE_ENV: "production", APP_URL: staging });
+  assert.equal((await send(single, staging)).status, 200);
+  assert.equal((await send(single, "https://other.example.test")).status, 403);
+  assert.equal((await send(buildProxy({ NODE_ENV: "production", APP_URL: "not a URL" }), staging)).status, 403);
+  const split = buildProxy({ NODE_ENV: "production", STORE_HOST: new URL(store).host, ADMIN_HOST: new URL(operator).host, APP_URL: staging });
+  assert.equal((await send(split, staging)).status, 403);
+});
+
 test("reads proceed without an origin, as do webhook and cron writes with their own authentication", async () => {
   const proxy = buildProxy();
   for (const [method, path] of [["GET", "/pagar/public"], ["POST", "/api/webhooks/asaas"], ["POST", "/api/cron/notificacoes"]]) {

@@ -131,7 +131,14 @@ function allowsBrowserWrite(request: NextRequest) {
   if (!origin && (path === "/api/v1/produtos" || path === "/api/v1/clientes") && request.method === "POST" && !request.headers.has("cookie")
     && /^Bearer cmp_(live|test)_[A-Za-z0-9_-]{43}$/i.test(request.headers.get("authorization") ?? "")) return true;
   if (!origin) return false;
-  if ([process.env.STORE_HOST, process.env.ADMIN_HOST].some(host => host && origin === `https://${host.toLowerCase()}`)) return true;
+  const panelHosts = [process.env.STORE_HOST, process.env.ADMIN_HOST].filter((host): host is string => Boolean(host));
+  if (panelHosts.some(host => origin === `https://${host.toLowerCase()}`)) return true;
+  if (!panelHosts.length && process.env.APP_URL) {
+    try {
+      const configured = new URL(process.env.APP_URL);
+      if (configured.protocol === "https:" && origin === configured.origin) return true;
+    } catch { /* Ignore an invalid configured origin. */ }
+  }
   const localHost = request.headers.get("host") ?? request.nextUrl.host;
   return process.env.NODE_ENV !== "production" && /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(localHost)
     && origin === `${request.nextUrl.protocol}//${localHost}`;
