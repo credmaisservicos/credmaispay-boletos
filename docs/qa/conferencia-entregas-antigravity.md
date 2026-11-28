@@ -49,6 +49,12 @@ Os 204 recibos de cada ambiente têm o mesmo hash e correspondem aos arquivos do
 
 No item F15-04, o gatilho que bloqueia o cancelamento de venda com cobrança Asaas ativa está habilitado em homologação e produção, com a mesma definição da função nos dois bancos. O arquivo histórico 202611220241 segue sem recibo. A conferência estabelece a presença do objeto. A homologação financeira tem evidências próprias. [Homologação Asaas](homologacao-asaas.md)
 
+## Estrutura conferida nos dois bancos
+
+Na versão `d8e3720a89a1`, os catálogos de `public`, `private` e `ops` coincidiram entre produção e homologação. Comparei 1.368 rotinas e 5.842 itens de estrutura, incluindo tabelas, colunas, restrições, índices, gatilhos, políticas e views. As permissões efetivas de `anon`, `authenticated` e `service_role` coincidiram.
+
+O PostgreSQL 17.12 descartável, reconstruído a partir do candidato da migration 495, encontrou o mesmo conjunto. A função de cadastro manual refletiu a alteração candidata. Nos outros oito itens, as diferenças vieram da qualificação de funções do `pgcrypto` e dos aliases exibidos pelo PostgreSQL 15.8. A qualificação de `pgcrypto` coincidiu com o mesmo `search_path`. A conferência cobre a estrutura atual e os acessos consultados. O histórico permanece com 274 arquivos sem recibo individual. [Registro da publicação](../release/registro/release-d8e3720a89a1.md)
+
 ## Ensaio de desativação do piloto
 
 Duas lojas sintéticas testaram o piloto de métricas no banco de homologação do release `7f39f0f6026b`. A unidade incluída registrou os eventos, e a outra ficou fora da coleta. Depois da desativação, a importadora concluiu outro lote, os eventos anteriores ficaram preservados e a alteração apareceu no histórico. A transação foi revertida e o ambiente confirmou o mesmo estado desligado e a mesma revisão. A D18 continua necessária para iniciar a operação com unidades reais. A consulta dos dois bancos confirmou `metricas_de_uso` e `network_fee_pix` desligados, na revisão zero e sem unidades incluídas. O credenciamento também tem zero unidades com o piloto habilitado.
