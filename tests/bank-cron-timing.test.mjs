@@ -167,6 +167,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
     { provider: "asaas", hour_start: "2026-11-27T12:00:00Z", request_count: 1, failure_count: 1, total_ms: 310, max_ms: 310 },
   ], error: null };
   let paused = false;
+  let bureauEnabled = false;
   let checks = { data: [
     { check_key: "imports_pending", item_count: 3 },
     { check_key: "store_webhooks_pending", item_count: 0 },
@@ -187,6 +188,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
     "@/lib/provider-observability": { PROVIDERS: { asaas: "Asaas", openai: "OpenAI" } },
     "@/lib/bank/asaas": { getBankConfig: () => null },
     "@/lib/ai/credit-review": { aiReviewConfigured: () => false },
+    "@/lib/bureau/ecredpro": { bureauConfigured: () => bureauEnabled },
     "@/lib/ui/labels": { formatDateTime: () => "27/11/2026" },
     "@/lib/operator/context": { requireOperator: async () => ({
       client: {
@@ -226,6 +228,10 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   assert.match(html, /<strong>E-mail<\/strong><small>Enviado<\/small>/);
   assert.match(html, /<strong>WhatsApp<\/strong><small>Envio parcial<\/small>/);
   assert.match(html, /<strong>OpenAI<\/strong><small>Sem chamadas registradas/);
+  assert.match(html, /Consultas de crédito \(bureau\)<\/strong><\/div><span class="sd-state">Aguardando configuração/);
+  bureauEnabled = true;
+  const configuredPage = renderToStaticMarkup(await Page());
+  assert.match(configuredPage, /Consultas de crédito \(bureau\)<\/strong><\/div><span class="sd-state">nunca executou/);
   providerMetrics = { data: null, error: { code: "unavailable" } };
   checks = { data: [{ check_key: "imports_pending", item_count: null }], error: null };
   const oldDatabase = renderToStaticMarkup(await Page());

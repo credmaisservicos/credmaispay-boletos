@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { asaasRequest, missingRequiredWebhookEvents } from "@/lib/bank/asaas-api";
 import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
-import { ASAAS_WEBHOOK_STALE_AFTER_MINUTES, asaasConfigurationProblem, BANK_JOBS, HEALTH_CHECKS, heartbeatProblems, heartbeatWriteError, shouldSuppressHealthAlert, staleAsaasWebhookProblem, type HealthAlertDelivery, type Heartbeat } from "@/lib/health";
+import { ASAAS_WEBHOOK_STALE_AFTER_MINUTES, asaasConfigurationProblem, BANK_JOBS, HEALTH_CHECKS, heartbeatProblems, heartbeatWriteError, requiredHeartbeatJobs, shouldSuppressHealthAlert, staleAsaasWebhookProblem, type HealthAlertDelivery, type Heartbeat } from "@/lib/health";
 import { logger } from "@/lib/logger";
 import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -135,7 +135,10 @@ export async function POST(request: Request) {
   // Bank jobs only run with the bank key; without it their heartbeat is not expected.
   const heartbeats = ((beats ?? []) as Heartbeat[]).filter((beat) => !BANK_JOBS.has(beat.job) || bankConfig);
   // This run records its own result below; do not report the monitor as missing by removing its heartbeat.
-  const requiredJobs = new Set([...(aiReviewConfigured() ? ["analise_ia"] : []), ...(asaasEnabled ? ["asaas_config"] : []), ...(visionEnabled ? ["vision"] : []), ...(bureauConfigured() ? ["bureau"] : [])]);
+  const requiredJobs = requiredHeartbeatJobs({
+    ai: aiReviewConfigured(), asaasEnabled, asaasConfigured: Boolean(bankConfig), bureau: bureauConfigured(),
+    storeWebhooks: process.env.STORE_WEBHOOKS_ENABLED === "true", vision: visionEnabled,
+  });
   const jobProblems = heartbeatProblems(heartbeats, Date.now(), requiredJobs).filter((problem) => problem.job !== "saude" && problem.job !== "asaas_config" && problem.job !== "asaas_webhook");
   if (bankConfigError) jobProblems.push({ job: "asaas_config", label: "Configuração do Asaas", problem: "configuração inválida" });
   if (contractArtifactsCleanupFailed) jobProblems.push({ job: "contract_identity_cleanup", label: "Imagens do aceite", problem: "remoção pendente" });

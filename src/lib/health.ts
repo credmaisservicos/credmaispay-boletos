@@ -42,6 +42,25 @@ HEARTBEAT_LIMITS.identity_capture_cleanup = { label: "Limpeza de capturas de ide
 /** Jobs that only run with the Asaas integration on; without it their heartbeat is not expected. */
 export const BANK_JOBS = new Set(["repasses", "boletos", "pix_automatico", "asaas_webhook_worker"]);
 
+export function requiredHeartbeatJobs({
+  ai, asaasEnabled, asaasConfigured, bureau, storeWebhooks, vision,
+}: {
+  ai: boolean;
+  asaasEnabled: boolean;
+  asaasConfigured: boolean;
+  bureau: boolean;
+  storeWebhooks: boolean;
+  vision: boolean;
+}) {
+  const jobs = new Set(asaasEnabled && asaasConfigured ? BANK_JOBS : []);
+  if (ai) jobs.add("analise_ia");
+  if (asaasEnabled) jobs.add("asaas_config");
+  if (bureau) jobs.add("bureau");
+  if (storeWebhooks) jobs.add("store_webhooks");
+  if (vision) jobs.add("vision");
+  return jobs;
+}
+
 export const ASAAS_WEBHOOK_STALE_AFTER_MINUTES = 15;
 export const HEALTH_ALERT_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export type HealthAlertDelivery = "sent" | "partial" | "failed" | "unavailable";

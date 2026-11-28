@@ -80,7 +80,19 @@ test("configured bureau cron records its first queue-query failure and is requir
   const healthRoute = readFileSync(new URL("../src/app/api/cron/saude/route.ts", import.meta.url), "utf8");
   assert.match(cron, /if \(error\)[\s\S]*?admin\.rpc\("record_heartbeat",\s*\{\s*p_job:\s*"bureau",\s*p_ok:\s*false,\s*p_error:\s*"consultation_queue_unavailable"/);
   assert.ok(cron.indexOf('p_job: "bureau", p_ok: false') < cron.indexOf('error: heartbeatError ? "heartbeat_failed" : "query_failed"'));
-  assert.match(healthRoute, /bureauConfigured\(\)[\s\S]{0,80}\["bureau"\]/);
+  assert.match(healthRoute, /requiredHeartbeatJobs\(\{[\s\S]*?bureau: bureauConfigured\(\)/);
+});
+
+test("health expects first heartbeats only for scheduled optional routines", () => {
+  const settings = { ai: false, asaasEnabled: false, asaasConfigured: false, bureau: false, storeWebhooks: false, vision: false };
+  assert.equal(health.requiredHeartbeatJobs(settings).size, 0);
+  const invalidAsaas = health.requiredHeartbeatJobs({ ...settings, asaasEnabled: true });
+  assert.deepEqual([...invalidAsaas], ["asaas_config"]);
+  const enabled = health.requiredHeartbeatJobs({ ...settings, ai: true, asaasEnabled: true, asaasConfigured: true, bureau: true, storeWebhooks: true, vision: true });
+  const problems = health.heartbeatProblems([], Date.now(), enabled);
+  for (const job of ["analise_ia", "boletos", "repasses", "pix_automatico", "asaas_webhook_worker", "bureau", "store_webhooks", "vision"]) {
+    assert.equal(problems.find((problem) => problem.job === job)?.problem, "nunca executou");
+  }
 });
 
 test("failed notification queue items are included in health attention", () => {

@@ -3,8 +3,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ErrorNote } from "@/components/ui";
-import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, requiredHeartbeatJobs, type Heartbeat } from "@/lib/health";
 import { getBankConfig } from "@/lib/bank/asaas";
+import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { aiReviewConfigured } from "@/lib/ai/credit-review";
@@ -101,15 +102,19 @@ export default async function OperatorHealthPage() {
   const byJob = new Map(heartbeats.map((beat) => [beat.job, beat]));
   const paused = !beatsError && cronPaused(heartbeats);
   const asaasEnabled = process.env.ASAAS_ENABLED === "true";
-  const requiredJobs = new Set([...(aiReviewConfigured() ? ["analise_ia"] : []), ...(asaasEnabled ? ["asaas_config"] : []), ...(process.env.VISION_URL && process.env.VISION_TOKEN ? ["vision"] : [])]);
+  const asaasConfigured = Boolean(getBankConfig());
+  const requiredJobs = requiredHeartbeatJobs({
+    ai: aiReviewConfigured(), asaasEnabled, asaasConfigured, bureau: bureauConfigured(),
+    storeWebhooks: process.env.STORE_WEBHOOKS_ENABLED === "true", vision: Boolean(process.env.VISION_URL && process.env.VISION_TOKEN),
+  });
   const problems = new Map((beatsError ? [] : heartbeatProblems(heartbeats, now, requiredJobs)).map((item) => [item.job, item.problem]));
-  const asaasConfigProblem = asaasConfigurationProblem(asaasEnabled, Boolean(getBankConfig()));
+  const asaasConfigProblem = asaasConfigurationProblem(asaasEnabled, asaasConfigured);
   if (asaasConfigProblem) problems.set("asaas_config", "configuração inválida");
   else problems.delete("asaas_config");
   const queues = ((checks ?? []) as { check_key: string; item_count: number }[]).map((row) => ({ ...row, count: Number(row.item_count), meta: HEALTH_CHECKS[row.check_key] }));
   const offsiteMissing = String(byJob.get("backup")?.details?.info ?? "").includes("offsite=not_configured");
   const healthDataErrors = [beatsError, checksError, failuresError, storesWithoutAccountError, anomalyError, providerMetricsError].filter(Boolean).length;
-  const attention = queues.filter((row) => row.count > 0 && row.meta?.alert).length + [...problems.keys()].filter((job) => job !== "repasses" || byJob.has("repasses")).length + (storesWithoutAccount ? 1 : 0) + (offsiteMissing && !problems.has("backup") ? 1 : 0) + (anomalies?.length ? 1 : 0) + healthDataErrors;
+  const attention = queues.filter((row) => row.count > 0 && row.meta?.alert).length + problems.size + (storesWithoutAccount ? 1 : 0) + (offsiteMissing && !problems.has("backup") ? 1 : 0) + (anomalies?.length ? 1 : 0) + healthDataErrors;
   const alert = byJob.get("alerta");
   const alertChannels = Object.entries(ALERT_CHANNEL_LABELS).flatMap(([key, label]) => {
     const state = alert?.details?.[key];
