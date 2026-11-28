@@ -216,6 +216,20 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       </div>
     </header>
 
+    {/* Result of the action just taken: right under the header, where the person is looking. */}
+    {enviada && !justSent && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
+    {entrada && <div className="info-banner" role="status">{sale?.entry_charge_method === "store_pix" ? "Pix para envio da entrada gerado. Este código é da loja para a CredMaisPay; não o envie ao cliente." : "Pix da entrada gerado. Envie o código ao cliente."}</div>}
+    {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
+    {erro === "entrada-uncertain" && <div className="form-error mb-4" role="alert">O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredMaisPay para conferir a autorização antes de continuar.</div>}
+    {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
+    {erro === "entrega" && <div className="form-error mb-4" role="alert">Não foi possível salvar os dados da entrega. Confira os campos e tente de novo.</div>}
+    {erro === "transferir" && <div className="form-error mb-4" role="alert">Não foi possível transferir a solicitação. Escolha um vendedor ativo da loja e tente de novo.</div>}
+    {query.entrega && <div className="info-banner" role="status">Dados da entrega salvos.</div>}
+    {query.transferida && <div className="info-banner" role="status">Solicitação transferida. O vendedor foi avisado.</div>}
+    {query.pedido && <div className="info-banner" role="status">{query.pedido === "desistiu" ? "Pedido de cancelamento retirado. A venda continua ativa." : "Pedido de cancelamento enviado. A CredMaisPay avisa aqui quando decidir."}</div>}
+    {erro === "desistir-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível retirar o pedido. Ele pode já ter sido decidido pela CredMaisPay.</div>}
+    {erro === "pedido-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível enviar o pedido. Informe o motivo (5 a 280 caracteres) e confira se a venda está ativa.</div>}
+
     {erro === "contrato" && <div className="form-error" role="alert">A venda não foi concluída porque o modelo do contrato não está configurado. Avise a CredMaisPay para configurá-lo e tente novamente.</div>}
     {erro === "venda" && <div className="form-error" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
     {venda && <div className="info-banner" role="status">Venda concluída. Confira o próximo passo desta compra.</div>}
@@ -243,7 +257,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         </>}
         <div><dt>{cashPrice != null ? "Preço no crediário antes dos juros" : "Valor da venda"}</dt><dd>{formatCents(application.proposed_sale_amount_cents)}</dd></div>
         <div><dt>Entrada</dt><dd>{formatCents(application.proposed_entry_cents)}</dd></div>
-        <div><dt>Parcelamento</dt><dd>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</dd></div>
+        <div><dt>Parcelamento</dt><dd>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)} · {frequencyLabel(application.proposed_payment_frequency)}</dd></div>
         <div><dt>1º vencimento</dt><dd>{formatDay(application.proposed_first_due_on)}</dd></div>
       </dl>
       {reminders.length > 0 && <div className="lv-quick no-print">{reminders.map((item) => item.href ? <a key={item.label} className="ob-chip" href={item.href} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> {item.label}</a> : null)}{phoneDigits.length < 10 && <small className="ob-quiet">Atualize o telefone do cliente para enviar pelo WhatsApp.</small>}</div>}
@@ -260,18 +274,6 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <OtherLateNotice client={client} customerId={application.customer_id} exceptSaleId={sale?.id} />}
     {application.status !== "draft" && <ApplicationChat applicationId={application.id} messages={(messageRows ?? []) as ApplicationMessage[]} side="store" back={chatHref} error={erro === "mensagem"} />}
 
-    {enviada && !justSent && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
-    {entrada && <div className="info-banner" role="status">{sale?.entry_charge_method === "store_pix" ? "Pix para envio da entrada gerado. Este código é da loja para a CredMaisPay; não o envie ao cliente." : "Pix da entrada gerado. Envie o código ao cliente."}</div>}
-    {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
-    {erro === "entrada-uncertain" && <div className="form-error mb-4" role="alert">O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredMaisPay para conferir a autorização antes de continuar.</div>}
-    {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
-    {erro === "entrega" && <div className="form-error mb-4" role="alert">Não foi possível salvar os dados da entrega. Confira os campos e tente de novo.</div>}
-    {erro === "transferir" && <div className="form-error mb-4" role="alert">Não foi possível transferir a solicitação. Escolha um vendedor ativo da loja e tente de novo.</div>}
-    {query.entrega && <div className="info-banner" role="status">Dados da entrega salvos.</div>}
-    {query.transferida && <div className="info-banner" role="status">Solicitação transferida. O vendedor foi avisado.</div>}
-    {query.pedido && <div className="info-banner" role="status">{query.pedido === "desistiu" ? "Pedido de cancelamento retirado. A venda continua ativa." : "Pedido de cancelamento enviado. A CredMaisPay avisa aqui quando decidir."}</div>}
-    {erro === "desistir-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível retirar o pedido. Ele pode já ter sido decidido pela CredMaisPay.</div>}
-    {erro === "pedido-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível enviar o pedido. Informe o motivo (5 a 280 caracteres) e confira se a venda está ativa.</div>}
     {(flags ?? []).length > 0 && ["submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. <a className="table-link" href="#documentos">Confira os documentos anexados</a> e acompanhe o pedido da análise.</div>}
 
     <div className="detail-main">
