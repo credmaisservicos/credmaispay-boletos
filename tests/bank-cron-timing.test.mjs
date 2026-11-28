@@ -17,6 +17,7 @@ function setup(t, path, overrides, handleRpc = () => empty) {
     rpc: async (name, args) => {
       if (name === "record_heartbeat") {
         beats.push(args);
+        if (typeof failHeartbeat === "string") return { data: null, error: { code: failHeartbeat } };
         if (failHeartbeat) throw new Error("heartbeat persistence unavailable");
         return empty;
       }
@@ -38,7 +39,7 @@ function setup(t, path, overrides, handleRpc = () => empty) {
   });
   return {
     beats,
-    failHeartbeat() { failHeartbeat = true; },
+    failHeartbeat(cause = true) { failHeartbeat = cause; },
     post: (authorized = true) => POST(new Request(`https://example.invalid/api/cron/${path}`, {
       method: "POST", headers: { authorization: authorized ? "Bearer fixture" : "Bearer invalid" },
     })),
@@ -69,6 +70,24 @@ test("Pix Automático records measured elapsed work including a run with no new 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { created: 0, failed: 0 });
   assert.deepEqual(app.beats, [{ p_job: "pix_automatico", p_ok: true, p_error: null, p_details: { created: 0, failed: 0, duration_ms: 22, issuance_eligible: 0 } }]);
+});
+
+test("Automatic Pix preserves the debit outcome when the heartbeat cannot be saved", async (t) => {
+  let runs = 0;
+  const app = setup(t, "pix-automatico", (advance) => ({
+    "@/lib/bank/pix-automatic": { issueAutomaticInstallments: async () => {
+      runs++; advance(21); return { created: 1, failed: 0, eligible: 1 };
+    } },
+  }));
+  const heartbeat = { p_job: "pix_automatico", p_ok: true, p_error: null, p_details: { created: 1, failed: 0, duration_ms: 21, issuance_eligible: 1 } };
+  for (const cause of [true, "08006"]) {
+    app.failHeartbeat(cause);
+    const response = await app.post();
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { created: 1, failed: 0, error: "heartbeat_persistence_failed" });
+  }
+  assert.equal(runs, 2);
+  assert.deepEqual(app.beats, [heartbeat, heartbeat]);
 });
 
 test("Repasses keeps grouped transfer attempts separate from individual claims and preserves its response", async (t) => {

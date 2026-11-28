@@ -32,6 +32,10 @@ Na reunião semanal, registre se o grupo continua, se uma função precisa de co
 
 Se for preciso reverter o aplicativo, use o procedimento do release em execução e o `activate.sh` com a tag de rollback preservada na publicação. Confira a compatibilidade da imagem de rollback com as migrations já aplicadas. Depois da troca, verifique `/api/ready`, login, sessão e jornadas afetadas no host correto. Uma reversão de imagem não restaura o banco. Trate qualquer mudança de dados pelo roteiro autorizado de remediação. [Homologação](../release/homologacao.md), [runbook de incidentes](../runbooks/README.md), [remediação histórica](../release/remediacao-dados.md).
 
+## Ensaio de desativação em homologação
+
+No release `7f39f0f6026b`, duas unidades sintéticas executaram a importação de produtos dentro de uma transação revertida. A função ficou limitada à primeira unidade e registrou os dois eventos esperados. Depois de desativada pelo operador sintético, a unidade concluiu a nova importação, os produtos anteriores e os eventos foram preservados e a troca de estado apareceu na auditoria. O rollback da transação confirmou o mesmo estado desligado e a mesma revisão do ambiente. A operação com unidades reais aguarda a D18.
+
 ## Registro semanal
 
 | Semana | Commit e ambiente | Unidades e funções | Evidência agregada e problemas | Responsável e prazo | Decisão |
