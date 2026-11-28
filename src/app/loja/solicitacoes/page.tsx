@@ -141,15 +141,21 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
   const actionFor = (row: Row, saleStep: StoreSaleStep | null) => {
     if (saleStep?.action) return saleStep.action;
     const status = row.display_status;
-    return status === "expired" && canSell
-      ? { href: `${newForCustomer}${row.customer_id}${returnParam ? `&${returnParam}` : ""}`, label: "Nova solicitação" }
-      : canSell && (row.status === "rejected" || row.status === "cancelled")
+    // Expired approvals redo with the proposed values, as rejected and cancelled requests do.
+    return canSell && (status === "expired" || row.status === "rejected" || row.status === "cancelled")
       ? { href: `${newForCustomer}${row.customer_id}&refazer=${row.id}&parcelas=${row.proposed_installment_count}&frequencia=${row.proposed_payment_frequency}${returnParam ? `&${returnParam}` : ""}`, label: "Refazer com ajustes" }
       : row.status === "needs_information"
       ? { href: `${detailHref(row.id)}#pendencia`, label: "Ver pendência" }
       : row.status === "draft" && canSell
         ? { href: `/loja/solicitacoes/nova?retomar=${row.id}${returnParam ? `&${returnParam}` : ""}`, label: "Continuar" }
         : { href: detailHref(row.id), label: "Abrir" };
+  };
+  /** Entry line of a completed sale; null without entry. Only a pending entry asks for attention. */
+  const entryNote = (row: Row) => {
+    if (Number(row.entry_cents ?? 0) <= 0 || row.entry_status === "not_required") return null;
+    if (row.entry_status === "paid") return { text: "Entrada paga", pending: false };
+    if (row.entry_status === "cancelled") return { text: "Entrada cancelada", pending: false };
+    return { text: row.entry_charge_method === "store_pix" ? "Envio da entrada pendente" : "Entrada pendente", pending: true };
   };
   const statusBadge = (row: Row) => <StoreApplicationStatus status={row.display_status} />;
   // Preview drawer (?ver=<id>): only a row of the current filtered list, so the URL never reaches another store's data.
@@ -237,7 +243,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
             <td role="cell" data-label="Situação">{statusBadge(row)}
               {owner && <small>Quem precisa agir: {owner}</small>}
               {status === "approved" && daysLeft(row) !== null && <small className={daysLeft(row)! <= 2 ? "!font-bold !text-[var(--bad)]" : ""}>{daysLeft(row) === 0 ? "aprovação vence hoje" : `aprovação vence em ${daysLeft(row)} dia(s)`}</small>}
-              {row.status === "sale_completed" && Number(row.entry_cents ?? 0) > 0 && <small className={row.entry_status === "paid" ? "" : "!font-bold !text-[var(--warn)]"}>{row.entry_charge_method === "store_pix" && row.entry_status !== "paid" ? "Envio da entrada pendente" : `Entrada ${row.entry_status === "paid" ? "paga" : "pendente"}`}</small>}
+              {row.status === "sale_completed" && entryNote(row) && <small className={entryNote(row)!.pending ? "!font-bold !text-[var(--warn)]" : ""}>{entryNote(row)!.text}</small>}
               {row.status === "sale_completed" && row.contract_status && row.contract_status !== "cancelled" && <small className={row.contract_status === "accepted" ? "" : "!font-bold !text-[var(--warn)]"}>contrato {row.contract_status === "accepted" ? "aceito" : "aguardando aceite"}</small>}</td>
             <td role="cell" data-label="Criada em" className="text-muted">{formatDateTime(row.created_at)}</td>
             <td role="cell" className="text-right"><div className="inline-actions !flex-wrap">{row.discarded_at ? <IntentLink href={detailHref(row.id)} className="button-secondary">Ver rascunho</IntentLink> : !["Abrir", "Ver solicitação"].includes(action.label) && <IntentLink href={action.href} className={action.label === "Concluir venda" ? "button-primary" : "button-secondary"}>{action.label}</IntentLink>}<Link href={previewHref(row.id)} scroll={false} className="button-secondary" data-preview-id={row.id} aria-label={`Prévia de ${row.customer_name ?? "cliente"}, ${row.protocol}`}><Eye size={16} aria-hidden /> Prévia</Link>{storeCan(membership, "propostas_complementar") && <ApplicationManagementMenu id={row.id} status={row.status} archived={Boolean(row.archived_at)} discarded={Boolean(row.discarded_at)}/>}</div></td>
@@ -256,7 +262,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
         <li>Criada em {formatDateTime(preview.created_at)}</li>
         {preview.submitted_at && <li>Enviada à análise em {formatDateTime(preview.submitted_at)}{["submitted", "in_review"].includes(preview.status) ? ` · esperando ${waitedFor(preview.submitted_at)}` : ""}</li>}
         {preview.display_status === "approved" && daysLeft(preview) !== null && <li>{daysLeft(preview) === 0 ? "Aprovação vence hoje" : `Aprovação vence em ${daysLeft(preview)} dia(s)`}</li>}
-        {preview.status === "sale_completed" && Number(preview.entry_cents ?? 0) > 0 && <li>{preview.entry_charge_method === "store_pix" && preview.entry_status !== "paid" ? "Envio da entrada pendente" : `Entrada ${preview.entry_status === "paid" ? "paga" : "pendente"}`}</li>}
+        {preview.status === "sale_completed" && entryNote(preview) && <li>{entryNote(preview)!.text}</li>}
         {preview.status === "sale_completed" && preview.contract_status && preview.contract_status !== "cancelled" && <li>Contrato {preview.contract_status === "accepted" ? "aceito" : "aguardando aceite"}</li>}
       </ul>
       <div className="lv-drawer-acts">

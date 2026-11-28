@@ -28,7 +28,7 @@ export const HELP_GUIDES = {
     category: "vendas", capability: "sales", clues: ["venda", "vendas", "entregar", "entrega", "balcao", "concluir compra", "entrada"],
     title: "Venda, entrada e entrega",
     answer: "Abra a venda para conferir a etapa atual. O painel indica se falta o aceite do contrato, a confirmação da entrada ou o registro da entrega. Use a situação exibida no registro antes de entregar.",
-    href: "/loja/vendas",
+    href: "/loja/solicitacoes?filtro=vendidas",
   },
   contrato: {
     category: "contrato", capability: "sales", clues: ["contrato", "contratos", "assinatura", "assinar", "aceite", "termo"],
