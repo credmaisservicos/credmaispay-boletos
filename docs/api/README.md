@@ -9,7 +9,7 @@ A documentação da CredMaisPay fica em `/desenvolvedores`. O portal, o PDF, o [
 - Respeite os limites comunicados para a chave, a origem e a unidade. Respostas `429` informam a espera por `Retry-After`. A administração pode suspender a chave para interromper abuso ou acesso indevido. O painel registra a revogação em auditoria.
 - Mudanças incompatíveis usam uma nova versão de URL. O aviso de descontinuação será comunicado com pelo menos 90 dias de antecedência, com a data e o caminho de migração.
 
-A D19 define os limites e as condições comerciais antes de habilitar a API pública. Em homologação isolada, a chave de teste passou na leitura da própria unidade, no limite com `Retry-After` e na revogação. Uma chave de produção e a leitura de outra unidade foram recusadas. A conferência dos registros de acesso e os testes com os sistemas parceiros continuam em aberto. [Publicação da correção de ambiente](../release/registro/release-6824466962b5.md)
+A D19 define os limites e as condições comerciais antes de habilitar a API pública. Em homologação isolada, a chave de teste passou na leitura da própria unidade, no limite com `Retry-After` e na revogação. Uma chave de produção e a leitura de outra unidade foram recusadas. Em contêiner isolado, o release `8ee94171b51c` também aceitou a importação de um cliente e um produto, repetiu as respostas pela chave de idempotência e recusou o conteúdo alterado com 409. O banco registrou uma importação por recurso e a confirmação de base legal. O piloto com ERP e a liberação pública continuam vinculados às decisões de integração. [Rodada de escrita](../release/registro/release-8ee94171b51c.md) [Publicação da correção de ambiente](../release/registro/release-6824466962b5.md)
 
 ## Webhooks de saída
 

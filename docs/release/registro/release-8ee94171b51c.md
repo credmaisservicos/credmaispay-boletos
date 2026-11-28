@@ -21,3 +21,8 @@ Commit completo: `8ee94171b51c0faa2b6ecbe9343861f18d9a3eb3`. A branch `main` e a
 - A prova isolada da imagem abriu login e CSS nos dois perfis e os painéis de Saúde, Operador, Loja e Rua. Os dois contêineres ativos responderam internamente `{"ready":true}` e o agendamento foi retomado. Os hosts públicos dos painéis responderam 503 no modo de manutenção. A API recusou acesso sem credencial com 401.
 - As cópias pré-ativação de homologação e produção passaram na conferência de integridade. A ativação reutilizou o arquivo de rollback conferido e a tag de produção apontou para a imagem anterior. O servidor tinha 1,2 GB livres na verificação após a publicação.
 
+## Escrita da API em homologação isolada
+
+Às 08h50 de Brasília, um contêiner temporário da mesma imagem usou a configuração de inicialização de homologação, a rede do banco de teste e chaves de teste restritas à loja fictícia. As requisições de escrita criaram um produto e um cliente. A repetição trouxe o mesmo resultado com `Idempotency-Replayed: true`. O reaproveitamento da mesma chave com outro conteúdo retornou 409. Uma chave de leitura recebeu 403 na escrita e a chave revogada recebeu 401. A importação de clientes exigiu a declaração de base legal.
+
+O banco confirmou dois registros distintos de idempotência e um evento de auditoria para cada importação e para a base legal. As duas chaves foram revogadas, a unidade foi desativada e o contêiner temporário foi removido. A conferência final encontrou a API pública desabilitada em homologação e produção. A integração com um ERP parceiro continua pendente.
