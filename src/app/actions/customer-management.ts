@@ -6,9 +6,10 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
+import { usableCustomerEmail } from "@/lib/customer/email";
+import { customerBirthDate } from "@/lib/validation/customer-birth-date";
 import { validCpf } from "@/lib/validation/cpf";
 import { parseMoneyCents } from "@/lib/ui/money";
-import { todayInBrazil } from "@/lib/ui/labels";
 import { cpfHref } from "@/lib/security/document-ref.mjs";
 
 const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
@@ -21,7 +22,7 @@ async function access() {
 const schema = z.object({
   full_name: z.string().trim().min(2).max(180), cpf: z.string().refine(validCpf, "Informe um CPF válido."),
   phone: z.string().regex(/^\d{10,11}$/, "Informe telefone com DDD."), email: z.email().max(254).nullable(),
-  birth_date: z.iso.date().refine((v) => v >= "1900-01-01" && v < todayInBrazil()).nullable(),
+  birth_date: customerBirthDate.nullable(),
   postal_code: z.string().regex(/^\d{8}$/).nullable(), address_line: z.string().max(180).nullable(), address_number: z.string().max(30).nullable(),
   address_complement: z.string().max(100).nullable(), neighborhood: z.string().max(100).nullable(), city: z.string().max(100).nullable(),
   state: z.string().regex(/^[A-Z]{2}$/).nullable(), occupation: z.string().max(120).nullable(), monthly_income_cents: z.number().int().min(0).max(99_999_999_999).nullable(),
@@ -37,6 +38,7 @@ export async function saveCustomerRegistration(_previous: CustomerRegistrationSt
   const optional = (key: string) => field(data, key) || null;
   const email = optional("email");
   if (!id && email === null) return { error: "Informe o e-mail do novo cadastro.", values };
+  if (!id && !usableCustomerEmail(email)) return { error: "Informe um e-mail válido para o novo cadastro.", values };
   const parsed = schema.safeParse({
     full_name: field(data, "full_name"), cpf: field(data, "cpf").replace(/\D/g, ""), phone: field(data, "phone").replace(/\D/g, ""), email,
     birth_date: optional("birth_date"), postal_code: field(data,"postal_code").replace(/\D/g, "") || null,

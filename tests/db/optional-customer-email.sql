@@ -42,10 +42,23 @@ begin
   set local role authenticated;
   v_data:=jsonb_build_object('full_name','Atualizado sem e-mail QA','cpf',v_cpf,'phone','11990000000','email',null,'city','Cidade QA');
   begin
-    perform public.save_customer_registration(null,v_store,v_data||'{"cpf":"00000001000"}');
+    perform public.save_customer_registration(null,v_store,v_data||'{"cpf":"52998224725"}');
     raise exception 'manual registration email requirement changed';
   exception when invalid_parameter_value then null;
   end;
+  begin
+    perform public.save_customer_registration(null,v_store,v_data||'{"cpf":"11111111111","email":"cadastro@example.test"}');
+    raise exception 'registration accepted a CPF with invalid check digits';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.save_customer_registration(null,v_store,v_data||'{"cpf":"52998224725","email":"sem-email+52998224725@cliente.invalid"}');
+    raise exception 'registration accepted an obsolete importer-only email';
+  exception when invalid_parameter_value then null;
+  end;
+  if public.save_customer_registration(null,v_store,v_data||'{"cpf":"52998224725","email":"cadastro@example.test"}') is null then
+    raise exception 'registration rejected a valid new customer';
+  end if;
   begin
     perform public.save_customer_registration(v_customer,v_store,v_data||'{"email":"outro@example.test"}');
     raise exception 'registered access acquired a new destination without verification';

@@ -347,6 +347,12 @@ test("customer registration returns the typed values on error", async () => {
   const invalid = await actions.saveCustomerRegistration({}, form({ ...typed, cpf: "111.111.111-11" }));
   assert.equal(invalid.error, "Informe um CPF válido.");
   assert.equal(invalid.values.full_name, "Maria Souza");
+  const historicalEmail = await actions.saveCustomerRegistration({}, form({ ...typed, email: "sem-email+52998224725@cliente.invalid" }));
+  assert.match(historicalEmail.error, /e-mail/);
+  assert.equal(historicalEmail.values.email, "sem-email+52998224725@cliente.invalid");
+  const invalidBirth = await actions.saveCustomerRegistration({}, form({ ...typed, birth_date: "0000-01-01" }));
+  assert.match(invalidBirth.error, /data de nascimento/);
+  assert.equal(invalidBirth.values.birth_date, "0000-01-01");
   assert.equal(calls.length, 1, "the invalid CPF never reaches the database");
   const registrationFormSource = readFileSync(src("components/customer-registration-form.tsx"), "utf8");
   assert.match(registrationFormSource, /const saved = name === "email" \? existingEmail : customer\?\.\[name\]/);
