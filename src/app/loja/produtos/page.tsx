@@ -1,6 +1,5 @@
 import { Notice } from "@/components/ui/notice";
 import { MoneyInput } from "@/components/ui/money-input";
-import { queryText } from "@/lib/ui/search-params.mjs";
 import { BarcodeScanButton } from "@/components/store/barcode-scan";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeListPage } from "@/lib/store/list-filters";
@@ -8,7 +7,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
 import { manageCatalogProduct } from "@/app/actions/catalog-management";
 import Link from "next/link";
-import { selectAllPages } from "@/lib/queries/batch";
+import { CATALOG_PAGE_SIZE as PAGE, catalogSearchText, lowCatalogStock as isLow, type CatalogPage, type CatalogProduct } from "@/lib/store/catalog-page";
 import { Boxes, Calculator, FilePlus2, MessageCircle, Minus, Package, Plus, Tag, Wrench } from "lucide-react";
 import "./produtos.css";
 import { CountUp } from "@/components/operator/count-up";
@@ -25,17 +24,10 @@ import { PullRefresh } from "@/components/store/pull-refresh";
 import { calculateInstallmentTerms, DEFAULT_PAYMENT_RATES_BPS, PAYMENT_FREQUENCY_LABELS, PAYMENT_FREQUENCIES, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
-import { isNicheKey, matchesTireCatalog, NICHES, productPhotoUrl, TIRE_APPLICATIONS, tireCatalogFacts } from "@/lib/store/niches";
+import { isNicheKey, NICHES, productPhotoUrl, TIRE_APPLICATIONS, tireCatalogFacts } from "@/lib/store/niches";
 import { storeCan } from "@/lib/store/permissions";
-import { formatCents, todayInBrazil } from "@/lib/ui/labels";
-import { addDays } from "@/lib/ui/dates";
+import { formatCents } from "@/lib/ui/labels";
 
-type Product = {
-  id: string; name: string; kind: string; niche: string | null; category: string | null; unit: string; price_cents: number; entry_cents: number;
-  installment_count: number; payment_frequency: string; active: boolean; track_stock: boolean; stock_qty: number; min_stock: number; photo_paths: string[];
-  attributes: unknown;
-  network_source_product_id: string | null; network_price_editable: boolean;
-};
 const FILTERS = ["todos", "produtos", "servicos", "baixo", "inativos"] as const;
 const unitShort = (unit: string) => unit === "un" ? "un." : unit === "m2" ? "m²" : unit;
 
@@ -51,66 +43,45 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const canStock = canMove && canReadStock;
   const params = await searchParams;
   const filter = (FILTERS as readonly string[]).includes(params.filtro ?? "") && (canReadStock || params.filtro !== "baixo") ? params.filtro! : "todos";
-  const query = queryText(params.q, 80).toLowerCase();
-  const categoryFilter = queryText(params.categoria, 80);
-  const [{ data: settings, error: settingsError }, { data, error, truncated }, { data: variantRows, error: variantError }, preview] = await Promise.all([
+  const query = catalogSearchText(params.q, 80);
+  const categoryFilter = catalogSearchText(params.categoria, 80);
+  const order = ["preco-menor", "preco-maior", "estoque", "vendidos"].includes(params.ordem ?? "") && (canReadStock || params.ordem !== "estoque") ? params.ordem! : "nome";
+  const measure = catalogSearchText(params.medida, 30);
+  const application = typeof params.aplicacao === "string" && TIRE_APPLICATIONS.includes(params.aplicacao) ? params.aplicacao : "";
+  const args = { p_page: Math.min(100_000, storeListPage(params.pagina)), p_filter: filter, p_query: query, p_category: categoryFilter,
+    p_measure: measure, p_application: application, p_sort: order };
+  const preview = await isPreviewMode();
+  const [{ data: settings, error: settingsError }, response] = await Promise.all([
     client.from("platform_settings").select("default_addon_rate_bps, default_weekly_rate_bps, default_fortnightly_rate_bps").eq("singleton", true).maybeSingle(),
-    selectAllPages((from, to) => client.from("store_products").select("id, name, kind, niche, category, unit, price_cents, entry_cents, installment_count, payment_frequency, active, track_stock, stock_qty, min_stock, photo_paths, sku, brand, barcode, attributes, network_source_product_id, network_price_editable").eq("store_id", storeId).order("id").range(from, to)),
-    // Every variant, page by page (the API caps a response at 1000 rows).
-    selectAllPages((from, to) => client.from("product_variants").select("product_id, stock_qty, price_cents").eq("active", true).order("id").range(from, to)),
-    isPreviewMode(),
+    preview
+      ? import("@/lib/preview/store-catalog").then(({ previewStoreCatalog }) => ({ data: previewStoreCatalog(storeId, args, canReadStock), error: null }))
+      : client.rpc("store_catalog_page", args),
   ]);
+  const catalog = response.data as CatalogPage | null;
+  const error = response.error || !catalog;
+  const products = catalog?.rows ?? [];
+  const categories = catalog?.categories ?? [];
+  const showTireFilters = catalog?.show_tires ?? storeSegment === "pneus";
+  const tireMeasure = showTireFilters ? measure : "";
+  const tireApplication = showTireFilters ? application : "";
+  const totals = catalog?.totals;
+  const count = catalog?.filtered_count ?? 0;
+  const page = catalog?.page ?? 1;
   const rates: Record<PaymentFrequency, number> = settings
     ? { monthly: settings.default_addon_rate_bps, weekly: settings.default_weekly_rate_bps, fortnightly: settings.default_fortnightly_rate_bps }
     : DEFAULT_PAYMENT_RATES_BPS;
-  const estimate = (product: Product) => {
+  const estimate = (product: CatalogProduct) => {
     if (settingsError) return null;
     const frequency = (PAYMENT_FREQUENCIES as readonly string[]).includes(product.payment_frequency) ? product.payment_frequency as PaymentFrequency : "monthly";
     if (Number(product.entry_cents) >= Number(product.price_cents)) return null;
     return calculateInstallmentTerms({ saleAmountCents: Number(product.price_cents), entryCents: Number(product.entry_cents), count: product.installment_count, rateBps: rates[frequency] }).installmentCents;
   };
-  // Products with variants: the stock is the sum of the active variants.
-  const variantStock = new Map<string, number>();
-  const variantPricing = new Set<string>();
-  for (const row of variantRows ?? []) {
-    variantStock.set(row.product_id, (variantStock.get(row.product_id) ?? 0) + Number(row.stock_qty));
-    if (row.price_cents !== null) variantPricing.add(row.product_id);
-  }
-  const all = ((data ?? []) as (Product & { sku: string | null; brand: string | null; barcode: string | null })[]).map((product) => ({ ...product, stock: variantStock.get(product.id) ?? Number(product.stock_qty) }));
-  const showTireFilters = storeSegment === "pneus" || all.some((product) => product.niche === "pneus");
-  const tireMeasure = showTireFilters ? queryText(params.medida, 30) : "";
-  const tireApplication = showTireFilters && typeof params.aplicacao === "string" && TIRE_APPLICATIONS.includes(params.aplicacao) ? params.aplicacao : "";
-  const isLow = (product: (typeof all)[number]) => product.active && product.track_stock && product.stock <= product.min_stock;
-  const categories = [...new Set(all.map((product) => product.category).filter((value): value is string => Boolean(value)))].sort();
-  const filteredProducts = all.filter((product) => (filter === "inativos" ? !product.active : filter === "todos" || product.active)
-    && (filter !== "produtos" || product.kind === "product") && (filter !== "servicos" || product.kind === "service") && (filter !== "baixo" || isLow(product))
-    && (!categoryFilter || product.category === categoryFilter)
-    && ((!tireMeasure && !tireApplication) || (product.niche === "pneus" && matchesTireCatalog(product.attributes, tireMeasure, tireApplication)))
-    && (!query || [product.name, product.sku, product.brand, product.category, product.barcode].some((value) => value?.toLowerCase().includes(query))));
-  const order = ["preco-menor", "preco-maior", "estoque", "vendidos"].includes(params.ordem ?? "") && (canReadStock || params.ordem !== "estoque") ? params.ordem! : "nome";
-  // "Mais vendido": sales of the last 90 days (not cancelled) whose request names the product; only loaded for this sort.
-  const sold = order === "vendidos" ? await selectAllPages((from, to) => client.from("sales").select("id, applications!inner(product_id)").eq("store_id", storeId)
-    .in("status", ["active", "paid"]).gte("created_at", `${addDays(todayInBrazil(), -89)}T00:00:00-03:00`).not("applications.product_id", "is", null).order("id").range(from, to)) : null;
-  const soldCount = new Map<string, number>();
-  for (const row of (sold?.data ?? []) as unknown as { applications: { product_id: string | null } | null }[]) {
-    const productId = row.applications?.product_id;
-    if (productId) soldCount.set(productId, (soldCount.get(productId) ?? 0) + 1);
-  }
-  const stockFilterUnavailable = Boolean(variantError && filter === "baixo");
-  const sorted = (stockFilterUnavailable ? [] : [...filteredProducts]).sort((a, b) => order === "preco-menor" ? Number(a.price_cents) - Number(b.price_cents)
-    : order === "preco-maior" ? Number(b.price_cents) - Number(a.price_cents)
-      : order === "estoque" && !variantError ? a.stock - b.stock
-        : order === "vendidos" && !sold?.error ? (soldCount.get(b.id) ?? 0) - (soldCount.get(a.id) ?? 0) || a.name.localeCompare(b.name, "pt-BR") : a.name.localeCompare(b.name, "pt-BR"));
-  const PAGE = 24, pages = Math.max(1, Math.ceil(sorted.length / PAGE));
-  const page = Math.min(pages, storeListPage(params.pagina));
-  const products = sorted.slice((page - 1) * PAGE, page * PAGE);
   const link = (overrides: Record<string, string>) => {
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries({ filtro: filter === "todos" ? "" : filter, q: query, categoria: categoryFilter, medida: tireMeasure, aplicacao: tireApplication, ordem: order === "nome" ? "" : order, ...overrides })) if (value) search.set(key, value);
     return search.size ? `/loja/produtos?${search}` : "/loja/produtos";
   };
   const href = (f: string) => link({ filtro: f === "todos" ? "" : f });
-  const active = all.filter((product) => product.active);
   const activeFilters = [
     ...(query ? [{ label: `Busca: ${query}`, href: link({ q: "" }) }] : []),
     ...(categoryFilter ? [{ label: `Categoria: ${categoryFilter}`, href: link({ categoria: "" }) }] : []),
@@ -120,12 +91,9 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     ...(order !== "nome" ? [{ label: `Ordenação: ${{ "preco-menor": "menor preço", "preco-maior": "maior preço", estoque: "menor estoque", vendidos: "mais vendido (90 dias)" }[order]}`, href: link({ ordem: "" }) }] : []),
   ];
 
-  const tracked = active.filter((product) => product.track_stock), out = tracked.filter((product) => product.stock <= 0).length, low = active.filter(isLow).length - out;
-  const byCategory = [...active.reduce((map, product) => map.set(product.category || "Sem categoria", (map.get(product.category || "Sem categoria") ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const stockUnknown = Boolean(error || variantError);
   const chips = [
-    { key: "todos", label: "Todos", count: all.length }, { key: "produtos", label: "Produtos" }, { key: "servicos", label: "Serviços" },
-    ...(canReadStock ? [{ key: "baixo", label: "Estoque baixo", count: variantError ? undefined : active.filter(isLow).length }] : []), { key: "inativos", label: "Inativos" },
+    { key: "todos", label: "Todos", count: totals?.catalog_count }, { key: "produtos", label: "Produtos" }, { key: "servicos", label: "Serviços" },
+    ...(canReadStock ? [{ key: "baixo", label: "Estoque baixo", count: totals?.low }] : []), { key: "inativos", label: "Inativos" },
   ];
 
   return <div className="page-content store-list-page ob-page pk-page">
@@ -145,7 +113,6 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {params.erro === "preco" && <ErrorNote>Preço inválido. Use só números, como 149,90.</ErrorNote>}
     {params.erro === "preco-entrada" && <ErrorNote>O preço precisa ser maior que a entrada do produto. Para mudar a entrada, abra Editar.</ErrorNote>}
     {params.erro === "preco-matriz" && <ErrorNote>A Matriz define o preço deste item.</ErrorNote>}
-    {sold?.error && <ErrorNote retry>Não foi possível contar as vendas dos últimos 90 dias. A lista ficou em ordem de nome.</ErrorNote>}
     {params.erro && !["gestao", "preco", "preco-entrada", "preco-matriz"].includes(params.erro) && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
     {!canEdit && !params.permissao && <Notice>Seu perfil pode consultar o catálogo.{canCreate ? " Você pode usar os produtos na nova solicitação." : ""}</Notice>}
 
@@ -163,21 +130,19 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     <nav className="ob-chips" aria-label="Filtros">{chips.map((chip) => <Link key={chip.key} href={href(chip.key)} className="ob-chip" aria-current={chip.key === filter ? "true" : undefined}>{chip.label}{chip.count !== undefined && <b>{chip.count}</b>}</Link>)}</nav>
     <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos" />
     {error && <ErrorNote retry>Não foi possível carregar os produtos.</ErrorNote>}
-    {canReadStock && variantError && <ErrorNote retry>Não foi possível confirmar o estoque das variações. Recarregue antes de usar o filtro ou ordenação de estoque.</ErrorNote>}
     {settingsError && <ErrorNote retry>Não foi possível consultar as taxas para a estimativa das parcelas.</ErrorNote>}
-    {!error && !stockFilterUnavailable && <StoreResultSummary page={page} pageSize={PAGE} count={products.length} total={sorted.length} />}
-    {truncated && <p className="page-footnote">A busca, a contagem e a ordenação consideram os primeiros 20 mil itens do catálogo.</p>}
-    {!error && all.length === 0 && <section className="ob-card"><EmptyGuide title="Catálogo vazio" text={canEdit ? "Use Novo produto ou serviço para cadastrar o que você mais vende." : "Peça à pessoa responsável pela loja para cadastrar os produtos."} guide="cadastrar-produto">
+    {!error && <StoreResultSummary page={page} pageSize={PAGE} count={products.length} total={count} />}
+    {!error && totals?.catalog_count === 0 && <section className="ob-card"><EmptyGuide title="Catálogo vazio" text={canEdit ? "Use Novo produto ou serviço para cadastrar o que você mais vende." : "Peça à pessoa responsável pela loja para cadastrar os produtos."} guide="cadastrar-produto">
       {!canEdit && canCreate && <Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link>}
     </EmptyGuide></section>}
-    {!error && !stockFilterUnavailable && all.length > 0 && products.length === 0 && <section className="ob-card"><p className="ob-quiet">Nenhum item corresponde aos filtros. Ajuste a busca ou limpe os filtros para ver o catálogo completo.</p></section>}
+    {!error && count === 0 && Boolean(totals?.catalog_count) && <section className="ob-card"><p className="ob-quiet">Nenhum item corresponde aos filtros. Ajuste a busca ou limpe os filtros para ver o catálogo completo.</p></section>}
     <ul className="pk-grid">{products.map((product) => {
       const installment = estimate(product);
       const photo = product.photo_paths?.[0];
       const frequency = PAYMENT_FREQUENCY_LABELS[product.payment_frequency as keyof typeof PAYMENT_FREQUENCY_LABELS]?.toLowerCase();
       const plan = `${product.installment_count}x${installment !== null ? ` de ${formatCents(installment)}` : ""} ${frequency ?? ""}`.trim();
       const share = `https://wa.me/?text=${encodeURIComponent(`${product.name} na ${storeName}: ${formatCents(Number(product.price_cents))} à vista${installment !== null ? `, ou ${plan} no crediário` : ""}. Sujeito a análise de crédito.`)}`;
-      const quick = canStock && !variantError && product.track_stock && !variantStock.has(product.id) && product.active;
+      const quick = canStock && product.track_stock && !product.has_variants && product.active;
       return <li key={product.id} className={`ob-card pk-card${product.active ? "" : " is-muted"}`}>
         <div className="pk-frame">{photo
           // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
@@ -189,14 +154,13 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
           {product.niche === "pneus" && <p className="pk-meta">{tireCatalogFacts(product.attributes).join(" · ")}</p>}
           <div className="pk-tags">
             <span className="tag-pill">{product.kind === "service" ? "Serviço" : "Produto"}</span>
-            {canReadStock && product.track_stock && (variantError ? <StatusBadge tone="review" label="Estoque indisponível" />
-              : product.stock <= 0 ? <StatusBadge tone="declined" label="Sem estoque" />
+            {canReadStock && product.track_stock && (product.stock <= 0 ? <StatusBadge tone="declined" label="Sem estoque" />
               : product.stock <= product.min_stock ? <StatusBadge tone="pending" label={`Estoque baixo · ${product.stock} ${unitShort(product.unit)}`} />
               : <StatusBadge tone="info" label={`Estoque · ${product.stock} ${unitShort(product.unit)}`} />)}
-            {!variantError && variantStock.has(product.id) && <span className="tag-pill">{variantPricing.has(product.id) ? "Preço por variação" : "Tem variações"}</span>}
+            {product.has_variants && <span className="tag-pill">{product.variant_prices ? "Preço por variação" : "Tem variações"}</span>}
             {!product.active && <StatusBadge tone="cancelled" label="Inativo" />}
           </div>
-          {order === "vendidos" && !sold?.error && <p className="pk-meta">{soldCount.get(product.id) ?? 0} venda(s) em 90 dias</p>}
+          {order === "vendidos" && <p className="pk-meta">{product.sold_count} venda(s) em 90 dias</p>}
         </div>
         <div className="pk-values">
           <p className="pk-plan">À vista <strong className="pk-price">{formatCents(Number(product.price_cents))}</strong></p>
@@ -217,7 +181,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
               {canCreate && <Link className="button-secondary" href={`/loja/simulador?valor=${(Number(product.price_cents) / 100).toFixed(2)}&entrada=${(Number(product.entry_cents) / 100).toFixed(2)}&frequencia=${product.payment_frequency}`}><Calculator size={16} aria-hidden /> Simular parcelas</Link>}
               <a className="button-secondary" href={share} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>
             </>}
-            {canStock && product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}#${variantError ? "historico" : "movimentar"}`}><Boxes size={14} aria-hidden="true" /> {variantError ? "Conferir estoque" : product.active && isLow(product) ? "Repor estoque" : "Movimentar estoque"}</Link>}
+            {canStock && product.track_stock && <Link className="button-secondary" href={`/loja/produtos/estoque?produto=${product.id}#movimentar`}><Boxes size={14} aria-hidden="true" /> {isLow(product) ? "Repor estoque" : "Movimentar estoque"}</Link>}
             {canEdit && <><ConfirmAction action={toggleProduct} hidden={{ id: product.id, active: product.active ? "false" : "true" }} label={product.active ? "Desativar produto" : "Reativar produto"} warning="O histórico de propostas e movimentações será preservado. A disponibilidade do produto para novas vendas será alterada." confirmLabel="Confirmo a alteração da disponibilidade" />
             <ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"duplicate"}} label="Duplicar produto" warning="Cria uma cópia inativa, sem saldo, movimentos, fotos, SKU ou código de barras. Confira antes de reativar." confirmLabel="Criar cópia do produto"/>
             <ConfirmAction action={manageCatalogProduct} hidden={{id:product.id,operation:"delete"}} label="Excluir produto nunca utilizado" warning="Somente produto sem propostas ou movimentos e com saldo zero pode ser excluído. Produtos utilizados devem ser desativados." confirmLabel="Excluir definitivamente este produto"/></>}
@@ -233,13 +197,15 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
         </div>
       </li>;
     })}</ul>
-    <ListPagination page={page} count={sorted.length} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} label="Páginas do catálogo" />
-    {!error && <details className="ob-card"><summary className="disclosure-button cursor-pointer"><h2>Resumo do catálogo</h2></summary>
-      <p className="ob-quiet"><strong><CountUp value={active.length} /> ativos</strong> · {active.filter((product) => product.kind === "product").length} produtos · {active.filter((product) => product.kind === "service").length} serviços</p>
-      {canReadStock && <p className="ob-quiet">{stockUnknown ? "Estoque de variações indisponível." : `${Math.max(0, low)} com estoque baixo · ${out} sem estoque · ${tracked.length} com controle de estoque`}</p>}
+    <ListPagination page={page} count={count} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} label="Páginas do catálogo" />
+    {catalog && totals && <details className="ob-card"><summary className="disclosure-button cursor-pointer"><h2>Resumo do catálogo</h2></summary>
+      <p className="ob-quiet"><strong><CountUp value={totals.active} /> ativos</strong> · {totals.products} produtos · {totals.services} serviços</p>
+      {canReadStock && <p className="ob-quiet">{Math.max(0, totals.low - totals.out)} com estoque baixo · {totals.out} sem estoque · {totals.tracked} com controle de estoque</p>}
       <h3>Categorias ({categories.length})</h3>
-      {byCategory.length === 0 ? <p className="ob-quiet">As categorias aparecem aqui quando você cadastra o primeiro produto com categoria.</p>
-        : <ul className="ob-bars">{byCategory.map(([label, count]) => <li key={label}><div><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${Math.round(count / byCategory[0][1] * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul>}
+      {catalog.by_category.length === 0 ? <p className="ob-quiet">As categorias aparecem aqui quando você cadastra o primeiro produto com categoria.</p>
+        : <ul className="ob-bars">{catalog.by_category.map(({ category, total }) => <li key={category}>
+          <div><span>{category}</span><span className="ob-track"><i className="om-grow" style={{ width: Math.round(total / catalog.by_category[0].total * 100) + "%" }} /></span><b>{total}</b></div>
+        </li>)}</ul>}
     </details>}
   </div>;
 }
