@@ -14,6 +14,7 @@
 | Variantes em Nova solicitação | Leitura paginada e vinculada à unidade. O navegador abriu um produto fora dos primeiros 200 e selecionou a última das 1.001 variantes com MFA nativo. | Publicado em `6fd686939e1e` às 04h51. |
 | Fila offline da Rua | Duas fichas cifradas foram recuperadas após recarregar e enviadas com MFA nativo. A tela manteve um terceiro rascunho e os dois recibos. | Publicado em `86e52bb71d21` às 05h25. [Registro](../release/registro/release-86e52bb71d21.md) |
 | Data de nascimento das fichas | A ficha pública e a da Rua retornam o campo inválido para corrigir. O reenvio preserva o protocolo quando a data de calendário já era aceita. | Publicado em `677d7d606383` às 05h49. [Registro](../release/registro/release-677d7d606383.md) |
+| Primeira página de Clientes | Pagina por CPF antes de agregar cadastros. A homologação com MFA confirmou a máscara do Financeiro e as duas unidades do mesmo CPF. Na massa completa, os nove cenários HTTP ficaram abaixo de 1,5 s. | Publicado em `e659411226b8` às 06h07. [Registro](../release/registro/release-e659411226b8.md) |
 
 Horários de Brasília. [Estoque](../release/registro/release-9298c71e3d42.md) · [Vencidas](../release/registro/release-9203e430a558.md) · [Vendas pagas](../release/registro/release-b1778597f237.md) · [Repasses](../release/registro/release-ae379df035db.md) · [Comunicados](../release/registro/release-a603826f3123.md) · [Primeiro acesso e modo offline](../release/registro/release-e89c00050040.md) · [Propostas](../release/registro/release-6fd686939e1e.md)
 

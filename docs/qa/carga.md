@@ -17,6 +17,19 @@ O [executor](../../scripts/run-load-benchmark-local.mjs) abre a porta local 5433
 
 Use `--wait-for-measurements` para aguardar uma janela exclusiva depois de preparar a massa. O estágio `waiting-for-measurements` imprime o caminho `releaseFile` dentro do cluster descartável. Crie um arquivo vazio nesse caminho após encerrar as outras cargas. O executor libera as amostras e registra `measurements-released`. Se o sinal não chegar em 15 minutos, encerra o cluster e sai com erro.
 
+### Medir a pilha HTTP
+
+Use um executável local do PostgREST e o servidor standalone de um build do app. O modo HTTP inicia o PostgREST, o emissor de sessão sintética e o app somente nas portas locais 54336 a 54338. O PostgreSQL descartável continua na porta 54332. As requisições exercitam seis páginas autenticadas do Next.js e as três RPCs dos crons. As reservas do webhook são revertidas no PostgREST. Provedores externos ficam fora da medição.
+
+```powershell
+$env:POSTGREST_BIN = 'C:/caminho/postgrest.exe'
+$env:CM_NEXT_STANDALONE_SERVER = (Resolve-Path .next/standalone/server.js).Path
+node scripts/run-load-benchmark-local.mjs --http --smoke
+node scripts/run-load-benchmark-local.mjs --http --wait-for-measurements
+```
+
+Para reutilizar um build que já embute a URL pública do Supabase, informe o nome do cookie desse projeto em `CM_LOAD_AUTH_COOKIE`. O valor é o nome do cookie, como `sb-api-auth-token`. O executor cria o conteúdo da sessão no processo local. O registro `http-ready` identifica o build e a sessão sintética.
+
 ## Protocolo
 
 - Cada cenário usa quatro conexões simultâneas. Cada conexão aquece a consulta uma vez e registra seis amostras. O p95 é a 23ª observação em ordem crescente entre 24 amostras.
@@ -25,7 +38,7 @@ Use `--wait-for-measurements` para aguardar uma janela exclusiva depois de prepa
 - A carga confirma lotes de até 1.500 clientes ou vendas por transação para liberar os bloqueios por CPF do gatilho de retenção. Ela mantém os gatilhos e os limites de bloqueio ativos.
 - O diretório de lojas lê todas as páginas de mil unidades e consulta as métricas. A partir da migration `202611270453`, o executor chama uma RPC que devolve um objeto de métricas por unidade em um único array JSON. O executor faz a leitura das páginas e a chamada de métricas em sequência na conexão de cada sessão. A tela dispara as duas operações em paralelo. Revisões anteriores usam chamadas de métricas em grupos de 500 unidades.
 - O cenário de vendas inclui contagem, página, enriquecimento e série mensal. A partir da migration `202611270448`, o executor chama a RPC de vendas para compor a página. A partir da `202611270461`, usa a RPC restrita aos totais vendidos para a série do gráfico. A conciliação soma página e resumo. A fila de crédito mede a RPC da página.
-- O roteiro cobre a camada SQL e a comunicação local com o Postgres. Carga HTTP com Auth, PostgREST, Next.js e múltiplas jornadas em paralelo, assim como entrega dos crons e vazão com provedores, seguem pendentes.
+- O roteiro original mede a camada SQL e a comunicação local com o Postgres. A modalidade HTTP inclui o PostgREST, o Next.js e uma sessão sintética assinada no processo local. A entrega dos crons, a autenticação pelo provedor e a vazão com parceiros exigem medições próprias.
 
 ## Rodada de 27/11/2026
 
@@ -178,3 +191,44 @@ O executor mediu os mesmos nove cenários duas vezes na base preservada com a mi
 | Cron de webhooks, reserva | 1,9 | 2,0 |
 
 O máximo de Clientes sem filtro foi de 5.427,0 ms na primeira execução e 1.374,7 ms na segunda. Uma execução atingiu p95 abaixo de 1,5 s nos nove cenários SQL. A variação observada em Clientes sem filtro e o teste da pilha HTTP seguem registrados para validação posterior.
+
+## Primeira rodada HTTP de 28/11/2026
+
+A rodada usou o build `YdCtHv2SWteyWTVtN9VO7` da publicação `86e52bb71d21`, PostgREST 14.8 e PostgreSQL 17.12 em Windows. O processo aplicou 477 migrations e conferiu 3.000 lojas, 300.000 clientes, 100.000 vendas e 1.000.000 de parcelas. A preparação levou 740,9 segundos. Quatro requisições concorrentes aqueceram e mediram cada cenário com a mesma conta sintética.
+
+| Cenário | Amostras | p50 (ms) | p95 (ms) | Máximo (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Lojas | 24 | 903,8 | 1.013,5 | 1.085,7 |
+| Clientes sem filtro | 24 | 1.783,1 | 2.417,8 | 2.448,0 |
+
+A medição foi interrompida na validação da busca por nome. O executor exigia um único resultado e a consulta também considera o trecho numérico da entrada. A versão do executor que verifica o nome na lista passou na amostra de 1% nos nove cenários. A primeira página de Clientes exige correção e uma nova rodada completa. [PostgREST nativo](https://docs.postgrest.org/en/stable/explanations/install.html)
+
+### Diagnóstico de Clientes sem filtro
+
+Uma base isolada com 3.000 lojas e 300.000 clientes permitiu comparar as duas consultas no mesmo ambiente. A prova usou 24 amostras por versão em quatro sessões. O plano anterior agregou os cadastros dos 300.000 CPFs antes de paginar. A migration `202611280491` conta todos os CPFs, ordena a página pelo nome e agrega apenas os cadastros dos 50 CPFs da página.
+
+| Consulta | p50 (ms) | p95 (ms) | Máximo (ms) |
+| --- | ---: | ---: | ---: |
+| Migration 451 | 1.303,2 | 1.490,6 | 1.650,4 |
+| Migration 491, índices existentes | 361,4 | 780,0 | 789,9 |
+| Migration 491, índice de cobertura experimental | 351,9 | 954,5 | 958,3 |
+
+A comparação devolveu os mesmos resultados na primeira e na última página, na busca pelo nome e no filtro de aniversariantes. Os fixtures cobrem CPF com cadastro em mais de uma loja, saldos agregados, desempate por data e ID e máscara para o perfil financeiro. O diagnóstico isolou Clientes. A medição HTTP com vendas e parcelas aguarda nova execução.
+
+### Segunda rodada HTTP com a massa completa
+
+O commit `e659411226b8` e o build `UH7iTj9SIlaRtrVALIMM-` foram usados no Next.js standalone com PostgREST 14.8 e PostgreSQL 17.12 nativos. A sessão assinada foi criada pelo executor. A preparação aplicou 478 migrations e confirmou 3.000 lojas, 300.000 clientes, 100.000 vendas, 1.000.000 de parcelas, 24.000 solicitações na fila e 20.000 eventos em cada conjunto financeiro. A preparação levou 655 segundos.
+
+| Cenário | p50 (ms) | p95 (ms) | Máximo (ms) |
+| --- | ---: | ---: | ---: |
+| Lojas, lista e métricas | 856,7 | 953,3 | 958,1 |
+| Clientes, primeira página sem filtro | 485,0 | 594,7 | 619,4 |
+| Clientes, busca pelo nome completo | 313,0 | 382,6 | 395,3 |
+| Vendas, página e agregados | 400,3 | 457,5 | 462,7 |
+| Fila de análise | 754,4 | 1.036,9 | 1.043,4 |
+| Conciliação, página e resumo | 309,0 | 344,3 | 344,4 |
+| Cron de boletos, seleção para o carnê | 672,1 | 997,9 | 1.011,4 |
+| Cron de boletos, operações incertas | 11,6 | 15,3 | 15,6 |
+| Cron de webhooks, reserva revertida | 3,1 | 11,7 | 11,8 |
+
+Os nove cenários passaram em 216 medições, com quatro requisições concorrentes e 24 amostras por cenário. O executor confirmou os resultados e saiu com código 0. Os 250 arquivos SQL passaram. Em homologação, o navegador com MFA confirmou que dois cadastros do mesmo CPF resultaram em uma única linha na primeira página, com o nome mais recente, as duas unidades e CPF mascarado para o perfil financeiro.
