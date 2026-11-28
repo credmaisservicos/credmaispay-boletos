@@ -6,6 +6,7 @@ import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { ErrorNote } from "@/components/ui";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { formatDateTime } from "@/lib/ui/labels";
 import { cpfHref } from "@/lib/security/document-ref.mjs";
 import "./reminders.css";
@@ -17,7 +18,9 @@ const brDateTime = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone:
 
 /** Personal reminders: follow-ups and calls on a given day (notified when due). */
 export default async function TasksPage({ searchParams }: { searchParams: Promise<{ filtro?: string; tarefa?: string; editada?: string; feita?: string; reaberta?: string; excluida?: string; erro?: string; repetido?: string; repetir?: string }> }) {
-  const { client, user } = await requireOperator();
+  const { client, membership, user } = await requireOperator();
+  const canReadCpf = operatorCan(membership.operator_role, "credit");
+  const canOpenFinanceFile = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   const done = params.filtro === "feitas";
   const select = "id, title, due_at, application_id, done_at, updated_at, customer_request_id, aftersale_event_id, repeat_rule, store_id, customer_id";
@@ -34,10 +37,17 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const tasks = done ? [] : visibleTasks;
   const now = Date.parse(nowIso());
   const stores = storeRows ?? [];
-  // The customer link opens the customer file, which is addressed by CPF.
   const customerIds = [...new Set(visibleTasks.map((task) => task.customer_id).filter((value): value is string => Boolean(value)))];
-  const { data: customerRows } = customerIds.length ? await client.from("customers").select("id, cpf").in("id", customerIds) : { data: [] };
+  const { data: customerRows } = canReadCpf && customerIds.length ? await client.from("customers").select("id, cpf").in("id", customerIds) : { data: [] };
   const cpfOf = new Map((customerRows ?? []).map((row) => [row.id, row.cpf]));
+  const customerHref = (id: string | null) => {
+    if (!id) return null;
+    if (canReadCpf) {
+      const cpf = cpfOf.get(id);
+      return cpf ? cpfHref(cpf) : null;
+    }
+    return canOpenFinanceFile ? `/operador/cpf/r/${id}` : null;
+  };
   const dayKey = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(ms));
   const week = Array.from({ length: 7 }, (_, index) => { const ms = now + index * 86_400_000; return { key: dayKey(ms), weekday: new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(new Date(ms)).replace(".", ""), date: new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit" }).format(new Date(ms)), label: index === 0 ? "Hoje" : index === 1 ? "Amanhã" : new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "short" }).format(new Date(ms)) }; });
   const lastDay = week[6].key;
@@ -49,7 +59,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     ...week.slice(1).map((day) => ({ key: day.key, label: day.label, tasks: byDay(day.key) })),
     { key: "depois", label: "Mais adiante", tasks: upcoming.filter((task) => dayKey(Date.parse(task.due_at)) > lastDay) },
   ].filter((group) => group.tasks.length);
-  const card = (task: Task) => <TaskCard key={`${task.id}:${task.updated_at}`} stores={stores} task={{ ...task, customerHref: task.customer_id && cpfOf.get(task.customer_id) ? cpfHref(cpfOf.get(task.customer_id)) : null, dueLocal: brDateTime(task.due_at), dueLabel: formatDateTime(task.due_at), doneLabel: task.done_at ? formatDateTime(task.done_at) : null, overdue: !task.done_at && Date.parse(task.due_at) <= now }} />;
+  const card = (task: Task) => <TaskCard key={`${task.id}:${task.updated_at}`} stores={stores} task={{ ...task, customerHref: customerHref(task.customer_id), dueLocal: brDateTime(task.due_at), dueLabel: formatDateTime(task.due_at), doneLabel: task.done_at ? formatDateTime(task.done_at) : null, overdue: !task.done_at && Date.parse(task.due_at) <= now }} />;
   const list = (items: Task[]) => <ul className="reminders-list">{items.map(card)}</ul>;
 
   return <div className="page-content ob-page reminders-page">

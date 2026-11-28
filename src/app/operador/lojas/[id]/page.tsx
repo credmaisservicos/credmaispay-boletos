@@ -15,6 +15,7 @@ import { percentText } from "@/lib/billing/late-charges";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { loadOperatorStore, type OperatorStoreDetailQuery } from "@/lib/operator/load-store";
 import { canInviteStoreBranch, operatorStoreHref, operatorStoreRegistrationHref, storeDirectoryHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { AUDIT_EVENT_LABELS, FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureInstant } from "@/lib/ui/labels";
@@ -219,7 +220,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             </nav>
           </details>
       </div>}
-      {tab === "clientes" && <section className="ob-card"><StoreCustomers client={client} storeId={store.id} search={searchTerm(query, "q", 80)} page={customerPage} voltar={voltar} /></section>}
+      {tab === "clientes" && <section className="ob-card"><StoreCustomers client={client} canReadCpf={operatorCan(context.membership.operator_role, "credit")} storeId={store.id} search={searchTerm(query, "q", 80)} page={customerPage} voltar={voltar} /></section>}
       {tab === "historico" && <div className="fc-grid is-even">
         <section className="ob-card"><div className="ob-head"><div><h2>Atividade da loja</h2><p>Solicitações, vendas, acessos e alterações nesta loja, do mais recente ao mais antigo.</p></div></div>
           {(!activity || activity.length === 0) ? <p className="ob-quiet">Nenhum evento registrado.</p>
