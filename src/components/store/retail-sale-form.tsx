@@ -36,7 +36,7 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
   const [rows, setRows] = useState<Row[]>([]);
   const [catalogSearch, setCatalogSearch] = useState("");
   const [catalogMessage, setCatalogMessage] = useState("");
-  const [catalogPage, setCatalogPage] = useState<(RetailCatalogPage & { query: string; page: number }) | null>(null);
+  const [catalogPage, setCatalogPage] = useState<(RetailCatalogPage & { query: string; page: number; forScan: boolean }) | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -111,8 +111,8 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
     }
   };
 
-  const showCatalogPage = (result: RetailCatalogPage, query: string, page: number) => {
-    setCatalogPage({ ...result, query, page });
+  const showCatalogPage = (result: RetailCatalogPage, query: string, page: number, forScan = false) => {
+    setCatalogPage({ ...result, query, page, forScan });
     if (!result.matches.length) {
       setCatalogMessage(query.trim() ? "Nenhum produto encontrado." : "Nenhum produto ativo nesta unidade.");
     } else {
@@ -120,11 +120,16 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
     }
   };
 
-  const searchCatalog = (query: string, page = 1) => {
+  const searchCatalog = (query: string, page = 1, forScan = false) => {
     void loadCatalog(async signal => {
       const result = await fetchCatalog<RetailCatalogPage>(storeId, new URLSearchParams({ q: query, pagina: String(page) }), signal);
-      if (!signal.aborted) showCatalogPage(result, query, page);
+      if (!signal.aborted) showCatalogPage(result, query, page, forScan);
     });
+  };
+
+  const finishScan = () => {
+    scanQueue.current.shift();
+    setQueuedScans(scanQueue.current.length);
   };
 
   const processScans = () => {
@@ -137,12 +142,12 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
           const result = await fetchCatalog<RetailCatalogPage>(storeId, new URLSearchParams({ q: query }), signal);
           if (signal.aborted) return;
           const onlyMatch = result.matches.length === 1 && result.matches[0].exact && !result.hasMore;
-          const added = onlyMatch && await addCatalogItem(result.matches[0], signal);
-          if (signal.aborted) return;
-          scanQueue.current.shift();
-          setQueuedScans(scanQueue.current.length);
-          if (!onlyMatch) showCatalogPage(result, query, 1);
-          if (!added) break;
+          if (!onlyMatch) {
+            showCatalogPage(result, query, 1, true);
+            break;
+          }
+          if (!await addCatalogItem(result.matches[0], signal)) break;
+          finishScan();
         }
       } finally {
         scanning.current = false;
@@ -162,7 +167,7 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
 
   const changeSearch = (value: string) => {
     setCatalogSearch(value);
-    if (scanning.current) return;
+    if (scanning.current || catalogPage?.forScan) return;
     catalogRequest.current?.abort();
     setCatalogLoading(false);
     setCatalogPage(null);
@@ -182,7 +187,7 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
             onKeyDown={event => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); scanCode(event.currentTarget.value); }
             }} placeholder="Nome, SKU ou código de barras" />
-          <button className="button-secondary" type="button" onClick={() => searchCatalog(catalogSearch)} disabled={catalogLoading}>
+          <button className="button-secondary" type="button" onClick={() => searchCatalog(catalogSearch)} disabled={catalogLoading || catalogPage?.forScan}>
             {catalogSearch.trim() ? "Buscar" : "Ver catálogo"}
           </button>
         </div>
@@ -194,7 +199,11 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
               const description = variant ? `${match.name} · ${variantName(variant)}` : match.name;
               const codes = [variant?.sku ? `SKU ${variant.sku}` : null, match.barcode ? `Código ${match.barcode}` : null, match.sku && match.sku !== variant?.sku ? `SKU ${match.sku}` : null].filter(Boolean);
               return <li key={`${match.id}:${variant?.id ?? ""}`}><button type="button" aria-label={`Selecionar ${description}`}
-                disabled={catalogLoading} onClick={() => void loadCatalog(async signal => { if (await addCatalogItem(match, signal)) setCatalogSearch(""); })}>
+                disabled={catalogLoading} onClick={() => void loadCatalog(async signal => {
+                  if (!await addCatalogItem(match, signal)) return;
+                  if (catalogPage.forScan) finishScan();
+                  else setCatalogSearch("");
+                })}>
                 <span><strong>{description}</strong>{codes.length > 0 && <small>{codes.join(" · ")}</small>}</span>
                 <span>{formatCents(variant?.price_cents ?? match.price_cents)}</span>
               </button></li>;
@@ -202,17 +211,27 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
           </ul>}
           {catalogPage && (catalogPage.page > 1 || catalogPage.hasMore) && <nav className="retail-catalog-controls" aria-label="Paginação do catálogo da venda">
             <button className="button-secondary" type="button" disabled={catalogLoading || catalogPage.page === 1}
-              onClick={() => searchCatalog(catalogPage.query, catalogPage.page - 1)}>Anteriores</button>
+              onClick={() => searchCatalog(catalogPage.query, catalogPage.page - 1, catalogPage.forScan)}>Anteriores</button>
             <button className="button-secondary" type="button" disabled={catalogLoading || !catalogPage.hasMore}
-              onClick={() => searchCatalog(catalogPage.query, catalogPage.page + 1)}>Próximos</button>
+              onClick={() => searchCatalog(catalogPage.query, catalogPage.page + 1, catalogPage.forScan)}>Próximos</button>
           </nav>}
         </div>
         <p className="retail-catalog-status" role="status">{catalogLoading ? "Consultando catálogo…" : catalogMessage}</p>
         {queuedScans > 0 && <div className="retail-catalog-controls">
           <small>{queuedScans} leitura(s) aguardando processamento.</small>
           {!catalogLoading && <>
-            <button className="button-secondary" type="button" onClick={processScans}>Continuar leituras</button>
-            <button className="button-secondary" type="button" onClick={() => { scanQueue.current = []; setQueuedScans(0); }}>Descartar leituras pendentes</button>
+            {!catalogPage?.forScan && <button className="button-secondary" type="button" onClick={processScans}>Continuar leituras</button>}
+            <button className="button-secondary" type="button" onClick={() => {
+              finishScan();
+              setCatalogPage(null);
+              setCatalogMessage("Leitura ignorada.");
+            }}>Ignorar leitura atual</button>
+            {queuedScans > 1 && <button className="button-secondary" type="button" onClick={() => {
+              scanQueue.current = [];
+              setQueuedScans(0);
+              setCatalogPage(null);
+              setCatalogMessage("Leituras pendentes descartadas.");
+            }}>Descartar leituras pendentes</button>}
           </>}
         </div>}
       </div>
