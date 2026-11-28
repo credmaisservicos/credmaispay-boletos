@@ -111,10 +111,16 @@ export function backupOffsiteWarning(info: unknown) {
   return typeof info === "string" && /(?:^|\s)offsite=not_configured(?:\s|$)/.test(info);
 }
 
+export function cronPaused(heartbeats: Heartbeat[]) {
+  return heartbeats.find((heartbeat) => heartbeat.job === "cron_pause")?.details?.paused === true;
+}
+
 /** Problems with the background jobs: never ran, failing, or late. Optional jobs only count once they ran. */
 export function heartbeatProblems(heartbeats: Heartbeat[], now = Date.now(), requiredJobs: ReadonlySet<string> = new Set()) {
   const byJob = new Map(heartbeats.map((item) => [item.job, item]));
+  const paused = cronPaused(heartbeats);
   return Object.entries(HEARTBEAT_LIMITS).flatMap(([job, limit]) => {
+    if (paused && job !== "backup") return [];
     const beat = byJob.get(job);
     if (!beat) return limit.optional && !requiredJobs.has(job) ? [] : [{ job, label: limit.label, problem: "nunca executou" }];
     if (beat.last_error) return [{ job, label: limit.label, problem: `falhou: ${beat.last_error}` }];

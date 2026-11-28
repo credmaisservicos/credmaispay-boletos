@@ -87,7 +87,7 @@ Rotinas atuais: `notificacoes`, `resumos`, `importacoes`, `webhooks-lojas`, `ana
 | Homologação | VPS, projeto `crediario_staging`, host `staging.sejacredmais.com` (`docs/release/homologacao.md`) | Validar o release completo antes da produção | Sintéticos | Asaas **sandbox**; e-mail, WhatsApp e push só para destinos de teste |
 | Produção | VPS, projeto `crediario`, hosts `adminboletos`, `crediario` e `api.sejacredmais.com` | Operação real | Reais | Asaas produção e demais |
 
-O `AGENTS.md` limita o trabalho ao projeto Easypanel `crediario`. A homologação existe no projeto `crediario_staging`. Tarefa F17-08 atualiza o `AGENTS.md` para autorizar explicitamente os dois projetos, e nenhum outro.
+O `AGENTS.md` limita as operações aos projetos Easypanel `crediario` e `crediario_staging`.
 
 ---
 
@@ -100,7 +100,7 @@ O `AGENTS.md` limita o trabalho ao projeto Easypanel `crediario`. A homologaçã
 - Integração em `main` só depois do **portão local** (§2.2) passar e de uma revisão do diff por uma pessoa ou por um agente revisor independente, obrigatória para mudanças de dinheiro, permissão, isolamento entre unidades ou banco.
 - **Correção urgente (hotfix):** ramo a partir da tag do release em produção; depois de publicado, integrar em `main` no mesmo dia.
 - Ramos paralelos (`ao/*`, worktrees) são integrados em `main` antes do próximo release; não acumulam.
-- Situação em 27/11/2026: `origin/main` está em 17/11 e 353 commits atrás de `fullfocussdev/implementacao-auditoria-20261125`; a produção roda a partir de ramos de trabalho. Tarefa F17-01 corrige isso.
+- Em 27/11/2026, o ramo de implementação está contido em `origin/main`. A publicação `release-3e77a9e8e4a7` tem tag no mesmo commit que roda em produção e staging. A correção histórica do convite foi revalidada com o Auth de staging. A preservação do PDF de contrato e a restauração da mensalidade de R$ 129,00 estão no código atual.
 
 ### 2.2 Portão local (obrigatório antes de integrar em `main`)
 
@@ -149,7 +149,7 @@ Quem executa: a pessoa responsável ou um agente com a autorização do `AGENTS.
 
 6. Enviar artefato, manifesto, `Dockerfile.copy` e migrations à pasta do release na VPS (`/opt/crediario-boletos/releases/<sha>/`); `sha256sum -c app.sha256`.
 7. Montar a imagem por cópia e validar em contêiner isolado (`deploy/release/verify-candidate.sh`, F17-02): sobe sem rede de produção, confere `/api/ready`, páginas de entrada dos três hosts e o `BUILD_ID`.
-8. Homologação: backup do banco de homologação; pausar as rotinas (`touch /opt/crediario-boletos/cron-paused`, F17-05); aplicar migrations pelo script; ativar a imagem (`activate.sh`); retomar as rotinas; rodar `deploy/run-tests.sh` (smoke e jornadas) e, se o release toca dinheiro, a rodada no Asaas sandbox do `docs/qa/homologacao-asaas.md`.
+8. Homologação: backup do banco de homologação; pausar as rotinas com `cron-pause.sh staging pause` e depois retomá-las com `cron-pause.sh staging resume`; aplicar migrations pelo script; ativar a imagem (`activate.sh`); retomar as rotinas; rodar `deploy/run-tests.sh` (smoke e jornadas) e, se o release toca dinheiro, a rodada no Asaas sandbox do `docs/qa/homologacao-asaas.md`.
 9. Só seguir se tudo passou. Falha → corrigir em `main` e recomeçar com nova tag.
 
 **Produção**
@@ -190,6 +190,7 @@ Critério para voltar atrás sem discussão: erro 5xx acima do normal por 5 minu
 
 ### 2.9 Depois do release
 
+- Use `cron-pause.sh production pause` antes de uma intervenção que exija parar as rotinas. O comando impede novos disparos e espera as rotinas em curso. Após a intervenção, `cron-pause.sh production resume` registra a retomada antes de liberar o agendamento. A tela de saúde mostra a pausa e continua exibindo o estado dos backups.
 - Monitoramento contínuo: `Monitoramento do sistema` no operador, `/api/cron/saude`, monitor externo dos três hosts (plano F9-07).
 - Backup diário com cópia externa e ensaio mensal de restauração (`docs/runbooks/backup-externo.md`, `recuperacao-desastre.md`).
 - Revisão mensal de dependências (`docs/runbooks/README.md`).

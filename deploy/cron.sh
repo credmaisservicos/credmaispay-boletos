@@ -4,7 +4,12 @@ set -u
 umask 077
 ENVF=/opt/crediario-boletos/app.env
 LOCK_DIR=/opt/crediario-boletos/cron-locks
+PAUSE=/opt/crediario-boletos/cron-paused
+[ ! -f "$PAUSE" ] || exit 0
 mkdir -p "$LOCK_DIR" || exit 1
+exec 8>"$LOCK_DIR/.dispatch.lock"
+flock -s -n 8 || exit 0
+[ ! -f "$PAUSE" ] || exit 0
 
 call() (
   # $1 = path, $2 = body (optional)

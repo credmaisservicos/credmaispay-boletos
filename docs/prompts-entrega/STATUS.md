@@ -1,6 +1,18 @@
 # Status da execução
 
+## Entrega de infraestrutura
+
+| ID | Situação | Evidência |
+| --- | --- | --- |
+| F17-01 | Validado | O ramo de implementação está em `main`. A tag pública e os dois ambientes apontam para `3e77a9e8e4a7`. O convite e a preservação da evidência contratual foram conferidos no código atual. |
+| F17-02 | Verificado | Os scripts verificaram a imagem isolada, o manifesto, os backups, os endpoints e a recusa de ativar produção sem a aprovação de staging. |
+| F17-05 | Implementado | O controle por arquivo impede novos disparos, espera as rotinas em curso e mostra o estado no painel. |
+| F17-06 | Validado | [Modelo](../release/registro/modelo.md) e [registro da publicação](../release/registro/release-3e77a9e8e4a7.md) versionados. |
+| F17-08 | Feito | O guia do projeto adota o fluxo local e delimita produção e homologação aos projetos Easypanel autorizados. |
+
 ## Retomada da conclusão em 27/11/2026
+
+- Staging e produção executam a imagem de `3e77a9e8e4a7` desde as 22h47 de Brasília. A migration 478 deu ao painel do operador o histórico horário das integrações, validado em staging com uma consulta ao Asaas Sandbox. O rollback foi conferido. [Registro da publicação](../release/registro/release-3e77a9e8e4a7.md)
 
 - Staging e produção receberam `2400f8f71bbd` às 22h29 de Brasília, com a migration 477, saúde interna aprovada e rollback para `53c8d28b59dd`. A entrega passou em lint, tipos, build, 1.721 testes Node e quatro arquivos SQL focados. Em staging, o fluxo de ficha e o isolamento entre unidades passaram nas sete verificações HTTP. Os logins públicos de produção estão em manutenção.
 - F1-13: emissão e baixa de Pix, boleto, cartão, quitação e Pix em lote confirmadas no sandbox. Cancelamento da venda, encerramento do boleto substituído no acordo, pagamento do novo boleto e reentrega idempotente do webhook também passaram. Estorno aguarda autorização de ação crítica no Asaas. A antecipação está pendente no provedor. [Provas por cenário](../qa/homologacao-asaas.md)
@@ -365,7 +377,7 @@ Validação integrada de `cf2bc466`: lint, tipos, build e 1.533/1.533 testes Nod
 | F13-03 | Amostra local | O Edge abriu onze telas em três larguras, com 33 focos iniciais visíveis, títulos, regiões principais e controles nomeados. A busca visível no cabeçalho tem pelo menos 44 px de altura e contorno de foco. Fichas e Solicitações mantêm área de toque e cabeçalhos da tabela. A prova de impressão passou no build limpo. NVDA, zoom nativo e percurso completo continuam pendentes. [Relatório de acessibilidade](../qa/acessibilidade-paineis.md) |
 | F13-04 | Parcial | O Edge abriu 182 telas a 390 px no standalone limpo `eac53460`, sem falhas ou erros de iframe. A recusa em `/operador/funcoes` para o perfil legado foi confirmada. A TV da loja e a demonstração assinada exigem pareamento ou sessão. A rodada anterior `26764f8d` passou nas duas larguras. Em `eac53460`, o teste focado confirmou perfil, logo e catálogo a 390 e 1.280 px. Outros navegadores, sessões Auth reais e API em homologação seguem em QA. |
 | F13-05 | Parcial | A repetição da quinta carga sintética F9-08 atingiu p95 abaixo de 1,5 s nos nove cenários. A rodada anterior ficou acima da meta em Clientes sem filtro. Falta validar a pilha HTTP no ambiente representativo e obter o relatório externo de F2-18. [Medições](../qa/carga.md) |
-| F13-06 | Validado em produção | O checklist foi preenchido com a publicação de `2400f8f71bbd`, após conferir artefato, migration, backups, staging, rollback e saúde. [Registro da publicação](../runbooks/README.md#registro-da-publicação-de-27112026-às-22h29) |
+| F13-06 | Validado em produção | A publicação de `3e77a9e8e4a7` registra o artefato, a migration, os backups, staging, rollback e saúde. [Registro da publicação](../release/registro/release-3e77a9e8e4a7.md) |
 | F13-07 | Revisão final pendente | Produto, instruções do projeto, portal e coleção da API, runbooks, treinamento da loja e orientações de privacidade foram atualizados por área. A revisão consolidada deve usar a versão final e a evidência de homologação. |
 
 ### Fases 12 e 14 — Regularidade e remediação

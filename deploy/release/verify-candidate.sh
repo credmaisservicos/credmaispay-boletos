@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+source "$(dirname -- "$(realpath -- "$0")")/common.sh"
+
+if [ "$#" -ne 1 ]; then echo "Usage: verify-candidate.sh RELEASE_DIR" >&2; exit 2; fi
+read_release "$1"
+check_artifact
+
+compose=/opt/crediario-boletos
+candidate=crediario-boletos-check-$short
+preview=crediario-boletos-demo-$short
+docker container inspect "$candidate" >/dev/null 2>&1 && exit 3
+docker container inspect "$preview" >/dev/null 2>&1 && exit 3
+envfile=$(mktemp "$PWD/check-env.XXXXXXXX")
+candidate_started=false
+preview_started=false
+cleanup() {
+  rm -f -- "$envfile"
+  if "$candidate_started"; then docker rm -f "$candidate" >/dev/null 2>&1 || true; fi
+  if "$preview_started"; then docker rm -f "$preview" >/dev/null 2>&1 || true; fi
+}
+trap cleanup EXIT
+docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" config --format json |
+  python3 -I -c '
+import json, sys
+env = json.load(sys.stdin)["services"]["app"]["environment"]
+required = ("ADMIN_HOST", "STORE_HOST", "APP_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY")
+optional = ("SUPABASE_INTERNAL_URL", "SUPABASE_REST_INTERNAL_URL", "SUPABASE_AUTH_INTERNAL_URL")
+assert all(env.get(key) for key in required), "candidate configuration is incomplete"
+for key in (*required, *optional):
+    value = env.get(key)
+    if value:
+        assert isinstance(value, str) and "\r" not in value and "\n" not in value, key
+        print(key + "=" + value)
+print("ENABLE_PRODUCTION_DEMO_PREVIEW=false")
+' > "$envfile"
+
+docker run --pull never --network crediario_supabase_default --env-file "$envfile" \
+  --memory 512m --name "$candidate" --detach "$digest" >/dev/null
+candidate_started=true
+rm -f -- "$envfile"
+
+wait_for_http() {
+  local container=$1 route=$2
+  for _ in $(seq 1 36); do
+    if docker exec "$container" wget -qO- -T 4 "http://127.0.0.1:3000$route" >/dev/null 2>&1; then return 0; fi
+    test "$(docker inspect --format '{{.State.Running}}' "$container")" = true || break
+    sleep 2
+  done
+  return 1
+}
+
+wait_for_http "$candidate" /api/ready
+test "$(docker exec "$candidate" cat /app/.next/BUILD_ID)" = "$build_id"
+check_internal_login "$candidate" adminboletos.sejacredmais.com crediario.sejacredmais.com
+docker exec "$candidate" node -e '
+const assert = require("node:assert/strict");
+const headers = { host: "adminboletos.sejacredmais.com" };
+fetch("http://127.0.0.1:3000/operador/saude", { headers, redirect: "manual", signal: AbortSignal.timeout(8_000) })
+  .then((reply) => { assert.equal(reply.status, 307); assert.match(reply.headers.get("location"), /\/entrar(?:$|\?)/); })
+  .catch((error) => { console.error(error.message); process.exitCode = 1; });
+'
+docker rm -f "$candidate" >/dev/null
+candidate_started=false
+
+docker run --pull never --network none --no-healthcheck --memory 512m --name "$preview" --detach \
+  -e ENABLE_PRODUCTION_DEMO_PREVIEW=true -e APP_URL=https://preview.example.invalid "$digest" >/dev/null
+preview_started=true
+wait_for_http "$preview" /entrar
+docker exec -i "$preview" node - <<'JS'
+const assert = require("node:assert/strict");
+async function check() {
+  for (const [path, role, marker] of [
+    ["/operador/saude", "operator", 'id="sd-providers"'],
+    ["/operador/painel", "operator", 'id="dashboard-results"'],
+    ["/loja", "store_admin", 'id="store-next-actions"'],
+    ["/rua", "field_agent", 'id="rua-next-title"'],
+  ]) {
+    const headers = { cookie: "cmp_preview_role=" + role + "; cmp_preview_browser=1" };
+    const reply = await fetch("http://127.0.0.1:3000" + path, { headers, redirect: "manual", signal: AbortSignal.timeout(12_000) });
+    assert.equal(reply.status, 200, path);
+    assert.ok((await reply.text()).includes(marker), path);
+    console.log("Isolated preview " + path + " HTTP 200");
+  }
+}
+check().catch((error) => { console.error(error.message); process.exitCode = 1; });
+JS
+printf '%s\n' "$digest" > candidate-verified.txt

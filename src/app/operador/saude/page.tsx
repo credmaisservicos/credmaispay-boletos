@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ErrorNote } from "@/components/ui";
-import { aiBatchSummary, asaasConfigurationProblem, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, type Heartbeat } from "@/lib/health";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -86,6 +86,7 @@ export default async function OperatorHealthPage() {
   ]);
   const heartbeats = ((beats ?? []) as Heartbeat[]);
   const byJob = new Map(heartbeats.map((beat) => [beat.job, beat]));
+  const paused = !beatsError && cronPaused(heartbeats);
   const asaasEnabled = process.env.ASAAS_ENABLED === "true";
   const requiredJobs = new Set([...(aiReviewConfigured() ? ["analise_ia"] : []), ...(asaasEnabled ? ["asaas_config"] : []), ...(process.env.VISION_URL && process.env.VISION_TOKEN ? ["vision"] : [])]);
   const problems = new Map((beatsError ? [] : heartbeatProblems(heartbeats, now, requiredJobs)).map((item) => [item.job, item.problem]));
@@ -115,7 +116,7 @@ export default async function OperatorHealthPage() {
 
     <section className="ob-card" aria-label="Resumo">
       <div className="ob-head"><h2>{attention ? "Pontos de atenção" : "Tudo em ordem"}</h2><strong className="ob-label">{attention}</strong></div>
-      <p className="ob-quiet">{beatsError ? "Rotinas indisponíveis." : inOrder + " de " + jobs.length + " rotinas em dia."}</p>
+      <p className="ob-quiet">{beatsError ? "Rotinas indisponíveis." : paused ? "Rotinas do aplicativo pausadas para manutenção." : inOrder + " de " + jobs.length + " rotinas em dia."}</p>
     </section>
     {alert?.last_error && <p className="form-error" role="status">O último aviso por e-mail falhou. Haverá nova tentativa na próxima verificação.</p>}
 
@@ -141,14 +142,15 @@ export default async function OperatorHealthPage() {
       <ul className="sd-routine-list">{beatsError ? <li className="sd-tile is-bad"><div className="sd-head"><i aria-hidden="true" /><strong>Rotinas indisponíveis</strong></div><span className="sd-state">Não foi possível consultar os registros de execução.</span></li> : jobs.map(([job, limit]) => {
         const beat = byJob.get(job);
         const problem = problems.get(job);
+        const jobPaused = paused && job !== "backup";
         const waiting = !beat && limit.optional && !requiredJobs?.has(job);
         const duration = heartbeatDuration(beat?.details);
         const queueCheck = JOB_QUEUE_CHECKS[job];
         const queueCount = checksError ? undefined : queues.find((row) => row.check_key === queueCheck)?.item_count;
         const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([key, value]) => key !== "duration_ms" && value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
-        return <li key={job} className={`sd-tile ${waiting ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
+        return <li key={job} className={`sd-tile ${jobPaused || waiting ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
           <div className="sd-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>
-          <span className="sd-state">{waiting ? "Aguardando configuração" : problem ?? "Em dia"}</span>
+          <span className="sd-state">{jobPaused ? "Pausada" : waiting ? "Aguardando configuração" : problem ?? "Em dia"}</span>
           <dl><div><dt>Última execução</dt><dd>{beat ? formatDateTime(beat.last_run_at) : "—"}</dd></div><div><dt>Último sucesso</dt><dd>{beat?.last_ok_at ? formatDateTime(beat.last_ok_at) : "—"}</dd></div>
             {duration && <div><dt>Duração da última execução</dt><dd>{duration}</dd></div>}
             {queueCheck && <div><dt>Itens na fila</dt><dd>{typeof queueCount === "number" && Number.isSafeInteger(queueCount) && queueCount >= 0 ? queueCount : "Indisponível"}</dd></div>}

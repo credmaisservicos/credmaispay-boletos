@@ -147,6 +147,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
     { provider: "asaas", hour_start: last, request_count: 3, failure_count: 1, total_ms: 210, max_ms: 190 },
     { provider: "asaas", hour_start: "2026-11-27T12:00:00Z", request_count: 1, failure_count: 1, total_ms: 310, max_ms: 310 },
   ], error: null };
+  let paused = false;
   let checks = { data: [
     { check_key: "imports_pending", item_count: 3 },
     { check_key: "store_webhooks_pending", item_count: 0 },
@@ -170,6 +171,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
           const data = table === "system_heartbeats" ? [
             { job: "boletos", last_run_at: last, last_ok_at: last, last_error: null, details: { issued: 2, duration_ms: 1240 } },
             { job: "pix_automatico", last_run_at: last, last_ok_at: last, last_error: null, details: {} },
+            ...paused ? [{ job: "cron_pause", details: { paused } }] : [],
           ] : null;
           const query = {
             select: () => query, order: () => query, limit: () => query, eq: () => query, is: () => query, gte: () => query,
@@ -197,4 +199,8 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   const oldDatabase = renderToStaticMarkup(await Page());
   assert.equal(oldDatabase.match(/<dt>Itens na fila<\/dt><dd>Indisponível<\/dd>/g)?.length, 2);
   assert.match(oldDatabase, /Não foi possível consultar as métricas das integrações/);
+  paused = true;
+  const pausedPage = renderToStaticMarkup(await Page());
+  assert.match(pausedPage, /Rotinas do aplicativo pausadas para manutenção/);
+  assert.match(pausedPage, /Boletos do carnê<\/strong><\/div><span class="sd-state">Pausada/);
 });
