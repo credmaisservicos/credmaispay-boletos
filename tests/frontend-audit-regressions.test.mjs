@@ -376,6 +376,8 @@ test("the registration form preserves anonymized records and shows the normal fo
   assert.equal(anonymized.render()[0].props.role, "status");
   assert.match(anonymized.text(), /anonimizado/);
   assert.equal(anonymized.render().some(node => node.type === "form"), false);
+  const legacy = form({ ...base, full_name: "Titular anonimizado", phone: "11999990000" });
+  assert.ok(legacy.render().some(node => node.type === "form"));
   const active = form({ ...base, full_name: "Cliente QA", phone: "11999990000" });
   assert.ok(active.render().some(node => node.type === "form"));
 });

@@ -78,6 +78,15 @@ begin
   end if;
   reset role;
 
+  update public.customers set full_name='Titular anonimizado' where id=v_registration;
+  set local role authenticated;
+  if public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"cadastro@example.test"}') is distinct from v_registration then
+    raise exception 'registration could not correct the historical reserved name with contact intact';
+  end if;
+  reset role;
+  if not exists(select 1 from public.customers where id=v_registration and full_name=v_data->>'full_name' and phone='11990000000') then
+    raise exception 'legacy name correction did not preserve the contact';
+  end if;
   update public.customers set full_name='Titular anonimizado',phone='',email='' where id=v_registration;
   set local role authenticated;
   begin
