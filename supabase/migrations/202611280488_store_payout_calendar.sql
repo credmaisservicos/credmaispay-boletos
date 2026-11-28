@@ -6,7 +6,8 @@ declare
   v_to timestamptz;
   v_result jsonb;
 begin
-  if v_store is null or not (select private.store_can('repasses_ler')) then
+  if v_store is null or not (select private.store_can('repasses_ler'))
+    or coalesce(public.store_billing_block(v_store),true) then
     raise exception 'payout access required' using errcode = '42501';
   end if;
   if p_month is null or not isfinite(p_month) or extract(day from p_month)<>1
@@ -57,7 +58,8 @@ declare
   v_to timestamptz;
   v_result jsonb;
 begin
-  if v_store is null or not (select private.store_can('repasses_ler')) then
+  if v_store is null or not (select private.store_can('repasses_ler'))
+    or coalesce(public.store_billing_block(v_store),true) then
     raise exception 'payout access required' using errcode = '42501';
   end if;
   if p_day is null or not isfinite(p_day) or p_day not between date '0001-01-01' and date '9999-12-31'

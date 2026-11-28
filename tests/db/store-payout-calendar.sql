@@ -95,3 +95,34 @@ begin
 end;
 $$;
 reset role;
+
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+set local role service_role;
+insert into public.store_fees(store_id,kind,reference_month,amount_cents,due_on,created_at)
+select id,'setup',billing_start_on,1,current_date-365,now()-interval '365 days'
+from public.stores where id=current_setting('qa.payout.store_b')::uuid
+on conflict do nothing;
+update public.store_fees set status='open',due_on=current_date-365,created_at=now()-interval '365 days',paid_at=null,paid_method=null
+where store_id=current_setting('qa.payout.store_b')::uuid and kind='setup';
+reset role;
+select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','aal','aal2',
+  'sub',(select id from qa_payout_users where kind='admin_b'))::text,true);
+set local role authenticated;
+do $$
+begin
+  if not public.store_billing_block(current_setting('qa.payout.store_b')::uuid) then
+    raise exception 'billing-block fixture is not blocked';
+  end if;
+  begin
+    perform public.store_payout_calendar(date '2026-11-01');
+    raise exception 'blocked store read the payout calendar';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.store_payout_credit_page(date '2026-11-10',1);
+    raise exception 'blocked store read the credit day';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
