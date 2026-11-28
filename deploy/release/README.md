@@ -20,6 +20,20 @@ bash "$release/activate.sh" --check staging "$release"
 bash "$release/activate.sh" staging "$release"
 ```
 
+## Pacote incremental
+
+Quando a imagem publicada veio deste fluxo local e o pacote completo daquela versão está disponível, use a imagem publicada como base da montagem incremental. Informe o diretório local com o manifesto e o `app.tar.gz` anteriores, e o digest da imagem publicada no Docker. O modo incremental herda a versão publicada em `--base`. As dependências e os arquivos rastreados devem continuar compatíveis com essa versão.
+
+```powershell
+py deploy/release/prepare.py --base $publicado --overlay-from $pacoteAnterior --overlay-image $digestPublicado --output $novoPacote
+```
+
+Guarde localmente o `app.tar.gz` completo e seu manifesto para poder montar novos pacotes. Envie `app.overlay.tar.gz`, `app.sha256`, `manifest.json`, `Dockerfile`, `.dockerignore`, os scripts de release e `verify-overlay.cjs`. Confira `sha256sum -c app.sha256` e se o ID da imagem-base local coincide com `baseImage`. No diretório do release, monte a imagem com `docker build --pull=false --network=none`, o rótulo da revisão e a tag do manifesto. O Dockerfile incorpora o pacote incremental direto, sem descompactar o pacote completo na VPS.
+
+O verificador confere o digest e as camadas da base publicada, a configuração de execução e a árvore da aplicação contra o build completo. A homologação e os backups seguem o fluxo abaixo. Use a montagem completa se os aliases Linux mudarem ou se faltar um pacote-base verificável.
+
+## Validação e ativação
+
 Para releases com migration, confira o plano e aplique antes de ativar cada ambiente. Repita em produção depois da aprovação de staging.
 
 ```bash

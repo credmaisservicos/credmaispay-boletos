@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-source "$(dirname -- "$(realpath -- "$0")")/common.sh"
+release_tools=$(dirname -- "$(realpath -- "$0")")
+source "$release_tools/common.sh"
 
 if [ "$#" -ne 1 ]; then echo "Usage: verify-candidate.sh RELEASE_DIR" >&2; exit 2; fi
 read_release "$1"
 check_artifact
 
-if [ -n "$runtime_revision" ]; then
+if [ "$artifact_format" = complete ] && [ -n "$runtime_revision" ]; then
   runtime_image=crediario-boletos:release-${runtime_revision:0:12}
   test "$(image_revision "$runtime_image")" = "$runtime_revision"
   test "$(inspect_image '{{.Os}}/{{.Architecture}}' "$runtime_image")" = linux/amd64
@@ -18,7 +19,25 @@ assert parent and len(candidate) > len(parent) and candidate[:len(parent)] == pa
 ' "$(inspect_image '{{json .RootFS.Layers}}' "$runtime_image")" "$(inspect_image '{{json .RootFS.Layers}}' "$digest")"
 fi
 
-if [ -n "$runtime_revision" ] && [ "$runtime_revision" != "$base_revision" ]; then
+if [ "$artifact_format" = overlay-v1 ]; then
+  published_image=crediario-boletos:release-${base_revision:0:12}
+  test "$(image_revision "$published_image")" = "$base_revision"
+  test "$(inspect_image '{{.Id}}' "$published_image")" = "$overlay_base_image"
+  python3 -I - "$overlay_base_image" "$digest" <<'PY'
+import json, subprocess, sys
+
+base, candidate = json.loads(subprocess.check_output(["docker", "image", "inspect", *sys.argv[1:]]))
+assert all((image["Os"], image["Architecture"]) == ("linux", "amd64") for image in (base, candidate))
+layers = base["RootFS"]["Layers"]
+assert layers and candidate["RootFS"]["Layers"][:len(layers)] == layers, "candidate does not derive from the published image"
+for image in (base, candidate):
+    image["Config"]["Labels"].pop("org.opencontainers.image.revision")
+assert base["Config"] == candidate["Config"], "candidate changes the published runtime configuration"
+PY
+  docker run --pull never --rm --network none --read-only --no-healthcheck --memory 256m --entrypoint node -i "$digest" - "$runtime_tree_sha" < "$release_tools/verify-overlay.cjs"
+fi
+
+if [ "$artifact_format" = overlay-v1 ] || { [ -n "$runtime_revision" ] && [ "$runtime_revision" != "$base_revision" ]; }; then
   published_image=crediario-boletos:release-${base_revision:0:12}
   test "$(image_revision "$published_image")" = "$base_revision"
 

@@ -17,6 +17,17 @@ with open("manifest.json", encoding="utf-8") as stream:
 base, commit, artifact = (manifest[key] for key in ("base", "commit", "artifactSha256"))
 runtime = manifest.get("runtimeBase", "")
 build = manifest["buildId"]
+artifact_format = manifest.get("artifactFormat", "complete")
+base_image = runtime_tree = ""
+if artifact_format == "overlay-v1":
+    assert runtime == base
+    base_image = manifest["baseImage"]
+    runtime_tree = manifest["runtimeTreeSha256"]
+    assert re.fullmatch("sha256:[0-9a-f]{64}", base_image)
+    assert re.fullmatch("[0-9a-f]{64}", runtime_tree)
+    assert re.fullmatch("[0-9a-f]{64}", manifest["fullArtifactSha256"])
+else:
+    assert artifact_format == "complete"
 assert all(re.fullmatch("[0-9a-f]{40}", sha) for sha in (base, commit))
 if "runtimeBase" in manifest:
     assert re.fullmatch("[0-9a-f]{40}", runtime)
@@ -32,20 +43,23 @@ for item in manifest["migrations"]:
     versions.append(match.group(1))
     migrations.append(digest + "  " + path.rsplit("/", 1)[1])
 assert versions == sorted(set(versions))
-print(base, commit, build, artifact, runtime, *migrations, sep="\n")
+print(base, commit, build, artifact, runtime, artifact_format, base_image, runtime_tree, *migrations, sep="\n")
 PY
   )
-  test "${#fields[@]}" -ge 5
+  test "${#fields[@]}" -ge 8
   base_revision=${fields[0]}
   revision=${fields[1]}
   build_id=${fields[2]}
   artifact_sha=${fields[3]}
   runtime_revision=${fields[4]}
+  artifact_format=${fields[5]}
+  overlay_base_image=${fields[6]}
+  runtime_tree_sha=${fields[7]}
   short=${revision:0:12}
   image=crediario-boletos:release-$short
   expected_name=${path##*/}
   test "$short" = "$expected_name"
-  migrations=("${fields[@]:5}")
+  migrations=("${fields[@]:8}")
 }
 
 inspect_image() {
@@ -57,7 +71,9 @@ image_revision() {
 }
 
 check_artifact() {
-  printf '%s  app.tar.gz\n' "$artifact_sha" | sha256sum -c --strict -
+  local artifact=app.tar.gz
+  if [ "$artifact_format" = overlay-v1 ]; then artifact=app.overlay.tar.gz; fi
+  printf '%s  %s\n' "$artifact_sha" "$artifact" | sha256sum -c --strict -
   test "$(image_revision "$image")" = "$revision"
   digest=$(inspect_image '{{.Id}}' "$image")
 }

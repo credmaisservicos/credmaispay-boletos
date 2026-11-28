@@ -50,7 +50,15 @@ def main():
     parser.add_argument("--runtime-base", help="commit de uma imagem Linux compatível (por padrão, --base)")
     parser.add_argument("--output", type=Path, required=True, help="diretório novo para o manifesto e pacote")
     parser.add_argument("--dry-run", action="store_true", help="somente manifesto e Dockerfile, sem build")
+    parser.add_argument("--overlay-from", type=Path, help="diretório local do pacote completo publicado")
+    parser.add_argument("--overlay-image", help="digest sha256 da imagem publicada em --base")
     args = parser.parse_args()
+    if bool(args.overlay_from) != bool(args.overlay_image) or (args.overlay_from and args.dry_run):
+        parser.error("Use --overlay-from e --overlay-image juntos, com o build habilitado.")
+    if args.overlay_from and args.runtime_base:
+        parser.error("O modo incremental herda diretamente a imagem de --base.")
+    if args.overlay_image and not re.fullmatch(r"sha256:[0-9a-f]{64}", args.overlay_image):
+        parser.error("--overlay-image precisa ser o digest exato do Docker.")
     for flag, revision in (("--base", args.base), ("--runtime-base", args.runtime_base)):
         if revision is not None and not re.fullmatch(r"[0-9a-f]{7,40}", revision):
             parser.error(f"{flag} precisa ser um SHA Git")
@@ -77,6 +85,12 @@ def main():
             raise SystemExit(f"Revise alterações no histórico de migrations: {path}")
         migrations.append({"path": path, "sha256": sha256(ROOT / path)})
 
+    lockfile_sha = sha256(ROOT / "pnpm-lock.yaml")
+    previous = None
+    if args.overlay_from:
+        from overlay import build_overlay, published_artifact
+        previous = published_artifact(args.overlay_from, base, lockfile_sha)
+
     dockerfile = (ROOT / "deploy/release/Dockerfile.copy").read_text(encoding="utf-8")
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "Dockerfile").write_text(dockerfile.replace("__BASE__", runtime_base[:12]), encoding="utf-8", newline="\n")
@@ -85,7 +99,7 @@ def main():
         "runtimeBase": runtime_base,
         "commit": commit,
         "image": f"crediario-boletos:release-{commit[:12]}",
-        "lockfileSha256": sha256(ROOT / "pnpm-lock.yaml"),
+        "lockfileSha256": lockfile_sha,
         "migrations": migrations,
         "dryRun": args.dry_run,
     }
@@ -97,6 +111,9 @@ def main():
             raise SystemExit("O checkout mudou durante o build.")
         path = args.output / "app.tar.gz"
         manifest["buildId"] = package(path)
+        if previous is not None:
+            path, overlay_metadata = build_overlay(args.output, path, previous, base, args.overlay_image)
+            manifest.update(overlay_metadata)
         checksum = sha256(path)
         manifest["artifactSha256"] = checksum
         (args.output / "app.sha256").write_text(f"{checksum}  {path.name}\n", encoding="ascii", newline="\n")
