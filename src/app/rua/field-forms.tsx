@@ -31,7 +31,7 @@ export function OpportunityFields({ me, members, stores, stages, item, returnTo 
     <label htmlFor={`${prefix}-stage`}>Situação do contato</label><select id={`${prefix}-stage`} name="stage" defaultValue={state.values?.stage ?? item?.stage ?? "new"}>{Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
     <label htmlFor={`${prefix}-return`}>Próximo retorno (opcional)</label><input id={`${prefix}-return`} name="return_on" type="date" min="2020-01-01" max="2099-12-31" defaultValue={state.values?.return_on ?? item?.return_on ?? ""} />
     <label htmlFor={`${prefix}-notes`}>Notas comerciais (sem CPF ou documentos)</label><textarea id={`${prefix}-notes`} name="notes" rows={3} maxLength={2000} defaultValue={state.values?.notes ?? item?.notes} />
-    <button className="capp-button" type="submit" disabled={pending}>{pending ? "Salvando…" : item ? "Salvar alterações" : "Cadastrar oportunidade"}</button>
+    <button className="capp-button" type="submit" disabled={pending}>{pending ? "Salvando…" : item ? "Salvar alterações" : "Cadastrar contato"}</button>
   </form>;
 }
 
