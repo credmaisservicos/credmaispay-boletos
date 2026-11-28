@@ -15,6 +15,12 @@ O release `6eb139a184e5` foi conferido no Chromium com sessões sintéticas e se
 
 O ensaio no banco foi revertido. As sessões e os vínculos do navegador foram desativados, e a proposta sintética foi removida.
 
+## Permissões de Atendimento e anexos em 28/11/2026
+
+Na versão `d69946e4dfa1`, as sessões de operador consultaram a caixa e abriram anexos pelo fluxo autorizado. No Financeiro, a busca por CPF pediu nome, loja ou protocolo. Análise e Administração mantiveram a busca de crédito. O PostgreSQL recusou acesso direto da sessão ao CPF dos pedidos e anexos e à chave de arquivo. Contagens, relatórios e respostas permaneceram disponíveis.
+
+No navegador, a caixa e os contatos abriram com os três papéis e MFA. O teste de reversão abriu a caixa mascarada e o formato antigo de anexo na imagem anterior com o banco atualizado. Os pedidos, objetos e sessões sintéticos foram removidos ou desativados. [Registro](../release/registro/release-d69946e4dfa1.md)
+
 ## Atendimento legado em 28/11/2026
 
 O release `3b56ba65c2d4` abriu o mesmo atendimento sintético no Chromium com MFA. Financeiro conferiu a máscara no cabeçalho e a ficha financeira por identificador opaco. Análise e Administração abriram a ficha completa. Os três papéis viram a conversa e conservaram os links de telefone e WhatsApp. O atendimento foi removido e as sessões de teste foram encerradas. [Registro](../release/registro/release-3b56ba65c2d4.md)
