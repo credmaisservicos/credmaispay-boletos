@@ -10,7 +10,7 @@ No standalone local de `391641c6`, o Edge passou nas 33 navegações do teste co
 
 ## Como repetir
 
-Com o standalone da revisão em loopback e o modo de prévia local habilitado, execute `node tests/e2e/panel-accessibility-smoke.mjs http://127.0.0.1:3139`. O script põe a aba em primeiro plano e espera por um título visível, depois mede largura, foco inicial, árvore de acessibilidade e console. Também lista controles pequenos e textos que precisam de conferência. A largura de 640 px aproxima o espaço disponível numa tela de 1.280 px a 200%. O ensaio de zoom nativo continua pendente.
+Com o standalone da revisão em loopback e o modo de prévia local habilitado, execute `node tests/e2e/panel-accessibility-smoke.mjs http://127.0.0.1:3139`. O script põe a aba em primeiro plano e espera por um título visível, depois mede largura, foco inicial, árvore de acessibilidade e console. Também lista controles pequenos e textos que precisam de conferência. A largura de 640 px aproxima o espaço disponível numa tela de 1.280 px a 200%. A prova de zoom nativo está registrada abaixo.
 
 ## Achados
 
@@ -21,4 +21,12 @@ Com o standalone da revisão em loopback e o modo de prévia local habilitado, e
 - No build limpo `dcc31a3d`, passaram as 33 navegações. A busca do cabeçalho tem pelo menos 44 px de altura e foco visível quando aparece. O teste também confirmou que o campo fica oculto nas larguras estreitas previstas. A rolagem por teclado e a impressão de tabelas passaram. Antes do build limpo, os arquivos estáticos do checkout reutilizado ainda serviam CSS anterior sem a regra de impressão.
 - No build limpo `eac53460`, o roteiro `store-catalog-profile-layout.mjs` confirmou que Cadastro oficial fica para consulta e que apenas telefone, e-mail e WhatsApp são editáveis em Dados da loja. Na prova a 390 e 1.280 px, os botões do perfil e do logo se alinham conforme a largura, a busca do catálogo tem espaço próprio e o cadastro de produto mantém rótulos associados. A origem HTTPS fictícia serve apenas para montar o QR e o endereço de divulgação.
 
-O ensaio com NVDA, o zoom nativo, o percurso completo por teclado e os demais achados pendentes permanecem no escopo F13-03. [Critérios de aceitação](../audit/ACCEPTANCE-CRITERIA.md)
+O ensaio com NVDA, o percurso completo por teclado e os demais achados pendentes permanecem no escopo F13-03. [Critérios de aceitação](../audit/ACCEPTANCE-CRITERIA.md)
+
+## Zoom nativo a 200% em homologação
+
+A rodada usou Chromium com perfis sintéticos autenticados de operador, loja e cliente, além de páginas públicas, no release `dfb8cfd10136`. Uma extensão temporária em perfil isolado acionou o zoom automático do navegador por aba e confirmou o fator 2. A largura útil passou de 1.264 px para 632 px. As 13 telas mantiveram título e conteúdo dentro da largura. [API de zoom por aba](https://developer.chrome.com/docs/extensions/reference/api/tabs#method-setZoom)
+
+Nas primeiras dez pressões de Tab em cada rota, foram observadas 125 paradas de foco. A verificação registrou 12 sobreposições com as barras inferiores nos painéis de Loja e Cliente. Nove ficaram sem ponto visível na grade de amostragem. A checagem adicional pelos retângulos confirmou cobertura integral em três controles nas telas de Clientes e Fichas da Loja. Em seis telas, repetir o ensaio com espaço reservado de rolagem eliminou as 12 sobreposições observadas. [WCAG 2.2 · Foco sem obstrução, nível AA](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html)
+
+Em `b63bb354fd05`, a mesma prova com zoom nativo foi repetida sem injetar CSS no navegador. As 13 rotas passaram nas verificações de título e largura, e o teste encontrou 125 paradas de foco sem sobreposição no centro. O campo de mês em Pagamentos ficou visível, mas o ensaio não detectou o seletor de foco nem um contorno CSS nesse ponto. A verificação manual da indicação nativa continua pendente. O mesmo digest testado em homologação foi ativado em produção. [Registro da publicação](../release/registro/release-b63bb354fd05.md)
