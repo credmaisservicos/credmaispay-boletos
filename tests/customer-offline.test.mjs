@@ -26,7 +26,7 @@ function customerWorker(fetch, fallback = offline) {
     },
     caches: {
       open: async (name) => { calls.push(["open", name]); return cache; },
-      keys: async () => ["cliente-v1", "cliente-static-v2", "cliente-static-v3", "painel-offline-v1"],
+      keys: async () => ["cliente-v1", "cliente-static-v2", "cliente-static-v3", "cliente-static-v4", "painel-offline-v1"],
       delete: async (name) => calls.push(["delete", name]),
       match: async (path, options) => { calls.push(["fallback", path, options.cacheName]); return fallback; },
     },
@@ -52,13 +52,13 @@ test("customer app updates the offline notice and icon together and removes only
   await app.lifecycle("install");
   await app.lifecycle("activate");
   const [open, [event, ...assets], ...rest] = app.calls;
-  assert.deepEqual(open, ["open", "cliente-static-v3"]);
+  assert.deepEqual(open, ["open", "cliente-static-v4"]);
   assert.equal(event, "precache");
   assert.deepEqual(assets.map((request) => new URL(request.url).pathname), ["/cliente-offline.html", "/brand/app-icon-192.png"]);
   assert.ok(assets.every((request) => request.credentials === "omit" && request.cache === "reload"));
-  assert.deepEqual(rest, [["skipWaiting"], ["delete", "cliente-v1"], ["delete", "cliente-static-v2"], ["claim"]]);
+  assert.deepEqual(rest, [["skipWaiting"], ["delete", "cliente-v1"], ["delete", "cliente-static-v2"], ["delete", "cliente-static-v3"], ["claim"]]);
   assert.equal(await app.request("/cliente/parcelas"), offline);
-  assert.deepEqual(app.calls.at(-1), ["fallback", "/cliente-offline.html", "cliente-static-v3"]);
+  assert.deepEqual(app.calls.at(-1), ["fallback", "/cliente-offline.html", "cliente-static-v4"]);
 });
 
 test("customer offline distinguishes network failure from HTTP errors and keeps payment requests out of the cache", async () => {
@@ -86,6 +86,7 @@ test("customer login renews its offline marker and customer logout expires it", 
   const next = { NextResponse: { json: result, redirect: result } };
   const session = loadTs("src/lib/customer/session.ts", {
     react: { cache: fn => fn }, "next/server": next, "./offline-code": offlineCode,
+    "@/lib/logger": { logger: { warn() {} } },
   });
   const admin = { rpc: async () => ({ error: null }) };
   const first = (await session.finishCustomerLogin(admin, "synthetic-auth-token", false)).recorded.get(cookie);
@@ -97,6 +98,9 @@ test("customer login renews its offline marker and customer logout expires it", 
   assert.equal(first.options.maxAge, undefined);
   assert.equal(other.options.maxAge, 30 * 86400);
   assert.ok(Math.abs(Number(first.value.split(".")[0]) - Date.now() / 1000 - 12 * 3600) <= 2);
+  const unavailable = { rpc: async () => ({ error: { code: "unavailable" } }) };
+  const withoutExtension = (await session.finishCustomerLogin(unavailable, "synthetic-new-token", true)).recorded.get(cookie);
+  assert.equal(withoutExtension.options.maxAge, 0);
   const logout = loadTs("src/app/api/cliente/sair/route.ts", {
     "next/server": next,
     "@/lib/customer/offline-code": offlineCode,
@@ -116,8 +120,9 @@ test("offline payment code is only rendered for the current unexpired session ma
   const current = marker(timestamp + 3600, "a");
   const stale = marker(timestamp - 1, "b");
   const code = { value: "" };
-  const details = { style: {} };
+  const details = { style: {}, open: true, addEventListener() {} };
   const callbacks = new Map();
+  let timer;
   let saved = { marker: current, value: "codigo-sintetico", at: new Date().toISOString() };
   const document = {
     cookie: "__Host-cmp_cliente_offline=" + current,
@@ -126,12 +131,14 @@ test("offline payment code is only rendered for the current unexpired session ma
   };
   runInNewContext(script, {
     document, localStorage: { getItem: () => JSON.stringify(saved) }, window: { addEventListener: () => {} },
+    setTimeout: (callback, delay) => { assert.ok(delay <= 1000); timer = callback; }, clearTimeout: () => { timer = undefined; },
   });
   assert.equal(code.value, "codigo-sintetico");
   assert.equal(details.style.display, "block");
   for (const next of ["", marker(timestamp + 3600, "x"), stale]) {
     document.cookie = next && "__Host-cmp_cliente_offline=" + next;
-    callbacks.get("visibilitychange")();
+    if (timer) timer();
+    else callbacks.get("visibilitychange")();
     assert.equal(code.value, "");
     assert.equal(details.style.display, "none");
   }

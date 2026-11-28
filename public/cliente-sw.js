@@ -3,7 +3,7 @@
 // Only immutable assets are cache-first: hashed build files (/_next/static), app icons and fonts.
 const OFFLINE = "/cliente-offline.html";
 // shortcut: old build files and replaced icons stay cached until STATIC is bumped; bump it when /brand changes.
-const STATIC = "cliente-static-v3";
+const STATIC = "cliente-static-v4";
 self.addEventListener("install", (event) => {
   const assets = [OFFLINE, "/brand/app-icon-192.png"].map((path) =>
     new Request(new URL(path, self.location.origin), { credentials: "omit", cache: "reload" }));

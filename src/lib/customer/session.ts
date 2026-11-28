@@ -30,7 +30,8 @@ export async function finishCustomerLogin(admin: SupabaseClient, token: string, 
   const cookieLifetime = remember ? { maxAge: CUSTOMER_SESSION_DAYS * 86400 } : {};
   response.cookies.set(CUSTOMER_COOKIE, token, { ...CUSTOMER_COOKIE_OPTIONS, ...cookieLifetime });
   const offlineUntil = Math.floor(Date.now() / 1000) + (cookieLifetime.maxAge ?? 12 * 3600);
-  response.cookies.set(CUSTOMER_OFFLINE_COOKIE, `${offlineUntil}.${newSessionToken()}`, { ...CUSTOMER_OFFLINE_COOKIE_OPTIONS, ...cookieLifetime });
+  if (error) response.cookies.set(CUSTOMER_OFFLINE_COOKIE, "", { ...CUSTOMER_OFFLINE_COOKIE_OPTIONS, maxAge: 0 });
+  else response.cookies.set(CUSTOMER_OFFLINE_COOKIE, `${offlineUntil}.${newSessionToken()}`, { ...CUSTOMER_OFFLINE_COOKIE_OPTIONS, ...cookieLifetime });
   response.cookies.set(LEGACY_CUSTOMER_COOKIE, "", { ...CUSTOMER_COOKIE_OPTIONS, maxAge: 0 });
   response.cookies.set(REGISTRATION_COOKIE, "", { ...REGISTRATION_COOKIE_OPTIONS, maxAge: 0 });
   return response;
