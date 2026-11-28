@@ -3,11 +3,10 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { ListPagination } from "@/components/list-pagination";
 import { ErrorNote } from "@/components/ui";
-import { RetailSaleForm, type RetailProduct } from "@/components/store/retail-sale-form";
+import { RetailSaleForm } from "@/components/store/retail-sale-form";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { requireStoreAny } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
-import { selectAllPages } from "@/lib/queries/batch";
 import { storeListPage } from "@/lib/store/list-filters";
 import { shiftDay } from "@/lib/store/daily-cash";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
@@ -15,8 +14,6 @@ import { normalizeRetailSalesFilters } from "@/lib/store/retail-sales.mjs";
 import "./retail-sales.css";
 
 const paymentLabels: Record<string, string> = { cash: "Dinheiro", pix: "Pix", debit_card: "Cartão de débito", credit_card: "Cartão de crédito" };
-type ProductRow = Omit<RetailProduct, "variants">;
-type VariantRow = RetailProduct["variants"][number] & { product_id: string };
 type SaleRow = { id: string; paid_at: string; payment_method: string; total_cents: number | string; customer_name: string | null; customer_phone: string | null };
 
 export default async function RetailSalesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -27,12 +24,6 @@ export default async function RetailSalesPage({ searchParams }: { searchParams: 
   const filters = normalizeRetailSalesFilters(params);
   const pageSize = 25;
   let page = storeListPage(Array.isArray(params.pagina) ? params.pagina[0] : params.pagina);
-  const [productResult, variantResult] = await Promise.all([
-    selectAllPages((from, to) => client.from("store_products").select("id,name,sku,barcode,price_cents,track_stock,stock_qty,kind")
-      .eq("store_id", storeId).eq("active", true).order("id").range(from, to)),
-    selectAllPages((from, to) => client.from("product_variants").select("id,product_id,sku,attributes,price_cents,stock_qty")
-      .eq("store_id", storeId).eq("active", true).order("id").range(from, to)),
-  ]);
   const buildSalesPage = (requestedPage: number) => {
     let query = client.from("store_retail_sales").select("id,paid_at,payment_method,total_cents,customer_name,customer_phone", { count: "exact" }).eq("store_id", storeId);
     if (filters.method) query = query.eq("payment_method", filters.method);
@@ -49,13 +40,7 @@ export default async function RetailSalesPage({ searchParams }: { searchParams: 
     page = lastPage;
     salesResult = await buildSalesPage(page);
   }
-  const products = productResult.data as unknown as ProductRow[];
-  const variants = variantResult.data as unknown as VariantRow[];
-  const variantMap = new Map<string, VariantRow[]>();
-  for (const variant of variants) variantMap.set(variant.product_id, [...(variantMap.get(variant.product_id) ?? []), variant]);
-  const catalog = products.map(product => ({ ...product, variants: variantMap.get(product.id) ?? [] })) satisfies RetailProduct[];
   const sales = (salesResult?.data ?? []) as SaleRow[];
-  const loadError = productResult.error || variantResult.error;
   const filterParams = new URLSearchParams();
   if (filters.q) filterParams.set("q", filters.q);
   if (filters.method) filterParams.set("metodo", filters.method);
@@ -73,10 +58,10 @@ export default async function RetailSalesPage({ searchParams }: { searchParams: 
     <header className="ob-hello"><div><StoreCrumb parent="Vender" href="/loja">Vendas pagas</StoreCrumb><h1>Vendas pagas</h1></div>
       <div className="ob-acts"><a className="ob-btn" href="#historico">Ver histórico</a>{storeCan(membership, "caixa_ler") && <Link className="ob-btn" href="/loja/caixa">Ver movimento do dia</Link>}</div>
     </header>
-    {canRegister && loadError && <ErrorNote retry>Não foi possível carregar todo o catálogo. Atualize antes de registrar uma venda.</ErrorNote>}
     {canRegister && <section className="ob-card retail-register scroll-mt-24" id="registrar" aria-labelledby="retail-register-title">
       <div className="ob-head"><h2 id="retail-register-title">Registrar venda à vista recebida</h2></div>
-      {!loadError && (catalog.length ? <RetailSaleForm products={catalog} requestKey={randomUUID()} /> : <div className="ob-ghost"><p>Ative um produto no catálogo para registrar a primeira venda paga.</p><Link className="ob-btn" href="/loja/produtos">Abrir catálogo</Link></div>)}
+      {storeCan(membership, "produtos_ler") ? <RetailSaleForm key={storeId} storeId={storeId} requestKey={randomUUID()} />
+        : <p className="ob-ghost">Solicite acesso ao catálogo para selecionar produtos da venda.</p>}
     </section>}
     <section className="ob-card retail-recent-sales scroll-mt-24" id="historico" aria-labelledby="retail-recent-title">
       <div className="ob-head"><div><h2 id="retail-recent-title">Histórico de vendas pagas</h2><p>{filters.invalidRange || salesResult?.error ? "Consulta indisponível." : `${saleCount} venda(s) no filtro, até ${pageSize} por página.`}</p></div>

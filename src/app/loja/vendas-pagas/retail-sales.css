@@ -8,8 +8,11 @@
 .retail-form-section legend { margin-bottom: 12px; color: var(--ink); font-size: 14px; font-weight: 750; }
 .retail-catalog-lookup { display: grid; gap: 6px; max-width: 720px; margin-bottom: 14px; }
 .retail-catalog-lookup > label { color: var(--muted); font-size: 12px; font-weight: 650; }
-.retail-catalog-lookup > input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); color: var(--ink); font: inherit; font-size: 14px; }
-.retail-catalog-lookup > input:focus-visible, .retail-catalog-results button:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 35%, transparent); outline-offset: 1px; }
+.retail-catalog-controls > input { flex: 1 1 200px; width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); color: var(--ink); font: inherit; font-size: 14px; }
+.retail-catalog-controls > input:focus-visible, .retail-catalog-results button:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 35%, transparent); outline-offset: 1px; }
+.retail-catalog-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+#retail-catalog-results > .retail-catalog-controls { margin-top: 8px; }
+.retail-item-price strong { overflow-wrap: anywhere; }
 .retail-catalog-lookup > small, .retail-catalog-results small { color: var(--muted); font-size: 11px; }
 .retail-catalog-results { display: grid; max-height: 280px; overflow: auto; margin: 2px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; list-style: none; }
 .retail-catalog-results li + li { border-top: 1px solid var(--line); }
@@ -67,7 +70,6 @@
 
 @media (max-width: 720px) {
   .retail-sale-item { grid-template-columns: minmax(0, 1fr) minmax(90px, .42fr) 44px; }
-  .retail-sale-item > label:first-child { grid-column: 1 / -1; }
   .retail-sale-item > label:nth-child(2):not(.retail-quantity) { grid-column: 1 / -1; }
   .retail-sale-item > .retail-item-price { grid-column: 1 / -1; }
   .retail-sale-item > .retail-quantity { grid-column: 1 / 3; }

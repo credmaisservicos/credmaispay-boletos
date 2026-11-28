@@ -5,6 +5,9 @@ import { matchesTireCatalog } from "@/lib/store/niches";
 import { addDays } from "@/lib/ui/dates";
 import { todayInBrazil } from "@/lib/ui/labels";
 
+import { RETAIL_CATALOG_PAGE_SIZE, type RetailCatalogPage, type RetailProduct } from "@/lib/store/retail-catalog";
+import { findRetailCatalogMatches } from "@/lib/store/retail-sales.mjs";
+
 type PreviewProduct = CatalogProduct & { barcode: string | null };
 
 export function previewStoreCatalog(storeId: string, args: CatalogPageArgs, canReadStock: boolean): CatalogPage {
@@ -65,4 +68,26 @@ export function previewStoreCatalog(storeId: string, args: CatalogPageArgs, canR
       out: canReadStock ? active.filter(row => row.track_stock && row.stock <= 0).length : 0 },
     rows: filtered.slice((page - 1) * CATALOG_PAGE_SIZE, page * CATALOG_PAGE_SIZE),
   };
+}
+
+export function previewRetailCatalog(storeId: string, query: string, page: number, productId?: string): RetailProduct | RetailCatalogPage | null {
+  const products = PREVIEW_TABLES.store_products.filter(row => row.store_id === storeId && row.active && (!productId || row.id === productId))
+    .map(row => ({
+      id: String(row.id), name: String(row.name), sku: row.sku as string | null ?? null, barcode: row.barcode as string | null ?? null,
+      price_cents: Number(row.price_cents), track_stock: row.track_stock === true, stock_qty: Number(row.stock_qty ?? 0),
+      variants: PREVIEW_TABLES.product_variants.filter(variant => variant.store_id === storeId && variant.product_id === row.id && variant.active)
+        .map(variant => ({ id: String(variant.id), sku: variant.sku as string | null ?? null, attributes: variant.attributes as Record<string, string>,
+          price_cents: variant.price_cents == null ? null : Number(variant.price_cents), stock_qty: Number(variant.stock_qty ?? 0) })),
+    })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.id.localeCompare(b.id));
+  if (productId) return products[0] ?? null;
+
+  const matches = query ? findRetailCatalogMatches(products, query, Infinity)
+    : products.map(product => ({ productId: product.id, variantId: null, exactCode: false }));
+  const offset = (page - 1) * RETAIL_CATALOG_PAGE_SIZE;
+  const byId = new Map(products.map(product => [product.id, product]));
+  return { hasMore: matches.length > offset + RETAIL_CATALOG_PAGE_SIZE,
+    matches: matches.slice(offset, offset + RETAIL_CATALOG_PAGE_SIZE).map(match => {
+      const { variants, ...product } = byId.get(match.productId)!;
+      return { ...product, variant: variants.find(variant => variant.id === match.variantId) ?? null, exact: match.exactCode };
+    }) };
 }

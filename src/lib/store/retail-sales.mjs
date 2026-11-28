@@ -25,7 +25,7 @@ export function normalizeRetailSalesFilters(params = {}) {
   return { q, phone, method, from, until, invalidRange: Boolean(invalidDate || (from && until && from > until)) };
 }
 
-export function findRetailCatalogMatches(products, query) {
+export function findRetailCatalogMatches(products, query, maxMatches = 8) {
   if (!Array.isArray(products)) return [];
   const text = textKey(query);
   const code = codeKey(query);
@@ -59,7 +59,7 @@ export function findRetailCatalogMatches(products, query) {
       }
     }
   }
-  return unique(matches).slice(0, 8);
+  return unique(matches).slice(0, maxMatches);
 }
 
 export function mergeRetailSaleRows(rows) {

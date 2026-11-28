@@ -161,7 +161,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         keywords: "venda direta balcão dinheiro pix cartão garantia troca devolução reparo assistência",
         steps: [
           "Abra Vendas pagas no menu Vender.",
-          "Busque pelo nome, SKU ou código de barras. Depois de escanear um código único, pressione Enter para adicionar; se houver mais de uma correspondência, escolha o produto na lista.",
+          "Digite o nome, SKU ou código de barras e selecione Buscar. Use Ver catálogo para navegar pelas páginas. Depois de escanear, pressione Enter. Se houver mais de uma correspondência, escolha o produto na lista.",
           "Em Registrar venda, adicione os produtos e variações, informe as quantidades e selecione Dinheiro, Pix ou cartão. Nome e telefone do cliente são opcionais.",
           "Confira a prévia e toque em Registrar venda paga. O sistema confirma o preço e o estoque do catálogo.",
           "Em Vendas recentes, abra a venda para ver os itens e o pagamento registrado.",
