@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { SearchX } from "lucide-react";
 
-export default function NotFound() {
+export default async function NotFound() {
+  // The proxy issues a fresh CSP nonce for matched document requests, including 404s.
+  await connection();
   return <main className="status-page">
     <section className="status-page-card">
       <SearchX className="mx-auto text-muted" size={34} aria-hidden />

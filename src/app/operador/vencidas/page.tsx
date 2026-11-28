@@ -21,7 +21,6 @@ import { ListPagination, positivePage } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { dialNumber } from "@/lib/operator/sales-customers-view";
 import { daysBetween } from "@/lib/operator/finance-view";
-import { selectAllPages } from "@/lib/queries/batch";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { addDays } from "@/lib/ui/dates";
@@ -37,6 +36,7 @@ const BUCKETS = [
   { key: "mais-30", min: 31, max: Infinity },
 ] as const;
 const AGREEMENT_PAGE_SIZE = 50;
+const CONTACT_PAGE_SIZE = 50;
 type OverdueItem = {
   id: string; store_id: string; sale_id: string; installment_number: number;
   due_on: string; amount_cents: number; boleto_url: string | null; written_off_at: string | null; late_days: number;
@@ -51,7 +51,7 @@ type OverdueWorkbench = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Overdue installments of every store: aging funnel on top, dense list, and a side pane with the customer and the actions. */
-export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; loja?: string; sel?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string; pagina?: string; cobranca?: string; via?: string; motivo?: string; mes?: string; visao?: string; pagina_recuperacao?: string; pagina_acordos?: string; filtro_salvo?: string }> }) {
+export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; loja?: string; sel?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string; pagina?: string; cobranca?: string; via?: string; motivo?: string; mes?: string; visao?: string; pagina_recuperacao?: string; pagina_acordos?: string; pagina_contatos?: string; filtro_salvo?: string }> }) {
   const { client, membership, user } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
@@ -60,6 +60,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const recoveryView = readRecoveryView(params.visao);
   const recoveryPage = positivePage(params.pagina_recuperacao);
   const agreementPage = positivePage(params.pagina_acordos);
+  const contactPage = positivePage(params.pagina_contatos);
   const rawQuery = queryText(params.q);
   const storeFilter = parseUnitId(params.loja) ?? "";
   const selectedId = UUID.test(params.sel ?? "") ? params.sel! : null;
@@ -88,14 +89,18 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const items = result?.items ?? [];
   const selected = result?.picked;
   const agendaContacts = result?.agenda ?? [];
-  const [sales, { data: contacts }, { data: jobs }] = await Promise.all([
+  const [sales, contactHistory, { data: jobs }] = await Promise.all([
     loadSaleContexts(client, [
       ...items.map((item) => item.sale_id),
       ...agendaContacts.map((contact) => contact.sale_id),
       ...agreementLate.flatMap((item) => item.saleId ? [item.saleId] : []),
       ...(selected ? [selected.sale_id] : []),
     ]),
-    selected ? selectAllPages<CollectionContact>((from, to) => client.from("collection_contacts").select("id, sale_id, installment_id, channel, outcome, promised_on, note, created_at, promise_status").eq("sale_id", selected.sale_id).order("created_at", { ascending: false }).order("id").range(from, to), Infinity) : Promise.resolve({ data: [] }),
+    selected ? client.from("collection_contacts")
+      .select("id, sale_id, installment_id, channel, outcome, promised_on, note, created_at, promise_status", { count: "exact" })
+      .eq("sale_id", selected.sale_id).order("created_at", { ascending: false }).order("id")
+      .range((contactPage - 1) * CONTACT_PAGE_SIZE, contactPage * CONTACT_PAGE_SIZE - 1)
+      : Promise.resolve({ data: [], count: 0, error: null }),
     selected ? client.from("notification_jobs").select("reminder_kind").eq("installment_id", selected.id).eq("status", "sent") : Promise.resolve({ data: [] }),
   ]);
   const pickedSale = selected ? sales.get(selected.sale_id) : undefined;
@@ -137,9 +142,11 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const pickedPhone = dialNumber(pickedCustomer?.phone);
   const policy = readCollectionPolicy(settings, pickedSale ?? null);
   const pickedUpdated = picked ? picked.item.amount_cents + lateChargesCents(picked.item.amount_cents, picked.item.due_on, today, policy) : 0;
-  const pickedHistory = contacts;
   const pickedSiblings = result?.picked_siblings ?? 0;
   const pickedReturn = picked ? hrefFor(bucket.key, { sel: picked.item.id, pagina: page > 1 ? String(page) : "" }) : hrefFor(bucket.key);
+  const contactHref = (target: number) => hrefFor(bucket.key, {
+    sel: picked?.item.id ?? "", pagina: page > 1 ? String(page) : "", pagina_contatos: String(target),
+  });
   const boletoHref = picked && typeof picked.item.boleto_url === "string" && picked.item.boleto_url.startsWith("https://") ? picked.item.boleto_url : null;
 
   return <div className="page-content ob-page vc-page">
@@ -222,8 +229,17 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             {!picked.item.written_off_at && picked.late >= 90 && <CancelForm action={writeOffInstallment} hidden={{ installment_id: picked.item.id, return_to: pickedReturn }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}
             {picked.item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: picked.item.id, return_to: pickedReturn }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}
           </div></details>}
-          <details><summary className="disclosure-button">Histórico de contatos</summary>
-            <CollectionHistory contacts={pickedHistory} canManage={canFinance} returnTo={pickedReturn} />
+          <details id="historico-contatos" className="scroll-mt-28" open={typeof params.pagina_contatos === "string"}>
+            <summary className="disclosure-button">Histórico de contatos</summary>
+            {contactHistory.error ? <>
+              <ErrorNote retry>Não foi possível carregar o histórico de contatos.</ErrorNote>
+              {contactHistory.error.code === "PGRST103" && contactPage > 1 &&
+                <Link className="button-secondary" href={contactHref(1) + "#historico-contatos"}>Voltar à primeira página</Link>}
+            </> : <>
+              <CollectionHistory contacts={contactHistory.data ?? []} canManage={canFinance} returnTo={contactHref(contactPage)} />
+              <ListPagination page={contactPage} count={contactHistory.count ?? 0} pageSize={CONTACT_PAGE_SIZE}
+                label="Páginas do histórico de contatos" href={(target) => contactHref(target) + "#historico-contatos"} />
+            </>}
           </details>
         </section>}
 
