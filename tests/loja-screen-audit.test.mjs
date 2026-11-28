@@ -53,7 +53,7 @@ test("recebimentos separa o que aguarda aprovação, o envio pendente, a revisã
   assert.match(source, /label: "Liberado · a enviar".*total\(\["pending", "processing"\]\)/);
   assert.match(source, /label: "Envio em revisão".*total\(\["failed"\]\)/);
   assert.match(source, /label: "Confirmado na conta".*formatCents\(landedTotal\)/);
-  assert.match(source, /if \(!row\.approved_at\) \{[\s\S]*?undatedCents \+= Number\(row\.amount_cents\);[\s\S]*?continue;/);
+  assert.match(source, /const undatedCents = calendar\?\.undated_cents \?\? 0;/);
 
   const home = store("page.tsx");
   assert.match(home, /toReceive = payoutTotal\(\["awaiting_approval", "pending", "processing"\]\)/);

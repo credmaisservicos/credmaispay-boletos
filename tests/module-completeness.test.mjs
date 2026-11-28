@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
-import * as payoutCalendar from "../src/lib/store/payout-calendar.ts";
 import ts from "typescript";
 import { loadTs } from "./_ts-module.mjs";
 import { storeContactPhone } from "../src/lib/store/list-filters.ts";
@@ -18,7 +17,6 @@ function load(path, imports) {
     if (Object.hasOwn(imports, name)) return imports[name];
     if (name === "server-only") return {};
     if (name === "@/lib/customer/email") return customerEmail;
-    if (name === "@/lib/store/payout-calendar") return payoutCalendar;
     if (name === "react/jsx-runtime" || name === "node:crypto") return require(name);
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;

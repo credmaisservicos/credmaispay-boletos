@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { PAYOUT_CREDIT_PAGE_SIZE } from "@/lib/store/payout-calendar";
 import { usableCustomerEmail } from "@/lib/customer/email";
 import { PREVIEW_FIELD_ID, PREVIEW_OPERATOR_ID, PREVIEW_TABLES } from "@/lib/preview/fixtures";
 
@@ -1169,8 +1168,9 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   if (name === "store_payout_credit_page" && scope) {
     const credits = mine("store_payouts").filter(row => row.status === "completed" && row.completed_at && brazilDay(row.completed_at) === args.p_day);
     credits.sort((left, right) => String(left.completed_at).localeCompare(String(right.completed_at)) || String(left.id).localeCompare(String(right.id)));
-    const page = Math.min(Number(args.p_page) || 1, Math.max(1, Math.ceil(credits.length / PAYOUT_CREDIT_PAGE_SIZE)));
-    const rows = credits.slice((page - 1) * PAYOUT_CREDIT_PAGE_SIZE, page * PAYOUT_CREDIT_PAGE_SIZE).map(row => {
+    const pageSize = 10;
+    const page = Math.min(Number(args.p_page) || 1, Math.max(1, Math.ceil(credits.length / pageSize)));
+    const rows = credits.slice((page - 1) * pageSize, page * pageSize).map(row => {
       const sale = table("sales").find(sale => sale.id === row.sale_id && sale.store_id === scope);
       return { id: row.id, amount_cents: Number(row.amount_cents), completed_at: row.completed_at, application_id: sale?.application_id ?? null };
     });
