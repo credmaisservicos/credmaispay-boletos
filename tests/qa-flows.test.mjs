@@ -15,6 +15,7 @@ import { trainingScore } from "../src/lib/store/training.ts";
 import { publicStoreLink } from "../src/lib/store/public-link.ts";
 import * as cnpj from "../src/lib/validation/cnpj.ts";
 import * as customerEmail from "../src/lib/customer/email.ts";
+import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -504,6 +505,7 @@ function streetSubmission(response, role = "field_agent", consent = "yes") {
   let reserved = false;
   const action = load("../src/app/actions/field.ts", {
     "node:crypto": require("node:crypto"), zod: require("zod"),
+    "@/lib/validation/customer-birth-date": birthDate,
     "next/cache": { revalidatePath: path => effects.paths.push(path) },
     "next/headers": { cookies: async () => ({ set: (...args) => effects.receipts.push(args) }) },
     "next/navigation": { redirect: location => { effects.redirects.push(location); throw Object.assign(new Error("redirect"), { location }); } },

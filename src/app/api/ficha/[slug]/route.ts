@@ -9,6 +9,7 @@ import { BodyTooLargeError, readBoundedJson } from "@/lib/http/bounded-body";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 import { checkCustomerRequestOrigin, checkFichaConfirmationPhone } from "@/lib/customer/request-origin";
 import { turnstileFailure } from "@/lib/security/turnstile";
+import { calendarBirthDate } from "@/lib/validation/customer-birth-date";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -16,7 +17,7 @@ const optional = (max: number) => z.string().trim().max(max).optional().or(z.lit
 const schema = z.object({
   full_name: z.string().trim().min(5).max(180).refine((value) => value.includes(" ")),
   cpf: z.string().regex(/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/),
-  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+  birth_date: calendarBirthDate.or(z.literal("")).optional(),
   phone: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length >= 10 && value.length <= 11),
   email: z.email().max(254).trim().toLowerCase().optional().or(z.literal("")),
   postal_code: optional(12), address_line: optional(180), address_number: optional(30), address_complement: optional(100),

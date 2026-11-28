@@ -5,6 +5,7 @@ import { loadTs } from "./_ts-module.mjs";
 import * as jsxRuntime from "react/jsx-runtime";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
 
 const id = "123e4567-e89b-12d3-a456-426614174000";
 const token = "A".repeat(43);
@@ -36,6 +37,7 @@ async function harness(source, rpcResponse = { data: { id }, error: null }, role
     "next/headers": { cookies: async () => ({ set() {} }) },
     "next/navigation": { redirect(path) { throw new Error(path); } },
     zod: await import("zod"),
+    "@/lib/validation/customer-birth-date": birthDate,
     "@/lib/auth/access": {
       getAccessContext: async () => context,
       requireRole: async (roles) => { if (!roles.includes(role)) throw new Error("acesso negado"); return context; },

@@ -5,6 +5,7 @@ import test from "node:test";
 import ts from "typescript";
 import * as storePermissions from "../src/lib/store/permissions.ts";
 import { addDays } from "../src/lib/ui/dates.ts";
+import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
 
 const require = createRequire(import.meta.url);
 const applicationId = "11111111-1111-4111-8111-111111111111";
@@ -40,6 +41,7 @@ function setup({ status = "draft", applicationError = null, knownError = null, m
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => { events.push("admin"); return { storage: { from: () => ({ copy: async () => { events.push("copy"); return { error: copyError }; } }) } }; } },
     "@/lib/billing/payment-terms": { PAYMENT_FREQUENCIES: ["monthly", "weekly", "fortnightly"] },
     "@/lib/validation/cpf": { validCpf: () => true },
+    "@/lib/validation/customer-birth-date": birthDate,
     "@/lib/ui/dates": { addDays },
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-26" },
     "@/lib/store/application-list-return": { applicationListQuery: () => "", applicationReturnParam: () => "" },

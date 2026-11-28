@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as zod from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
 
 const userId = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -11,6 +12,7 @@ function invitation(mfaResult) {
     "next/cache": { revalidatePath() {} },
     "next/navigation": { redirect(path) { throw Error(path); } },
     zod,
+    "@/lib/validation/customer-birth-date": birthDate,
     "@/lib/auth/access": { getAccessContext: async () => ({
       membership: { active: true, role: "operator", operator_role: "admin" },
       client: { rpc: async (name) => {

@@ -14,6 +14,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { fieldReceiptCookie } from "@/lib/security/field-receipt.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { parseMoneyCents } from "@/lib/ui/money";
+import { calendarBirthDate } from "@/lib/validation/customer-birth-date";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -36,7 +37,7 @@ const formSchema = z.object({
   store: z.string().regex(/^[a-z0-9-]{2,80}$/),
   full_name: z.string().min(5).max(180).refine((value) => value.includes(" ")),
   cpf: z.string().regex(/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/),
-  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")),
+  birth_date: calendarBirthDate.or(z.literal("")),
   phone: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length >= 10 && value.length <= 11),
   email: z.email().max(254).or(z.literal("")),
 });

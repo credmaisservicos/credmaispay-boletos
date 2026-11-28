@@ -7,6 +7,7 @@ import * as terms from "../src/lib/billing/payment-terms.ts";
 import * as storePermissions from "../src/lib/store/permissions.ts";
 import * as cnpj from "../src/lib/validation/cnpj.ts";
 import { parseMoneyCents } from "../src/lib/ui/money.ts";
+import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
 import { loadTs } from "./_ts-module.mjs";
 
 const require = createRequire(import.meta.url);
@@ -29,6 +30,7 @@ function setup({ segment = "pneus", permissions = {} } = {}) {
     "@/lib/auth/access": { getAccessContext: async () => ({ client, user: { id: "u" }, membership: { active: true, role: "store_staff", store_id: storeId, staff_profile: "vendedor", staff_permissions: permissions } }) },
     "@/lib/store/permissions": storePermissions,
     "@/lib/billing/payment-terms": terms, "@/lib/validation/cpf": { validCpf: () => true }, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-14" },
+    "@/lib/validation/customer-birth-date": birthDate,
     "@/lib/billing/buyer-company": buyerCompany,
     "@/lib/ui/money": { parseMoneyCents },
   };

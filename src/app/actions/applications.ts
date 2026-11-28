@@ -20,6 +20,7 @@ import { operatorReturnTo } from "@/lib/ui/return-path";
 import { queueReturnHref } from "@/app/operador/queue-context";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
 import { validCpf } from "@/lib/validation/cpf";
+import { customerBirthDate } from "@/lib/validation/customer-birth-date";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 import { calculateCommissionChoice } from "@/app/loja/simulador/sale-comparison.mjs";
 import { shareSaleLinks } from "./ux-wave";
@@ -36,7 +37,7 @@ const draftSchema = z.object({
   request_key: z.uuid(),
   full_name: z.string().trim().min(2).max(180),
   cpf: z.string().transform((value) => value.replace(/\D/g, "")).refine(validCpf, "Informe um CPF válido."),
-  birth_date: z.iso.date("Informe a data de nascimento.").refine((value) => value >= "1900-01-01" && value < todayInBrazil(), "Informe uma data de nascimento válida."),
+  birth_date: customerBirthDate,
   phone: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length === 10 || value.length === 11, "Informe um telefone com DDD."),
   email: z.email(),
   postal_code: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length === 8, "Informe o CEP com 8 dígitos."),

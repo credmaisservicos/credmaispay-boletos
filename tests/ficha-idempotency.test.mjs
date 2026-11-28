@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { loadTs } from "./_ts-module.mjs";
 import * as cnpj from "../src/lib/validation/cnpj.ts";
+import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
 
 const token = Buffer.from(Array.from({ length: 32 }, (_, i) => i + 1)).toString("base64url");
 const buyerCompany = loadTs("src/lib/billing/buyer-company.ts", { "@/lib/validation/cnpj": cnpj });
@@ -33,6 +34,7 @@ function setup({ originResult = "ok", destinationResult = "ok", challengeError =
   const api = loadTs("src/app/api/ficha/[slug]/route.ts", {
     "next/server": { NextResponse: { json: (value, init) => Response.json(value, init) } },
     "zod": zod,
+    "@/lib/validation/customer-birth-date": birthDate,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
     "@/lib/public-origin": { publicOrigin: () => "https://loja.example.test" },
     "@/lib/customer/request-origin": {
@@ -56,17 +58,29 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const zod = require("zod");
 
+test("public ficha reports an invalid birth date before calling the database", async () => {
+  const s = setup();
+  for (const birth_date of ["2001-02-29", "0000-01-01"]) {
+    const response = await s.post(body(token, { birth_date }));
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid", fields: ["birth_date"] });
+  }
+  assert.equal(s.rpcCalls.length, 0);
+});
+
 test("retrying a public ficha with the same browser token recovers the same upload link", async () => {
   const s = setup();
-  const first = await s.post(body(token));
+  const existingPayload = body(token, { birth_date: "1899-12-31" });
+  const first = await s.post(existingPayload);
   assert.equal(first.status, 503);
-  const retried = await s.post(body(token));
+  const retried = await s.post(existingPayload);
   assert.equal(retried.status, 200);
   const result = await retried.json();
   assert.equal(result.upload_url, `https://loja.example.test/enviar/${token}`);
   assert.equal(s.rpcCalls.filter(call => call.name === "submit_pre_application").length, 2);
   assert.equal(s.rpcCalls[0].args.p_token_hash, createHash("sha256").update(token).digest("hex"));
   assert.equal(s.rpcCalls[1].args.p_token_hash, s.rpcCalls[0].args.p_token_hash);
+  assert.equal(s.rpcCalls[1].args.p_data.birth_date, "1899-12-31");
 });
 
 test("public ficha stops before submission when its IP limit is reached", async () => {
