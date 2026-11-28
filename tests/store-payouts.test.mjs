@@ -138,6 +138,7 @@ test("store page preserves filters after page ten and does not display false emp
   const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
   const client = {
     from(table) {
+      if (table === "stores") return { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { parent_store_id: null }, error: null }) };
       assert.equal(table, "store_payouts");
       return {
         select() { return this; }, eq() { return this; }, neq() { return this; },

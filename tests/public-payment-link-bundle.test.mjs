@@ -32,7 +32,7 @@ test("a quote made before a public link pause cannot release its cached bundle P
 test("an eligible public payment uses only the current bundle code checked under the reservation lock", async () => {
   const expiresAt = new Date(Date.now() + 3600000).toISOString();
   const { calls, request } = bundle({ copyPaste: "current-qa-pix", expiresAt, amountCents: 2010, numbers: [1, 2] });
-  assert.deepEqual(await request(), { ok: true, pix: { copyPaste: "current-qa-pix", expiresAt, amountCents: 2010, count: 2 } });
+  assert.deepEqual(await request(), { ok: true, pix: { copyPaste: "current-qa-pix", expiresAt, amountCents: 2010, count: 2, numbers: [1, 2] } });
   assert.deepEqual(calls, ["pay_link_bundle", "reserve_installment_bundle"]);
 });
 

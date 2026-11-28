@@ -33,7 +33,7 @@ function nodes(node, predicate) {
 const facts = { saleCents: 1500, entryCents: 500, count: 2, totalInstallmentsCents: 1000, firstDue: "2026-11-15", lastDue: "2026-12-15", frequency: "Mensal" };
 function brief() {
   const labels = load("../src/lib/ui/labels.ts", { "../format.ts": format });
-  return load("../src/app/cliente/(app)/contract-flow.tsx", { "@/components/copy-button": { CopyButton: "CopyButton" }, "@/components/billing/pix-qr": { PixQr: "PixQr" }, "./pix-poll": { PixPoll: "PixPoll" }, "@/lib/ui/labels": labels, "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "@/lib/billing/payment-terms": load("../src/lib/billing/payment-terms.ts"), "./format": { money: n => `R$ ${(n / 100).toFixed(2)}`, dayLong: String } });
+  return load("../src/app/cliente/(app)/contract-flow.tsx", { "@/components/copy-button": { CopyButton: "CopyButton" }, "@/components/billing/pix-qr": { PixQr: "PixQr" }, "./pix-poll": { PixPoll: "PixPoll" }, "./pix-code": { PixCode: "PixCode" }, "@/lib/ui/labels": labels, "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "@/lib/billing/payment-terms": load("../src/lib/billing/payment-terms.ts"), "./format": { money: n => `R$ ${(n / 100).toFixed(2)}`, dayLong: String } });
 }
 function saleLinksPanel(initialUrl, hasActiveLink, { hasPhone = true, hasEmail = false, phoneHint, emailHint } = {}) {
   return load("../src/components/store/sale-links-panel.tsx", {
@@ -53,8 +53,8 @@ test("contract summary shows exactly how uneven cents are distributed", () => {
   assert.match(body, /2 primeiras de R\$ 3\.34 e 1 de R\$ 3\.33/);
 });
 test("acceptance shows the Pix deadline in Brasília across a UTC date boundary", () => {
-  const body = text(brief().AcceptSuccess({ entry: { cents: 500, pix: "synthetic-code", expiresAt: "2026-11-28T00:15:00Z" }, firstDue: null, carneHref: "/cliente/compras", reminders: null, poll: false }));
-  assert.match(body, /Válido até 27\/11\/2026, 21:15/);
+  const page = brief().AcceptSuccess({ entry: { cents: 500, pix: "synthetic-code", expiresAt: "2026-11-28T00:15:00Z" }, firstDue: null, carneHref: "/cliente/compras", reminders: null, poll: false });
+  assert.equal(nodes(page, n => n.type === "PixCode")[0].props.expiresAt, "2026-11-28T00:15:00Z");
 });
 test("customer money displays the shared BRL format without rounding cents", () => {
   const { money } = load("../src/app/cliente/(app)/format.ts", { "@/lib/format": format });

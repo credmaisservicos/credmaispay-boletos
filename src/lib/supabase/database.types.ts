@@ -4116,6 +4116,7 @@ export type Database = {
           overdue_reminder_days: number[]
           payout_batch_min_cents: number
           payout_daily_batch: boolean
+          payout_auto_limit_cents: number | null
           dual_approval_limit_cents: number | null
           queue_pause_message: string | null
           queue_paused_until: string | null
@@ -6234,6 +6235,7 @@ export type Database = {
           agreement_installment_id: string | null
           amount_cents: number
           approved_at: string | null
+          eligible_at: string | null
           approved_by: string | null
           attempts: number
           batch_id: string | null
@@ -8014,6 +8016,9 @@ export type Database = {
           store_name: string
         }[]
       }
+      issue_collection_payment_link: { Args: { p_sale_id: string }; Returns: string | null }
+      set_payout_auto_limit: { Args: { p_limit_cents: number | null }; Returns: undefined }
+      claim_automatic_store_advances: { Args: { p_balance_cents: number; p_balance_started_at: string }; Returns: Database['public']['Functions']['claim_store_payouts']['Returns'] }
       claim_store_payouts: {
         Args: { p_limit?: number }
         Returns: {
@@ -9125,6 +9130,7 @@ export type Database = {
         }
         Returns: Json
       }
+      operator_charge_timeline: { Args: { p_charge_id: string }; Returns: { event: string; happened_at: string; amount_cents: number | null; reference: string | null }[] }
       operator_finance_customer: { Args: { p_customer_id: string }; Returns: Json }
       operator_search_customers: {
         Args: { p_search: string }
@@ -9466,6 +9472,7 @@ export type Database = {
         Returns: undefined
       }
       passkey_lookup: { Args: { p_credential_id: string }; Returns: Json }
+      pay_field_commissions_with_reference: { Args: { p_agent_id: string; p_expected_total_cents: number; p_reference: string }; Returns: Json }
       pay_field_commissions: { Args: { p_agent_id: string; p_expected_total_cents: number }; Returns: Json }
       pay_link_agreement_pix_target: {
         Args: { p_number: number; p_token: string }

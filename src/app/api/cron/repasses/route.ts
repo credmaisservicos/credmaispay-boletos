@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { BankError, createPixPayout, createTransfer, getBankConfig } from "@/lib/bank/asaas";
+import { amountToCents, asaasRequest } from "@/lib/bank/asaas-api";
 import { logger } from "@/lib/logger";
 import { pushPayoutNotices } from "@/lib/push/send";
 import { bearerMatches } from "@/lib/security/secret";
@@ -95,14 +96,32 @@ export async function POST(request: Request) {
 
   const started = performance.now();
   const results: string[] = [];
+  const { data: settings, error: settingsError } = await admin.from("platform_settings").select("payout_daily_batch, payout_auto_limit_cents").eq("singleton", true).maybeSingle();
+  let automaticClaims: ClaimedPayout[] = [];
+  let automaticError: string | null = null;
+  if (settings?.payout_auto_limit_cents && !settings.payout_daily_batch) {
+    try {
+      const balanceStartedAt = new Date().toISOString();
+      const balance = amountToCents((await asaasRequest(config, "/finance/balance")).balance, "reais");
+      if (balance > 0) {
+        const { data, error } = await admin.rpc("claim_automatic_store_advances", { p_balance_cents: balance, p_balance_started_at: balanceStartedAt });
+        if (error) {
+          automaticError = "automatic_claim_failed";
+          logger.error({ code: error.code }, "Failed to claim scheduled store advances");
+        } else automaticClaims = (data ?? []) as ClaimedPayout[];
+      } else if (!Number.isFinite(balance)) automaticError = "automatic_balance_unavailable";
+    } catch (error) {
+      automaticError = "automatic_balance_unavailable";
+      logger.warn({ code: error instanceof BankError ? error.code : "unknown" }, "Unable to confirm balance for automatic advances");
+    }
+  }
   // Grouped transfers always run (retries of stuck ones); new groups are only made when the setting is on.
   let payoutError = await sendBatches(admin, config, results);
   const batchAttempts = results.length;
-  const { data: settings, error: settingsError } = await admin.from("platform_settings").select("payout_daily_batch").eq("singleton", true).maybeSingle();
   // Setting unreadable: single payouts as before (a payout already in a grouped transfer is never claimed alone).
   const grouped = !settingsError && settings?.payout_daily_batch === true;
   const { data, error } = grouped ? { data: [], error: null } : await admin.rpc("claim_store_payouts", { p_limit: 10 });
-  if (error) {
+  if (error && !automaticClaims.length) {
     logger.error({ code: error.code }, "Failed to claim store payouts");
     await admin.rpc("record_heartbeat", {
       p_job: "repasses", p_ok: false, p_error: "claim_failed",
@@ -110,7 +129,8 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ error: "claim_failed" }, { status: 500 });
   }
-  const payouts = (data ?? []) as ClaimedPayout[];
+  payoutError ??= error ? "claim_failed" : automaticError;
+  const payouts = [...automaticClaims, ...((data ?? []) as ClaimedPayout[])];
 
   for (const payout of payouts) {
     const description = `Repasse CredMaisPay ${payout.protocol} ${payout.source === "advance" ? "antecipação da venda" : payout.source === "entry" ? "entrada" : payout.source === "agreement" ? "acordo" : `parcela ${payout.installment_number}`}`;
@@ -138,7 +158,7 @@ export async function POST(request: Request) {
   };
   const { error: heartbeatError } = await admin.rpc("record_heartbeat", {
     p_job: "repasses", p_ok: payoutError === null, p_error: payoutError,
-    p_details: { claimed: payouts.length, grouped, sent: results.length, pushed, batch_attempts: batchAttempts,
+    p_details: { claimed: payouts.length, grouped, automatically_claimed: automaticClaims.length, sent: results.length, pushed, batch_attempts: batchAttempts,
       ...outcomes, duration_ms: Math.floor(performance.now() - started) },
   });
   if (heartbeatError) logger.error({ code: heartbeatError.code }, "Failed to record payout heartbeat");

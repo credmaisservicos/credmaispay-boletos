@@ -1,6 +1,6 @@
 "use server";
 
-import { manualPaymentNote } from "@/lib/billing/manual-payment-methods";
+import { documentedManualPayment } from "@/lib/billing/manual-payment-methods";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -124,7 +124,7 @@ export async function markInstallmentPaid(formData: FormData) {
   const requested = field(formData, "return_to");
   const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "installment_id"));
-  const note = manualPaymentNote(field(formData, "method"), field(formData, "note"));
+  const note = documentedManualPayment(field(formData, "method"), field(formData, "reason"), field(formData, "evidence"));
   const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: note ?? "" });
   if (!id.success || !parsed.success || !note) redirect(back("erro=baixa").href);
   const receivedRaw = field(formData, "received").replace(",", ".");
@@ -153,7 +153,7 @@ export async function markEntryPaid(formData: FormData) {
   const requested = field(formData, "return_to");
   const back = (flag: string) => operatorReturnTo(requested, "/operador/vencidas", flag);
   const id = z.uuid().safeParse(field(formData, "sale_id"));
-  const note = manualPaymentNote(field(formData, "method"), field(formData, "note"));
+  const note = documentedManualPayment(field(formData, "method"), field(formData, "reason"), field(formData, "evidence"));
   const parsed = manualPaymentSchema.safeParse({ paidOn: field(formData, "paid_on"), note: note ?? "" });
   if (!id.success || !parsed.success || !note) redirect(back("erro=baixa").href);
   await requireFreshMfa(context.client, back("baixa=1").path);

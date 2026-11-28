@@ -88,6 +88,7 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
         <input type="hidden" name="agent_id" value={agent.id} />
         <input type="hidden" name="total_cents" value={agent.payable_cents} />
         <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Já paguei {formatCents(Number(agent.payable_cents))} a {agent.name}</label>
+        <label>Referência do comprovante<input name="payment_reference" required minLength={3} maxLength={130} /></label>
         <PendingSubmit className="ob-btn is-dark">Registrar pagamento externo</PendingSubmit>
       </form>}
       {canAdmin && <ActionMenu>

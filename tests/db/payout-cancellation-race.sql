@@ -16,7 +16,7 @@ begin
   if v_individual_sale_lock = 0 or v_individual_payout_lock = 0 or v_individual_sale_lock >= v_individual_payout_lock then
     raise exception 'individual payout claim must lock sales before payouts';
   end if;
-  if position('exists (select 1 from public.sales sa where sa.id = p.sale_id and sa.status = ''active'')' in v_individual) = 0 then
+  if position('exists (select 1 from public.sales sa where sa.id = p.sale_id and private.store_payout_sendable(sa,p))' in v_individual) = 0 then
     raise exception 'individual payout claim must revalidate active sale before processing';
   end if;
 
@@ -25,7 +25,7 @@ begin
   if v_batch_sale_lock = 0 or v_batch_payout_lock = 0 or v_batch_sale_lock >= v_batch_payout_lock then
     raise exception 'batch payout claim must lock sales in ID order before payouts';
   end if;
-  v_batch_active_check := position('sa.status <> ''active''' in substr(v_batch, v_batch_payout_lock));
+  v_batch_active_check := position('not private.store_payout_sendable(sa,p)' in substr(v_batch, v_batch_payout_lock));
   v_batch_processing := position('set status = ''processing''' in substr(v_batch, v_batch_payout_lock));
   if v_batch_active_check = 0 or v_batch_processing = 0 or v_batch_active_check >= v_batch_processing then
     raise exception 'batch payout claim must revalidate active sales before processing';

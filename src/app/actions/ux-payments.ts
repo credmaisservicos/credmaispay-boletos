@@ -50,6 +50,22 @@ export async function saveDualApprovalLimit(formData: FormData) {
   redirect(`${path}?limite=1`);
 }
 
+export async function savePayoutAutoLimit(formData: FormData) {
+  const { client } = await operatorAdmin();
+  const path = "/operador/configuracoes/repasses";
+  const value = field(formData, "payout_auto_limit");
+  const cents = value ? parseMoneyCents(value) : null;
+  if (cents !== null && (!Number.isSafeInteger(cents) || cents < 1 || cents > 99_999_999_999)) {
+    redirect(`${path}?erro=repasse-automatico`);
+  }
+  await requireFreshMfa(client, path);
+  const { error } = await client.rpc("set_payout_auto_limit", { p_limit_cents: cents });
+  if (error) redirect(`${path}?erro=repasse-automatico`);
+  revalidatePath(path);
+  revalidatePath("/operador/repasses");
+  redirect(`${path}?automatico=1`);
+}
+
 /** Admin sets the fixed rules of the agreement offers shown in the customer app. */
 export async function saveAgreementOfferRules(formData: FormData) {
   const context = await operatorAdmin();

@@ -70,3 +70,24 @@ begin
 end;
 $$;
 reset role;
+
+-- The link keeps receipts after the final settlement while all payment targets remain closed.
+update public.sales set status='paid' where id=current_setting('qa.payments.sale')::uuid;
+insert into public.installment_bundles(store_id,sale_id,amount_cents,installment_ids,items,charge_id,pix_copy_paste,charge_expires_at,status,paid_amount_cents,paid_at)
+values(current_setting('qa.payments.store')::uuid,current_setting('qa.payments.sale')::uuid,10000,
+  array[current_setting('qa.payments.installment')::uuid,current_setting('qa.payments.installment2')::uuid],
+  '[{"installment_number":1,"pay_cents":5000},{"installment_number":2,"pay_cents":5000}]',
+  'asaas:sandbox:pay_bundle_receipt','receipt-synthetic-pix',now(),'paid',10000,now());
+set local role anon;
+do $$
+declare receipts jsonb:=public.pay_link_receipts(repeat('E',43));
+begin
+  if public.pay_link_view(repeat('E',43)) is not null
+    or not exists(select 1 from jsonb_array_elements(receipts->'receipts') item
+      where item->>'kind'='lote' and item->>'paid_amount_cents'='10000'
+        and item->'items'='[{"number":1,"amount_cents":5000},{"number":2,"amount_cents":5000}]'::jsonb) then
+    raise exception 'completed sale cannot expose payment targets and must retain its bundle receipt';
+  end if;
+end;
+$$;
+reset role;

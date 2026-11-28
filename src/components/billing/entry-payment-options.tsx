@@ -1,10 +1,11 @@
+import { getBankConfig } from "@/lib/bank/asaas";
 import { PendingSubmit } from "@/components/pending-submit";
 import { CopyButton } from "@/components/copy-button";
 import { PixQr } from "@/components/billing/pix-qr";
 import { formatDateTime, isFutureInstant } from "@/lib/ui/labels";
 
 type EntryMethod = "customer_pix" | "card" | "store_pix" | "pix_auto";
-export type EntryChargeState = { id: string; entry_charge_id: string | null; entry_pix_copy_paste: string | null; entry_charge_expires_at: string | null; entry_charge_method?: string | null };
+export type EntryChargeState = { id: string; entry_charge_id: string | null; entry_pix_copy_paste: string | null; entry_charge_expires_at: string | null; entry_charge_method?: string | null; installment_cents?: number; installment_count?: number; total_installments_cents?: number };
 export type AutomaticState = { status: string; copy_paste: string | null; expires_at: string | null } | null;
 
 const METHODS: { key: EntryMethod; label: string }[] = [
@@ -24,7 +25,10 @@ export function EntryPaymentOptions({ sale, applicationId, action, returnQuery, 
     && !isFutureInstant(sale.entry_charge_expires_at) && (method === "customer_pix" || method === "store_pix");
   const code = autoLive ? automatic!.copy_paste! : sale.entry_pix_copy_paste ?? "";
   const expires = autoLive ? automatic!.expires_at! : sale.entry_charge_expires_at;
-  const methods = METHODS.filter(({ key }) => key !== "pix_auto" || automaticAvailable);
+  const fixedInstallments = sale.installment_cents !== undefined && sale.installment_count !== undefined
+    && sale.total_installments_cents === sale.installment_cents * sale.installment_count;
+  const automaticEligible = automaticAvailable && fixedInstallments && process.env.ASAAS_PIX_AUTOMATIC_ENABLED === "true" && Boolean(getBankConfig());
+  const methods = METHODS.filter(({ key }) => key !== "pix_auto" || automaticEligible);
   const form = (key: EntryMethod, label: string, primary: boolean) => <form action={action} key={key}>
     <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="application_id" value={applicationId} /><input type="hidden" name="method" value={key} />
     {returnQuery && <input type="hidden" name="voltar" value={returnQuery} />}
@@ -33,6 +37,7 @@ export function EntryPaymentOptions({ sale, applicationId, action, returnQuery, 
 
   return <div className="entry-payment">
     {active && <div className="pix-box">
+      <p className="form-microcopy">Aguardando confirmação · {method === "store_pix" ? "Pagamento pela loja" : "Pagamento pelo cliente"}</p>
       <PixQr value={code} />
       {method === "pix_auto"
         ? <small className="text-muted">Pix Automático: este QR paga a entrada e autoriza o débito de cada parcela no vencimento, direto na conta do cliente.</small>

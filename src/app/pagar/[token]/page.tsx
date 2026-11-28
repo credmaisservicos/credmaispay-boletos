@@ -7,7 +7,7 @@ import { CopyButton } from "@/components/copy-button";
 import { BundlePix } from "@/app/cliente/(app)/bundle-pix";
 import { InstallmentPix } from "@/app/cliente/(app)/installment-pix";
 import { getBankConfig } from "@/lib/bank/asaas";
-import { paymentLinkReceiptLabel, type PaymentLinkReceipts } from "@/lib/customer/payment-link-receipts";
+import { paymentLinkReceiptLabel, type PaymentLinkReceipt, type PaymentLinkReceipts } from "@/lib/customer/payment-link-receipts";
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
 import { ErrorNote } from "@/components/ui";
 import { FinanceSummary } from "@/components/finance-workspace";
@@ -48,6 +48,9 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
   ]) : [null, null];
   const data = lookup?.status === "ok" ? lookup.data : null;
   const receipts = receiptLookup?.status === "ok" ? receiptLookup.data : null;
+  if (!data && receipts?.status === "ok" && receipts.receipts.length > 0) return <main className="portal-page">
+    <ReceiptList token={token} items={receipts.receipts} />
+  </main>;
   if (!data) return <main className="portal-page">
     <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
       {lookup?.status === "unavailable" ? <>
@@ -124,18 +127,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       })}</ul>
     </section>}
 
-    {receipts?.status === "ok" && receipts.receipts.length > 0 && <section className="portal-card">
-      <h2>Recibos de pagamentos confirmados</h2>
-      <ul className="portal-installments">{receipts.receipts.map((receipt) => {
-        const label = paymentLinkReceiptLabel(receipt);
-        return <li key={`${receipt.kind}-${receipt.item_id}`}>
-          <strong>{label}</strong>
-          <p>{formatCents(receipt.paid_amount_cents)} · {formatDateTime(receipt.paid_at)}</p>
-          <a className="table-link" href={`/pagar/${token}/recibo?item=${receipt.item_id}&tipo=${receipt.kind}`} aria-label={`Baixar recibo de ${label.toLocaleLowerCase("pt-BR")}`}>Baixar recibo</a>
-        </li>;
-      })}</ul>
-      <p><a className="table-link" href="/cliente/documentos">Acessar os recibos completos no app</a></p>
-    </section>}
+    {receipts?.status === "ok" && receipts.receipts.length > 0 && <ReceiptList token={token} items={receipts.receipts} />}
     {receiptLookup?.status === "unavailable" && <section className="portal-card">
       <ErrorNote retry>Não foi possível consultar os recibos. Você também pode buscá-los no <a href="/cliente/documentos">app do cliente</a>.</ErrorNote>
     </section>}
@@ -148,4 +140,20 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       <p className="privacy-note"><ShieldCheck size={14} /> Link pessoal, válido por 7 dias. Não compartilhe. <a href="/termos">Termos de uso</a> · <a href="/privacidade">Privacidade</a></p>
     </section>
   </main>;
+}
+
+function ReceiptList({ token, items }: { token: string; items: PaymentLinkReceipt[] }) {
+  return <section className="portal-card">
+      <h2>Recibos de pagamentos confirmados</h2>
+      <ul className="portal-installments">{items.map((receipt) => {
+        const label = paymentLinkReceiptLabel(receipt);
+        return <li key={`${receipt.kind}-${receipt.item_id}`}>
+          <strong>{label}</strong>
+          <p>{formatCents(receipt.paid_amount_cents)} · {formatDateTime(receipt.paid_at)}</p>
+          {receipt.items && <p>Parcelas {receipt.items.map(item => item.number).join(", ")}</p>}
+          <a className="table-link" href={`/pagar/${token}/recibo?item=${receipt.item_id}&tipo=${receipt.kind}`} aria-label={`Baixar recibo de ${label.toLocaleLowerCase("pt-BR")}`}>Baixar recibo</a>
+        </li>;
+      })}</ul>
+      <p><a className="table-link" href="/cliente/documentos">Acessar os recibos completos no app</a></p>
+    </section>;
 }

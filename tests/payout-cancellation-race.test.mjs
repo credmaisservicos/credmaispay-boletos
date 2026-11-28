@@ -30,7 +30,7 @@ test("payout claims lock active sales before payout rows and keep cancellation s
   assert.ok(individualSaleLock < individualPayoutLock, "individual claim must lock sales before payouts");
   assert.match(
     individual,
-    /where p\.id = c\.id and p\.status = 'pending' and p\.batch_id is null\s+and exists\s*\(\s*select 1 from public\.sales sa where sa\.id = p\.sale_id and sa\.status = 'active'\s*\)/,
+    /where p\.id = c\.id and p\.status = 'pending' and p\.batch_id is null\s+and exists\s*\(\s*select 1 from public\.sales sa where sa\.id = p\.sale_id and private\.store_payout_sendable\(sa,p\)\s*\)/,
     "individual claim must revalidate the sale while updating the payout",
   );
 
@@ -39,7 +39,7 @@ test("payout claims lock active sales before payout rows and keep cancellation s
   const batchPayoutLock = batch.indexOf("for update of p");
   assert.ok(stableSaleLock >= 0, "batch claim must lock sales in stable ID order");
   assert.ok(stableSaleLock < batchPayoutLock, "batch claim must lock sales before payout rows");
-  const batchActiveCheck = batch.indexOf("status <> 'active'", batchPayoutLock);
+  const batchActiveCheck = batch.indexOf("not private.store_payout_sendable(sa,p)", batchPayoutLock);
   const batchProcessing = batch.indexOf("set status = 'processing'", batchPayoutLock);
   assert.ok(batchActiveCheck > batchPayoutLock, "batch claim must revalidate locked sales");
   assert.ok(batchActiveCheck < batchProcessing, "batch claim must validate sales before processing");

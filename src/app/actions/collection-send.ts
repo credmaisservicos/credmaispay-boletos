@@ -27,7 +27,7 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   if (!sale || sale.status !== "active") return { ok: false, reason: "venda inativa" };
   const [{ data: application }, { data: items }, { data: store }, { data: policyRow, error: policyError }] = await Promise.all([
     client.from("applications").select("protocol, customer_id").eq("id", sale.application_id).maybeSingle(),
-    client.from("installments").select("installment_number, due_on, amount_cents, boleto_url, digitable_line").eq("sale_id", saleId).not("status", "in", "(paid,cancelled)").is("agreement_id", null).lt("due_on", today()).order("due_on"),
+    client.from("installments").select("installment_number, due_on, amount_cents").eq("sale_id", saleId).not("status", "in", "(paid,cancelled)").is("agreement_id", null).lt("due_on", today()).order("due_on"),
     client.from("stores").select("name").eq("id", sale.store_id).maybeSingle(),
     client.rpc("collection_policy_calendar"),
   ]);
@@ -55,15 +55,17 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   });
   const total = lines.reduce((sum, item) => sum + item.updated, 0);
   const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
+  const { data: paymentToken } = base ? await client.rpc("issue_collection_payment_link", { p_sale_id: saleId }) : { data: null };
+  const paymentUrl = paymentToken ? `${base}/pagar/${paymentToken}` : `${base}/cliente`;
   const first = customer.full_name.split(" ")[0];
-  const detail = lines.map((item) => `• Parcela ${item.installment_number} — venceu ${day(item.due_on)} — ${money(item.updated)} hoje${item.digitable_line ? `\nLinha digitável: ${item.digitable_line}` : ""}${item.boleto_url ? `\nBoleto: ${item.boleto_url}` : ""}`).join("\n\n");
+  const detail = lines.map((item) => `• Parcela ${item.installment_number} — venceu ${day(item.due_on)} — ${money(item.updated)} hoje`).join("\n\n");
   const { footer } = await collectionNoticeContact(client);
-  const text = `Olá, ${first}! Aqui é a CredMaisPay, sobre o seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}).\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto, total atualizado hoje de ${money(total)}:\n\n${detail}\n\nVocê também vê tudo no app do cliente: ${base}/cliente\n\nSe já pagou, desconsidere. Para negociar, abra Atendimento no app da CredMaisPay.\n\n${footer}`;
-  const emailText = `Olá, ${first}.\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto do seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}), total atualizado hoje de ${money(total)}.\n\n${detail}\n\n${base}/cliente\n\nSe já pagou, desconsidere. Para negociar, abra Atendimento no app da CredMaisPay.\n\n${footer}`;
+  const text = `Olá, ${first}! Aqui é a CredMaisPay, sobre o seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}).\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto, total atualizado hoje de ${money(total)}:\n\n${detail}\n\nConsulte as opções e os recibos desta compra: ${paymentUrl}\n\nSe já pagou, desconsidere. Para negociar, abra Atendimento no app da CredMaisPay.\n\n${footer}`;
+  const emailText = `Olá, ${first}.\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto do seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}), total atualizado hoje de ${money(total)}.\n\n${detail}\n\nConsulte as opções e os recibos desta compra: ${paymentUrl}\n\nSe já pagou, desconsidere. Para negociar, abra Atendimento no app da CredMaisPay.\n\n${footer}`;
   const sent = await sendCustomerMessageDelivery({
     phone: channels.includes("whatsapp") ? customer.phone : null, email: channels.includes("email") ? customer.email : null,
     whatsappText: text, emailSubject: `Parcela em aberto — protocolo ${application.protocol}`, emailText,
-    emailTitle: "Parcela em aberto", emailButton: "Ver e pagar no app", emailTone: "warn",
+    emailTitle: "Parcela em aberto", emailButton: "Ver pagamentos e recibos", emailTone: "warn",
     idempotencyKey: `credmaispay-cobranca-${saleId}-${today()}-${channels.join("-")}`,
   });
   const status = (channel: string) => channel === "whatsapp" ? sent.whatsapp : channel === "email" ? sent.email : "skipped";

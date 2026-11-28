@@ -45,6 +45,23 @@ export async function GET(request: Request) {
     }), `compra-${purchase.sale_id}.pdf`);
   }
 
+  if (kind === "recibo" && url.searchParams.has("lote")) {
+    const purchase = overview.purchases.find(item => item.sale_id === url.searchParams.get("compra"));
+    const bundle = purchase?.bundle_receipts?.find(item => item.id === url.searchParams.get("lote"));
+    if (!purchase || !bundle) return new Response("Pagamento não encontrado.", { status: 404 });
+    return respond(textPdf({
+      title: "Recibo de Pix de várias parcelas",
+      body: [
+        `Compra: ${purchase.product} · Protocolo ${purchase.protocol}`,
+        `Cliente: ${overview.name} · CPF ${cpfText(overview.cpf)}`,
+        `Pagamento registrado em ${day(bundle.paid_at)} · Total ${money(bundle.paid_amount_cents)}`,
+        "",
+        ...bundle.items.map(item => `Parcela ${item.number}: ${money(item.amount_cents)}`),
+      ].join("\n"),
+      footer,
+    }), `recibo-lote-${bundle.id}.pdf`);
+  }
+
   if (kind === "recibo" && (url.searchParams.has("entrada") || url.searchParams.has("acordo"))) {
     const purchase = overview.purchases.find((item) => item.sale_id === url.searchParams.get("compra"));
     if (!purchase) return new Response("Pagamento não encontrado.", { status: 404 });

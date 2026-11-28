@@ -7,12 +7,13 @@ type PayoutPeriod = { month: string; creditDay: string; creditPage: number };
 
 export async function loadStorePayoutDashboard({ client, storeId }: Awaited<ReturnType<typeof requireStoreCan>>,
   filters: ReturnType<typeof readPayoutFilters>, requestedPage: number, { month, creditDay, creditPage }: PayoutPeriod) {
-  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, calendarResult, creditResult] = await Promise.all([
+  const [{ data: store, error: storeError }, { data: summaryRows, error: summaryError }, payoutPage, calendarResult, creditResult, destinationUnit] = await Promise.all([
     client.rpc("store_payout_account", { p_store_id: storeId }).maybeSingle<{ payout_method: string | null; payout_destination: string | null }>(),
     client.rpc("payout_summary", { p_store_id: storeId }),
     loadStorePayoutPage(client, filters, requestedPage),
     client.rpc("store_payout_calendar", { p_month: month }),
     creditDay ? client.rpc("store_payout_credit_page", { p_day: creditDay, p_page: creditPage }) : null,
+    client.from("stores").select("parent_store_id").eq("id", storeId).maybeSingle(),
   ]);
   const { rows: payouts, count: resultCount, page } = payoutPage;
   // Read the status metadata only for the visible records in the authorized unit.
@@ -27,6 +28,6 @@ export async function loadStorePayoutDashboard({ client, storeId }: Awaited<Retu
 
   const calendar = calendarResult.error ? null : readPayoutCalendar(calendarResult.data);
   const credits = creditResult?.error ? null : readPayoutCreditPage(creditResult?.data);
-  return { store, storeError, summaryRows, summaryError, payoutPage, calendar, credits,
+  return { store, storeError, summaryRows, summaryError, payoutPage, calendar, credits, usesParentDestination: Boolean(destinationUnit.data?.parent_store_id),
     payouts, resultCount, page, receiptIds, historyById, historyIncomplete };
 }

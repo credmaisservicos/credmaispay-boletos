@@ -15,6 +15,7 @@ import { reconciliationAge } from "@/lib/operator/finance-view";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, RECONCILIATION_KIND_KEYS, isAsaasRefund, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
+import type { Database } from "@/lib/supabase/database.types";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import "./conciliacao.css";
 
@@ -27,6 +28,16 @@ function isRefundApproval(value: unknown): value is RefundApproval & { event_id:
     && "amount_cents" in value && Number.isSafeInteger(value.amount_cents)
     && "reason" in value && typeof value.reason === "string";
 }
+const TIMELINE_LABELS: Record<string, string> = {
+  PAYMENT_CONFIRMED: "Pagamento confirmado pelo Asaas",
+  PAYMENT_RECEIVED: "Valor recebido na conta Asaas",
+  PAYOUT_COMPLETED: "Antecipação creditada à loja",
+  PAYOUT_PROCESSING: "Repasse em processamento",
+  PAYOUT_PENDING: "Repasse na fila de envio",
+  PAYOUT_AWAITING_APPROVAL: "Repasse aguarda liberação",
+  PAYOUT_CANCELLED: "Repasse cancelado",
+  PAYOUT_FAILED: "Repasse em revisão",
+};
 const ALERT_LABELS: Partial<Record<ReconciliationRow["kind"], string>> = {
   unknown_charge: "Pagamento sem vínculo",
   duplicate_payment: "Pagamento em duplicidade",
@@ -138,9 +149,12 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const totalCents = RECONCILIATION_KIND_KEYS.reduce((sum, key) => sum + (totals.get(key)?.amount ?? 0), 0);
   const now = clock();
   const selected = requestedAlert ? rows.find((row) => alertKey(row) === requestedAlert) : null;
-  const charge = selected?.charge_id && canFinance
-    ? await client.from("bank_charge_history").select("amount_cents").eq("charge_id", selected.charge_id).maybeSingle()
-    : null;
+  const [charge, chargeTimeline] = selected?.charge_id && canFinance
+    ? await Promise.all([
+      client.from("bank_charge_history").select("amount_cents").eq("charge_id", selected.charge_id).maybeSingle(),
+      client.rpc("operator_charge_timeline", { p_charge_id: selected.charge_id }),
+    ]) : [null, null];
+  const timelineRows = (chargeTimeline?.data ?? []) as Database["public"]["Functions"]["operator_charge_timeline"]["Returns"];
   const urgent = selected ?? rows.find((row) => CUSTOMER_MONEY.includes(row.kind)) ?? rows[0];
   const others = rows.filter((row) => row !== urgent);
   const lanes = COLUMNS.map((column) => ({ ...column, items: others.filter((row) => reconciliationAge(row.happened_at, now) === column.key) }));
@@ -176,7 +190,18 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     <small>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store_name ?? "Loja"}</Link> : "Loja não identificada"} · <code className="recon-ref">{row.charge_id ?? row.ref}</code></small>
     <small>{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : row.outcome === "amount_below_charge" ? "Valor abaixo da cobrança emitida" : outcomeLabel(row.outcome)}{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" ? " · origem sem identificador de cobrança" : ""}</small>
     <small>Equipe indicada · Financeiro</small>
-    {row === selected && comparison}
+    {row === selected && <>
+      {comparison}
+      {chargeTimeline?.error && <ErrorNote retry>Não foi possível consultar o histórico do pagamento.</ErrorNote>}
+      {timelineRows.length > 0 && <section className="detail-card">
+        <h3>Histórico do pagamento</h3>
+        <ol>{timelineRows.map((item, index) => <li key={`${item.event}-${index}`}>
+          <time dateTime={item.happened_at}>{formatDateTime(item.happened_at)}</time> · {TIMELINE_LABELS[item.event] ?? BANK_ALERT_LABELS[`asaas:${item.event}`]}
+          {item.amount_cents !== null && <> · {formatCents(item.amount_cents)}</>}
+          {item.reference && <> · <Link className="table-link" href="/operador/repasses">Ver repasses</Link></>}
+        </li>)}</ol>
+      </section>}
+    </>}
     <div className="cc-acts">{row === selected ? <Link className="ob-btn" href={`${pageHref(page)}#cc-inbox-title`}>Voltar ao recorte</Link> : <Link className="ob-btn" href={alertHref(row)} prefetch={false} aria-label={`${canFinance ? "Abrir conferência" : "Ver ocorrência"} de ${row.ref}`}>{canFinance ? "Abrir conferência" : "Ver ocorrência"}</Link>}
       {row.kind === "payout_stuck"
       ? canFinance && row === selected && <>

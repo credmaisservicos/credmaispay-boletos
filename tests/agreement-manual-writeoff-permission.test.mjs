@@ -18,6 +18,7 @@ function setup(operatorRole) {
     "next/navigation": { redirect: path => { throw Object.assign(new Error(path), { path }); } },
     zod: require("zod"),
     "@/app/actions/wave2": { notifyProposal: async () => {} },
+    "@/lib/billing/manual-payment-methods": loadTs("src/lib/billing/manual-payment-methods.ts"),
     "@/lib/auth/access": { getAccessContext: async () => context },
     "@/lib/auth/step-up": { requireFreshMfa: async () => {} },
     "@/lib/operator/permissions": { operatorCan: (role, permission) => role === "admin" || (role === "finance" && permission === "finance") },
@@ -30,6 +31,9 @@ function setup(operatorRole) {
   form.set("agreement_installment_id", installmentId);
   form.set("application_id", applicationId);
   form.set("paid_on", "2026-11-22");
+  form.set("method", "pix");
+  form.set("reason", "Pagamento externo");
+  form.set("evidence", "Recibo 14");
   return { actions, form, prepared, released, rpcCalls, revalidated, client: context.client };
 }
 
@@ -43,13 +47,13 @@ test("operator without finance permission is denied before preparing or cancelli
 test("finance operator prepares the write-off and retains the database RPC check", async () => {
   const s = setup("finance");
   await assert.rejects(s.actions.markAgreementInstallmentPaid(s.form), error => error.path === `/operador/solicitacoes/${applicationId}?baixa=1`);
-  assert.deepEqual(s.prepared, [["agreement_installment", installmentId, "2026-11-22", null, s.client, null]]);
+  assert.deepEqual(s.prepared, [["agreement_installment", installmentId, "2026-11-22", null, s.client, "Forma: Pix · Motivo: Pagamento externo · Comprovante: Recibo 14"]]);
   assert.deepEqual(s.rpcCalls, [{
     name: "mark_agreement_installment_paid",
     args: {
       p_id: installmentId,
       p_paid_on: "2026-11-22",
-      p_note: null,
+      p_note: "Forma: Pix · Motivo: Pagamento externo · Comprovante: Recibo 14",
       p_received_cents: null,
       p_reservation_id: "reservation-1",
     },

@@ -84,9 +84,9 @@ function messageFor(job: NotificationJob, channel: "email" | "whatsapp", links: 
     vencimento: formatDate(job.due_on),
     valor_atualizado: money(job.amount_cents + Math.max(late, 0)),
     encargos: lateSentence(job, policy, late),
-    link: links.boleto ?? links.pay ?? "",
+    link: links.pay ?? links.boleto ?? "",
     link_pix: links.pay ?? "",
-    linha_digitavel: job.digitable_line ?? "",
+    linha_digitavel: links.pay ? "" : job.digitable_line ?? "",
     protocolo: job.protocol,
     credor: contact.credor, cnpj: contact.cnpj, contato: contact.contato,
   };

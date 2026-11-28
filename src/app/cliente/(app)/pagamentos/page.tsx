@@ -50,7 +50,7 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
       <h1 className="capp-title" id="payment-detail-title">Detalhes do pagamento</h1>
       <PayCard key={detail.key} title={detail.label} subtitle={`${detail.purchase.product} · ${detail.purchase.store}`} due_on={detail.due_on} amount_cents={detail.amount_cents}
         state={detail.late ? "late" : "open"} lateDays={detail.late ? daysLate(detail.due_on, overview.today) : undefined}
-        boleto_url={detail.boleto_url} digitable_line={detail.digitable_line} has_boleto_charge={detail.has_boleto_charge} pix={detail.pix} today={overview.today}
+        boleto_url={detail.boleto_url} digitable_line={detail.digitable_line} has_boleto_charge={detail.has_boleto_charge} pix={detail.pix} pixExpiresAt={detail.purchase.entry_pix_expires_at} today={overview.today}
         pixFor={detail.number !== undefined ? { saleId: detail.purchase.sale_id, number: detail.number } : detail.agreementNumber !== undefined ? { saleId: detail.purchase.sale_id, number: detail.agreementNumber, agreement: true } : undefined}
         saleId={detail.purchase.sale_id} proofPending={proofPending.has(detail.purchase.sale_id)} proofHref={requestThreadHref(proofRequest ? proofRequest.id : undefined)} paymentUpdatePending={paymentUpdatePending.has(detail.purchase.sale_id)}
         lateCharges={detail.late && detail.original_cents !== undefined && detail.amount_cents > detail.original_cents ? { original_cents: detail.original_cents, fee_bps: detail.purchase.late_fee_bps ?? undefined, interest_bps: detail.purchase.late_interest_monthly_bps ?? undefined } : undefined} />

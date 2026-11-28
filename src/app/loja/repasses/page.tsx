@@ -20,7 +20,7 @@ import { requireStoreCan } from "@/lib/store/context";
 import { loadStorePayoutDashboard } from "@/lib/store/load-payout-dashboard";
 import { PAYOUT_CREDIT_PAGE_SIZE } from "@/lib/store/payout-calendar";
 import { storeCan } from "@/lib/store/permissions";
-import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, payoutSourceLabel } from "@/lib/ui/labels";
+import { isFutureInstant, STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, payoutSourceLabel } from "@/lib/ui/labels";
 
 const DAY_MS = 86_400_000;
 type PlanningBucket = { cents: number; count: number; firstGenerated: string; lastGenerated: string; applicationId?: string };
@@ -50,7 +50,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
   const financeDay = creditDay || returnDay;
   const month = creditDay ? creditDay.slice(0, 7) : selectedMonth;
   const monthTo = new Date(`${shiftMonth(month, 1)}-01T00:00:00-03:00`).toISOString();
-  const { store, storeError, summaryRows, summaryError, payoutPage, calendar, credits,
+  const { store, storeError, usesParentDestination, summaryRows, summaryError, payoutPage, calendar, credits,
     payouts, resultCount, page, receiptIds, historyById, historyIncomplete } = await loadStorePayoutDashboard(context, filters, storeListPage(params.pagina),
     { month: `${month}-01`, creditDay, creditPage: Math.min(100_000, storeListPage(params.creditoPagina)) });
   const receiptHref = (id: string) => `/loja/repasses/${id}/comprovante?unidade=${storeId}`;
@@ -214,7 +214,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           {payout.is_late && <span className="status-pill status-declined">{payout.status === "completed" ? "Creditada com atraso" : "Em atraso"}</span>}
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
           {payout.status === "awaiting_approval" && !storeError && !store?.payout_method && <p>Aguardando a conta de recebimento da loja. <Link className="font-bold underline" href="/loja/suporte">Enviar chave Pix</Link></p>}
-          {payout.source === "advance" && <PayoutNext status={payout.status} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}
+          {payout.source === "advance" && <PayoutNext status={payout.status} expectedAt={payout.expected_at} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}
           <details><summary className="disclosure-button">Valores e andamento</summary><PayoutHistory payout={payout} metadata={historyById.get(payout.id)} /><dl>
             <div><dt>Protocolo</dt><dd>{sale?.protocol ?? "—"}</dd></div>
             <div><dt>{payout.source === "advance" ? "Valor da venda antes da comissão" : "Valor bruto do recebimento"}</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
@@ -239,7 +239,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <td>{formatCents(Number(payout.gross_cents))}</td>
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
-            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}{payout.is_late && <span className="status-pill status-declined">{payout.status === "completed" ? "Creditada com atraso" : "Em atraso"}</span>}{payout.source === "advance" && <PayoutNext status={payout.status} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}</td>
+            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}{payout.is_late && <span className="status-pill status-declined">{payout.status === "completed" ? "Creditada com atraso" : "Em atraso"}</span>}{payout.source === "advance" && <PayoutNext status={payout.status} expectedAt={payout.expected_at} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}</td>
             <td className="text-muted">{payout.expected_at ? formatDateTime(payout.expected_at) : "—"}</td>
             <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}
               {receiptIds.has(payout.id) && <a className="row-subtle-link" href={receiptHref(payout.id)} download>Comprovante em PDF</a>}
@@ -350,7 +350,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
 
     <section className="ob-card" id="conta-recebimento" aria-labelledby="conta-recebimento-titulo">
       <div className="ob-head">
-        <div><h2 id="conta-recebimento-titulo">Conta de recebimento</h2><p>{storeError ? "Não foi possível confirmar a conta cadastrada." : store?.payout_method === "pix" ? "Chave Pix cadastrada" : store?.payout_method === "transfer" ? "Conta CredMaisPay cadastrada" : "Cadastro pendente"}{!storeError && store?.payout_destination ? ` · ${store.payout_destination}` : ""}</p></div>
+        <div><h2 id="conta-recebimento-titulo">Conta de recebimento</h2><p>{storeError ? "Não foi possível confirmar a conta cadastrada." : store?.payout_method === "pix" ? usesParentDestination ? "Chave Pix da matriz" : "Chave Pix da unidade" : store?.payout_method === "transfer" ? "Conta CredMaisPay cadastrada" : "Cadastro pendente"}{!storeError && store?.payout_destination ? ` · ${store.payout_destination}` : ""}</p></div>
         {membership.role === "store_admin" && store?.payout_destination ? <Link className="button-secondary" href="/loja/repasses/conta">Pedir troca da conta Pix</Link> : <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar sobre a conta</Link>}
       </div>
     </section>
@@ -371,7 +371,10 @@ function PayoutHistory({ payout, metadata }: { payout: PayoutRow; metadata?: His
 }
 
 /** What happens next for one advance, and why it is waiting (from the real status; nothing is promised beyond it). */
-function PayoutNext({ status, hasPayoutAccount }: { status: string; hasPayoutAccount: boolean | undefined }) {
+function PayoutNext({ status, expectedAt, hasPayoutAccount }: { status: string; expectedAt?: string | null; hasPayoutAccount: boolean | undefined }) {
+  if ((status === "pending" || status === "awaiting_approval") && expectedAt && isFutureInstant(expectedAt) && hasPayoutAccount) {
+    return <p className="rp-next">Envio disponível a partir de {formatDateTime(expectedAt)}.{status === "awaiting_approval" && " A antecipação ainda aguarda liberação."}</p>;
+  }
   if (status === "awaiting_approval" && hasPayoutAccount === undefined) return <p className="rp-next">Aguarde a conferência da venda. A conta de recebimento está indisponível para consulta.</p>;
   if (status === "completed" || status === "cancelled") return null;
   const progress = advanceProgress({ payout: { status }, hasPayoutAccount });

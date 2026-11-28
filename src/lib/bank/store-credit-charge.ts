@@ -14,8 +14,9 @@ export async function issueStoreCreditTopupCharge(client: SupabaseClient, amount
   if (!config) return "not_configured";
   const { data: topupId, error } = await client.rpc("create_store_credit_topup", { p_amount_cents: amountCents });
   if (error || typeof topupId !== "string") return error?.code === "22023" ? "invalid" : "failed";
-  const { data: topup } = await client.from("store_credit_topups").select("id, store_id, amount_cents").eq("id", topupId).maybeSingle();
+  const { data: topup } = await client.from("store_credit_topups").select("id, store_id, amount_cents, pix_copy_paste, charge_expires_at").eq("id", topupId).maybeSingle();
   if (!topup) return "failed";
+  if (topup.pix_copy_paste && topup.charge_expires_at && Date.parse(topup.charge_expires_at) > Date.now()) return "created";
   const admin = createSupabaseAdminClient();
   if (!admin) return "not_configured";
   const { data: store } = await client.from("stores").select("name, legal_name, cnpj, owner_cpf, email").eq("id", topup.store_id).maybeSingle();

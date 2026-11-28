@@ -1,3 +1,4 @@
+import { MANUAL_PAYMENT_METHODS } from "@/lib/billing/manual-payment-methods";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ModalAction } from "@/components/modal-action";
 import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
@@ -52,7 +53,9 @@ export function AgreementCard({ agreement, area, applicationId, today, policy, c
               <input type="hidden" name="agreement_installment_id" value={item.id} /><input type="hidden" name="application_id" value={applicationId} />
               <label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label>
               <label>Valor recebido (R$, opcional)<input name="received" inputMode="decimal" pattern="\d{1,9}([.,]\d{1,2})?" placeholder={((updated ?? item.amount_cents) / 100).toFixed(2).replace(".", ",")} /></label>
-              <label>Observação<input name="note" maxLength={300} /></label>
+              <label>Forma de pagamento<select name="method" required defaultValue=""><option value="" disabled>Selecione</option>{MANUAL_PAYMENT_METHODS.map((method) => <option key={method.key} value={method.key}>{method.label}</option>)}</select></label>
+              <label>Motivo da baixa manual<input name="reason" minLength={3} maxLength={110} required /></label>
+              <label>Referência do comprovante<input name="evidence" minLength={3} maxLength={130} required /></label>
               <PendingSubmit className="button-primary !min-h-9">Confirmar pagamento</PendingSubmit>
             </form></ModalAction>
             {href && <AsaasBoletoForm kind="agreement_installment" id={item.id} reissue />}

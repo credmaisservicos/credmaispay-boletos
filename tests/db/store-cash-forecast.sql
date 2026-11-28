@@ -21,7 +21,7 @@ begin
     (v_store,8000,'forecast-expired-qa','expired-pix',now()-interval '1 second'),
     (v_other,9000,'forecast-foreign-qa','foreign-pix',(v_today+4)::timestamp at time zone 'America/Sao_Paulo');
   perform private.create_sale_advance(v_sale);
-  update public.store_payouts set status='pending',approved_at=v_reference-interval '24 hours' where sale_id=v_sale and source='advance'
+  update public.store_payouts set status='pending',approved_at=v_reference-interval '24 hours',eligible_at=v_reference where sale_id=v_sale and source='advance'
     returning amount_cents into v_payout;
   if v_payout is null or v_payout=0 then raise exception 'missing synthetic advance'; end if;
 
@@ -35,7 +35,7 @@ begin
     raise exception 'forecast duplicated a fee, included a foreign/expired event or missed projected dates: %',v_forecast;
   end if;
   reset role;
-  update public.store_payouts set approved_at=now()-interval '25 hours' where sale_id=v_sale and source='advance';
+  update public.store_payouts set approved_at=now()-interval '25 hours',eligible_at=now()-interval '1 hour' where sale_id=v_sale and source='advance';
   set local role authenticated;
   v_forecast:=public.store_cash_forecast(v_today,v_today+45);
   if v_forecast->>'undated_advances_cents' is distinct from v_payout::text or exists(select 1 from jsonb_array_elements(v_forecast->'days') d where d->>'advances_cents'<>'0') then

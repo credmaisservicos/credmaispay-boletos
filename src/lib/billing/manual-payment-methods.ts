@@ -17,3 +17,10 @@ export function manualPaymentNote(method: string, note: string) {
   if (!item) return null;
   return `Forma: ${item.label}${note.trim() ? ` · ${note.trim()}` : ""}`.slice(0, 300);
 }
+
+export function documentedManualPayment(method: string, reason: string, evidence: string) {
+  const validReason = reason.trim();
+  const validEvidence = evidence.trim();
+  if (validReason.length < 3 || validReason.length > 110 || validEvidence.length < 3 || validEvidence.length > 130) return null;
+  return manualPaymentNote(method, `Motivo: ${validReason} · Comprovante: ${validEvidence}`);
+}

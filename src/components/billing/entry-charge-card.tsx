@@ -15,6 +15,9 @@ export type EntrySale = {
   entry_paid_at: string | null;
   entry_paid_method?: string | null;
   entry_charge_method?: string | null;
+  installment_cents?: number;
+  installment_count?: number;
+  total_installments_cents?: number;
 };
 
 const ERRORS: Record<string, string> = {
@@ -37,7 +40,7 @@ export function EntryChargeCard({ sale, applicationId, error, manual, automatic 
     {automatic?.status === "active" && <p className="status-explainer">Pix Automático ativo: cada parcela é debitada na conta do cliente no vencimento.</p>}
     {(automatic?.status === "cancelled" || automatic?.status === "refused") && <p className="status-explainer">Pix Automático {automatic.status === "refused" ? "não foi autorizado" : "cancelado"}: as parcelas seguem por boleto ou Pix comum.</p>}
     {sale.entry_status === "paid"
-      ? <><p className="sale-complete-note !mb-0 !mt-2"><CheckCircle2 size={16} /> Entrada recebida pela CredMaisPay{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}. Com o contrato aceito, a antecipação da venda é liberada para a loja.</p>
+      ? <><p className="sale-complete-note !mb-0 !mt-2"><CheckCircle2 size={16} /> Entrada recebida pela CredMaisPay{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}. Com o contrato aceito, o repasse segue o prazo da antecipação.</p>
         {manual?.canReverse && sale.entry_paid_method === "manual" && <div className="mt-3"><ReversePaymentForm kind="entry" id={sale.id} returnTo={manual.returnTo} /></div>}</>
       : <>
         <p>A entrada é paga à CredMaisPay: Pix ou cartão do cliente, ou, se o cliente pagou em dinheiro, Pix da loja. A confirmação chega automaticamente pelo banco.</p>

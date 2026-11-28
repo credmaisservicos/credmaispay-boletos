@@ -28,6 +28,19 @@ begin
 end;
 $$;
 
+select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','aal','aal2','sub',current_setting('qa.asaas.finance'))::text,true);
+set local role authenticated;
+do $$
+begin
+  begin
+    perform public.retry_store_payout(current_setting('qa.payout.stuck')::uuid);
+    raise exception 'ambiguous transfer returned to send queue before reconciliation';
+  exception when invalid_parameter_value then null;
+  end;
+end;
+$$;
+reset role;
+
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 set local role service_role;
 do $$
@@ -83,6 +96,7 @@ values(current_setting('qa.payments.store')::uuid,'sandbox','transfer','qa-stuck
   now()-interval '2 hours',now()-interval '2 hours');
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 set local role service_role;
+
 do $$
 declare
  v_id uuid:=current_setting('qa.payout.stuck')::uuid;

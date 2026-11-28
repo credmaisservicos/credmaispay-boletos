@@ -5,6 +5,7 @@ import { ShareBoleto } from "./share-boleto";
 import { BoletoBarcode, barcodeFromLine } from "./barcode";
 import { InstallmentPix } from "./installment-pix";
 import { PixQr } from "@/components/billing/pix-qr";
+import { PixCode } from "./pix-code";
 import { PixPoll } from "./pix-poll";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { entryCardLink } from "@/lib/billing/entry-payment";
@@ -23,6 +24,7 @@ export type PayCardProps = {
   /** From the database, including charges whose boleto URL is not available yet. */
   has_boleto_charge?: boolean;
   pix?: string | null;
+  pixExpiresAt?: string | null;
   paidText?: string;
   highlight?: boolean;
   /** Today (YYYY-MM-DD) to show "vence em X dias". */
@@ -51,7 +53,7 @@ const PILL: Record<PayCardProps["state"], [string, string]> = {
 };
 
 /** One payable item: amount, due date, status and the ways to pay it (boleto, digitable line, Pix). */
-export function PayCard({ id, title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, has_boleto_charge, pix, paidText, highlight, today, pixFor, saleId, proofPending, proofHref, paymentUpdatePending, receiptHref, justPaid, lateCharges }: PayCardProps) {
+export function PayCard({ id, title, subtitle, due_on, amount_cents, state, lateDays, boleto_url, digitable_line, has_boleto_charge, pix, pixExpiresAt, paidText, highlight, today, pixFor, saleId, proofPending, proofHref, paymentUpdatePending, receiptHref, justPaid, lateCharges }: PayCardProps) {
   const daysLeft = today && state === "open" ? Math.round((Date.parse(`${due_on}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : null;
   const [pill, tone] = PILL[state];
   const payable = state === "open" || state === "late";
@@ -94,7 +96,8 @@ export function PayCard({ id, title, subtitle, due_on, amount_cents, state, late
     {state === "paid" && receiptHref && <div className="capp-pay-actions"><a className="capp-button is-secondary" href={receiptHref}><Receipt size={16} aria-hidden /> Baixar recibo</a></div>}
     {canPay && !isPix && pixFor && <InstallmentPix saleId={pixFor.saleId} number={pixFor.number} agreement={pixFor.agreement} primary item={copyItem} />}
     {canPay && (cardLink ? <><a className="capp-button" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p className="capp-pay-hint">Informe os dados do cartão somente na página oficial do Asaas.</p></> : isPix
-      ? pix ? <><div className="capp-pay-actions"><CopyButton value={pix} label="Copiar Pix copia e cola" className="capp-button" remember={copyItem} /></div><p className="capp-pay-hint">No app do banco, abra Pix e cole o código.</p><details className="capp-details"><summary className="disclosure-button">Mostrar QR code para outro aparelho</summary><PixQr value={pix} /></details><PixPoll /></>
+      ? pix && pixExpiresAt ? <PixCode copyPaste={pix} expiresAt={pixExpiresAt} item={copyItem} poll />
+        : pix ? <><div className="capp-pay-actions"><CopyButton value={pix} label="Copiar Pix copia e cola" className="capp-button" remember={copyItem} /></div><p className="capp-pay-hint">No app do banco, abra Pix e cole o código.</p><details className="capp-details"><summary className="disclosure-button">Mostrar QR code para outro aparelho</summary><PixQr value={pix} /></details><PixPoll /></>
         : <p className="capp-pay-note"><Clock3 size={15} aria-hidden /> A entrada está pendente e o código está indisponível. Se o código anterior expirou, peça orientação à loja ou ao Atendimento.</p>
       : !boletoOptions ? pixFor ? null : <p className="capp-pay-note"><Clock3 size={15} aria-hidden /> <span>{has_boleto_charge ? "O boleto ainda não está disponível para abrir. Peça uma segunda via." : "Ainda não há cobrança disponível para esta parcela."}{saleId && !has_boleto_charge && <> <a className="table-link action-control" href={supportHref("duvida", saleId, title)}>Consultar no Atendimento</a></>}</span></p>
         : pixFor ? <details className="capp-pay-more"><summary className="disclosure-button">Outras formas de pagar: boleto</summary>{boletoOptions}</details> : boletoOptions)}

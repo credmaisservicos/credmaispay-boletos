@@ -7,7 +7,7 @@ export type MessageKey = "email_reminder" | "email_overdue" | "whatsapp_reminder
   | "email_overdue_2" | "whatsapp_overdue_2" | "email_overdue_3" | "whatsapp_overdue_3"
   | "email_paid" | "whatsapp_paid" | "email_welcome" | "whatsapp_welcome";
 export type MessageTemplate = { subject: string | null; body: string };
-export const PIX_LINK_VALIDITY = "O link de pagamento por Pix vale por 7 dias.";
+export const PIX_LINK_VALIDITY = "O link de pagamento vale por 7 dias.";
 
 export function reminderTemplateKey(channel: "email" | "whatsapp", dueOn: string, today: string, stage: number | null): MessageKey {
   if (dueOn >= today) return `${channel}_reminder`;
@@ -37,8 +37,8 @@ export const MESSAGE_PLACEHOLDERS = [
   { key: "{{vencimento}}", label: "data de vencimento" },
   { key: "{{valor_atualizado}}", label: "valor com multa e juros até hoje" },
   { key: "{{encargos}}", label: "frase sobre multa e juros (vazia antes do vencimento)" },
-  { key: "{{link}}", label: "link do boleto (ou do Pix, quando não há boleto)" },
-  { key: "{{link_pix}}", label: "link para pagar por Pix sem login (acrescentado ao fim quando o texto não usa)" },
+  { key: "{{link}}", label: "link para consultar e pagar a parcela" },
+  { key: "{{link_pix}}", label: "link da compra com formas de pagamento disponíveis" },
   { key: "{{linha_digitavel}}", label: "linha digitável (vazia se não houver)" },
   { key: "{{protocolo}}", label: "protocolo da compra" },
   { key: "{{parcela}}", label: "parcela paga (confirmação)" },
@@ -52,20 +52,20 @@ export const MESSAGE_PLACEHOLDERS = [
 
 export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
   email_reminder: {
-    subject: "Lembrete: seu boleto vence em {{vencimento}}",
+    subject: "Lembrete: sua parcela vence em {{vencimento}}",
     body: "Olá, {{nome}}.\n\nA parcela da sua compra vence em {{vencimento}}.\n\nValor: {{valor}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
   },
   email_overdue: {
-    subject: "Boleto em atraso: venceu em {{vencimento}}",
+    subject: "Parcela em atraso: venceu em {{vencimento}}",
     body: "Olá, {{nome}}.\n\nA parcela da sua compra venceu em {{vencimento}} e ainda consta em aberto.\n\nValor: {{valor}}\n\n{{encargos}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
   },
   whatsapp_reminder: {
     subject: null,
-    body: "Olá, {{nome}}!\n\nLembrete CredMaisPay: seu boleto de {{valor}} vence em {{vencimento}}.\n\nAcesse: {{link}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
+    body: "Olá, {{nome}}!\n\nLembrete CredMaisPay: sua parcela de {{valor}} vence em {{vencimento}}.\n\nAcesse: {{link}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
   },
   whatsapp_overdue: {
     subject: null,
-    body: "Olá, {{nome}}!\n\nLembrete CredMaisPay: seu boleto de {{valor}} venceu em {{vencimento}} e ainda consta em aberto.\n\n{{encargos}}\n\nAcesse: {{link}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
+    body: "Olá, {{nome}}!\n\nLembrete CredMaisPay: sua parcela de {{valor}} venceu em {{vencimento}} e ainda consta em aberto.\n\n{{encargos}}\n\nAcesse: {{link}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
   },
   email_overdue_2: {
     subject: "Segundo aviso: parcela em atraso desde {{vencimento}}",
@@ -73,7 +73,7 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
   },
   whatsapp_overdue_2: {
     subject: null,
-    body: "Olá, {{nome}}! Ainda não identificamos o pagamento da sua parcela que venceu em {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nBoleto: {{link}}\n\nPara pedir ajuda, abra Atendimento no app da CredMaisPay.\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}! Ainda não identificamos o pagamento da sua parcela que venceu em {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nConsulte a parcela: {{link}}\n\nPara pedir ajuda, abra Atendimento no app da CredMaisPay.\n\nProtocolo: {{protocolo}}",
   },
   email_overdue_3: {
     subject: "Parcela em atraso desde {{vencimento}}",
@@ -81,7 +81,7 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
   },
   whatsapp_overdue_3: {
     subject: null,
-    body: "Olá, {{nome}}. Sua parcela está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nPara pedir ajuda ou conversar sobre um acordo, abra Atendimento no app da CredMaisPay.\n\nBoleto: {{link}}\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}. Sua parcela está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nPara pedir ajuda ou conversar sobre um acordo, abra Atendimento no app da CredMaisPay.\n\nConsulte a parcela: {{link}}\n\nProtocolo: {{protocolo}}",
   },
   email_paid: {
     subject: "Pagamento recebido: {{parcela}}",
@@ -137,7 +137,7 @@ export function renderCustomerMessageBody(key: MessageKey, text: string, values:
     if (key.includes("_overdue")) append(values.valor_atualizado, "Valor atualizado hoje: ");
     else append(values.valor, "Valor: ");
     append(values.link);
-    append(values.link_pix, "Prefere Pix? Pague sem login: ");
+    append(values.link_pix, "Consulte os pagamentos: ");
     if (values.link_pix) append(PIX_LINK_VALIDITY);
   }
   append(values.protocolo, "Protocolo: ");

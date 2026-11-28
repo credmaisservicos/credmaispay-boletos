@@ -407,7 +407,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             {query.repasse && <div className="info-banner" role="status">Conta de recebimento salva.</div>}
             {query.erro === "repasse" && <ErrorNote>{messages.repasse}</ErrorNote>}
             {query.erro === "repasse-em-envio" && <ErrorNote>Há uma antecipação com segundo aval na fila de envio ou em processamento. Aguarde o resultado para alterar a conta.</ErrorNote>}
-            <p>A CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, em até 24 h após o aceite do contrato e a entrada paga.</p>
+            <p>A CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, a partir de 24 h do aceite do contrato, com a entrada confirmada quando exigida.</p>
             {store.parent_store_id ? <p className="status-explainer">Esta filial recebe pela chave Pix da matriz. {parentStore && <Link className="table-link" href={operatorStoreHref(parentStore.id, { aba: "config", voltar }, "#conta")}>Ver conta de recebimento de {parentStore.name}</Link>}</p> : payoutAccountError ? <ErrorNote retry>Não foi possível consultar a conta de recebimento.</ErrorNote> : store.payout_destination ? <div className="status-explainer">
               <p>{store.payout_method === "pix" ? "Chave Pix cadastrada" : "Conta CredMaisPay cadastrada"} · ••••{store.payout_destination.slice(-4)}</p>
               <p>O responsável por administrar a loja inicia a troca no painel de antecipações da loja.</p>

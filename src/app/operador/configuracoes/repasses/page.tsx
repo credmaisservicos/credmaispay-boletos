@@ -2,7 +2,7 @@ import { FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { formatCents } from "@/lib/ui/labels";
 import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
 import { Save, Banknote } from "lucide-react";
-import { saveDualApprovalLimit, savePayoutBatching } from "@/app/actions/ux-payments";
+import { saveDualApprovalLimit, savePayoutAutoLimit, savePayoutBatching } from "@/app/actions/ux-payments";
 import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
 import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
 import { ImpactSubmit, RestoreDefaults } from "../settings-actions";
@@ -17,6 +17,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
     {params.erro === "repasse" && <div className="form-error" role="alert">Informe um valor mínimo de R$ 0,00 a R$ 100.000,00.</div>}
     {params.limite && <div className="info-banner" role="status">Limite de segunda aprovação salvo.</div>}
     {params.erro === "limite-aprovacao" && <div className="form-error" role="alert">Não foi possível salvar o limite. Confira o valor e a confirmação de segurança.</div>}
+    {params.automatico && <div className="info-banner" role="status">Limite de repasse automático salvo.</div>}
+    {params.erro === "repasse-automatico" && <div className="form-error" role="alert">Confira o valor e a confirmação de seguran?a para salvar o limite.</div>}
     <FinanceSummary label="Configuração salva de antecipações" metrics={[
       { label: "Modo de envio", value: settings.payout_daily_batch ? "Diário agrupado" : "Por antecipação" },
       { label: "Mínimo por loja", value: settings.payout_daily_batch ? formatCents(Number(settings.payout_batch_min_cents)) : "Inativo", detail: "Aplicado quando o agrupamento está ligado" },
@@ -31,6 +33,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
       </SettingsForm>
     </section>
     <details className="detail-card"><summary className="disclosure-button">Simular agrupamento</summary><PayoutPreview initial={{ enabled: settings?.payout_daily_batch ?? false, min: (Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",") }} /></details>
+    <section className="detail-card">
+      <h2>Repasse automático ap?s o aceite</h2>
+      <SettingsForm formKey="payoutAutoLimit" action={savePayoutAutoLimit} className="decision-form">
+        <div className="form-field">
+          <label htmlFor="payout-auto-limit">Valor m?ximo por antecipação automática (R$)</label>
+          <input id="payout-auto-limit" name="payout_auto_limit" inputMode="decimal" maxLength={18} aria-describedby="payout-auto-limit-help"
+            defaultValue={settings.payout_auto_limit_cents == null ? "" : (settings.payout_auto_limit_cents / 100).toFixed(2).replace(".", ",")} />
+          <small className="form-microcopy" id="payout-auto-limit-help">Em branco, o Financeiro aprova cada antecipação. O envio aguarda 24 horas do aceite e a confirmação da entrada quando exigida. A aprovação automática funciona no envio individual. Ela exige saldo, chave Pix validada e respeita o limite de segunda aprovação.</small>
+        </div>
+        <div><SettingsSubmitButton className="button-primary">Salvar limite automático</SettingsSubmitButton></div>
+      </SettingsForm>
+    </section>
     <section className="detail-card">
       <h2>Segunda aprovação de operações financeiras</h2>
       <SettingsForm formKey="dualApprovalLimit" action={saveDualApprovalLimit} className="decision-form">

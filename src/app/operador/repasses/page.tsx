@@ -53,7 +53,8 @@ const BOARD = [
 ] as const;
 
 function RetryPayout({ payout }: { payout: OperatorPayoutRow }) {
-  const label = payout.status === "processing" ? "Solicitar nova conferência" : "Voltar à fila de envio";
+  if (payout.status === "processing") return <Link className="ob-btn" href="/operador/conciliacao">Conferir envio no Asaas</Link>;
+  const label = "Voltar à fila de envio";
   return <ModalAction label={label} title="Conferir antecipação no Asaas" subtitle={`${payout.store_name ?? "Loja"} · ${formatCents(payout.amount_cents)}`} triggerClassName="ob-btn">
     <form action={retryStorePayout} className="decision-form">
       <input type="hidden" name="payout_id" value={payout.id} />
@@ -154,7 +155,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     {params.erro && !batchError && !["lote", "antecipacao", "aprovar-propria", "antecipacao-alterada"].includes(params.erro) && <div className="form-error mb-4">Não foi possível recolocar o envio na fila.</div>}
     {summaryError && <ErrorNote retry>Não foi possível carregar o resumo das antecipações.</ErrorNote>}
     {sandbox && <div className="form-error" role="alert">Asaas em ambiente de teste: as antecipações aprovadas não movimentam dinheiro real.</div>}
-    {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. {dailyBatch ? "O Pix sai no envio diário agrupado." : "O Pix sai na próxima rodada de envio, em poucos minutos."}</div>}
+    {params.antecipacao === "aprovada" && <div className="info-banner" role="status">Antecipação aprovada. {dailyBatch ? "O Pix sai no envio diário agrupado." : "O Pix sai na próxima rodada de envio, após cumprir o prazo de 24 horas do aceite e concluir as verificações."}</div>}
     {params.antecipacao === "aguardando" && <div className="info-banner" role="status">Primeira aprovação registrada. Outro operador financeiro ou administrador precisa confirmar o envio.</div>}
     {params.antecipacao === "revisar-destino" && <div className="info-banner" role="status">O destino mudou desde a aprovação. A antecipação voltou para revisão do financeiro.</div>}
     {params.erro === "aprovar-propria" && <div className="form-error" role="alert">O segundo aval precisa ser dado por outro operador autorizado.</div>}

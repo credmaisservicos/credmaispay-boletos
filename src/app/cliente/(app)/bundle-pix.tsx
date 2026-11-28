@@ -25,14 +25,14 @@ export function BundlePix(props: Props) {
 
 function BundleCharge({ items, saleId, endpoint = "/api/cliente/pix-lote", poll = true }: Props) {
   const [chosen, setChosen] = useState<number[]>(items.map((item) => item.number));
-  const [state, setState] = useState<{ status: "idle" | "loading" | "error"; message?: string } | { status: "ready"; copyPaste: string; expiresAt: string; amountCents: number; count: number }>({ status: "idle" });
+  const [state, setState] = useState<{ status: "idle" | "loading" | "error"; message?: string } | { status: "ready"; copyPaste: string; expiresAt: string; amountCents: number; count: number; numbers: number[] }>({ status: "idle" });
   const toggle = (number: number) => setChosen((current) => current.includes(number) ? current.filter((item) => item !== number) : [...current, number]);
   const generate = async () => {
     setState({ status: "loading" });
     const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sale_id: saleId, numbers: chosen }) }).catch(() => null);
-    const body = await response?.json().catch(() => null) as { copyPaste?: string; expiresAt?: string; amountCents?: number; count?: number; error?: string } | null;
+    const body = await response?.json().catch(() => null) as { copyPaste?: string; expiresAt?: string; amountCents?: number; count?: number; numbers?: number[]; error?: string } | null;
     if (response?.ok && body?.copyPaste && body.expiresAt && Date.parse(body.expiresAt) > Date.now() && typeof body.amountCents === "number") {
-      setState({ status: "ready", copyPaste: body.copyPaste, expiresAt: body.expiresAt, amountCents: body.amountCents, count: body.count ?? chosen.length });
+      setState({ status: "ready", copyPaste: body.copyPaste, expiresAt: body.expiresAt, amountCents: body.amountCents, count: body.count ?? chosen.length, numbers: body.numbers ?? chosen });
     } else {
       setState({ status: "error", message: errors[body?.error ?? ""] ?? "Não foi possível gerar o Pix agora. Tente de novo em instantes." });
     }
@@ -40,6 +40,9 @@ function BundleCharge({ items, saleId, endpoint = "/api/cliente/pix-lote", poll 
   if (state.status === "ready") {
     return <div className="capp-bundle">
       <p className="capp-bundle-total">{state.count} parcelas · <strong className="sensitive-value">{money(state.amountCents)}</strong> com multa e juros de hoje</p>
+      <ul className="capp-bullets" aria-label="Parcelas incluídas neste Pix">
+        {state.numbers.map((number) => <li key={number}>{items.find((item) => item.number === number)?.label ?? `Parcela ${number}`}</li>)}
+      </ul>
       <PixCode key={state.copyPaste} copyPaste={state.copyPaste} expiresAt={state.expiresAt} item={`${state.count} parcelas · ${money(state.amountCents)}`} poll={poll} regenerate={generate} />
     </div>;
   }

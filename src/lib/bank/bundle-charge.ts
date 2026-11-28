@@ -10,7 +10,7 @@ type BundleQuote = {
   sale_id: string; protocol: string; payer_name: string; payer_cpf: string; payer_email: string | null; numbers: number[];
   items: { installment_number: number; pay_cents: number }[]; amount_cents: number;
 };
-export type BundlePix = { copyPaste: string; expiresAt: string; amountCents: number; count: number };
+export type BundlePix = { copyPaste: string; expiresAt: string; amountCents: number; count: number; numbers: number[] };
 export type BundlePixResult = { ok: true; pix: BundlePix } | { ok: false; reason: "not_found" | "not_configured" | "failed" | "boleto_replacement_failed" };
 
 /**
@@ -42,7 +42,7 @@ export async function issueBundlePix(source: { token: string; saleId: string } |
     && Date.parse(reservation.expiresAt) > Date.now() && typeof reservation.amountCents === "number") {
     const existingNumbers = parseBundleNumbers(reservation.numbers);
     return { ok: true, pix: { copyPaste: reservation.copyPaste, expiresAt: reservation.expiresAt,
-      amountCents: reservation.amountCents, count: existingNumbers?.length ?? count } };
+      amountCents: reservation.amountCents, count: existingNumbers?.length ?? count, numbers: existingNumbers ?? quote.numbers } };
   }
   const reservationId = typeof reservation.reservation_id === "string" ? reservation.reservation_id : null;
   const reservedNumbers = parseBundleNumbers(reservation.numbers);
@@ -97,7 +97,7 @@ export async function issueBundlePix(source: { token: string; saleId: string } |
       if (error.code && await cancelUnattached()) await releaseReservation();
       return { ok: false, reason: "failed" };
     }
-    return { ok: true, pix: { copyPaste: charge.copyPaste, expiresAt: charge.expiresAt, amountCents, count: reservedNumbers.length } };
+    return { ok: true, pix: { copyPaste: charge.copyPaste, expiresAt: charge.expiresAt, amountCents, count: reservedNumbers.length, numbers: reservedNumbers } };
   } catch (caught) {
     if (!attachmentAttempted && chargeId && await cancelUnattached()) await releaseReservation();
     logger.warn({ saleId: quote.sale_id, code: caught instanceof Error ? caught.message : "unknown" }, "Installment bundle Pix creation failed");

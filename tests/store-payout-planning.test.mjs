@@ -18,6 +18,7 @@ const applicationId = "11111111-1111-4111-8111-111111111111";
 function page({ incomplete = false, additional = 0 } = {}) {
   const calls = [];
   const client = {
+    from(table) { assert.equal(table, "stores"); return { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { parent_store_id: null }, error: null }) }; },
     rpc(name, args) {
       calls.push({ name, args });
       if (name === "store_payout_account") {

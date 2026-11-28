@@ -113,7 +113,7 @@ test("Repasses keeps grouped transfer attempts separate from individual claims a
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, claimed: 1, grouped: false, completed: 1, processing: 1, failed: 0 });
   assert.deepEqual(app.beats[0].p_details, {
-    claimed: 1, grouped: false, sent: 2, pushed: 4, batch_attempts: 1, completed: 1, processing: 1, failed: 0, duration_ms: 1203,
+    claimed: 1, grouped: false, automatically_claimed: 0, sent: 2, pushed: 4, batch_attempts: 1, completed: 1, processing: 1, failed: 0, duration_ms: 1203,
   });
 
   claimError = true;

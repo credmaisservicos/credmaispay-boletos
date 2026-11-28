@@ -148,7 +148,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
                 <td>{demo && item.status === "paid" ? "Pagamento simulado" : demo && item.status === "issued" ? "Emissão simulada" : status}</td>
                 {!demo && <td>{boletoUrl && item.status !== "paid" && item.status !== "cancelled"
                   ? <a className="carnet-boleto-link" href={boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto <ExternalLink size={12} /></a>
-                  : <span className="text-muted">{item.status === "paid" ? "Quitada" : "Ainda não emitido"}</span>}
+                  : <span className="text-muted">{item.status === "paid" ? "Quitada" : item.status === "cancelled" ? status : "Ainda não emitido"}</span>}
                 </td>}
               </tr>;
             })}</tbody>

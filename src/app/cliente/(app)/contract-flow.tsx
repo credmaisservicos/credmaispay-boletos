@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { CalendarPlus, CheckCircle2, Clock3, ReceiptText } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { PixQr } from "@/components/billing/pix-qr";
+import { PixCode } from "./pix-code";
 import { PixPoll } from "./pix-poll";
 import { dayLong, money } from "./format";
 import { entryCardLink, entryIssueMessage } from "@/lib/billing/entry-payment";
@@ -62,7 +63,7 @@ export function AcceptSuccess({ entry, firstDue, carneHref, calendarHref, remind
     <div><h2 id="acc-done-title">Contrato aceito</h2><p>Sua compra está formalizada. {entry ? "Falta só a entrada." : "Veja abaixo o que vem agora."}</p></div>
     {entry && <div className="acc-step is-now">
       <h3><span className="acc-num">1</span><span>Pague a entrada de <span className="sensitive-value">{money(entry.cents)}</span>{cardLink ? " com cartão" : ""}</span></h3>
-      {cardLink ? <><a className="acc-btn is-primary" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p>Informe os dados do cartão somente na página oficial do Asaas.</p></> : entry.pix ? <div className="acc-pix">
+      {cardLink ? <><a className="acc-btn is-primary" href={cardLink} target="_blank" rel="noreferrer">Pagar entrada com cartão</a><p>Informe os dados do cartão somente na página oficial do Asaas.</p></> : entry.pix && entry.expiresAt ? <PixCode copyPaste={entry.pix} expiresAt={entry.expiresAt} item={`Entrada · ${money(entry.cents)}`} poll={poll} /> : entry.pix ? <div className="acc-pix">
         <PixQr value={entry.pix} />
         <CopyButton value={entry.pix} label="Copiar Pix copia e cola" className="capp-button" remember={`Entrada · ${money(entry.cents)}`} />
         <p>No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. No caixa, leia o QR code.{entry.expiresAt ? ` Válido até ${formatDateTime(entry.expiresAt)}.` : ""}</p>

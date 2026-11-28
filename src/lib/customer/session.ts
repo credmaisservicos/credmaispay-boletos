@@ -89,14 +89,15 @@ export type CustomerInstallment = { number: number; due_on: string; amount_cents
 export type CustomerPurchase = {
   sale_id: string; protocol: string; product: string; store: string; store_phone: string | null; created_at: string; status: string;
   late_fee_bps?: number | null; late_interest_monthly_bps?: number | null;
-  sale_amount_cents: number; entry_cents: number; entry_status: string; entry_charge_method?: string | null; entry_pix: string | null; installment_count: number; frequency: string; total_installments_cents: number;
+  sale_amount_cents: number; entry_cents: number; entry_status: string; entry_charge_method?: string | null; entry_pix: string | null; entry_pix_expires_at?: string | null; installment_count: number; frequency: string; total_installments_cents: number;
   contract_payment_allowed?: boolean;
   /** From 202611040087 (absent before that migration runs). */
   entry_paid_at?: string | null; addon_rate_bps?: number;
   payment_review_pending?: boolean; payment_update_pending?: boolean;
   contract: { status: string; accepted_at: string | null; sha256: string; body?: string } | null;
   installments: CustomerInstallment[];
-  agreement: { total_cents: number; status: string; created_at?: string; installments: { number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents?: number | null; boleto_url: string | null; digitable_line: string | null; updated_cents?: number | null }[] } | null;
+  bundle_receipts?: { id: string; paid_at: string; paid_amount_cents: number; items: { number: number; amount_cents: number }[] }[];
+  agreement: { original_cents?: number; late_charges_cents?: number; discount_cents?: number; total_cents: number; status: string; created_at?: string; installments: { number: number; is_entry: boolean; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents?: number | null; boleto_url: string | null; digitable_line: string | null; updated_cents?: number | null }[] } | null;
 };
 
 export function purchaseReceiptDate(purchase: CustomerPurchase) {

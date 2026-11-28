@@ -12,7 +12,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   const item = z.uuid().safeParse(searchParams.get("item"));
   const kind = searchParams.get("tipo");
   const unavailable = () => new Response("Recibo indisponível para este link. Consulte os documentos no app do cliente.", { status: 404, headers: privacyHeaders });
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token) || !item.success || (kind !== "parcela" && kind !== "acordo")) return unavailable();
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token) || !item.success || (kind !== "parcela" && kind !== "acordo" && kind !== "lote")) return unavailable();
 
   const itemId = item.data.toLowerCase();
   const lookup = await readPublicRpc<PaymentLinkReceipts>("pay_link_receipts", { p_token: token, p_item_id: itemId, p_kind: kind });
@@ -25,9 +25,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   const receipt = lookup.data?.receipts.length === 1 ? lookup.data.receipts[0] : null;
   if (!receipt || receipt.item_id !== itemId || receipt.kind !== kind) return unavailable();
 
+  const breakdown = receipt.items?.map(item => `Parcela ${item.number}: ${formatCents(item.amount_cents)}`).join("\n");
   const pdf = textPdf({
     title: "Recibo de pagamento",
-    body: `${paymentLinkReceiptLabel(receipt)}\nValor recebido: ${formatCents(receipt.paid_amount_cents)}\nPagamento registrado em: ${formatDateTime(receipt.paid_at)}\n\nVia do link de pagamento. A via completa está disponível no app do cliente.`,
+    body: `${paymentLinkReceiptLabel(receipt)}\nValor recebido: ${formatCents(receipt.paid_amount_cents)}\nPagamento registrado em: ${formatDateTime(receipt.paid_at)}\n\n${breakdown ? breakdown + "\n\n" : ""}Via do link de pagamento. A via completa está disponível no app do cliente.`,
     footer: "CredMaisPay",
   });
   return new Response(Buffer.from(pdf), {

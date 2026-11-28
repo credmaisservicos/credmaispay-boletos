@@ -46,7 +46,7 @@ test("all payment messages retain payment context when administrators omit templ
 test("completed templates and Pix-only messages include each available field only once", () => {
   const sample = sampleValues();
   const complete = "{{valor_atualizado}} · {{protocolo}} · {{link}} · {{link_pix}}";
-  assert.equal(renderCustomerMessageBody("whatsapp_overdue_3", complete, sample), `${renderMessage(complete, sample)}\n\nO link de pagamento por Pix vale por 7 dias.`);
+  assert.equal(renderCustomerMessageBody("whatsapp_overdue_3", complete, sample), `${renderMessage(complete, sample)}\n\nO link de pagamento vale por 7 dias.`);
   const pixOnly = { ...sample, link: sample.link_pix };
   const reminder = renderCustomerMessageBody("whatsapp_reminder", "Sua parcela vence hoje", pixOnly);
   assert.equal(reminder.split(pixOnly.link).length - 1, 1);
@@ -59,7 +59,7 @@ test("completed templates and Pix-only messages include each available field onl
 test("e-mail and WhatsApp both include the same validity only when a Pix link is present", () => {
   const sample = sampleValues();
   for (const key of ["email_reminder", "whatsapp_reminder"]) {
-    assert.match(renderCustomerMessageBody(key, "Olá, {{nome}}.", sample), /O link de pagamento por Pix vale por 7 dias\./);
+    assert.match(renderCustomerMessageBody(key, "Olá, {{nome}}.", sample), /O link de pagamento vale por 7 dias\./);
     assert.doesNotMatch(renderCustomerMessageBody(key, "Olá, {{nome}}.", { ...sample, link_pix: "" }), /7 dias/);
   }
 });

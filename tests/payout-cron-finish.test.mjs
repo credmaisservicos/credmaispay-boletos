@@ -35,6 +35,7 @@ function setup({ grouped = true } = {}) {
   const route = loadTs("src/app/api/cron/repasses/route.ts", {
     "next/server": { NextResponse: { json: Response.json } },
     "@/lib/bank/asaas": { BankError, createPixPayout: async () => { providerCalls++; return { id: "transfer-1", status: "completed" }; }, createTransfer: async () => { throw Error("unexpected transfer"); }, getBankConfig: () => ({}) },
+    "@/lib/bank/asaas-api": {},
     "@/lib/logger": { logger: { error() {} } },
     "@/lib/push/send": { pushPayoutNotices: async () => 0 },
     "@/lib/security/secret": { bearerMatches: value => value === "Bearer test-secret" },

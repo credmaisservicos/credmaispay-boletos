@@ -185,10 +185,10 @@ export async function readOperatorMovements(filters: MovementFilters, protocol: 
         return { count, error, rows: ((data ?? []) as (Tables<"asaas_operations"> & { transfer_fee_recorded_at: string })[]).map((row) => ({ key: row.id, date: row.transfer_fee_recorded_at, label: "Tarifa de transferência registrada", reference: row.remote_id ?? row.id, value: Number(row.transfer_fee_cents), href: row.remote_id ? link("transferencias", row.remote_id) : `/operador/lojas/${row.store_id}`, action: row.remote_id ? "Buscar transferência" : "Abrir loja" })) };
       }
       case "revisoes": {
-        let query = admin!.from("provider_webhook_events").select("id,charge_id,outcome,received_at", { count: "exact" }).eq("provider", "asaas").in("outcome", Object.keys(REVIEW_LABELS)).like("charge_id", "asaas:production:%");
+        let query = admin!.from("provider_webhook_events").select("id,charge_id,outcome,received_at,asaas_refunded_cents", { count: "exact" }).eq("provider", "asaas").in("outcome", Object.keys(REVIEW_LABELS)).like("charge_id", "asaas:production:%");
         if (reference) query = query.eq("charge_id", `asaas:production:${rawReference}`);
         const { data, count, error } = await query.gte("received_at", from).lte("received_at", to).order("received_at", { ascending: false }).order("id").range(first, last);
-        return { count, error, rows: ((data ?? []) as Tables<"provider_webhook_events">[]).map((row) => ({ key: row.id, date: row.received_at, label: REVIEW_LABELS[row.outcome ?? ""] ?? "Evento recebido", reference: row.charge_id ?? row.id, value: null, href: `/operador/conciliacao?historico=1&tipo=payment_problem&ref=${row.id}`, action: "Buscar conferência" })) };
+        return { count, error, rows: ((data ?? []) as Tables<"provider_webhook_events">[]).map((row) => ({ key: row.id, date: row.received_at, label: REVIEW_LABELS[row.outcome ?? ""] ?? "Evento recebido", reference: row.charge_id ?? row.id, value: row.asaas_refunded_cents ?? null, href: `/operador/conciliacao?historico=1&tipo=payment_problem&ref=${row.id}`, action: "Buscar conferência" })) };
       }
     }
   }

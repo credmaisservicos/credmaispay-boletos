@@ -4,6 +4,7 @@ import { notifyProposal } from "@/app/actions/wave2";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { documentedManualPayment } from "@/lib/billing/manual-payment-methods";
 import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -96,7 +97,8 @@ export async function markAgreementInstallmentPaid(formData: FormData) {
   const received = receivedRaw ? moneyCents(receivedRaw) : null;
   if (!id.success || !paidOn.success || (received !== null && (!Number.isSafeInteger(received) || received <= 0))) redirect(`${back}?erro=acordo-baixa`);
   await requireFreshMfa(context.client, back);
-  const note = field(formData, "note").slice(0, 300) || null;
+  const note = documentedManualPayment(field(formData, "method"), field(formData, "reason"), field(formData, "evidence"));
+  if (!note) redirect(`${back}?erro=acordo-baixa`);
   const reservationId = await prepareManualWriteoff("agreement_installment", id.data, paidOn.data, received, context.client, note);
   if (reservationId && typeof reservationId !== "string" && reservationId.status === "awaiting_second") redirect("/operador/financeiro/aprovacoes?resultado=solicitada");
   if (typeof reservationId !== "string") redirect(`${back}?erro=acordo-baixa`);

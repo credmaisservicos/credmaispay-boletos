@@ -19,6 +19,7 @@ Arquivo: `/opt/crediario-boletos/app.env` na VPS do projeto `crediario`.
 | Variável | Uso |
 | --- | --- |
 | `ASAAS_ENABLED` | `false` durante preparação; `true` somente após homologar conta, cobranças, webhook e destinos de repasse. |
+| `ASAAS_PIX_AUTOMATIC_ENABLED` | Habilita a oferta de novas autorizações na interface depois de confirmar a disponibilidade no Asaas e homologar o fluxo. |
 | `ASAAS_ENV` | `production` ou `sandbox`. Hosts oficiais são fixos no código; não há URL arbitrária. |
 | `ASAAS_API_KEY` | Chave privada da conta correta e do ambiente escolhido. Somente no servidor. |
 | `ASAAS_WEBHOOK_TOKEN` | Token independente da chave de API, de 32 a 255 caracteres, sem espaços. O mesmo token deve ser cadastrado no webhook do Asaas. |
@@ -54,6 +55,8 @@ Sem configuração ativa, o webhook responde 503. Token incorreto retorna 401 an
 ## Conta de recebimento das lojas
 
 No cadastro da loja, cadastrar uma chave Pix com tipo correto ou o WalletId de uma conta Asaas vinculada à estrutura da conta remetente. Apelidos e identificadores do banco anterior não são destinos Asaas válidos e são recusados. Transferências por chave Pix atendem lojas em outras instituições.
+
+A primeira tentativa de envio de uma antecipação aguarda 24 horas do aceite da venda e a confirmação da entrada exigida. O limite de aprovação automática começa vazio. No modo individual, a aprovação e a reserva ocorrem juntas depois da consulta do saldo. Filiais, destinos alterados, discrepâncias e valores sujeitos a segundo aval permanecem na fila do Financeiro. Falhas definitivas de envio automático exigem nova aprovação. O agrupamento segue a aprovação manual e o valor mínimo configurado.
 
 O sistema envia o valor contratual integral do repasse. Exemplo: parcela bruta de R$ 407,91, principal de R$ 300,00 e comissão de R$ 15,00 resultam em R$ 285,00 para a loja. A tarifa do Asaas é custo separado da CredMaisPay.
 

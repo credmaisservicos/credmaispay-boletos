@@ -234,7 +234,9 @@ export async function payFieldCommissions(formData: FormData) {
   const agent = z.uuid().safeParse(field(formData, "agent_id"));
   const total = Number(field(formData, "total_cents"));
   if (!agent.success || !Number.isSafeInteger(total) || total <= 0 || field(formData, "confirm") !== "yes") redirect("/operador/rua?erro=confirmar");
-  const { error } = await context.client.rpc("pay_field_commissions", { p_agent_id: agent.data, p_expected_total_cents: total });
+  const reference = field(formData, "payment_reference");
+  if (reference.length < 3 || reference.length > 130) redirect("/operador/rua?erro=confirmar");
+  const { error } = await context.client.rpc("pay_field_commissions_with_reference", { p_agent_id: agent.data, p_expected_total_cents: total, p_reference: reference });
   if (error) redirect("/operador/rua?erro=pagar");
   revalidatePath("/operador/rua");
   revalidatePath("/rua/comissoes");

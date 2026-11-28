@@ -133,7 +133,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const pendingCards = prioritized.map((item, index) => <PayCard key={item.key} id={item.number === undefined ? undefined : `parcela-${item.number}`} title={item.label}
         due_on={item.due_on} amount_cents={item.amount_cents} state={item.late ? "late" : "open"} highlight={index === 0}
         today={overview.today} lateDays={item.late ? daysLate(item.due_on, overview.today) : undefined}
-        boleto_url={item.boleto_url} digitable_line={item.digitable_line} has_boleto_charge={item.has_boleto_charge} pix={item.pix}
+        boleto_url={item.boleto_url} digitable_line={item.digitable_line} has_boleto_charge={item.has_boleto_charge} pix={item.pix} pixExpiresAt={item.purchase.entry_pix_expires_at}
         pixFor={item.number !== undefined ? { saleId, number: item.number } : item.agreementNumber !== undefined ? { saleId, number: item.agreementNumber, agreement: true } : undefined}
         saleId={saleId} proofPending={proofPending} proofHref={index === 0 ? requestThreadHref(proofRequest?.id) : undefined} paymentUpdatePending={paymentUpdatePending}
         lateCharges={item.late && item.original_cents !== undefined && item.amount_cents > item.original_cents ? { original_cents: item.original_cents, ...lateRates } : undefined} />);
@@ -155,7 +155,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     {purchase.status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos dela.</p>}
     {entryReceivedByStore && <p className="capp-toast is-info" role="status">Entrada de {money(purchase.entry_cents)} recebida pela loja. Não pague novamente; o repasse à CredMaisPay está pendente.</p>}
 
-    {justAccepted && <AcceptSuccess entry={entryPending && !paymentsPaused ? { cents: purchase.entry_cents, pix: purchase.entry_pix, issue: entryIssue } : null}
+    {justAccepted && <AcceptSuccess entry={entryPending && !paymentsPaused ? { cents: purchase.entry_cents, pix: purchase.entry_pix, expiresAt: purchase.entry_pix_expires_at, issue: entryIssue } : null}
       firstDue={firstOpen ? { dueOn: firstOpen.due_on, cents: firstOpen.amount_cents } : null}
       carneHref="#parcelas" calendarHref="/api/cliente/calendario" poll
       reminders={<>{pushKey && token && <div className="capp-list"><PushToggle area="customer" publicKey={pushKey} /></div>}<a className="acc-btn" href="/cliente/seguranca#lembretes">Escolher quantos dias antes avisar</a></>} />}
@@ -193,9 +193,11 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     {payoff && !paymentsPaused && <section className="capp-finance-feature capp-payoff capp-finance-anchor" id="quitacao" aria-labelledby="payoff-title">
       <h2 id="payoff-title">Quitar os pagamentos em aberto</h2>
       <p className="capp-big"><span className="sensitive-value">{money(payoff.amount_cents)}</span></p>
-      <p className="capp-muted"><SensitiveText>{payoff.discount_cents > 0
-        ? `Quitar hoje por ${money(payoff.amount_cents)} (desconto de ${money(payoff.discount_cents)} sobre ${money(payoff.original_cents)}). As parcelas que ainda vão vencer saem sem o acréscimo.`
-        : `Soma das parcelas em aberto, com multa e juros das atrasadas.`}</SensitiveText></p>
+      <dl className="capp-finance-breakdown">
+        <div><dt>Saldo das parcelas</dt><dd className="sensitive-value">{money(payoff.items.reduce((sum, item) => sum + item.amount_cents, 0))}</dd></div>
+        <div><dt>Multa e juros vencidos</dt><dd className="sensitive-value">{money(payoff.items.reduce((sum, item) => sum + item.late_charges_cents, 0))}</dd></div>
+        <div><dt>Desconto por antecipação</dt><dd className="sensitive-value">{money(payoff.discount_cents)}</dd></div>
+      </dl>
       <details className="capp-details"><summary className="disclosure-button">Ver o cálculo por parcela</summary>
         <ul className="capp-bullets">{payoff.items.map((item) => <li key={item.installment_id}>
           Parcela {item.installment_number} · vence {dayShort(item.due_on)}: <span className="sensitive-value">{money(item.amount_cents)}</span>
@@ -224,6 +226,13 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       <a href={receipt("entrada=1")} className="capp-button is-secondary"><ReceiptText size={16} aria-hidden /> Baixar recibo da entrada</a>
     </section>}
 
+    {Boolean(purchase.bundle_receipts?.length) && <section className="capp-finance-section">
+      <h2>Pix de várias parcelas</h2>
+      {purchase.bundle_receipts?.map(bundle => <p key={bundle.id}><a className="table-link" href={receipt(`lote=${bundle.id}`)}>
+        Recibo das parcelas {bundle.items.map(item => item.number).join(", ")}
+      </a> · <span className="sensitive-value">{money(bundle.paid_amount_cents)}</span></p>)}
+    </section>}
+
     {originalHistory.length > 0 && <details className="capp-card capp-fold" open={originalHistory.some((item) => item.number === installmentFocus)}>
       <summary>Histórico das parcelas originais <ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
       {agreementCurrent && <p className="capp-muted">As parcelas marcadas como “No acordo” foram substituídas. Consulte as cobranças vigentes acima.</p>}
@@ -238,6 +247,14 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
 
     {purchase.agreement && <details className="capp-card capp-fold">
       <summary>Histórico do acordo <ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body"><p className="capp-muted">Total do acordo: <span className="sensitive-value">{money(purchase.agreement.total_cents)}</span>. {purchase.agreement.status === "completed" ? "Acordo concluído." : purchase.agreement.status === "active" ? "Os pagamentos em aberto aparecem acima." : "Consulte as parcelas vigentes antes de pagar."}</p>
+      {purchase.agreement.original_cents !== undefined && <dl className="capp-finance-breakdown">
+        <div><dt>Parcelas incluídas antes do acordo</dt><dd className="sensitive-value">{money(purchase.agreement.original_cents)}</dd></div>
+        <div><dt>Encargos de atraso</dt><dd className="sensitive-value">{money(purchase.agreement.late_charges_cents ?? 0)}</dd></div>
+        <div><dt>Desconto aplicado</dt><dd className="sensitive-value">{money(purchase.agreement.discount_cents ?? 0)}</dd></div>
+      </dl>}
+      {purchase.agreement.status === "active" && <ul className="capp-bullets">{purchase.agreement.installments.filter((item) => item.status === "open").map((item) => <li key={item.number}>
+        {item.is_entry ? "Entrada" : `Parcela ${item.number}`} · {dayShort(item.due_on)} · <span className="sensitive-value">{money(item.amount_cents)}</span>
+      </li>)}</ul>}
       {agreementHistory.length === 0 && <p className="capp-muted">Os pagamentos registrados do acordo aparecerão aqui.</p>}
       {agreementHistory.map((item) => {
         const label = item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`;
