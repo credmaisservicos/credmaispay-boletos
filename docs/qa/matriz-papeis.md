@@ -15,6 +15,10 @@ O release `6eb139a184e5` foi conferido no Chromium com sessões sintéticas e se
 
 O ensaio no banco foi revertido. As sessões e os vínculos do navegador foram desativados, e a proposta sintética foi removida.
 
+## Atendimento legado em 28/11/2026
+
+O release `3b56ba65c2d4` abriu o mesmo atendimento sintético no Chromium com MFA. Financeiro conferiu a máscara no cabeçalho e a ficha financeira por identificador opaco. Análise e Administração abriram a ficha completa. Os três papéis viram a conversa e conservaram os links de telefone e WhatsApp. O atendimento foi removido e as sessões de teste foram encerradas. [Registro](../release/registro/release-3b56ba65c2d4.md)
+
 ## Rede de unidades em 28/11/2026
 
 Release `dfb8cfd10136` em homologação. O cenário usou uma matriz, uma filial e uma unidade externa sintéticas. As três contas entraram com segundo fator do Supabase Auth. O funcionário já tinha e-mail confirmado e perfil Vendedor na matriz. A concessão usou essa conta existente.
