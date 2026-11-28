@@ -140,7 +140,7 @@ export function cronPaused(heartbeats: Heartbeat[]) {
   return heartbeats.find((heartbeat) => heartbeat.job === "cron_pause")?.details?.paused === true;
 }
 
-/** Problems with scheduled jobs: never ran, failing, or late. */
+/** Problems with scheduled jobs. When supplied, requiredJobs represents the full active configuration. */
 export function heartbeatProblems(heartbeats: Heartbeat[], now = Date.now(), requiredJobs?: ReadonlySet<string>) {
   const byJob = new Map(heartbeats.map((item) => [item.job, item]));
   const paused = cronPaused(heartbeats);

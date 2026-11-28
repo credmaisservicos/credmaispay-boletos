@@ -8,8 +8,10 @@ import { ListPagination } from "@/components/list-pagination";
 import { InboxLive } from "@/components/operator/inbox-live";
 import { remindInboxItem, snoozeInboxItem, takeInboxItem, toggleRoutine, wakeInboxItem } from "@/app/actions/inbox";
 import { QUICK_TIMES } from "@/lib/operator/quick-times";
-import { heartbeatProblems, type Heartbeat } from "@/lib/health";
+import { heartbeatProblems, requiredHeartbeatJobs, type Heartbeat } from "@/lib/health";
 import { aiReviewConfigured } from "@/lib/ai/credit-review";
+import { getBankConfig } from "@/lib/bank/asaas";
+import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
@@ -149,7 +151,12 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const done = doneToday ?? 0;
   const doneTotal = done + (openTasks ?? 0);
   const doneShare = doneTotal ? Math.round(done / doneTotal * 100) : 0;
-  const jobProblems = heartbeatProblems((beats ?? []) as Heartbeat[], now, aiReviewConfigured() ? new Set(["analise_ia"]) : undefined);
+  const requiredJobs = requiredHeartbeatJobs({
+    ai: aiReviewConfigured(), asaasEnabled: process.env.ASAAS_ENABLED === "true", asaasConfigured: Boolean(getBankConfig()),
+    bureau: bureauConfigured(), storeWebhooks: process.env.STORE_WEBHOOKS_ENABLED === "true",
+    vision: Boolean(process.env.VISION_URL && process.env.VISION_TOKEN),
+  });
+  const jobProblems = heartbeatProblems((beats ?? []) as Heartbeat[], now, requiredJobs);
   const routineCounts: Record<string, number | null> = { fila: (waiting ?? []).length, antecipacoes: (advances ?? []).length + (failedPayouts ?? []).length, conciliacao: ((reconciliation ?? []) as ReconciliationRow[]).length, cobranca: null };
   const routineLeft = ROUTINE.filter((row) => !routineDone.has(row.item)).length;
   const storeOptions = [...new Map(loaded.filter((item) => item.storeId).map((item) => [item.storeId!, storeName.get(item.storeId!) ?? "Loja"])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));

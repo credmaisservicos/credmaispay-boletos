@@ -81,6 +81,9 @@ test("configured bureau cron records its first queue-query failure and is requir
   assert.match(cron, /if \(error\)[\s\S]*?admin\.rpc\("record_heartbeat",\s*\{\s*p_job:\s*"bureau",\s*p_ok:\s*false,\s*p_error:\s*"consultation_queue_unavailable"/);
   assert.ok(cron.indexOf('p_job: "bureau", p_ok: false') < cron.indexOf('error: heartbeatError ? "heartbeat_failed" : "query_failed"'));
   assert.match(healthRoute, /requiredHeartbeatJobs\(\{[\s\S]*?bureau: bureauConfigured\(\)/);
+  const inbox = readFileSync(new URL("../src/app/operador/caixa/page.tsx", import.meta.url), "utf8");
+  assert.match(inbox, /const requiredJobs = requiredHeartbeatJobs\(\{[\s\S]*?asaasConfigured: Boolean\(getBankConfig\(\)\)[\s\S]*?bureau: bureauConfigured\(\)/);
+  assert.match(inbox, /heartbeatProblems\([^;]+, now, requiredJobs\)/);
 });
 
 test("health expects first heartbeats only for scheduled optional routines", () => {
