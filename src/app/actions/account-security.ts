@@ -16,12 +16,12 @@ export async function beginAccountFactor(factorType: "totp" | "phone", phone?: s
   if (userError || !user) return null;
   const { data: membership, error: membershipError } = await client.from("user_memberships")
     .select("role,active").eq("user_id", user.id).maybeSingle();
-  if (membershipError || !membership?.active || !["operator", "operator_function", "store_admin", "store_staff"].includes(membership.role)) return null;
+  if (membershipError || !membership?.active || !["operator", "operator_function", "store_admin", "store_staff", "field_agent"].includes(membership.role)) return null;
 
   const factors = user.factors ?? [];
   if (factors.some(factor => factor.status === "verified" && factor.factor_type === factorType)) return null;
   if (factors.some(factor => factor.status === "verified")) {
-    const path = membership.role === "operator" ? "/operador/conta" : membership.role === "operator_function" ? "/inicio" : "/loja/conta";
+    const path = membership.role === "operator" ? "/operador/conta" : membership.role === "operator_function" ? "/inicio" : membership.role === "field_agent" ? "/rua/conta" : "/loja/conta";
     await requireFreshMfa(client, path);
   }
   for (const factor of factors) {
@@ -44,8 +44,8 @@ async function account() {
   const context = await getAccessContext();
   if (!context || !("client" in context) || !context.membership?.active) return null;
   const role = context.membership.role;
-  if (!["operator", "store_admin", "store_staff"].includes(role)) return null;
-  return { ...context, role, path: role === "operator" ? "/operador/conta" : "/loja/conta" };
+  if (!["operator", "store_admin", "store_staff", "field_agent"].includes(role)) return null;
+  return { ...context, role, path: role === "operator" ? "/operador/conta" : role === "field_agent" ? "/rua/conta" : "/loja/conta" };
 }
 
 export async function changeAccountPassword(value: string, nonce?: string) {

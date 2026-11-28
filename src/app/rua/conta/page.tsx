@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, KeyRound, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
 import { signOutOtherFieldDevices } from "@/app/actions/field";
-import { AccessEmailForm } from "@/components/access-email-form";
 import { verifiedFactor } from "@/components/account-panel";
 import { ConfirmAction } from "@/components/confirm-action";
 import { MessageFactorSettings } from "@/components/message-factor-settings";
@@ -35,7 +34,7 @@ export default async function FieldAccountPage({ searchParams }: { searchParams:
     <section className="ob-card" aria-labelledby="rua-email-title">
       <h2 id="rua-email-title"><UserRound size={16} className="mr-1 inline" aria-hidden /> Dados de acesso</h2>
       <p className="rua-empty">E-mail atual: <strong>{email}</strong>{user.created_at ? ` · desde ${formatDateTime(user.created_at)}` : ""}</p>
-      <AccessEmailForm />
+      <p className="rua-empty">Para trocar o e-mail de acesso, fale com a coordenação ou com a CredMaisPay.</p>
     </section>
 
     <section className="ob-card" aria-labelledby="rua-password-title">

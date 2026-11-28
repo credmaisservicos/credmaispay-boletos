@@ -122,11 +122,21 @@ test("an eligible first activation works while inactive and invalid requests do 
   assert.deepEqual(result, { factorId: second, type: "totp", qrCode: "synthetic-qr", secret: "synthetic-secret" });
   for (const [fixture, type, phone] of [
     [access({ active: false, factors: [] }), "totp", undefined],
-    [access({ role: "field_agent", factors: [] }), "totp", undefined],
+    [access({ role: "unknown_role", factors: [] }), "totp", undefined],
     [access({ factors: [] }), "phone", "123"],
     [access({ fresh: true }), "totp", undefined],
   ]) {
     assert.equal(await fixture.load("account-security").beginAccountFactor(type, phone), null);
     assert.deepEqual(fixture.writes, []);
   }
+});
+
+test("street team members manage their own password and factors with the same recent-code rule", async () => {
+  const stale = access({ role: "field_agent" });
+  await assert.rejects(stale.load("account-security").changeAccountPassword("synthetic-QA-password"), { message: /^\/entrar\/verificar\?.*rua%2Fconta|^\/entrar\/verificar\?/ });
+  assert.deepEqual(stale.writes, []);
+  const fresh = access({ role: "field_agent", fresh: true });
+  assert.equal((await fresh.load("account-security").changeAccountPassword("synthetic-QA-password")).ok, true);
+  const enrolling = access({ role: "field_agent", factors: [] });
+  assert.equal((await enrolling.load("account-security").beginAccountFactor("totp"))?.type, "totp");
 });
