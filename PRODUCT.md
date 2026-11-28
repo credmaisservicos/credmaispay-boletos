@@ -88,7 +88,7 @@ Next.js 16 com Supabase auto-hospedado em VPS (Easypanel). O app é compilado lo
 
 - O Asaas Sandbox já confirmou emissão e baixa por Pix, boleto e cartão, mais quitação e renegociação. O teste de antecipação segue pendente no provedor, e o estorno aguarda autorização de ação crítica. A homologação financeira em produção continua em aberto. [Provas por cenário](docs/qa/homologacao-asaas.md).
 - Multa e juros por atraso: modelados no sistema, mas a aplicação no boleto depende do banco.
-- Em 28/11/2026, o Asaas de produção informou situação geral aprovada e dados bancários pendentes. A antecipação depende da confirmação desses dados, do saldo e do destino. A homologação precisa comprovar o crédito na conta da loja. [Integração Asaas](docs/integrations/asaas.md)
+- Às 03h52 de Brasília de 28/11/2026, o Asaas de produção informou situação geral aprovada e dados bancários pendentes. A antecipação depende da confirmação desses dados, do saldo e do destino. A homologação precisa comprovar o crédito na conta da loja. [Integração Asaas](docs/integrations/asaas.md)
 - Retenção: confirmar os prazos de anexos do app, documentos, aprovações expiradas e propostas recusadas antes de configurar a política. A presença da migration 127 no repositório não comprova sua aplicação em produção.
 - Fila de análise usa busca, contagens e paginação no banco (`operator_analysis_queue`), em páginas de 40; não depende de carregar 3.000 propostas na memória do servidor.
 - Cobrança: o sistema reserva o envio por venda, canal e dia antes de mandar a mensagem (`claim_collection_send`), então não repete a mesma cobrança no dia. Um canal que falhou é liberado para nova tentativa; se o provedor entregar e depois der erro, pode haver reenvio.
