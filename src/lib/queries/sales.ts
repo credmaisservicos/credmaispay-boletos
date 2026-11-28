@@ -35,10 +35,9 @@ export async function loadSales(client: SupabaseClient, filters: SaleFilters, to
   return { rows: result.rows, total: result.total, page, error: null };
 }
 
-/** Assemble all batches before auditing and releasing the CSV, allowing a failed batch to fail the download. */
-export async function loadSalesExport(client: SupabaseClient, filters: SaleFilters, today: string) {
+/** Read the audited sales export using the existing stable cursor. */
+export async function* iterateSalesExport(client: SupabaseClient, filters: SaleFilters, today: string) {
   const args = { ...salesFilterArgs(filters, today), p_export: true };
-  const rows: SaleRow[] = [];
   let after: Pick<SaleRow, "id" | "created_at"> | undefined;
   for (;;) {
     const { data, error } = await client.rpc("operator_sales_page", {
@@ -46,13 +45,13 @@ export async function loadSalesExport(client: SupabaseClient, filters: SaleFilte
     });
     const batch = (data as { rows?: SaleRow[] } | null)?.rows;
     if (error || !Array.isArray(batch) || batch.length > EXPORT_BATCH) {
-      return { rows: [], error: error ?? new Error("Invalid sales batch") };
+      throw error ?? new Error("Invalid sales batch");
     }
-    rows.push(...batch);
-    if (batch.length < EXPORT_BATCH) return { rows, error: null };
+    yield batch;
+    if (batch.length < EXPORT_BATCH) return;
     const last = batch[batch.length - 1];
     if (typeof last?.id !== "string" || typeof last.created_at !== "string" || last.id === after?.id) {
-      return { rows: [], error: new Error("Invalid sales cursor") };
+      throw new Error("Invalid sales cursor");
     }
     after = last;
   }

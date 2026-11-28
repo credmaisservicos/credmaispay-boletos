@@ -64,8 +64,10 @@ test("paid retail CSV uses the active store and honors explicit export denial", 
       return { storeId: "store-1", membership, client: { from: () => { queries += 1; return query; } } };
     } },
     "@/lib/store/permissions": { storeCan },
-    "@/lib/csv": { csvDateTime: String, csvMoney: String, auditedCsvResponse: () => new Response("csv") },
-    "@/lib/queries/batch": load("../src/lib/queries/batch.ts", { "server-only": {} }),
+    "@/lib/csv": { csvDateTime: String, csvMoney: String, async auditedCsvBatchResponse(_client, _request, _scope, _name, _header, batches) {
+      for await (const _batch of batches) { }
+      return new Response("csv");
+    } },
     "@/lib/store/daily-cash": { RETAIL_METHOD_LABELS: {}, shiftDay: day => day },
     "@/lib/store/retail-sales.mjs": { normalizeRetailSalesFilters: () => ({ invalidRange: false }) },
   });

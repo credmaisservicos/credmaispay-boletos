@@ -18,13 +18,18 @@ const routes = {
 for (const [path, capability] of Object.entries(routes)) {
   test(`${path} requires the correct operator role before accessing report data`, async () => {
     const dataAccess = new Error("reached the data source");
-    const touched = () => { throw dataAccess; };
+    let reads = 0;
+    const touched = () => { reads++; throw dataAccess; };
     const client = { from: touched, rpc: touched };
     let membership;
     const route = loadTs(`src/app/operador/${path}/route.ts`, {
       "@/lib/auth/access": { getAccessContext: async () => ({ membership, client }) },
       "@/lib/operator/permissions": permissions,
-      "@/lib/queries/sales": { loadSalesExport: touched },
+      "@/lib/queries/sales": { iterateSalesExport: touched },
+      "@/lib/csv": { async auditedCsvBatchResponse(_client, _request, _scope, _name, _header, batches) {
+        for await (const _batch of batches) { }
+        return new Response("export");
+      } },
       "@/lib/queries/reports": { reportPeriod: () => ({}) },
       "@/lib/queries/batch": { selectAllPages: touched },
       "@/lib/operator/payouts": { readOperatorPayoutFilters: () => ({}), loadOperatorPayoutPage: touched },
@@ -39,8 +44,16 @@ for (const [path, capability] of Object.entries(routes)) {
 
     for (const role of ["admin", "finance", "analyst", null]) {
       membership = { active: true, role: "operator", operator_role: role };
-      if (permissions.operatorCan(role, capability)) await assert.rejects(run(), dataAccess);
-      else assert.equal((await run()).status, 403);
+      const before = reads;
+      if (!permissions.operatorCan(role, capability)) {
+        assert.equal((await run()).status, 403);
+        assert.equal(reads, before);
+      } else if (path === "vendas/exportar") {
+        assert.equal((await run()).status, 500);
+        assert.equal(reads, before + 1);
+      } else {
+        await assert.rejects(run(), dataAccess);
+      }
     }
     membership = { active: false, role: "operator", operator_role: "admin" };
     assert.equal((await run()).status, 403);

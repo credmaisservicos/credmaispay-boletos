@@ -24,13 +24,14 @@ function fixture({ change = false, duplicate = false } = {}) {
   const { GET } = loadTs("src/app/loja/vendas-pagas/exportar/route.ts", {
     "@/lib/store/context": { requireStoreCan: async () => ({ client, storeId: "unidade-qa", membership: { role: "store_admin" } }) },
     "@/lib/store/permissions": { storeCan: () => true },
-    "@/lib/csv": { csvDateTime: String, csvMoney: String, auditedCsvResponse: async (_, _request, _scope, _filename, _header, rows) => {
+    "@/lib/csv": { csvDateTime: String, csvMoney: String, auditedCsvBatchResponse: async (_, _request, _scope, _filename, _header, batches) => {
+      const rows = [];
+      for await (const batch of batches) rows.push(...batch);
       audits.push(rows.length);
       return Response.json(rows);
     } },
     "@/lib/store/daily-cash": { RETAIL_METHOD_LABELS: { pix: "Pix" }, shiftDay: () => "2026-11-28" },
     "@/lib/store/retail-sales.mjs": { normalizeRetailSalesFilters: () => ({ method: "pix" }) },
-    "@/lib/queries/batch": loadTs("src/lib/queries/batch.ts"),
   });
   return { run: () => GET(new Request("https://loja.example.test/loja/vendas-pagas/exportar")), scopes, cutoffs, pages, audits };
 }
