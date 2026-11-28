@@ -16,6 +16,6 @@ export function FieldListPagination({filters,panel,path}:{filters:Filters;panel:
 
 export function FieldContactHistory({filters,panel,path}:{filters:Filters;panel:FieldModulePanel;path:string}) {
  if(!filters.focus)return null;
- if(!panel.focused)return <p className="capp-toast is-bad" role="alert">Oportunidade indisponível para seu acesso.</p>;
+ if(!panel.focused)return <p className="capp-toast is-bad" role="alert">Contato indisponível para seu acesso.</p>;
  return <section className="capp-card" id="historico"><h2>Histórico de {panel.focused.full_name}</h2><Link className="capp-back" href={fieldHref(path,{...filters,focus:"",historyPage:1})}>Fechar histórico</Link>{panel.history.length===0?<p className="capp-muted">Nenhum contato nesta página.</p>:panel.history.map(e=><p key={e.id}><strong>{e.kind==="visit"?"Visita":e.kind==="call"?"Ligação":"Mensagem"}</strong> · {formatDateTime(e.created_at)}<br/>{e.result}</p>)}<ListPagination label="Páginas do histórico de contatos" page={filters.historyPage} count={panel.history_count} pageSize={20} href={page=>`${fieldHref(path,{...filters,historyPage:page})}#historico`}/></section>;
 }

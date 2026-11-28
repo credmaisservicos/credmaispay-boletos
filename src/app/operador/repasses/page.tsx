@@ -173,7 +173,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
         {batchCount > 0 && <p className="info-banner" role="status">{batchCount === 1 ? "1 antecipação entrou na fila de envio." : `${batchCount} antecipações entraram na fila de envio.`}</p>}
         {batchReview.error ? <ErrorNote retry>Não foi possível conferir o lote. Você ainda pode revisar as antecipações uma a uma.</ErrorNote>
           : batchReview.data?.length ? <BatchAdvanceReview rows={batchReview.data} page={advancePage} /> : null}
-        {!advanceError && advanceCount === 0 && <EmptyState>Nenhuma antecipação esperando aprovação. Quando uma venda for concluída, ela aparece aqui.</EmptyState>}
+        {!advanceError && advanceCount === 0 && <EmptyState>Nenhuma antecipação esperando aprovação. Ela aparece aqui quando o contrato é aceito e a entrada é paga (ou não há entrada). Valores dentro do limite automático, quando configurado, seguem direto para envio.</EmptyState>}
         <ul className="rp-cards">{advanceCards.map((row) => {
           const application = row.application_id;
           const gross = Number(row.gross_cents) || 1;

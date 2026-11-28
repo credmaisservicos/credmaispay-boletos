@@ -94,7 +94,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         <h1>Link de aceite expirado</h1>
         <p>Peça um novo link à loja onde fez a compra para continuar.</p>
         {/^55[0-9]{10,11}$/.test(expiredNumber) && <div className="inline-actions"><a className="button-primary" href={`https://wa.me/${expiredNumber}`} target="_blank" rel="noreferrer">Falar com a loja no WhatsApp</a></div>}
-      </> : <><h1>Link indisponível</h1><p>Este link expirou, foi substituído ou não existe. Peça um novo link à loja onde você comprou ou à CredMaisPay.</p></>}
+      </> : <><h1>Link indisponível</h1><p>Este link expirou, foi substituído ou não existe. Peça um novo link à loja onde você comprou ou à CredMaisPay. Você também pode entrar no app com seu CPF para consultar suas compras.</p><div className="inline-actions"><a className="button-primary" href="/cliente">Abrir o app do cliente</a></div></>}
     </section>
   </main>;
 
