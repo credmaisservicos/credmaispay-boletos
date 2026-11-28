@@ -6985,6 +6985,33 @@ export type Database = {
           },
         ]
       }
+      provider_request_metrics: {
+        Row: {
+          failure_count: number
+          hour_start: string
+          max_ms: number
+          provider: string
+          request_count: number
+          total_ms: number
+        }
+        Insert: {
+          failure_count: number
+          hour_start: string
+          max_ms: number
+          provider: string
+          request_count: number
+          total_ms: number
+        }
+        Update: {
+          failure_count?: number
+          hour_start?: string
+          max_ms?: number
+          provider?: string
+          request_count?: number
+          total_ms?: number
+        }
+        Relationships: []
+      }
       system_heartbeat_failures: {
         Row: {
           created_at: string
@@ -9643,6 +9670,15 @@ export type Database = {
         Returns: { event_id: string; lease_id: string; event_type: string; remote_id: string; contract_id: string | null; received_at: string; processed_at: string | null }[]
       }
       finish_asaas_webhook: { Args: { p_event_id: string; p_lease_id: string; p_outcome: string | null }; Returns: boolean }
+      record_provider_request: {
+        Args: {
+          p_provider: string
+          p_finished_at: string
+          p_elapsed_ms: number
+          p_ok: boolean
+        }
+        Returns: undefined
+      }
       record_heartbeat: {
         Args: {
           p_details?: Json

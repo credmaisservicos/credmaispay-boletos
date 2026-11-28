@@ -1,3 +1,4 @@
+import { fetchProvider } from "@/lib/provider-observability";
 import { sendCustomerMessageDelivery } from "@/lib/messages/delivery";
 import { beginOperationalDelivery, finishOperationalDelivery, type DeliveryClaim } from "@/lib/messages/operational";
 import { timingSafeEqual } from "node:crypto";
@@ -118,7 +119,7 @@ async function deliverEmail(job: NotificationJob, contact: NoticeContact) {
     note: links.boleto ? "Pague somente pelo boleto enviado pela CredMaisPay. Se já pagou, desconsidere."
       : "Pague somente pelo link enviado pela CredMaisPay. Se já pagou, desconsidere.",
   });
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await fetchProvider("resend", "https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(15_000),
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-${job.job_id}` },
@@ -349,7 +350,7 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
         const email = usableCustomerEmail(receipt.customer_email);
         const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
         if (!apiKey || !from || !email) throw new Error("email_unavailable");
-        const response = await fetch("https://api.resend.com/emails", {
+        const response = await fetchProvider("resend", "https://api.resend.com/emails", {
           method: "POST", signal: AbortSignal.timeout(15_000),
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-receipt-${receipt.receipt_id}` },
           body: JSON.stringify({ from, to: [email], subject: renderMessage(template.subject ?? "Pagamento recebido", values).slice(0, 200),
@@ -426,7 +427,7 @@ async function sendFeeBlockWarnings(admin: NonNullable<ReturnType<typeof createS
 ${pix ? "Pague agora pelo Pix copia e cola abaixo. A baixa e o desbloqueio são automáticos." : "Gere o Pix em Mensalidade. A baixa e o desbloqueio são automáticos."}
 
 ${storeBase()}/loja/mensalidade`;
-    await fetch("https://api.resend.com/emails", {
+    await fetchProvider("resend", "https://api.resend.com/emails", {
       method: "POST", signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-bloqueio-${row.fee_id}-${row.days_before}` },
       body: JSON.stringify({ from, to, subject: `CredMaisPay: a loja será bloqueada ${when}`, html: emailFromText(text, { title: "Setup em aberto", buttonLabel: "Abrir Mensalidade", tone: "warn", code: pix ?? undefined }) }),

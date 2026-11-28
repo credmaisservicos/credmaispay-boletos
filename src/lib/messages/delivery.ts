@@ -1,3 +1,4 @@
+import { fetchProvider } from "@/lib/provider-observability";
 import "server-only";
 import { usableCustomerEmail } from "@/lib/customer/email";
 import { emailFromText, type EmailContent } from "@/lib/email/layout";
@@ -27,7 +28,7 @@ export async function sendDeliveryEmail({ to, subject, html, idempotencyKey, att
   const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !from || !to.length) return "failed";
   try {
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await fetchProvider("resend", "https://api.resend.com/emails", {
       method: "POST", signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
       body: JSON.stringify({ from, to, subject: subject.slice(0, 200), html, attachments }),

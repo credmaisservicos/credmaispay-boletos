@@ -143,6 +143,10 @@ test("Health displays milliseconds and localized seconds and hides absent or inv
 
 test("Operator Health renders job duration and distinguishes queue depth from alerts", async () => {
   const last = "2026-11-27T13:10:00.000Z";
+  let providerMetrics = { data: [
+    { provider: "asaas", hour_start: last, request_count: 3, failure_count: 1, total_ms: 210, max_ms: 190 },
+    { provider: "asaas", hour_start: "2026-11-27T12:00:00Z", request_count: 1, failure_count: 1, total_ms: 310, max_ms: 310 },
+  ], error: null };
   let checks = { data: [
     { check_key: "imports_pending", item_count: 3 },
     { check_key: "store_webhooks_pending", item_count: 0 },
@@ -155,6 +159,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
     "@/components/ui": { ErrorNote: () => null },
     "@/components/ui/page-header": loadTs("src/components/ui/page-header.tsx", { "react/jsx-runtime": jsx }),
     "@/lib/health": health,
+    "@/lib/provider-observability": { PROVIDERS: { asaas: "Asaas", openai: "OpenAI" } },
     "@/lib/bank/asaas": { getBankConfig: () => null },
     "@/lib/ai/credit-review": { aiReviewConfigured: () => false },
     "@/lib/ui/labels": { formatDateTime: () => "27/11/2026" },
@@ -167,8 +172,8 @@ test("Operator Health renders job duration and distinguishes queue depth from al
             { job: "pix_automatico", last_run_at: last, last_ok_at: last, last_error: null, details: {} },
           ] : null;
           const query = {
-            select: () => query, order: () => query, limit: () => query, eq: () => query, is: () => query,
-            then: (resolve) => resolve({ data, error: null }),
+            select: () => query, order: () => query, limit: () => query, eq: () => query, is: () => query, gte: () => query,
+            then: (resolve) => resolve(table === "provider_request_metrics" ? providerMetrics : { data, error: null }),
           };
           return query;
         },
@@ -183,7 +188,13 @@ test("Operator Health renders job duration and distinguishes queue depth from al
   assert.match(html, /Importações em segundo plano<\/strong>.*?<dt>Itens na fila<\/dt><dd>3<\/dd>.*?<\/li>/);
   assert.match(html, /Entrega de webhooks das lojas<\/strong>.*?<dt>Itens na fila<\/dt><dd>0<\/dd>.*?<\/li>/);
   assert.doesNotMatch(html, /imports_pending|store_webhooks_pending/);
+  assert.match(html, /<dt>Falhas<\/dt><dd>2<\/dd>/);
+  assert.match(html, /<dt>Latência média<\/dt><dd>130 ms<\/dd>/);
+  assert.match(html, /Histórico por hora/);
+  assert.match(html, /<strong>OpenAI<\/strong><small>Sem chamadas registradas/);
+  providerMetrics = { data: null, error: { code: "unavailable" } };
   checks = { data: [{ check_key: "imports_pending", item_count: null }], error: null };
   const oldDatabase = renderToStaticMarkup(await Page());
   assert.equal(oldDatabase.match(/<dt>Itens na fila<\/dt><dd>Indisponível<\/dd>/g)?.length, 2);
+  assert.match(oldDatabase, /Não foi possível consultar as métricas das integrações/);
 });

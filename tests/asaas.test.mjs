@@ -8,7 +8,12 @@ function load(env = {}, fetch = () => { throw Error("Unexpected network"); }, wa
   const source = readFileSync(new URL("../src/lib/bank/asaas-api.ts", import.meta.url), "utf8");
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
-  new Function("require", "module", "exports", "process", "fetch", js)(name => name === "server-only" ? {} : name === "node:timers/promises" ? { setTimeout: wait } : require(name), module, module.exports, { env }, fetch);
+  const dependencies = {
+    "server-only": {},
+    "node:timers/promises": { setTimeout: wait },
+    "@/lib/provider-observability": { fetchProvider: (_provider, ...args) => fetch(...args) },
+  };
+  new Function("require", "module", "exports", "process", js)(name => dependencies[name] ?? require(name), module, module.exports, { env });
   return module.exports;
 }
 const credentials = { ASAAS_ENABLED: "true", ASAAS_ENV: "production", ASAAS_API_KEY: "production-secret", ASAAS_WEBHOOK_TOKEN: "q".repeat(40) };

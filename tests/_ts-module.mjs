@@ -9,7 +9,11 @@ export function loadTs(relativePath, overrides = {}, env = {}) {
   const source = readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const module = { exports: {} };
-  const resolve = (name) => (name in overrides ? overrides[name] : name.startsWith("node:") ? nodeRequire(name) : {});
+  const resolve = (name) => {
+    if (name in overrides) return overrides[name];
+    if (name === "@/lib/provider-observability") return { fetchProvider: (_provider, ...args) => (overrides.fetch ?? globalThis.fetch)(...args) };
+    return name.startsWith("node:") ? nodeRequire(name) : {};
+  };
   new Function("require", "module", "exports", "process", "fetch", "Buffer", js)(resolve, module, module.exports, { env }, overrides.fetch ?? globalThis.fetch, Buffer);
   return module.exports;
 }

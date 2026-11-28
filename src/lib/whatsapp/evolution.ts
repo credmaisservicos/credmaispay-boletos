@@ -1,5 +1,6 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { fetchProvider } from "@/lib/provider-observability";
 
 /** Evolution API credentials stay on the server. Stores never use this WhatsApp connection. */
 export type EvolutionConfig = { baseUrl: string; apiKey: string; instance: string };
@@ -60,7 +61,7 @@ export function toWhatsAppNumber(input: string) {
 }
 
 async function call<T>(config: EvolutionApiConfig, path: string, init?: { method?: "GET" | "POST" | "DELETE"; body?: unknown }) {
-  const response = await fetch(`${config.baseUrl}${path}`, {
+  const response = await fetchProvider("evolution", `${config.baseUrl}${path}`, {
     method: init?.method ?? "GET",
     headers: { apikey: config.apiKey, ...(init?.body ? { "Content-Type": "application/json" } : {}) },
     body: init?.body ? JSON.stringify(init.body) : undefined,

@@ -59,4 +59,10 @@ Atualizações do lockfile exigem uma imagem Linux nova. O empacotamento por có
 - [ ] Validar primeiro o staging e registrar os resultados. Em produção, conferir os hosts do operador, lojista e API, o estado do contêiner, as filas e os logs.
 - [ ] Se a checagem falhar, ativar a imagem anterior e validar de novo. Caso o banco também precise voltar, seguir o procedimento de restauração aprovado e preservar os eventos recebidos após o backup.
 
-Os artefatos e o procedimento de ativação estão no [guia de publicação](../../deploy/release/README.md). A lista acima é preenchida na primeira publicação autorizada do pacote.
+Os artefatos e o procedimento de ativação estão no [guia de publicação](../../deploy/release/README.md). Use a lista em cada publicação.
+
+### Registro da publicação de 27/11/2026 às 22h29
+
+- Staging e produção receberam o commit `2400f8f71bbd4781515a13e84e5ac4e8836039a2`. O manifesto registra o SHA-256 do pacote `4f0da3ae6a8a967be3c700ce92b7b9ac7934e1a7cefc460af9bff6d937ceec9b`. A mesma imagem `sha256:b1a962b5ba288800defda885fff1cd49f58be4c8692a68087cc101ca12b81c15` foi conferida em contêiner isolado e nos dois ambientes.
+- A migration 477 passou em staging e produção com `ON_ERROR_STOP` e transação única. O backup de staging `pre-2400f8f71bbd-20261128T012835Z.sql.gz` passou com SHA-256 `02b83072407d9a1228a9ae0583b04880f1c9215b1685780fb6d44417e68c0768`. O backup de produção `pre-2400f8f71bbd-20261128T012933Z.sql.gz` passou com SHA-256 `464cb5a5eefd09292ca685b71493ec2114e2b4d4f1074620f776753c841e5b7d`. A versão anterior ficou na tag `crediario-boletos:rollback-pre-2400f8f71bbd`.
+- Em staging, passaram sete verificações de ficha e isolamento pela aplicação. Nos dois ambientes, os contêineres e `/api/ready` responderam com saúde. Os dois logins de produção responderam 200 por acesso interno e 503 por acesso público, conforme a manutenção. O registro operacional fica em `/opt/crediario-boletos/releases/2400f8f71bbd/`.

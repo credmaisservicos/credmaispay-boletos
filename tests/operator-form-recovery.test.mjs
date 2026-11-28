@@ -25,6 +25,7 @@ function actions({ fail = false, preview = false, allowed = true, configured = t
   const calls = [];
   const client = { rpc: async (name, args) => { calls.push([name, args]); return { data: null, error: fail ? { code: "42501" } : null }; } };
   const imports = {
+    "@/lib/provider-observability": { fetchProvider: async () => { throw new Error("Unexpected provider call"); } },
     "next/navigation": { redirect: path => { throw Error(path); } }, "next/cache": { revalidatePath() {} },
     "@/lib/operator/context": { requireOperatorPermission: async permission => { if (!allowed) throw Error("/acesso-negado"); return { client }; } },
     "@/lib/preview/client": { isPreviewMode: async () => preview }, "@/lib/ui/money": { parseMoneyCents }, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-12" }, "@/lib/operator-modules": modules,

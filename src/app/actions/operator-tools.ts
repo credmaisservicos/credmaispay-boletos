@@ -1,5 +1,6 @@
 "use server";
 
+import { fetchProvider } from "@/lib/provider-observability";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -159,7 +160,7 @@ export async function createAnnouncement(_previous: AnnouncementFormState, formD
       const { data: members } = await context.client.rpc("store_member_emails", { p_store_id: store.id });
       const emails = ((members ?? []) as { email: string }[]).map((member) => member.email).filter(Boolean);
       if (!emails.length) continue;
-      const response = await fetch("https://api.resend.com/emails", {
+      const response = await fetchProvider("resend", "https://api.resend.com/emails", {
         method: "POST", signal: AbortSignal.timeout(15_000),
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({ from, to: emails.slice(0, 50), subject: `CredMaisPay: ${title}`.slice(0, 200), html }),

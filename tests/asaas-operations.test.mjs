@@ -11,7 +11,7 @@ function moduleAt(path, imports) {
   const module = { exports: {} }; new Function("require", "module", "exports", output)(name => name === "server-only" ? {} : Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports); return module.exports;
 }
 function setup({ timeout = false, qrFailure = false, preExisting = false, transferTimeout = false, transferEndToEnd, listedDocument, companyPayer, blockCharge = false } = {}) {
-  const api = moduleAt("../src/lib/bank/asaas-api.ts", {}), calls = [], writes = [];
+  const api = moduleAt("../src/lib/bank/asaas-api.ts", { "@/lib/provider-observability": { fetchProvider: (_provider, ...args) => fetch(...args) } }), calls = [], writes = [];
   let expiredQr = false, claimed = false, op, remotePayment, qrCalls = 0, generation = 0, paymentNumber = 122;
   const client = {
     from(table) {

@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
+import { fetchProvider } from "@/lib/provider-observability";
 import { z } from "zod";
 
 // Model and provider are selected by deployment configuration and never by request data.
@@ -231,7 +232,10 @@ export async function routeSupportQuestion(clues: string[], guides: { id: string
 }
 
 async function anthropicJson(model: string, call: JsonCall, facts: string, documents: ReviewDocument[]): Promise<JsonAnswer> {
-  const client = new Anthropic(call.interactive ? { timeout: 12_000, maxRetries: 0 } : { timeout: 180_000 });
+  const client = new Anthropic({
+    ...(call.interactive ? { timeout: 12_000, maxRetries: 0 } : { timeout: 180_000 }),
+    fetch: fetchProvider.bind(null, "anthropic"),
+  });
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   for (const document of documents) {
     content.push({ type: "text", text: documentDescription(document) });
@@ -254,7 +258,10 @@ async function anthropicJson(model: string, call: JsonCall, facts: string, docum
 }
 
 async function openAiJson(model: string, call: JsonCall, facts: string, documents: ReviewDocument[]): Promise<JsonAnswer> {
-  const client = new OpenAI(call.interactive ? { timeout: 12_000, maxRetries: 0 } : { timeout: 180_000 });
+  const client = new OpenAI({
+    ...(call.interactive ? { timeout: 12_000, maxRetries: 0 } : { timeout: 180_000 }),
+    fetch: fetchProvider.bind(null, "openai"),
+  });
   const content: OpenAI.Responses.ResponseInputMessageContentList = [];
   for (const document of documents) {
     content.push({ type: "input_text", text: documentDescription(document) });

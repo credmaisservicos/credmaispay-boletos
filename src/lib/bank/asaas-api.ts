@@ -1,6 +1,7 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
+import { fetchProvider } from "@/lib/provider-observability";
 
 export const BANK_PROVIDER = "asaas";
 export type BankConfig = { baseUrl: string; apiKey: string; environment: "sandbox" | "production" };
@@ -52,7 +53,7 @@ export async function asaasRequest(config: BankConfig, path: string, method: "GE
   for (let attempt = 0; attempt < (read ? 2 : 1); attempt++) {
     const availableMs = Math.max(1, Math.ceil(deadline - performance.now()));
     try {
-      response = await fetch(config.baseUrl + path, { method, redirect: "error", cache: "no-store",
+      response = await fetchProvider("asaas", config.baseUrl + path, { method, redirect: "error", cache: "no-store",
         signal: AbortSignal.timeout(read && attempt === 0 ? Math.min(7_000, availableMs) : availableMs),
         headers: { access_token: config.apiKey, "User-Agent": "CredMaisPayBoletos/1.0", "Content-Type": "application/json", Accept: "application/json" },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

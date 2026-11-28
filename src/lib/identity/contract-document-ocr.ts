@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import OpenAI from "openai";
+import { fetchProvider } from "@/lib/provider-observability";
 import { z } from "zod";
 import { CAPTURE_LIMITS } from "@/lib/identity/capture";
 import { contractIdentityMime } from "@/lib/identity/contract-capture";
@@ -26,7 +27,7 @@ export async function readDocumentCpf(pages: { data: Blob; sha256: string }[], e
       if (!mime) return { status: "unavailable" };
       content.push({ type: "input_image", image_url: `data:${mime};base64,${bytes.toString("base64")}`, detail: "high" });
     }
-    const client = new OpenAI({ baseURL: "https://api.openai.com/v1", timeout: 15_000, maxRetries: 0 });
+    const client = new OpenAI({ baseURL: "https://api.openai.com/v1", timeout: 15_000, maxRetries: 0, fetch: fetchProvider.bind(null, "openai") });
     const response = await client.responses.create({
       model,
       store: false,

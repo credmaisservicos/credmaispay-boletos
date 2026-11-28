@@ -1,3 +1,4 @@
+import { fetchProvider } from "@/lib/provider-observability";
 import { NextResponse } from "next/server";
 import { emailLayout } from "@/lib/email/layout";
 import { logger } from "@/lib/logger";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     const apiKey = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL, to = payload.user?.email;
     if (!apiKey || !from || !to) return fail(503, "email unavailable");
     const html = emailLayout({ title: "Código de verificação", preheader: `Seu código é ${otp}`, code: otp, paragraphs: ["Use este código para concluir a entrada no CredMaisPay. Ele vale 5 minutos."], note: "Se não foi você que tentou entrar, troque sua senha." });
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await fetchProvider("resend", "https://api.resend.com/emails", {
       method: "POST", signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from, to: [to], subject: `Código de verificação: ${otp}`, html, text }),

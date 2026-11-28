@@ -8,6 +8,7 @@ import { getBankConfig } from "@/lib/bank/asaas";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { aiReviewConfigured } from "@/lib/ai/credit-review";
+import { PROVIDERS } from "@/lib/provider-observability";
 import "./saude.css";
 
 const JOB_QUEUE_CHECKS: Record<string, string> = {
@@ -26,21 +27,65 @@ const WEBHOOK_ANOMALIES: Record<string, string> = {
   pix_automatic_authorization_unmatched: "Autorização Pix Automático sem vínculo local",
 };
 
+type ProviderMetric = {
+  provider: string;
+  hour_start: string;
+  request_count: number;
+  failure_count: number;
+  total_ms: number;
+  max_ms: number;
+};
+
+function ProviderHealth({ rows, unavailable }: { rows: ProviderMetric[]; unavailable: boolean }) {
+  return <section className="ob-card" aria-labelledby="sd-providers">
+    <div className="ob-head"><div><h2 id="sd-providers">Integrações externas</h2><p>Hora atual e 23 anteriores. Tempo até a resposta HTTP e falhas de rede ou respostas com erro.</p></div></div>
+    {unavailable ? <p className="ob-ghost" role="alert">Não foi possível consultar as métricas das integrações.</p> :
+      <ul className="sd-routine-list">{Object.entries(PROVIDERS).map(([provider, label]) => {
+        const history = rows.filter((row) => row.provider === provider);
+        const requests = history.reduce((sum, row) => sum + row.request_count, 0);
+        const failures = history.reduce((sum, row) => sum + row.failure_count, 0);
+        const totalMs = history.reduce((sum, row) => sum + row.total_ms, 0);
+        return <li key={provider} className="sd-tile">
+          <strong>{label}</strong>
+          {requests === 0 ? <small>Sem chamadas registradas nesse período.</small> : <>
+            <dl>
+              <div><dt>Chamadas</dt><dd>{requests}</dd></div>
+              <div><dt>Falhas</dt><dd>{failures}</dd></div>
+              <div><dt>Latência média</dt><dd>{Math.round(totalMs / requests)} ms</dd></div>
+            </dl>
+            <details className="sd-info">
+              <summary>Histórico por hora</summary>
+              <ol className="timeline sd-failures">
+                {history.map((row) => <li key={row.hour_start}>
+                  <strong>{formatDateTime(row.hour_start)}</strong>
+                  <small>{row.request_count} chamadas · {row.failure_count} falhas</small>
+                  <span>{Math.round(row.total_ms / row.request_count)} ms em média · pico de {row.max_ms} ms</span>
+                </li>)}
+              </ol>
+            </details>
+          </>}
+        </li>;
+      })}</ul>}
+  </section>;
+}
+
 /** Routine panel: every scheduled job with how old its last success is against the limit, plus the queues that need a person. */
 export default async function OperatorHealthPage() {
   const { client } = await requireOperator();
-  const [{ data: beats, error: beatsError }, { data: checks, error: checksError }, { data: failures, error: failuresError }, { count: storesWithoutAccount, error: storesWithoutAccountError }, { data: anomalies, error: anomalyError }] = await Promise.all([
+  // Read once per request because the panel reports the current hour and includes 23 previous buckets.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+  const providerWindowStart = new Date((Math.floor(now / 3_600_000) - 23) * 3_600_000).toISOString();
+  const [{ data: beats, error: beatsError }, { data: checks, error: checksError }, { data: failures, error: failuresError }, { count: storesWithoutAccount, error: storesWithoutAccountError }, { data: anomalies, error: anomalyError }, { data: providerMetrics, error: providerMetricsError }] = await Promise.all([
     client.from("system_heartbeats").select("job, last_run_at, last_ok_at, last_error, details"),
     client.rpc("system_health"),
     client.from("system_heartbeat_failures").select("id, job, error, created_at").order("id", { ascending: false }).limit(30),
     client.from("stores").select("id", { count: "exact", head: true }).eq("active", true).is("payout_method", null),
     client.from("asaas_webhook_anomalies").select("id, reason, recorded_event_type, recorded_remote_id, received_event_type, received_remote_id, details, created_at").order("created_at", { ascending: false }).limit(20),
+    client.from("provider_request_metrics").select("provider, hour_start, request_count, failure_count, total_ms, max_ms").gte("hour_start", providerWindowStart).order("hour_start", { ascending: false }),
   ]);
   const heartbeats = ((beats ?? []) as Heartbeat[]);
   const byJob = new Map(heartbeats.map((beat) => [beat.job, beat]));
-  // Read once per request: this page is dynamic and shows the state at the time of the visit.
-  // eslint-disable-next-line react-hooks/purity
-  const now = Date.now();
   const asaasEnabled = process.env.ASAAS_ENABLED === "true";
   const requiredJobs = new Set([...(aiReviewConfigured() ? ["analise_ia"] : []), ...(asaasEnabled ? ["asaas_config"] : []), ...(process.env.VISION_URL && process.env.VISION_TOKEN ? ["vision"] : [])]);
   const problems = new Map((beatsError ? [] : heartbeatProblems(heartbeats, now, requiredJobs)).map((item) => [item.job, item.problem]));
@@ -49,7 +94,7 @@ export default async function OperatorHealthPage() {
   else problems.delete("asaas_config");
   const queues = ((checks ?? []) as { check_key: string; item_count: number }[]).map((row) => ({ ...row, count: Number(row.item_count), meta: HEALTH_CHECKS[row.check_key] }));
   const offsiteMissing = String(byJob.get("backup")?.details?.info ?? "").includes("offsite=not_configured");
-  const healthDataErrors = [beatsError, checksError, failuresError, storesWithoutAccountError, anomalyError].filter(Boolean).length;
+  const healthDataErrors = [beatsError, checksError, failuresError, storesWithoutAccountError, anomalyError, providerMetricsError].filter(Boolean).length;
   const attention = queues.filter((row) => row.count > 0 && row.meta?.alert).length + [...problems.keys()].filter((job) => job !== "repasses" || byJob.has("repasses")).length + (storesWithoutAccount ? 1 : 0) + (offsiteMissing && !problems.has("backup") ? 1 : 0) + (anomalies?.length ? 1 : 0) + healthDataErrors;
   const alert = byJob.get("alerta");
   const backlogChecks = Object.values(JOB_QUEUE_CHECKS);
@@ -86,6 +131,7 @@ export default async function OperatorHealthPage() {
         {failuresError ? <p className="ob-ghost" role="alert">Não foi possível consultar o histórico de falhas.</p> : (failures ?? []).length === 0 ? <p className="ob-ghost">Nenhuma falha registrada. Quando uma rotina falhar, o erro aparece aqui com data e hora.</p> : <ol className="timeline sd-failures">{(failures ?? []).map((row) => <li key={row.id}><strong>{HEARTBEAT_LIMITS[row.job]?.label ?? (row.job === "app" ? "Erro no servidor" : row.job)}</strong><small>{formatDateTime(row.created_at)}</small><span>{row.error ?? "erro não informado"}</span></li>)}</ol>}
       </section>
     </div>
+    <ProviderHealth rows={providerMetrics ?? []} unavailable={Boolean(providerMetricsError)} />
     <section className="ob-card" aria-labelledby="sd-asaas-anomalies">
       <div className="ob-head"><div><h2 id="sd-asaas-anomalies">Divergências do Asaas</h2><p>Eventos reconhecidos que não foram liquidados automaticamente.</p></div><span className="ob-label">{anomalyError ? "—" : anomalies?.length ?? 0}</span></div>
       {anomalyError ? <p className="ob-ghost" role="alert">Não foi possível consultar as divergências do Asaas.</p> : !anomalies?.length ? <p className="ob-ghost">Nenhuma divergência recente.</p> : <ol className="timeline sd-failures">{anomalies.map((row) => <li key={row.id}><strong>{WEBHOOK_ANOMALIES[row.reason] ?? row.reason}</strong><small>Asaas: {row.recorded_remote_id} → {row.received_remote_id} · {row.recorded_event_type} → {row.received_event_type} · {formatDateTime(row.created_at)}</small><span>{row.reason === "pix_automatic_authorization_unmatched" ? "A tentativa de pagamento permanece bloqueada. Confira a autorização no Asaas e cancele-a ou concilie a entrada antes de liberar outra forma de pagamento." : "Confira a cobrança ou transferência no Asaas e reconcilie antes de fazer uma baixa manual."}</span></li>)}</ol>}

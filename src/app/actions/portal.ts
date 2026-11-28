@@ -1,5 +1,6 @@
 "use server";
 
+import { fetchProvider } from "@/lib/provider-observability";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
@@ -45,7 +46,7 @@ export async function createCustomerPortalLink(_previous: PortalLinkState, formD
   const email = usableCustomerEmail(customer?.email);
   if (!customer || !email) return { url, emailed: false, message: "Link gerado, mas o cliente não tem e-mail cadastrado." };
   try {
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await fetchProvider("resend", "https://api.resend.com/emails", {
       method: "POST",
       signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },

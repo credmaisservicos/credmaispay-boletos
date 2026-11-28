@@ -1,3 +1,4 @@
+import { fetchProvider } from "@/lib/provider-observability";
 import { NextResponse } from "next/server";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { asaasRequest, missingRequiredWebhookEvents } from "@/lib/bank/asaas-api";
@@ -225,7 +226,7 @@ async function emailOperators(
   ].join("");
   const html = emailLayout({ title: "Itens precisam de atenção", tone: "warn", paragraphs: ["O sistema CredMaisPay Boletos encontrou os itens abaixo."], items: [items], button: { label: "Abrir saúde do sistema", url: `${base}/operador/saude` }, note: "Este aviso se repete a cada 6 horas enquanto o problema continuar." });
   try {
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await fetchProvider("resend", "https://api.resend.com/emails", {
       method: "POST",
       signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
