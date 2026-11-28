@@ -84,6 +84,18 @@ test("the scoped operator uses native MFA and consent without receiving legacy m
   assert.equal(invalid.operatorFunction, null);
 });
 
+test("password setup returns through MFA without changing the regular panel gate", async () => {
+  const setup = { allowScopedPasswordSetup: true, allowPendingAccessTerms: true };
+  for (const role of ["operator", "store_admin"]) {
+    await assert.rejects(context({ role })(undefined, setup), { message: "/entrar/ativar?senha=1" });
+    const factors = [{ status: "verified" }];
+    await assert.rejects(context({ role, factors })(undefined, setup), { message: "/entrar/verificar?senha=1" });
+    const elevated = context({ role, factors, level: "aal2", termsRequired: true });
+    assert.equal((await elevated(undefined, setup)).membership.role, role);
+    await assert.rejects(elevated(), /entrar\/termo-de-acesso/);
+  }
+});
+
 test("the isolated browser suite enrolls the fixture through native Auth", async () => {
   const access_token = `fixture.${Buffer.from('{"aal":"aal2"}').toString("base64url")}.fixture`;
   const factor = "ae4db109-764c-4005-bdb3-1120edcdec3a";

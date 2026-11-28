@@ -31,6 +31,7 @@ export async function getAccessContext(previewRoles?: Membership["role"][], opti
   // Access depends on the request session; never prerender it, even when the build has no Supabase env.
   await connection();
   if (await isPreviewMode()) return { ...(await getPreviewAccessContext(previewRoles)), unit: SINGLE_UNIT, operatorFunction: null };
+  const passwordSetupQuery = options?.allowScopedPasswordSetup ? "?senha=1" : "";
   const activeTermsUnit = options?.allowPendingAccessTerms ? options.activeTermsUnit : undefined;
   let client = await createSupabaseServerClient(activeTermsUnit ? { unit: activeTermsUnit } : undefined);
   if (!client) return null;
@@ -43,7 +44,7 @@ export async function getAccessContext(previewRoles?: Membership["role"][], opti
   const mfaEnabled = (user.factors ?? []).some((factor) => factor.status === "verified");
   if (mfaEnabled) {
     const { data: level } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (level?.currentLevel !== "aal2") redirect("/entrar/verificar");
+    if (level?.currentLevel !== "aal2") redirect(`/entrar/verificar${passwordSetupQuery}`);
   }
 
   const { data: membership, error: membershipError } = await client
@@ -66,13 +67,13 @@ export async function getAccessContext(previewRoles?: Membership["role"][], opti
   let effective = membershipError || !membership ? null : membership as Membership;
   if (effective && !["operator", "store_admin", "store_staff", "field_agent"].includes(effective.role)) effective = null;
   if (effective?.role === "operator" && !operatorRoleOf(effective)) effective = null;
-  if (effective?.active && effective.role === "operator" && !mfaEnabled) redirect("/entrar/ativar");
+  if (effective?.active && effective.role === "operator" && !mfaEnabled) redirect(`/entrar/ativar${passwordSetupQuery}`);
   let unit = SINGLE_UNIT;
   if (effective?.active && (effective.role === "store_admin" || effective.role === "store_staff")) {
     if (!mfaEnabled) {
       const { data: required, error } = await client.rpc("store_owner_mfa_required");
       if (error || typeof required !== "boolean") redirect("/entrar?erro=configuracao");
-      if (required) redirect("/entrar/ativar");
+      if (required) redirect(`/entrar/ativar${passwordSetupQuery}`);
     }
     // The database decides the unit of this request (the same rule its policies use) and the server mirrors it:
     // role, profile and permissions are the ones the user has in THAT unit.
