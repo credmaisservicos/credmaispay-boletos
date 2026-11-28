@@ -371,7 +371,7 @@ export function FieldForm({ stores, agentId, queueKey }: { stores: Store[]; agen
 
     <div className="rua-nav">
       {step > 0 && <button type="button" className="ob-btn" onClick={(event) => go(event.currentTarget.form, step - 1)}>Voltar</button>}
-      {step < 3 ? <button type="button" className="ob-btn is-dark" onClick={(event) => go(event.currentTarget.form, step + 1)}>Continuar</button>
+      {step < 3 ? <button type="button" className="ob-btn is-dark" onClick={(event) => { event.preventDefault(); go(event.currentTarget.form, step + 1); }}>Continuar</button>
         : <button className="ob-btn is-dark" type="submit" disabled={pending || sending}>{pending && <LoaderCircle size={18} className="spin" aria-hidden />} Enviar ficha para a loja</button>}
     </div>
   </form>
