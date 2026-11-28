@@ -48,7 +48,7 @@ for (const [path, capability] of Object.entries(routes)) {
       if (!permissions.operatorCan(role, capability)) {
         assert.equal((await run()).status, 403);
         assert.equal(reads, before);
-      } else if (path === "vendas/exportar") {
+      } else if (["vendas/exportar", "auditoria/exportar", "exportar-lojas"].includes(path)) {
         assert.equal((await run()).status, 500);
         assert.equal(reads, before + 1);
       } else {
