@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { LogOut, UserRound } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
@@ -25,7 +25,7 @@ export default async function FieldLayout({ children }: { children: ReactNode })
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <header className="capp-top">
       <Link href="/rua"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority /></Link>
-      <div className="capp-top-actions"><ThemeToggle className="capp-link-button" /><form action={signOut}><button type="submit" className="capp-link-button" aria-label="Sair"><LogOut size={18} /></button></form></div>
+      <div className="capp-top-actions"><ThemeToggle className="capp-link-button" /><Link href="/rua/conta" className="capp-link-button" aria-label="Minha conta"><UserRound size={18} aria-hidden /></Link><form action={signOut}><button type="submit" className="capp-link-button" aria-label="Sair"><LogOut size={18} /></button></form></div>
     </header>
     <main id="conteudo" className="capp-main" tabIndex={-1}>{children}</main>
     <FieldModuleNav />

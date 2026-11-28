@@ -113,6 +113,14 @@ async function persistFieldForm(formData: FormData, expectedAgent?: string): Pro
   return { receipt: outcome.id };
 }
 
+/** Ends every other session of the signed-in street team member; this one stays signed in. */
+export async function signOutOtherFieldDevices() {
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "field_agent") redirect("/entrar");
+  const { error } = await context.client.auth.signOut({ scope: "others" });
+  redirect(error ? "/rua/conta?sessoes=erro" : "/rua/conta?sessoes=1");
+}
+
 export async function submitFieldForm(_previous: FieldFormState, formData: FormData): Promise<FieldFormState> {
   const result = await persistFieldForm(formData);
   if (result.receipt) redirect(`/rua/nova?referencia=${result.receipt}`);
