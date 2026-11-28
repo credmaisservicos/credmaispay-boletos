@@ -5,7 +5,7 @@
 - Abra a nova ficha com sessão válida antes de perder a conexão. A fila aceita até 15 fichas por 48 horas e protege a cópia com criptografia vinculada à conta. Quando a conexão voltar, o agente pode enviar cada pendência e abrir o recibo em outra aba.
 - O navegador local recuperou o protocolo após a interrupção da primeira resposta e corrigiu um CPF inválido sem trocar o identificador. Em homologação, com login e segundo fator reais, duas fichas guardadas sem conexão sobreviveram ao recarregamento. O envio preservou um terceiro rascunho e mostrou dois recibos com links de fotos. A limpeza confirmou zero fichas, sessões de upload, sessões de login e lojas de teste ativas.
 - A migration `202611280490` restringe a reserva da confirmação ao agente dono da ficha. Reenvios recuperam o protocolo e a reserva impede uma segunda tentativa automática de notificação. Uma interrupção entre a reserva e a chamada ao provedor pode deixar o aviso sem envio.
-- Passaram lint, tipos, build e 1.770 testes Node. No Postgres descartável, a primeira rodada passou em 249 arquivos e encontrou a diferença de origem da ficha. Com o valor corrigido, o arquivo de idempotência passou na execução focada e na repetição da suíte. A execução completa da revisão final continuou após a verificação de publicação.
+- Passaram lint, tipos, build e 1.770 testes Node. No Postgres descartável, a primeira rodada encontrou a diferença de origem da ficha. Com o valor corrigido, o arquivo de idempotência passou na execução focada. A repetição com a migration final aplicou 477 migrations e passou em 250 de 250 arquivos SQL.
 
 ## Versões e saúde
 
