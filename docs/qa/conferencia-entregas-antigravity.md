@@ -11,6 +11,7 @@
 | Comunicados | Histórico paginado, contagens por loja e edição e cancelamento restritos à administração. Contas sintéticas financeira e administrativa passaram no navegador com MFA nativo. | Publicado em `a603826f3123` às 04h38. |
 | Primeiro acesso e modo offline do Cliente | Contrato vigente pendente na entrada do representante, recuperação de desafio vencido, migração do cache e código copiado vinculado à sessão. | Publicado em `e89c00050040` às 04h41. |
 | Variantes em Nova solicitação | Leitura paginada e vinculada à unidade. O navegador abriu um produto fora dos primeiros 200 e selecionou a última das 1.001 variantes com MFA nativo. | Publicado em `6fd686939e1e` às 04h51. |
+| Fila offline da Rua | Duas fichas cifradas foram recuperadas após recarregar e enviadas com MFA nativo. A tela manteve um terceiro rascunho e os dois recibos. | Publicado em `86e52bb71d21` às 05h25. [Registro](../release/registro/release-86e52bb71d21.md) |
 
 Horários de Brasília. [Estoque](../release/registro/release-9298c71e3d42.md) · [Vencidas](../release/registro/release-9203e430a558.md) · [Vendas pagas](../release/registro/release-b1778597f237.md) · [Repasses](../release/registro/release-ae379df035db.md) · [Comunicados](../release/registro/release-a603826f3123.md) · [Primeiro acesso e modo offline](../release/registro/release-e89c00050040.md) · [Propostas](../release/registro/release-6fd686939e1e.md)
 
@@ -27,7 +28,11 @@ O checkout do Antigravity estava no commit `b1bd14fd2864`, ancestral de `ae379df
 
 A contagem compara conteúdo por arquivo. Ela não atribui autoria às mudanças locais nem demonstra equivalência funcional entre versões diferentes. A revisão dos 23 caminhos exclusivos encontrou, entre outros itens, rascunhos de migrations históricas, workflows locais, uma alteração no modo offline do Cliente e uma proposta para liberar a reserva de Pix após erro. O modo offline foi adaptado em um checkout separado. A liberação de reserva ficou em revisão porque uma consulta ao QR pode falhar depois de o provedor já criar a cobrança.
 
-O ambiente do Claude no Antigravity exibiu erro 402 de saldo na consulta. [Inventário completo de entregas](../prompts-entrega/STATUS.md)
+O pedido de revisão da importação F6-03 foi registrado na conversa do Claude no Antigravity às 05h21. A sessão devolveu erro 402 de saldo. O checkout compartilhado continuou no mesmo commit, com 529 entradas locais no status do Git. [Inventário completo de entregas](../prompts-entrega/STATUS.md)
+
+## Cobertura do inventário após a publicação da Rua
+
+Os 254 identificadores nas primeiras colunas das tabelas do plano mestre aparecem no inventário. O inventário inclui ainda 14 itens de credenciamento da fase 16 e nove de publicação da fase 17. Entre os 254 do plano, 153 usam uma situação iniciada por “Feito localmente” e 36 usam uma situação iniciada por “Parcial”. A situação registrada descreve a evidência de cada tarefa. A tabela acima confirma as entregas cuja publicação foi conferida nesta auditoria. [Plano mestre](../PLANO-MESTRE-CODEX.md) · [Inventário por tarefa](../prompts-entrega/STATUS.md)
 
 ## Conferência das fontes contratuais
 
