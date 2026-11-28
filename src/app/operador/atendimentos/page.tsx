@@ -13,9 +13,11 @@ import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type Interna
 import { contactLinks, slaStatus } from "@/lib/operator/service-rules.mjs";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { formatCpf, formatDateTime, waitLabel } from "@/lib/ui/labels";
+import { maskCpfLastTwo } from "@/lib/ui/masks";
 import { QuickReplies } from "@/components/operator/quick-replies";
 import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -42,7 +44,8 @@ const KINDS:Record<string, string> = { renegociacao: "Renegociação", segunda_v
 
 /** Requests sent by customers from the customer app; the answer goes to them by WhatsApp/e-mail. */
 export default async function CustomerRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; respondido?: string; erro?: string; atualizado?: string; q?: string; pagina?: string; loja?: string; historico?: string; eventos?: string; pedido?: string; anexo?: string; lote?: string; falhas?: string; sem_aviso?: string; equipe?: string; nota?: string; ref?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
+  const canSeeCpf = operatorCan(membership.operator_role, "credit");
   const params = await searchParams;
   const filter = ["abertos", "respondidos", "encerrados", "todos", "nao-reconhece"].includes(params.filtro ?? "") ? params.filtro! : "abertos";
   const { term, ref } = searchTerm(params), page = positivePage(params.pagina), pageSize = 50;
@@ -101,22 +104,24 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     rows.length ? client.from("customer_requests").select("id, assignee_id").in("id", rows.map((row) => row.id)) : null,
     client.from("user_memberships").select("user_id, display_name").eq("role", "operator").eq("active", true).limit(100),
     active ? client.from("operator_internal_notes").select("id, body, created_at, author_id").eq("entity", "customer_request").eq("entity_id", active.id).order("created_at") : null,
-    active ? client.from("customers").select("phone").eq("cpf", active.cpf).order("updated_at", { ascending: false }).limit(5) : null,
+    active ? client.from("customers").select("id,phone").eq("cpf", active.cpf).order("updated_at", { ascending: false }).limit(5) : null,
   ]);
   const assigneeOf = new Map((teamRes?.data ?? []).map((row: { id: string; assignee_id: string | null }) => [row.id, row.assignee_id]));
   const operators = (operatorRes.data ?? []) as TeamOperator[];
   const authors = new Map(operators.map((item) => [item.user_id, item.display_name || "Operador"]));
-  const customerContact = (phoneRes?.data ?? []).map((row: { phone: string | null }) => contactLinks(row.phone, active?.customer_name ?? "")).find(Boolean) ?? null;
+  const contactRows = phoneRes?.data ?? [];
+  const customerContact = contactRows.map((row) => contactLinks(row.phone, active?.customer_name ?? "")).find(Boolean) ?? null;
+  const financialFile = contactRows[0] ? `/operador/cpf/r/${contactRows[0].id}` : null;
   const openHref = (id: string) => { const search = new URLSearchParams(listHref(page).split("?")[1]); search.set("pedido", id); return `/operador/atendimentos?${search}#detalhe`; };
   const statusLabel = (status: string) => status === "open" ? "Aguardando" : status === "answered" ? "Respondido" : status === "cancelled" ? "Cancelado" : "Encerrado";
   // key: the reply box, selects and notes are uncontrolled, so each request needs its own instance or A's draft would follow the click to B.
   const detail = (row: CustomerRequestRow) => <section key={row.id} id="detalhe" style={{ scrollMarginTop: 110 }} className={`detail-card desk-detail ${row.kind === "nao_reconheco" ? "action-card" : ""}`}>
     <div className="desk-detail-head">
       <div><p className="eyebrow">{KINDS[row.kind] ?? row.kind}</p><h2>{row.customer_name}</h2>
-        <p className="text-muted">CPF {formatCpf(row.cpf)} · aberto {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</p><p className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}{row.responded_at ? ` · última resposta ${formatDateTime(row.responded_at)}` : ""}</p></div>
+        <p className="text-muted">CPF {canSeeCpf ? formatCpf(row.cpf) : maskCpfLastTwo(row.cpf)} · aberto {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</p><p className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}{row.responded_at ? ` · última resposta ${formatDateTime(row.responded_at)}` : ""}</p></div>
       <span className="inline-actions !gap-1">{row.status === "open" && (() => { const sla = slaStatus(row.created_at, now); return <span className={`svc-sla${sla.late ? " is-late" : ""}`}>Prazo: {sla.text}</span>; })()}{row.kind === "nao_reconheco" && <span className="status-pill status-declined">Não reconhece a compra</span>}<span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{statusLabel(row.status)}</span></span>
     </div>
-    <div className="desk-shortcuts"><Link className="button-secondary" href={cpfHref(row.cpf)}>Ficha do cliente</Link>{row.sale_id && appOfSale.get(row.sale_id) && <Link className="button-secondary" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>Abrir a venda</Link>}{structuredIds.has(row.id) && <Link className="button-primary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta de renegociação</Link>}</div>
+    <div className="desk-shortcuts">{canSeeCpf ? <Link className="button-secondary" href={cpfHref(row.cpf)}>Ficha do cliente</Link> : financialFile && <Link className="button-secondary" href={financialFile}>Ficha do cliente</Link>}{row.sale_id && appOfSale.get(row.sale_id) && <Link className="button-secondary" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>Abrir a venda</Link>}{structuredIds.has(row.id) && <Link className="button-primary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta de renegociação</Link>}</div>
     <div className="svc-stack">
       <section className="svc-panel" aria-label="Falar com o cliente"><h3>Falar com o cliente</h3>
         {customerContact ? <div className="svc-row"><a className="button-secondary" href={customerContact.wa} target="_blank" rel="noreferrer">WhatsApp</a><a className="button-secondary" href={customerContact.tel}>Ligar</a></div> : <p className="form-microcopy">Telefone do cliente não disponível.</p>}</section>

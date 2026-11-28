@@ -11,7 +11,8 @@ test('focused old request joins the visible page without exceeding history RPC b
  const rows=Array.from({length:50},(_,i)=>({...selected,id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`}));const batches=[];
  const client={from(table){const chain={select(){return chain;},eq(){return chain;},in(){return chain;},lt(){return chain;},gte(){return chain;},order(){return chain;},limit:async()=>({data:[],error:null}),maybeSingle:async()=>({data:table==='customer_requests'?selected:null,error:null})};return chain;},async rpc(name,args){if(name==='customer_request_inbox_page')return {data:{items:rows,count:1000},error:null};if(name==='customer_request_history_pages'){assert.ok(args.p_request_ids.length<=50,'history RPC cap exceeded');batches.push(args);return {data:{},error:null};}throw Error(name);}};
  const imports={
-  'react/jsx-runtime':{jsx,jsxs},'next/link':{default:()=>null},'@/lib/operator/context':{requireOperator:async()=>({client})}, zod:{z},
+  'react/jsx-runtime':{jsx,jsxs},'next/link':{default:()=>null},'@/lib/operator/context':{requireOperator:async()=>({client,membership:{operator_role:"analyst"}})}, zod:{z},
+  '@/lib/operator/permissions':{operatorCan:(role,permission)=>role==='analyst'&&permission==='credit'},
   '@/lib/case-followup.mjs':{caseFocusedItems},'@/lib/ui/search-params.mjs':{queryText:v=>typeof v==='string'?v:''},'@/lib/security/document-ref.mjs':{searchTerm:p=>({term:typeof p.q==='string'?p.q:'',ref:''}),cpfHref:()=>'/operador/cpf/r/x'},
   '@/lib/queries/batch':{selectByIds:async()=>({data:[]})},'@/lib/ui/labels':{formatCpf:v=>v,formatDateTime:v=>v,waitLabel:v=>v},
   '@/lib/queries/operator-stores':{loadOperatorStoreOptions:async()=>({data:[],error:null})},
