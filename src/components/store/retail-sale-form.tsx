@@ -36,13 +36,17 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
   const [rows, setRows] = useState<Row[]>([]);
   const [catalogSearch, setCatalogSearch] = useState("");
   const [catalogMessage, setCatalogMessage] = useState("");
-  const [catalogPage, setCatalogPage] = useState<(RetailCatalogPage & { page: number }) | null>(null);
+  const [catalogPage, setCatalogPage] = useState<(RetailCatalogPage & { query: string; page: number }) | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const catalogSearchRef = useRef<HTMLInputElement>(null);
   const catalogRequest = useRef<AbortController | null>(null);
+  const scanQueue = useRef<string[]>([]);
+  const scanning = useRef(false);
+  const [queuedScans, setQueuedScans] = useState(0);
+  const latestRows = useRef<Row[]>([]);
   useEffect(() => () => catalogRequest.current?.abort(), []);
 
   const items = mergeRetailSaleRows(rows).map(({ productId, variantId, quantity }) => ({ product_id: productId, variant_id: variantId, quantity }));
@@ -52,38 +56,44 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
     const quantity = Number(row.quantity);
     return total + (Number.isSafeInteger(quantity) && quantity > 0 ? price * quantity : 0);
   }, 0);
-  const update = (key: string, patch: Partial<Row>) => setRows(current => current.map(row => row.key === key ? { ...row, ...patch } : row));
+  const saveRows = (change: (current: Row[]) => Row[]) => {
+    const next = change(latestRows.current);
+    latestRows.current = next;
+    setRows(next);
+  };
+  const update = (key: string, patch: Partial<Row>) => saveRows(current => current.map(row => row.key === key ? { ...row, ...patch } : row));
 
   const addCatalogItem = async (match: RetailCatalogMatch, signal: AbortSignal) => {
     const product = await fetchCatalog<RetailProduct>(storeId, new URLSearchParams({ produto: match.id }), signal);
-    if (signal.aborted) return;
+    if (signal.aborted) return false;
     const variantId = match.variant?.id ?? "";
     const variant = product.variants.find(item => item.id === variantId);
     if (variantId && !variant) throw new Error("Variação indisponível.");
 
-    const existing = rows.find(row => row.productId === product.id && row.variantId === variantId);
-    const waiting = variantId ? rows.find(row => row.productId === product.id && !row.variantId) : undefined;
+    const currentRows = latestRows.current;
+    const existing = currentRows.find(row => row.productId === product.id && row.variantId === variantId);
+    const waiting = variantId ? currentRows.find(row => row.productId === product.id && !row.variantId) : undefined;
     const needsVariant = product.variants.length > 0 && !variantId;
     const nextQuantity = needsVariant ? 1 : (existing ? Number(existing.quantity) || 0 : 0) + 1;
     if (!needsVariant && nextQuantity > stockLimit(product, variantId)) {
       setCatalogMessage(product.track_stock ? `Estoque insuficiente para adicionar ${product.name}.` : "A quantidade máxima por item é 100.000.");
-      return;
+      return false;
     }
     const quantity = String(nextQuantity);
     const replace = existing ?? waiting;
     if (replace) update(replace.key, { product, variantId, quantity });
-    else if (rows.length < 30) {
-      setRows(current => [...current, { key: crypto.randomUUID(), product, productId: product.id, variantId, quantity }]);
+    else if (currentRows.length < 30) {
+      saveRows(current => [...current, { key: crypto.randomUUID(), product, productId: product.id, variantId, quantity }]);
     } else {
       setCatalogMessage("A venda atingiu o limite de 30 itens.");
-      return;
+      return false;
     }
 
-    setCatalogSearch("");
     setCatalogPage(null);
     setCatalogMessage(needsVariant ? `Escolha a variação de ${product.name} no item da venda.`
       : `${product.name}${variant ? `, ${variantName(variant)}` : ""} adicionado. Quantidade: ${nextQuantity}.`);
     catalogSearchRef.current?.focus();
+    return true;
   };
 
   const loadCatalog = async (load: (signal: AbortSignal) => Promise<void>) => {
@@ -101,25 +111,60 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
     }
   };
 
-  const searchCatalog = (query: string, page = 1, scan = false) => {
+  const showCatalogPage = (result: RetailCatalogPage, query: string, page: number) => {
+    setCatalogPage({ ...result, query, page });
+    if (!result.matches.length) {
+      setCatalogMessage(query.trim() ? "Nenhum produto encontrado." : "Nenhum produto ativo nesta unidade.");
+    } else {
+      setCatalogMessage(`Página ${page}. Escolha um produto da lista.`);
+    }
+  };
+
+  const searchCatalog = (query: string, page = 1) => {
     void loadCatalog(async signal => {
       const result = await fetchCatalog<RetailCatalogPage>(storeId, new URLSearchParams({ q: query, pagina: String(page) }), signal);
-      if (signal.aborted) return;
-      setCatalogPage({ ...result, page });
-      if (scan && result.matches.length === 1 && result.matches[0].exact && !result.hasMore) {
-        await addCatalogItem(result.matches[0], signal);
-      } else if (!result.matches.length) {
-        setCatalogMessage(query.trim() ? "Nenhum produto encontrado." : "Nenhum produto ativo nesta unidade.");
-      } else {
-        setCatalogMessage(`Página ${page}. Escolha um produto da lista.`);
+      if (!signal.aborted) showCatalogPage(result, query, page);
+    });
+  };
+
+  const processScans = () => {
+    if (scanning.current) return;
+    scanning.current = true;
+    void loadCatalog(async signal => {
+      try {
+        while (!signal.aborted && scanQueue.current.length) {
+          const query = scanQueue.current[0];
+          const result = await fetchCatalog<RetailCatalogPage>(storeId, new URLSearchParams({ q: query }), signal);
+          if (signal.aborted) return;
+          const onlyMatch = result.matches.length === 1 && result.matches[0].exact && !result.hasMore;
+          const added = onlyMatch && await addCatalogItem(result.matches[0], signal);
+          if (signal.aborted) return;
+          scanQueue.current.shift();
+          setQueuedScans(scanQueue.current.length);
+          if (!onlyMatch) showCatalogPage(result, query, 1);
+          if (!added) break;
+        }
+      } finally {
+        scanning.current = false;
       }
     });
   };
 
+  const scanCode = (value: string) => {
+    const query = value.trim();
+    if (!query) return;
+    setCatalogSearch("");
+    const alreadyQueued = scanQueue.current.length > 0;
+    scanQueue.current.push(query);
+    setQueuedScans(scanQueue.current.length);
+    if (!alreadyQueued) processScans();
+  };
+
   const changeSearch = (value: string) => {
+    setCatalogSearch(value);
+    if (scanning.current) return;
     catalogRequest.current?.abort();
     setCatalogLoading(false);
-    setCatalogSearch(value);
     setCatalogPage(null);
     setCatalogMessage("");
   };
@@ -135,7 +180,7 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
             autoComplete="off" aria-describedby="retail-catalog-help" aria-controls="retail-catalog-results"
             onChange={event => changeSearch(event.target.value)}
             onKeyDown={event => {
-              if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); searchCatalog(catalogSearch, 1, true); }
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); scanCode(event.currentTarget.value); }
             }} placeholder="Nome, SKU ou código de barras" />
           <button className="button-secondary" type="button" onClick={() => searchCatalog(catalogSearch)} disabled={catalogLoading}>
             {catalogSearch.trim() ? "Buscar" : "Ver catálogo"}
@@ -149,7 +194,7 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
               const description = variant ? `${match.name} · ${variantName(variant)}` : match.name;
               const codes = [variant?.sku ? `SKU ${variant.sku}` : null, match.barcode ? `Código ${match.barcode}` : null, match.sku && match.sku !== variant?.sku ? `SKU ${match.sku}` : null].filter(Boolean);
               return <li key={`${match.id}:${variant?.id ?? ""}`}><button type="button" aria-label={`Selecionar ${description}`}
-                disabled={catalogLoading} onClick={() => void loadCatalog(signal => addCatalogItem(match, signal))}>
+                disabled={catalogLoading} onClick={() => void loadCatalog(async signal => { if (await addCatalogItem(match, signal)) setCatalogSearch(""); })}>
                 <span><strong>{description}</strong>{codes.length > 0 && <small>{codes.join(" · ")}</small>}</span>
                 <span>{formatCents(variant?.price_cents ?? match.price_cents)}</span>
               </button></li>;
@@ -157,12 +202,19 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
           </ul>}
           {catalogPage && (catalogPage.page > 1 || catalogPage.hasMore) && <nav className="retail-catalog-controls" aria-label="Paginação do catálogo da venda">
             <button className="button-secondary" type="button" disabled={catalogLoading || catalogPage.page === 1}
-              onClick={() => searchCatalog(catalogSearch, catalogPage.page - 1)}>Anteriores</button>
+              onClick={() => searchCatalog(catalogPage.query, catalogPage.page - 1)}>Anteriores</button>
             <button className="button-secondary" type="button" disabled={catalogLoading || !catalogPage.hasMore}
-              onClick={() => searchCatalog(catalogSearch, catalogPage.page + 1)}>Próximos</button>
+              onClick={() => searchCatalog(catalogPage.query, catalogPage.page + 1)}>Próximos</button>
           </nav>}
         </div>
         <p className="retail-catalog-status" role="status">{catalogLoading ? "Consultando catálogo…" : catalogMessage}</p>
+        {queuedScans > 0 && <div className="retail-catalog-controls">
+          <small>{queuedScans} leitura(s) aguardando processamento.</small>
+          {!catalogLoading && <>
+            <button className="button-secondary" type="button" onClick={processScans}>Continuar leituras</button>
+            <button className="button-secondary" type="button" onClick={() => { scanQueue.current = []; setQueuedScans(0); }}>Descartar leituras pendentes</button>
+          </>}
+        </div>}
       </div>
       <div className="retail-sale-items">
         {rows.map((row, index) => {
@@ -174,7 +226,7 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
               {product.variants.map(variant => <option key={variant.id} value={variant.id} disabled={product.track_stock && variant.stock_qty <= 0}>{variantName(variant)} · {formatCents(variant.price_cents ?? product.price_cents)}{product.track_stock ? ` · estoque ${variant.stock_qty}` : ""}</option>)}
             </select></label> : <div className="retail-item-price"><span>Preço cadastrado</span><strong>{formatCents(product.price_cents)}</strong>{product.track_stock && <small>Estoque {product.stock_qty}</small>}</div>}
             <label className="retail-quantity"><span>Quantidade</span><input type="number" min="1" max={stockLimit(product, row.variantId)} step="1" required disabled={catalogLoading} value={row.quantity} onChange={event => update(row.key, { quantity: event.target.value })} /></label>
-            <button className="icon-action retail-remove-item" type="button" aria-label={`Remover produto ${index + 1}`} disabled={catalogLoading} onClick={() => setRows(current => current.filter(item => item.key !== row.key))}><Trash2 size={16} aria-hidden="true" /></button>
+            <button className="icon-action retail-remove-item" type="button" aria-label={`Remover produto ${index + 1}`} disabled={catalogLoading} onClick={() => saveRows(current => current.filter(item => item.key !== row.key))}><Trash2 size={16} aria-hidden="true" /></button>
           </div>;
         })}
       </div>
@@ -191,7 +243,7 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
         </div>
       </details>
     </fieldset>
-    <div className="retail-submit-row"><p><span>Prévia do total</span><strong>{formatCents(preview)}</strong><small>Valor final conferido pelo catálogo ao registrar.</small></p><button className="ob-btn is-dark" type="submit" disabled={pending || catalogLoading || !items.length}>{pending ? "Registrando…" : "Registrar venda paga"}</button></div>
+    <div className="retail-submit-row"><p><span>Prévia do total</span><strong>{formatCents(preview)}</strong><small>Valor final conferido pelo catálogo ao registrar.</small></p><button className="ob-btn is-dark" type="submit" disabled={pending || catalogLoading || queuedScans > 0 || !items.length}>{pending ? "Registrando…" : "Registrar venda paga"}</button></div>
     {state.error && <p className="retail-form-error" role="alert">{state.error}</p>}
   </form>;
 }
