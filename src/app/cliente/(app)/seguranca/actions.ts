@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { CUSTOMER_COOKIE, CUSTOMER_COOKIE_OPTIONS, LEGACY_CUSTOMER_COOKIE, customerRpc, customerToken } from "@/lib/customer/session";
+import { CUSTOMER_OFFLINE_COOKIE, CUSTOMER_OFFLINE_COOKIE_OPTIONS } from "@/lib/customer/offline-code";
 import { vapidPublicKey } from "@/lib/push/send";
 import { TRANSFER_CONSENT_VERSION } from "@/lib/store/customer-network-transfer";
 
@@ -62,6 +63,7 @@ export async function revokeSession(formData: FormData) {
     const jar = await cookies();
     jar.set(CUSTOMER_COOKIE, "", { ...CUSTOMER_COOKIE_OPTIONS, maxAge: 0 });
     jar.set(LEGACY_CUSTOMER_COOKIE, "", { ...CUSTOMER_COOKIE_OPTIONS, maxAge: 0 });
+    jar.set(CUSTOMER_OFFLINE_COOKIE, "", { ...CUSTOMER_OFFLINE_COOKIE_OPTIONS, maxAge: 0 });
     redirect("/cliente");
   }
   if (!gone) redirect("/cliente/seguranca?erro=1");

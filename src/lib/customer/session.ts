@@ -9,6 +9,7 @@ import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
 import { logger } from "@/lib/logger";
 import { CUSTOMER_DEMO_COOKIE, customerDemoEnabled, demoCustomerOverview } from "@/lib/customer/demo";
 import type { CustomerNotice } from "@/lib/customer/notices";
+import { CUSTOMER_OFFLINE_COOKIE, CUSTOMER_OFFLINE_COOKIE_OPTIONS } from "./offline-code";
 import { REGISTRATION_COOKIE, REGISTRATION_COOKIE_OPTIONS, registrationSessionRpc, registrationToken } from "./registration";
 
 /** Customer app session: random token in an httpOnly cookie; the database keeps only its SHA-256. */
@@ -26,7 +27,10 @@ export async function finishCustomerLogin(admin: SupabaseClient, token: string, 
   const { error } = await admin.rpc("customer_session_lifetime", { p_token_hash: sha256(token), p_remember: remember });
   if (error) logger.warn({ code: error.code }, "Failed to set customer session lifetime");
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(CUSTOMER_COOKIE, token, { ...CUSTOMER_COOKIE_OPTIONS, ...(remember ? { maxAge: CUSTOMER_SESSION_DAYS * 86400 } : {}) });
+  const cookieLifetime = remember ? { maxAge: CUSTOMER_SESSION_DAYS * 86400 } : {};
+  response.cookies.set(CUSTOMER_COOKIE, token, { ...CUSTOMER_COOKIE_OPTIONS, ...cookieLifetime });
+  const offlineUntil = Math.floor(Date.now() / 1000) + (cookieLifetime.maxAge ?? 12 * 3600);
+  response.cookies.set(CUSTOMER_OFFLINE_COOKIE, `${offlineUntil}.${newSessionToken()}`, { ...CUSTOMER_OFFLINE_COOKIE_OPTIONS, ...cookieLifetime });
   response.cookies.set(LEGACY_CUSTOMER_COOKIE, "", { ...CUSTOMER_COOKIE_OPTIONS, maxAge: 0 });
   response.cookies.set(REGISTRATION_COOKIE, "", { ...REGISTRATION_COOKIE_OPTIONS, maxAge: 0 });
   return response;

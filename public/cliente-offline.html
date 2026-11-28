@@ -30,16 +30,26 @@
     <button type="button" onclick="location.reload()">Tentar de novo</button>
   </div>
   <script>
-    // Last payment code copied in the app on this device (saved by the copy button); may be outdated.
-    try {
-      var saved = JSON.parse(localStorage.getItem("cmp-last-code") || "null");
-      if (saved && typeof saved.value === "string" && saved.value) {
+    function showLastCode() {
+      var details = document.getElementById("last");
+      var code = document.getElementById("last-code");
+      details.style.display = "none";
+      code.value = "";
+      try {
+        var current = /(?:^|;\s*)__Host-cmp_cliente_offline=(\d{10}\.[A-Za-z0-9_-]{43})(?:;|$)/.exec(document.cookie);
+        if (!current || Number(current[1].split(".")[0]) * 1000 <= Date.now()) return;
+        var saved = JSON.parse(localStorage.getItem("cmp-last-code") || "null");
+        if (!saved || saved.marker !== current[1] || typeof saved.value !== "string" || !saved.value) return;
         var when = new Date(saved.at);
         document.getElementById("last-date").textContent = (isNaN(when.getTime()) ? "" : "Copiado em " + when.toLocaleString("pt-BR") + ". ") + "Pode estar desatualizado: confira o valor e a validade no app quando a conexão voltar.";
-        document.getElementById("last-code").value = saved.value;
-        document.getElementById("last").style.display = "block";
-      }
-    } catch (error) { /* storage blocked or invalid data */ }
+        code.value = saved.value;
+        details.style.display = "block";
+      } catch (error) { /* storage blocked or invalid data */ }
+    }
+    showLastCode();
+    document.addEventListener("visibilitychange", showLastCode);
+    window.addEventListener("pageshow", showLastCode);
+    window.addEventListener("storage", showLastCode);
   </script>
 </body>
 </html>

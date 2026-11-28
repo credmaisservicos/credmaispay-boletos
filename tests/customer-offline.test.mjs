@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { loadTs } from "./_ts-module.mjs";
 
 const source = readFileSync(new URL("../public/cliente-sw.js", import.meta.url), "utf8");
 const origin = "https://cliente.example.invalid";
@@ -73,4 +74,69 @@ test("customer offline distinguishes network failure from HTTP errors and keeps 
   assert.deepEqual(app.calls, []);
   const disconnected = customerWorker(async () => { throw new TypeError("Network offline"); }, null);
   assert.equal((await disconnected.request("/cliente")).type, "error");
+});
+
+test("customer login renews its offline marker and customer logout expires it", async () => {
+  const offlineCode = loadTs("src/lib/customer/offline-code.ts");
+  const cookie = offlineCode.CUSTOMER_OFFLINE_COOKIE;
+  const result = () => {
+    const cookies = new Map();
+    return { cookies: { set: (name, value, options) => cookies.set(name, { value, options }) }, recorded: cookies };
+  };
+  const next = { NextResponse: { json: result, redirect: result } };
+  const session = loadTs("src/lib/customer/session.ts", {
+    react: { cache: fn => fn }, "next/server": next, "./offline-code": offlineCode,
+  });
+  const admin = { rpc: async () => ({ error: null }) };
+  const first = (await session.finishCustomerLogin(admin, "synthetic-auth-token", false)).recorded.get(cookie);
+  const other = (await session.finishCustomerLogin(admin, "synthetic-new-token", true)).recorded.get(cookie);
+  assert.match(first.value, /^\d{10}\.[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(first.value, other.value);
+  assert.equal(first.options.httpOnly, false);
+  assert.equal(first.options.secure, true);
+  assert.equal(first.options.maxAge, undefined);
+  assert.equal(other.options.maxAge, 30 * 86400);
+  assert.ok(Math.abs(Number(first.value.split(".")[0]) - Date.now() / 1000 - 12 * 3600) <= 2);
+  const logout = loadTs("src/app/api/cliente/sair/route.ts", {
+    "next/server": next,
+    "@/lib/customer/offline-code": offlineCode,
+    "@/lib/customer/session": { ...session, customerToken: async () => null },
+    "@/lib/customer/registration": { registrationToken: async () => null },
+    "@/lib/public-origin": { publicOrigin: () => origin },
+  });
+  const signedOut = await logout.POST(new Request(origin + "/api/cliente/sair", { method: "POST" }));
+  assert.equal(signedOut.recorded.get(cookie).options.maxAge, 0);
+});
+
+test("offline payment code is only rendered for the current unexpired session marker", () => {
+  const html = readFileSync(new URL("../public/cliente-offline.html", import.meta.url), "utf8");
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)[1];
+  const timestamp = Math.floor(Date.now() / 1000);
+  const marker = (time, id) => `${time}.${id.repeat(43)}`;
+  const current = marker(timestamp + 3600, "a");
+  const stale = marker(timestamp - 1, "b");
+  const code = { value: "" };
+  const details = { style: {} };
+  const callbacks = new Map();
+  let saved = { marker: current, value: "codigo-sintetico", at: new Date().toISOString() };
+  const document = {
+    cookie: "__Host-cmp_cliente_offline=" + current,
+    getElementById: (id) => id === "last" ? details : id === "last-code" ? code : {},
+    addEventListener: (event, callback) => callbacks.set(event, callback),
+  };
+  runInNewContext(script, {
+    document, localStorage: { getItem: () => JSON.stringify(saved) }, window: { addEventListener: () => {} },
+  });
+  assert.equal(code.value, "codigo-sintetico");
+  assert.equal(details.style.display, "block");
+  for (const next of ["", marker(timestamp + 3600, "x"), stale]) {
+    document.cookie = next && "__Host-cmp_cliente_offline=" + next;
+    callbacks.get("visibilitychange")();
+    assert.equal(code.value, "");
+    assert.equal(details.style.display, "none");
+  }
+  document.cookie = "__Host-cmp_cliente_offline=" + current;
+  saved = { value: "codigo-legado-sem-sessao" };
+  callbacks.get("visibilitychange")();
+  assert.equal(code.value, "");
 });
