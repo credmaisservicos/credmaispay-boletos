@@ -126,8 +126,8 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
   redirect(`/loja/produtos?salvo=1`);
 }
 
-/** Stock entry, adjustment, loss or return (store admin or staff who sells). */
-export async function adjustStock(formData: FormData) {
+/** Records a manual stock movement after checking the active unit and the staff capability. */
+async function recordStockMovement(formData: FormData): Promise<string | null> {
   const context = await getAccessContext();
   if (!context?.membership?.active || !context.membership.store_id || !storeCan(context.membership, "estoque_movimentar")) redirect("/acesso-negado");
   // "item" is "<product id>" or "<product id>:<variant id>" (one select lists products and their variants).
@@ -136,21 +136,47 @@ export async function adjustStock(formData: FormData) {
   const variantId = variantRaw ? z.uuid().safeParse(variantRaw) : null;
   const reason = field(formData, "reason");
   const quantity = Number(field(formData, "quantity"));
-  const back = field(formData, "back") === "lista" ? "/loja/produtos" : "/loja/produtos/estoque";
   if (!productId.success || (variantId && !variantId.success) || !["entrada", "ajuste_mais", "ajuste_menos", "perda", "devolucao"].includes(reason)
-    || !Number.isInteger(quantity) || quantity < 1 || quantity > 100_000) redirect(`${back}?erro=dados`);
+    || !Number.isInteger(quantity) || quantity < 1 || quantity > 100_000) return "dados";
   const delta = reason === "perda" || reason === "ajuste_menos" ? -quantity : quantity;
-  const { error } = await context.client.rpc("adjust_stock", {
+  const { error, status } = await context.client.rpc("adjust_stock", {
     p_product_id: productId.data, p_variant_id: variantId?.success ? variantId.data : null, p_delta: delta,
     p_reason: reason.startsWith("ajuste") ? "ajuste" : reason, p_note: field(formData, "note").slice(0, 280),
   });
   if (error) {
-    const code = error.code === "42501" ? "permissao" : /variant required/.test(error.message) ? "variacao" : /not tracked/.test(error.message) ? "sem-controle" : "1";
-    redirect(`${back}?erro=${code}`);
+    if (!error.code || status === 502 || status === 503 || status === 504) return "conexao";
+    if (error.code === "42501") return "permissao";
+    if (/variant required/.test(error.message)) return "variacao";
+    return /not tracked/.test(error.message) ? "sem-controle" : "1";
   }
   revalidatePath("/loja/produtos");
   revalidatePath("/loja/produtos/estoque");
-  redirect(`${back}?movimentado=1`);
+  return null;
+}
+
+export async function adjustStock(formData: FormData) {
+  const back = field(formData, "back") === "lista" ? "/loja/produtos" : "/loja/produtos/estoque";
+  const code = await recordStockMovement(formData);
+  redirect(code ? `${back}?erro=${code === "conexao" ? "1" : code}` : `${back}?movimentado=1`);
+}
+
+export type StockFormState = { error?: string; values?: { item: string; reason: string; quantity: string; note: string } };
+
+export async function adjustStockFromForm(_previous: StockFormState, formData: FormData): Promise<StockFormState> {
+  const error = await recordStockMovement(formData);
+  if (error) {
+    const raw = (key: string, max: number) => {
+      const value = formData.get(key);
+      return typeof value === "string" ? value.slice(0, max) : "";
+    };
+    return { error, values: { item: raw("item", 73), reason: raw("reason", 20), quantity: raw("quantity", 12), note: raw("note", 280) } };
+  }
+  const filters = new URLSearchParams({ movimentado: "1" });
+  const product = z.uuid().safeParse(field(formData, "filtro_produto"));
+  const reason = field(formData, "filtro_motivo");
+  if (product.success) filters.set("produto", product.data);
+  if (["entrada", "venda", "cancelamento", "ajuste", "perda", "devolucao"].includes(reason)) filters.set("motivo", reason);
+  redirect(`/loja/produtos/estoque?${filters}`);
 }
 
 /** Quick price change from the catalog card (store admin only, own store; RLS and the entry < price check also apply). */
