@@ -156,9 +156,12 @@ export async function createAnnouncement(_previous: AnnouncementFormState, formD
     const { data: stores } = await query.limit(500);
     const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
     const html = emailLayout({ title, paragraphs: body.split(/\n{2,}/), button: { label: "Abrir no painel da loja", url: `${base}/loja/comunicados` }, note: "Comunicado da CredMaisPay para as lojas parceiras." });
+    // An owner of several units appears in each of them: one e-mail per person.
+    const sent = new Set<string>();
     for (const store of stores ?? []) {
       const { data: members } = await context.client.rpc("store_member_emails", { p_store_id: store.id });
-      const emails = ((members ?? []) as { email: string }[]).map((member) => member.email).filter(Boolean);
+      const emails = [...new Set(((members ?? []) as { email: string }[]).map((member) => member.email?.toLowerCase()).filter((email): email is string => Boolean(email) && !sent.has(email)))];
+      emails.slice(0, 50).forEach((email) => sent.add(email));
       if (!emails.length) continue;
       const response = await fetchProvider("resend", "https://api.resend.com/emails", {
         method: "POST", signal: AbortSignal.timeout(15_000),

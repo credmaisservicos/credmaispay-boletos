@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
   if (!allowsBrowserWrite(request)) return new NextResponse("Origem da solicitação inválida.", { status: 403 });
   const policy = documentPolicy(request);
   const next = (headers?: Headers | null) => {
-    if (!policy) return headers ? NextResponse.next({ request: { headers } }) : NextResponse.next({ request });
+    if (!policy) return privateLinkHeaders(request, headers ? NextResponse.next({ request: { headers } }) : NextResponse.next({ request }));
     const requestHeaders = new Headers(headers ?? request.headers);
     requestHeaders.delete("Content-Security-Policy");
     requestHeaders.set(CSP_REPORT_ONLY, policy);
@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
     response.headers.set(CSP_REPORT_ONLY, policy);
     // Preserve the nonce-bound HTML at the edge, including when an email appears in a panel.
     response.headers.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate, no-transform");
-    return response;
+    return privateLinkHeaders(request, response);
   };
   const config = getPublicSupabaseConfig();
   const localSandbox = process.env.NODE_ENV === "development" && !config;
@@ -94,6 +94,16 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`https://${process.env.STORE_HOST}/previa?link=${encodeURIComponent(demoLink)}`), 307);
   }
   return clearDemoCookies(response, clearDemoSessionCookies);
+}
+
+/** Store signup links carry a secret token: never indexed, cached or sent as referrer (next.config covers the other token routes). */
+function privateLinkHeaders(request: NextRequest, response: NextResponse) {
+  if (!/^\/cadastro-loja\/(acompanhar\/)?[A-Za-z0-9_-]{32}\/?$/.test(request.nextUrl.pathname)) return response;
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  // Keep the stricter nonce policy (no-transform) when the CSP branch already set it.
+  if (!response.headers.get("Cache-Control")?.includes("no-store")) response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
 }
 
 function documentPolicy(request: NextRequest) {

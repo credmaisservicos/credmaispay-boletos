@@ -103,3 +103,15 @@ test("customer session prefers the host cookie and accepts the old name only dur
   assert.equal(await read({ cmp_cliente: legacy }, "2027-02-01T00:00:00Z"), null);
   assert.equal(await read({ "__Host-cmp_cliente": current }), current);
 });
+
+test("store signup links with a token are never indexed, cached or referred", async () => {
+  const proxy = buildProxy();
+  for (const path of [`/cadastro-loja/${"a".repeat(32)}`, `/cadastro-loja/acompanhar/${"B".repeat(32)}`]) {
+    const response = await proxy(new NextRequest(`${store}${path}`, { headers: { accept: "text/html" } }));
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer", path);
+    assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow", path);
+    assert.match(response.headers.get("cache-control") ?? "", /no-store/, path);
+  }
+  const plain = await proxy(new NextRequest(`${store}/cadastro-loja`, { headers: { accept: "text/html" } }));
+  assert.equal(plain.headers.get("referrer-policy"), null);
+});

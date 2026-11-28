@@ -76,7 +76,9 @@ export async function createUploadSession(): Promise<{ ok: boolean; url?: string
 
 /** Code hash bound to the application with a server secret (the browser never sees or chooses it). */
 function codeHash(applicationId: string, code: string) {
-  const secret = process.env.CRON_SECRET ?? process.env.SUPABASE_SECRET_KEY ?? "";
+  const secret = process.env.CRON_SECRET || process.env.SUPABASE_SECRET_KEY;
+  // Never hash with an empty key: a missing secret must stop the verification instead of making codes guessable offline.
+  if (!secret) throw new Error("Customer verification secret is not configured");
   return createHmac("sha256", secret).update(`${applicationId}:${code}`).digest("hex");
 }
 

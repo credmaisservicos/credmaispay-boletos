@@ -52,6 +52,7 @@ O responsável de uma unidade (e só da unidade da requisição) gerencia quem t
 - `unit_staff_scope(unidade)`: quantas **outras** unidades cada pessoa tem, só para a tela oferecer "Remover desta unidade" quando não tira o único acesso e avisar que Desativar bloqueia a conta inteira.
 - Cada chamada revalida no banco: responsável da unidade pedida **e** unidade da requisição (`private.assert_unit_admin`), MFA, trava da linha de `user_memberships` da pessoa (`for update`) contra concorrência. Auditoria: trigger existente (`store.unit_access_*`) mais `store.unit_staff_granted|profile|revoked`.
 - Permissões individuais (quadro de permissões) continuam só para a primeira unidade da pessoa; quem chega por vínculo segue o perfil da unidade.
+- Quem administra a unidade só por vínculo consulta a equipe; dar acesso, mudar perfil e remover exigem o responsável direto (`private.assert_primary_unit_admin`), e a tela só mostra esses controles para ele. A lista de e-mails da equipe e a transferência de solicitação incluem as pessoas vinculadas à unidade.
 
 ## Resumo consolidado (`/unidades/resumo`)
 
@@ -85,7 +86,7 @@ Todo vínculo criado, alterado ou removido gera `audit_events` (`store.unit_acce
 
 ## Notificações
 
-Notificações de uma unidade também são copiadas, uma vez, para quem tem vínculo com ela (trigger por comando em `user_notifications`). Push e e-mail de cobrança por unidade seguem as regras atuais por loja.
+Notificações de uma unidade também são copiadas, uma vez, para quem tem vínculo com ela (trigger por comando em `user_notifications`). Push e e-mail de cobrança por unidade seguem as regras atuais por loja. O aviso de bloqueio pela taxa de adesão e o lembrete de pré-aprovação vencendo chegam também a quem só tem vínculo com a unidade (`private.unit_people`). Migration `202611280511_review_followups.sql`.
 
 O painel da unidade também recebe um sinal ao criar, alterar ou remover uma proposta. Cada aba se inscreve na unidade que o servidor confirmou. O banco verifica o vínculo ativo, a capacidade de ler propostas e o alcance do perfil. O sinal só pede uma nova leitura pelos caminhos normais do painel. Em caso de desconexão, use **Notificações → Atualizar painel**. Migration `202611260411_store_application_refresh.sql`.
 

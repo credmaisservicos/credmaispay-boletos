@@ -204,7 +204,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         <Link className="button-secondary mobile-only" href="#pessoas">Voltar à equipe</Link>
       </section>
 
-      {(candidates.length > 0 || candidatesError) && <section className="detail-card om-rise" id="vincular">
+      {canManageTeam && (candidates.length > 0 || candidatesError) && <section className="detail-card om-rise" id="vincular">
         <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Dar acesso a quem já é de outra unidade</h2><p>Só aparecem funcionários das unidades em que você é responsável.</p></div></div>
         {candidatesError ? <p className="panel-error" role="alert">Não foi possível carregar essas pessoas. <RetryButton /></p> : <ConfirmAction action={grantUnitStaff} hidden={{}} label="Dar acesso a uma pessoa" warning="A pessoa passa a entrar nesta unidade, na hora, só com o perfil escolhido. Ela continua com as outras unidades como estão, e você pode remover este acesso quando quiser. Cada mudança fica registrada." confirmLabel="Confirmo dar acesso a esta unidade">
           <div className="form-field"><label htmlFor="grant-user">Pessoa</label><select id="grant-user" name="user_id" required defaultValue=""><option value="" disabled>Escolha uma pessoa</option>{candidates.map((person) => <option key={person.user_id} value={person.user_id}>{person.display_name ?? person.email} · {person.units}</option>)}</select></div>
