@@ -2,6 +2,19 @@
 
 O item F13-01 do plano pede evidência por papel, tela e ação. As linhas abaixo registram resultados de verificações executadas. Os papéis, critérios e cenários em aberto permanecem na [matriz de permissões e jornadas](matriz-permissoes-e-jornadas.md).
 
+## Cadastros de crédito em 28/11/2026
+
+O release `6eb139a184e5` foi conferido no Chromium com sessões sintéticas e segundo fator do Supabase Auth.
+
+| Papel | Tela ou ação | Resultado observado |
+| --- | --- | --- |
+| Financeiro | Abrir Restrições e Pré-aprovados pelo endereço | O app redirecionou para a fila com a negativa de permissão nos dois casos. Os atalhos ficaram fora do menu. |
+| Financeiro | Consultar proposta em sequência e abrir Conciliação | A proposta mostrou só os dois últimos dígitos do CPF. O histórico não ofereceu o link para a ficha completa. Conciliação abriu normalmente. |
+| Análise e Administração | Abrir os dois cadastros e consultar a proposta | As páginas carregaram e a consulta mostrou o CPF da proposta sintética e o link para a ficha completa. |
+| Financeiro, Análise e unidade de loja | Repetir a leitura dos quatro cadastros no PostgreSQL | A leitura direta do Financeiro foi bloqueada. A Análise conservou acesso. A loja continuou consultando a oferta da própria unidade pela função autorizada. A oferta da outra unidade ficou fora. |
+
+O ensaio no banco foi revertido. As sessões e os vínculos do navegador foram desativados, e a proposta sintética foi removida.
+
 ## Rede de unidades em 28/11/2026
 
 Release `dfb8cfd10136` em homologação. O cenário usou uma matriz, uma filial e uma unidade externa sintéticas. As três contas entraram com segundo fator do Supabase Auth. O funcionário já tinha e-mail confirmado e perfil Vendedor na matriz. A concessão usou essa conta existente.

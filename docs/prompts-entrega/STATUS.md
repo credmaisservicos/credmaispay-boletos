@@ -1,5 +1,7 @@
 # Status da execução
 
+O inventário cobre os 278 itens do plano, dos prompts de entrega e da fase de infraestrutura. Cada linha indica a prova disponível ou a dependência ainda aberta.
+
 ## Dependências para concluir a homologação
 
 - O Asaas de produção mantém os dados bancários pendentes. O estorno real depende da autorização de ação crítica no provedor. O teste da cobrança conjunta depende da liberação do QR Pix no sandbox. [Provas e estado da conta](../qa/homologacao-asaas.md)
@@ -8,6 +10,7 @@
 - A abertura pública depende da observação da CSP, do relatório externo de segurança e da aplicação das regras de borda com acesso autorizado à zona. [Configuração de borda](../security/configuracao-borda.md)
 - A cópia externa depende de destino e chave aprovados. O ensaio completo de recuperação depende de host dedicado. O monitoramento permanente depende de um destino autorizado para alertas. [Backup externo](../runbooks/backup-externo.md) · [Recuperação](../runbooks/recuperacao-desastre.md) · [Monitoramento](../runbooks/README.md#monitoramento-externo)
 - A API para parceiros depende da aprovação das condições comerciais da D19 e de um piloto autorizado. [Contrato da API](../api/README.md) · [Piloto](../qa/piloto.md)
+- Builds que alteram o lockfile dependem da D23 e de um ambiente Linux autorizado fora da VPS. A contingência atual usa uma base Linux conferida para versões com dependências iguais. [Processo de publicação](../arquitetura/backend-e-deploy.md#24-artefato)
 
 ## Entrega de infraestrutura
 
@@ -19,6 +22,7 @@
 | F17-04 | Validado em produção | O teste em staging confirmou o plano somente leitura, a recusa de arquivo alterado e a repetição que preserva o registro original. O aplicador foi usado nos dois ambientes na migration 479. |
 | F17-05 | Validado em staging e publicado | A prova confirmou a espera pelo bloqueio em curso, a ausência de novos disparos e a exibição da pausa e retomada no painel. O agendador de produção foi conferido após a ativação. |
 | F17-06 | Validado | [Modelo](../release/registro/modelo.md) e [registro da publicação](../release/registro/release-14903a0cb1d8.md) versionados. |
+| F17-07 | Decisão D23 pendente | O fluxo por cópia recusou uma base com lockfile diferente e validou as versões com dependências iguais. Falta autorizar o ambiente Linux e demonstrar o fluxo completo com um release que altere o lockfile. [Regra de build](../arquitetura/backend-e-deploy.md#24-artefato) |
 | F17-08 | Feito | O guia do projeto adota o fluxo local e delimita produção e homologação aos projetos Easypanel autorizados. |
 | F17-09 | Validado em staging | Após a migration 479, a imagem anterior respondeu a `/api/ready`, login e CSS no banco atualizado. [Registro da publicação](../release/registro/release-8e281d80e335.md) |
 | F17-10 | Parcial | O verificador fora do VPS confirmou a manutenção dos painéis, a resposta 401 da API e o bloqueio externo da prontidão durante a manutenção. O teste simulado confirma o webhook de alerta. O agendamento permanente e o destino autorizado seguem pendentes. [Monitoramento externo](../runbooks/README.md#monitoramento-externo) |
