@@ -5,6 +5,7 @@
 | Entrega | Evidência | Situação |
 | --- | --- | --- |
 | Estoque em colaboração com o Claude | O commit `9b4d1326` declara a coautoria e é ancestral de `9298c71e3d42`. O ajuste posterior manteve o envio nativo do formulário e restringiu variações ao produto selecionado. | Publicado às 02h27. |
+| Proteção de contratos na limpeza de QA | O Claude corrigiu a limpeza no Antigravity para reconhecer os marcadores sintéticos. O Codex conferiu o diff e a mudança de `tests/e2e/cleanup.sql` em `41f4c8ed`, que preserva o modelo contratual do sistema. | Versionado no histórico que chegou à produção. |
 | Vencidas e página de erro | Histórico da venda paginado, busca preservada e nonce incluído na página 404. | Publicado em `9203e430a558` às 02h58. |
 | Vendas pagas | Catálogo do caixa paginado, fila de leituras de código de barras e tratamento de correspondência ambígua. A venda sintética conferiu os movimentos de estoque. | Publicado em `b1778597f237` às 03h35. |
 | Repasses | Calendário agrega por dia de Brasília e pagina os créditos. O navegador com MFA nativo conferiu o total e a última página. | Publicado em `ae379df035db` às 04h07. |
