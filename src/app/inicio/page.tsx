@@ -16,9 +16,12 @@ export default async function StartPage({ searchParams }: PageProps<"/inicio">) 
   }
   if (context.membership.role === "store_admin") {
     if (context.unit.needsChoice) redirect(matriz === "1" ? "/unidades" : "/inicio/matriz");
-    const { data: offer, error } = await context.client.rpc("store_terms_signing_context");
-    if (!error && offer && typeof offer === "object" && !Array.isArray(offer)
-      && typeof offer.id === "string" && offer.accepted === false) redirect("/loja/contratos");
+    const terms = await context.client.rpc("store_terms_required");
+    if (!terms.error && terms.data === true) {
+      const { data: offer, error } = await context.client.rpc("store_terms_signing_context");
+      if (!error && offer && typeof offer === "object" && !Array.isArray(offer)
+        && typeof offer.id === "string" && offer.accepted === false) redirect("/loja/contratos");
+    }
     redirect("/loja");
   }
   if (context.membership.role === "store_staff") redirect(context.unit.needsChoice ? "/unidades" : "/loja");

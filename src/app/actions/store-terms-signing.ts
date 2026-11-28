@@ -16,7 +16,7 @@ const stateSchema = z.object({ id: z.uuid(), accepted: z.boolean(), challenge_id
 const recipientSchema = z.object({ id: z.uuid(), email: z.email(), phone: z.string().regex(/^\d{10,11}$/) });
 type SigningState = { message?: string; success?: boolean; challenge?: string | null };
 const unavailable = { message: "O aceite está indisponível para esta unidade ou a versão mudou. Atualize a página antes de tentar novamente." };
-const activeChallengeMessage = "Use os códigos enviados para os contatos cadastrados. Se precisar de novos códigos, consulte novamente após 10 minutos.";
+const activeChallengeMessage = "Os códigos já enviados estão vinculados a este pedido. Se precisar de novos códigos, consulte novamente após 10 minutos.";
 
 async function signingAccess() {
   const context = await requireRole(["store_admin"]);
@@ -27,19 +27,20 @@ async function signingAccess() {
   return { ...context, offer: offer.data };
 }
 
-export async function requestStoreTermsCodes(_previous: SigningState, form: FormData): Promise<SigningState> {
+export async function requestStoreTermsCodes(previous: SigningState, form: FormData): Promise<SigningState> {
   const access = await signingAccess();
-  if (!access || access.offer.accepted || form.get("offer") !== access.offer.id) return unavailable;
+  const retry = { challenge: previous.challenge };
+  if (!access || access.offer.accepted || form.get("offer") !== access.offer.id) return { ...retry, ...unavailable };
   if (form.get("intent") === "status") {
     const challenge = access.offer.challenge_id;
     return { success: true, challenge, message: challenge ? activeChallengeMessage : "Confirme a declaração abaixo para solicitar um novo envio." };
   }
-  if (form.get("authority") !== "yes") return { message: "Confirme a declaração de poderes e a leitura dos documentos." };
+  if (form.get("authority") !== "yes") return { ...retry, message: "Confirme a declaração de poderes e a leitura dos documentos." };
   if (access.offer.challenge_id) return { success: true, challenge: access.offer.challenge_id, message: activeChallengeMessage };
 
   const secret = process.env.CRON_SECRET || process.env.SUPABASE_SECRET_KEY;
   const admin = createSupabaseAdminClient();
-  if (!secret || !admin) return unavailable;
+  if (!secret || !admin) return { ...retry, ...unavailable };
   const id = randomUUID();
   const phoneCode = String(randomInt(100000, 1000000));
   let emailCode = String(randomInt(100000, 1000000));
@@ -50,7 +51,7 @@ export async function requestStoreTermsCodes(_previous: SigningState, form: Form
     p_email_hash: storeTermsCodeHash(secret, id, "email", emailCode),
   });
   const recipient = recipientSchema.safeParse(data);
-  if (error || !recipient.success || recipient.data.id !== id) return { message: "Não foi possível iniciar outro envio. Atualize a página ou aguarde os códigos anteriores expirarem." };
+  if (error || !recipient.success || recipient.data.id !== id) return { ...retry, message: "Não foi possível iniciar outro envio. Atualize a página ou aguarde os códigos anteriores expirarem." };
 
   const [phone, email] = await Promise.allSettled([
     sendCustomerMessage({ phone: recipient.data.phone, whatsappText: `CredMaisPay: código ${phoneCode} para o aceite do contrato da loja. Válido por 10 minutos. Não compartilhe com atendentes.`,

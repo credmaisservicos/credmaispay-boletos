@@ -57,6 +57,7 @@ test("signing sends distinct codes only to the contacts returned by the database
 test("consulting signing status clears an expired challenge without sending other codes", async () => {
   const offer = "c9812b68-53e5-4ea8-aed9-7339f5369921";
   let challenge = "4551fc15-9ffb-4ccc-b447-937707716619";
+  let privilegedReads = 0;
   const { requestStoreTermsCodes } = loadTs("src/app/actions/store-terms-signing.ts", {
     zod: { z },
     "@/lib/auth/access": { requireRole: async roles => {
@@ -67,7 +68,7 @@ test("consulting signing status clears an expired challenge without sending othe
       } } };
     } },
     "@/lib/preview/client": { isPreviewMode: async () => false },
-    "@/lib/supabase/admin": { createSupabaseAdminClient: () => assert.fail("status used privileged access") },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => { privilegedReads++; return null; } },
   });
   const form = new FormData();
   form.set("offer", offer);
@@ -77,8 +78,13 @@ test("consulting signing status clears an expired challenge without sending othe
   const next = await requestStoreTermsCodes({}, form);
   assert.equal(next.success, true);
   assert.equal(next.challenge, null);
+  assert.equal(privilegedReads, 0);
   form.delete("intent");
   assert.match((await requestStoreTermsCodes({}, form)).message, /declaração/);
+  form.set("authority", "yes");
+  const failed = await requestStoreTermsCodes(next, form);
+  assert.match(failed.message, /indisponível/);
+  assert.equal(failed.challenge, null);
   form.set("offer", "incorrect-offer");
   form.set("intent", "status");
   assert.match((await requestStoreTermsCodes({}, form)).message, /indisponível/);

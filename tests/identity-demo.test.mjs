@@ -81,16 +81,24 @@ test("post-login routing follows the verified role and requires an active member
     await assert.rejects(start, moved("/loja"));
   }
   let offer;
+  let required = false;
   const reads = [];
   context = {
     membership: { active: true, role: "store_admin" },
     unit: { needsChoice: true },
-    client: { rpc: async name => { reads.push(name); return offer; } },
+    client: { rpc: async name => {
+      reads.push(name);
+      return name === "store_terms_required" ? { data: required, error: null } : offer;
+    } },
   };
   await assert.rejects(StartPage({ searchParams: Promise.resolve({ matriz: "1" }) }), moved("/unidades"));
   assert.deepEqual(reads, []);
   context.unit.needsChoice = false;
   const id = "c9812b68-53e5-4ea8-aed9-7339f5369921";
+  offer = { data: { id, accepted: false }, error: null };
+  await assert.rejects(start, moved("/loja"));
+  assert.deepEqual(reads.splice(0), ["store_terms_required"]);
+  required = true;
   for (const [response, route] of [
     [{ data: { id, accepted: false }, error: null }, "/loja/contratos"],
     [{ data: { id, accepted: true }, error: null }, "/loja"],
@@ -100,7 +108,7 @@ test("post-login routing follows the verified role and requires an active member
     offer = response;
     await assert.rejects(start, moved(route));
   }
-  assert.deepEqual(reads, Array(4).fill("store_terms_signing_context"));
+  assert.deepEqual(reads, Array.from({ length: 4 }, () => ["store_terms_required", "store_terms_signing_context"]).flat());
 });
 
 test("the demo preserves a saved sale alongside requests without installments", () => {
