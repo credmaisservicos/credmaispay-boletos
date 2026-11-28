@@ -42,7 +42,7 @@ Em 28/11/2026, dez ensaios do commit `6387add79f79` passaram no PostgreSQL de ho
 - Confirmação recente para política de crédito e vigência de tarifas.
 - Estornos de parcelas, corrida entre cancelamento e repasse, recuperação de transferência pendente e recuperação de cobranças sem duplicar a baixa.
 
-O limite monetário da aprovação dupla estava sem valor configurado na homologação. No ensaio, o limite foi definido dentro da transação para testar a regra. Os estornos que exigem duas aprovações continuaram sujeitos a essa regra sem valor configurado. A homologação financeira real permanece nas etapas com o Asaas abaixo.
+A conferência encontrou o limite monetário da aprovação dupla sem valor configurado em homologação e produção. No ensaio, o limite foi definido dentro da transação para testar a regra. Os estornos que exigem duas aprovações continuaram sujeitos a essa regra sem valor configurado. A homologação financeira real permanece nas etapas com o Asaas abaixo.
 
 ## Preparar a execução
 
