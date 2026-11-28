@@ -148,7 +148,7 @@ function createPreviewClient(scope: string | null, user: User, networkAdmin = fa
     from: (table: string) => new PreviewQuery(table, scope),
     rpc: (name: string, args?: Record<string, unknown>) => {
       // Read-only RPCs return fictitious data; every other RPC is a write and fails.
-      const result = previewRpc(name, args ?? {}, scope, networkAdmin);
+      const result = previewRpc(name, args ?? {}, scope, networkAdmin, user.id);
       const response = result ? { data: result.data, error: null } : { data: null, error: PREVIEW_ERROR };
       // Like the real builder: awaitable, or narrowed to one row with maybeSingle()/single().
       const one = async () => ({ ...response, data: Array.isArray(response.data) ? response.data[0] ?? null : response.data });

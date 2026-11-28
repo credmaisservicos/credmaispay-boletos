@@ -130,11 +130,23 @@ function previewApplicationRequestList(args: Row, scope: string | null) {
   } };
 }
 
-export function previewRpc(name: string, args: Record<string, unknown>, scope: string | null, networkAdmin = false): { data: unknown } | null {
+export function previewRpc(name: string, args: Record<string, unknown>, scope: string | null, networkAdmin = false, actorId?: string): { data: unknown } | null {
   if (name === "get_field_commission_policy") return scope ? null : { data: { release_event: "entry_paid", delay_days: 0, cancellation: "review" } };
   if (name === "collection_policy_calendar") return { data: { ...table("platform_settings")[0], holidays: table("holidays").map(row => row.day) } };
   if (name === "operator_inactive_monthly_fees") return scope ? null : { data: { count: 0, items: [] } };
   if (name === "application_request_list") return previewApplicationRequestList(args, scope);
+  if (name === "read_audited_sale_contract") {
+    if (actorId === PREVIEW_FIELD_ID) return { data: [] };
+    const contract = table("sale_contracts").find(row => row.sale_id === args.p_sale_id && (!scope || row.store_id === scope));
+    if (!contract) return { data: [] };
+    const { status, template_version, body, body_sha256, created_at, accepted_at, accepted_name,
+      accepted_ip, accepted_user_agent, accepted_pdf_sha256, accepted_channel } = contract;
+    return { data: [{
+      status, template_version, body, body_sha256, created_at, accepted_at, accepted_name,
+      accepted_ip: scope ? null : accepted_ip, accepted_user_agent: scope ? null : accepted_user_agent,
+      accepted_pdf_sha256, accepted_channel,
+    }] };
+  }
   const storeFilter = scope ?? (typeof args.p_store_id === "string" ? args.p_store_id : null);
   const inScope = (row: Row) => !storeFilter || row.store_id === storeFilter;
   const mine = (name: string) => table(name).filter((row) => row.store_id === scope);

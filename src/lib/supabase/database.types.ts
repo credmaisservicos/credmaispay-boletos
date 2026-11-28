@@ -9641,6 +9641,22 @@ export type Database = {
         Args: { p_document_path?: string; p_id: string; p_reason: string }
         Returns: string
       }
+      read_audited_sale_contract: {
+        Args: { p_sale_id: string }
+        Returns: {
+          status: string
+          template_version: number
+          body: string
+          body_sha256: string
+          created_at: string
+          accepted_at: string | null
+          accepted_name: string | null
+          accepted_ip: string | null
+          accepted_user_agent: string | null
+          accepted_pdf_sha256: string | null
+          accepted_channel: string | null
+        }[]
+      }
       reassign_field_seller: {
         Args: {
           p_coordinator_id: string

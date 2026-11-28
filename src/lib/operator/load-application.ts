@@ -82,14 +82,15 @@ export async function loadOperatorApplication(
   const canDecide = inReview && canCredit && (!assignment || assignment.user_id === user.id || operatorCan(operatorMembership.operator_role, "admin"));
   const today = todayInBrazil();
   const [
-    { data: installments }, { data: automatic }, { data: contractRow }, { data: agreementRows }, { data: payoffs },
+    { data: installments }, { data: automatic }, { data: contractRow, error: contractError }, { data: agreementRows }, { data: payoffs },
     { data: proposals }, { data: portalLink }, { data: restriction }, { data: contactRows }, { data: advance, error: advanceError },
     linkedLate, { data: creditExposure }, { data: storeExposure }, { data: cancellationPreview }, { data: cancelBlocker },
     { data: settings }, { data: policyRow }, { data: replies }, { data: messageRows }, { data: audit }, { data: documentAccess },
   ] = await Promise.all([
     sale ? client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, agreement_id, written_off_at, paid_method").eq("sale_id", sale.id).order("installment_number", { ascending: true }) : { data: [] },
     viewSale ? client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", viewSale.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
-    sale ? client.from("sale_contracts").select("status, template_version, body, body_sha256, accepted_pdf_sha256, accepted_channel, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle() : { data: null },
+    viewSale ? client.rpc("read_audited_sale_contract", { p_sale_id: viewSale.id }).maybeSingle()
+      : sale ? client.from("sale_contracts").select("status").eq("sale_id", sale.id).maybeSingle() : { data: null, error: null },
     viewSale ? client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
       .eq("sale_id", viewSale.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1) : { data: [] },
     viewSale ? client.from("sale_payoffs").select("id, status, original_cents, discount_cents, amount_cents, installment_ids, charge_expires_at, paid_at, paid_amount_cents, created_at").eq("sale_id", viewSale.id).order("created_at", { ascending: false }).limit(5) : { data: [] },
@@ -107,7 +108,7 @@ export async function loadOperatorApplication(
     viewSale ? client.rpc("collection_policy_calendar") : { data: null },
     viewConversation ? client.from("reply_templates").select("id, title, body").order("title").limit(200) : { data: [] },
     viewConversation ? client.from("application_messages").select("id, author_side, body, created_at").eq("application_id", id).order("created_at").limit(200) : { data: [] },
-    tab === "historico" ? client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).order("created_at", { ascending: false }).limit(20) : { data: [] },
+    tab === "historico" ? client.from("audit_events").select("id, event_type, created_at").eq("application_id", id).neq("event_type", "contract.accessed").order("created_at", { ascending: false }).limit(20) : { data: [] },
     tab === "historico" ? client.rpc("application_document_access", { p_application_id: id }) : { data: null },
   ]);
   const agreementRow = agreementRows?.[0];
@@ -122,7 +123,7 @@ export async function loadOperatorApplication(
     store, documents, decisions, sale, commitment, signals, openedDocuments,
     assignment, checklist, notes, flags, nextRows, aiReview, similarity, precheckRows, verifications,
     canCredit, canFinance, hasAdvance, tabs, tab, inReview, waitingStore, canDecide, today,
-    installments, automatic, contractRow, payoffs, proposals, portalLink, restriction, contactRows, advance,
+    installments, automatic, contractRow, contractError, payoffs, proposals, portalLink, restriction, contactRows, advance,
     advanceError, linkedLate, creditExposure, storeExposure, cancellationPreview, cancelBlocker, settings,
     replies, messageRows, audit, documentAccess, agreement, policy, secondReview: reviewRows?.[0], secondReviewError,
   };

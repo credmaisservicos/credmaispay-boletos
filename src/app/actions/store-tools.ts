@@ -226,8 +226,8 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
   if (!storeCan(context.membership!, "propostas_aceite")) return { message: "Seu perfil não pode registrar o aceite do contrato." };
   const saleId = z.uuid().safeParse(field(formData, "sale_id"));
   if (!saleId.success || formData.get("agree") !== "yes") return { message: "O cliente precisa marcar que leu e concorda." };
-  const { data: contract, error: contractError } = await context.client.from("sale_contracts")
-    .select("body, body_sha256, template_version, status").eq("sale_id", saleId.data).maybeSingle();
+  const { data: contract, error: contractError } = await context.client
+    .rpc("read_audited_sale_contract", { p_sale_id: saleId.data }).maybeSingle();
   if (contractError || !contract) return { message: "Não foi possível localizar o contrato desta venda." };
   const accepted = async (): Promise<CounterAcceptState> => {
     const entryCharge = await issueEntryCharge(context.client, saleId.data, "customer_pix", true);

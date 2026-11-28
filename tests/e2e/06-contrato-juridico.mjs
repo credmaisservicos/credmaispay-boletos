@@ -60,7 +60,7 @@ try {
   await rpc(A, "start_application_review", { p_application_id: app.id });
   await rpc(A, "review_application", { p_application_id: app.id, p_action: "approved", p_reason: null, p_approved_sale_amount_cents: 100000, p_approved_entry_cents: 10000, p_approved_installment_count: 6, p_approved_addon_rate_bps: 100, p_valid_until: day(7) });
   const saleId = (await rpc(S, "complete_sale", { p_application_id: app.id, p_first_due_on: day(30) })).data;
-  const contract = (await get(S, `sale_contracts?sale_id=eq.${saleId}&select=body`)).data?.[0]?.body ?? "";
+  const contract = (await rpc(S, "read_audited_sale_contract", { p_sale_id: saleId })).data?.[0]?.body ?? "";
   check("nenhum campo sem preencher", contract.length > 1000 && !contract.includes("{{"), contract.match(/\{\{\w+\}\}/)?.[0] ?? "");
   check("informa valor financiado, acréscimo e total a prazo", contract.includes("Valor parcelado: R$ 900,00") && contract.includes("Total a prazo (entrada + parcelas): R$"));
   check("informa taxa efetiva mensal e anual", /Taxa efetiva: \d+,\d{2}% ao mês \(\d+,\d{2}% ao ano\)/.test(contract), contract.match(/Taxa efetiva:[^\n]*/)?.[0] ?? "");

@@ -9,7 +9,10 @@ const read = path => readFileSync(new URL(path, root), "utf8");
 test("contract PDF records an authorized access before loading signed storage", () => {
   const route = read("src/app/api/contratos/[saleId]/route.ts");
   const migration = read("supabase/migrations/202611210222_contract_access_and_portal_serialization.sql");
-  assert.ok(route.indexOf('await context.client.rpc("audit_sale_contract_access"') < route.indexOf("await loadAcceptedContractPdf"));
+  const projection = read("supabase/migrations/202611280509_audited_sale_contract_fields.sql");
+  const authorizedRead = route.indexOf('await context.client.rpc("read_audited_sale_contract"');
+  assert.ok(authorizedRead >= 0 && authorizedRead < route.indexOf("await loadAcceptedContractPdf"));
+  assert.match(projection, /perform public\.audit_sale_contract_access\(p_sale_id\);[\s\S]*from public\.sale_contracts/);
   assert.match(migration, /create function public\.audit_sale_contract_access\(p_sale_id uuid\)/i);
   assert.match(migration, /private\.can_see_sale\(p_sale_id\)/);
   assert.match(migration, /contract\.accessed/);
@@ -46,18 +49,15 @@ test("contract download uses the sale ID for private storage only after authoriz
   const calls = [];
   let auditError = null;
   let acceptedSha = "a".repeat(64);
-  const query = {
-    select(fields) { calls.push("select"); assert.doesNotMatch(fields, /accepted_pdf_path/); return this; },
-    eq(field, value) { assert.equal(field, "sale_id"); assert.equal(value, sale); return this; },
-    async maybeSingle() { return { data: { body: "Contrato de homologação", accepted_pdf_sha256: acceptedSha } }; },
-  };
   const context = { membership: { active: true }, client: {
-    from(table) { assert.equal(table, "sale_contracts"); return query; },
-    async rpc(name, args) {
-      assert.equal(name, "audit_sale_contract_access");
+    rpc(name, args) {
+      assert.equal(name, "read_audited_sale_contract");
       assert.equal(args.p_sale_id, sale);
-      calls.push("audit");
-      return { error: auditError };
+      calls.push("audited projection");
+      return { maybeSingle: async () => ({
+        data: auditError ? null : { body: "Contrato de homologação", accepted_pdf_sha256: acceptedSha },
+        error: auditError,
+      }) };
     },
   } };
   const { GET } = loadTs("src/app/api/contratos/[saleId]/route.ts", {
@@ -70,12 +70,17 @@ test("contract download uses the sale ID for private storage only after authoriz
   const request = () => GET(new Request("https://test.invalid"), { params: Promise.resolve({ saleId: sale }) });
 
   assert.deepEqual(new Uint8Array(await (await request()).arrayBuffer()), bytes);
-  assert.deepEqual(calls.splice(0), ["select", "audit", "private blob"]);
+  assert.deepEqual(calls.splice(0), ["audited projection", "private blob"]);
   auditError = { code: "42501" };
   assert.equal((await request()).status, 404);
-  assert.deepEqual(calls.splice(0), ["select", "audit"]);
+  assert.deepEqual(calls.splice(0), ["audited projection"]);
   auditError = null;
   acceptedSha = null;
   assert.equal(await (await request()).text(), "legacy contract");
-  assert.deepEqual(calls, ["select", "audit"]);
+  assert.deepEqual(calls.splice(0), ["audited projection"]);
+  const invalid = await GET(new Request("https://test.invalid"), {
+    params: Promise.resolve({ saleId: "-".repeat(36) }),
+  });
+  assert.equal(invalid.status, 404);
+  assert.deepEqual(calls, []);
 });

@@ -235,8 +235,9 @@ test("store counter removes the uploaded PDF when its acceptance RPC fails", asy
   const removals = [];
   const contract = { body: "Contrato da loja.", body_sha256: "a".repeat(64), template_version: 3, status: "pending" };
   const client = {
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: contract, error: null }) }) }) }),
-    rpc: async () => ({ data: null, error: { message: "database unavailable" } }),
+    rpc: (name) => name === "read_audited_sale_contract"
+      ? { maybeSingle: async () => ({ data: contract, error: null }) }
+      : Promise.resolve({ data: null, error: { message: "database unavailable" } }),
   };
   const admin = { storage: { from: () => ({ upload: async () => ({ error: null }), remove: async paths => { removals.push(...paths); return { error: null }; } }) } };
   const { counterAcceptContract } = load("../src/app/actions/store-tools.ts", {

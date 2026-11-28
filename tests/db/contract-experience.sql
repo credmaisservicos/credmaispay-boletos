@@ -26,7 +26,8 @@ do $$declare c public.sale_contracts; denied boolean:=false; begin
   perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.contract.owner'),'role','authenticated','aal','aal2')::text,true);
   perform public.regenerate_sale_contract(c.sale_id);
   if not exists(select 1 from public.sale_contracts where id=c.id and body_sha256=c.body_sha256 and status='pending') then raise exception 'regeneration changed identity or financial text'; end if;
-  update public.sale_contracts set status='accepted',accepted_at=now(),accepted_name='Cliente Contrato QA',accepted_sha256=body_sha256 where id=c.id;
+  update public.sale_contracts set status='accepted',accepted_at=now(),accepted_name='Cliente Contrato QA',accepted_sha256=body_sha256,
+    accepted_ip='203.0.113.42',accepted_user_agent='CredMaisPay Contract QA' where id=c.id;
   begin update public.sale_contracts set body='MUTATED' where id=c.id;
   exception when sqlstate '55000' then denied:=true; end;
   if not denied then raise exception 'accepted text was changed'; end if;

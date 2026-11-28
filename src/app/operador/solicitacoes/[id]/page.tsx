@@ -77,7 +77,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     application, query, customer, store, documents, decisions, sale, commitment, signals, openedDocuments,
     assignment, checklist, notes, flags, nextRows, aiReview, similarity, precheckRows, verifications,
     canCredit, canFinance, hasAdvance, tabs, tab, inReview, waitingStore, canDecide, today,
-    installments, automatic, contractRow, payoffs, proposals, portalLink, restriction, contactRows, advance,
+    installments, automatic, contractRow, contractError, payoffs, proposals, portalLink, restriction, contactRows, advance,
     advanceError, linkedLate, creditExposure, storeExposure, cancellationPreview, cancelBlocker, settings,
     replies, messageRows, audit, documentAccess, agreement, policy, secondReview, secondReviewError,
   } = data;
@@ -445,7 +445,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <aside className="sd-col">
         {sale && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} manual={{ returnTo: `/operador/solicitacoes/${application.id}`, today, canReverse: canFinance && sale.status !== "cancelled" }} automatic={automatic} /></div>}
         {sale && sale.status !== "cancelled" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
-        {sale && <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />}
+        {sale && (contractError && contractError.code !== "P0002" ? <p className="panel-error" role="alert">Não foi possível consultar o contrato.</p>
+          : <ContractCard contract={contractRow as SaleContract | null} area="operator" saleId={sale.id} applicationId={application.id} canManage={canFinance} />)}
         {sale && <SignatureCard client={client} saleId={sale.id} storeId={application.store_id} customerName={customer.full_name} canSign={false} />}
         </aside>
       </div>

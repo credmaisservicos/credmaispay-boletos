@@ -53,6 +53,7 @@ export const NOTIFICATION_LABELS: Record<string, string> = {
 };
 
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
+  "contract.accessed": "Contrato consultado",
   "lgpd.self_export": "Cliente baixou os próprios dados (LGPD)",
   "application.transferred": "Solicitação transferida de responsável",
   "sale.cancellation_decided": "Pedido de cancelamento decidido",

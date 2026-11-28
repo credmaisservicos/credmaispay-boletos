@@ -24,7 +24,7 @@ export async function loadStoreApplication({ client, membership, storeId }: Awai
     client.from("sales").select("id, status, sale_amount_cents, entry_cents, installment_count, installment_cents, payment_frequency, addon_rate_bps, total_installments_cents, commission_rate_bps, commission_cents, entry_status, entry_charge_id, entry_pix_copy_paste, entry_charge_expires_at, entry_charge_method, entry_paid_at, payout_model, late_fee_bps, late_interest_monthly_bps")
       .eq("application_id", id).maybeSingle(),
     client.from("audit_events").select("id, event_type, created_at")
-      .eq("application_id", id).neq("event_type", "document.accessed").order("created_at", { ascending: false }).limit(20),
+      .eq("application_id", id).neq("event_type", "document.accessed").neq("event_type", "contract.accessed").order("created_at", { ascending: false }).limit(20),
     client.from("customer_verifications").select("channel, destination_hint, created_at, expires_at, verified_at, attempts").eq("application_id", id).order("created_at", { ascending: false }).limit(10),
     client.from("document_reviews").select("document_id, issue").eq("application_id", id),
     client.from("application_ratings").select("rating, comment").eq("application_id", id).maybeSingle(),
@@ -51,8 +51,8 @@ export async function loadStoreApplication({ client, membership, storeId }: Awai
       ? client.from("installments").select("id, installment_number, due_on, amount_cents, status, boleto_url, digitable_line, agreement_id")
         .eq("sale_id", sale.id).order("installment_number", { ascending: true })
       : { data: [] },
-    sale
-      ? client.from("sale_contracts").select("status, template_version, body, body_sha256, accepted_pdf_sha256, accepted_channel, created_at, accepted_at, accepted_name, accepted_ip, accepted_user_agent").eq("sale_id", sale.id).maybeSingle()
+    sale && storeCan(membership, "documentos_ler")
+      ? client.rpc("read_audited_sale_contract", { p_sale_id: sale.id }).maybeSingle()
       : { data: null, error: null },
     sale
       ? client.from("agreements").select("id, status, original_cents, late_charges_cents, discount_cents, total_cents, entry_cents, store_share_cents, note, created_at")
@@ -78,6 +78,6 @@ export async function loadStoreApplication({ client, membership, storeId }: Awai
 
   return { application, customer, documents, documentsError, decisions, sale, events, verifications, flags, flagsError,
     rating, messageRows, precheckRows, members, feeSettings, storeFees, documentAccess, automatic, cancellationRows, cancellationPreview,
-    delivery, deliveryError, installments, contractRow, contractError, portalLink, advance, advanceError, payoutStore, payoutStoreError,
-    cancelBlocker, agreement };
+    delivery, deliveryError, installments, contractRow, contractError: contractError?.code === "P0002" ? null : contractError,
+    portalLink, advance, advanceError, payoutStore, payoutStoreError, cancelBlocker, agreement };
 }

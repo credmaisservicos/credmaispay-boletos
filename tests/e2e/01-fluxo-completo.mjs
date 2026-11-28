@@ -109,7 +109,7 @@ try {
   check("loja conclui a venda", saleRes.ok && typeof saleId === "string", JSON.stringify(saleRes.data).slice(0, 160));
   const inst = (await service("GET", `/rest/v1/installments?sale_id=eq.${saleId}&select=id,installment_number,amount_cents,due_on,status&order=installment_number`)).data;
   check("3 parcelas criadas", inst.length === 3);
-  const contract = (await get(S, `sale_contracts?sale_id=eq.${saleId}&select=status,body,body_sha256`)).data?.[0];
+  const contract = (await rpc(S, "read_audited_sale_contract", { p_sale_id: saleId })).data?.[0];
   check("contrato gerado com valores em reais", contract?.status === "pending" && contract.body.includes("R$ 900,00") && contract.body.includes(formatCpf(QA_CPF)));
   check("outra loja não vê o contrato", empty(await get(SB, `sale_contracts?sale_id=eq.${saleId}&select=id`)));
   const link = (await rpc(S, "create_portal_link", { p_sale_id: saleId })).data;
