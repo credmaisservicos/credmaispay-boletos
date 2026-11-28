@@ -9,6 +9,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
+import { storeAnnouncementReturn } from "@/lib/operator/announcement-return";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { validCpf } from "@/lib/validation/cpf";
 import { isPreviewMode } from "@/lib/preview/client";
@@ -167,11 +168,12 @@ export async function retryMaterialCleanup(data: FormData) {
 }
 
 export async function editStoreAnnouncement(data: FormData) {
-  const context = await operator(), id = uuid(data), back = "/operador/comunicados";
+  const context = await operator(true), id = uuid(data);
   const title = field(data, "title"), body = field(data, "body"), audience = field(data, "audience"), when = field(data, "visible_from") !== field(data, "original_from") ? field(data, "visible_from") : "";
-  if (!id.success || title.length < 3 || title.length > 120 || body.length < 3 || body.length > 4000 || (when && !instant(when)) || (audience && !["all", "segment", "store"].includes(audience)) || (audience === "segment" && !field(data, "segment")) || (audience === "store" && !z.uuid().safeParse(field(data, "store_id")).success)) done(back, false);
+  if (!id.success || title.length < 3 || title.length > 120 || body.length < 3 || body.length > 4000 || (when && !instant(when)) || (audience && !["all", "segment", "store"].includes(audience)) || (audience === "segment" && !field(data, "segment")) || (audience === "store" && !z.uuid().safeParse(field(data, "store_id")).success)) redirect(storeAnnouncementReturn("erro=editar", data.get("pagina")));
   const { error } = await context.client.rpc("edit_store_announcement", { p_id: id.data, p_title: title, p_body: body, p_visible_from: when ? instant(when) : null, p_audience: audience || null, p_segment: field(data, "segment") || null, p_store_id: audience === "store" ? field(data, "store_id") : null });
-  revalidatePath("/loja/comunicados"); done(back, !error);
+  revalidatePath("/loja/comunicados"); revalidatePath("/operador/comunicados");
+  redirect(storeAnnouncementReturn(error ? "erro=editar" : "editado=1", data.get("pagina")));
 }
 
 export async function editCustomerAnnouncement(data: FormData) {
@@ -183,11 +185,13 @@ export async function editCustomerAnnouncement(data: FormData) {
 }
 
 export async function duplicateAnnouncement(data: FormData) {
-  const customer = field(data, "customer") === "yes", context = await operator(customer), id = uuid(data), when = instant(field(data, "visible_from"));
+  const customer = field(data, "customer") === "yes", context = await operator(true), id = uuid(data), when = instant(field(data, "visible_from"));
   const back = customer ? "/operador/avisos-clientes" : "/operador/comunicados";
-  if (!id.success || !when || Date.parse(when) <= Date.now()) done(back, false);
+  const failed = (): never => customer ? done(back, false) : redirect(storeAnnouncementReturn("erro=gestao", data.get("pagina")));
+  if (!id.success || !when || Date.parse(when) <= Date.now()) return failed();
   const { error } = await context.client.rpc("duplicate_admin_announcement", { p_id: id.data, p_customer: customer, p_visible_from: when });
-  done(back, !error, "duplicado");
+  if (error) failed();
+  done(back, true, "duplicado");
 }
 
 export async function editHoliday(data: FormData) {

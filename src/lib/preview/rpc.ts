@@ -141,6 +141,31 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   const liveSales = () => mine("sales").filter((row) => row.status !== "cancelled");
   const appOf = (sale: Row) => table("applications").find((row) => row.id === sale.application_id);
 
+  if (name === "operator_announcement_page" && !scope) {
+    const all = table("store_announcements").slice()
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)));
+    const active = table("stores").filter(row => row.active && !String(row.slug ?? "").startsWith("loja-teste-qa-"));
+    const bySegment = new Map<string, number>();
+    for (const row of active) if (typeof row.segment === "string") bySegment.set(row.segment, (bySegment.get(row.segment) ?? 0) + 1);
+    const reads = new Map<unknown, Set<unknown>>();
+    for (const row of table("store_announcement_reads")) {
+      const stores = reads.get(row.announcement_id) ?? new Set<unknown>();
+      stores.add(row.store_id);
+      reads.set(row.announcement_id, stores);
+    }
+    const byStoreId = new Map(active.map(store => [store.id, store.name]));
+    const page = Math.min(Number(args.p_page) || 1, Math.max(1, Math.ceil(all.length / 50)));
+    const now = new Date().toISOString();
+    return { data: { count: all.length, page, segments: [...bySegment.keys()].sort(),
+      scheduled: all.filter(row => !row.cancelled_at && String(row.visible_from) > now).length,
+      cancelled: all.filter(row => row.cancelled_at).length,
+      read_total: all.reduce((sum, row) => sum + (reads.get(row.id)?.size ?? 0), 0),
+      rows: all.slice((page - 1) * 50, page * 50).map(row => ({ ...row,
+        read_count: reads.get(row.id)?.size ?? 0, target_name: byStoreId.get(row.store_id) ?? null,
+        target_count: row.audience === "store" ? 1 : row.audience === "segment" ? bySegment.get(String(row.segment)) ?? 0 : active.length,
+      })),
+    } };
+  }
   if (name === "operator_sales_page" && !scope) {
     const query = String(args.p_query ?? "").toLocaleLowerCase("pt-BR"), digits = query.replace(/\D/g, "");
     const active = table("sales").filter(sale => inScope(sale) && (!args.p_status || sale.status === args.p_status)

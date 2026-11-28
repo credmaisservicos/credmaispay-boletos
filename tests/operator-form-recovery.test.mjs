@@ -159,14 +159,30 @@ for (const [path, component, values, props] of [
   });
 }
 
-function callerPage(route, userId, params = {}) {
+function callerPage(route, userId, params = {}, role = "admin") {
   const record = route === "custos" ? { id: params.editar, competence: "2026-11-01", category: "administrativo", description: `Registro ${params.editar}`, amount_cents: 10000, status: "planned" } : { id: params.editar, name: `Registro ${params.editar}`, contact: "Contato", owner_id: id, stage: "new", next_contact_on: null, notes: "Notas" };
   const query = { select() { return this; }, eq() { return this; }, in() { return this; }, not() { return this; }, order() { return this; }, limit() { return this; }, range() { return this; }, maybeSingle: async () => ({ data: record, error: null }), then(resolve) { resolve({ data: [], error: null, count: 0 }); } };
-  const context = async () => ({ user: { id: userId }, membership: { operator_role: "admin" }, client: { from: () => query, rpc: async name => ({ data: name === "operator_team" && route === "prospeccao" ? [{ user_id: id, email: "Admin", active: true, operator_role: "admin" }] : null, error: null }) } });
+  const context = async () => ({
+    user: { id: userId }, membership: { operator_role: role },
+    client: {
+      from() { assert.equal(role, "admin"); return query; },
+      rpc: async (name, args) => {
+        if (name === "operator_announcement_page") {
+          assert.equal(args.p_page, Number(params.pagina ?? 1));
+          return { data: { count: 101, page: args.p_page, scheduled: 0, cancelled: 0, read_total: 2, segments: [],
+            rows: [{ id, title: "Comunicado QA", body: "Texto QA", audience: "all", target_count: 6, read_count: 2,
+              created_at: "2026-11-12T10:00:00Z", visible_from: "2026-11-12T10:00:00Z", cancelled_at: null, notified_at: null }],
+          }, error: null };
+        }
+        return { data: name === "operator_team" && route === "prospeccao" ? [{ user_id: id, email: "Admin", active: true, operator_role: "admin" }] : null, error: null };
+      },
+    },
+  });
   const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
   const imports = {
     "next/link": { __esModule: true, default: "Link" }, "lucide-react": components,
     "@/lib/operator/context": { requireOperatorPermission: context, requireOperator: context },
+    "@/components/list-pagination": { positivePage: value => Number(value ?? 1), ListPagination: "ListPagination" },
     "@/lib/queries/batch": load("../src/lib/queries/batch.ts", { "server-only": {} }),
     "@/lib/commercial-reporting": commercial, "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: {}, operatorCan: role => role === "admin" },
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-10", formatCents: String, formatDay: String, formatDateTime: String },
@@ -215,6 +231,47 @@ test("announcement and invitation callers reset drafts across signed-in operator
   }
 });
 
+test("read-only operator receives exact announcement totals and pagination without loading all store options", async () => {
+  const tree = await callerPage("comunicados", "operator-a", { pagina: "3" }, "finance");
+  assert.equal(nodes(tree, node => node.type === "AnnouncementForm").length, 0);
+  const [pager] = nodes(tree, node => node.type === "ListPagination");
+  assert.equal(pager.props.count, 101);
+  assert.equal(pager.props.page, 3);
+  assert.equal(pager.props.href(2), "/operador/comunicados?pagina=2#comunicados-enviados");
+});
+
+test("announcement edits and cancellations preserve the validated page and reauthorize the administrator", async () => {
+  let role = "admin", fail = false;
+  const calls = [];
+  const imports = {
+    "next/cache": { revalidatePath() {} },
+    "next/navigation": { redirect(path) { throw new Error(path); } },
+    "@/lib/operator/permissions": { operatorCan: (value, permission) => value === "admin" && permission === "admin" },
+    "@/lib/operator/announcement-return": load("../src/lib/operator/announcement-return.ts", {}),
+    "@/lib/auth/access": { getAccessContext: async () => ({
+      membership: { active: true, role: "operator", operator_role: role },
+      client: { rpc: async (name, args) => { calls.push([name, args]); return { error: fail ? { code: "40001" } : null }; } },
+    }) },
+  };
+  for (const path of ["../src/app/actions/admin-management.ts", "../src/app/actions/operator-edits.ts"]) {
+    for (const [, name] of readFileSync(new URL(path, import.meta.url), "utf8").matchAll(/from "(@\/[^"]+)"/g)) imports[name] ??= {};
+  }
+  const { editStoreAnnouncement } = load("../src/app/actions/admin-management.ts", imports);
+  const { cancelStoreAnnouncement } = load("../src/app/actions/operator-edits.ts", imports);
+  const data = formData({ id, title: "Comunicado QA", body: "Texto de teste", reason: "Motivo de teste", pagina: "2" });
+  await assert.rejects(editStoreAnnouncement(data), { message: "/operador/comunicados?editado=1&pagina=2#comunicados-enviados" });
+  await assert.rejects(cancelStoreAnnouncement(data), { message: "/operador/comunicados?cancelado=1&pagina=2#comunicados-enviados" });
+  fail = true;
+  await assert.rejects(editStoreAnnouncement(data), { message: "/operador/comunicados?erro=editar&pagina=2#comunicados-enviados" });
+  await assert.rejects(cancelStoreAnnouncement(data), { message: "/operador/comunicados?erro=cancelar&pagina=2#comunicados-enviados" });
+  data.set("pagina", "2&loja=outra");
+  await assert.rejects(editStoreAnnouncement(data), { message: "/operador/comunicados?erro=editar" });
+  assert.equal(calls.length, 5);
+  role = "finance";
+  await assert.rejects(editStoreAnnouncement(data), { message: "/acesso-negado" });
+  await assert.rejects(cancelStoreAnnouncement(data), { message: "/operador/comunicados?erro=permissao" });
+  assert.equal(calls.length, 5);
+});
 test("delivery review returns to its queue, including on a conflicting update", async () => {
   const calls = [];
   let conflict = false;

@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
+import { storeAnnouncementReturn } from "@/lib/operator/announcement-return";
 import { isQuickTime, quickTime } from "@/lib/operator/quick-times";
 import { parseTaskDateTime } from "@/lib/operator/task-date";
 import { taskLinks } from "@/lib/operator/task-links";
@@ -142,34 +143,34 @@ export async function updateCustomerAnnouncement(formData: FormData) {
 // ---- Store announcements (any operator, same as creating) ----------------------------------------
 export async function updateStoreAnnouncement(formData: FormData) {
   const back = "/operador/comunicados";
-  const context = await operatorAction(null, back);
+  const context = await operatorAction("admin", back);
   const id = z.uuid().safeParse(field(formData, "id"));
   const title = field(formData, "title"), body = field(formData, "body");
   // The time is sent only when changed (an unchanged schedule may already be in the past, waiting for the cron).
   const when = field(formData, "visible_from") === field(formData, "original_from") ? "" : field(formData, "visible_from");
   const visibleFrom = when ? localDateTime(when) : null;
   if (!id.success || title.length < 3 || title.length > 120 || body.length < 3 || body.length > 4000 || (when && (!visibleFrom || visibleFrom.getTime() <= Date.now()))) {
-    redirect(withParam(back, "erro=editar"));
+    redirect(storeAnnouncementReturn("erro=editar", formData.get("pagina")));
   }
   const { error } = await context.client.rpc("update_store_announcement", { p_id: id.data, p_title: title, p_body: body, p_visible_from: visibleFrom ? visibleFrom.toISOString() : null });
-  if (error) redirect(withParam(back, "erro=editar"));
+  if (error) redirect(storeAnnouncementReturn("erro=editar", formData.get("pagina")));
   revalidatePath(back);
   revalidatePath("/loja/comunicados");
-  redirect(withParam(back, "editado=1"));
+  redirect(storeAnnouncementReturn("editado=1", formData.get("pagina")));
 }
 
 export async function cancelStoreAnnouncement(formData: FormData) {
   const back = "/operador/comunicados";
-  const context = await operatorAction(null, back);
+  const context = await operatorAction("admin", back);
   const id = z.uuid().safeParse(field(formData, "id"));
   const reason = reasonOf(formData);
-  if (!id.success || !reason.success) redirect(withParam(back, "erro=cancelar"));
+  if (!id.success || !reason.success) redirect(storeAnnouncementReturn("erro=cancelar", formData.get("pagina")));
   const { error } = await context.client.rpc("cancel_store_announcement", { p_id: id.data, p_reason: reason.data });
-  if (error) redirect(withParam(back, "erro=cancelar"));
+  if (error) redirect(storeAnnouncementReturn("erro=cancelar", formData.get("pagina")));
   revalidatePath(back);
   revalidatePath("/loja/comunicados");
   revalidatePath("/loja");
-  redirect(withParam(back, "cancelado=1"));
+  redirect(storeAnnouncementReturn("cancelado=1", formData.get("pagina")));
 }
 
 // ---- Collection promises (finance) ----------------------------------------------------------------
