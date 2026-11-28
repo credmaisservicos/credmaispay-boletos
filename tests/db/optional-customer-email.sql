@@ -6,7 +6,7 @@ declare
   v_other uuid:=current_setting('qa.delivery.customer_b')::uuid;
   v_store uuid:=current_setting('qa.delivery.store_a')::uuid;
   v_store_b uuid:=current_setting('qa.delivery.store_b')::uuid;
-  v_operator uuid:=gen_random_uuid(); v_cpf text; v_legacy text; v_data jsonb; v_token text:=repeat('U',43);
+  v_operator uuid:=gen_random_uuid(); v_registration uuid; v_cpf text; v_legacy text; v_data jsonb; v_token text:=repeat('U',43);
 begin
   select cpf into v_cpf from public.customers where id=v_customer;
   v_legacy:='sem-email+'||v_cpf||'@cliente.invalid';
@@ -56,7 +56,13 @@ begin
     raise exception 'registration accepted an obsolete importer-only email';
   exception when invalid_parameter_value then null;
   end;
-  if public.save_customer_registration(null,v_store,v_data||'{"cpf":"52998224725","email":"cadastro@example.test"}') is null then
+  begin
+    perform public.save_customer_registration(null,v_store,v_data||'{"cpf":"52998224725","full_name":"Titular anonimizado","email":"cadastro@example.test"}');
+    raise exception 'registration accepted the anonymization marker';
+  exception when invalid_parameter_value then null;
+  end;
+  v_registration:=public.save_customer_registration(null,v_store,v_data||'{"cpf":"52998224725","email":"cadastro@example.test"}');
+  if v_registration is null then
     raise exception 'registration rejected a valid new customer';
   end if;
   begin
@@ -71,6 +77,18 @@ begin
     raise exception 'explicit edit manufactured email or changed verified destinations';
   end if;
   reset role;
+
+  update public.customers set full_name='Titular anonimizado',phone='',email='' where id=v_registration;
+  set local role authenticated;
+  begin
+    perform public.save_customer_registration(v_registration,v_store,v_data||'{"cpf":"52998224725","email":"cadastro@example.test"}');
+    raise exception 'registration reopened anonymized data';
+  exception when sqlstate 'P04A1' then null;
+  end;
+  reset role;
+  if not exists(select 1 from public.customers where id=v_registration and full_name='Titular anonimizado' and phone='' and email='') then
+    raise exception 'anonymized record changed';
+  end if;
 
   insert into public.customers(store_id,created_by,full_name,cpf,phone,email)
     values(v_store_b,current_setting('qa.delivery.user_b')::uuid,'Cadastro transferível QA',v_cpf,'11990000000',null);

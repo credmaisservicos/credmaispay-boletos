@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { saveCustomerRegistration, type CustomerRegistrationState } from "@/app/actions/customer-management";
 import { isLegacyImportedCustomerEmail } from "@/lib/customer/email";
+import { isAnonymizedRegistration } from "@/lib/customer/registration-name";
 import { fillAddressFromCep, UFS } from "@/lib/ui/cep";
 import { maskCep, maskCpf, maskPhone } from "@/lib/ui/masks";
 
@@ -27,6 +28,8 @@ export function CustomerRegistrationForm({ customer, contactsLocked = false, rec
   useEffect(() => {
     if (state.error) errorRef.current?.focus();
   }, [state]);
+  if (customer && isAnonymizedRegistration(customer)) return <p role="status">Este cadastro está anonimizado.</p>;
+
   const existingEmail = customer && !isLegacyImportedCustomerEmail(customer.cpf, customer.email) ? customer.email : null;
 
   const input = (name: keyof CustomerRegistration, label: string, maxLength: number, type = "text") => {

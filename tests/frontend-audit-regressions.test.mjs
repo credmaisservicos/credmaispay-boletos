@@ -332,7 +332,8 @@ test("operator palette seals documents through the operator guard and returns to
 // 6 — registration errors hand the typed values back
 test("customer registration returns the typed values on error", async () => {
   const calls = [];
-  const client = { rpc: async (name) => { calls.push(name); return { data: null, error: { code: "23505" } }; } };
+  let failure = "23505";
+  const client = { rpc: async (name) => { calls.push(name); return { data: null, error: { code: failure } }; } };
   const actions = loadModule(src("app/actions/customer-management.ts"), {
     "next/cache": { revalidatePath() {} }, "next/navigation": { redirect: (path) => { throw new Error(path); } },
     "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "store_admin", store_id: "00000000-0000-4000-8000-000000000001" } }) },
@@ -353,11 +354,30 @@ test("customer registration returns the typed values on error", async () => {
   const invalidBirth = await actions.saveCustomerRegistration({}, form({ ...typed, birth_date: "0000-01-01" }));
   assert.match(invalidBirth.error, /data de nascimento/);
   assert.equal(invalidBirth.values.birth_date, "0000-01-01");
-  assert.equal(calls.length, 1, "the invalid CPF never reaches the database");
+  const reservedName = await actions.saveCustomerRegistration({}, form({ ...typed, full_name: "Titular anonimizado" }));
+  assert.equal(reservedName.error, "Informe o nome do cliente.");
+  assert.equal(calls.length, 1, "invalid form fields never reach the database");
+  failure = "P04A1";
+  const anonymized = await actions.saveCustomerRegistration({}, form({ ...typed, id: "00000000-0000-4000-8000-000000000002" }));
+  assert.match(anonymized.error, /anonimizado/);
   const registrationFormSource = readFileSync(src("components/customer-registration-form.tsx"), "utf8");
   assert.match(registrationFormSource, /const saved = name === "email" \? existingEmail : customer\?\.\[name\]/);
   assert.match(registrationFormSource, /const value = String\(state\.values\?\.\[name\] \?\? saved/);
   assert.match(registrationFormSource, /defaultValue=\{mask \? mask\(value\) : value\}/);
+});
+
+test("the registration form preserves anonymized records and shows the normal form for active customers", () => {
+  const form = (customer) => mount("components/customer-registration-form.tsx", "CustomerRegistrationForm", { customer }, {
+    react: { useActionState: () => [{}, () => {}, false], useEffect() {}, useRef: () => ({ current: null }) },
+    "@/app/actions/customer-management": { saveCustomerRegistration() {} }, "next/link": { default: "a" },
+  });
+  const base = { id: "fixture", store_id: "store", cpf: CPF, email: null };
+  const anonymized = form({ ...base, full_name: "Titular anonimizado", phone: "" });
+  assert.equal(anonymized.render()[0].props.role, "status");
+  assert.match(anonymized.text(), /anonimizado/);
+  assert.equal(anonymized.render().some(node => node.type === "form"), false);
+  const active = form({ ...base, full_name: "Cliente QA", phone: "11999990000" });
+  assert.ok(active.render().some(node => node.type === "form"));
 });
 
 // 7 — a temporary failure keeps the valid login link

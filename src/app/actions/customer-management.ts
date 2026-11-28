@@ -7,6 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
 import { usableCustomerEmail } from "@/lib/customer/email";
+import { ANONYMIZED_CUSTOMER_NAME } from "@/lib/customer/registration-name";
 import { customerBirthDate } from "@/lib/validation/customer-birth-date";
 import { validCpf } from "@/lib/validation/cpf";
 import { parseMoneyCents } from "@/lib/ui/money";
@@ -20,7 +21,8 @@ async function access() {
   return { ...context!, membership };
 }
 const schema = z.object({
-  full_name: z.string().trim().min(2).max(180), cpf: z.string().refine(validCpf, "Informe um CPF válido."),
+  full_name: z.string().trim().min(2).max(180).refine((name) => name !== ANONYMIZED_CUSTOMER_NAME, "Informe o nome do cliente."),
+  cpf: z.string().refine(validCpf, "Informe um CPF válido."),
   phone: z.string().regex(/^\d{10,11}$/, "Informe telefone com DDD."), email: z.email().max(254).nullable(),
   birth_date: customerBirthDate.nullable(),
   postal_code: z.string().regex(/^\d{8}$/).nullable(), address_line: z.string().max(180).nullable(), address_number: z.string().max(30).nullable(),
@@ -47,6 +49,7 @@ export async function saveCustomerRegistration(_previous: CustomerRegistrationSt
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira os dados cadastrais.", values };
   const { data: savedId, error } = await client.rpc("save_customer_registration", { p_id: id || null, p_store_id: storeId, p_data: parsed.data });
+  if (error?.code === "P04A1") return { error: "Este cadastro está anonimizado.", values };
   if (error || !savedId) return { error: error?.code === "23505" ? "Este CPF já está cadastrado nesta loja." : error?.code === "55000" ? "O cadastro está em análise ou a troca do contato de acesso exige verificação. Preserve telefone e e-mail atuais e tente após a análise." : "Não foi possível salvar o cadastro. Confira os dados e tente novamente.", values };
   revalidatePath("/loja/clientes"); revalidatePath("/operador/clientes");
   revalidatePath(`/loja/clientes/${savedId}`); revalidatePath("/operador/cpf/r/[ref]", "page");
