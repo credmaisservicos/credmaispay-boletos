@@ -4,6 +4,8 @@ O merge `234547c` integrou a versão publicada em `35b74bf`. A versão `20261125
 
 O release `c0418e097838`, de 26/11/2026, registrou a aplicação de `202611260292_customer_request_notification_links.sql` e `202611260293_store_note_completion_undo.sql` com backup e checagem das definições. O release `ea1d525a5f38` registrou 186 aplicações em ambos os ambientes. Os comprovantes individuais seguintes incluem as migrations 474 a 478. A migration 479 cria `ops.applied_migrations` para registrar cada novo arquivo e checksum na mesma transação da aplicação.
 
+Em 28/11/2026 às 09h25 de Brasília, a exportação somente leitura de homologação e produção retornou 210 pares de versão e SHA-256 por ambiente. Os pares coincidiram entre si e com os blobs do commit `dfb8cfd10136`. O Git contém 484 migrations. Entre os 274 arquivos ainda sem recibo individual no banco, a busca pelos manifestos `db-applied-*` arquivados no diretório de releases não encontrou versões adicionais. Cada ambiente teve 24 versões nesse conjunto de manifestos, todas já presentes no banco. [Registro da publicação](registro/release-dfb8cfd10136.md)
+
 ## Conferência por ambiente
 
 Gere a lista do checkout no PowerShell.
