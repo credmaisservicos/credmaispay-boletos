@@ -76,13 +76,12 @@ test("customer code recovery links to the public partner-store locator", () => {
   expectMatch(source, /unavailable:/, "distinguish a temporary service failure from an invalid code");
 });
 
-test("two-step login offers only available channels and shows masked destinations", () => {
+test("two-step login offers available channels and safely explains their destinations", () => {
   const page = read("src/app/entrar/verificar/page.tsx");
   const form = read("src/app/entrar/verificar/verify-form.tsx");
   expectMatch(page, /emailHint|maskEmail/, "pass only a masked e-mail destination");
-  expectMatch(page, /phoneHint|maskPhone/, "pass only a masked phone destination");
   expectMatch(form, /emailHint/ , "offer email only when there is an email destination");
-  expectMatch(form, /phoneHint/, "show the masked WhatsApp destination");
+  expectMatch(form, /Celular cadastrado para verificação/, "describe the WhatsApp destination without relying on the account phone");
   assert.doesNotMatch(form, /autoFocus/, "do not open the mobile keyboard on arrival");
   expectMatch(form, /Sem acesso[\s\S]*?confirme sua identidade e redefina o 2FA/, "explain that recovery requires assisted identity verification");
 });

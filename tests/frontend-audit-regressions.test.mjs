@@ -466,6 +466,43 @@ test("two-step login: a thrown send failure does not leave the form busy", async
   assert.notEqual(view.buttons().find((node) => view.label(node).startsWith("E-mail")).props.disabled, true);
 });
 
+test("two-step login: local validation and an expired challenge produce distinct recovery steps", async () => {
+  let code = "123";
+  const checks = [], sends = [];
+  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", {
+    totpId: null, phoneId: "phone", emailHint: "••••@example.com",
+  }, {
+    "next/navigation": { useRouter: () => ({}) },
+    "@/lib/auth/mfa-channel": { sendMessageCode: async (_client, _id, method) => { sends.push(method); return method + "-" + sends.length; } },
+    "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({
+      auth: { mfa: { verify: async (request) => { checks.push(request); return { error: { code: "mfa_challenge_expired" } }; } } },
+    }) },
+  }, { FormData: class { get() { return code; } } });
+  const button = (label) => view.buttons().find((node) => view.label(node).startsWith(label));
+  const submit = () => view.render().find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: {} });
+  await button("Enviar código").props.onClick();
+  await submit();
+  const input = view.render().find((node) => node.type === "input");
+  assert.equal(input.props.autoComplete, "one-time-code");
+  assert.equal(input.props["aria-invalid"], true);
+  assert.deepEqual(checks, []);
+  assert.match(view.text(), /Digite os 6 dígitos/);
+  code = "001-234";
+  await submit();
+  view.render();
+  assert.deepEqual(checks, [{ factorId: "phone", challengeId: "whatsapp-1", code: "001234" }]);
+  assert.match(view.text(), /O código expirou/);
+  await button("Reenviar código").props.onClick();
+  view.render();
+  assert.doesNotMatch(view.text(), /O código expirou/);
+  button("Trocar método").props.onClick();
+  button("E-mail").props.onClick();
+  await button("Enviar código").props.onClick();
+  view.render();
+  assert.match(view.text(), /Código enviado por e-mail/);
+  assert.deepEqual(sends, ["whatsapp", "whatsapp", "email"]);
+});
+
 test("staff login: a rejected auth request shows an error and unlocks the form", async () => {
   const view = mount("app/entrar/login-form.tsx", "LoginForm", {}, {
     "next/navigation": { useRouter: () => ({ replace() {}, refresh() {} }) },
