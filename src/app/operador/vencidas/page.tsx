@@ -124,7 +124,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     if (recoveryView && recoveryPage > 1) search.set("pagina_recuperacao", String(recoveryPage));
     if (agreementPage > 1) search.set("pagina_acordos", String(agreementPage));
     for (const [name, value] of Object.entries(extra)) { if (value) search.set(name, value); else search.delete(name); }
-    const value = search.toString();
+    const value = search.toString().replaceAll("+", "%20");
     return value ? `/operador/vencidas?${value}` : "/operador/vencidas";
   };
   const agreementHref = (target: number) => `${hrefFor(bucket.key, { pagina_acordos: target > 1 ? String(target) : "" })}#acordos-vencidos`;
