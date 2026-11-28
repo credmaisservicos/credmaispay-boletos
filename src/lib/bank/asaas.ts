@@ -98,7 +98,7 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
     let previous = await getPayment(config, active.remote_id);
     checkPayment(previous, active as Operation);
     // An expired Pix QR code stays PENDING/OVERDUE remotely and would fail forever: cancel it (paid or uncertain states never reach here as cancelled) and re-read.
-    if (billing === "PIX" && active.billing_type === "PIX" && ["PENDING", "OVERDUE"].includes(previous.status)) {
+    if (billing === "PIX" && active.billing_type === "PIX" && !isUnpaidCancellation(previous) && ["PENDING", "OVERDUE"].includes(previous.status)) {
       const expiresAt = pixExpiresAt(await asaasRequest(config, `/payments/${previous.id}/pixQrCode`));
       if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
         await cancelOpenCharge(config, internalChargeId(previous.id, config.environment));

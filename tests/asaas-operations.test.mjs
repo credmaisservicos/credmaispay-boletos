@@ -43,7 +43,7 @@ function setup({ timeout = false, qrFailure = false, preExisting = false, transf
       if (timeout) throw new api.BankError("timeout", 0, true);
       remotePayment = { ...body, id: `pay_${++paymentNumber}`, status: "PENDING", bankSlipUrl: "https://www.asaas.com/b/pdf/test" }; return remotePayment;
     }
-    if (path.endsWith("/pixQrCode")) { if (qrFailure && qrCalls++ === 0) throw new api.BankError("timeout", 0, true); return { payload: "pix-verified", expirationDate: new Date(Date.now() + (expiredQr ? -60000 : 86400000)).toISOString() }; }
+    if (path.endsWith("/pixQrCode")) { if (remotePayment.deleted) throw new api.BankError("asaas_http_400", 400, false); if (qrFailure && qrCalls++ === 0) throw new api.BankError("timeout", 0, true); return { payload: "pix-verified", expirationDate: new Date(Date.now() + (expiredQr ? -60000 : 86400000)).toISOString() }; }
     if (method === "DELETE" && path.startsWith("/payments/")) { remotePayment.status = "DELETED"; return { deleted: true }; }
     if (path.endsWith("/identificationField")) return { identificationField: "1".repeat(47) };
     if (path === "/transfers") { if (transferTimeout) throw new api.BankError("timeout", 0, true); return { id: "transfer_123", status: "PENDING", value: body.value, endToEndIdentifier: transferEndToEnd }; }
@@ -51,7 +51,7 @@ function setup({ timeout = false, qrFailure = false, preExisting = false, transf
   }
   const provider = moduleAt("../src/lib/bank/asaas.ts", { "@/lib/validation/cnpj": { normalizeCnpj }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => client }, "./asaas-api": { ...api, asaasRequest: request,
     getPayment: async () => remotePayment, getTransfer: async () => ({ id: "transfer_123", status: "DONE", value: 285, endToEndIdentifier: transferEndToEnd }) } });
-  return { provider, calls, writes, api, get operation() { return op; }, set expiredQr(v) { expiredQr = v; }, set paid(v) { remotePayment.status = v ? "RECEIVED" : "PENDING"; }, cancelPayment() { remotePayment.status = "DELETED"; }, config: { environment: "sandbox", baseUrl: "https://api-sandbox.asaas.com/v3", apiKey: "test" } };
+  return { provider, calls, writes, api, get operation() { return op; }, set expiredQr(v) { expiredQr = v; }, set paid(v) { remotePayment.status = v ? "RECEIVED" : "PENDING"; }, cancelPayment(status = "DELETED") { remotePayment.status = status; remotePayment.deleted = true; }, config: { environment: "sandbox", baseUrl: "https://api-sandbox.asaas.com/v3", apiKey: "test" } };
 }
 const input = { amountCents: 40791, description: "QA", externalReference: "installment:11111111-1111-4111-8111-111111111111", expiresInSeconds: 86400, payer: { name: "CUSTOMER QA", document: "00000000191" }, idempotencyKey: "test-payment-key" };
 test("Pix is persisted and reused; no duplicate payment on retry", async () => {
@@ -127,6 +127,24 @@ test("provider-confirmed cancellation permits a new charge instead of freezing t
   const second = await s.provider.createPixCharge(s.config, { ...input, amountCents: 50000 });
   assert.notEqual(first.id, second.id); assert.equal(s.calls.filter(c => c.path === "/payments").length, 2); assert.ok(s.writes.some(w => w.state === "closed"));
 });
+test("an Asaas Pix marked deleted with status PENDING is replaced without fetching its QR", async () => {
+  const s = setup();
+  const entry = { ...input, externalReference: "entry:11111111-1111-4111-8111-111111111111" };
+  const first = await s.provider.createPixCharge(s.config, entry);
+  s.cancelPayment("PENDING");
+  const second = await s.provider.createPixCharge(s.config, {
+    ...entry,
+    previousChargeId: first.id,
+    idempotencyKey: "store-entry-pix",
+    storePaysEntry: true,
+    payer: { name: "LOJA QA", document: "11444777000161" },
+  });
+  assert.notEqual(second.id, first.id);
+  assert.equal(s.calls.filter(call => call.path === "/payments/pay_123/pixQrCode").length, 1);
+  assert.equal(s.calls.filter(call => call.path === "/payments").length, 2);
+  assert.ok(s.writes.some(row => row.state === "closed"));
+});
+
 test("a transfer response lost after execution is recovered by verified reference and destination", async () => {
   const s = setup({ transferTimeout: true }); const data = { amountCents: 28500, storeId: "store", pixKey: "00000000191", pixKeyType: "CPF", description: "QA", idempotencyKey: "payout-key" };
   await assert.rejects(s.provider.createPixPayout(s.config, data));

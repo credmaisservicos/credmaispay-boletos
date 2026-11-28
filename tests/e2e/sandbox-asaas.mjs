@@ -220,14 +220,18 @@ try {
   const cOps = (await operations(storeId)).filter((op) => op.target_reference === `entry:${saleC.saleId}`);
   check("Pix anterior encerrado e cobrança no cartão criada", cOps.some((op) => op.billing_type === "PIX" && op.state === "closed") && cOps.some((op) => op.billing_type === "CREDIT_CARD" && op.state === "created"), cOps.map((op) => `${op.billing_type}:${op.state}`).join(","));
   const cash = await action(STORE_HOST, `/loja/solicitacoes/${saleD.app.id}/venda`, S, "createSaleEntryPix", { sale_id: saleD.saleId, application_id: saleD.app.id, method: "store_pix" });
-  check("loja gera o Pix da entrada recebida em dinheiro", !cash.redirect.includes("erro"), `${cash.status} ${cash.redirect}`);
+  check("loja gera o Pix da entrada recebida em dinheiro", cash.status === 303 && cash.redirect === `/loja/solicitacoes/${saleD.app.id}/venda`,  `${cash.status} ${cash.redirect}`);
   const saleDRow = (await rows(`sales?id=eq.${saleD.saleId}&select=entry_charge_method`))[0];
   check("venda D marcada como Pix da loja", saleDRow?.entry_charge_method === "store_pix", JSON.stringify(saleDRow));
   for (const op of (await operations(storeId)).filter((item) => [`entry:${saleC.saleId}`, `entry:${saleD.saleId}`].includes(item.target_reference) && item.state === "created" && item.remote_id)) {
     const error = await confirmRemote(op);
     check(`sandbox confirma entrada ${op.billing_type}`, !error, error);
   }
-  const cdPaid = await waitFor("entradas C e D", async () => { const list = await rows(`sales?id=in.(${saleC.saleId},${saleD.saleId})&select=entry_status`); return list.length === 2 && list.every((row) => row.entry_status === "paid"); });
+  const cdPaid = await waitFor("entradas C e D", async () => {
+    const list = await rows(`sales?id=in.(${saleC.saleId},${saleD.saleId})&select=entry_status,entry_charge_method`);
+    return list.some((row) => row.entry_status === "paid" && row.entry_charge_method === "card")
+      && list.some((row) => row.entry_status === "paid" && row.entry_charge_method === "store_pix");
+  });
   check("entrada no cartão (na confirmação) e Pix da loja baixados", Boolean(cdPaid));
 
   // Advance model (docs/superpowers/plans/2026-11-10-antecipacao.md): no payout per installment; one advance per sale.
