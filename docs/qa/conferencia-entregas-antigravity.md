@@ -44,6 +44,10 @@ Os 204 recibos de cada ambiente têm o mesmo hash e correspondem aos arquivos do
 
 No item F15-04, o gatilho que bloqueia o cancelamento de venda com cobrança Asaas ativa está habilitado em homologação e produção, com a mesma definição da função nos dois bancos. O arquivo histórico 202611220241 segue sem recibo. A conferência estabelece a presença do objeto. A homologação financeira tem evidências próprias. [Homologação Asaas](homologacao-asaas.md)
 
+## Ensaio de desativação do piloto
+
+Duas lojas sintéticas testaram o piloto de métricas no banco de homologação do release `7f39f0f6026b`. A unidade incluída registrou os eventos, e a outra ficou fora da coleta. Depois da desativação, a importadora concluiu outro lote, os eventos anteriores ficaram preservados e a alteração apareceu no histórico. A transação foi revertida e o ambiente confirmou o mesmo estado desligado e a mesma revisão. A D18 continua necessária para iniciar a operação com unidades reais.
+
 ## Conferência das fontes contratuais
 
 A busca no Google Drive conectado pelo nome da securitizadora, pelo CNPJ e pelo credenciamento não retornou comprovante cadastral, minutas aprovadas ou condições assinadas. O arquivo do plano mestre é uma fonte de requisitos. A consulta oficial localizada não devolveu um comprovante para a conferência nesta rodada. A confirmação do arranjo que concede o crédito, as condições das unidades e os dois avais continuam pendentes. [Receita Federal](https://solucoes.receita.fazenda.gov.br/Servicos/cnpjreva/Cnpjreva_S.aspx) · [Consulta de instituições do Banco Central](https://www.bcb.gov.br/meubc/encontreinstituicao)
