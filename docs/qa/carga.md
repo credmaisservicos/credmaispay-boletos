@@ -235,7 +235,7 @@ Os nove cenários passaram em 216 medições, com quatro requisições concorren
 
 ## Filas de análise no Monitoramento do sistema
 
-O commit `fe4c290c30e9` foi medido em PostgreSQL nativo descartável, com 24.000 fichas e 24.000 extratos sintéticos elegíveis. A preparação inicial com a criação de cada ficha pelo fixture excedeu o tempo de espera. A segunda preparação inseriu as linhas em lote e seguiu com as configurações normais da sessão para as consultas. Cada cenário teve aquecimento e sete medições. A versão anterior de `system_health` foi executada na mesma base temporária.
+O commit `fe4c290c30e9` foi medido em PostgreSQL nativo descartável, com 24.000 fichas e 24.000 extratos sintéticos elegíveis. A preparação inicial com a criação de cada ficha pelo fixture excedeu o tempo de espera. A segunda preparação inseriu as linhas em lote com os gatilhos desativados apenas na sessão descartável. As consultas foram medidas depois de restaurar a configuração normal da sessão. Cada cenário teve aquecimento e sete medições. A versão anterior de `system_health` foi executada na mesma base temporária.
 
 | Consulta | Mediana, ms | Máximo observado, ms |
 | --- | ---: | ---: |

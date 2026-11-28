@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | F17-01 | Validado | O ramo de implementação está em `main`. A tag pública e os dois ambientes apontaram nesta etapa para `3e77a9e8e4a7`. O convite e a preservação da evidência contratual foram conferidos no código atual. |
 | F17-02 | Validado em produção | Os scripts verificaram a imagem isolada, o manifesto, os backups, os endpoints e a recusa de ativar produção sem a aprovação de staging. Ativaram o release `8d4af7012aa9` nos dois ambientes. |
-| F17-03 | Parcial | As migrations até a 493 foram verificadas nos dois ambientes. Cada banco tem 206 comprovantes. Há 274 arquivos históricos sem recibo. A conferência da migration 241 encontrou o gatilho habilitado nos dois bancos. [Auditoria](../qa/conferencia-entregas-antigravity.md) |
+| F17-03 | Parcial | As migrations até a 493 foram verificadas nos dois ambientes. Cada banco tem 206 comprovantes com hashes iguais aos arquivos do Git. Há 274 arquivos históricos sem recibo. A conferência da migration 241 encontrou o gatilho habilitado nos dois bancos. [Auditoria](../qa/conferencia-entregas-antigravity.md) |
 | F17-04 | Validado em produção | O teste em staging confirmou o plano somente leitura, a recusa de arquivo alterado e a repetição que preserva o registro original. O aplicador foi usado nos dois ambientes na migration 479. |
 | F17-05 | Validado em staging e publicado | A prova confirmou a espera pelo bloqueio em curso, a ausência de novos disparos e a exibição da pausa e retomada no painel. O agendador de produção foi conferido após a ativação. |
 | F17-06 | Validado | [Modelo](../release/registro/modelo.md) e [registro da publicação](../release/registro/release-14903a0cb1d8.md) versionados. |
