@@ -1,0 +1,7 @@
+# Publicação d8e3720a89a1
+
+- A migration `202611280494_reserve_customer_anonymization_name.sql` reserva o nome Titular anonimizado no cadastro manual. A ficha de um titular já anonimizado impede edição. Cadastros históricos com o mesmo nome e contato registrado podem ser corrigidos.
+- Passaram lint, tipos, build, 1.776 testes Node e 251 arquivos SQL em PostgreSQL isolado com 481 migrations. O teste transacional em homologação confirmou a recusa na criação e na edição, a proteção do cadastro anonimizado e a correção do cadastro histórico.
+- `main` e a tag `release-d8e3720a89a1` apontaram para `d8e3720a89a1164ce2bf69897726ab4152aef7f6`. O pacote `781f20bc38a36e0d834fa2f2fd7b5301da14b61ac0871f436496a0642ce12e07` gerou a imagem `sha256:d632683a8a03b8d9830e50d631d7039ac6be9cfd21bcb2166af66efac8a46e2e`. Homologação ativou às 07h17m43s e produção às 07h24 de Brasília.
+- Os dois ambientes responderam prontidão e retomaram o agendador. Cada banco registrou 207 recibos com hashes conferidos no Git. A 494 tem SHA-256 `a65b6d8480f72dfbcec3eb44a37d6e20248a84e9c0c3465db5ac296107ccc432`. Os painéis públicos seguiram em manutenção.
+- Os hashes dos backups foram verificados em homologação `2e90c04d32ac1ffd9e2873543326b4be0163e6e3ef934f07fa3fdc9aab670efd` e produção `7f34f20918f21446870362223e94932aae39f4d2be56bd175e9003c75c07165b`. A tag de rollback aponta para a imagem anterior `sha256:c8201f55d5df9d5558e356bf07997676c3e637412af923a2cdc129ad4caa61ef`.

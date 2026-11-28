@@ -15,3 +15,11 @@ O backup diário conserva a cópia local validada. Quando `BACKUP_OFFSITE_DEST` 
 2. No ambiente isolado, abra o arquivo com o GnuPG e a chave privada autorizada. Liste o `tar` e extraia para um diretório vazio. Confira `COMPLETE` e rode `sha256sum -c SHA256SUMS` na pasta extraída.
 3. Faça a restauração do banco para destino descartável, ajustando o catálogo e a versão conforme o release. Use `backup-verify.py` para conferir conteúdo e valide o conjunto de arquivos do Storage antes de executar as jornadas. Registre início, fim, cópia escolhida, contagens conferidas e resultado. [Roteiro de homologação](../release/homologacao.md).
 4. Retire os temporários que contêm dados e desative o acesso à chave quando terminar. Preserve no registro só o SHA, o período, o tempo medido e as evidências aprovadas.
+
+## Ensaio com transporte e restauração isolados
+
+Em 28/11/2026, a revisão `6387add79f79` enviou um snapshot sintético com o comando `send` e o receptor do próprio `backup-offsite.py`. O OpenSSH de teste ouviu apenas no loopback da VPS e aceitou uma chave descartável para o receptor restrito. A transferência recusou a chave de host desconhecida e o hash informado incorretamente. O destino guardou um arquivo cifrado com o SHA-256 correto. O remetente cifrou com a chave pública de recuperação. A chave privada separada abriu a cópia e permitiu conferir os arquivos.
+
+A cópia recuperada abasteceu um PostgreSQL 15.8 recém-inicializado e sem rede. O banco de origem usava as 484 migrations do Git com o esquema mínimo de Auth e Storage usado nos testes. O verificador conferiu 251 tabelas, 67 linhas sintéticas e dois arquivos privados com atributos do Storage. A versão e o objeto sem versão foram preservados. As chaves, o receptor local e as instâncias descartáveis foram retirados ao terminar.
+
+O destino externo permanente e a chave de recuperação aprovada continuam necessários para a primeira cópia operacional.

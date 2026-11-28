@@ -214,3 +214,36 @@ Uma base isolada com 3.000 lojas e 300.000 clientes permitiu comparar as duas co
 | Migration 491, índice de cobertura experimental | 351,9 | 954,5 | 958,3 |
 
 A comparação devolveu os mesmos resultados na primeira e na última página, na busca pelo nome e no filtro de aniversariantes. Os fixtures cobrem CPF com cadastro em mais de uma loja, saldos agregados, desempate por data e ID e máscara para o perfil financeiro. O diagnóstico isolou Clientes. A medição HTTP com vendas e parcelas aguarda nova execução.
+
+### Segunda rodada HTTP com a massa completa
+
+O commit `e659411226b8` e o build `UH7iTj9SIlaRtrVALIMM-` foram usados no Next.js standalone com PostgREST 14.8 e PostgreSQL 17.12 nativos. A sessão assinada foi criada pelo executor. A preparação aplicou 478 migrations e confirmou 3.000 lojas, 300.000 clientes, 100.000 vendas, 1.000.000 de parcelas, 24.000 solicitações na fila e 20.000 eventos em cada conjunto financeiro. A preparação levou 655 segundos.
+
+| Cenário | p50 (ms) | p95 (ms) | Máximo (ms) |
+| --- | ---: | ---: | ---: |
+| Lojas, lista e métricas | 856,7 | 953,3 | 958,1 |
+| Clientes, primeira página sem filtro | 485,0 | 594,7 | 619,4 |
+| Clientes, busca pelo nome completo | 313,0 | 382,6 | 395,3 |
+| Vendas, página e agregados | 400,3 | 457,5 | 462,7 |
+| Fila de análise | 754,4 | 1.036,9 | 1.043,4 |
+| Conciliação, página e resumo | 309,0 | 344,3 | 344,4 |
+| Cron de boletos, seleção para o carnê | 672,1 | 997,9 | 1.011,4 |
+| Cron de boletos, operações incertas | 11,6 | 15,3 | 15,6 |
+| Cron de webhooks, reserva revertida | 3,1 | 11,7 | 11,8 |
+
+Os nove cenários passaram em 216 medições, com quatro requisições concorrentes e 24 amostras por cenário. O executor confirmou os resultados e saiu com código 0. Os 250 arquivos SQL passaram. Em homologação, o navegador com MFA confirmou que dois cadastros do mesmo CPF resultaram em uma única linha na primeira página, com o nome mais recente, as duas unidades e CPF mascarado para o perfil financeiro.
+
+## Filas de análise no Monitoramento do sistema
+
+O commit `fe4c290c30e9` foi medido em PostgreSQL nativo descartável, com 24.000 fichas e 24.000 extratos sintéticos elegíveis. A preparação inicial com a criação de cada ficha pelo fixture excedeu o tempo de espera. A segunda preparação inseriu as linhas em lote com os gatilhos desativados apenas na sessão descartável. As consultas foram medidas depois de restaurar a configuração normal da sessão. Cada cenário teve aquecimento e sete medições. A versão anterior de `system_health` foi executada na mesma base temporária.
+
+| Consulta | Mediana, ms | Máximo observado, ms |
+| --- | ---: | ---: |
+| Saúde antes dos dois totais | 5,1 | 6,8 |
+| Saúde com os dois totais | 135,8 | 144,3 |
+| Contagem de pareceres | 32,8 | 34,6 |
+| Contagem de extratos | 54,1 | 56,5 |
+| Amostra de 50 pareceres | 52,0 | 64,7 |
+| Amostra de 40 extratos | 106,8 | 124,6 |
+
+Em homologação, o operador sintético com MFA nativo conferiu no painel os dois números retornados pela RPC autenticada. A conta e o vínculo foram removidos. Um fixture separado em transação revertida confirmou 203 pareceres e 201 extratos, a ordem dos workers, o limite de 200 e o bloqueio da consulta global para a loja.

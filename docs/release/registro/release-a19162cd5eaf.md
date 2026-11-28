@@ -1,0 +1,7 @@
+# Publicação a19162cd5eaf
+
+- O cron de análise de IA registra falhas de configuração e de consulta à fila enquanto preserva os contadores do OCR. Se a gravação do registro falhar, devolve HTTP 503 com os resultados já calculados. O agendador continua condicionado à configuração de modelo e chave.
+- Passaram lint da rota alterada, tipos, build e 1.773 testes Node. O build passou em sete cenários HTTP locais com serviços sintéticos em loopback e sem chamadas ao provedor. Em homologação, a rota sem credencial devolveu 401. A suíte de 250 arquivos SQL da base foi reaproveitada após comprovar que arquivos SQL e lockfile ficaram idênticos.
+- O GitHub confirmou `main` e a tag `release-a19162cd5eaf` no commit `a19162cd5eaf8306ecbaa3a8661419e7093a6872`. A imagem `sha256:85d38c52b2034a71557d14ad692d18ffc39bbaae205ef8ae0ea1e852fb31557e` entrou em homologação às 06h18m13s e em produção às 06h19m48s de Brasília. O pacote tem SHA-256 `699873582b769c550fa62db8ccc12510815b10879203c1f3e9addfd332ee29ab`.
+- Os dois ambientes responderam `{"ready":true}` e cada banco confirmou os mesmos 204 recibos de migration, até `202611280491`. O monitor externo confirmou os dois painéis em manutenção e a API rejeitando acesso sem credenciais.
+- O backup de homologação tem SHA-256 `01f2b2d97dc16b03b00950adcbb8cb9d10431f60f63514afbec47ea910cdc569`. O de produção tem SHA-256 `05a2412b1255c103ea4ef43818c2e5e9dbc4bb210aa001727a141a8709c70c1c`. A restauração da imagem anterior foi conferida na tag de rollback `sha256:43faab79e403a1ba1bce5166721f4a4dedf2d25aa20e229af27cd9dd3be6cf8c`.
