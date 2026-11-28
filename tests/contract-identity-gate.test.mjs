@@ -39,6 +39,7 @@ for (const [channel, readRpc, acceptRpc] of [
       "@/lib/contracts/pdf": {
         reserveContractPdf: async () => ({ status: "ready", release: async () => {} }),
         contractPdfResponse: () => new Response("PDF fixture"),
+        contractRejected: (result) => ["consent_required", "invalid_evidence", "invalid_link", "invalid_session", "no_contract", "already_accepted", "recent_auth_required", "text_changed", "name_mismatch", "not_found", "not_verified"].includes(result),
         async reconcileContractPdfAcceptance(client, id, path, remove) {
           assert.equal(client, admin);
           assert.equal(id, saleId);

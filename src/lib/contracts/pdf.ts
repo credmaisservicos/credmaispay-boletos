@@ -39,8 +39,21 @@ export async function discardContractPdf(remove: () => Promise<{ error: unknown 
   }
 }
 
-/** Keep the PDF when an acceptance RPC's outcome is ambiguous; only remove it after a confirmed read-back. */
-export async function reconcileContractPdfAcceptance(admin: SupabaseClient | null, saleId: string, path: string, remove: () => Promise<{ error: unknown }>) {
+// Every result the *_accept_contract_with_* RPCs return before their update: the PDF path was never stored.
+const CONTRACT_REJECTIONS = new Set(["consent_required", "invalid_evidence", "invalid_link", "invalid_session", "no_contract", "already_accepted",
+  "recent_auth_required", "text_changed", "name_mismatch", "not_found", "not_verified"]);
+
+/** True only for an explicit business rejection; errors, exceptions and unknown or missing results may still commit. */
+export function contractRejected(result: unknown) {
+  return typeof result === "string" && CONTRACT_REJECTIONS.has(result);
+}
+
+/**
+ * Report whether the acceptance committed with this PDF. The PDF is removed only when the RPC explicitly
+ * rejected (`rejected`) and the read-back confirms it unused; after an error the pending write may still commit.
+ */
+// shortcut: a PDF kept after an ambiguous failure stays in the private bucket; add a sweep of unreferenced sale-contracts objects if they accumulate.
+export async function reconcileContractPdfAcceptance(admin: SupabaseClient | null, saleId: string, path: string, remove: () => Promise<{ error: unknown }>, rejected = false) {
   if (!admin) return null;
   try {
     const { data, error } = await admin.from("sale_contracts").select("status, accepted_pdf_path").eq("sale_id", saleId).maybeSingle();
@@ -49,7 +62,7 @@ export async function reconcileContractPdfAcceptance(admin: SupabaseClient | nul
       return null;
     }
     if (data?.status === "accepted" && data.accepted_pdf_path === path) return true;
-    await discardContractPdf(remove);
+    if (rejected) await discardContractPdf(remove);
     return false;
   } catch {
     logger.warn({}, "Could not reconcile contract PDF acceptance");

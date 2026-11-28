@@ -14,7 +14,7 @@ import { storeCan } from "@/lib/store/permissions";
 import { storeFormValues, type StoreFormState } from "@/lib/store/form-state";
 import { sealDocument, sealQuery } from "@/lib/security/document-ref.mjs";
 import { bureauHistoryHref, readBureauHistoryFilters } from "@/lib/bureau/store-filters";
-import { contractPdfResponse, reconcileContractPdfAcceptance, reserveContractPdf } from "@/lib/contracts/pdf";
+import { contractPdfResponse, contractRejected, reconcileContractPdfAcceptance, reserveContractPdf } from "@/lib/contracts/pdf";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { cancelSaleCharges, releaseSaleCancellation } from "@/lib/bank/sale-cancellation";
 import { issueEntryCharge, type EntryChargeResult } from "@/lib/bank/entry-charge";
@@ -257,7 +257,7 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
       p_sale_id: saleId.data, p_full_name: acceptedName, p_sha256: contract.body_sha256, p_accepted: true,
       p_accepted_at: acceptedAt, p_pdf_sha256: pdfSha256, p_pdf_path: pdfPath, p_ip: ip.slice(0, 100), p_user_agent: (requestHeaders.get("user-agent") ?? "").slice(0, 400),
     });
-    const reconcile = () => reconcileContractPdfAcceptance(admin, saleId.data, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]));
+    const reconcile = (rejected = false) => reconcileContractPdfAcceptance(admin, saleId.data, pdfPath, () => admin.storage.from("sale-contracts").remove([pdfPath]), rejected);
     let result: Awaited<ReturnType<typeof accept>>;
     try { result = await accept(); }
     catch {
@@ -273,7 +273,7 @@ export async function counterAcceptContract(_previous: CounterAcceptState, formD
       return { message: "Não foi possível registrar o aceite agora." };
     }
     if (data !== "accepted") {
-      if (await reconcile() || data === "already_accepted") return accepted();
+      if (await reconcile(contractRejected(data)) || data === "already_accepted") return accepted();
       return { message: COUNTER_ERRORS[String(data)] ?? "Não foi possível registrar o aceite." };
     }
     return accepted();
