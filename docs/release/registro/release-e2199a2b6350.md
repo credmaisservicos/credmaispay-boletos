@@ -1,0 +1,9 @@
+# Publicação de e2199a2b6350
+
+- Commit e2199a2b6350ffd6e52715c5240e8ba9b19aa619 e tag release-e2199a2b6350 conferidos no GitHub. Imagem `sha256:b5f06513c211d16a277b6a59735b511cb5b7c43ab902e1552db2d81861b7f625`. O pacote local tem SHA-256 `eaded62f167f25b04334f10c2d4ff94f517d77cade030d864080d46a8bda648e`.
+- Lint, build com tipos, 1.746 testes Node e 247 arquivos SQL sobre 473 migrations passaram. O teste do catálogo percorreu 20.021 produtos e conferiu a última página, a busca literal e o isolamento de dados de estoque.
+- Homologação ativada em 28/11 às 01h47 de Brasília. Uma sessão do operador com segundo fator recebeu seis CSVs por lotes. Os seis registros de auditoria foram preservados e a conta de teste foi desativada. Uma sessão da loja com segundo fator abriu o produto sintético pela RPC e pela página de catálogo. A unidade, a conta e o produto dessa segunda prova foram removidos.
+- Produção ativada em 28/11 às 01h55 de Brasília após 31 checagens saudáveis da imagem anterior. O novo digest está ativo e saudável nos dois ambientes. A manutenção pública dos painéis retornou HTTP 503, e a API recusou acesso anônimo com HTTP 401.
+- Os dois bancos registraram as migrations `202611280485` e `202611280486` e chegaram a 199 comprovantes cada. Os hashes registrados correspondem ao Git. Há 274 scripts históricos sem comprovante. As rotinas retomaram em ambos os ambientes.
+- Backup de produção validado com SHA-256 `0f94e58b52446bcf3a28ece1bbd3f70c3b82f97c95a0859e7da92af76da80337`. Backup de homologação validado com SHA-256 `ea43db037ef3617aafb352b3320db457a683e4bf0a0eb0fb7e2a4c8668454b42`.
+- O arquivo de rollback `2011728c25cb10d1c5da94d59273edb213d5b55f2baca8e93a88ef8c5d9f533a` recarregou o digest de 23b5d57612bf. A imagem anterior também respondeu em homologação após a atualização do banco.
