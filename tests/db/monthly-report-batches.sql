@@ -24,13 +24,23 @@ declare
   v_batch uuid[];
   v_next uuid[];
   v_target record;
+  v_before bigint := (select item_count from public.system_health() where check_key='monthly_reports_pending');
 begin
+  if v_before is null then raise exception 'monthly report health metric is missing'; end if;
   if has_function_privilege('anon','public.claim_monthly_report_batch(date,integer)','execute') then raise exception 'anonymous can reserve reports'; end if;
   if (public.store_month_summary(null, v_month)->>'forms')::int <> 3001 then raise exception 'platform summary cut off at 1000 or included a test unit'; end if;
   if (public.store_month_summary(v_store, v_month)->>'forms')::int <> 1 then raise exception 'store summary lost isolation'; end if;
 
   select array_agg(delivery_id) into v_batch from public.claim_monthly_report_batch(v_month, 8);
   if cardinality(v_batch) is distinct from 8 then raise exception 'unexpected monthly batch size'; end if;
+  if (select item_count from public.system_health() where check_key='monthly_reports_pending') is distinct from v_before+2994 then
+    raise exception 'operator health did not count the remaining eligible monthly reports beyond the reservation limit';
+  end if;
+  if has_table_privilege('anon','private.monthly_report_queue_candidates','select')
+    or has_table_privilege('authenticated','private.monthly_report_queue_candidates','select')
+    or has_table_privilege('service_role','private.monthly_report_queue_candidates','select') then
+    raise exception 'monthly report candidate detail is accessible outside the controlled functions';
+  end if;
   if (select count(*) from public.operational_deliveries where kind = 'monthly' and report_month = v_month and (scope = 'operator' or store_id in (select id from public.stores where slug like 'monthly-scale-unit-%'))) <> 3002 then
     raise exception 'not all units were enqueued';
   end if;

@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ErrorNote } from "@/components/ui";
-import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, requiredHeartbeatJobs, scheduledHeartbeat, type Heartbeat } from "@/lib/health";
+import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, monthlyReportsConfigured, requiredHeartbeatJobs, scheduledHeartbeat, type Heartbeat } from "@/lib/health";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
@@ -22,6 +22,7 @@ const ALERT_DELIVERY_LABELS = new Map([
 
 const JOB_QUEUE_CHECKS: Record<string, string> = {
   notificacoes: "notifications_pending",
+  resumos: "monthly_reports_pending",
   repasses: "payouts_pending",
   asaas_webhook_worker: "asaas_webhooks_pending",
   boletos: "boleto_issuance_pending",
@@ -109,6 +110,7 @@ export default async function OperatorHealthPage() {
   const asaasEnabled = process.env.ASAAS_ENABLED === "true";
   const asaasConfigured = Boolean(getBankConfig());
   const requiredJobs = requiredHeartbeatJobs({
+    monthlyReports: monthlyReportsConfigured(),
     ai: aiReviewConfigured(), asaasEnabled, asaasConfigured, bureau: bureauConfigured(),
     storeWebhooks: process.env.STORE_WEBHOOKS_ENABLED === "true", vision: Boolean(process.env.VISION_URL && process.env.VISION_TOKEN),
   });
@@ -178,7 +180,7 @@ export default async function OperatorHealthPage() {
         const pixEligible = beat?.details?.issuance_eligible;
         const queueCheck = JOB_QUEUE_CHECKS[job];
         const queueFields = job === "analise_ia" ? AI_QUEUE_CHECKS
-          : queueCheck ? [[queueCheck, job === "boletos" ? "Aguardando emissão" : "Itens na fila"]] : [];
+          : queueCheck ? [[queueCheck, job === "boletos" ? "Aguardando emissão" : job === "resumos" ? "Resumos elegíveis" : "Itens na fila"]] : [];
         const info = beat?.details && typeof beat.details === "object" ? Object.entries(beat.details).filter(([key, value]) => key !== "duration_ms" && key !== "issuance_eligible" && value !== null && value !== "").map(([key, value]) => `${key}: ${String(value)}`).join(" · ") : "";
         return <li key={job} className={`sd-tile ${jobPaused || waiting || firstPixRun ? "is-waiting" : problem ? "is-bad" : "is-ok"}`}>
           <div className="sd-head"><i aria-hidden="true" /><strong>{limit.label}</strong></div>

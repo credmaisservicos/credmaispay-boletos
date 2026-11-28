@@ -20,6 +20,7 @@ export const HEALTH_CHECKS: Record<string, { label: string; action: string; href
 
 /** Expected cadence of each background job. A heartbeat older than this is a problem. */
 export const HEARTBEAT_LIMITS: Record<string, { label: string; maxAgeMinutes: number; optional?: boolean }> = {
+  resumos: { label: "Resumos mensais por e-mail", maxAgeMinutes: 10, optional: true },
   notificacoes: { label: "Cron de lembretes e mensalidades", maxAgeMinutes: 10 },
   repasses: { label: "Envio das antecipações", maxAgeMinutes: 10, optional: true },
   backup: { label: "Backup diário do banco", maxAgeMinutes: 26 * 60 },
@@ -41,10 +42,14 @@ HEARTBEAT_LIMITS.identity_capture_cleanup = { label: "Limpeza de capturas de ide
 
 /** Jobs that only run with the Asaas integration on; without it their heartbeat is not expected. */
 const BANK_JOBS = ["repasses", "boletos", "pix_automatico", "asaas_webhook_worker"];
-const CONFIGURED_ROUTINES = new Set([...BANK_JOBS, "analise_ia", "bureau", "store_webhooks", "vision"]);
+const CONFIGURED_ROUTINES = new Set([...BANK_JOBS, "analise_ia", "bureau", "store_webhooks", "vision", "resumos"]);
+
+export function monthlyReportsConfigured() {
+  return Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
+}
 
 export function requiredHeartbeatJobs({
-  ai, asaasEnabled, asaasConfigured, bureau, storeWebhooks, vision,
+  ai, asaasEnabled, asaasConfigured, bureau, storeWebhooks, vision, monthlyReports,
 }: {
   ai: boolean;
   asaasEnabled: boolean;
@@ -52,6 +57,7 @@ export function requiredHeartbeatJobs({
   bureau: boolean;
   storeWebhooks: boolean;
   vision: boolean;
+  monthlyReports: boolean;
 }) {
   const jobs = new Set(asaasEnabled && asaasConfigured ? BANK_JOBS : []);
   if (ai) jobs.add("analise_ia");
@@ -59,6 +65,7 @@ export function requiredHeartbeatJobs({
   if (bureau) jobs.add("bureau");
   if (storeWebhooks) jobs.add("store_webhooks");
   if (vision) jobs.add("vision");
+  if (monthlyReports) jobs.add("resumos");
   return jobs;
 }
 

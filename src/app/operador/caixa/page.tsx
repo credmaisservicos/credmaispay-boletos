@@ -8,7 +8,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { InboxLive } from "@/components/operator/inbox-live";
 import { remindInboxItem, snoozeInboxItem, takeInboxItem, toggleRoutine, wakeInboxItem } from "@/app/actions/inbox";
 import { QUICK_TIMES } from "@/lib/operator/quick-times";
-import { heartbeatProblems, requiredHeartbeatJobs, type Heartbeat } from "@/lib/health";
+import { heartbeatProblems, monthlyReportsConfigured, requiredHeartbeatJobs, type Heartbeat } from "@/lib/health";
 import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
@@ -152,6 +152,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const doneTotal = done + (openTasks ?? 0);
   const doneShare = doneTotal ? Math.round(done / doneTotal * 100) : 0;
   const requiredJobs = requiredHeartbeatJobs({
+    monthlyReports: monthlyReportsConfigured(),
     ai: aiReviewConfigured(), asaasEnabled: process.env.ASAAS_ENABLED === "true", asaasConfigured: Boolean(getBankConfig()),
     bureau: bureauConfigured(), storeWebhooks: process.env.STORE_WEBHOOKS_ENABLED === "true",
     vision: Boolean(process.env.VISION_URL && process.env.VISION_TOKEN),

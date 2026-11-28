@@ -26,11 +26,12 @@ test("monthly worker claims a bounded batch and uses one total for the operator 
   const admin = { rpc: async (name, args) => { rpcCalls.push([name, args]); return { data: name === "claim_monthly_report_batch" ? [operator, store] : summary }; } };
   const { POST } = loadTs("src/app/api/cron/resumos/route.ts", {
     "next/server": { NextResponse: { json: Response.json } },
+    "@/lib/health": { ...health, monthlyReportsConfigured: () => true },
     "@/lib/email/layout": { emailLayout: (data) => JSON.stringify(data) },
     "@/lib/messages/delivery": { sendDeliveryEmail: async (data) => { emails.push(data); return "accepted"; } },
     "@/lib/messages/operational": {
       beginOperationalDelivery: async (_, claim) => { transitions.push(["begin", claim.delivery_id]); return true; },
-      finishOperationalDelivery: async (_, claim, channels) => { transitions.push([channels.email, claim.delivery_id]); },
+      finishOperationalDelivery: async (_, claim, channels) => { transitions.push([channels.email, claim.delivery_id]); return true; },
     },
     "@/lib/security/secret": { bearerMatches: (header, secret) => header === `Bearer ${secret}` },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
@@ -41,12 +42,64 @@ test("monthly worker claims a bounded batch and uses one total for the operator 
   const response = await POST(request("Bearer test-secret"));
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { claimed: 2, sent: 1, skipped: 1, failed: 0 });
-  assert.deepEqual(rpcCalls, [["claim_monthly_report_batch", { p_enqueue_month: "2026-12-01", p_limit: 8 }], ["store_month_summary", { p_store_id: null, p_month: "2026-12-01" }]]);
+  assert.deepEqual(rpcCalls, [["claim_monthly_report_batch", { p_enqueue_month: "2026-12-01", p_limit: 8 }], ["store_month_summary", { p_store_id: null, p_month: "2026-12-01" }], ["record_heartbeat", {
+    p_job: "resumos", p_ok: true, p_details: { claimed: 2, sent: 1, skipped: 1, failed: 0, unconfirmed: 0, duration_ms: 0 },
+  }]]);
   assert.deepEqual(transitions, [["begin", "operator"], ["accepted", "operator"], ["skipped", "store"]]);
   assert.deepEqual(emails[0].to, ["reports@example.invalid"]);
   assert.match(emails[0].html, /3001/);
   assert.match(emails[0].html, /\/operador\/fechamento\?mes=2026-12/);
 });
+
+test("monthly report monitoring preserves outcomes when either state write fails", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-04T12:00:00Z") });
+  const delivery = { delivery_id: "operator", delivery_token: "claim", payload: { month: "2026-12-01", store_id: null, emails: ["reports@example.invalid"] } };
+  const heartbeats = [];
+  let claimFailed = false;
+  let finishOK = true;
+  let writeFailed = false;
+  let configured = false;
+  const admin = { rpc: async (name, args) => {
+    if (name === "claim_monthly_report_batch") return claimFailed ? { error: { code: "expired" } } : { data: [delivery], error: null };
+    if (name === "store_month_summary") return { data: { submitted: 2, approved: 1, sales: 1, sales_cents: 500, payouts_cents: 400, forms: 3 }, error: null };
+    assert.equal(name, "record_heartbeat");
+    heartbeats.push(args);
+    if (writeFailed) throw new Error("disconnected");
+    return { error: null };
+  } };
+  const { POST } = loadTs("src/app/api/cron/resumos/route.ts", {
+    "next/server": { NextResponse: { json: Response.json } },
+    "@/lib/health": { ...health, monthlyReportsConfigured: () => configured },
+    "@/lib/email/layout": { emailLayout: () => "test" },
+    "@/lib/messages/delivery": { sendDeliveryEmail: async () => "accepted" },
+    "@/lib/messages/operational": { beginOperationalDelivery: async () => true, finishOperationalDelivery: async () => finishOK },
+    "@/lib/security/secret": { bearerMatches: () => true },
+    "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
+    "@/lib/logger": { logger: { error() {}, warn() {} } },
+  });
+  const run = () => POST(new Request("https://app.test/api/cron/resumos", { method: "POST" }));
+  assert.deepEqual(await (await run()).json(), { skipped: "email_not_configured" });
+  assert.equal(heartbeats.length, 0);
+  configured = true;
+  claimFailed = true;
+  let response = await run();
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "claim_failed" });
+  assert.deepEqual(heartbeats.at(-1), { p_job: "resumos", p_ok: false, p_error: "claim_failed",
+    p_details: { claimed: 0, sent: 0, skipped: 0, failed: 0, unconfirmed: 0, duration_ms: 0 } });
+  claimFailed = false;
+  finishOK = false;
+  response = await run();
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { claimed: 1, sent: 1, skipped: 0, failed: 0, error: "delivery_state_unconfirmed" });
+  assert.equal(heartbeats.at(-1).p_details.unconfirmed, 1);
+  finishOK = true;
+  writeFailed = true;
+  response = await run();
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { claimed: 1, sent: 1, skipped: 0, failed: 0, error: "heartbeat_failed" });
+});
+
 
 test("local Asaas webhook events are ignored until they have been pending for 15 minutes", () => {
   const now = Date.parse("2026-11-21T12:15:00Z");
@@ -87,18 +140,18 @@ test("configured bureau cron records its first queue-query failure and is requir
 });
 
 test("health expects first heartbeats only for scheduled optional routines", () => {
-  const settings = { ai: false, asaasEnabled: false, asaasConfigured: false, bureau: false, storeWebhooks: false, vision: false };
+  const settings = { ai: false, asaasEnabled: false, asaasConfigured: false, bureau: false, storeWebhooks: false, vision: false, monthlyReports: false };
   assert.equal(health.requiredHeartbeatJobs(settings).size, 0);
   const invalidAsaas = health.requiredHeartbeatJobs({ ...settings, asaasEnabled: true });
   assert.deepEqual([...invalidAsaas], ["asaas_config"]);
-  const enabled = health.requiredHeartbeatJobs({ ...settings, ai: true, asaasEnabled: true, asaasConfigured: true, bureau: true, storeWebhooks: true, vision: true });
+  const enabled = health.requiredHeartbeatJobs({ ...settings, ai: true, asaasEnabled: true, asaasConfigured: true, bureau: true, storeWebhooks: true, vision: true, monthlyReports: true });
   const now = Date.parse("2026-11-28T12:10:00Z");
   const problems = health.heartbeatProblems([], now, enabled);
-  for (const job of ["analise_ia", "boletos", "repasses", "asaas_webhook_worker", "bureau", "store_webhooks", "vision"]) {
+  for (const job of ["analise_ia", "boletos", "repasses", "asaas_webhook_worker", "bureau", "store_webhooks", "vision", "resumos"]) {
     assert.equal(problems.find((problem) => problem.job === job)?.problem, "nunca executou");
   }
   assert.equal(problems.some((item) => item.job === "pix_automatico"), false);
-  const old = ["bureau", "store_webhooks", "boletos", "pix_automatico"].map(job => ({
+  const old = ["bureau", "store_webhooks", "boletos", "pix_automatico", "resumos"].map(job => ({
     job, last_run_at: "2026-11-28T10:00:00Z", last_ok_at: "2026-11-28T10:00:00Z", last_error: null, details: {},
   }));
   assert.ok(old.every(beat => !health.heartbeatProblems(old, now, health.requiredHeartbeatJobs(settings)).some(item => item.job === beat.job)));

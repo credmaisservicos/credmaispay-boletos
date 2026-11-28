@@ -20,4 +20,5 @@ export async function finishOperationalDelivery(client: SupabaseClient, claim: D
   });
   // A failed state write cannot turn a possibly accepted request into a retryable failure.
   if (error || data !== true) logger.error({ delivery: claim.delivery_id, code: error?.code ?? "stale_claim" }, "Operational delivery state not confirmed");
+  return !error && data === true;
 }
