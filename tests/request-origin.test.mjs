@@ -67,9 +67,14 @@ test("private pages send a fresh report-only CSP nonce without changing static p
   assert.match(report, /connect-src 'self' https:\/\/db\.example\.test wss:\/\/db\.example\.test/);
   assert.equal(first.headers.get("x-middleware-request-content-security-policy-report-only"), report);
   assert.equal(first.headers.has("content-security-policy"), false);
+  const cacheDirectives = first.headers.get("cache-control").split(", ");
+  assert.ok(cacheDirectives.includes("no-store"));
+  assert.ok(cacheDirectives.includes("no-transform"));
   assert.notEqual((await page("/loja")).headers.get("content-security-policy-report-only"), report);
   for (const path of ["/api/ready", "/crediario-digital", "/privacidade"]) {
-    assert.equal((await page(path)).headers.has("content-security-policy-report-only"), false);
+    const response = await page(path);
+    assert.equal(response.headers.has("content-security-policy-report-only"), false);
+    assert.equal(response.headers.has("cache-control"), false);
   }
 });
 

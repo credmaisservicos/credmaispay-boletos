@@ -1050,6 +1050,7 @@ details > summary { font-size: var(--text-small); cursor: pointer; }
 .documents-here > summary { margin-bottom: 8px; color: var(--muted); font-size: 12px; font-weight: 650; cursor: pointer; }
 .documents-here[open] > summary { display: none; }
 
+.legal-text { min-width: 0; }
 .legal-text ol { display: grid; gap: 8px; padding-left: 18px; font-size: 14px; line-height: 1.6; }
 .legal-text h1 { margin-top: 4px; }
 

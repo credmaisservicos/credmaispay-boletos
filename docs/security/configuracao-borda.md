@@ -30,6 +30,8 @@ O [AGENTS.md](../../AGENTS.md) documenta a restrição `cloudflare-only` no Trae
 
 Painéis e fluxos de acesso dinâmicos enviam `Content-Security-Policy-Report-Only` com um nonce por documento. O navegador permite carregar a página e aponta violações no console. Faça o smoke das jornadas de login, ficha, aceite, pagamento, câmera, anexos e painéis em homologação. Para cada violação, registre o caminho sem parâmetros, a diretiva e o tipo de recurso. Os caminhos de links com token devem ser registrados com o segmento substituído por `[token]`.
 
+As respostas HTML com nonce enviam `Cache-Control: private, no-store, no-transform` entre as diretivas para evitar que a borda reescreva o documento ou injete scripts sem o nonce. A matriz de homologação detectou o script de ofuscação de e-mail da Cloudflare no painel do operador. Confira também se o HTML preserva o e-mail visível com a CSP ativa. [Ofuscação de e-mail na Cloudflare](https://developers.cloudflare.com/waf/tools/scrape-shield/email-address-obfuscation/)
+
 Mantenha uma semana de observação em homologação antes de decidir quais diretivas podem passar a bloquear recursos. A cada revisão, repita os mesmos fluxos. As páginas estáticas seguem com os cabeçalhos existentes.
 
 ## Limites do Auth e HSTS em 28/11/2026

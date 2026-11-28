@@ -20,6 +20,8 @@ export async function proxy(request: NextRequest) {
     requestHeaders.set(CSP_REPORT_ONLY, policy);
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     response.headers.set(CSP_REPORT_ONLY, policy);
+    // Preserve the nonce-bound HTML at the edge, including when an email appears in a panel.
+    response.headers.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate, no-transform");
     return response;
   };
   const config = getPublicSupabaseConfig();
