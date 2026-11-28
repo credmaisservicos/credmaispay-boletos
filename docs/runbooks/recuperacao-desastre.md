@@ -33,6 +33,29 @@ O preparador verifica os hashes, o marcador de restauração, as configurações
 
 Os arquivos do pacote podem conter credenciais e dados de recuperação. Use o diretório em armazenamento protegido e faça os ajustes de execução em uma cópia de trabalho separada.
 
+### Fixar a imagem do snapshot na cópia de trabalho
+
+Cruze o horário de captura com o recibo da imagem de produção e compare o registro de migrations do snapshot com os bytes do Git. Separe o plano de atualização para qualquer release posterior. O Compose arquivado pode apontar para a tag mutável `crediario-boletos:latest`.
+
+Depois de carregar as imagens no host de recuperação, use a tag imutável e o digest do recibo. Crie a sobreposição na cópia de trabalho do Compose, mantendo o pacote offline original intacto.
+
+```bash
+(
+  set -eu
+  cd -- "${recovery_work:?informe a cópia de trabalho}/app"
+  test -f docker-compose.yml
+  test "$(docker image inspect --format '{{.Id}}' "$recovery_app_image")" = "$recovery_app_digest"
+
+  printf 'services:\n  app:\n    image: %s\n    pull_policy: never\n' \
+    "$recovery_app_image" > recovery-image.yml
+
+  docker compose -p crediario-recovery \
+    -f docker-compose.yml -f recovery-image.yml config --images
+)
+```
+
+Confira se a saída indica a tag selecionada. Use os mesmos dois arquivos na ativação isolada e confira a composição completa após ajustar o ambiente. A sobreposição usa a imagem local conferida e mantém as tags existentes no host. [Composição e verificação](https://docs.docker.com/reference/cli/docker/compose/config/)
+
 ## Conferir e ativar no host de recuperação
 
 1. Verifique a versão e a arquitetura das imagens em um Docker Engine dedicado antes de iniciar o Compose. Carregue a exportação com `docker image load --input "$recovery_workspace/images.tar"` e compare a identidade de cada imagem com os recibos. [Carregamento de imagens pelo Docker](https://docs.docker.com/reference/cli/docker/image/load/)
@@ -46,6 +69,14 @@ Os arquivos do pacote podem conter credenciais e dados de recuperação. Use o d
 ## Evidência e metas
 
 Seis testes locais com fixtures cobriram duas preparações iguais, campos ausentes, token divergente, Compose ausente, tag ausente, checksum incorreto, edição inesperada no destino e falha simulada de cópia sem destino parcial. Os seis testes passaram em Windows e, em 28/11/2026 às 03h55 de Brasília, em Linux com Python 3.12. A repetição em Linux também confirmou as permissões 0700 do diretório e do script de cron e 0600 do arquivo de ambiente. A inicialização da composição, a restauração Docker do Supabase e a ativação do cron e do backup aguardam um ensaio integrado em host dedicado.
+
+### Provas em 28/11/2026
+
+O backup diário `snapshot-20261128_033002` terminou às 00h31min08s de Brasília. Os nove SHA-256 do snapshot passaram, os arquivos esperados do app estavam presentes e o inventário apontou seis imagens Linux locais do Supabase. O registro diário verificou 288 tabelas e 61 objetos do Storage.
+
+A captura corresponde ao release `bda88a54ab50`, ativado em produção às 00h18. A imagem correspondente tem digest `sha256:cebd63cb482dea49dcaabb1324565ccc7c19a6562c56a16a96607bf82fc626f6`. Todos os 194 recibos do dump coincidiram com o Git da versão. A versão ativa `6387add79f79` usa 210 recibos também conferidos. O plano de avanço contém 16 versões, de `202611270482` a `202611280497`, após a restauração com a versão de origem. O `docker compose config` confirmou, com a composição do snapshot, que a sobreposição seleciona a tag histórica e desabilita o pull. [Registro da imagem de origem](../release/registro/release-bda88a54ab50.md)
+
+O ensaio sintético separou os bancos de origem e destino. A origem aplicou os 484 arquivos de migration da revisão ativa em PostgreSQL 15.8. Após envio OpenPGP por loopback e decriptação com a outra chave, o destino conferiu 251 tabelas, 67 linhas, dois objetos com atributos, 188 tabelas públicas com RLS e 265 políticas. O catálogo de origem e destino coincidiu para donos, privilégios efetivos, funções, papéis e políticas. Cada usuário de QA leu a sua unidade e a tentativa com a outra unidade foi recusada. A restauração lógica e a conferência levaram 4 s, dentro de um ensaio sintético de 19 s. A medição operacional de RPO/RTO depende do ensaio com o stack completo e entrega no destino externo. [Transporte criptografado](backup-externo.md)
 
 O repositório guarda o Compose do worker. O Compose efetivo do app e do Supabase, os arquivos auxiliares, as alterações de Auth, as redes do Easypanel e as configurações de proxy vêm do snapshot autorizado. O pacote de imagem Linux e o `vision.env` precisam de insumos separados. A ativação automatizada depende da conferência e do ensaio desses insumos no host de destino.
 
