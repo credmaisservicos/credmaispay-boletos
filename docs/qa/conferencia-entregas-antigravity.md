@@ -17,6 +17,7 @@
 | Primeira página de Clientes | Pagina por CPF antes de agregar cadastros. A homologação com MFA confirmou a máscara do Financeiro e as duas unidades do mesmo CPF. Na massa completa, os nove cenários HTTP ficaram abaixo de 1,5 s. | Publicado em `e659411226b8` às 06h07. [Registro](../release/registro/release-e659411226b8.md) |
 | Monitoramento da análise de IA | A rota registra falhas de configuração e leitura da fila e devolve erro se o registro da execução falhar. Preserva os resultados já calculados. | Publicado em `a19162cd5eaf` às 06h19. [Registro](../release/registro/release-a19162cd5eaf.md) |
 | Validação no cadastro manual | Formulário reusa a validação de nascimento. A função de cadastro exige CPF e e-mail válidos na criação e permite corrigir cadastro antigo. | Publicado em `7f39f0f6026b` às 06h36. [Registro](../release/registro/release-7f39f0f6026b.md) |
+| Monitoramento do Pix Automático | A rotina preserva as contagens de débitos e retorna erro se falhar a gravação do registro da execução. | Publicado em `86cfa1f982c6` às 06h38. [Registro](../release/registro/release-86cfa1f982c6.md) |
 
 Horários de Brasília. [Estoque](../release/registro/release-9298c71e3d42.md) · [Vencidas](../release/registro/release-9203e430a558.md) · [Vendas pagas](../release/registro/release-b1778597f237.md) · [Repasses](../release/registro/release-ae379df035db.md) · [Comunicados](../release/registro/release-a603826f3123.md) · [Primeiro acesso e modo offline](../release/registro/release-e89c00050040.md) · [Propostas](../release/registro/release-6fd686939e1e.md)
 

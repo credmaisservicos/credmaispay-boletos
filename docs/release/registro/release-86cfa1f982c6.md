@@ -1,0 +1,7 @@
+# Publicação 86cfa1f982c6
+
+- Pix Automático devolve HTTP 503 quando falha a gravação do registro da execução e preserva as contagens de débitos. A revisão confirmou o agendamento registrado e a chave de idempotência por parcela.
+- Passaram lint da rota, tipos, build e 1.774 testes Node. Os cinco cenários HTTP passaram no build candidato com serviços sintéticos e acesso externo desativado. Em homologação, o cron devolveu 401 sem credencial. As migrations, os testes SQL e o lockfile ficaram idênticos aos do release anterior, com 250 arquivos SQL aprovados em banco descartável.
+- O GitHub confirmou `main` e a tag `release-86cfa1f982c6` no commit `86cfa1f982c6731c4f9d584e1adb77be06d188d9`. O pacote tem SHA-256 `0b99df2dccd72a6d8a8f671c805d35b873826fd418adda7fdb99fb670fcfaee9`. A imagem `sha256:9f388fd8c18afe7d0b0785ebd0035a8542db43392ce62a0f5528f6619a70c19f` entrou em homologação às 06h37m55s e em produção às 06h38m38s de Brasília.
+- Os dois ambientes responderam `{"ready":true}` e conferiram 205 recibos, até `202611280492`. Os painéis públicos permaneceram em manutenção e a API rejeitou acesso sem credenciais.
+- O backup de homologação tem SHA-256 `9a85449b26bd071926cf5592e16e4bd68f80216e801de9025cb7aae9ff302ee6`. O de produção tem SHA-256 `0ac54701db56b44598ad5af1aeb96c776824fafb0ba3be817ae5a43e6172e7b9`. A tag de rollback foi conferida com a imagem anterior `sha256:f1f3e6b9ec7c685668a7526ce9ff389567bbb032acb002a1a101f36068566c6e`.
