@@ -21,9 +21,12 @@ export function apiEnvironment(supabaseUrl: string) {
   try {
     const url = new URL(process.env.APP_URL ?? "");
     const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-    const productionDatabase = new URL(supabaseUrl).origin === "https://api.sejacredmais.com";
+    const database = new URL(supabaseUrl);
+    // Staging replaces the built public URL, so identify production by its hostname.
+    const productionDatabase = database.hostname === "api.sejacredmais.com";
     if (environment === "test") return !productionDatabase && (local || url.origin === "https://staging.sejacredmais.com") ? environment : null;
-    return productionDatabase && url.origin === "https://crediario.sejacredmais.com" ? environment : null;
+    return productionDatabase && database.protocol === "https:" && !database.port
+      && url.origin === "https://crediario.sejacredmais.com" ? environment : null;
   } catch {
     return null;
   }

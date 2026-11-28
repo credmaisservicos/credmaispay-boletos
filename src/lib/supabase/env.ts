@@ -20,12 +20,10 @@ const serverConfigSchema = publicConfigSchema.extend({
 });
 
 export function getServerSupabaseConfig() {
-  // This image is shared by staging and production. Privileged clients use the runtime project.
-  const env = process.env;
   const result = serverConfigSchema.safeParse({
-    url: env.NEXT_PUBLIC_SUPABASE_URL,
-    publishableKey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-    secretKey: env.SUPABASE_SECRET_KEY,
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    secretKey: process.env.SUPABASE_SECRET_KEY,
   });
 
   return result.success ? result.data : null;
@@ -36,14 +34,10 @@ export function getServerSupabaseConfig() {
  * ~23 ms through the public TLS proxy). Only the transport changes: clients, cookie names and links keep the public URL.
  */
 export const serverFetch: typeof fetch = (input, init) => {
-  const env = process.env;
-  const internal = env.SUPABASE_INTERNAL_URL?.replace(/\/+$/, "");
+  const internal = process.env.SUPABASE_INTERNAL_URL?.replace(/\/+$/, "");
+  const publicUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
   const url = input instanceof URL ? input.href : input;
-  if (internal && typeof url === "string") {
-    const publicUrl = [env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_URL]
-      .map((value) => value?.replace(/\/+$/, ""))
-      .find((value) => value && (url === value || url.startsWith(value + "/")));
-    if (!publicUrl) return fetch(input, init);
+  if (internal && publicUrl && typeof url === "string" && (url === publicUrl || url.startsWith(`${publicUrl}/`))) {
     const path = url.slice(publicUrl.length);
     // Optional direct hops that skip the API gateway (~25 ms each): PostgREST and Auth verify the JWT themselves.
     const rest = process.env.SUPABASE_REST_INTERNAL_URL?.replace(/\/+$/, "");

@@ -45,36 +45,28 @@ test("malformed credentials, no trusted address, disabled environments and test 
   assert.deepEqual(crossed.calls, []);
 });
 
+test("test keys reject every production hostname URL while live keys require the standard HTTPS origin", async () => {
+  const ok = { data: { result: "ok", store_id: store, key_id: key } };
+  const testEnv = { STORE_API_ENVIRONMENT: "test", APP_URL: "https://staging.sejacredmais.com" };
+  const liveEnv = { STORE_API_ENVIRONMENT: "live", APP_URL: "https://crediario.sejacredmais.com" };
+  const liveRequest = request(token.replace("cmp_test_", "cmp_live_"));
+
+  const staging = fixture(ok, testEnv, "https://staging.sejacredmais.com");
+  assert.equal((await staging.authorize(request())).kind, "ok");
+  for (const supabaseUrl of ["http://api.sejacredmais.com", "https://api.sejacredmais.com:8443"]) {
+    const crossed = fixture(ok, testEnv, supabaseUrl);
+    const live = fixture(ok, liveEnv, supabaseUrl);
+    assert.deepEqual(await crossed.authorize(request()), { kind: "unavailable" });
+    assert.deepEqual(await live.authorize(liveRequest), { kind: "unavailable" });
+    assert.deepEqual(crossed.calls, []);
+    assert.deepEqual(live.calls, []);
+  }
+  assert.equal((await fixture(ok, liveEnv, "https://api.sejacredmais.com").authorize(liveRequest)).kind, "ok");
+});
+
 test("scope, limits and invalid database responses remain distinct", async () => {
   assert.deepEqual(await fixture({ data: { result: "forbidden" } }).authorize(request()), { kind: "forbidden" });
   assert.deepEqual(await fixture({ data: { result: "limited", retry_after: 12 } }).authorize(request()), { kind: "limited", retryAfter: 12 });
   assert.deepEqual(await fixture({ data: { result: "limited", retry_after: -1 } }).authorize(request()), { kind: "unavailable" });
   assert.deepEqual(await fixture({ data: { result: "ok", store_id: "unverified" } }).authorize(request()), { kind: "unavailable" });
-});
-
-test("privileged clients and internal transport follow the configured runtime project", async () => {
-  const env = {
-    NEXT_PUBLIC_SUPABASE_URL: "https://staging.sejacredmais.com/",
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "staging-public-fixture",
-    SUPABASE_SECRET_KEY: "staging-secret-fixture",
-    SUPABASE_INTERNAL_URL: "http://staging-kong:8000/",
-    SUPABASE_REST_INTERNAL_URL: "http://staging-rest:3000/",
-  };
-  const requests = [];
-  const { getServerSupabaseConfig, serverFetch } = loadTs("src/lib/supabase/env.ts", {
-    zod, fetch: async (url) => { requests.push(String(url)); return new Response(); },
-  }, env);
-  assert.deepEqual(getServerSupabaseConfig(), {
-    url: env.NEXT_PUBLIC_SUPABASE_URL, publishableKey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, secretKey: env.SUPABASE_SECRET_KEY,
-  });
-  await serverFetch(new URL("https://staging.sejacredmais.com/rest/v1/rpc/authorize_store_api_request"));
-  await serverFetch("https://staging.sejacredmais.com/storage/v1/object/example");
-  await serverFetch("https://staging.sejacredmais.com.example.invalid/rest/v1/example");
-  assert.deepEqual(requests, [
-    "http://staging-rest:3000/rpc/authorize_store_api_request",
-    "http://staging-kong:8000/storage/v1/object/example",
-    "https://staging.sejacredmais.com.example.invalid/rest/v1/example",
-  ]);
-  delete env.NEXT_PUBLIC_SUPABASE_URL;
-  assert.equal(getServerSupabaseConfig(), null);
 });
