@@ -13,6 +13,7 @@ const sales = loadTs("src/lib/queries/sales.ts", {
   "@/lib/store/list-filters": filters,
 });
 const csv = loadTs("src/lib/csv.ts");
+const csvBatches = loadTs("src/lib/csv-batches.ts", { "@/lib/csv": csv });
 const permissions = loadTs("src/lib/operator/permissions.ts");
 const sale = (number) => ({
   id: `ba065f97-80e7-4fcb-9005-${String(number).padStart(12, "0")}`,
@@ -85,6 +86,7 @@ function exportRoute({ failAt = -1, auditError, extraFilter = "" } = {}) {
     "@/lib/queries/sales": sales,
     "@/lib/ui/labels": { todayInBrazil: () => today },
     "@/lib/csv": csv,
+    "@/lib/csv-batches": csvBatches,
   });
   const request = new Request(`https://test.invalid/operador/vendas/exportar?loja=${store}&q=teste&pagina=9&cpf_completo=1${extraFilter}`);
   return { GET: () => GET(request), rows, calls, audits };

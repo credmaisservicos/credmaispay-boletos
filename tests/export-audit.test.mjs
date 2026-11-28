@@ -66,6 +66,6 @@ test("every panel export route registers the download or calls the audited LGPD 
       assert.match(migration, /insert into public\.audit_events\([\s\S]*?'data\.exported'[\s\S]*?'scope','unidades\/rede'[\s\S]*?'unit_id',p_store,'row_count',jsonb_array_length\(v_rows\)[\s\S]*?return jsonb_build_object/);
       continue;
     }
-    assert.match(source, /auditDataExport\(|auditedCsvResponse\(|handleModuleExport\(|rpc\("customer_data_export"/, route);
+    assert.match(source, /auditDataExport\(|auditedCsv(?:Batch)?Response\(|handleModuleExport\(|rpc\("customer_data_export"/, route);
   }
 });
