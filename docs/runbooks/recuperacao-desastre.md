@@ -45,7 +45,7 @@ Os arquivos do pacote podem conter credenciais e dados de recuperação. Use o d
 
 ## Evidência e metas
 
-Seis testes locais com fixtures cobriram duas preparações iguais, campos ausentes, token divergente, Compose ausente, tag ausente, checksum incorreto, edição inesperada no destino e falha simulada de cópia sem destino parcial. O ensaio usou Python nativo em Windows. A inicialização em Linux, as permissões no filesystem do host, a restauração Docker do Supabase e a ativação do cron e do backup precisam de um ensaio integrado.
+Seis testes locais com fixtures cobriram duas preparações iguais, campos ausentes, token divergente, Compose ausente, tag ausente, checksum incorreto, edição inesperada no destino e falha simulada de cópia sem destino parcial. Os seis testes passaram em Windows e, em 28/11/2026 às 03h55 de Brasília, em Linux com Python 3.12. A repetição em Linux também confirmou as permissões 0700 do diretório e do script de cron e 0600 do arquivo de ambiente. A inicialização da composição, a restauração Docker do Supabase e a ativação do cron e do backup aguardam um ensaio integrado em host dedicado.
 
 O repositório guarda o Compose do worker. O Compose efetivo do app e do Supabase, os arquivos auxiliares, as alterações de Auth, as redes do Easypanel e as configurações de proxy vêm do snapshot autorizado. O pacote de imagem Linux e o `vision.env` precisam de insumos separados. A ativação automatizada depende da conferência e do ensaio desses insumos no host de destino.
 
