@@ -7,6 +7,60 @@ if [ "$#" -ne 1 ]; then echo "Usage: verify-candidate.sh RELEASE_DIR" >&2; exit 
 read_release "$1"
 check_artifact
 
+if [ -n "$runtime_revision" ]; then
+  runtime_image=crediario-boletos:release-${runtime_revision:0:12}
+  test "$(image_revision "$runtime_image")" = "$runtime_revision"
+  test "$(inspect_image '{{.Os}}/{{.Architecture}}' "$runtime_image")" = linux/amd64
+  python3 -I -c '
+import json, sys
+parent, candidate = map(json.loads, sys.argv[1:])
+assert parent and len(candidate) > len(parent) and candidate[:len(parent)] == parent, "candidate layers do not match the runtime base"
+' "$(inspect_image '{{json .RootFS.Layers}}' "$runtime_image")" "$(inspect_image '{{json .RootFS.Layers}}' "$digest")"
+fi
+
+if [ -n "$runtime_revision" ] && [ "$runtime_revision" != "$base_revision" ]; then
+  published_image=crediario-boletos:release-${base_revision:0:12}
+  test "$(image_revision "$published_image")" = "$base_revision"
+
+  runtime_files_sha() {
+    docker run --pull never --rm --network none --no-healthcheck --memory 256m --entrypoint node -i "$1" - <<'JS'
+const { createHash } = require("node:crypto");
+const { createReadStream, existsSync, lstatSync, readdirSync, readlinkSync } = require("node:fs");
+const { join, relative } = require("node:path");
+const root = "/app";
+const hash = createHash("sha256");
+async function walk(path) {
+  const stat = lstatSync(path);
+  hash.update(JSON.stringify([relative(root, path), stat.mode, stat.uid, stat.gid, stat.isDirectory() ? 0 : stat.size]) + "\n");
+  if (stat.isDirectory()) {
+    for (const name of readdirSync(path).sort()) await walk(join(path, name));
+  } else if (stat.isSymbolicLink()) {
+    hash.update(readlinkSync(path) + "\n");
+  } else if (stat.isFile()) {
+    for await (const chunk of createReadStream(path)) hash.update(chunk);
+  } else {
+    throw new Error("Unsupported dependency file");
+  }
+}
+Promise.resolve().then(async () => {
+  await walk(join(root, "node_modules"));
+  if (existsSync(join(root, "docs"))) await walk(join(root, "docs"));
+  console.log(hash.digest("hex"));
+}).catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
+JS
+  }
+
+  published_files=$(runtime_files_sha "$published_image")
+  candidate_files=$(runtime_files_sha "$digest")
+  if ! [[ "$published_files" =~ ^[a-f0-9]{64}$ && "$candidate_files" == "$published_files" ]]; then
+    echo "The candidate does not retain the same Linux modules and traced documents as the published release" >&2
+    exit 4
+  fi
+fi
+
 compose=/opt/crediario-boletos
 candidate=crediario-boletos-check-$short
 preview=crediario-boletos-demo-$short

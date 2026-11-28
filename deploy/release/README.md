@@ -1,16 +1,18 @@
 # Preparação local da publicação
 
-Use o checkout limpo do commit validado. Informe o SHA completo ou abreviado do commit que corresponde à imagem de base disponível na VPS. Se o lockfile tiver mudado, será preciso preparar uma imagem Linux com as dependências novas em uma máquina de build adequada.
+Use o checkout limpo do commit validado. Informe em `--base` o SHA completo ou abreviado do commit publicado. O plano de migrations parte desse commit. Por padrão, o Dockerfile de cópia também usa a imagem desse commit.
 
 ```powershell
 py deploy/release/prepare.py --dry-run --base c0418e0 --output (Join-Path $env:TEMP 'cmp-release-plano')
 ```
 
+Uma imagem Linux mais antiga pode fornecer o runtime quando os arquivos de dependências, o Dockerfile, o rastreamento do Next.js e os documentos de contrato forem os mesmos do candidato. Informe o commit da imagem em `--runtime-base`. Ele precisa ser ancestral de `--base` e estar disponível na VPS com o rótulo de revisão correspondente. Reutilizar uma imagem mais antiga compatível evita acumular as camadas das publicações intermediárias. Se a configuração ou as dependências do runtime mudarem, prepare uma imagem Linux compatível na máquina de build adequada.
+
 O modo a seco produz o manifesto e o Dockerfile sem executar build, Docker ou SSH. Execute sem `--dry-run`, com `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` já configurados, para compilar, empacotar e gerar o SHA-256 do arquivo. Use um novo diretório a cada tentativa.
 
 Num release autorizado, compare o inventário do banco com as migrations do manifesto. Envie o artefato, manifesto, Dockerfile e migrations conferidas ao diretório do release na VPS. Confira `sha256sum -c app.sha256`, extraia `app.tar.gz` e monte a imagem de cópia com a tag do manifesto e o rótulo `org.opencontainers.image.revision` apontando para o mesmo commit.
 
-Envie também `common.sh`, `verify-candidate.sh`, `apply-migrations.sh`, `activate.sh` e `cron-pause.sh` do mesmo commit para `/opt/crediario-boletos/releases/<sha de 12 caracteres>`. Os scripts recebem o diretório do pacote. O verificador confere o manifesto, o hash, a imagem e o BUILD_ID. Ele valida autenticação, assets e prévias em contêineres temporários.
+Envie também `common.sh`, `verify-candidate.sh`, `apply-migrations.sh`, `activate.sh` e `cron-pause.sh` do mesmo commit para `/opt/crediario-boletos/releases/<sha de 12 caracteres>`. Os scripts recebem o diretório do pacote. O verificador confere o manifesto, o hash, a imagem e o BUILD_ID. Também confere a revisão e a arquitetura da imagem de runtime e a sequência de camadas herdadas pelo candidato. Com uma base de runtime anterior, compara os módulos Linux e os documentos incluídos no runtime com a versão publicada. Ele valida autenticação, assets e prévias em contêineres temporários.
 
 ```bash
 bash "$release/verify-candidate.sh" "$release"

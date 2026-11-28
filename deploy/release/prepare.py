@@ -46,17 +46,24 @@ def package(archive_path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True, help="commit correspondente à imagem de base na VPS")
+    parser.add_argument("--base", required=True, help="commit publicado usado como base das migrations")
+    parser.add_argument("--runtime-base", help="commit de uma imagem Linux compatível (por padrão, --base)")
     parser.add_argument("--output", type=Path, required=True, help="diretório novo para o manifesto e pacote")
     parser.add_argument("--dry-run", action="store_true", help="somente manifesto e Dockerfile, sem build")
     args = parser.parse_args()
-    if not re.fullmatch(r"[0-9a-f]{7,40}", args.base):
-        parser.error("--base precisa ser um SHA Git")
+    for flag, revision in (("--base", args.base), ("--runtime-base", args.runtime_base)):
+        if revision is not None and not re.fullmatch(r"[0-9a-f]{7,40}", revision):
+            parser.error(f"{flag} precisa ser um SHA Git")
     base = git("rev-parse", "--verify", args.base + "^{commit}")
+    runtime_base = git("rev-parse", "--verify", args.runtime_base + "^{commit}") if args.runtime_base else base
     commit = git("rev-parse", "HEAD")
     subprocess.run(["git", "merge-base", "--is-ancestor", base, commit], cwd=ROOT, check=True)
-    if git("diff", "--name-only", base, commit, "--", "pnpm-lock.yaml"):
-        raise SystemExit("O lockfile mudou. O node_modules da imagem de base não pode ser reaproveitado.")
+    if args.runtime_base:
+        subprocess.run(["git", "merge-base", "--is-ancestor", runtime_base, base], cwd=ROOT, check=True)
+    if git("diff", "--name-only", runtime_base, commit, "--", "Dockerfile", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"):
+        raise SystemExit("A configuração ou as dependências do runtime mudaram. Prepare uma imagem Linux compatível.")
+    if git("diff", "--name-only", runtime_base, commit, "--", "next.config.ts", "docs/contratos/lojas", "docs/contratos/minutas"):
+        raise SystemExit("A configuração de rastreamento ou os documentos do runtime mudaram. Prepare uma imagem Linux compatível.")
     dirty = git("status", "--porcelain", "--untracked-files=no")
     untracked = git("ls-files", "--others", "--exclude-standard", "--", "src", "public", "supabase/migrations")
     if dirty or untracked:
@@ -72,9 +79,10 @@ def main():
 
     dockerfile = (ROOT / "deploy/release/Dockerfile.copy").read_text(encoding="utf-8")
     args.output.mkdir(parents=True, exist_ok=False)
-    (args.output / "Dockerfile").write_text(dockerfile.replace("__BASE__", base[:12]), encoding="utf-8", newline="\n")
+    (args.output / "Dockerfile").write_text(dockerfile.replace("__BASE__", runtime_base[:12]), encoding="utf-8", newline="\n")
     manifest = {
         "base": base,
+        "runtimeBase": runtime_base,
         "commit": commit,
         "image": f"crediario-boletos:release-{commit[:12]}",
         "lockfileSha256": sha256(ROOT / "pnpm-lock.yaml"),

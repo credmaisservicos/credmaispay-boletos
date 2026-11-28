@@ -15,8 +15,11 @@ with open("manifest.json", encoding="utf-8") as stream:
     manifest = json.load(stream)
 
 base, commit, artifact = (manifest[key] for key in ("base", "commit", "artifactSha256"))
+runtime = manifest.get("runtimeBase", "")
 build = manifest["buildId"]
-assert re.fullmatch("[0-9a-f]{40}", base) and re.fullmatch("[0-9a-f]{40}", commit)
+assert all(re.fullmatch("[0-9a-f]{40}", sha) for sha in (base, commit))
+if "runtimeBase" in manifest:
+    assert re.fullmatch("[0-9a-f]{40}", runtime)
 assert re.fullmatch("[0-9a-f]{64}", artifact) and re.fullmatch("[A-Za-z0-9_-]{8,64}", build)
 assert manifest["dryRun"] is False
 assert manifest["image"] == "crediario-boletos:release-" + commit[:12]
@@ -29,19 +32,20 @@ for item in manifest["migrations"]:
     versions.append(match.group(1))
     migrations.append(digest + "  " + path.rsplit("/", 1)[1])
 assert versions == sorted(set(versions))
-print(base, commit, build, artifact, *migrations, sep="\n")
+print(base, commit, build, artifact, runtime, *migrations, sep="\n")
 PY
   )
-  test "${#fields[@]}" -ge 4
+  test "${#fields[@]}" -ge 5
   base_revision=${fields[0]}
   revision=${fields[1]}
   build_id=${fields[2]}
   artifact_sha=${fields[3]}
+  runtime_revision=${fields[4]}
   short=${revision:0:12}
   image=crediario-boletos:release-$short
   expected_name=${path##*/}
   test "$short" = "$expected_name"
-  migrations=("${fields[@]:4}")
+  migrations=("${fields[@]:5}")
 }
 
 inspect_image() {
