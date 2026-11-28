@@ -12,7 +12,7 @@ const body = (submission_token, overrides = {}) => ({
   submission_token, full_name: "Cliente QA", cpf: "529.982.247-25", phone: "11988887777", consent: true, ...overrides,
 });
 
-function setup({ originResult = "ok", destinationResult = "ok", challengeError = null } = {}) {
+function setup({ originResult = "ok", destinationResult = "ok", challengeError = null, submissionError = null } = {}) {
   const rpcCalls = [];
   const saved = new Map();
   const fingerprints = new Map();
@@ -21,6 +21,7 @@ function setup({ originResult = "ok", destinationResult = "ok", challengeError =
   const admin = { rpc: async (name, args) => {
     rpcCalls.push({ name, args });
     if (name === "submit_pre_application") {
+      if (submissionError) return { data: { error: submissionError }, error: null };
       const key = args.p_token_hash;
       const fingerprint = JSON.stringify(args.p_data);
       if (fingerprints.has(key) && fingerprints.get(key) !== fingerprint) return { data: { error: "submission_conflict" }, error: null };
@@ -66,6 +67,16 @@ test("public ficha reports an invalid birth date before calling the database", a
     assert.deepEqual(await response.json(), { error: "invalid", fields: ["birth_date"] });
   }
   assert.equal(s.rpcCalls.length, 0);
+});
+
+test("public ficha points to the postal code when the database refuses a new submission", async () => {
+  const s = setup({ submissionError: "invalid_postal_code" });
+  const response = await s.post(body(token, { postal_code: "12345" }));
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "invalid", fields: ["postal_code"] });
+  assert.equal(s.rpcCalls.length, 1);
+  assert.equal(s.rpcCalls[0].args.p_data.postal_code, "12345");
+  assert.equal(s.messages.length, 0);
 });
 
 test("retrying a public ficha with the same browser token recovers the same upload link", async () => {

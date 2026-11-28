@@ -20,7 +20,7 @@ const ERRORS: Record<string, string> = {
   challenge_required: "Conclua a verificação de segurança para enviar a ficha.",
   challenge_unavailable: "A verificação de segurança está temporariamente indisponível. Tente novamente antes de sair desta página.",
 };
-const LABELS: Record<string, string> = { full_name: "nome completo", cpf: "CPF", phone: "celular", email: "e-mail", birth_date: "nascimento", state: "UF", consent: "autorização" };
+const LABELS: Record<string, string> = { full_name: "nome completo", cpf: "CPF", phone: "celular", email: "e-mail", birth_date: "nascimento", postal_code: "CEP com 8 dígitos", state: "UF", consent: "autorização" };
 
 ERRORS.invalid_money = "Informe valores em reais válidos para renda e compra.";
 LABELS.monthly_income = "renda mensal";
@@ -126,7 +126,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
 
     <h2 className="capp-form-title">{company ? "Endereço do representante (opcional)" : "Endereço (opcional)"}</h2>
     <div className="capp-form-row">
-      <div><label htmlFor="f-cep">CEP</label><input id="f-cep" name="postal_code" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" onChange={(event) => { event.currentTarget.value = maskCep(event.currentTarget.value); void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }); }} /></div>
+      <div><label htmlFor="f-cep">CEP</label><input id="f-cep" name="postal_code" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" aria-invalid={invalidFields.includes("postal_code") || undefined} onChange={(event) => { event.currentTarget.value = maskCep(event.currentTarget.value); void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }); }} /></div>
       <div><label htmlFor="f-number">Número</label><input id="f-number" name="address_number" maxLength={30} /></div>
     </div>
     <label htmlFor="f-street">Rua</label>

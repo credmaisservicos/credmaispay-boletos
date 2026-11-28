@@ -83,6 +83,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   });
   if (error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const outcome = result as { id?: string; error?: string; store_name?: string };
+  if (outcome.error === "invalid_postal_code") return NextResponse.json({ error: "invalid", fields: ["postal_code"] }, { status: 400 });
   if (outcome.error) return NextResponse.json({ error: outcome.error }, { status: outcome.error === "too_many" ? 429 : outcome.error === "submission_conflict" ? 409 : 400 });
   if (outcome.id) await admin.rpc("set_pre_application_extras", { p_id: outcome.id, p_source: data.source ?? "", p_visit: data.preferred_visit ?? "" });
   // Optional "Indique e ganhe" code: the database ignores unknown codes, self-referral and existing customers.

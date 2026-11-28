@@ -24,8 +24,20 @@ insert into public.stores(id, name, slug) values
 select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub',current_setting('qa.field_ficha.agent'),'aal','aal2')::text, true);
 set local role authenticated;
 do $$
-declare first_result jsonb; retry_result jsonb; divergent_result jsonb;
+declare
+  first_result jsonb;
+  retry_result jsonb;
+  divergent_result jsonb;
+  postal_result jsonb;
+  postal_payload jsonb := jsonb_build_object('consent',true,'full_name','Cliente Campo QA','cpf','529.982.247-25','phone','11999999999');
 begin
+  postal_result := public.submit_field_pre_application(current_setting('qa.field_ficha.slug'),
+    postal_payload || '{"postal_code":"12345"}', repeat('e',64));
+  if postal_result->>'error' is distinct from 'invalid_postal_code' then raise exception 'field ficha accepted a partial postal code'; end if;
+  postal_result := public.submit_field_pre_application(current_setting('qa.field_ficha.slug'),
+    postal_payload || '{"postal_code":"01234-567"}', repeat('f',64));
+  if postal_result->>'id' is null then raise exception 'field ficha refused a complete masked postal code'; end if;
+  perform set_config('qa.field_ficha.postal_id',postal_result->>'id',true);
   first_result := public.submit_field_pre_application(current_setting('qa.field_ficha.slug'),
     jsonb_build_object('consent',true,'full_name','Cliente Campo QA','cpf','529.982.247-25','phone','11999999999'),
     current_setting('qa.field_ficha.hash'));
@@ -62,6 +74,11 @@ end $$;
 reset role;
 do $$
 begin
+  if (select postal_code from public.pre_applications where id=current_setting('qa.field_ficha.postal_id')::uuid) is distinct from '01234567'
+    or exists(select 1 from public.upload_sessions where token_hash=repeat('e',64))
+    or (select count(*) from public.pre_applications where store_id=current_setting('qa.field_ficha.store')::uuid) <> 2 then
+    raise exception 'field ficha did not normalize the CEP or persisted an invalid submission';
+  end if;
   if (select count(*) from public.pre_applications pa join public.upload_sessions us on us.id=pa.upload_session_id
     where us.token_hash=current_setting('qa.field_ficha.hash')) <> 1 then
     raise exception 'field ficha retry created duplicate pre-applications';

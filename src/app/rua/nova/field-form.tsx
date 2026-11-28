@@ -11,7 +11,7 @@ import { FieldBuyerCompany, type FieldBuyerType } from "../buyer-company-form";
 
 const ERRORS: Record<string, string> = {
   full_name: "Escreva o nome completo (nome e sobrenome).", cpf: "Confira o CPF.", phone: "Confira o celular com DDD.", email: "Confira o e-mail.",
-  birth_date: "Confira a data de nascimento.", monthly_income: "Confira a renda: use só números, como 2.500,00.", amount: "Confira o valor da compra: use só números, como 1.200,00.", store: "Escolha a loja.", consent: "O cliente precisa autorizar o uso dos dados.",
+  birth_date: "Confira a data de nascimento.", invalid_postal_code: "Informe um CEP com 8 dígitos.", monthly_income: "Confira a renda: use só números, como 2.500,00.", amount: "Confira o valor da compra: use só números, como 1.200,00.", store: "Escolha a loja.", consent: "O cliente precisa autorizar o uso dos dados.",
   invalid_cpf: "CPF inválido. Confira os números com o cliente.", store_not_found: "Loja não encontrada ou inativa. Escolha outra.", too_many: "Muitas fichas seguidas. Espere alguns minutos e toque em enviar de novo.",
   buyer_type: "Confira o tipo de comprador.", buyer_cnpj: "Informe um CNPJ válido da empresa compradora.",
   buyer_legal_name: "Informe a razão social da empresa compradora.", buyer_address: "Informe o endereço completo da empresa compradora.",
@@ -28,11 +28,11 @@ const ERROR_STEP: Record<string, number> = {
   store: 0, store_not_found: 0, invalid_buyer_company: 0,
   buyer_type: 1, buyer_cnpj: 1, buyer_legal_name: 1, buyer_address: 1,
   full_name: 1, cpf: 1, invalid_cpf: 1, phone: 1, email: 1, birth_date: 1,
-  monthly_income: 2, amount: 2, consent: 3,
+  invalid_postal_code: 2, monthly_income: 2, amount: 2, consent: 3,
 };
 const STEPS = ["Loja", "Cliente", "Compra", "Revisão"];
 const CORRECTABLE = new Set([
-  "full_name", "cpf", "phone", "email", "birth_date", "monthly_income", "amount", "store", "consent",
+  "full_name", "cpf", "phone", "email", "birth_date", "invalid_postal_code", "monthly_income", "amount", "store", "consent",
   "invalid_cpf", "store_not_found", "buyer_type", "buyer_cnpj", "buyer_legal_name", "buyer_address", "invalid_buyer_company",
 ]);
 const TERMINAL_SUBMISSION = new Set(["submission_expired", "submission_conflict", "submission_token"]);
@@ -338,7 +338,7 @@ export function FieldForm({ stores, agentId, queueKey }: { stores: Store[]; agen
     <fieldset data-step="2" hidden={step !== 2}>
       <legend ref={step === 2 ? stepHeading : undefined} tabIndex={-1}>{company ? "Endereço do representante e compra (opcional)" : "Endereço, renda e compra (opcional)"}</legend>
       <div className="capp-form-row">
-        <div><label htmlFor="f-cep">CEP (preenche o endereço)</label><input id="f-cep" name="postal_code" inputMode="numeric" maxLength={9} defaultValue={v.postal_code}
+        <div><label htmlFor="f-cep">CEP (preenche o endereço)</label><input id="f-cep" name="postal_code" inputMode="numeric" maxLength={9} defaultValue={v.postal_code} aria-invalid={state.error === "invalid_postal_code" || undefined}
           onChange={(event) => void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" })} /></div>
         <div><label htmlFor="f-number">Número</label><input id="f-number" name="address_number" maxLength={30} defaultValue={v.address_number} /></div>
       </div>
