@@ -65,6 +65,7 @@ export function SupportConversationView({ ticketId, through, latestAt }: { ticke
   return null;
 }
 
+/** draftKey is user, unit and ticket (never the message page): paging the conversation keeps the unsent reply; another ticket or unit starts empty. */
 type ReplyProps = { draftKey: string; ticketId: string; closed: boolean; operator: boolean; replies: { id: string; title: string; body: string }[]; returnQuery: string; messagePage: number; replyVars?: ReplyVars };
 export function SupportReplyForm(props: ReplyProps) { return <ReplyFields key={props.draftKey} {...props} />; }
 function ReplyFields({ ticketId, closed, operator, replies, returnQuery, messagePage, replyVars }: ReplyProps) {

@@ -152,7 +152,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
         </li>)}</ul>
       </details> : null}
       {filesError && <ErrorNote>Não foi possível carregar os arquivos da conversa.</ErrorNote>}
-      <SupportReplyForm draftKey={[userId, ticket.store_id, ticket.id, messagePage].join(":")} ticketId={ticket.id} closed={ticket.status === "closed"}
+      <SupportReplyForm draftKey={[userId, ticket.store_id, ticket.id].join(":")} ticketId={ticket.id} closed={ticket.status === "closed"}
         operator={operatorSide} replies={quickReplies} returnQuery={returnQuery} messagePage={messagePage}
         replyVars={{ nome: store?.responsible_name ?? undefined, loja: store?.name, protocolo: application?.protocol ?? undefined }} />
       {ticket.status !== "closed" && <details className="support-tools" open={Boolean(query.anexo && query.anexo !== "1")}>
