@@ -83,7 +83,7 @@ function checkPayment(payment: AsaasPayment, op: Operation) {
 }
 async function createCharge(config: BankConfig, input: ChargeInput, billing: "PIX" | "BOLETO" | "CREDIT_CARD"): Promise<PixCharge> {
   if (input.previousChargeId) remoteChargeId(input.previousChargeId, config.environment);
-  if (!/^(installment|agreement_installment|entry|fee|topup|payoff|bundle):[0-9a-f-]{36}$/i.test(input.externalReference)) {
+  if (!/^(installment|agreement_installment|entry|fee|fee_batch|topup|payoff|bundle):[0-9a-f-]{36}$/i.test(input.externalReference)) {
     throw new BankError("invalid_payment_reference", 0, false);
   }
   if (input.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)) throw new BankError("invalid_due_date", 0, false);
@@ -94,7 +94,7 @@ async function createCharge(config: BankConfig, input: ChargeInput, billing: "PI
   // A replacement is only allowed after the provider proves the previous charge was cancelled unpaid.
   const { data: active, error: activeError } = await admin.from("asaas_operations").select("*").eq("environment", config.environment).eq("kind", "charge").eq("target_reference", input.externalReference).in("state", ["created", "creating", "uncertain"]).maybeSingle();
   if (activeError) throw new BankError("asaas_operation_unavailable", 0, true);
-  if (active?.remote_id && !input.initialEntryOnly) {
+  if (active?.remote_id && !input.initialEntryOnly && !input.externalReference.startsWith("fee_batch:")) {
     let previous = await getPayment(config, active.remote_id);
     checkPayment(previous, active as Operation);
     // An expired Pix QR code stays PENDING/OVERDUE remotely and would fail forever: cancel it (paid or uncertain states never reach here as cancelled) and re-read.

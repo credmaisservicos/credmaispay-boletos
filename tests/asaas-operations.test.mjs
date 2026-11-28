@@ -70,6 +70,18 @@ test("QR retrieval failure preserves the remote payment for the next attempt", a
   const s = setup({ qrFailure: true }); await assert.rejects(s.provider.createPixCharge(s.config, input)); const result = await s.provider.createPixCharge(s.config, input);
   assert.equal(result.copyPaste, "pix-verified"); assert.equal(s.calls.filter(c => c.path === "/payments").length, 1);
 });
+test("an expired grouped fee Pix waits for explicit cancellation and retains its charge", async () => {
+  const s = setup({ companyPayer: { name: "MATRIZ QA", document: "11444777000161" } });
+  const group = { ...input, payer: undefined, externalReference: "fee_batch:11111111-1111-4111-8111-111111111111" };
+  const issued = await s.provider.createPixCharge(s.config, group);
+  assert.equal(issued.copyPaste, "pix-verified");
+  assert.equal(s.calls.find(c => c.path === "/customers").body.name, "MATRIZ QA");
+  s.expiredQr = true;
+  await assert.rejects(s.provider.createPixCharge(s.config, group), /asaas_pix_expired/);
+  assert.equal(s.calls.filter(c => c.path === "/payments").length, 1);
+  assert.equal(s.calls.some(c => c.method === "DELETE"), false);
+  assert.equal(s.operation.state, "created");
+});
 test("boleto returns provider PDF and digit line without changing the contracted amount", async () => {
   const s = setup(); const result = await s.provider.createBoletoCharge(s.config, { ...input, dueDate: "2026-12-09", fineBps: 200, interestBps: 100 });
   const posted = s.calls.find(c => c.path === "/payments").body; assert.equal(posted.billingType, "BOLETO"); assert.equal(posted.value, 407.91); assert.equal(posted.dueDate, "2026-12-09"); assert.equal(posted.fine.value, 2); assert.equal(result.digitableLine.length, 47);

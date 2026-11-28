@@ -237,6 +237,8 @@ export async function NetworkList({ section, searchParams }: { section: Section;
   const query = unavailable ? null : await client.rpc("store_network_overview", { p_from: filters.from, p_to: filters.to,
     p_store: filters.unit, p_category: filters.category, p_status: filters.status, p_page: filters.page });
   const result = query?.data as Result | null;
+  const feePixAccess = section === "financeiro" && filters.category === "mensalidades" && !(await isPreviewMode())
+    ? await client.rpc("store_network_fee_pix_access") : null;
   const unitOf = new Map(units.map((unit) => [unit.store_id, unit]));
   const pages = result ? Math.max(1, Math.ceil(result.total_count / 30)) : 1;
   return <div className="units-main">
@@ -250,6 +252,9 @@ export async function NetworkList({ section, searchParams }: { section: Section;
             aria-current={key === filters.category ? "true" : undefined}>{value.label}</Link>)}
         </nav>
       </section>
+      {feePixAccess?.data === true && <div className="inline-actions">
+        <Link className="button-primary" href="/unidades/financeiro/mensalidades">Pagar mensalidades com um Pix</Link>
+      </div>}
       <PeriodFilters filters={filters} units={units} category={category} clear={unavailable}
         href={(period) => networkHref(section, { ...filters, ...period, page: 1 })} />
       {query && !result && <p className="panel-error" role="alert">Não foi possível carregar os registros. <RetryButton /></p>}

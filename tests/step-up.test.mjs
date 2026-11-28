@@ -22,6 +22,8 @@ test("step-up keeps the intended panel path and rejects external destinations", 
   const kept = "/loja/clientes/exportar?cpf_completo=1";
   assert.equal(target.stepUpReturnPath(kept), kept);
   assert.equal(target.stepUpReturnPath("/unidades/equipe?loja=atual"), "/unidades/equipe?loja=atual");
+  assert.equal(target.stepUpReturnPath("/unidades/financeiro/mensalidades?pagina=2"), "/unidades/financeiro/mensalidades?pagina=2");
+  assert.equal(target.stepUpReturnPath("/unidades/financeiro/mensalidades-extras"), null);
   for (const bad of ["//example.invalid/loja", "https://example.invalid/loja", "/loja/../../login", "/loja/\\example.invalid/operador"]) {
     assert.equal(target.stepUpReturnPath(bad), null);
   }

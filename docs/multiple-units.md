@@ -59,6 +59,14 @@ O responsável de uma unidade (e só da unidade da requisição) gerencia quem t
 
 A administração autorizada da matriz usa o **Resumo da rede** para comparar vendas no crediário, vendas no balcão, decisões finais de crédito, antecipações creditadas e vendas ativas com parcelas vencidas do período. O CSV usa os mesmos filtros e valores do comparativo. O OFX traz antecipações e repasses creditados no período, com saldo equivalente à soma desses créditos. Cada download é registrado antes de sair do banco. Migration `202611260410_store_network_comparison_export.sql`.
 
+## Pix conjunto das mensalidades
+
+Em **Financeiro da rede → Mensalidades e adesão**, a administração autorizada da matriz pode reservar de 2 a 50 mensalidades elegíveis da rede e gerar um único Pix. A emissão e o encerramento exigem segundo fator recente. A cobrança usa o titular cadastrado da matriz.
+
+A reserva bloqueia a emissão individual das mensalidades selecionadas. O aviso de pagamento do Asaas só dá baixa se o valor corresponder ao total e cada mensalidade ainda estiver vinculada à reserva. Divergências vão para Conciliação. Se o Pix expirar, a matriz pode encerrar a cobrança depois da confirmação do Asaas. Uma emissão que ainda aguarda confirmação mantém a reserva até a conferência do provedor.
+
+O recurso inicia desabilitado em Configurações → Funções em teste, com a chave network_fee_pix. No piloto, selecione a matriz. Desativar o piloto impede novas reservas e deixa a consulta e o encerramento das cobranças existentes disponíveis. A aprovação do piloto depende da homologação da emissão, da confirmação e do encerramento no Asaas. Migration 202611280484.
+
 ## Catálogo da rede
 
 Em **Minhas unidades → Catálogo**, a administração da Matriz seleciona produtos ativos e publica em uma filial ativa da rede. A filial recebe uma cópia vinculada com suas variações e estoque inicial zero. Custo, fotos, estoque e histórico são próprios de cada unidade. A Matriz escolhe se a filial pode ajustar o preço, a entrada e o preço das variações. Uma nova publicação usa a cópia que já existe, preserva seu estoque e atualiza essa permissão. Quando somente a Matriz pode ajustar o preço, a publicação aplica os valores atuais da Matriz novamente. Se um SKU já estiver em uso na filial, a seleção inteira volta para conferência. Migration `202611260413_store_network_catalog.sql`.
