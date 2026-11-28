@@ -202,3 +202,15 @@ A rodada usou o build `YdCtHv2SWteyWTVtN9VO7` da publicação `86e52bb71d21`, Po
 | Clientes sem filtro | 24 | 1.783,1 | 2.417,8 | 2.448,0 |
 
 A medição foi interrompida na validação da busca por nome. O executor exigia um único resultado e a consulta também considera o trecho numérico da entrada. A versão do executor que verifica o nome na lista passou na amostra de 1% nos nove cenários. A primeira página de Clientes exige correção e uma nova rodada completa. [PostgREST nativo](https://docs.postgrest.org/en/stable/explanations/install.html)
+
+### Diagnóstico de Clientes sem filtro
+
+Uma base isolada com 3.000 lojas e 300.000 clientes permitiu comparar as duas consultas no mesmo ambiente. A prova usou 24 amostras por versão em quatro sessões. O plano anterior agregou os cadastros dos 300.000 CPFs antes de paginar. A migration `202611280491` conta todos os CPFs, ordena a página pelo nome e agrega apenas os cadastros dos 50 CPFs da página.
+
+| Consulta | p50 (ms) | p95 (ms) | Máximo (ms) |
+| --- | ---: | ---: | ---: |
+| Migration 451 | 1.303,2 | 1.490,6 | 1.650,4 |
+| Migration 491, índices existentes | 361,4 | 780,0 | 789,9 |
+| Migration 491, índice de cobertura experimental | 351,9 | 954,5 | 958,3 |
+
+A comparação devolveu os mesmos resultados na primeira e na última página, na busca pelo nome e no filtro de aniversariantes. Os fixtures cobrem CPF com cadastro em mais de uma loja, saldos agregados, desempate por data e ID e máscara para o perfil financeiro. O diagnóstico isolou Clientes. A medição HTTP com vendas e parcelas aguarda nova execução.
