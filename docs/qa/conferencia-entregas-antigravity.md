@@ -37,7 +37,7 @@ O checkout do Antigravity estava no commit `b1bd14fd2864`, ancestral de `ae379df
 
 A contagem compara conteúdo por arquivo. Ela não atribui autoria às mudanças locais nem demonstra equivalência funcional entre versões diferentes. A revisão dos 23 caminhos exclusivos encontrou, entre outros itens, rascunhos de migrations históricas, workflows locais, uma alteração no modo offline do Cliente e uma proposta para liberar a reserva de Pix após erro. O modo offline foi adaptado em um checkout separado. A liberação de reserva ficou em revisão porque uma consulta ao QR pode falhar depois de o provedor já criar a cobrança.
 
-O pedido de revisão da importação F6-03 foi registrado na conversa do Claude no Antigravity às 05h21. A sessão devolveu erro 402 de saldo. O checkout compartilhado continuou no mesmo commit, com 529 entradas locais no status do Git. [Inventário completo de entregas](../prompts-entrega/STATUS.md)
+O pedido de revisão da importação F6-03 foi registrado na conversa do Claude no Antigravity às 05h21. A sessão devolveu erro 402 de saldo. Às 07h42, enviei pelo Antigravity o registro da homologação e um pedido de revisão somente leitura de F1-13. A conversa registrou a mensagem e apresentou novamente o erro 402. A conferência local apontou o mesmo commit e 529 entradas no status do Git. [Inventário completo de entregas](../prompts-entrega/STATUS.md)
 
 ## Cobertura do inventário após a publicação da Rua
 
