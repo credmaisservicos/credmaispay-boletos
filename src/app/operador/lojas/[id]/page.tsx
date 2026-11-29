@@ -10,7 +10,7 @@ import { ArrowLeft, MessageCircle, Phone, UserPlus } from "lucide-react";
 import { inviteStoreMember, setStoreActive, setStoreMemberActive } from "@/app/actions/applications";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { setStorePayoutDestination } from "@/app/actions/payments";
-import { endUserSessions, saveStoreFees } from "@/app/actions/compliance";
+import { endUserSessions, saveStoreFees, setStoreCommissionInPrice } from "@/app/actions/compliance";
 import { percentText } from "@/lib/billing/late-charges";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
@@ -43,6 +43,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const { client } = context;
   const data = await loadOperatorStore(context, id, searchParams);
   if (!data) notFound();
+  const { data: commissionInPrice, error: commissionInPriceError } = await client.rpc("store_commission_in_price_enabled", { p_store_id: id });
   const {
     store, query, memberships, activity, fees, billing, blocked, openFee, openFeeError, payoutAccountError,
     parentStore, registration, branches, branchesError, networkAdmin, onboarding, training, terms, nps,
@@ -233,6 +234,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       </div>}
       {errorMessage && query.erro !== "repasse" && <div className="form-error mb-4" role="alert">{errorMessage}</div>}
       {query.condicoes && <div className="info-banner" role="status">Condições da loja salvas. A comissão vale para as próximas vendas; a mensalidade, a partir de hoje.</div>}
+      {query.comissao_preco && <div className="info-banner" role="status">Opção de comissão no preço do cliente atualizada. Vale para as próximas solicitações.</div>}
+      {query.erro === "comissao-preco" && <div className="form-error mb-4" role="alert">Não foi possível mudar a comissão no preço do cliente. Confirme a verificação em duas etapas e tente de novo.</div>}
       {query.erro === "condicoes" && <div className="form-error mb-4" role="alert">Confira a comissão (0% a 100%, até duas casas) e a mensalidade em reais. Deixe vazio para usar o padrão.</div>}
       {query.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora (o acesso já aberto vale até expirar).</div>}
       {query.erro === "sessoes" && <div className="form-error mb-4" role="alert">Não foi possível encerrar as sessões.</div>}
@@ -401,6 +404,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <div className="form-field"><label htmlFor="store-setup-fee">Taxa de setup (R$)</label><input id="store-setup-fee" name="setup_fee" inputMode="decimal" defaultValue={store.setup_fee_cents == null ? "" : (Number(store.setup_fee_cents) / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.setup_fee_cents ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><small className="form-microcopy">Vazio = padrão da plataforma; 0 = isenta.</small></div>
               <button className="button-primary" type="submit">Salvar condições</button>
             </form> : <p className="status-explainer">Só administradores mudam as condições da loja.</p>}
+            <div className="mt-4">
+              <h3>Comissão no preço do cliente</h3>
+              {commissionInPriceError ? <ErrorNote retry>Não foi possível consultar esta opção.</ErrorNote> : <>
+                <p className="status-explainer">{commissionInPrice ? "Ligada: ao criar a solicitação, a loja pode somar a comissão ao preço do cliente e receber o preço à vista inteiro." : "Desligada: a comissão é descontada do valor que a loja recebe."}</p>
+                {canAdmin && <ConfirmAction action={setStoreCommissionInPrice} hidden={{ store_id: store.id, enabled: commissionInPrice ? "false" : "true" }}
+                  label={commissionInPrice ? "Desligar" : "Permitir comissão no preço"}
+                  warning={commissionInPrice ? "A loja deixa de poder somar a comissão ao preço nas próximas solicitações. As já enviadas não mudam." : "O cliente passa a pagar o preço com a comissão somada quando a loja marcar essa opção. O contrato mostra o valor financiado. Vale para as próximas solicitações."}
+                  confirmLabel={commissionInPrice ? "Confirmo desligar" : "Confirmo permitir"} />}
+              </>}
+            </div>
           </section>
           <section className="detail-card" id="conta">
             <h2>Conta de recebimento das antecipações</h2>

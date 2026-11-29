@@ -92,7 +92,7 @@ export function ApplicationProposal({
           {PAYMENT_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{PAYMENT_FREQUENCY_LABELS[frequency]}</option>)}
         </select></div>
         <div className="form-field"><label htmlFor="proposed_first_due_on">Vencimento da primeira parcela</label><input id="proposed_first_due_on" name="proposed_first_due_on" type="date" defaultValue={v("proposed_first_due_on", addDays(today, 30))} min={today} required /></div>
-        {canChooseCommission && <div className="form-field-wide"><label className="waiting-check"><input type="checkbox" name="include_commission" value="yes" checked={includeCommission} onChange={(event) => onCommissionChange(event.target.checked)} /><span><strong>Incluir a comissão no preço ao cliente</strong><small>As parcelas e os juros passam a usar o preço com a comissão incluída.</small></span></label></div>}
+        {canChooseCommission && <div className="form-field-wide"><label className="waiting-check"><input type="checkbox" name="include_commission" value="yes" checked={includeCommission} onChange={(event) => onCommissionChange(event.target.checked)} /><span><strong>Incluir a comissão ({(quotedCommissionBps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%) no preço ao cliente</strong><small>As parcelas e os juros passam a usar o preço com a comissão incluída.</small></span></label></div>}
         {priceLocked && <input type="hidden" name="include_commission" value="yes" />}
         {includeCommission && <input type="hidden" name="quoted_commission_bps" value={quotedCommissionBps} />}
       </div>

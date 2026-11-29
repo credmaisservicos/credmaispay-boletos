@@ -14,7 +14,7 @@ export type OperatorStoreDetailQuery = {
   criada?: string; usuario?: string; repasse?: string; desbloqueio?: string; notas?: string;
   cadastro?: string; credenciamento?: string; filial?: string; condicoes?: string; sessoes?: string;
   pix?: string; aba?: string; q?: string; ref?: string; pagina?: string; voltar?: string;
-  rede?: string; carteira?: string; prova?: string;
+  rede?: string; carteira?: string; prova?: string; comissao_preco?: string;
 };
 
 export async function loadOperatorStore(

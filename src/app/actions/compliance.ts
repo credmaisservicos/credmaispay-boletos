@@ -73,6 +73,19 @@ export async function saveStoreFees(formData: FormData) {
   redirect(`${back}?condicoes=1#condicoes`);
 }
 
+/** An administrator lets the store add the commission to the customer's price (or stops it). */
+export async function setStoreCommissionInPrice(formData: FormData) {
+  const context = await requireOperatorAction("admin");
+  const storeId = z.uuid().safeParse(field(formData, "store_id"));
+  if (!storeId.success) redirect("/operador/lojas");
+  const back = `/operador/lojas/${storeId.data}`;
+  await requireFreshMfa(context.client, `${back}#condicoes`);
+  const { error } = await context.client.rpc("set_store_commission_in_price", { p_store_id: storeId.data, p_enabled: field(formData, "enabled") === "true" });
+  if (error) redirect(`${back}?erro=comissao-preco#condicoes`);
+  revalidatePath(back);
+  redirect(`${back}?comissao_preco=1#condicoes`);
+}
+
 /** Finance marks an installment 90+ days overdue as a loss (accounting only; it stays collectable). */
 export async function writeOffInstallment(formData: FormData) {
   const context = await requireOperatorAction("finance");

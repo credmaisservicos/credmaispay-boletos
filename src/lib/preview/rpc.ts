@@ -707,6 +707,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   if (name === "record_data_export") return { data: args.p_full_document !== true };
   if (name === "store_effective_fees") return { data: [{ commission_rate_bps: 500, monthly_fee_cents: 9990 }] };
   if (name === "store_commission_in_price_available") return { data: true };
+  if (name === "store_commission_in_price_enabled") return { data: true };
   // This fictitious dataset has no credit offers. Never call the real service in preview.
   if (name === "store_customer_preapprovals" && scope) return { data: [] };
   if (name === "my_max_installments" && scope) {

@@ -125,6 +125,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "installment.paid_manual": "Baixa manual de parcela",
   "installment.written_off": "Parcela baixada como perda",
   "store.fees_changed": "Comissão ou mensalidade da loja alterada",
+  "store.commission_in_price": "Comissão no preço do cliente ligada ou desligada",
   "entry.paid_manual": "Entrada registrada manualmente",
   "installment.payment_reversed": "Baixa manual de parcela desfeita",
   "entry.payment_reversed": "Baixa manual de entrada desfeita",
