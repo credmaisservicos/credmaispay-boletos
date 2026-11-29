@@ -1,7 +1,7 @@
 import { TableScroll } from "@/components/ui/data-table";
 import { fullCpfExportHref } from "@/lib/auth/step-up-target";
 import { cpfHref, openDocument, sealDocument, searchTerm } from "@/lib/security/document-ref.mjs";
-import { SearchForm } from "@/components/search-form";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import Link from "next/link";
 import { Download, MessageCircle, Phone } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
@@ -45,15 +45,14 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
 
     <section className="ob-card" aria-labelledby="operator-customers-list">
       <div className="ob-head"><div><h2 id="operator-customers-list">Clientes cadastrados</h2><p>Um cadastro por CPF em toda a rede</p></div></div>
-      <SearchForm key={link({})} to="/operador/clientes" className="ob-list-tools" role="search">
-        <label className="ob-list-field ob-list-search" htmlFor="customers-q">Buscar cliente
-          <input id="customers-q" name="q" type="search" defaultValue={canReadCpf || !ref ? raw : ""} maxLength={100} autoComplete="off" placeholder={searchFields} />
-        </label>
-        <label className="ob-list-field" htmlFor="customers-segment">Segmento
-          <select id="customers-segment" name="filtro" defaultValue={filter}><option value="">Todos os clientes</option>{Object.entries(CUSTOMER_FILTERS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-        </label>
-        <button className="ob-btn is-dark" type="submit">Aplicar</button>
-      </SearchForm>
+      <ListToolbar key={link({})} action="/operador/clientes" label="Filtrar clientes" sealedSearch hidden={{ filtro: filter }}
+        search={{ name: "q", value: canReadCpf || !ref ? raw : "", maxLength: 100, placeholder: searchFields }}
+        active={[
+          // A sealed CPF search is never echoed to a profile that cannot read the document.
+          ...(raw || ref ? [{ label: canReadCpf || !ref ? `Busca: ${raw}` : "Busca informada", removeHref: link({ q: "", ref: "", pagina: "" }) }] : []),
+        ]}
+        clearHref={raw || filter ? "/operador/clientes" : undefined}
+        tabs={[["", "Todos os clientes"], ...Object.entries(CUSTOMER_FILTERS)].map(([key, label]) => ({ label, href: link({ filtro: key, pagina: "" }), current: filter === key }))} tabsLabel="Segmento" />
       {!error && <div className="ob-list-meta">
         <span>{total} {total === 1 ? "cliente" : "clientes"}</span>
         {(raw || filter) && <Link href="/operador/clientes">Limpar filtros</Link>}

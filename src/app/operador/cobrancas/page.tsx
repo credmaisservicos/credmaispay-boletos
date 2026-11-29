@@ -4,6 +4,7 @@ import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ModalAction } from "@/components/modal-action";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { FinanceTools } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
@@ -123,25 +124,20 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
 
     <section id="parcelas" className="ob-card" aria-labelledby="cb-list-title">
       <div className="ob-head"><div><h2 id="cb-list-title">Parcelas</h2><p>{filterLabel}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : " · todas as lojas"}{dayFilter ? ` · vencem em ${formatDay(dayFilter)}` : ""}</p></div><span className="ob-chip is-on">{listError ? "—" : itemCount}</span></div>
-      <form method="get" action="/operador/cobrancas#parcelas" className="ob-work-filters" role="search">
-        <div className="ob-list-tools">
-          <label className="ob-list-field ob-list-search">Buscar parcela
-            <input name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
-          </label>
-          <label className="ob-list-field">Loja
-            <select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-          </label>
-          <label className="ob-list-field">Situação
-            <select name="filtro" defaultValue={filter.key}>{FILTERS.map((item) => <option key={item.key} value={item.key}>{BILLING_FILTER_LABELS[item.key]}</option>)}</select>
-          </label>
-          <button className="ob-btn is-dark" type="submit">Aplicar</button>
-          {(dayFilter || rawQuery || storeFilter || filter.key !== "abertas") && <Link className="ob-btn" href="/operador/cobrancas#parcelas">Limpar</Link>}
-        </div>
-        <details open={Boolean(dayFilter)}>
-          <summary className="disclosure-button">Dia do vencimento</summary>
-          <div className="ob-list-tools"><label className="ob-list-field">Data<input type="date" name="dia" defaultValue={dayFilter} /></label></div>
-        </details>
-      </form>
+      <ListToolbar action="/operador/cobrancas#parcelas" label="Filtrar parcelas" hidden={{ filtro: filter.key === "abertas" ? "" : filter.key }}
+        search={{ name: "q", value: rawQuery, placeholder: "Cliente, protocolo ou loja" }}
+        filterCount={[storeFilter, dayFilter].filter(Boolean).length}
+        filters={<>
+          <label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+          <label>Vence no dia<input type="date" name="dia" defaultValue={dayFilter} /></label>
+        </>}
+        active={[
+          ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, removeHref: `${hrefFor(filter.key, { q: "" })}#parcelas` }] : []),
+          ...(storeFilter ? [{ label: `Loja: ${storeName.get(storeFilter) ?? "selecionada"}`, removeHref: `${hrefFor(filter.key, { loja: "" })}#parcelas` }] : []),
+          ...(dayFilter ? [{ label: `Vence em ${formatDay(dayFilter)}`, removeHref: `${hrefFor(filter.key, { dia: "" })}#parcelas` }] : []),
+        ]}
+        clearHref={dayFilter || rawQuery || storeFilter || filter.key !== "abertas" ? "/operador/cobrancas#parcelas" : undefined}
+        tabs={FILTERS.map((item) => ({ label: BILLING_FILTER_LABELS[item.key], href: `${hrefFor(item.key)}#parcelas`, current: item.key === filter.key }))} tabsLabel="Situação" />
       <OperatorListSavedFilters scope="cobrancas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
       {listError && <ErrorNote retry>Não foi possível carregar as parcelas.</ErrorNote>}
       {!listError && itemCount === 0 && <div className="cb-empty"><strong>Nenhuma parcela neste filtro</strong><span>{!rawQuery && !dayFilter && !storeFilter ? "Quando uma venda for concluída, as parcelas aparecem aqui com vencimento, boleto e lembretes." : "Mude a situação, o dia ou a loja para ver as outras parcelas."}</span><Link className="ob-btn is-dark" href="/operador/cobrancas">Ver todas em aberto</Link></div>}

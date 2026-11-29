@@ -1,6 +1,7 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
-import { ArrowRight, ClipboardList, MessageCircle, Phone, Search, Store } from "lucide-react";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { ArrowRight, ClipboardList, MessageCircle, Phone, Store } from "lucide-react";
 import { z } from "zod";
 import { ErrorNote } from "@/components/ui";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -191,14 +192,16 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
             {(activeFilter || rawQuery) && <Link className="lj-clear" href="/operador/lojas" aria-label="Limpar busca e filtros">Limpar</Link>}
           </div>
         </div>
-        <form key={returnQuery} action="/operador/lojas" className="lj-tools" role="search">
-          <label className="lj-field lj-search">Buscar loja
-            <span><Search size={16} aria-hidden="true" /><input id="store-search" name="q" type="search" maxLength={100} defaultValue={rawQuery} placeholder="Nome, cidade ou endereço" /></span>
-          </label>
-          <label className="lj-field lj-filter">Situação<select id="store-filter" name="filtro" defaultValue={filter.key}>{filters.map((item) => <option key={item.key} value={item.key}>{STORE_FILTER_LABELS[item.key]}</option>)}</select></label>
-          <label className="lj-field lj-order">Ordenar por<select id="store-order" name="ordem" defaultValue={order}>{Object.entries(STORE_DIRECTORY_ORDER).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-          <button className="ob-btn is-dark lj-apply" type="submit">Aplicar</button>
-        </form>
+        <ListToolbar key={returnQuery} action="/operador/lojas" label="Filtrar lojas" hidden={{ filtro: filter.key === "todas" ? "" : filter.key }}
+          search={{ name: "q", value: rawQuery, maxLength: 100, placeholder: "Nome, cidade ou endereço" }}
+          sort={{ name: "ordem", value: order, options: Object.entries(STORE_DIRECTORY_ORDER).map(([value, label]) => ({ value, label })) }}
+          active={rawQuery ? [{ label: `Busca: ${rawQuery}`, removeHref: storeDirectoryHref(new URLSearchParams([...listQuery].filter(([key]) => key !== "q" && key !== "pagina")).toString()) }] : []}
+          clearHref={listQuery.size ? "/operador/lojas" : undefined}
+          tabs={filters.map((item) => {
+            const query = new URLSearchParams([...listQuery].filter(([key]) => key !== "filtro" && key !== "pagina"));
+            if (item.key !== "todas") query.set("filtro", item.key);
+            return { label: STORE_FILTER_LABELS[item.key], href: storeDirectoryHref(query.toString()), count: searched.filter(item.test).length, current: item.key === filter.key };
+          })} tabsLabel="Situação" />
         <OperatorListSavedFilters scope="lojas" current={savedSelection.toString()} saved={saved} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
         {error && <p className="panel-error">Não foi possível carregar as lojas.</p>}
         {!error && stores?.length === 0 && <div className="ob-ghost lj-empty"><p>Nenhuma loja ainda. Cadastre a primeira ou envie um link para a loja preencher os próprios dados.</p>{canReviewSignups && <div className="ob-acts"><Link className="ob-btn is-dark" href="/operador/lojas/nova">Cadastrar loja</Link><Link className="ob-btn" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link de cadastro</Link></div>}</div>}
