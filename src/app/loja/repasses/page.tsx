@@ -1,6 +1,6 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/data-table";
-import { SearchForm } from "@/components/search-form";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import Link from "next/link";
@@ -164,35 +164,21 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           <a className="button-secondary" href={`/loja/repasses/ofx?${fileQuery}`}><Download size={16} aria-hidden /> OFX dos créditos no filtro</a>
         </ActionMenu>}
       </div>
-      <SearchForm to="/loja/repasses" className="ob-work-filters" role="search" key={exportSearch.toString()}>
-        {month !== today.slice(0, 7) && <input type="hidden" name="mes" value={month} />}
-        {weekly && <input type="hidden" name="visao" value="semana" />}
-        {creditDay && <input type="hidden" name="credito" value={creditDay} />}
-        {returnDay && <input type="hidden" name="voltarDia" value={returnDay} />}
-        {creditPage > 1 && <input type="hidden" name="creditoPagina" value={creditPage} />}
-        <div className="ob-list-tools">
-          <label className="ob-list-field ob-list-search" htmlFor="payout-search">Buscar antecipação
-            <input id="payout-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={filters.term} placeholder="Nome, CPF ou protocolo" />
-          </label>
-          <label className="ob-list-field" htmlFor="payout-status">Situação
-            <select id="payout-status" name="filtro" defaultValue={filters.status.key}>{PAYOUT_FILTERS.status.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
-          </label>
-          <button className="ob-btn is-dark" type="submit">Aplicar</button>
-        </div>
-        <details open={Boolean(!filters.valid || filters.from || filters.to || filters.basis === "credito" || filters.source.key !== "todas")}>
-          <summary className="disclosure-button">Origem e período</summary>
-          <div className="store-filter-grid">
-            <label className="store-filter-field" htmlFor="payout-source">Origem<select id="payout-source" name="origem" defaultValue={filters.source.key}>{PAYOUT_FILTERS.source.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
-            <label className="store-filter-field" htmlFor="payout-basis">Data do filtro<select id="payout-basis" name="base" defaultValue={filters.basis}><option value="geracao">Data de geração</option><option value="credito">Data do crédito</option></select></label>
-            <label className="store-filter-field" htmlFor="payout-from">Desde<input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} max={filters.to} /></label>
-            <label className="store-filter-field" htmlFor="payout-to">Até<input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} min={filters.from} /></label>
-          </div>
-          <nav className="ob-chips" aria-label="Períodos do extrato">
-            <Link className="ob-chip" href={link({ de: monthStart, ate: today }) + "#extrato"} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
-            <Link className="ob-chip" href={link({ de: lastMonthStart, ate: lastMonthEnd }) + "#extrato"} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
+      <ListToolbar key={exportSearch.toString()} action="/loja/repasses" label="Filtrar antecipações" sealedSearch
+        hidden={{ filtro: filters.status.key, mes: month !== today.slice(0, 7) ? month : "", visao: weekly ? "semana" : "", credito: creditDay ?? "", voltarDia: returnDay ?? "", creditoPagina: creditPage > 1 ? String(creditPage) : "" }}
+        search={{ name: "q", value: filters.term, maxLength: 100, placeholder: "Nome, CPF ou protocolo", id: "payout-search" }}
+        filterCount={[filters.source.key !== "todas", filters.basis === "credito", filters.from, filters.to].filter(Boolean).length}
+        filters={<>
+          <label htmlFor="payout-source">Origem<select id="payout-source" name="origem" defaultValue={filters.source.key}>{PAYOUT_FILTERS.source.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+          <label htmlFor="payout-basis">Data do filtro<select id="payout-basis" name="base" defaultValue={filters.basis}><option value="geracao">Data de geração</option><option value="credito">Data do crédito</option></select></label>
+          <label htmlFor="payout-from">Desde<input id="payout-from" name="de" type="date" defaultValue={filters.from ?? ""} max={filters.to} /></label>
+          <label htmlFor="payout-to">Até<input id="payout-to" name="ate" type="date" defaultValue={filters.to ?? ""} min={filters.from} /></label>
+          <nav className="lt-active" aria-label="Períodos do extrato">
+            <Link className="lt-chip" href={link({ de: monthStart, ate: today }) + "#extrato"} aria-current={filters.from === monthStart && filters.to === today ? "true" : undefined}>Este mês</Link>
+            <Link className="lt-chip" href={link({ de: lastMonthStart, ate: lastMonthEnd }) + "#extrato"} aria-current={filters.from === lastMonthStart && filters.to === lastMonthEnd ? "true" : undefined}>Mês passado</Link>
           </nav>
-        </details>
-      </SearchForm>
+        </>}
+        tabs={PAYOUT_FILTERS.status.map((item) => ({ label: item.label, href: link({ filtro: item.key }) + "#extrato", current: item.key === filters.status.key }))} tabsLabel="Situação" />
       <StoreActiveFilters items={activeFilters} clearHref={allRowsHref} />
       {!filters.valid && <ErrorNote>Confira o período e refaça a busca, se necessário.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={payouts.length} total={resultCount} />}

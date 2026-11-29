@@ -122,7 +122,7 @@ test('lista mantém a conversa individual sem texto quando não há convite auto
   const empty = () => null;
   const { default: Page } = loadTs('src/app/loja/recompra/page.tsx', {
     'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, 'lucide-react': { MessageCircle: empty, Search: empty },
-    '@/components/operator/count-up': { CountUp: empty }, '@/components/list-pagination': { ListPagination: empty },
+    '@/components/operator/count-up': { CountUp: empty }, '@/components/ui/list-toolbar': { ListToolbar: empty }, '@/components/list-pagination': { ListPagination: empty },
     '@/components/store/preapproval-badge': { PreapprovalBadge: empty }, '@/components/store/store-crumb': { StoreCrumb: empty },
     '@/components/pending-submit': { PendingSubmit: ({ children }) => jsxRuntime.jsx('button', { children }) },
     '@/lib/ui/labels': { formatCents: String, formatDateTime: String },

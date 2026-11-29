@@ -31,7 +31,7 @@ body :is(td, .action-item, .inline-actions, .target-form, .panel-header, .search
   text-align: center;
   text-decoration: none;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   vertical-align: middle;
   cursor: pointer;
 }

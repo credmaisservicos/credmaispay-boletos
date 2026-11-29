@@ -4,7 +4,7 @@ import { Download, MessageCircle, Phone } from "lucide-react";
 import "./cobrancas.css";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination } from "@/components/list-pagination";
-import { SearchForm } from "@/components/search-form";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { loadStoreOverdue, readStoreOverdueFilters, STORE_OVERDUE_PAGE_SIZE } from "@/lib/queries/store-overdue";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
@@ -33,13 +33,18 @@ export default async function StoreLateCustomersPage({ searchParams }: { searchP
     <section className="ob-card" aria-labelledby="store-overdue-title">
       <div className="ob-head"><h2 id="store-overdue-title">Orientar pagamento</h2>{data && <span className="ob-chip">{data.count}</span>}</div>
       <p className="ob-quiet">A CredMaisPay faz a cobrança. Oriente o cliente a pagar ou pedir um acordo pelo app.</p>
-      <SearchForm to="/loja/cobrancas" className="ob-list-filters mb-4" role="search" aria-label="Filtrar clientes em atraso">
-        <label className="ob-list-field ob-list-search">Cliente<input name="q" type="search" defaultValue={filters.term} placeholder="Nome ou CPF" maxLength={100} autoComplete="off" /></label>
-        <label className="ob-list-field">Atraso mínimo em dias<input name="dias" type="number" min={1} max={99999} defaultValue={filters.days} /></label>
-        <label className="ob-list-field">Valor em atraso a partir de R$<input name="valor" type="text" inputMode="decimal" placeholder="0,00" maxLength={16} defaultValue={filters.amount} /></label>
-        <button className="button-primary" type="submit">Filtrar</button>
-        {filters.query.size > 0 || !filters.valid ? <Link className="button-secondary" href="/loja/cobrancas">Limpar filtros</Link> : null}
-      </SearchForm>
+      <ListToolbar action="/loja/cobrancas" label="Filtrar clientes em atraso" sealedSearch
+        search={{ name: "q", value: filters.term, maxLength: 100, placeholder: "Nome ou CPF" }}
+        filterCount={[filters.days, filters.amount].filter(Boolean).length}
+        filters={<>
+          <label>Atraso mínimo em dias<input name="dias" type="number" min={1} max={99999} defaultValue={filters.days} /></label>
+          <label>Valor em atraso a partir de R$<input name="valor" type="text" inputMode="decimal" placeholder="0,00" maxLength={16} defaultValue={filters.amount} /></label>
+        </>}
+        active={[...filters.query].map(([key, value]) => ({
+          label: key === "dias" ? `Atraso de ${value} dias ou mais` : key === "valor" ? `A partir de R$ ${value}` : key === "q" ? `Busca: ${value}` : "Busca por documento",
+          removeHref: `/loja/cobrancas?${new URLSearchParams([...filters.query].filter(([name]) => name !== key))}`,
+        }))}
+        clearHref={filters.query.size > 0 || !filters.valid ? "/loja/cobrancas" : undefined} />
       {!filters.valid ? <p className="form-error" role="alert">Confira os dias, o valor mínimo ou refaça a busca do cliente.</p>
         : error && <ErrorNote retry>Não foi possível carregar os clientes em atraso.</ErrorNote>}
       {data && rows.length === 0 && <p className="ob-ghost">Nenhum cliente com parcelas vencidas para estes filtros.</p>}

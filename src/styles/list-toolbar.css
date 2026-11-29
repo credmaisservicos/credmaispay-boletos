@@ -31,6 +31,8 @@
 .lt-panel label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .lt-panel label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .lt-panel :is(select, input:not([type="checkbox"])) { min-height: 42px; }
+.lt-panel input:not([type="checkbox"]) { width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.lt-panel input:not([type="checkbox"]):focus { border-color: var(--ink); }
 .lt-panel-actions { display: flex; justify-content: flex-end; }
 .lt-submit { order: 4; min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: var(--surface); font-weight: 700; }
 

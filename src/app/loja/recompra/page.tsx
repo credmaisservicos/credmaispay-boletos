@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { MessageCircle, Search } from "lucide-react";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { MessageCircle } from "lucide-react";
 import "./recompra.css";
 import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
@@ -43,13 +44,21 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
     {params.erro === "contato" && <ErrorNote>Não foi possível registrar o contato. Confira os dados e sua permissão.</ErrorNote>}
     {params.erro === "convite" && <ErrorNote>O convite está indisponível. Confira a unidade ativa e se o cliente ainda autorizou os convites no WhatsApp.</ErrorNote>}
     <section className="ob-card ob-dark">
-      <form method="get" className="store-filter-grid rc-filters" role="search" aria-label="Buscar candidatos à recompra">
-        <label className="store-filter-field" htmlFor="rc-q">Cliente<input id="rc-q" name="q" type="search" defaultValue={q} maxLength={100} placeholder="Nome ou telefone" /></label>
-        <label className="store-filter-field" htmlFor="rc-f">Pagamento<select id="rc-f" name="filtro" defaultValue={status}><option value="">Todos os elegíveis</option><option value="quitados">Quitaram tudo</option><option value="pagando">Ainda pagando</option></select></label>
-        <label className="store-filter-field" htmlFor="rc-o">Ordenar por<select id="rc-o" name="ordem" defaultValue={order}><option value="pagos">Maior percentual pago</option><option value="recentes">Compra mais recente</option><option value="nome">Nome</option></select></label>
-        <label className="store-filter-field" htmlFor="rc-c">Contato<select id="rc-c" name="contato" defaultValue={contact}><option value="">Todos</option><option value="pendente">Sem contato registrado</option><option value="registrado">Contato registrado</option></select></label>
-        <div className="ob-acts"><button className="ob-btn is-dark" type="submit"><Search size={16} aria-hidden /> Aplicar filtros</button>{(q || status || contact || order !== "pagos") && <Link className="ob-chip" href="/loja/recompra">Limpar filtros</Link>}</div>
-      </form>
+      <ListToolbar action="/loja/recompra" label="Buscar candidatos à recompra" hidden={{ filtro: status }}
+        search={{ name: "q", value: q, maxLength: 100, placeholder: "Nome ou telefone", id: "rc-q" }}
+        sort={{ name: "ordem", value: order, options: [{ value: "pagos", label: "Maior percentual pago" }, { value: "recentes", label: "Compra mais recente" }, { value: "nome", label: "Nome" }] }}
+        filterCount={contact ? 1 : 0}
+        filters={<label htmlFor="rc-c">Contato<select id="rc-c" name="contato" defaultValue={contact}><option value="">Todos</option><option value="pendente">Sem contato registrado</option><option value="registrado">Contato registrado</option></select></label>}
+        active={[
+          ...(q ? [{ label: `Busca: ${q}`, removeHref: `/loja/recompra?${new URLSearchParams([...query].filter(([key]) => key !== "q"))}` }] : []),
+          ...(contact ? [{ label: contact === "pendente" ? "Sem contato registrado" : "Contato registrado", removeHref: `/loja/recompra?${new URLSearchParams([...query].filter(([key]) => key !== "contato"))}` }] : []),
+        ]}
+        clearHref={q || status || contact || order !== "pagos" ? "/loja/recompra" : undefined}
+        tabs={[["", "Todos os elegíveis"], ["quitados", "Quitaram tudo"], ["pagando", "Ainda pagando"]].map(([value, label]) => {
+          const next = new URLSearchParams([...query].filter(([key]) => key !== "filtro"));
+          if (value) next.set("filtro", value);
+          return { label, href: next.size ? `/loja/recompra?${next}` : "/loja/recompra", current: status === value };
+        })} tabsLabel="Pagamento" />
       {!error && <p className="store-result-summary" role="status">{filtered.length} de {all.length} clientes na lista. O serviço retorna até 300 candidatos.</p>}
     </section>
     <dl className="ob-card rc-kpis" aria-label="Resumo dos candidatos carregados antes dos filtros">

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AgendaContact } from "@/components/store/agenda-contact";
 import { formatDateTime } from "@/lib/ui/labels";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { ListPagination } from "@/components/list-pagination";
@@ -56,12 +57,16 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
     </section>}
     <section className="ob-card scroll-mt-24" id="atendimentos">
       <div className="ob-head"><div><h2>Atendimentos em aberto</h2>{!error && <p>{result?.count ?? 0} registros</p>}</div></div>
-      <form method="get" action="/loja/agenda#atendimentos" className="ob-list-tools" role="search">
-        <label className="ob-list-field ob-list-search">Buscar cliente ou descrição<input name="q" type="search" maxLength={80} defaultValue={filters.query} /></label>
-        <label className="ob-list-field">Tipo<select name="tipo" defaultValue={filters.kind}><option value="">Todos os tipos</option>{Object.entries(AGENDA_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="ob-list-field">Prazo<select name="periodo" defaultValue={filters.period}>{Object.entries(AGENDA_PERIODS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <button className="ob-btn is-dark" type="submit">Aplicar</button>{hasFilters && <Link className="ob-btn" href="/loja/agenda#atendimentos">Limpar</Link>}
-      </form>
+      <ListToolbar action="/loja/agenda#atendimentos" label="Filtrar a agenda" hidden={{ periodo: filters.period }}
+        search={{ name: "q", value: filters.query, maxLength: 80, placeholder: "Cliente ou descrição" }}
+        filterCount={filters.kind ? 1 : 0}
+        filters={<label>Tipo<select name="tipo" defaultValue={filters.kind}><option value="">Todos os tipos</option>{Object.entries(AGENDA_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
+        active={[
+          ...(filters.query ? [{ label: `Busca: ${filters.query}`, removeHref: agendaHref({ ...filters, query: "" }, 1) + "#atendimentos" }] : []),
+          ...(filters.kind ? [{ label: AGENDA_KINDS[filters.kind as keyof typeof AGENDA_KINDS] ?? filters.kind, removeHref: agendaHref({ ...filters, kind: "" }, 1) + "#atendimentos" }] : []),
+        ]}
+        clearHref={hasFilters ? "/loja/agenda#atendimentos" : undefined}
+        tabs={Object.entries(AGENDA_PERIODS).map(([value, label]) => ({ label, href: agendaHref({ ...filters, period: value }, 1) + "#atendimentos", current: filters.period === value }))} tabsLabel="Prazo" />
       {error ? <ErrorNote retry>Não foi possível carregar a agenda. Tente novamente.</ErrorNote> : <>
         {!result?.items.length && <div className="empty-state"><p>{hasFilters ? "Nenhum atendimento corresponde a estes filtros. Ajuste a busca para ver outros compromissos." : "Marque um retorno em Orçamentos ou acompanhe uma entrega em Pós-venda para ver os compromissos aqui."}</p>{!hasFilters && <div className="inline-actions mt-3"><Link className="button-secondary" href="/loja/orcamentos">Abrir orçamentos</Link><Link className="button-secondary" href="/loja/pos-venda">Abrir pós-venda</Link></div>}</div>}
         <div className="grid gap-4">{groups.map(({ label, items }) => items.length > 0 && <section key={label} className="lv-agenda-group">
