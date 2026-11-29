@@ -14,3 +14,5 @@
 .hs-events > li { animation: om-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
 .hs-events > li:nth-child(2) { animation-delay: .04s; } .hs-events > li:nth-child(3) { animation-delay: .08s; } .hs-events > li:nth-child(n + 4) { animation-delay: .12s; }
 @media (prefers-reduced-motion: reduce) { .hs-events > li { animation: none !important; } }
+/* The shared complete-list rule zeroes the inline padding; the text must clear the timeline line and dot. */
+.store-shell .hs-day .complete-timeline.hs-events > li { padding-inline-start: 22px; }

@@ -1,6 +1,7 @@
 import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { maskPhone } from "@/lib/ui/masks";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { CheckCircle2, MessageCircle, Phone } from "lucide-react";
 import { ActionMenu } from "@/components/action-menu";
 import { ErrorNote } from "@/components/ui";
@@ -36,17 +37,11 @@ export default async function InvalidContactsPage({ searchParams }: { searchPara
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
 
     {!error && rows.length > 0 && <section className="ob-card" aria-label="Filtrar contatos inválidos">
-      <form action="/operador/contatos-invalidos" className="ob-list-tools" role="search" key={query + problem}>
-        <label className="ob-list-field ob-list-search" htmlFor="invalid-contact-q">Buscar cadastro
-          <input id="invalid-contact-q" name="q" type="search" placeholder="Cliente ou loja" defaultValue={query} maxLength={100} />
-        </label>
-        <label className="ob-list-field" htmlFor="invalid-contact-problem">Problema
-          <select id="invalid-contact-problem" name="problema" defaultValue={problem}><option value="">Todos os problemas</option>
-            {byProblem.map((item) => <option key={item.key} value={item.key}>{item.label} ({item.value})</option>)}
-          </select>
-        </label>
-        <button type="submit" className="ob-btn is-dark">Aplicar</button>
-      </form>
+      <ListToolbar action="/operador/contatos-invalidos" label="Buscar cadastro" hidden={{ problema: problem }}
+        search={{ name: "q", value: query, maxLength: 100, placeholder: "Cliente ou loja", id: "invalid-contact-q" }}
+        active={query ? [{ label: `Busca: ${query}`, removeHref: problem ? `/operador/contatos-invalidos?problema=${problem}` : "/operador/contatos-invalidos" }] : []}
+        tabs={[{ label: "Todos os problemas", href: query ? `/operador/contatos-invalidos?q=${encodeURIComponent(query)}` : "/operador/contatos-invalidos", current: !problem },
+          ...byProblem.map((item) => ({ label: item.label, href: `/operador/contatos-invalidos?${new URLSearchParams({ ...(query ? { q: query } : {}), problema: item.key })}`, count: item.value, current: problem === item.key }))]} tabsLabel="Problema" />
       <div className="ob-list-meta">
         <span>{visible.length} {visible.length === 1 ? "cadastro" : "cadastros"}{rows.length >= 500 && " no recorte dos primeiros 500"}</span>
         {(query || problem) && <Link href="/operador/contatos-invalidos">Limpar filtros</Link>}

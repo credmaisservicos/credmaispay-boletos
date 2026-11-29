@@ -4,6 +4,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
 import { reverseStockMovement } from "@/app/actions/catalog-management";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { selectAllPages, selectByIds } from "@/lib/queries/batch";
 import { Boxes } from "lucide-react";
 import "./estoque.css";
@@ -186,12 +187,14 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
 
     <section className="ob-card om-rise scroll-mt-24" id="historico">
       <h2>Movimentações{productFilter && productNames.has(productFilter) ? ` · ${productNames.get(productFilter)}` : ""}</h2>
-      <form method="get" action="/loja/produtos/estoque#historico" className="search-form"><div className="store-filter-grid w-full">
-        <label className="store-filter-field" htmlFor="stock-filter-product">Produto<select id="stock-filter-product" name="produto" defaultValue={productFilter}><option value="">Todos os produtos</option>{productFilter && productNames.has(productFilter) && !products.some(({ id }) => id === productFilter)
-          && <option value={productFilter}>{productNames.get(productFilter)}</option>}{products.map((product) => <option key={product.id} value={product.id}>{product.name}{product.active ? "" : " (inativo)"}</option>)}</select></label>
-        <label className="store-filter-field" htmlFor="stock-filter-reason">Motivo<select id="stock-filter-reason" name="motivo" defaultValue={reasonFilter}><option value="">Todos os motivos</option>{Object.entries(REASONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <button className="button-secondary" type="submit">Filtrar histórico</button>
-      </div></form>
+      <ListToolbar action="/loja/produtos/estoque#historico" label="Filtrar histórico de estoque"
+        filterCount={[productFilter, reasonFilter].filter(Boolean).length}
+        filters={<>
+          <label htmlFor="stock-filter-product">Produto<select id="stock-filter-product" name="produto" defaultValue={productFilter}><option value="">Todos os produtos</option>{productFilter && productNames.has(productFilter) && !products.some(({ id }) => id === productFilter)
+            && <option value={productFilter}>{productNames.get(productFilter)}</option>}{products.map((product) => <option key={product.id} value={product.id}>{product.name}{product.active ? "" : " (inativo)"}</option>)}</select></label>
+          <label htmlFor="stock-filter-reason">Motivo<select id="stock-filter-reason" name="motivo" defaultValue={reasonFilter}><option value="">Todos os motivos</option>{Object.entries(REASONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        </>}
+        clearHref={productFilter || reasonFilter ? "/loja/produtos/estoque#historico" : undefined} />
       <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos/estoque" />
       {!movementError && <StoreResultSummary page={page} count={movements?.length ?? 0} total={movementCount ?? 0} />}
       {movementError ? <ErrorNote retry>Histórico indisponível.</ErrorNote> : (movements ?? []).length === 0 ? <p className="ob-ghost">{productFilter || reasonFilter ? "Nenhuma movimentação com estes filtros." : "As entradas, vendas, ajustes e perdas aparecem aqui, da mais recente para a mais antiga."}</p>

@@ -1,5 +1,6 @@
 import { History, Undo2 } from "lucide-react";
 import { z } from "zod";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { revertSettingsChange } from "@/app/actions/settings-revert";
 import { REVERTIBLE_SETTINGS } from "@/lib/operator/settings-history";
 import { ConfirmButton } from "../settings-actions";
@@ -59,17 +60,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     </div>}
     <section className="detail-card is-wide" id="historico">
       <div className="form-panel-heading"><span className="form-step"><History size={15} /></span><div><h2>Histórico de mudanças</h2><p>Mudanças recentes nas configurações da plataforma, com o valor anterior, o novo e o responsável.</p></div></div>
-      <form method="get" className="ob-work-filters" aria-label="Filtrar mudanças de configuração">
-        <label className="field"><span>Origem</span><select name="origem" defaultValue={scope}>
-          <option value="">Plataforma e unidades</option><option value="platform">Plataforma</option><option value="store">Unidades</option>
-        </select></label>
-        <label className="field"><span>Responsável</span><select name="pessoa" defaultValue={person ?? ""}>
-          <option value="">Todos</option>
-          {person && !emailById.has(person) && <option value={person}>{actor(person)}</option>}
-          {[...emailById].map(([id, email]) => <option key={id} value={id}>{email}</option>)}
-        </select></label>
-        <button type="submit" className="button-secondary">Filtrar</button>
-      </form>
+      <ListToolbar action="/operador/configuracoes/historico" label="Filtrar mudanças de configuração"
+        filterCount={[scope, person].filter(Boolean).length}
+        filters={<>
+          <label>Origem<select name="origem" defaultValue={scope}><option value="">Plataforma e unidades</option><option value="platform">Plataforma</option><option value="store">Unidades</option></select></label>
+          <label>Responsável<select name="pessoa" defaultValue={person ?? ""}><option value="">Todos</option>{person && !emailById.has(person) && <option value={person}>{actor(person)}</option>}{[...emailById].map(([id, email]) => <option key={id} value={id}>{email}</option>)}</select></label>
+        </>}
+        clearHref={scope || person ? "/operador/configuracoes/historico" : undefined} />
       {teamError && <ErrorNote retry>Os nomes dos responsáveis não puderam ser carregados. O histórico mostra o identificador do usuário quando disponível.</ErrorNote>}
       {changesError || !result ? <ErrorNote retry>Não foi possível carregar as mudanças de configuração.</ErrorNote> : history.length === 0 ? <p className="status-explainer">Nenhuma alteração de configuração encontrada nesta página.</p>
         : <ol className="timeline">{history.map((change) => <li key={change.id}>

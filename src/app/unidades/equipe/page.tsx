@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { redirect } from "next/navigation";
 import { inviteNetworkStaff, removeNetworkStaff, resendNetworkStaffInvite, updateNetworkStaff } from "@/app/actions/network-team";
 import { changeBranchTeamDelegation } from "@/app/actions/branch-team";
@@ -52,7 +53,6 @@ const states = {
 };
 
 const pageSize = 20;
-const filterField = "rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3";
 
 function unitLabel(unit: Unit) {
   return [unit.is_head_office ? `Matriz · ${unit.name}` : unit.name,
@@ -199,16 +199,14 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
         </ul>}
       </details>}
       {!failed && <>
-        <form method="get" className="units-panel unit-filter-form" aria-label="Filtrar equipe">
-          <label>Buscar<input className={filterField} name="busca" type="search" maxLength={254} placeholder="Nome ou e-mail" defaultValue={search} /></label>
-          <label>Unidade<select className={filterField} name="unidade" defaultValue={selectedUnit}><option value="">Todas as unidades</option>
-            {network.map((unit) => <option key={unit.store_id} value={unit.store_id}>{unitLabel(unit)}</option>)}
-          </select></label>
-          <label>Situação<select className={filterField} name="estado" defaultValue={selectedStatus}><option value="">Todas</option>
-            {Object.entries(states).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-          </select></label>
-          <button className="button-secondary" type="submit">Filtrar</button>
-        </form>
+        <ListToolbar action="/unidades/equipe" label="Filtrar equipe"
+          search={{ name: "busca", value: search, maxLength: 254, placeholder: "Nome ou e-mail" }}
+          filterCount={[selectedUnit, selectedStatus].filter(Boolean).length}
+          filters={<>
+            <label>Unidade<select name="unidade" defaultValue={selectedUnit}><option value="">Todas as unidades</option>{network.map((unit) => <option key={unit.store_id} value={unit.store_id}>{unitLabel(unit)}</option>)}</select></label>
+            <label>Situação<select name="estado" defaultValue={selectedStatus}><option value="">Todas</option>{Object.entries(states).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          </>}
+          clearHref={search || selectedUnit || selectedStatus ? "/unidades/equipe" : undefined} />
         {team.length > 0
           ? <ul className="m-0 grid list-none gap-3 p-0">{team.slice(0, pageSize).map((member) =>
             <MemberCard key={member.user_id} member={member} units={units} readOnly={preview} />)}</ul>

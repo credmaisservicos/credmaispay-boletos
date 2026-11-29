@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { ErrorNote } from "@/components/ui";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
@@ -56,7 +57,14 @@ export default async function StoreHistoryPage({ searchParams }: { searchParams:
     <PullRefresh />
     <section className="ob-card hs-filters om-rise">
       <nav className="ob-chips" aria-label="Assuntos"><Link className="ob-chip" href={subjectHref("")} aria-current={subject ? undefined : "true"}>Todos</Link>{Object.entries(SUBJECTS).map(([key, item]) => <Link key={key} className="ob-chip" href={subjectHref(key)} aria-current={subject === key ? "true" : undefined}>{item.label}</Link>)}</nav>
-      <form method="get" className="hs-form">{subject && <input type="hidden" name="assunto" value={subject} />}{people.length > 1 && <label className="store-filter-field">Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas as pessoas</option>{people.map(row => <option key={row.user_id} value={row.user_id}>{row.email}</option>)}</select></label>}<label className="store-filter-field">De<input type="date" name="de" defaultValue={from} /></label><label className="store-filter-field">Até<input type="date" name="ate" defaultValue={to} /></label><button className="ob-btn" type="submit">{people.length > 1 ? "Aplicar filtros" : "Aplicar datas"}</button>{(subject || from || to || person) && <Link className="ob-chip" href="/loja/historico">Limpar filtros</Link>}</form>
+      <ListToolbar action="/loja/historico" label="Filtrar histórico" hidden={{ assunto: subject }}
+        filterCount={[person, from, to].filter(Boolean).length}
+        filters={<>
+          {people.length > 1 && <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas as pessoas</option>{people.map((row) => <option key={row.user_id} value={row.user_id}>{row.email}</option>)}</select></label>}
+          <label>De<input type="date" name="de" defaultValue={from} /></label>
+          <label>Até<input type="date" name="ate" defaultValue={to} /></label>
+        </>}
+        clearHref={subject || from || to || person ? "/loja/historico" : undefined} />
       {!invalid && !list.error && <p className="store-result-summary" role="status">{list.count ?? 0} evento(s) neste filtro · mais recentes primeiro.</p>}
     </section>
     {invalid && <p className="form-error" role="alert">A data inicial está depois da final. Corrija o intervalo para consultar o histórico.</p>}

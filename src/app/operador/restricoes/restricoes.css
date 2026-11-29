@@ -4,11 +4,11 @@
 .rs-ticker a { color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; }
 .rs-ticker a:hover { text-decoration: underline; }
 .rs-bar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rs-bar .ob-search { flex: 1 1 240px; background: var(--surface-soft); }
+.rs-bar > .list-toolbar { flex: 1 1 420px; margin: 0; }
 .rs-bar .ob-btn { background: var(--surface-soft); }
 .rs-bar .ob-btn.is-dark { background: var(--ink); }
 .rs-bar .ob-btn:disabled { opacity: .45; cursor: not-allowed; }
-.rs-bar .ob-chips { flex-basis: 100%; }
+
 .rs-bar .ob-chip, .rs-card .ob-chip, .rs-card .disclosure-button { min-height: 44px; }
 .rs-import-box { position: relative; }
 .rs-import-box summary { list-style: none; }

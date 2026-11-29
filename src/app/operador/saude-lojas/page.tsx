@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, Search, TrendingDown, TrendingUp } from "lucide-react";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
 import { ErrorNote, PeriodFilter } from "@/components/ui";
 import { CsvButton } from "@/components/operator/csv-button";
 import { requireOperator } from "@/lib/operator/context";
@@ -59,13 +60,11 @@ export default async function StoresHealthPage({ searchParams }: { searchParams:
     </header>
     <div className="sh-bar">
       <PeriodFilter path="/operador/saude-lojas" params={{ ...keep, ...(order ? { ordem: order, direcao: direction } : {}) }} active={String(days)} options={[{ key: "30", label: "30 dias" }, { key: "90", label: "90 dias" }]} />
-      <form method="get" className="ob-search" role="search">
-        <Search size={16} aria-hidden="true" />
-        <input type="hidden" name="periodo" value={days} />
-        <label className="screen-reader-only" htmlFor="sh-q">Buscar loja</label><input id="sh-q" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Buscar loja" />
-        <label className="screen-reader-only" htmlFor="sh-seg">Segmento</label><select id="sh-seg" name="segmento" defaultValue={segmentFilter}><option value="">Todos os segmentos</option>{segments.map((entry) => <option key={entry.key} value={entry.key}>{segmentLabel(entry.key || null)}</option>)}</select>
-        <button className="ob-chip is-on" type="submit">Filtrar</button>
-      </form>
+      <ListToolbar action="/operador/saude-lojas" label="Buscar loja" hidden={{ periodo: String(days), ordem: order, direcao: order ? direction : "" }}
+        search={{ name: "q", value: search, maxLength: 100, placeholder: "Buscar loja", id: "sh-q" }}
+        filterCount={segmentFilter ? 1 : 0}
+        filters={<label htmlFor="sh-seg">Segmento<select id="sh-seg" name="segmento" defaultValue={segmentFilter}><option value="">Todos os segmentos</option>{segments.map((entry) => <option key={entry.key} value={entry.key}>{segmentLabel(entry.key || null)}</option>)}</select></label>}
+        clearHref={search || segmentFilter ? `/operador/saude-lojas?periodo=${days}` : undefined} />
     </div>
     {error && <ErrorNote retry>Não foi possível calcular a saúde das lojas.</ErrorNote>}
 

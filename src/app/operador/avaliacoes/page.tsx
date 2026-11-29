@@ -1,7 +1,7 @@
 import { PendingSubmit } from "@/components/pending-submit";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { ErrorNote } from "@/components/ui";
 import { ModalAction } from "@/components/modal-action";
 import { replyCustomerRating } from "@/app/actions/growth";
@@ -59,15 +59,14 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
     </header>
     {params.respondida && <p className="info-banner" role="status">Resposta enviada. O cliente vê no app, na compra avaliada.</p>}
     {params.erro === "resposta" && <p className="form-error" role="alert">Não foi possível enviar a resposta. Escreva de 2 a 1.000 caracteres e tente de novo.</p>}
-    <form method="get" className="ob-search av-filter" role="search">
-      <Search size={16} aria-hidden="true" />
-      <label className="screen-reader-only" htmlFor="ratings-store">Loja</label>
-      <select id="ratings-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(allStores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-      <label className="screen-reader-only" htmlFor="ratings-score">Nota (loja ou CredMaisPay)</label>
-      <select id="ratings-score" name="nota" defaultValue={scoreFilter}><option value="">Todas as notas</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} {n === 1 ? "estrela" : "estrelas"}</option>)}</select>
-      <label className="av-check"><input type="checkbox" name="comentario" value="1" defaultChecked={onlyComments} /> Só com comentário</label>
-      <button className="ob-chip is-on" type="submit">Filtrar</button>{filtered && <Link className="ob-chip" href="/operador/avaliacoes">Limpar</Link>}
-    </form>
+    <ListToolbar action="/operador/avaliacoes" label="Filtrar avaliações"
+      filterCount={[storeFilter, scoreFilter, onlyComments].filter(Boolean).length}
+      filters={<>
+        <label htmlFor="ratings-store">Loja<select id="ratings-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(allStores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+        <label htmlFor="ratings-score">Nota (loja ou CredMaisPay)<select id="ratings-score" name="nota" defaultValue={scoreFilter}><option value="">Todas as notas</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} {n === 1 ? "estrela" : "estrelas"}</option>)}</select></label>
+        <label><input type="checkbox" name="comentario" value="1" defaultChecked={onlyComments} /> Só com comentário</label>
+      </>}
+      clearHref={filtered ? "/operador/avaliacoes" : undefined} />
     {!error && !totalsError && low > 0 && <p className="info-banner" role="status">{low} avaliação(ões) com nota 1 ou 2 (loja ou CredMaisPay) neste filtro. Na lista, as notas baixas aparecem primeiro.</p>}
 
     {totalsError || !totals ? <ErrorNote retry>Não foi possível carregar o resumo das avaliações.</ErrorNote> : <div className="av-top om-stagger">{groups.map(({ title, note, buckets, count, average }) => <section key={title} className="ob-card av-score" aria-label={title}>

@@ -129,6 +129,7 @@ function setupPage({ cap = "", exact = false, missing = false, canMove = true } 
           : [{ id: historicalVariantId, attributes: { tamanho: "Grande" } }] };
       },
     },
+    "@/components/ui/list-toolbar": { ListToolbar: ({ filters }) => react.createElement("form", {}, filters) },
     "./stock-form": { StockMovementForm: ({ groups }) => react.createElement("form", { id: "stock-action" },
       groups.map(({ options }) => react.createElement("span", { key: options[0].value }, options[0].label))) },
   });

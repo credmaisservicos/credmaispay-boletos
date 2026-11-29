@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Star } from "lucide-react";
 import "../loja-mais.css";
 import "./avaliacoes.css";
@@ -43,12 +44,14 @@ export default async function StoreRatingsPage({ searchParams }: { searchParams:
     </section>
     <section className="ob-card av-list-filters" id="lista-avaliacoes" aria-labelledby="av-lista">
       <h2 id="av-lista" className="text-base font-bold">Lista de avaliações</h2>
-      <form className="store-filter-grid" method="get">
-        {summaryError ? <label className="store-filter-field">Nota<select name="nota" defaultValue={note}><option value="">Todas</option>{[5, 4, 3, 2, 1].map(value => <option key={value} value={value}>{value} {value === 1 ? "estrela" : "estrelas"}</option>)}</select></label> : <input type="hidden" name="nota" value={note} />}
-        <label className="store-filter-field">Comentário<select name="comentario" defaultValue={comments ? "sim" : ""}><option value="">Com ou sem comentário</option><option value="sim">Somente com comentário</option></select></label>
-        <label className="store-filter-field">Ordenar por<select name="ordem" defaultValue={oldest ? "antigas" : "recentes"}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas</option></select></label>
-        <div className="ob-acts"><button className="ob-btn is-dark" type="submit">Aplicar filtros</button>{(note || comments || oldest) && <Link className="ob-btn" href="/loja/avaliacoes">Limpar filtros</Link>}</div>
-      </form>
+      <ListToolbar action="/loja/avaliacoes" label="Filtrar avaliações" hidden={{ nota: summaryError ? "" : note }}
+        sort={{ name: "ordem", value: oldest ? "antigas" : "recentes", options: [{ value: "recentes", label: "Mais recentes" }, { value: "antigas", label: "Mais antigas" }] }}
+        filterCount={[summaryError && note, comments].filter(Boolean).length}
+        filters={<>
+          {summaryError && <label>Nota<select name="nota" defaultValue={note}><option value="">Todas</option>{[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} {value === 1 ? "estrela" : "estrelas"}</option>)}</select></label>}
+          <label>Comentário<select name="comentario" defaultValue={comments ? "sim" : ""}><option value="">Com ou sem comentário</option><option value="sim">Somente com comentário</option></select></label>
+        </>}
+        clearHref={note || comments || oldest ? "/loja/avaliacoes" : undefined} />
       {!list.error && <p className="store-result-summary" role="status">{list.count ?? 0} {list.count === 1 ? "avaliação" : "avaliações"}{note ? ` com nota ${note}` : ""}.</p>}
     </section>
     {list.error ? <ErrorNote retry>Não foi possível carregar as avaliações.</ErrorNote> : <>{!(list.data ?? []).length && <section className="ob-card">{note || comments

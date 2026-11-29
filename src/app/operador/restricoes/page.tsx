@@ -1,8 +1,8 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
 import { OperatorRelatedNav } from "@/components/operator/related-nav";
-import { SearchForm } from "@/components/search-form";
 import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import type { CSSProperties } from "react";
 import { removeCpfRestriction } from "@/app/actions/operations";
 import { addCpfRestrictionDetailed, editCpfRestriction } from "@/app/actions/credit-lists";
@@ -138,18 +138,15 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
         : <p className="ob-quiet">Nenhum CPF da lista com ficha aberta agora. Se um deles enviar uma ficha, o alerta passa por aqui.</p>}
     </div>
     <div className="ob-card rs-bar">
-      <SearchForm to="/operador/restricoes" className="ob-search" role="search">
-        {filter && <input type="hidden" name="f" value={filter} />}{category && <input type="hidden" name="cat" value={category} />}
-        <label className="screen-reader-only" htmlFor="restriction-search">Buscar CPF</label>
-        <input id="restriction-search" name="q" inputMode="numeric" defaultValue={q} placeholder="Buscar por CPF" />
-        <button className="ob-btn is-dark" type="submit">Buscar</button>
-      </SearchForm>
+      <ListToolbar action="/operador/restricoes" label="Buscar CPF" sealedSearch hidden={{ f: filter ?? "" }}
+        search={{ name: "q", value: q, maxLength: 14, placeholder: "Buscar por CPF", id: "restriction-search" }}
+        filterCount={category ? 1 : 0}
+        filters={<label>Categoria<select name="cat" defaultValue={category ?? ""}><option value="">Todas as categorias</option>{counts.map((item) => <option key={item.key} value={item.key}>{item.label} ({item.total})</option>)}</select></label>}
+        active={category ? [{ label: counts.find((item) => item.key === category)?.label ?? category, removeHref: hrefFor({ cat: null }) }] : []}
+        clearHref={q || ref || category ? (filter ? `/operador/restricoes?f=${filter}` : "/operador/restricoes") : undefined}
+        tabs={[{ label: "Ativas", href: hrefFor({ f: null }), count: active.length, current: !filter }, ...(Object.keys(FILTERS) as FilterKey[]).map((key) => ({ label: FILTERS[key], href: hrefFor({ f: key }), count: key === "aberta" ? withOpen.length : key === "retirados" ? removed.length : expiring.length, current: filter === key }))]} tabsLabel="Situação" />
       <CsvButton filename="restricoes.csv" label="Exportar CSV" rows={[["CPF", "Categoria", "Motivo", "Validade", "Incluído em"], ...active.map((row) => [row.cpf, row.category, row.reason, row.expires_on ?? "", row.created_at.slice(0, 10)])]} />
       <details className="rs-import-box"><summary className="ob-btn">Importar lista (CSV)</summary><RestrictionImport /></details>
-      <nav className="ob-chips" aria-label="Filtros">
-        {(Object.keys(FILTERS) as FilterKey[]).map((key) => <Link key={key} className="ob-chip" href={hrefFor({ f: filter === key ? null : key })} aria-current={filter === key ? "true" : undefined}>{FILTERS[key]} · {key === "aberta" ? withOpen.length : key === "retirados" ? removed.length : expiring.length}</Link>)}
-        {counts.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor({ cat: category === item.key ? null : item.key })} aria-current={category === item.key ? "true" : undefined}>{item.label} · {item.total}</Link>)}
-      </nav>
     </div>
     <div className="rs-grid">
       <div className="rs-main"><section className="ob-card" aria-labelledby="rs-list"><div className="ob-head"><div><h2 id="rs-list">{filter ? FILTERS[filter] : "Lista de atenção"}</h2><p>{active.length === 300 ? "Mostrando os 300 últimos; busque pelo CPF para achar os mais antigos" : `${active.length} em vigor · mais recentes primeiro`}</p></div><span className="ob-chip">{shown.length}</span></div>
