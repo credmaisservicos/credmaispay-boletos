@@ -1,6 +1,6 @@
 import { TableScroll } from "@/components/ui/data-table";
 import { cpfHref, searchTerm, sealQuery } from "@/lib/security/document-ref.mjs";
-import { SearchForm } from "@/components/search-form";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import Link from "next/link";
 import { Download, MessageCircle, Phone } from "lucide-react";
 import { LineChart } from "@/components/charts";
@@ -46,6 +46,16 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
   else if (term) rawParams.set("q", term);
   const sealedSearch = sealQuery("/operador/vendas", rawParams);
   const params = sealedSearch === null ? rawParams : new URLSearchParams(sealedSearch);
+  // Links that change one filter keep the CPF sealed, like the search form itself.
+  const hrefWith = (key: string, value: string) => {
+    const next = new URLSearchParams(rawParams);
+    if (value) next.set(key, value); else next.delete(key);
+    if (key === "q") next.delete("ref");
+    const sealed = sealQuery("/operador/vendas", next);
+    const query = sealed === null ? next.toString() : new URLSearchParams(sealed).toString();
+    return query ? `/operador/vendas?${query}` : "/operador/vendas";
+  };
+  const hrefWithout = (key: string) => hrefWith(key, "");
   const pageHref = (target: number) => { const next = new URLSearchParams(params); next.set("pagina", String(target)); return `/operador/vendas?${next}`; };
   const rowHref = (id: string) => { const next = new URLSearchParams(params); if (listFilters.pagina) next.set("pagina", listFilters.pagina); next.set("ver", id); return `/operador/vendas?${next}#venda-selecionada`; };
   const pages = Math.max(1, Math.ceil(total / SALES_PAGE_SIZE));
@@ -74,29 +84,23 @@ export default async function OperatorSalesPage({ searchParams }: { searchParams
     </header>
 
     <section id="lista-vendas" className="ob-card" aria-label="Lista de vendas">
-      <SearchForm to="/operador/vendas" className="ob-work-filters" role="search">
-        <div className="ob-list-tools">
-          <label className="ob-list-field ob-list-search" htmlFor="sales-q">Buscar venda
-            <input id="sales-q" name="q" type="search" defaultValue={canReadCpf || (!ref && !sealedSearch) ? term : ""}
-              maxLength={100} autoComplete="off" placeholder={canReadCpf ? "Cliente, CPF ou protocolo" : "Cliente ou protocolo"} />
-          </label>
-          <label className="ob-list-field" htmlFor="sales-store">Loja
-            <select id="sales-store" name="loja" defaultValue={storeFilter ?? ""}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-          </label>
-          <label className="ob-list-field" htmlFor="sales-status">Situação
-            <select id="sales-status" name="filtro" defaultValue={filters.filtro ?? ""}><option value="">Todas</option><option value="active">Ativas</option><option value="cancelled">Canceladas</option></select>
-          </label>
-          <button className="ob-btn is-dark" type="submit">Aplicar</button>
-          {params.size > 0 && <Link className="ob-btn" href="/operador/vendas">Limpar</Link>}
-        </div>
-        <details open={Boolean(filters.de || filters.ate)}>
-          <summary className="disclosure-button">Período da venda</summary>
-          <div className="ob-list-tools">
-            <label className="ob-list-field">De<input id="sales-from" name="de" type="date" defaultValue={filters.de ?? ""} /></label>
-            <label className="ob-list-field">Até<input id="sales-to" name="ate" type="date" defaultValue={filters.ate ?? ""} /></label>
-          </div>
-        </details>
-      </SearchForm>
+      <ListToolbar action="/operador/vendas" label="Filtrar vendas" sealedSearch hidden={{ filtro: filters.filtro }}
+        search={{ name: "q", value: canReadCpf || (!ref && !sealedSearch) ? term : "", maxLength: 100, placeholder: canReadCpf ? "Cliente, CPF ou protocolo" : "Cliente ou protocolo" }}
+        filterCount={[storeFilter, filters.de, filters.ate].filter(Boolean).length}
+        filters={<>
+          <label htmlFor="sales-store">Loja<select id="sales-store" name="loja" defaultValue={storeFilter ?? ""}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+          <label htmlFor="sales-from">Vendidas a partir de<input id="sales-from" name="de" type="date" defaultValue={filters.de ?? ""} /></label>
+          <label htmlFor="sales-to">Vendidas até<input id="sales-to" name="ate" type="date" defaultValue={filters.ate ?? ""} /></label>
+        </>}
+        active={[
+          // Same rule as the search field: a CPF/CNPJ search is never echoed to a profile that cannot read the document.
+          ...(term || ref ? [{ label: canReadCpf || (!ref && !sealedSearch) ? `Busca: ${term}` : "Busca informada", removeHref: hrefWithout("q") }] : []),
+          ...(storeFilter ? [{ label: `Loja: ${(stores ?? []).find((store) => store.id === storeFilter)?.name ?? "selecionada"}`, removeHref: hrefWithout("loja") }] : []),
+          ...(filters.de ? [{ label: `Desde ${filters.de.split("-").reverse().join("/")}`, removeHref: hrefWithout("de") }] : []),
+          ...(filters.ate ? [{ label: `Até ${filters.ate.split("-").reverse().join("/")}`, removeHref: hrefWithout("ate") }] : []),
+        ]}
+        clearHref={params.size > 0 ? "/operador/vendas" : undefined}
+        tabs={[["", "Todas"], ["active", "Ativas"], ["cancelled", "Canceladas"]].map(([value, label]) => ({ label, href: hrefWith("filtro", value), current: (filters.filtro ?? "") === value }))} tabsLabel="Situação" />
       <p className="ob-quiet">{total} venda(s) · página {page} de {pages}</p>
       {error && <ErrorNote retry>Não foi possível carregar as vendas.</ErrorNote>}
       {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}

@@ -1,7 +1,7 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
 import { customerComparisonHref } from "@/lib/operator/customer-similarity";
 import { ActionMenu } from "@/components/action-menu";
-import { SearchForm } from "@/components/search-form";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ChevronDown, Eye, Play, ShieldCheck, Trash2 } from "lucide-react";
@@ -79,6 +79,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     return value ? `/operador/fila?${value}` : "/operador/fila";
   };
   const currentHref = hrefFor(filter.key);
+  const hrefWithout = (key: string) => {
+    const next = new URL(currentHref, "http://x").searchParams;
+    next.delete(key);
+    if (key === "q") next.delete("ref");
+    return next.size ? `/operador/fila?${next}` : "/operador/fila";
+  };
   // A saved filter never keeps the sealed CPF/CNPJ search: the reference expires. The other filters are saved.
   const savable = new URLSearchParams(currentHref.includes("?") ? currentHref.slice(currentHref.indexOf("?") + 1) : "");
   savable.delete("ref");
@@ -134,29 +140,25 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     <div className="qb-hero">
       <section className="ob-card qb-board om-rise" aria-labelledby="board-title">
         <div className="ob-head"><div><h2 id="board-title">Fichas na fila</h2>{result && <p>{result.count} {result.count === 1 ? "ficha" : "fichas"} neste filtro</p>}</div><div className="ob-quiet">{checkedAt ? <>Lista atualizada em <time dateTime={checkedAt}>{formatDateTime(checkedAt)}</time></> : "Atualização da lista indisponível"}<br />Consulta automática a cada 30 s</div></div>
-        <SearchForm key={currentHref} to="/operador/fila" className="ob-work-filters" role="search">
-          <div className="ob-list-tools">
-            <label className="ob-list-field ob-list-search" htmlFor="queue-search">Buscar ficha
-              <input id="queue-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
-            </label>
-            <label className="ob-list-field" htmlFor="queue-stage">Etapa
-              <select id="queue-stage" name="filtro" defaultValue={filter.key}>
-                {FILTERS.map((item) => <option key={item.key} value={item.key}>{item.label}{result && " (" + (counts[item.key] ?? 0) + ")"}</option>)}
-              </select>
-            </label>
-            <button className="ob-btn is-dark" type="submit">Aplicar</button>
-          </div>
-          <details className="qb-filters" open={Boolean(storeFilter || params.min || params.max || params.minhas || order !== "espera")}>
-            <summary className="disclosure-button">Mais filtros</summary>
-            <div className="filter-drawer">
-              <label className="filter-drawer-field" htmlFor="queue-store">Loja<select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-              <label className="filter-drawer-field is-amount" htmlFor="queue-min">Valor mínimo<input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="R$ 0,00" /></label>
-              <label className="filter-drawer-field is-amount" htmlFor="queue-max">Valor máximo<input id="queue-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="R$ 0,00" /></label>
-              <label className="filter-drawer-field" htmlFor="queue-order">Ordenar por<select id="queue-order" name="ordem" defaultValue={order}>{Object.entries(ORDER).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-              <label className="filter-drawer-check"><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as minhas</label>
-            </div>
-          </details>
-        </SearchForm>
+        <ListToolbar key={currentHref} action="/operador/fila" label="Filtrar a fila de análise" sealedSearch hidden={{ filtro: filter.key === "todos" ? "" : filter.key }}
+          search={{ name: "q", value: rawQuery, placeholder: "Cliente, CPF, protocolo ou loja" }}
+          sort={{ name: "ordem", value: order, options: Object.entries(ORDER).map(([value, label]) => ({ value, label })) }}
+          filterCount={[storeFilter, minCents !== null, maxCents !== null, params.minhas].filter(Boolean).length}
+          filters={<>
+            <label htmlFor="queue-store">Loja<select id="queue-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+            <label htmlFor="queue-min">Valor mínimo<input id="queue-min" name="min" inputMode="decimal" defaultValue={params.min ?? ""} placeholder="R$ 0,00" /></label>
+            <label htmlFor="queue-max">Valor máximo<input id="queue-max" name="max" inputMode="decimal" defaultValue={params.max ?? ""} placeholder="R$ 0,00" /></label>
+            <label><input type="checkbox" name="minhas" value="1" defaultChecked={Boolean(params.minhas)} /> Só as que estão comigo</label>
+          </>}
+          active={[
+            ...(rawQuery || ref ? [{ label: ref || /^\D*(\d\D*){11,14}$/.test(rawQuery) ? "Busca por CPF/CNPJ" : `Busca: ${rawQuery}`, removeHref: hrefWithout("q") }] : []),
+            ...(storeFilter ? [{ label: `Loja: ${(storeList ?? []).find((store) => store.id === storeFilter)?.name ?? "selecionada"}`, removeHref: hrefWithout("loja") }] : []),
+            ...(minCents !== null ? [{ label: `A partir de ${formatCents(minCents)}`, removeHref: hrefWithout("min") }] : []),
+            ...(maxCents !== null ? [{ label: `Até ${formatCents(maxCents)}`, removeHref: hrefWithout("max") }] : []),
+            ...(params.minhas ? [{ label: "Só as minhas", removeHref: hrefWithout("minhas") }] : []),
+          ]}
+          clearHref={currentHref !== "/operador/fila" ? "/operador/fila" : undefined}
+          tabs={FILTERS.map((item) => ({ label: item.label, href: hrefFor(item.key), count: result ? counts[item.key] ?? 0 : undefined, current: item.key === filter.key }))} tabsLabel="Etapa" />
         {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
         {!result && <ErrorNote retry>Não foi possível carregar a fila. Atualize a página.</ErrorNote>}
         {similarityError && <p className="ob-quiet" role="status">Sinais de cadastros parecidos indisponíveis.</p>}

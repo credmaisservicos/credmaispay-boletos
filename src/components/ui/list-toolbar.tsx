@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import { SearchForm } from "@/components/search-form";
 import { AutoSubmitSelect } from "./auto-submit-select";
 
 export type ListTab = { label: string; href: string; count?: number; current: boolean };
@@ -10,11 +11,13 @@ type Option = { value: string; label: string };
 /**
  * One filter bar for every list: area tabs (only the ones with items), search, sort and a "Filtros" panel with the
  * less used fields, plus the active filters as removable chips. Plain GET form: works without JavaScript; the sort
- * select submits on change when JavaScript is available.
+ * select submits on change when JavaScript is available. `sealedSearch` posts through SearchForm so a typed CPF/CNPJ
+ * reaches the page as a sealed reference, never as digits in the URL.
  */
-export function ListToolbar({ action, label, hidden = {}, search, sort, filters, filterCount = 0, active = [], clearHref, tabs, tabsLabel = "Filtrar por área" }: {
+export function ListToolbar({ action, label, sealedSearch = false, hidden = {}, search, sort, filters, filterCount = 0, active = [], clearHref, tabs, tabsLabel = "Filtrar por área" }: {
   action: string;
   label: string;
+  sealedSearch?: boolean;
   hidden?: Record<string, string | null | undefined>;
   search?: { name: string; value: string; placeholder: string; maxLength?: number };
   sort?: { name: string; value: string; options: Option[] };
@@ -31,7 +34,7 @@ export function ListToolbar({ action, label, hidden = {}, search, sort, filters,
       <Link key={tab.href} href={tab.href} className={`lt-tab${tab.current ? " is-on" : ""}`} aria-current={tab.current ? "page" : undefined}>
         {tab.label}{tab.count !== undefined && <span className="lt-count">{tab.count}</span>}
       </Link>)}</nav>}
-    <form action={action} className="lt-form" role="search" aria-label={label}>
+    <FormShell action={action} sealed={sealedSearch} label={label}>
       {Object.entries(hidden).map(([name, value]) => value ? <input key={name} type="hidden" name={name} value={value} /> : null)}
       {search && <label className="lt-search">
         <Search size={16} aria-hidden />
@@ -46,7 +49,7 @@ export function ListToolbar({ action, label, hidden = {}, search, sort, filters,
         <div className="lt-panel">{filters}<div className="lt-panel-actions"><button type="submit" className="button-primary">Aplicar filtros</button></div></div>
       </details>}
       <button type="submit" className="lt-submit">Buscar</button>
-    </form>
+    </FormShell>
     {active.length > 0 && <div className="lt-active" aria-label="Filtros ativos">
       {active.map((filter) => <Link key={filter.removeHref + filter.label} href={filter.removeHref} className="lt-chip" aria-label={`Remover filtro ${filter.label}`}>
         {filter.label} <X size={14} aria-hidden />
@@ -54,4 +57,10 @@ export function ListToolbar({ action, label, hidden = {}, search, sort, filters,
       {clearHref && <Link href={clearHref} className="lt-clear">Limpar tudo</Link>}
     </div>}
   </div>;
+}
+
+function FormShell({ action, sealed, label, children }: { action: string; sealed: boolean; label: string; children: ReactNode }) {
+  return sealed
+    ? <SearchForm to={action} className="lt-form" role="search" aria-label={label}>{children}</SearchForm>
+    : <form action={action} className="lt-form" role="search" aria-label={label}>{children}</form>;
 }

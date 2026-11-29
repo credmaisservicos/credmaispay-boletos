@@ -143,6 +143,12 @@ test("sales preview keeps finance contact and opaque links without reading or re
       return "/operador/cpf/r/sealed-credit-only";
     } },
     "@/components/search-form": { SearchForm: ({ children }) => jsxRuntime.jsx("form", { children }) },
+    "@/components/ui/list-toolbar": loadTs("src/components/ui/list-toolbar.tsx", {
+      "react/jsx-runtime": jsxRuntime, "next/link": { default: ({ href, children, ...rest }) => jsxRuntime.jsx("a", { href, ...rest, children }) },
+      "lucide-react": { Search: silent, SlidersHorizontal: silent, X: silent },
+      "@/components/search-form": { SearchForm: ({ children }) => jsxRuntime.jsx("form", { children }) },
+      "./auto-submit-select": { AutoSubmitSelect: ({ children, ...rest }) => jsxRuntime.jsx("select", { ...rest, children }) },
+    }),
     "@/components/charts": { LineChart: silent }, "@/components/ui": { ErrorNote: silent },
     "@/components/list-pagination": { ListPagination: silent },
     "@/components/action-menu": { ActionMenu: ({ children }) => children },
