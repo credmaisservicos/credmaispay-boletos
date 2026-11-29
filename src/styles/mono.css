@@ -453,11 +453,7 @@ html[data-theme="dark"] :is(.form-field label, .audit-filters label, .weekday-pi
 html[data-theme="dark"] :is(.quote-card small, .form-microcopy) { color: var(--muted); }
 html[data-theme="dark"] :is(.upload-mode button.is-active, .doc-viewer-tabs button[aria-selected="true"]) { background: var(--brand); color: var(--on-brand); }
 
-/* Navigation: page tabs stay visible under the top bar while the page scrolls (desktop). */
-@media (min-width: 851px) {
-  :root .module-tabs { position: sticky; top: 56px; z-index: 15; background: var(--surface); }
-  :root .store-shell .module-tabs { top: 72px; }
-}
+/* Navigation: page tabs scroll with the page. A floating sticky pill let the list show around it. */
 :root .page-content .search-form > details > summary { flex-wrap: nowrap; white-space: nowrap; }
 @media (max-width: 700px) {
   :root .operator-dashboard .dashboard-actions > .button-primary { grid-column: 1 / -1; }
