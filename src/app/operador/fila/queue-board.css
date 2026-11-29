@@ -28,9 +28,9 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 
 .qb-board { min-width: 0; gap: 10px; container-type: inline-size; }
 .qb-board .ob-head { flex-wrap: wrap; }
-.qb-head-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr) 120px; gap: 10px; padding: 0 14px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.qb-head-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr) 150px; gap: 10px; padding: 0 14px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .qb-flights { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.qb-flight { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr) 120px; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--surface-soft); }
+.qb-flight { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr) 150px; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--surface-soft); }
 .qb-flight small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .qb-flight.is-hot { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .qb-who { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
@@ -53,7 +53,8 @@ html.credit-focus .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
 .qb-open.is-dark { background: var(--ink); color: var(--surface); }
 .qb-open:hover { text-decoration: underline; }
 .qb-acts { display: grid; gap: 6px; align-items: center; }
-.qb-acts > :not(.qb-open) { justify-self: center; }
+/* Stacked actions share one width and stay inside the column. */
+.qb-acts > *, .qb-acts .record-actions-trigger { width: 100%; min-width: 0; box-sizing: border-box; justify-content: center; }
 .qb-filters { padding: 0; border: 0; }
 .qb-filters summary { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .qb-empty { display: grid; place-items: center; align-content: center; gap: 6px; min-height: 140px; padding: 16px; color: var(--muted); font-size: 13px; text-align: center; }

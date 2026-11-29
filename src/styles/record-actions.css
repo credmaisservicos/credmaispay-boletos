@@ -27,3 +27,11 @@
   .record-actions-body .inline-actions { align-items: stretch; }
   .record-actions-body .inline-actions > :is(a, button) { flex: 1 1 140px; }
 }
+
+/* Row actions in tables: buttons stacked in the action cell share one width, aligned to the cell. */
+td > .inline-actions:has(> .record-actions) { display: grid; grid-auto-flow: row; grid-template-columns: 100%; justify-items: stretch; gap: 6px; width: 9.5rem !important; margin-inline-start: auto; }
+td:has(> .inline-actions > .record-actions) { min-width: 10rem; }
+td > .inline-actions:has(> .record-actions) > :is(a, button, form, .record-actions) { width: 100%; justify-content: center; }
+td > .inline-actions:has(> .record-actions) .record-actions-trigger { width: 100%; justify-content: center; }
+/* A money value never breaks in the middle of the number. */
+td :is(strong, b):where(:first-child) { white-space: nowrap; }
