@@ -41,11 +41,13 @@ try {
   const setAuto = async (args) => {
     const requested = await rpc(A, "set_auto_approval", args);
     if (requested.data === "unchanged") return true;
-    if (!requested.ok || requested.data !== "awaiting_second") return false;
+    if (!requested.ok || requested.data !== "awaiting_second") { console.log("set_auto_approval:", requested.status, JSON.stringify(requested.data).slice(0, 200)); return false; }
     const pending = await rpc(A, "pending_financial_setting_approvals", { p_page: 0 });
     const item = pending.data?.find?.(row => row.action === "setting:automatic" && row.requested_by_me
       && row.review_details?.after?.auto_approve_enabled === args.p_enabled && Number(row.review_details?.after?.auto_approve_max_cents) === args.p_max_cents);
-    return Boolean(item && (await rpc(admin2.session, "approve_financial_settings", { p_id: item.id })).data === "approved");
+    const approved = item && await rpc(admin2.session, "approve_financial_settings", { p_id: item.id });
+    if (!approved || approved.data !== "approved") console.log("aprovação:", JSON.stringify({ pending: pending.data?.map?.(row => [row.action, row.requested_by_me, row.review_details?.after]), approved: approved?.data }).slice(0, 400));
+    return Boolean(approved && approved.data === "approved");
   };
   const storeId = (await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: `loja-teste-qa-ia-${tag}` })).data;
   const st = await makeUser("ia-loja");
