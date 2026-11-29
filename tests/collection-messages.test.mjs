@@ -35,7 +35,9 @@ test("all payment messages retain payment context when administrators omit templ
     assert.ok(body.includes(sample.protocolo));
     if (key.endsWith("_paid")) {
       assert.ok(body.includes(sample.parcela));
-      assert.doesNotMatch(body, /https:/);
+      // The only link in a "payment received" message is the receipt; never a payment link.
+      assert.ok(body.includes(sample.link_comprovante));
+      assert.ok(!body.includes(sample.link) && !body.includes(sample.link_pix));
     } else {
       assert.ok(body.includes(sample.link));
       assert.ok(body.includes(sample.link_pix));

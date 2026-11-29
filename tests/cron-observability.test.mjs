@@ -245,6 +245,7 @@ async function runNotifications({ failingRpc, email = true, heartbeatThrows = fa
     "@/lib/email/layout": { emailFromText: text => text },
     "@/lib/customer/email": customerEmail,
     "@/lib/messages/templates": { DEFAULT_MESSAGES: { email_paid: { body: "QA" } }, renderCustomerMessageBody: () => "QA" },
+    "@/lib/messages/payment-receipt": loadTs("src/lib/messages/payment-receipt.ts"),
     "@/lib/customer/notices": { deliverCustomerNotices: queue },
     "@/lib/messages/collection-contact": { collectionNoticeContact: async () => ({ footer: "Preferências no app" }) },
     "@/lib/contracts/store-terms-pdf-copy": { deliverStoreTermsCopy: async () => "empty" },

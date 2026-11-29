@@ -42,6 +42,10 @@ export const MESSAGE_PLACEHOLDERS = [
   { key: "{{linha_digitavel}}", label: "linha digitável (vazia se não houver)" },
   { key: "{{protocolo}}", label: "protocolo da compra" },
   { key: "{{parcela}}", label: "parcela paga (confirmação)" },
+  { key: "{{data_pagamento}}", label: "data do pagamento (confirmação)" },
+  { key: "{{forma_pagamento}}", label: "forma do pagamento (confirmação)" },
+  { key: "{{saldo}}", label: "o que ainda está em aberto e a próxima parcela (confirmação)" },
+  { key: "{{link_comprovante}}", label: "link do comprovante para imprimir ou salvar (confirmação)" },
   { key: "{{loja}}", label: "loja (boas-vindas)" },
   { key: "{{link_cliente}}", label: "link do carnê do cliente (boas-vindas)" },
   { key: "{{link_app}}", label: "endereço do app do cliente (boas-vindas)" },
@@ -85,11 +89,11 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
   },
   email_paid: {
     subject: "Pagamento recebido: {{parcela}}",
-    body: "Olá, {{nome}}.\n\nRecebemos o pagamento da {{parcela}} da sua compra, no valor de {{valor}}. Obrigado!\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}.\n\nRecebemos o pagamento da {{parcela}} da sua compra. Obrigado!\n\nValor pago: {{valor}}\nPago em: {{data_pagamento}}\nForma: {{forma_pagamento}}\n\n{{saldo}}\n\nComprovante para imprimir ou salvar: {{link_comprovante}}\n\nProtocolo: {{protocolo}}",
   },
   whatsapp_paid: {
     subject: null,
-    body: "Olá, {{nome}}! Recebemos o pagamento da {{parcela}} da sua compra ({{valor}}). Obrigado! Protocolo: {{protocolo}}",
+    body: "Olá, {{nome}}! Recebemos o pagamento da {{parcela}} da sua compra. Obrigado!\n\nValor pago: {{valor}}\nPago em: {{data_pagamento}}\n\n{{saldo}}\n\nComprovante: {{link_comprovante}}\n\nProtocolo: {{protocolo}}",
   },
   email_welcome: {
     subject: "Seu carnê da compra na {{loja}}",
@@ -105,6 +109,7 @@ export type MessageValues = {
   nome: string; valor: string; vencimento: string; valor_atualizado: string; encargos: string;
   link: string; linha_digitavel: string; protocolo: string; parcela?: string; loja?: string; link_cliente?: string; link_app?: string; link_pix?: string;
   credor?: string; cnpj?: string; contato?: string;
+  data_pagamento?: string; forma_pagamento?: string; saldo?: string; link_comprovante?: string;
 };
 
 /**
@@ -133,6 +138,8 @@ export function renderCustomerMessageBody(key: MessageKey, text: string, values:
   } else if (key.endsWith("_paid")) {
     append(values.parcela, "Pagamento de ");
     append(values.valor, "Valor recebido: ");
+    append(values.saldo);
+    append(values.link_comprovante, "Comprovante: ");
   } else {
     if (key.includes("_overdue")) append(values.valor_atualizado, "Valor atualizado hoje: ");
     else append(values.valor, "Valor: ");
@@ -149,7 +156,8 @@ export function sampleValues(): MessageValues {
     nome: "Maria", valor: "R$ 150,00", vencimento: "10 de dezembro de 2026", valor_atualizado: "R$ 153,15",
     encargos: "Após o vencimento incidem multa de 2,00% e juros de 1,00% ao mês. Valor atualizado hoje: R$ 153,15.",
     link: "https://boleto.exemplo/123", linha_digitavel: "00190.00009 01234.567890 12345.678901 1 23450000015000", protocolo: "CMP-2026-000123",
-    parcela: "parcela 2/6", loja: "Ótica Central", link_cliente: "https://crediario.exemplo/c/abc", link_pix: "https://crediario.exemplo/pagar/abc", link_app: "https://crediario.exemplo/cliente",
+    parcela: "parcela 2/6", data_pagamento: "29/11/2026", forma_pagamento: "boleto ou Pix",
+    saldo: "Ainda em aberto: 4 parcelas, R$ 600,00. Próxima: R$ 150,00 em 10/01/2027.", link_comprovante: "https://crediario.exemplo/recibo/abc", loja: "Ótica Central", link_cliente: "https://crediario.exemplo/c/abc", link_pix: "https://crediario.exemplo/pagar/abc", link_app: "https://crediario.exemplo/cliente",
     credor: "Credor de exemplo", cnpj: "00.000.000/0000-00", contato: "sac@example.invalid",
   };
 }

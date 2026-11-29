@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { operatorNavigation } from "@/lib/operator/navigation";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 
 const groups = [
@@ -64,9 +65,14 @@ type ViewKey = (typeof groups)[number]["views"][number]["key"];
 
 export function OperatorRelatedNav({ current, role }: { current: ViewKey; role?: string | null }) {
   const group = groups.find(({ views }) => views.some((view) => view.key === current))!;
-  const views = group.views.filter((view) => !("permission" in view) || operatorCan(role, view.permission));
-  const active = views.find((view) => view.key === current);
-  if (!active || views.length < 2) return null;
+  const allowed = group.views.filter((view) => !("permission" in view) || operatorCan(role, view.permission));
+  const active = allowed.find((view) => view.key === current);
+  if (!active) return null;
+  // The panel already shows the open module's tabs at the top (except in Configurações): repeat none of them here.
+  const moduleTabs = active.href.startsWith("/operador/configuracoes") ? [] : operatorNavigation(role).flatMap((group) => group.items)
+    .filter((item) => item.tabs.length > 1 && item.tabs.some((tab) => tab.href === active.href)).flatMap((item) => item.tabs.map((tab) => tab.href));
+  const views = allowed.filter((view) => view.key === current || !moduleTabs.includes(view.href));
+  if (views.length < 2) return null;
   return <div className="grid gap-2">
     <nav className="ob-chips" aria-label={group.label}>
       {views.map((view) => <Link key={view.key} className="ob-chip" href={view.href} aria-current={view.key === current ? "page" : undefined}>{view.label}</Link>)}

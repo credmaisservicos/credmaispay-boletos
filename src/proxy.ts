@@ -110,7 +110,7 @@ function documentPolicy(request: NextRequest) {
   // Next assigns the request nonce while rendering. Cached pages and prefetch responses have no matching nonce.
   if (request.method !== "GET" || !request.headers.get("accept")?.includes("text/html")
     || request.headers.has("next-router-prefetch")
-    || !/^\/(operador|loja|unidades|cliente|rua|entrar|definir-senha|recuperar-senha|cadastro-loja|ficha|pagar|c|identidade|enviar)(\/|$)/.test(request.nextUrl.pathname)) return null;
+    || !/^\/(operador|loja|unidades|cliente|rua|entrar|definir-senha|recuperar-senha|cadastro-loja|ficha|pagar|recibo|c|identidade|enviar)(\/|$)/.test(request.nextUrl.pathname)) return null;
   const nonce = randomBytes(16).toString("base64");
   const themeHash = createHash("sha256").update(THEME_INIT_SCRIPT).digest("base64");
   const config = process.env.NEXT_PUBLIC_SUPABASE_URL;

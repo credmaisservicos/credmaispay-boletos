@@ -10,15 +10,26 @@ const { OperatorRelatedNav } = loadTs("src/components/operator/related-nav.tsx",
   "react/jsx-runtime": { jsx, jsxs, Fragment },
   "next/link": { default: (props) => createElement("a", props) },
   "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
+  // Module tabs the panel shows at the top: Caixa de entrada and Cobrança.
+  "@/lib/operator/navigation": { operatorNavigation: () => [{ items: [
+    { tabs: [{ href: "/operador/caixa" }, { href: "/operador/pendencias" }, { href: "/operador/tarefas" }] },
+    { tabs: [{ href: "/operador/entregas" }, { href: "/operador/cobrancas/lembretes" }] },
+  ] }] },
 });
 const render = (current, role) => renderToStaticMarkup(createElement(OperatorRelatedNav, { current, role }));
 
 test("as telas irmãs apresentam a aba atual e explicam a sua função", () => {
-  const markup = render("pendencias", "analyst");
-  assert.match(markup, /href="\/operador\/caixa">Hoje/);
-  assert.match(markup, /href="\/operador\/pendencias" aria-current="page">Pendências/);
-  assert.match(markup, /href="\/operador\/tarefas">Meus lembretes/);
-  assert.match(markup, /Acompanhe as tarefas da equipe por responsável, etapa e prazo/);
+  const markup = render("painel", "analyst");
+  assert.match(markup, /href="\/operador\/painel" aria-current="page">Visão gerencial/);
+  assert.match(markup, /href="\/operador\/indicadores">Indicadores/);
+  assert.match(markup, /Acompanhe os resultados e as prioridades de cada loja/);
+});
+
+test("os atalhos não repetem as abas do módulo já mostradas no topo", () => {
+  assert.equal(render("pendencias", "analyst"), "");
+  const messages = render("envios", "admin");
+  assert.doesNotMatch(messages, /cobrancas\/lembretes/);
+  assert.match(messages, /href="\/operador\/mensagens">Textos das mensagens/);
 });
 
 test("as abas de tesouraria e ajustes acompanham a autorização dos destinos", () => {

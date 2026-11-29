@@ -68,6 +68,7 @@ declare
     'public.pay_link_bundle(text, integer[])'::regprocedure,
     'public.pay_link_installment_pix_target(text, integer)'::regprocedure,
     'public.pay_link_receipts(text, uuid, text)'::regprocedure,
+    'public.payment_receipt_view(text)'::regprocedure,
     'public.pay_link_view(text)'::regprocedure,
     'public.portal_agreement_pix_target(text, integer)'::regprocedure,
     'public.portal_contract(text)'::regprocedure,

@@ -13,6 +13,7 @@ import { collectionNoticeContact } from "@/lib/messages/collection-contact";
 import { getConnectionState, getEvolutionConfigs, sendTextWithFallback, sendTextWithFallbackReceipt, toWhatsAppNumber } from "@/lib/whatsapp/evolution";
 import { evolutionCollectionInboundConfig } from "@/lib/whatsapp/collection-inbound";
 import { emailFromText, emailLayout } from "@/lib/email/layout";
+import { groupPaymentReceipts, paymentReceiptValues, type PaymentReceiptRow } from "@/lib/messages/payment-receipt";
 import { usableCustomerEmail } from "@/lib/customer/email";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
@@ -330,19 +331,15 @@ export async function POST(request: Request) {
   return finishRun({ claimed: jobs.length, sent, failed }, receipts);
 }
 
-type Receipt = { receipt_id: string; channel: "email" | "whatsapp"; customer_email: string | null; customer_phone: string; customer_name: string; amount_cents: number; paid_amount_cents: number | null; label: string; protocol: string };
-
-/** "Payment received" messages (queued by the database when an installment is paid). */
+/** "Payment received" messages (queued by the database when an installment is paid), one per purchase and channel. */
 async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, channels: Array<"email" | "whatsapp">) {
   const { data, error } = await admin.rpc("claim_payment_receipts", { p_channels: channels, p_limit: 25 });
   if (error) { logger.error({ code: error.code }, "Failed to claim payment receipts"); return { claimed: 0, sent: 0, failed: 1 }; }
-  const rows = (data ?? []) as Receipt[];
+  const rows = (data ?? []) as PaymentReceiptRow[];
   let sent = 0, failed = 0;
-  for (const receipt of rows) {
-    const values: MessageValues = {
-      nome: receipt.customer_name.split(" ")[0] || "cliente", valor: money(Number(receipt.paid_amount_cents ?? receipt.amount_cents)), vencimento: "", valor_atualizado: "",
-      encargos: "", link: "", linha_digitavel: "", protocolo: receipt.protocol, parcela: receipt.label,
-    };
+  for (const group of groupPaymentReceipts(rows)) {
+    const receipt = group[0];
+    const values = paymentReceiptValues(group, storeBase());
     const key = `${receipt.channel}_paid` as const;
     const template = templates[key];
     const body = renderCustomerMessageBody(key, template.body, values);
@@ -356,7 +353,9 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
           method: "POST", signal: AbortSignal.timeout(15_000),
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-receipt-${receipt.receipt_id}` },
           body: JSON.stringify({ from, to: [email], subject: renderMessage(template.subject ?? "Pagamento recebido", values).slice(0, 200),
-            html: emailFromText(body, { title: "Pagamento recebido", tone: "good", note: "Guarde este e-mail como comprovante do recebimento." }) }),
+            html: values.link_comprovante
+              ? emailLayout({ title: "Pagamento recebido", paragraphs: body.split(/\n{2,}/).filter((block) => !block.includes(values.link_comprovante!)), button: { label: "Ver comprovante", url: values.link_comprovante }, tone: "good", note: "Guarde este e-mail como comprovante do recebimento." })
+              : emailFromText(body, { title: "Pagamento recebido", tone: "good", note: "Guarde este e-mail como comprovante do recebimento." }) }),
         });
         if (!response.ok) throw new Error(`resend_http_${response.status}`);
       } else {
@@ -367,10 +366,14 @@ async function sendPaymentReceipts(admin: NonNullable<ReturnType<typeof createSu
     } catch (caught) {
       errorCode = caught instanceof Error ? caught.message.slice(0, 100) : "send_failed";
     }
-    const { error: finishError } = await admin.rpc("finish_payment_receipt", { p_receipt_id: receipt.receipt_id, p_success: !errorCode, p_error_code: errorCode });
-    if (errorCode || finishError) {
+    // Every installment of the message shares its delivery result.
+    for (const row of group) {
+      const { error: finishError } = await admin.rpc("finish_payment_receipt", { p_receipt_id: row.receipt_id, p_success: !errorCode, p_error_code: errorCode });
+      if (finishError) logger.warn({ code: finishError.code }, "Payment receipt state update failed");
+    }
+    if (errorCode) {
       failed += 1;
-      logger.warn({ channel: receipt.channel, code: errorCode ?? finishError?.code ?? "receipt_state_update_failed" }, "Payment receipt delivery failed");
+      logger.warn({ channel: receipt.channel, code: errorCode }, "Payment receipt delivery failed");
     }
   }
   return { claimed: rows.length, sent, failed };
