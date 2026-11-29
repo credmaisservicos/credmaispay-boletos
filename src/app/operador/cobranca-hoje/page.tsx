@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { FinanceSummary } from "@/components/finance-workspace";
 import { PendingSubmit } from "@/components/pending-submit";
 import { Handshake, Mail, MessageCircle, PhoneCall, Search } from "lucide-react";
@@ -135,24 +136,20 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
           </form>
         </ModalAction>}
       </div>
-      <form className="ob-list-tools" action="/operador/cobranca-hoje" role="search" key={returnTo}>
-        <label className="ob-list-field ob-list-search" htmlFor="ch-q">Buscar cobrança
-          <input id="ch-q" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente ou loja" maxLength={100} />
-        </label>
-        <label className="ob-list-field" htmlFor="ch-store">Loja
-          <select id="ch-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{stores.map((name) => <option key={name} value={name}>{name}</option>)}</select>
-        </label>
-        <label className="ob-list-field" htmlFor="ch-reason">Motivo
-          <select id="ch-reason" name="razao" defaultValue={reasonFilter}>
-            <option value="">Todos</option>
-            {Object.entries(COLLECTION_REASONS).map(([key, label]) => <option key={key} value={key}>{label}{!error && " (" + reasonCount(key) + ")"}</option>)}
-          </select>
-        </label>
-        <label className="ob-list-field" htmlFor="ch-contact">Contato
-          <select id="ch-contact" name="recorte" defaultValue={contactFilter}><option value="">Todos</option><option value="contatadas">Contatadas hoje</option><option value="sem-contato">Sem contato hoje</option></select>
-        </label>
-        <button className="ob-btn is-dark" type="submit">Aplicar</button>
-      </form>
+      <ListToolbar key={returnTo} action="/operador/cobranca-hoje" label="Filtrar cobranças de hoje" hidden={{ razao: reasonFilter }}
+        search={{ name: "q", value: rawQuery, maxLength: 100, placeholder: "Cliente ou loja" }}
+        filterCount={[storeFilter, contactFilter].filter(Boolean).length}
+        filters={<>
+          <label htmlFor="ch-store">Loja<select id="ch-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{stores.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
+          <label htmlFor="ch-contact">Contato<select id="ch-contact" name="recorte" defaultValue={contactFilter}><option value="">Todos</option><option value="contatadas">Contatadas hoje</option><option value="sem-contato">Sem contato hoje</option></select></label>
+        </>}
+        active={[
+          ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, removeHref: hrefFor({ q: "" }) }] : []),
+          ...(storeFilter ? [{ label: `Loja: ${storeFilter}`, removeHref: hrefFor({ loja: "" }) }] : []),
+          ...(contactFilter ? [{ label: contactFilter === "contatadas" ? "Contatadas hoje" : "Sem contato hoje", removeHref: hrefFor({ recorte: "" }) }] : []),
+        ]}
+        clearHref={rawQuery || storeFilter || contactFilter || reasonFilter ? "/operador/cobranca-hoje" : undefined}
+        tabs={[{ label: "Todos os motivos", href: hrefFor({ razao: "" }), current: !reasonFilter }, ...Object.entries(COLLECTION_REASONS).map(([key, label]) => ({ label, href: hrefFor({ razao: key }), count: error ? undefined : reasonCount(key), current: reasonFilter === key }))]} tabsLabel="Motivo" />
       <div className="ob-list-meta">
         {!error && <span>{contactedToday} de {scoped.length} com contato hoje na busca e loja selecionadas</span>}
         {filtered && <Link href="/operador/cobranca-hoje">Limpar filtros</Link>}

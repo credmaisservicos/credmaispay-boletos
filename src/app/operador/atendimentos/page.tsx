@@ -1,5 +1,5 @@
 import { cpfHref, documentTerm, searchTerm } from "@/lib/security/document-ref.mjs";
-import { SearchForm } from "@/components/search-form";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
 import Link from "next/link";
@@ -177,20 +177,15 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
     {!metrics && <ErrorNote retry>Não foi possível carregar os indicadores de atendimento.</ErrorNote>}
       <section className="ob-card ob-split at-split" aria-label="Pedidos e resposta">
       <aside className="desk-list" aria-label="Pedidos">
-        <SearchForm key={listHref(1)} to="/operador/atendimentos" className="ob-list-tools" role="search">
-          <label className="ob-list-field ob-list-search" htmlFor="request-search">Buscar atendimento
-            <input id="request-search" name="q" type="search" maxLength={100} defaultValue={term} placeholder={canSeeCpf ? "Nome, CPF, loja ou protocolo" : "Nome, loja ou protocolo"} />
-          </label>
-          <label className="ob-list-field" htmlFor="request-state">Situação
-            <select id="request-state" name="filtro" defaultValue={filter}>
-              <option value="abertos">Aguardando</option><option value="respondidos">Respondidos</option><option value="encerrados">Encerrados</option><option value="nao-reconhece">Não reconhece</option><option value="todos">Todos</option>
-            </select>
-          </label>
-          <label className="ob-list-field" htmlFor="request-store">Loja
-            <select id="request-store" name="loja" defaultValue={storeId}><option value="">Todas as lojas</option>{(storeOptions ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-          </label>
-          <button className="ob-btn is-dark" type="submit">Aplicar</button>
-        </SearchForm>
+        <ListToolbar key={listHref(1)} action="/operador/atendimentos" label="Filtrar atendimentos" sealedSearch hidden={{ filtro: filter }}
+          search={{ name: "q", value: term, maxLength: 100, placeholder: canSeeCpf ? "Nome, CPF, loja ou protocolo" : "Nome, loja ou protocolo" }}
+          filterCount={storeId ? 1 : 0}
+          filters={<label htmlFor="request-store">Loja<select id="request-store" name="loja" defaultValue={storeId}><option value="">Todas as lojas</option>{(storeOptions ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
+          active={[
+            ...(term || ref ? [{ label: ref && !canSeeCpf ? "Busca informada" : `Busca: ${term}`, removeHref: (() => { const next = new URL(listHref(1), "http://x"); next.searchParams.delete("q"); next.searchParams.delete("ref"); return next.pathname + next.search; })() }] : []),
+            ...(storeId ? [{ label: `Loja: ${(storeOptions ?? []).find((store) => store.id === storeId)?.name ?? "selecionada"}`, removeHref: (() => { const next = new URL(listHref(1), "http://x"); next.searchParams.delete("loja"); return next.pathname + next.search; })() }] : []),
+          ]}
+          tabs={[["abertos", "Aguardando"], ["respondidos", "Respondidos"], ["encerrados", "Encerrados"], ["nao-reconhece", "Não reconhece"], ["todos", "Todos"]].map(([value, label]) => ({ label, href: listHref(1, value), current: filter === value }))} tabsLabel="Situação" />
         {canReplyInBulk && <form id="bulk-reply" action={answerSelectedRequests} className="svc-bulk">
           <input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
           <label className="screen-reader-only" htmlFor="bulk-template">Resposta pronta para os pedidos marcados</label>

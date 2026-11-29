@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireOperator } from "@/lib/operator/context";
 import { queueFilters, queueHref, queueProtocol, taskProtocolHref } from "@/lib/operator/task-queue.mjs";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
-import { SearchForm } from "@/components/search-form";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { saveQueueTask, completeQueueTask, completeQueueTasks, claimQueueTask, moveQueueTask, deleteQueueTask, addQueueComment } from "@/app/actions/operator-task-queue";
 import { quickTime, type QuickTime } from "@/lib/operator/quick-times";
 import { QueueDnd } from "./queue-dnd";
@@ -99,11 +99,22 @@ export default async function OperatorTaskQueuePage({ searchParams }: { searchPa
     {protocol.id && <p className="info-banner">Pendências deste protocolo: {protocol.type} #{protocol.id.toUpperCase()}. Você vê apenas tarefas criadas por você ou atribuídas a você.</p>}
     {(error || !result) && <ErrorNote retry>{error?.code==="P0002"?"Protocolo indisponível. Confira o tipo e o código informado.":"Não foi possível carregar a fila de pendências."}</ErrorNote>}
       <section className="ob-card queue-filters-card" aria-labelledby="queue-filters-title"><h2 id="queue-filters-title">Buscar e filtrar</h2>
-        <SearchForm key={queueHref(filters)} to="/operador/pendencias" className="search-form task-queue-filters" role="search"><div className="form-field queue-search"><label htmlFor="queue-search">Buscar tarefa</label><input id="queue-search" name="q" type="search" maxLength={100} defaultValue={filters.query} /></div>
-          <div className="form-field"><label htmlFor="queue-state">Prazo e situação</label><select id="queue-state" name="filtro" defaultValue={filters.status}><option value="open">Em aberto</option><option value="overdue">Atrasadas</option><option value="today">Para hoje</option><option value="upcoming">A partir de amanhã</option><option value="done">Concluídas</option></select></div>
-          <div className="form-field"><label htmlFor="queue-priority">Prioridade</label><select id="queue-priority" name="prioridade" defaultValue={filters.priority}><option value="">Todas</option>{Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
-          <div className="form-field queue-participation"><label htmlFor="queue-scope">Participação</label><select id="queue-scope" name="escopo" defaultValue={filters.scope}><option value="responsible">Sou responsável</option><option value="created">Criadas por mim</option><option value="participating">Todas em que participo</option></select></div><div className="form-field"><label htmlFor="queue-protocol-type">Tipo de protocolo</label><select id="queue-protocol-type" name="protocolo_tipo" defaultValue={protocol.type}><option value="">Todos</option><option value="atendimento">Atendimento</option><option value="pos-venda">Pós-venda</option></select></div><div className="form-field"><label htmlFor="queue-protocol">Código do protocolo</label><input id="queue-protocol" name="protocolo" defaultValue={protocol.id} maxLength={36}/></div><button type="submit" className="ob-btn is-dark">Filtrar</button>
-        </SearchForm>
+        <ListToolbar key={queueHref(filters)} action="/operador/pendencias" label="Filtrar tarefas" sealedSearch hidden={{ filtro: filters.status }}
+          search={{ name: "q", value: filters.query, maxLength: 100, placeholder: "Buscar tarefa" }}
+          filterCount={[filters.scope !== "responsible", filters.priority, protocol.id].filter(Boolean).length}
+          filters={<>
+            <label htmlFor="queue-scope">Participação<select id="queue-scope" name="escopo" defaultValue={filters.scope}><option value="responsible">Sou responsável</option><option value="created">Criadas por mim</option><option value="participating">Todas em que participo</option></select></label>
+            <label htmlFor="queue-priority">Prioridade<select id="queue-priority" name="prioridade" defaultValue={filters.priority}><option value="">Todas</option>{Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label htmlFor="queue-protocol-type">Tipo de protocolo<select id="queue-protocol-type" name="protocolo_tipo" defaultValue={protocol.type}><option value="">Todos</option><option value="atendimento">Atendimento</option><option value="pos-venda">Pós-venda</option></select></label>
+            <label htmlFor="queue-protocol">Código do protocolo<input id="queue-protocol" name="protocolo" defaultValue={protocol.id} maxLength={36} /></label>
+          </>}
+          active={[
+            ...(filters.query ? [{ label: `Busca: ${filters.query}`, removeHref: queueHref({ ...filters, query: "", ref: undefined }) }] : []),
+            ...(filters.priority ? [{ label: `Prioridade: ${priorities[filters.priority as keyof typeof priorities] ?? filters.priority}`, removeHref: queueHref({ ...filters, priority: "" }) }] : []),
+            ...(protocol.id ? [{ label: "Protocolo informado", removeHref: queueHref({ ...filters, protocolId: undefined, protocolType: undefined }) }] : []),
+          ]}
+          clearHref={filters.query || filters.priority || protocol.id || filters.status !== "open" ? "/operador/pendencias" : undefined}
+          tabs={[["open", "Em aberto"], ["overdue", "Atrasadas"], ["today", "Para hoje"], ["upcoming", "A partir de amanhã"], ["done", "Concluídas"]].map(([value, label]) => ({ label, href: queueHref({ ...filters, status: value }), current: filters.status === value }))} tabsLabel="Prazo e situação" />
       </section>
     <div className="ob-grid queue-grid">
       <section className="ob-card queue-board" id="tarefas-protocolo" aria-labelledby="queue-board-title"><div className="ob-head"><div><h2 id="queue-board-title">Tarefas por prazo</h2>{result && <p>{result.count} {result.count === 1 ? "tarefa" : "tarefas"} no filtro</p>}</div>
