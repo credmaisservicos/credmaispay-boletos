@@ -29,11 +29,13 @@ export async function createQaCustomer(label) {
   };
   const admin = await user("cli-admin", { role: "operator", operator_role: "admin" });
   const owner = await user("cli-dono");
-  const A = admin.session, S = owner.session;
+  const A = admin.session;
   const storeRes = await rpc(A, "create_store", { p_name: `Loja Teste QA Cliente ${tag}`, p_slug: `loja-teste-qa-cli-${tag}` });
   const storeId = must("loja", storeRes, typeof storeRes.data === "string");
   must("vínculo", await rpc(A, "assign_store_membership", { p_user_id: owner.id, p_store_id: storeId, p_role: "store_admin" }));
   owner.session = await enrollQaMfa(call, owner.session);
+  // The store session must carry the second factor (stores require it); the pre-membership one fails RLS.
+  const S = owner.session;
 
   const cpf = freshCpf(), name = `Cliente App QA ${tag}`;
   const phone = `119${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;

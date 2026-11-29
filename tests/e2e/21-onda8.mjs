@@ -86,6 +86,8 @@ try {
   await rpc(A, "start_application_review", { p_application_id: app.id });
   await rpc(A, "review_application", { p_application_id: app.id, p_action: "approved", p_reason: null, p_approved_sale_amount_cents: 90000, p_approved_entry_cents: 0, p_approved_installment_count: 3, p_approved_addon_rate_bps: 300, p_valid_until: day(7) });
   const saleId = (await rpc(S, "complete_sale", { p_application_id: app.id, p_first_due_on: day(20) })).data;
+  // Late rates come from the accepted contract; this QA sale skips the acceptance, so set what it would record.
+  await service("PATCH", `/rest/v1/sales?id=eq.${saleId}`, { late_fee_bps: 200, late_interest_monthly_bps: 100 }, { Prefer: "return=minimal" });
   const sale = (await service("GET", `/rest/v1/sales?id=eq.${saleId}&select=commission_rate_bps,commission_cents`)).data?.[0];
   check("venda usa a comissão da loja", sale?.commission_rate_bps === 500 && Number(sale?.commission_cents) === 4500, JSON.stringify(sale));
   const inst = (await service("GET", `/rest/v1/installments?sale_id=eq.${saleId}&select=id&order=installment_number`)).data;

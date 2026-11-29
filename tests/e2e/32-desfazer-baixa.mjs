@@ -66,7 +66,7 @@ try {
   const app = (await service("POST", "/rest/v1/applications", { store_id: storeId, created_by: st.id, customer_id: customer.id, request_key: randomUUID(), status: "submitted", proposed_sale_amount_cents: 100000, proposed_entry_cents: 20000, proposed_installment_count: 4, proposed_installment_cents: 20000, proposed_payment_frequency: "monthly", proposed_first_due_on: day(30), consent_at: new Date().toISOString(), submitted_at: new Date().toISOString() })).data?.[0];
   await rpc(A, "start_application_review", { p_application_id: app.id });
   await rpc(A, "review_application", { p_application_id: app.id, p_action: "approved", p_reason: null, p_approved_sale_amount_cents: 100000, p_approved_entry_cents: 20000, p_approved_installment_count: 4, p_approved_addon_rate_bps: 0, p_valid_until: day(7) });
-  await rpc(A, "save_contract_template", { p_body: "QA MODELO {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}." });
+  await rpc(A, "save_contract_template", { p_body: "QA MODELO {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}. Total a prazo {{total_a_prazo}}. Multa {{multa}}, juros {{juros}}, CET {{cet_anual}}. Credora {{credora}} ({{documento_credora}})." });
   const saleId = (await rpc(st.session, "complete_sale", { p_application_id: app.id, p_first_due_on: day(30) })).data;
   await service("PATCH", `/rest/v1/sales?id=eq.${saleId}`, { payout_model: "installments" }, { Prefer: "return=minimal" });
   // Accept in the DB with real PDF evidence, without calling the HTTP route that issues an Asaas entry charge.

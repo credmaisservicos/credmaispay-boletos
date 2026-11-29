@@ -30,7 +30,10 @@ try {
   check("portal com link inválido responde sem erro", portal.status === 200 && (portal.headers.get("x-robots-tag") ?? "").includes("noindex"), `HTTP ${portal.status}`);
   const phone = await get(`${STORE}/enviar/${"A".repeat(44)}`);
   check("página do celular com QR inválido responde", phone.status === 200 && (await phone.text()).includes("venceu"), `HTTP ${phone.status}`);
-  const upload = await get(`${STORE}/api/enviar/${"A".repeat(44)}`, { method: "POST", body: new FormData() });
+  // A browser always sends Origin on POST; without it the proxy refuses the write before the route.
+  const crossSite = await get(`${STORE}/api/enviar/${"A".repeat(44)}`, { method: "POST", body: new FormData() });
+  check("envio sem origem do navegador é recusado", crossSite.status === 403, `HTTP ${crossSite.status}`);
+  const upload = await get(`${STORE}/api/enviar/${"A".repeat(44)}`, { method: "POST", body: new FormData(), headers: { origin: STORE } });
   check("envio pelo celular recusa QR inválido", upload.status === 410, `HTTP ${upload.status}`);
   check("manifest do app", (await get(`${STORE}/manifest.webmanifest`)).status === 200);
   for (const path of ["/termos", "/privacidade"]) {

@@ -67,7 +67,7 @@ try {
   check("operador: analista barrado no CSV", (await page(ADMIN_HOST, "/operador/clientes/csv", analyst.session)).status === 403);
   check("loja barrada no CSV do operador", (await page(ADMIN_HOST, "/operador/clientes/csv", S)).status === 403);
   check("operador: filtros aniversariantes e bons pagadores", (await page(ADMIN_HOST, "/operador/clientes?filtro=aniversariantes", A)).status === 200 && (await page(ADMIN_HOST, "/operador/clientes?filtro=bons", A)).status === 200);
-  check("operador: provisão estimada", (await page(ADMIN_HOST, "/operador/relatorios", A)).text.includes("Provisão para devedores duvidosos"));
+  check("operador: provisão estimada", (await page(ADMIN_HOST, "/operador/relatorios", A)).text.includes("Estimativa de perdas na carteira"));
   check("operador: relatório de atendimentos", (await page(ADMIN_HOST, "/operador/relatorios/atendimentos", A)).status === 200);
   check("operador: comparativo por segmento", (await page(ADMIN_HOST, "/operador/saude-lojas", A)).text.includes("Comparativo por segmento"));
 
@@ -75,7 +75,7 @@ try {
   token = randomBytes(32).toString("base64url");
   await service("POST", "/rest/v1/customer_sessions", { cpf: "39053344705", token_hash: createHash("sha256").update(token).digest("hex"), user_agent: "qa", expires_at: new Date(Date.now() + 3600_000).toISOString() }, { Prefer: "return=minimal" });
   const app = async (path) => { const r = await fetch(`${STORE_HOST}${path}`, { headers: { cookie: `__Host-cmp_cliente=${token}` }, redirect: "manual" }); return { status: r.status, type: r.headers.get("content-type") ?? "", text: await r.text() }; };
-  check("cliente: calendário de vencimentos", (await app("/cliente/pagamentos")).text.includes("Calendário completo de vencimentos"));
+  check("cliente: calendário de vencimentos", (await app("/cliente/pagamentos")).text.includes("Calendário de vencimentos"));
   check("cliente: compras abre", (await app("/cliente/compras")).status === 200);
   check("cliente: link oficial na ajuda", (await app("/cliente/ajuda")).text.includes("Como reconhecer o link oficial"));
   check("cliente: documentos abre", (await app("/cliente/documentos")).status === 200);

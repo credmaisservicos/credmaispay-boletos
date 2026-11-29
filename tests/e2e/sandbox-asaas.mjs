@@ -101,7 +101,7 @@ try {
   // Fictitious recipient documented for successful Asaas sandbox transfers.
   const pixKey = "cliente-a00001@pix.bcb.gov.br";
   check("conta de recebimento (Pix sandbox) cadastrada", (await rpc(A, "set_store_payout_destination", { p_store_id: storeId, p_method: "pix", p_destination: pixKey, p_pix_key_type: "EMAIL" })).ok);
-  await rpc(A, "save_contract_template", { p_body: "QA SANDBOX {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}. Multa {{multa}} juros {{juros}}." });
+  await rpc(A, "save_contract_template", { p_body: "QA SANDBOX {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}. Multa {{multa}} juros {{juros}}. Total a prazo {{total_a_prazo}}. Multa {{multa}}, juros {{juros}}, CET {{cet_anual}}. Credora {{credora}} ({{documento_credora}})." });
 
   const cpf = cpfDigits();
   const customer = (await call("POST", "/rest/v1/customers", { token: S.access_token, headers: { Prefer: "return=representation" }, body: { store_id: storeId, created_by: owner.id, full_name: `Cliente Sandbox ${tag}`, cpf, birth_date: "1990-05-10", phone: "11999990000", email: `sandbox-${tag}@teste.invalid`, postal_code: "01001000", address_line: "Praça da Sé", address_number: "1", neighborhood: "Sé", city: "São Paulo", state: "SP" } })).data?.[0];

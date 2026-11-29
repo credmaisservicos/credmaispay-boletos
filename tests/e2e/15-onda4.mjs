@@ -41,7 +41,9 @@ try {
 
   const bench = (await rpc(S, "store_benchmarks", {})).data;
   check("comparação com o segmento", bench && "segment_ticket_cents" in bench && "approvals_expiring" in bench);
-  check("operador não usa comparação de loja", !(await rpc(A, "store_benchmarks", {})).ok);
+  const operatorBench = await rpc(A, "store_benchmarks", {});
+  // Outside a store with the finance and sales reads, the comparison returns nothing (no error, no data).
+  check("operador não usa comparação de loja", !operatorBench.ok || operatorBench.data === null, JSON.stringify(operatorBench.data)?.slice(0, 80));
   check("fluxo de caixa projetado (12 meses)", ((await rpc(A, "operator_cash_forecast", {})).data ?? []).length === 12);
   check("loja não vê fluxo de caixa", !(await rpc(S, "operator_cash_forecast", {})).ok);
   const before = (await call("GET", "/rest/v1/platform_settings?select=operation_goal_cents", { key: SECRET, token: SECRET })).data?.[0]?.operation_goal_cents ?? null;

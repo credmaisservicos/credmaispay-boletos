@@ -48,7 +48,7 @@ try {
   if (!started.ok) throw new Error(`review start fixture: HTTP ${started.status} ${JSON.stringify(started.data).slice(0, 240)}`);
   const reviewed = await rpc(A, "review_application", { p_application_id: application.id, p_action: "approved", p_reason: null, p_approved_sale_amount_cents: 60000, p_approved_entry_cents: 0, p_approved_installment_count: 3, p_approved_addon_rate_bps: 0, p_valid_until: day(7) });
   if (!reviewed.ok) throw new Error(`approval fixture: HTTP ${reviewed.status} ${JSON.stringify(reviewed.data).slice(0, 240)}`);
-  const template = await rpc(A, "save_contract_template", { p_body: "QA MODELO {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}." });
+  const template = await rpc(A, "save_contract_template", { p_body: "QA MODELO {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}. Total a prazo {{total_a_prazo}}. Multa {{multa}}, juros {{juros}}, CET {{cet_anual}}. Credora {{credora}} ({{documento_credora}})." });
   if (!template.ok) throw new Error(`contract template fixture: HTTP ${template.status} ${JSON.stringify(template.data).slice(0, 240)}`);
   const saleResult = await rpc(S, "complete_sale", { p_application_id: application?.id, p_first_due_on: day(30) });
   const saleId = saleResult.data;

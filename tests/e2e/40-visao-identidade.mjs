@@ -3,7 +3,7 @@
 // Papéis cobertos: operador admin/analista/financeiro, dono e equipe da loja, dono de outra loja, anônimo. Limpeza: cleanup.sql + cleanup-storage.mjs.
 // Uso (dentro do contêiner do app, com as variáveis dele): QA_FIXTURES=/tmp/qa node - < 40-visao-identidade.mjs
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { enrollQaMfa } from "./_operator-mfa.mjs";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
@@ -33,6 +33,11 @@ const captureIps = [];
 let captureIp = 1;
 const cpf = () => { const d = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)); for (const n of [9, 10]) { const s = d.reduce((a, x, i) => a + x * (n + 1 - i), 0); d.push((s * 10) % 11 % 10); } return d.join(""); };
 const file = (name) => readFileSync(`${FIX}/${name}`);
+// The public-domain portraits are not versioned; without them the vision suite is skipped, not failed.
+if (!existsSync(`${FIX}/doc.jpg`)) {
+  console.log("PULADO: fixtures de visão ausentes em " + FIX + " (rode com tests/fixtures/vision)");
+  process.exit(0);
+}
 const sha = (t) => createHash("sha256").update(t).digest("hex");
 async function upload(path, bytes, type) {
   const r = await fetch(`${URL_}/storage/v1/object/application-documents/${path}`, { method: "POST", headers: { apikey: SECRET, Authorization: `Bearer ${SECRET}`, "Content-Type": type, "x-upsert": "true" }, body: bytes });

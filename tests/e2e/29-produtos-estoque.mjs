@@ -125,7 +125,7 @@ try {
   const edit = await page(`/loja/produtos/${shoeId}`, S);
   check("página de edição mostra as variações", edit.status === 200 && edit.text.includes("Variações") && edit.text.includes("Numeração"), String(edit.status));
   const stock = await page("/loja/produtos/estoque", S);
-  check("página /loja/produtos/estoque", stock.status === 200 && stock.text.includes("Entrada / ajuste / perda") && stock.text.includes("Avaria QA"), String(stock.status));
+  check("página /loja/produtos/estoque", stock.status === 200 && stock.text.includes("Entrada (compra / reposição)") && stock.text.includes("Avaria QA"), String(stock.status));
   check("funcionário não abre o cadastro", (await page("/loja/produtos/novo", seller.session)).status !== 200 || !(await page("/loja/produtos/novo", seller.session)).text.includes("Tirar foto"));
   const sell = await page(`/loja/solicitacoes/nova?produto=${shoeId}&variacao=${v40.id}`, S);
   check("Vender este preenche produto e variação", sell.status === 200 && /value="Tênis QA [^"]*(40 · Preto|Preto · 40)"/.test(sell.text), `${sell.status} ${(sell.text.match(/id="sale_description"[^>]*>/) ?? [sell.text.slice(0, 300)])[0]}`);

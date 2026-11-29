@@ -102,7 +102,7 @@ try {
 
   group("Contrato, venda e portal do cliente");
   check("analista não altera modelo de contrato", !(await rpc(AN, "save_contract_template", { p_body: "x".repeat(60) })).ok);
-  const tpl = await rpc(A, "save_contract_template", { p_body: "QA MODELO DE TESTE {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}. Multa {{multa}} juros {{juros}}." });
+  const tpl = await rpc(A, "save_contract_template", { p_body: "QA MODELO DE TESTE {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}. Multa {{multa}} juros {{juros}}. Total a prazo {{total_a_prazo}}. Multa {{multa}}, juros {{juros}}, CET {{cet_anual}}. Credora {{credora}} ({{documento_credora}})." });
   check("administrador salva modelo de contrato", tpl.ok);
   const saleRes = await rpc(S, "complete_sale", { p_application_id: app.id, p_first_due_on: day(20) });
   const saleId = saleRes.data;
@@ -131,14 +131,10 @@ try {
   for (const item of inst.slice(1)) await rpc(FI, "register_installment_boleto", { p_installment_id: item.id, p_boleto_url: `https://example.com/qa-${item.installment_number}.pdf`, p_digitable_line: "00190000090000000000000000000000000000000000000" });
   const jobs = (await service("GET", `/rest/v1/notification_jobs?installment_id=in.(${inst.map((x) => x.id).join(",")})&select=id,status`)).data ?? [];
   check("financeiro registra boletos e lembretes são agendados", jobs.length >= 2, `${jobs.length} lembrete(s)`);
-  const deniedWriteoff = await service("POST", "/rest/v1/rpc/reserve_manual_payment_writeoff", {
-    p_kind: "installment", p_id: inst[0].id, p_paid_on: day(0), p_received_cents: null,
+  // The store tries the write-off directly; only finance (with the second confirmation) may settle an installment.
+  const storeWriteoff = await rpc(S, "mark_installment_paid", {
+    p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null, p_reservation_id: null,
   });
-  const deniedClaim = deniedWriteoff.data?.reservation_id;
-  const storeWriteoff = deniedClaim ? await rpc(S, "mark_installment_paid", {
-    p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null, p_reservation_id: deniedClaim,
-  }) : deniedWriteoff;
-  if (deniedClaim) await service("POST", "/rest/v1/rpc/release_sale_payment_creation", { p_reservation_id: deniedClaim });
   check("loja não dá baixa (permissão verificada)", !storeWriteoff.ok && storeWriteoff.data?.code === "42501", JSON.stringify(storeWriteoff.data).slice(0, 160));
   const paid = await manualWriteoff(service, rpc, FI, "installment", inst[0].id, { p_installment_id: inst[0].id, p_paid_on: day(0), p_note: "QA", p_received_cents: null });
   check("financeiro dá baixa", paid.ok, JSON.stringify(paid.data).slice(0, 160));
@@ -169,6 +165,8 @@ try {
   check("contatos registrados na auditoria", audit.length === 2);
 
   group("Acordo de renegociação");
+  // A manually registered boleto blocks a renegotiation (no double charge); the QA case starts from an installment without one.
+  await service("PATCH", `/rest/v1/installments?id=eq.${inst[1].id}`, { boleto_url: null, digitable_line: null }, { Prefer: "return=minimal" });
   const ag = await rpc(FI, "create_agreement", { p_sale_id: saleId, p_installment_ids: [inst[1].id], p_discount_bps: 0, p_entry_cents: 0, p_installment_count: 2, p_first_due_on: day(10), p_note: "QA" });
   check("financeiro cria acordo da parcela vencida", ag.ok, JSON.stringify(ag.data).slice(0, 160));
   const agStore = (await get(SA, `agreements?sale_id=eq.${saleId}&select=id,status`)).data ?? [];
@@ -193,7 +191,8 @@ try {
   check("loja notificada da resposta", ((await get(SA, "user_notifications?event_type=eq.support.message&select=id")).data ?? []).length >= 1);
   const storeThread = await page(STORE_HOST, `/loja/suporte/${ticket}`, SA);
   check("loja vê a conversa", storeThread.status === 200 && storeThread.text.includes("O repasse sai em até 2 dias úteis.") && storeThread.text.includes("Quando cai o repasse"));
-  const opInbox = await page(ADMIN_HOST, "/operador/suporte", FI);
+  // Answered tickets leave the default "to answer" view; the full list still shows them.
+  const opInbox = await page(ADMIN_HOST, "/operador/suporte?filtro=todos", FI);
   check("caixa do operador lista o chamado", opInbox.text.includes("Dúvida sobre o repasse QA"));
   check("loja encerra o chamado", (await rpc(SA, "close_support_ticket", { p_ticket_id: ticket })).ok);
   await rpc(S, "reply_support_ticket", { p_ticket_id: ticket, p_body: "Mais uma dúvida" });
@@ -230,7 +229,8 @@ try {
     const r = await page(ADMIN_HOST, path, AN);
     check(`analista é desviado de ${path}`, r.redirected || r.text.includes("sem-permissao"));
   }
-  for (const path of ["/operador/fila", "/operador/vencidas", "/operador/suporte", "/operador/restricoes"]) {
+  // CPF restrictions belong to the credit team; finance opens the queue, collections and support.
+  for (const path of ["/operador/fila", "/operador/vencidas", "/operador/suporte"]) {
     const r = await page(ADMIN_HOST, path, FI);
     check(`financeiro abre ${path}`, r.status === 200 && !r.broken && !r.redirected);
   }

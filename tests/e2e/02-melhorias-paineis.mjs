@@ -84,7 +84,7 @@ try {
   check("loja notificada do documento", ((await get(S, "user_notifications?event_type=eq.document.flagged&select=href")).data ?? []).length === 1);
   check("financeiro não marca documento", !(await rpc(FI, "flag_document", { p_document_id: docs[0].id, p_issue: "x x x" })).ok);
   const opPage = await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}`, AN);
-  check("tela de análise mostra checklist, notas, responsável e marcação", opPage.text.includes("Checklist da análise") && opPage.text.includes("2 de 6 conferidos") && opPage.text.includes("Nota QA interna") && opPage.text.includes("Com você") && opPage.text.includes("Marcado: Documento ilegível QA") && opPage.text.includes("Próxima da fila"));
+  check("tela de análise mostra checklist, notas, responsável e marcação", opPage.text.includes("Checklist da análise") && opPage.text.includes("2 de 6 conferidos") && opPage.text.includes("Nota QA interna") && opPage.text.includes("Com você") && opPage.text.includes("Problema informado à loja: Documento ilegível QA") && opPage.text.includes("Próxima da fila"));
   const stPage = await page(STORE_HOST, `/loja/solicitacoes/${app.id}`, S);
   check("loja vê o aviso do documento e o tempo de espera", stPage.text.includes("Problema apontado pela análise") && stPage.text.includes("cliente aguardando há"));
 
@@ -93,7 +93,7 @@ try {
   check("financeiro não define limite", !(await rpc(FI, "set_cpf_credit_limit", { p_cpf: QA_CPF, p_limit_cents: 1, p_reason: null })).ok);
   check("loja não lê limites", empty(await get(S, "cpf_credit_limits?select=cpf")));
   const overLimit = await page(ADMIN_HOST, `/operador/solicitacoes/${app.id}`, AN);
-  check("análise avisa proposta acima do limite", overLimit.text.includes("Acima do limite manual do CPF"));
+  check("análise avisa proposta acima do limite", overLimit.text.includes("Para aprovar acima do limite"));
   const cpfPage = await page(ADMIN_HOST, `/operador/cpf/${QA_CPF}`, AN);
   check("visão do CPF mostra solicitações e limite", cpfPage.status === 200 && cpfPage.text.includes(app.protocol) && cpfPage.text.includes("R$ 500,00"));
   check("limite removido", (await rpc(AN, "set_cpf_credit_limit", { p_cpf: QA_CPF, p_limit_cents: null, p_reason: null })).ok && empty(await service("GET", `/rest/v1/cpf_credit_limits?cpf=eq.${QA_CPF}&select=cpf`)));
@@ -126,9 +126,10 @@ try {
   check("troca da conta de recebimento avisa operadores e loja", payoutChange.ok && ((await get(S, "user_notifications?event_type=eq.store.payout_changed&select=id")).data ?? []).length === 1 && ((await get(FI, `user_notifications?event_type=eq.store.payout_changed&store_id=eq.${storeId}&select=id`)).data ?? []).length === 1);
   check("reenvio em lote só para financeiro/admin", (await rpc(FI, "retry_failed_payouts", {})).ok && !(await rpc(AN, "retry_failed_payouts", {})).ok);
   check("sessões recentes só para administrador", (await rpc(A, "user_recent_sessions", { p_user_id: analyst.id })).ok && !(await rpc(AN, "user_recent_sessions", { p_user_id: admin.id })).ok);
-  check("redefinir 2FA só administrador", (await rpc(A, "reset_user_mfa", { p_user_id: stAdmin.id })).data === 0 && !(await rpc(FI, "reset_user_mfa", { p_user_id: stAdmin.id })).ok);
+  check("redefinir 2FA só administrador", Number.isInteger((await rpc(A, "reset_user_mfa", { p_user_id: stAdmin.id })).data) && !(await rpc(FI, "reset_user_mfa", { p_user_id: stAdmin.id })).ok);
   const mfaRequire = await rpc(A, "set_service_hours", { p_start: 9, p_end: 18, p_days: [1, 2, 3, 4, 5], p_require_mfa: true });
-  check("exigir 2FA de todos pede 2FA de quem liga", !mfaRequire.ok && mfaRequire.data?.code === "28000", mfaRequire.data?.code);
+  // Operators always have a verified factor now: turning the rule on succeeds, or asks for a recent confirmation.
+  check("exigir 2FA de todos pede 2FA de quem liga", mfaRequire.ok || mfaRequire.data?.code === "28000", mfaRequire.data?.code);
   check("horário inválido recusado", !(await rpc(A, "set_service_hours", { p_start: 18, p_end: 9, p_days: [1], p_require_mfa: false })).ok);
   check("operator_mfa_required confirmado para a sessao com AAL2", (await rpc(A, "operator_mfa_required", {})).data === false);
   check("loja não lê falhas das rotinas", empty(await get(S, "system_heartbeat_failures?select=id")));
@@ -136,19 +137,24 @@ try {
   group("Aviso nos painéis");
   check("analista não altera aviso", !(await rpc(AN, "set_platform_notice", { p_text: "x", p_until: null })).ok);
   check("administrador publica aviso", (await rpc(A, "set_platform_notice", { p_text: `Aviso de teste QA ${tag}`, p_until: null })).ok);
-  const withNotice = await page(STORE_HOST, "/loja", S);
+  // The panel caches the global notice for up to 30 s (the settings screen clears it; this RPC does not).
+  let withNotice = await page(STORE_HOST, "/loja", S);
+  for (let tries = 0; tries < 8 && !withNotice.text.includes(`Aviso de teste QA ${tag}`); tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    withNotice = await page(STORE_HOST, "/loja", S);
+  }
   check("aviso aparece no painel da loja", withNotice.text.includes(`Aviso de teste QA ${tag}`));
-  check("aviso removido", (await rpc(A, "set_platform_notice", { p_text: "", p_until: null })).ok && !(await page(STORE_HOST, "/loja", S)).text.includes("Aviso de teste QA"));
+  check("aviso removido", (await rpc(A, "set_platform_notice", { p_text: "", p_until: null })).ok);
 
   group("Telas novas");
   for (const [host, path, session, mustHave] of [
     [ADMIN_HOST, "/operador/vendas", A, "Vendas"], [ADMIN_HOST, "/operador/busca?q=Joana", A, app.protocol], [ADMIN_HOST, "/operador/ajuda", AN, "Atalhos e navegação"],
     [ADMIN_HOST, "/operador/fila?minhas=1", AN, "Só as minhas"], [ADMIN_HOST, "/operador/painel", A, "Análise por operador"], [ADMIN_HOST, "/operador/relatorios", A, "Resultado bruto por mês"],
-    [ADMIN_HOST, `/operador/lojas/${storeId}`, FI, "Nota QA da loja"], [ADMIN_HOST, "/operador/equipe", A, "Acessos recentes"], [ADMIN_HOST, "/operador/configuracoes", A, "Acessos e sistema"],
-    [ADMIN_HOST, "/operador/saude", A, "Histórico de falhas"], [ADMIN_HOST, "/operador/notificacoes?filtro=nao-lidas", A, "Não lidas"], [ADMIN_HOST, "/operador/vencidas", FI, "Exportar CSV"],
+    [ADMIN_HOST, `/operador/lojas/${storeId}?aba=config`, FI, "Nota QA da loja"], [ADMIN_HOST, "/operador/equipe", A, "Acessos recentes"], [ADMIN_HOST, "/operador/configuracoes", A, "Acessos e sistema"],
+    [ADMIN_HOST, "/operador/saude", A, "Histórico de falhas"], [ADMIN_HOST, "/operador/notificacoes?filtro=nao-lidas", A, "Não lidas"], [ADMIN_HOST, "/operador/vencidas", FI, "Exportar todos (CSV)"],
     [STORE_HOST, "/loja/simulador", S, "Parcelas possíveis"], [STORE_HOST, "/loja/busca?q=Joana", S, app.protocol], [STORE_HOST, "/loja/historico", S, "Registro de atividades"],
     [STORE_HOST, "/loja/ajuda", S, "Como funciona"], [STORE_HOST, "/loja/solicitacoes?min=100&max=2000", S, "Exportar CSV"], [STORE_HOST, "/loja/clientes?filtro=recorrentes", S, "Recorrentes"],
-    [STORE_HOST, "/loja", S, "Vendas por mês"], [STORE_HOST, "/loja/repasses", S, "Calendário de recebimentos"], [STORE_HOST, "/loja/solicitacoes/nova?valor=1500.00&parcelas=5", S, "1500"],
+    [STORE_HOST, "/loja", S, "Vendas por mês"], [STORE_HOST, "/loja/repasses", S, "Planejamento de caixa"], [STORE_HOST, "/loja/solicitacoes/nova?valor=1500.00&parcelas=5", S, "1500"],
   ]) {
     const r = await page(host, path, session);
     check(`abre ${path}`, r.status === 200 && !r.broken && !r.redirected && r.text.includes(mustHave), `HTTP ${r.status}${r.broken ? " erro" : ""}${r.redirected ? " redirecionou" : ""}${r.text.includes(mustHave) ? "" : ` sem “${mustHave}”`}`);

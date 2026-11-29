@@ -138,7 +138,7 @@ try {
 
   // Pages.
   const storePage = await page(STORE_HOST, "/loja/consultas", owner.session);
-  check("página /loja/consultas", storePage.includes("Consultas de crédito") && storePage.includes("Saldo para consultas"), storePage.slice(0, 200));
+  check("página /loja/consultas", storePage.includes("Consulta de crédito") && storePage.includes("Saldo para consultas"), storePage.slice(0, 200));
   check("página de preços", (await page(STORE_HOST, "/loja/consultas/precos", owner.session)).includes("Pacotes completos"));
   check("resultado da consulta", (await page(STORE_HOST, `/loja/consultas/${c1}`, owner.session)).includes("REGULAR"));
   check("outra loja não abre o resultado", !(await page(STORE_HOST, `/loja/consultas/${c1}`, ownerB.session)).includes("REGULAR"));

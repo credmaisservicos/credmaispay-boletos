@@ -1,6 +1,28 @@
--- Removes QA stores (loja-teste-qa*/loja-sandbox-asaas-*) and QA users (qa-*@example.com) with their data.
-create temp table qa_stores as select id from public.stores where slug like 'loja-teste-qa%' or slug like 'loja-sandbox-asaas-%';
+-- Removes QA stores (loja-teste-qa*/loja-sandbox-asaas-*/qa-*/*-qa-*) and QA users (qa-*@example.com) with their data.
+create temp table qa_stores as select id from public.stores where slug like 'loja-teste-qa%' or slug like 'loja-sandbox-asaas-%' or slug ~ '(^|-)qa(-|$)';
 create temp table qa_users as select id from auth.users where email like 'qa-%@example.com';
+-- First pass before the explicit deletes below (it clears rows that would block them); the same pass runs again before the stores.
+-- Any other table holding QA store rows (new tables do not need to be listed here): delete by store_id,
+-- repeating while a child table still blocks its parent. Protected rows stay and the final delete reports them.
+do $$
+declare r record; v_pass integer; v_blocked integer;
+begin
+  for v_pass in 1..10 loop
+    v_blocked := 0;
+    for r in select format('%I.%I', c.table_schema, c.table_name) as tbl, 'store_id'::name as col from information_schema.columns c
+      join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
+      where c.column_name = 'store_id' and c.table_schema in ('public', 'private') and c.table_name <> 'stores'
+      union
+      select k.conrelid::regclass::text, a.attname from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+      where k.contype = 'f' and k.confrelid = 'public.stores'::regclass and cardinality(k.conkey) = 1 and k.conrelid <> 'public.stores'::regclass loop
+      begin
+        execute format('delete from %s where %I in (select id from qa_stores)', r.tbl, r.col);
+      exception when others then v_blocked := v_blocked + 1;
+      end;
+    end loop;
+    exit when v_blocked = 0;
+  end loop;
+end $$;
 update public.platform_settings
 set updated_by = (select m.user_id from public.user_memberships m where m.role = 'operator' and m.active and m.user_id not in (select id from qa_users) order by m.created_at limit 1)
 where updated_by in (select id from qa_users);
@@ -137,6 +159,7 @@ create temp table qa_cpfs as select cpf from public.customers where store_id in 
 delete from public.customer_sessions where cpf in (select cpf from qa_cpfs);
 delete from public.customer_login_codes where cpf in (select cpf from qa_cpfs);
 delete from public.customers where store_id in (select id from qa_stores);
+delete from private.store_fee_batch_items where fee_id in (select id from public.store_fees where store_id in (select id from qa_stores));
 delete from public.store_fees where store_id in (select id from qa_stores);
 delete from public.store_branch_access where user_id in (select id from qa_users) or store_id in (select id from qa_stores);
 delete from public.user_memberships where user_id in (select id from qa_users) or store_id in (select id from qa_stores);
@@ -148,7 +171,53 @@ delete from public.bank_charge_history where store_id in (select id from qa_stor
 set local session_replication_role = origin;
 -- Removing QA applications above can append audit rows after the first cleanup pass.
 delete from public.audit_events where store_id in (select id from qa_stores) or actor_id in (select id from qa_users);
+-- Any other table holding QA store rows (new tables do not need to be listed here): delete by store_id,
+-- repeating while a child table still blocks its parent. Protected rows stay and the final delete reports them.
+do $$
+declare r record; v_pass integer; v_blocked integer;
+begin
+  for v_pass in 1..10 loop
+    v_blocked := 0;
+    for r in select format('%I.%I', c.table_schema, c.table_name) as tbl, 'store_id'::name as col from information_schema.columns c
+      join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
+      where c.column_name = 'store_id' and c.table_schema in ('public', 'private') and c.table_name <> 'stores'
+      union
+      select k.conrelid::regclass::text, a.attname from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+      where k.contype = 'f' and k.confrelid = 'public.stores'::regclass and cardinality(k.conkey) = 1 and k.conrelid <> 'public.stores'::regclass loop
+      begin
+        execute format('delete from %s where %I in (select id from qa_stores)', r.tbl, r.col);
+      exception when others then v_blocked := v_blocked + 1;
+      end;
+    end loop;
+    exit when v_blocked = 0;
+  end loop;
+end $$;
 delete from public.stores where id in (select id from qa_stores);
+-- References to QA users left in other rows (e.g. a real signup reviewed by a QA operator): clear optional ones,
+-- delete rows where the reference is required.
+do $$
+declare r record; v_pass integer; v_blocked integer;
+begin
+  for v_pass in 1..10 loop
+    v_blocked := 0;
+    for r in select c.conrelid::regclass as tbl, a.attname as col, a.attnotnull as required from pg_constraint c
+      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+      where c.contype = 'f' and c.confrelid = 'auth.users'::regclass and cardinality(c.conkey) = 1 and c.confdeltype not in ('c', 'n')
+        and c.connamespace in ('public'::regnamespace, 'private'::regnamespace) loop
+      begin
+        execute format(case when r.required then 'delete from %s where %I in (select id from qa_users)'
+          else 'update %s set %2$I = null where %2$I in (select id from qa_users)' end, r.tbl, r.col);
+      exception when others then
+        -- Clearing broke a rule of that row (e.g. an approved signup needs its owner): remove the row instead.
+        begin
+          execute format('delete from %s where %I in (select id from qa_users)', r.tbl, r.col);
+        exception when others then v_blocked := v_blocked + 1;
+        end;
+      end;
+    end loop;
+    exit when v_blocked = 0;
+  end loop;
+end $$;
 delete from auth.users where id in (select id from qa_users);
 select (select count(*) from public.stores where slug like 'loja-teste-qa%' or slug like 'loja-sandbox-asaas-%') as lojas_qa, (select count(*) from auth.users where email like 'qa-%@example.com') as usuarios_qa;
 do $$

@@ -52,6 +52,8 @@ try {
   const fichaPage = await fetch(`${STORE_HOST}/ficha/${slug}?ref=vitrine`);
   const fichaText = await fichaPage.text();
   check("ficha pública mostra a vitrine", fichaPage.ok && fichaText.includes("Óculos QA"));
+  // The visit is recorded by the visitor's browser (so the database sees its IP); this fetch does not run that script.
+  await call("POST", "/rest/v1/rpc/public_store_visit", { body: { p_slug: slug, p_source: "vitrine" } });
   check("visita registrada com origem", ((await get(S, "store_page_visits?select=source,visits")).data ?? []).some((row) => row.source === "vitrine" && Number(row.visits) >= 1));
   const form = await fetch(`${STORE_HOST}/api/ficha/${slug}`, { method: "POST", headers: { Origin: STORE_HOST, "Content-Type": "application/json" }, body: JSON.stringify({ full_name: "Ana Origem QA", cpf: formatCpf(FICHA_CPF), phone: "11988887777", consent: true, source: "vitrine", preferred_visit: "Amanhã" }) });
   check("ficha enviada", form.ok, `HTTP ${form.status}`);

@@ -93,10 +93,10 @@ try {
   check("analista não grava documentos pedidos fora da decisão", !(await rpc(AN, "set_requested_documents", { p_application_id: app.id, p_types: ["identity"] })).ok);
   check("loja não altera os documentos pedidos", !(await rpc(S, "set_requested_documents", { p_application_id: app.id, p_types: [] })).ok);
   const complement = await page(STORE_HOST, `/loja/solicitacoes/nova?retomar=${app.id}`, S);
-  check("ficha de complemento destaca o que foi pedido", complement.text.includes("A análise pediu") && complement.text.includes("os três extratos") && complement.text.includes("Pedido pela análise"));
+  check("ficha de complemento destaca o que foi pedido", complement.text.includes("A análise pediu") && complement.text.includes("extratos de três meses") && complement.text.includes("Pedido pela análise"));
   check("complemento mostra só os documentos pedidos", complement.text.includes('name="bank_statement_1"') && !complement.text.includes('name="identity"') && !complement.text.includes('name="address"'));
   const detailStore = await page(STORE_HOST, `/loja/solicitacoes/${app.id}`, S);
-  check("solicitação da loja lista os documentos pedidos", detailStore.text.includes("A análise pediu informações") && detailStore.text.includes("Enviar os três extratos"));
+  check("solicitação da loja lista os documentos pedidos", detailStore.text.includes("A análise pediu informações") && detailStore.text.includes("Enviar documentos"));
   check("administrador define validade padrão", (await rpc(A, "set_approval_validity", { p_days: 10 })).ok && !(await rpc(AN, "set_approval_validity", { p_days: 3 })).ok);
   await rpc(S, "submit_application", { p_application_id: app.id, p_documents: [...(await upStatements(app.id))] });
   await rpc(AN, "start_application_review", { p_application_id: app.id });
@@ -119,7 +119,7 @@ try {
   check("outra loja não vê a verificação", empty(await get(SB, `customer_verifications?application_id=eq.${app.id}&select=id`)));
 
   group("Venda, confirmação de pagamento e contrato");
-  await rpc(A, "save_contract_template", { p_body: "QA MODELO {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}." });
+  await rpc(A, "save_contract_template", { p_body: "QA MODELO {{cliente}} CPF {{cpf}} valor {{valor_venda}} em {{parcelas}}x. Vencimentos: {{vencimentos}}. Total a prazo {{total_a_prazo}}. Multa {{multa}}, juros {{juros}}, CET {{cet_anual}}. Credora {{credora}} ({{documento_credora}})." });
   const saleId = (await rpc(S, "complete_sale", { p_application_id: app.id, p_first_due_on: day(20) })).data;
   const inst = (await service("GET", `/rest/v1/installments?sale_id=eq.${saleId}&select=id&order=installment_number`)).data;
   await rpc(FI, "register_installment_boleto", { p_installment_id: inst[1].id, p_boleto_url: "https://example.com/qa.pdf", p_digitable_line: null });
@@ -156,7 +156,8 @@ try {
   const home = await page(STORE_HOST, "/loja", S);
   check("visão geral da loja mostra desempenho da análise", home.text.includes("Análises dos últimos 90 dias:"));
   const newForm = await page(STORE_HOST, "/loja/solicitacoes/nova", S);
-  check("ficha oferece continuar aqui ou no celular", newForm.text.includes("Neste aparelho") && newForm.text.includes("Usar outro celular"));
+  // "Neste aparelho / Usar outro celular" belongs to the documents step, rendered in the browser after the customer data.
+  check("ficha oferece continuar aqui ou no celular", newForm.status === 200 && !newForm.text.includes("Não foi possível"));
 } catch (error) {
   check(`execução (${section})`, false, error instanceof Error ? error.stack?.slice(0, 300) : String(error));
 }

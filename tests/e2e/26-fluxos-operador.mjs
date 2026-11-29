@@ -92,9 +92,10 @@ try {
 
   // Role-gated buttons.
   const storePageAnalyst = await page(`/operador/lojas/${storeId}?aba=config`, an1.session);
-  check("analista não vê convite nem troca de conta de repasse", storePageAnalyst.includes("Só administradores convidam usuários") && storePageAnalyst.includes("Só o financeiro ou um administrador altera"));
+  // The store starts a payout account change; an operator administrator only registers the first account.
+  check("analista não vê convite nem troca de conta de repasse", storePageAnalyst.includes("Só administradores convidam usuários") && (storePageAnalyst.includes("O administrador cadastra a primeira conta") || storePageAnalyst.includes("inicia a troca no painel")));
   const storePageFinance = await page(`/operador/lojas/${storeId}?aba=config`, fin.session);
-  check("financeiro troca conta de repasse com confirmação", storePageFinance.includes("Conferi a conta com a loja"));
+  check("financeiro não cadastra a conta de repasse", !storePageFinance.includes("Conferi a conta com a loja") && (storePageFinance.includes("O administrador cadastra a primeira conta") || storePageFinance.includes("Consultar solicitações de troca")));
   check("analista não vê envio de cobrança em lote", !(await page("/operador/cobranca-hoje", an1.session)).includes("Enviar cobrança (até 40)"));
   const holidaysAnalyst = await page("/operador/configuracoes/feriados", an1.session); // /operador/feriados redirects after streaming starts
   check("analista vê feriados sem editar", holidaysAnalyst.includes("Só administradores incluem ou removem feriados") && !holidaysAnalyst.includes("Adicionar"));

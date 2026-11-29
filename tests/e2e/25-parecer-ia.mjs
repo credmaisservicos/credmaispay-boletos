@@ -35,7 +35,18 @@ try {
   original = (await service("GET", "/rest/v1/platform_settings?singleton=eq.true&select=auto_approve_enabled,auto_approve_max_cents,auto_approve_min_paid")).data[0];
   const admin = await makeUser("ia-admin", { role: "operator", operator_role: "admin" });
   const analyst = await makeUser("ia-an", { role: "operator", operator_role: "analyst" });
+  const admin2 = await makeUser("ia-admin2", { role: "operator", operator_role: "admin" });
   const A = admin.session, AN = analyst.session;
+  // The automatic approval policy needs a second administrator to confirm each change.
+  const setAuto = async (args) => {
+    const requested = await rpc(A, "set_auto_approval", args);
+    if (requested.data === "unchanged") return true;
+    if (!requested.ok || requested.data !== "awaiting_second") return false;
+    const pending = await rpc(A, "pending_financial_setting_approvals", { p_page: 0 });
+    const item = pending.data?.find?.(row => row.action === "setting:automatic" && row.requested_by_me
+      && row.review_details?.after?.auto_approve_enabled === args.p_enabled && Number(row.review_details?.after?.auto_approve_max_cents) === args.p_max_cents);
+    return Boolean(item && (await rpc(admin2.session, "approve_financial_settings", { p_id: item.id })).data === "approved");
+  };
   const storeId = (await rpc(A, "create_store", { p_name: `Loja Teste QA ${tag}`, p_slug: `loja-teste-qa-ia-${tag}` })).data;
   const st = await makeUser("ia-loja");
   await rpc(A, "assign_store_membership", { p_user_id: st.id, p_store_id: storeId, p_role: "store_admin" });
@@ -78,13 +89,13 @@ try {
   check("analista vê o parecer", (await call("GET", `/rest/v1/application_ai_reviews?application_id=eq.${app.id}&select=summary`, { token: AN.access_token })).data?.length === 1);
 
   check("analista não liga a aprovação automática", !(await rpc(AN, "set_auto_approval", { p_enabled: true, p_max_cents: 200000, p_min_paid: 3 })).ok);
-  check("admin desliga", (await rpc(A, "set_auto_approval", { p_enabled: false, p_max_cents: 200000, p_min_paid: 3 })).ok);
+  check("admin desliga", await setAuto({ p_enabled: false, p_max_cents: 200000, p_min_paid: 3 }));
   check("desligada: não aprova", (await srpc("auto_approve_application", { p_application_id: app.id })).data === "desligada");
-  check("admin liga com limites", (await rpc(A, "set_auto_approval", { p_enabled: true, p_max_cents: 50000, p_min_paid: 3 })).ok);
+  check("admin liga com limites", await setAuto({ p_enabled: true, p_max_cents: 50000, p_min_paid: 3 }));
   check("acima do limite: não aprova", (await srpc("auto_approve_application", { p_application_id: app.id })).data === "valor");
-  await rpc(A, "set_auto_approval", { p_enabled: true, p_max_cents: 200000, p_min_paid: 4 });
+  await setAuto({ p_enabled: true, p_max_cents: 200000, p_min_paid: 4 });
   check("histórico curto: não aprova", (await srpc("auto_approve_application", { p_application_id: app.id })).data === "historico");
-  await rpc(A, "set_auto_approval", { p_enabled: true, p_max_cents: 200000, p_min_paid: 3 });
+  await setAuto({ p_enabled: true, p_max_cents: 200000, p_min_paid: 3 });
   await service("PATCH", `/rest/v1/installments?id=eq.${installments[1].id}`, { paid_at: new Date(Date.now() + 5 * 86400000).toISOString() }, { Prefer: "return=minimal" });
   check("parcela paga com atraso: não aprova", (await srpc("auto_approve_application", { p_application_id: app.id })).data === "atrasos");
   await service("PATCH", `/rest/v1/installments?id=eq.${installments[1].id}`, { paid_at: new Date(Date.now() - 45 * 86400000).toISOString() }, { Prefer: "return=minimal" });
