@@ -56,6 +56,7 @@ function setup({ dataset = rows, salesCount = 6000 } = {}) {
     "@/lib/operator/permissions": { operatorCan: () => false },
     "@/components/pending-submit": { PendingSubmit: hidden },
     "@/components/operator/related-nav": { OperatorRelatedNav: hidden },
+    "@/components/ui/list-toolbar": { ListToolbar: hidden },
     "@/components/modal-action": { ModalAction: hidden },
     "@/components/ui": { ErrorNote: ({ children }) => jsx("p", { role: "alert", children }) },
     "@/components/ui/data-table": { TableScroll: ({ children }) => jsx("div", { children }) },

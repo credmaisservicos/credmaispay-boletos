@@ -23,3 +23,7 @@
 .topupMain :global(.bureau-pix-card) > summary { width: 100%; white-space: normal; }
 .topupMain :global(.bureau-pix-card) > :global(.lv-pix) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); margin-top: 12px; }
 .topupMain :global(.bureau-pix-card) textarea { overflow-wrap: anywhere; }
+
+/* Pending submission notice: text first, then the actions in one row. */
+.pending { display: grid; gap: 10px; }
+.pending p { margin: 0; }

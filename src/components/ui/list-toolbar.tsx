@@ -48,7 +48,7 @@ export function ListToolbar({ action, label, sealedSearch = false, hidden = {}, 
         <summary><SlidersHorizontal size={16} aria-hidden /> Filtros{filterCount > 0 && <span className="lt-count">{filterCount}</span>}</summary>
         <div className="lt-panel">{filters}<div className="lt-panel-actions"><button type="submit" className="button-primary">Aplicar filtros</button></div></div>
       </details>}
-      <button type="submit" className="lt-submit">Buscar</button>
+      {(search || sort) && <button type="submit" className="lt-submit">Buscar</button>}
     </FormShell>
     {active.length > 0 && <div className="lt-active" aria-label="Filtros ativos">
       {active.map((filter) => <Link key={filter.removeHref + filter.label} href={filter.removeHref} className="lt-chip" aria-label={`Remover filtro ${filter.label}`}>

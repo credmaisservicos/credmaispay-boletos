@@ -57,13 +57,12 @@ export default async function StoreBureauHistoryPage({ searchParams }: { searchP
   const hasConsultationFilters = Boolean(filters.status || filters.document || filters.from || filters.to || filters.search);
   const hasLedgerFilters = Boolean(filters.kind || filters.from || filters.to);
   const canConsult = storeCan(membership, "consultas_fazer");
-  const canTopUp = storeCan(membership, "consultas_recarregar");
   const today = brasiliaDay(0);
   const summary = (at: number, count: number) => count ? `${(at - 1) * pageSize + 1}–${Math.min(at * pageSize, count)} de ${count} registros` : null;
 
   return <div className="page-content store-list-page store-bureau store-bureau-history ob-page lv-page">
     <header className="ob-hello"><div><StoreCrumb parent="Loja" href="/loja">Consultas de crédito</StoreCrumb><h1>Histórico e extrato</h1><p>Abra o laudo de uma consulta ou confira as recargas, cobranças e estornos do saldo.</p></div>
-      <div className="ob-acts">{canConsult && <Link className="ob-btn is-dark" href="/loja/consultas">Nova consulta</Link>}{canTopUp && <Link className="ob-btn" href="/loja/consultas/recarga">Recarregar saldo</Link>}<Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link></div>
+      <div className="ob-acts">{canConsult && <Link className="ob-btn is-dark" href="/loja/consultas">Nova consulta</Link>}</div>
     </header>
     <nav className="ob-chips" aria-label="Seções do histórico"><Link className="ob-chip" href="#consultas">Consultas realizadas</Link><Link className="ob-chip" href="#extrato">Extrato do saldo</Link></nav>
     <section className={`panel ${styles.filters}`}><div className="panel-header"><div><h2>Filtros</h2><p>No horário de Brasília, o período usa a data do pedido da consulta e a data de cada movimento do saldo.</p></div></div>

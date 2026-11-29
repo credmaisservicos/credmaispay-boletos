@@ -27,7 +27,7 @@ export default async function StoreBureauPricesPage({ searchParams }: { searchPa
 
   return <div className="page-content store-list-page store-bureau store-bureau-prices ob-page lv-page">
     <header className="ob-hello"><div><StoreCrumb parent={canConsult ? "Consultas de crédito" : "Histórico e extrato"} href={canConsult ? "/loja/consultas" : "/loja/consultas/historico"}>Preços</StoreCrumb><h1>Tabela de preços</h1><p>Os preços são por item e incluem a taxa da CredMaisPay. O total aparece no formulário de consulta antes da confirmação.</p></div>
-      <div className="ob-acts">{canConsult && !catalog.loadError && catalog.storeEnabled && (catalog.configured || catalog.preview) && <Link className="ob-btn is-dark" href="/loja/consultas#consultar">Escolher itens para consulta</Link>}{canConsult && <Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link>}{storeCan(membership, "consultas_recarregar") && <Link className="ob-btn" href="/loja/consultas/recarga">Recarregar saldo</Link>}</div>
+      <div className="ob-acts">{canConsult && !catalog.loadError && catalog.storeEnabled && (catalog.configured || catalog.preview) && <Link className="ob-btn is-dark" href="/loja/consultas#consultar">Escolher itens para consulta</Link>}</div>
     </header>
     {catalog.loadError && <ErrorNote retry>Não foi possível consultar os itens ou as configurações de preço. Nenhum preço foi presumido.</ErrorNote>}
     {!catalog.loadError && !catalog.configured && !catalog.preview && <div className="info-banner">Novas consultas estão indisponíveis. A tabela mostra somente os preços cadastrados; confirme a disponibilidade com a CredMaisPay.</div>}

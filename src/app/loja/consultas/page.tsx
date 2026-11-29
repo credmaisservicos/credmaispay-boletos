@@ -58,12 +58,12 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
 
   return <div className="page-content store-list-page store-bureau ob-page lv-page">
     <header className="ob-hello task-workspace"><div><StoreCrumb parent="Loja" href="/loja">Consulta de crédito (bureau)</StoreCrumb><h1>Consulta de crédito (bureau)</h1><p>Serviço pago para consultar dados externos de CPF ou CNPJ. Confira os itens e o custo antes de usar o saldo da loja.</p></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/loja/consultas/historico">Histórico e extrato</Link><Link className="ob-btn" href="/loja/consultas/precos">Ver preços</Link>{storeCan(membership, "clientes_ler") && storeCan(membership, "propostas_criar") && <Link className="ob-btn" href="/loja/consulta">Buscar cliente pelo CPF</Link>}</div>
+      {/* History, prices and top-up are the module tabs above; only the CPF search lives here. */}<div className="ob-acts">{storeCan(membership, "clientes_ler") && storeCan(membership, "propostas_criar") && <Link className="ob-btn" href="/loja/consulta">Buscar cliente pelo CPF</Link>}</div>
     </header>
     <StoreToast message={params.alerta ? "Alerta de saldo baixo salvo." : null} />
     <section className={`ob-card task-workspace ${styles.balance}`} aria-labelledby="saldo-consultas"><div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 id="saldo-consultas" className="text-sm font-bold"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</h2><strong className={`lv-balance${lowBalance || cannotAfford ? " is-low" : ""}`}>{balanceError ? "—" : formatCents(balanceCents)}</strong></div>
-      {topUp && <Link className={`ob-btn${cannotAfford ? " is-dark" : ""}`} href="/loja/consultas/recarga">Recarregar saldo</Link>}
+      {topUp && <Link className={cannotAfford ? "button-primary" : "button-secondary"} href="/loja/consultas/recarga">Recarregar saldo</Link>}
     </div>
       {(cannotAfford || lowBalance) && <p className={styles.lowBalance} role={cannotAfford ? "alert" : "status"}><BellRing size={16} aria-hidden /> <span>{cannotAfford ? `Saldo insuficiente para o item de menor preço (${formatCents(cheapestCents!)}).` : `Saldo abaixo do alerta de ${formatCents(thresholdCents)}.`}{!topUp && " Peça uma recarga à pessoa responsável pelo financeiro."}</span></p>}
       {balanceError ? <ErrorNote retry>Não foi possível carregar o saldo. Atualize para consultar ou editar o alerta.</ErrorNote> : <details open={params.erro === "alerta"}><summary className="disclosure-button">Alerta de saldo baixo · {thresholdCents > 0 ? formatCents(thresholdCents) : "desligado"}</summary>
@@ -79,7 +79,7 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
       <div className="ob-head"><div><h2 id="nova-consulta">Nova consulta</h2><p>Informe o documento, escolha os itens e confirme a autorização ou finalidade legítima antes de enviar.</p></div></div>
       {params.erro && params.erro !== "alerta" && <p className="form-error" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</p>}
       {pendingSubmissionError && <ErrorNote retry>Não foi possível conferir se há uma consulta sem protocolo confirmado.</ErrorNote>}
-      {pendingSubmission && <p className="form-error" role="alert">Uma consulta aguarda confirmação do birô. Confira o andamento no histórico para evitar cobrança duplicada. <Link className="table-link action-control" href="/loja/consultas/historico#consultas">Abrir histórico</Link> <Link className="table-link action-control" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></p>}
+      {pendingSubmission && <div className={`form-error ${styles.pending}`} role="alert"><p>Uma consulta aguarda confirmação do birô. Confira o andamento no histórico para evitar cobrança duplicada.</p><div className="inline-actions"><Link className="button-secondary" href="/loja/consultas/historico#consultas">Abrir histórico</Link><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></div></div>}
       {catalog.loadError ? <ErrorNote retry>Não foi possível carregar os itens e preços da consulta.</ErrorNote>
         : !catalog.configured && !catalog.preview ? <p className="form-error" role="alert">Nova consulta indisponível. Você ainda pode abrir o histórico.</p>
         : !catalog.storeEnabled ? <p className="form-error" role="alert">{BUREAU_ERRORS.consulta_desligada}</p>

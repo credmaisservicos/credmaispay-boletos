@@ -7,6 +7,7 @@ import { ListPagination, positivePage } from "@/components/list-pagination";
 import { ModalAction } from "@/components/modal-action";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { RefreshCw } from "lucide-react";
 import { adjustStoreCredit, refreshBureauCatalog } from "@/app/actions/bureau";
 import { BUREAU_STATUS, maskDocument } from "@/lib/bureau/items";
@@ -109,15 +110,14 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
 
   return <div className="page-content ob-page cs-page">
     {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
+    <OperatorRelatedNav current="consultas" role={membership.operator_role} />
     <header className="ob-hello task-workspace">
       <div><p>Consultas das lojas (pagas pelo saldo) e da análise (pagas pela CredMaisPay).{items?.[0] ? ` Preços atualizados em ${formatDateTime(items[0].updated_at)}.` : ""}</p><h1>Consultas de crédito</h1></div>
       <div className="ob-acts">
-        <a className="ob-btn" href="#cs-historico">Histórico de consultas</a>
         {isAdmin && <Link className="ob-btn" href="/operador/configuracoes/consultas">Preços e pacotes</Link>}
         {isAdmin && <form action={refreshBureauCatalog}><PendingSubmit className="ob-btn"><RefreshCw size={14} aria-hidden="true" /> Atualizar catálogo</PendingSubmit></form>}
       </div>
     </header>
-    <OperatorRelatedNav current="consultas" role={membership.operator_role} />
     {params.catalogo && <div className="info-banner task-workspace" role="status">{CATALOG[params.catalogo] ?? CATALOG.failed}</div>}
     {params.ajuste && <div className="info-banner task-workspace" role="status">Ajuste de saldo registrado.</div>}
     {params.erro && !CONSULT_ERRORS[params.erro] && <div className="form-error" role="alert">{params.erro === "ajuste-saldo" ? "O ajuste deixaria o saldo negativo." : "Confira a loja, o valor (ex.: 50,00 ou -50,00) e o motivo (3 a 300 caracteres)."}</div>}
@@ -130,14 +130,18 @@ export default async function OperatorBureauPage({ searchParams }: { searchParam
           : catalog.items.length === 0 ? <p className="ob-quiet">Nenhum item de consulta disponível no catálogo.</p>
           : <BureauConsultForm operator items={catalog.items.map((item) => ({ ...item, store_cents: item.price_cents }))} balanceCents={0} requestNonce={randomUUID()} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />}
     </section>}
-    <section className="ob-card" id="cs-historico" aria-labelledby="cs-hist"><div className="ob-head"><div><h2 id="cs-hist">Consultas do mês</h2><p>{historyCount == null ? "Contagem indisponível" : `${historyCount} consulta(s)${storeFilter || origin ? " neste filtro" : ""}`}</p></div></div>
-      <div className="cs-history-controls">
-        <form className="cs-month" action="/operador/consultas#cs-historico" role="search" aria-label="Filtrar histórico de consultas"><label htmlFor="mes">Mês</label><input id="mes" name="mes" type="month" defaultValue={month} />
-          <label htmlFor="consult-store" className="screen-reader-only">Loja</label><select id="consult-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-          {origin && <input type="hidden" name="origem" value={origin} />}<button className="ob-btn is-dark" type="submit">Aplicar filtros</button></form>
-        <nav className="ob-chips" aria-label="Origem">{[["", "Todas as origens"], ["store", "Lojas"], ["operator", "CredMaisPay"]].map(([value, label]) => <Link key={label} className="ob-chip" href={monthQuery(value ? { origem: value } : {})} aria-current={origin === value ? "true" : undefined}>{label}</Link>)}</nav>
-        {!sampleError && <CsvButton filename={`consultas-${month}.csv`} label="Exportar consultas" rows={[["Data", "Origem", "Loja", "Documento", "Itens", "Custo (R$)", "Cobrado (R$)", "Situação"], ...list.map((row) => [formatDateTime(row.created_at), row.source === "store" ? "Loja" : row.application_id ? "Análise" : "Avulsa", one(row.stores as { name: string } | { name: string }[] | null)?.name ?? "", `${row.document_type.toUpperCase()} ${maskDocument(row.document)}`, row.items.join(", "), row.provider_cost_cents == null ? "" : (Number(row.provider_cost_cents) / 100).toFixed(2).replace(".", ","), row.source === "store" ? ((Number(row.charged_cents) - Number(row.refunded_cents)) / 100).toFixed(2).replace(".", ",") : "", (BUREAU_STATUS[row.status] ?? [row.status])[0]])]} />}
-      </div>
+    <section className="ob-card" id="cs-historico" aria-labelledby="cs-hist"><div className="ob-head"><div><h2 id="cs-hist">Consultas do mês</h2><p>{historyCount == null ? "Contagem indisponível" : `${historyCount} consulta(s)${storeFilter || origin ? " neste filtro" : ""}`}</p></div><div className="ob-acts">{!sampleError && <CsvButton className="button-secondary" filename={`consultas-${month}.csv`} label="Exportar consultas" rows={[["Data", "Origem", "Loja", "Documento", "Itens", "Custo (R$)", "Cobrado (R$)", "Situação"], ...list.map((row) => [formatDateTime(row.created_at), row.source === "store" ? "Loja" : row.application_id ? "Análise" : "Avulsa", one(row.stores as { name: string } | { name: string }[] | null)?.name ?? "", `${row.document_type.toUpperCase()} ${maskDocument(row.document)}`, row.items.join(", "), row.provider_cost_cents == null ? "" : (Number(row.provider_cost_cents) / 100).toFixed(2).replace(".", ","), row.source === "store" ? ((Number(row.charged_cents) - Number(row.refunded_cents)) / 100).toFixed(2).replace(".", ",") : "", (BUREAU_STATUS[row.status] ?? [row.status])[0]])]} />}</div></div>
+      <ListToolbar action="/operador/consultas#cs-historico" label="Filtrar histórico de consultas" hidden={{ origem: origin }}
+        filterCount={storeFilter ? 2 : 1}
+        filters={<>
+          <label htmlFor="mes">Mês<input id="mes" name="mes" type="month" defaultValue={month} /></label>
+          <label htmlFor="consult-store">Loja<select id="consult-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+        </>}
+        active={[
+          { label: `Mês: ${new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`))}`, removeHref: `/operador/consultas?${new URLSearchParams({ ...(storeFilter ? { loja: storeFilter } : {}), ...(origin ? { origem: origin } : {}) })}#cs-historico` },
+          ...(storeFilter ? [{ label: `Loja: ${(stores ?? []).find((store) => store.id === storeFilter)?.name ?? "selecionada"}`, removeHref: `/operador/consultas?${new URLSearchParams({ mes: month, ...(origin ? { origem: origin } : {}) })}#cs-historico` }] : []),
+        ]}
+        tabs={[["", "Todas as origens"], ["store", "Lojas"], ["operator", "CredMaisPay"]].map(([value, label]) => ({ label, href: monthQuery(value ? { origem: value } : {}), current: origin === value }))} tabsLabel="Origem" />
       {sampleError ? <ErrorNote retry>Não foi possível carregar as consultas para exportação.</ErrorNote>
         : !fullSample && <p className="ob-quiet">CSV com até 1.000 consultas mais recentes do filtro.</p>}
       {emptyPage ? <p className="ob-quiet">Nenhuma consulta nesta página. <Link className="table-link" href={historyHref(1)}>Primeira página</Link></p>

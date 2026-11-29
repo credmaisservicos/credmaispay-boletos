@@ -21,6 +21,6 @@ test("histórico e exportação usam os filtros na seção de resultados", () =>
   const page = read("src/app/operador/consultas/page.tsx");
   const history = page.slice(page.indexOf('id="cs-historico"'));
   assert.match(history, /<CsvButton/);
-  assert.match(history, /<form[^>]+cs-month/);
-  assert.match(history, /aria-label="Origem"/);
+  assert.match(history, /<ListToolbar action="\/operador\/consultas#cs-historico"/);
+  assert.match(history, /tabsLabel="Origem"/);
 });
