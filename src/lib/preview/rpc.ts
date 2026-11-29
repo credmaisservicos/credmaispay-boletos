@@ -1054,6 +1054,8 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         const dueOn = String(row.due_on);
         if (args.p_day && dueOn !== args.p_day) return false;
         if (filter === "abertas" && !isOpen(row)) return false;
+        if (filter === "cobrar" && (!isOpen(row) || dueOn > addDays(start, 30))) return false;
+        if (filter === "futuras" && (!isOpen(row) || dueOn <= addDays(start, 30))) return false;
         if (filter === "vencidas" && (!isOpen(row) || dueOn >= start)) return false;
         if (filter === "semana" && (!isOpen(row) || dueOn < start || dueOn > end)) return false;
         if (filter === "sem-boleto" && (row.status !== "scheduled" || row.boleto_url != null)) return false;

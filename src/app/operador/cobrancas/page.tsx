@@ -1,12 +1,12 @@
 import { TableScroll } from "@/components/ui/data-table";
 import { PendingSubmit } from "@/components/pending-submit";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
-import { ModalAction } from "@/components/modal-action";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { FinanceTools } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
+import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
 import { registerInstallmentBoleto } from "@/app/actions/applications";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
@@ -31,15 +31,18 @@ type Installment = { id: string; store_id: string; sale_id: string; installment_
 
 const FILTERS: {
   key: keyof typeof BILLING_FILTER_LABELS;
-  /** Bucket returned by the billing_summary database function. */
-  bucket: "open" | "overdue" | "week" | "no_boleto" | "paid" | "all";
+  /** Bucket returned by the billing_summary database function (the list-only views have none). */
+  bucket?: "open" | "overdue" | "week" | "no_boleto" | "paid" | "all";
 }[] = [
-  { key: "sem-boleto", bucket: "no_boleto" },
-  { key: "abertas", bucket: "open" },
+  { key: "cobrar" },
   { key: "vencidas", bucket: "overdue" },
   { key: "semana", bucket: "week" },
+  { key: "futuras" },
+  { key: "sem-boleto", bucket: "no_boleto" },
   { key: "pagas", bucket: "paid" },
   { key: "todas", bucket: "all" },
+  // Kept for saved filters and old links; shown as a tab only while selected.
+  { key: "abertas", bucket: "open" },
 ];
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
@@ -51,7 +54,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const params = await searchParams;
   const storeFilter = parseUnitId(params.loja) ?? "";
   const dayFilter = storeFilterDay(params.dia);
-  const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[1];
+  const filter = FILTERS.find((item) => item.key === params.filtro) ?? FILTERS[0];
   const filterLabel = BILLING_FILTER_LABELS[filter.key];
   const savedSelection = new URLSearchParams({ filtro: filter.key });
   if (storeFilter) savedSelection.set("loja", storeFilter);
@@ -82,10 +85,10 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   ]);
   const notifications = new Map(jobs.filter((job) => job.reminder_kind === "due").map((job) => [`${job.installment_id}:${job.channel}`, job.status]));
 
-  const sum = (key: string) => summary.get(FILTERS.find((item) => item.key === key)!.bucket) ?? { count: 0, cents: 0 };
+  const sum = (key: string) => summary.get(FILTERS.find((item) => item.key === key)!.bucket!) ?? { count: 0, cents: 0 };
   const hrefFor = (key: string, extra: Record<string, string> = {}) => {
     const search = new URLSearchParams();
-    if (key !== "abertas") search.set("filtro", key);
+    if (key !== "cobrar") search.set("filtro", key);
     if (rawQuery) search.set("q", rawQuery);
     if (storeFilter) search.set("loja", storeFilter);
     if (dayFilter) search.set("dia", dayFilter);
@@ -124,7 +127,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
 
     <section id="parcelas" className="ob-card" aria-labelledby="cb-list-title">
       <div className="ob-head"><div><h2 id="cb-list-title">Parcelas</h2><p>{filterLabel}{storeFilter ? ` · ${storeName.get(storeFilter) ?? "loja"}` : " · todas as lojas"}{dayFilter ? ` · vencem em ${formatDay(dayFilter)}` : ""}</p></div><span className="ob-chip is-on">{listError ? "—" : itemCount}</span></div>
-      <ListToolbar action="/operador/cobrancas#parcelas" label="Filtrar parcelas" hidden={{ filtro: filter.key === "abertas" ? "" : filter.key }}
+      <ListToolbar action="/operador/cobrancas#parcelas" label="Filtrar parcelas" hidden={{ filtro: filter.key === "cobrar" ? "" : filter.key }}
         search={{ name: "q", value: rawQuery, placeholder: "Cliente, protocolo ou loja" }}
         filterCount={[storeFilter, dayFilter].filter(Boolean).length}
         filters={<>
@@ -136,8 +139,8 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
           ...(storeFilter ? [{ label: `Loja: ${storeName.get(storeFilter) ?? "selecionada"}`, removeHref: `${hrefFor(filter.key, { loja: "" })}#parcelas` }] : []),
           ...(dayFilter ? [{ label: `Vence em ${formatDay(dayFilter)}`, removeHref: `${hrefFor(filter.key, { dia: "" })}#parcelas` }] : []),
         ]}
-        clearHref={dayFilter || rawQuery || storeFilter || filter.key !== "abertas" ? "/operador/cobrancas#parcelas" : undefined}
-        tabs={FILTERS.map((item) => ({ label: BILLING_FILTER_LABELS[item.key], href: `${hrefFor(item.key)}#parcelas`, current: item.key === filter.key }))} tabsLabel="Situação" />
+        clearHref={dayFilter || rawQuery || storeFilter || filter.key !== "cobrar" ? "/operador/cobrancas#parcelas" : undefined}
+        tabs={FILTERS.filter((item) => item.key !== "abertas" || item.key === filter.key).map((item) => ({ label: BILLING_FILTER_LABELS[item.key], href: `${hrefFor(item.key)}#parcelas`, current: item.key === filter.key }))} tabsLabel="Situação" />
       <OperatorListSavedFilters scope="cobrancas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
       {listError && <ErrorNote retry>Não foi possível carregar as parcelas.</ErrorNote>}
       {!listError && itemCount === 0 && <div className="cb-empty"><strong>Nenhuma parcela neste filtro</strong><span>{!rawQuery && !dayFilter && !storeFilter ? "Quando uma venda for concluída, as parcelas aparecem aqui com vencimento, boleto e lembretes." : "Mude a situação, o dia ou a loja para ver as outras parcelas."}</span><Link className="ob-btn is-dark" href="/operador/cobrancas">Ver todas em aberto</Link></div>}
@@ -155,9 +158,11 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             <td className="cb-amount"><span className="cb-mobile-label" aria-hidden>Valor</span>{formatCents(item.amount_cents)}</td>
             <td><span className={`status-pill ${display.tone}`}>{display.label}</span></td>
             <td className="cb-acts"><div className="ob-acts">
-              {href ? <a href={href} target="_blank" rel="noreferrer" className="ob-chip">2ª via do boleto</a> : ["scheduled", "overdue", "failed"].includes(item.status) ? <ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={pageHref(page)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><PendingSubmit className="button-primary !min-h-9">Salvar boleto</PendingSubmit></form></ModalAction> : null}
+              {display.overdue && sale ? <Link className="ob-chip is-on" href={`/operador/vencidas?${new URLSearchParams({ q: sale.protocol, sel: item.id })}#parcela-selecionada`}>Cobrar</Link> : href ? <a href={href} target="_blank" rel="noreferrer" className="ob-chip">2ª via do boleto</a> : canFinance && ["scheduled", "overdue", "failed"].includes(item.status) ? <AsaasBoletoForm kind="installment" id={item.id} /> : null}
               <ActionMenu label="Mais ações" title="Opções da parcela">
                 <Link className="button-secondary" href={'/crediario/carnes/' + item.sale_id}>Abrir carnê</Link>
+                {display.overdue && href && <a className="button-secondary" href={href} target="_blank" rel="noreferrer">2ª via do boleto</a>}
+                {!href && ["scheduled", "overdue", "failed"].includes(item.status) && <details><summary className="disclosure-button">Registrar boleto emitido fora do sistema</summary><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={pageHref(page)} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><PendingSubmit className="button-primary !min-h-9">Salvar boleto</PendingSubmit></form></details>}
                 {canFinance && href && !["paid", "cancelled"].includes(item.status) && <BoletoCorrection kind="installment" id={item.id} url={href} line={item.digitable_line} />}
                 {canFinance && (item.status === "paid"
                   ? item.paid_method === "manual" && <ReversePaymentForm kind="installment" id={item.id} returnTo={pageHref(page)} />

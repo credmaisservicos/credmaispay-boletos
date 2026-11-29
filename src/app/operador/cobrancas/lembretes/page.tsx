@@ -12,7 +12,7 @@ import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
 import { getAnyConnectionState, getEvolutionConfigs } from "@/lib/whatsapp/evolution";
 import { ListPagination, positivePage } from "@/components/list-pagination";
-import { reminderKindLabel } from "@/lib/billing/late-charges";
+import { beforeReminderDays, reminderKindLabel } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
@@ -114,7 +114,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   for (const row of totals ?? []) rollup.set([row.metric, row.dimension].join(":"), Number(row.total));
   const before = Number(policy?.reminder_days_before ?? 0);
   const after = (policy?.overdue_reminder_days ?? []) as number[];
-  const ladder = [...(before > 0 ? ["before_" + before] : []), "due", ...after.map((day) => "overdue_" + day)]
+  const ladder = [...beforeReminderDays(before).map((day) => "before_" + day), "due", ...after.map((day) => "overdue_" + day)]
     .map((kind) => ({ kind, label: reminderKindLabel(kind), scheduled: rollup.get("scheduled:" + kind) ?? 0 }));
   const channelStats = (channel: string) => ({
     sent: rollup.get("sent:" + channel) ?? 0,

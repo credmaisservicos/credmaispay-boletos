@@ -38,6 +38,16 @@ begin
     or v_rows->'rows'->3->>'due_on' <> (v_from + 35)::text then
     raise exception 'query, status or due-date order did not apply across all installments';
   end if;
+  -- "A cobrar" keeps overdue and the next 30 days; "Futuras" holds the rest of the open installments.
+  if (public.operator_billing_installment_page(v_from, null, null, 'cobrar', 'DELIVERY B', 1)->>'total')::int
+      + (public.operator_billing_installment_page(v_from, null, null, 'futuras', 'DELIVERY B', 1)->>'total')::int <> 4
+    or (public.operator_billing_installment_page(v_from, null, null, 'futuras', 'DELIVERY B', 1)->>'total')::int < 1
+    or exists (select 1 from jsonb_array_elements(public.operator_billing_installment_page(v_from, null, null, 'cobrar', 'DELIVERY B', 1)->'rows') r
+      where (r->>'due_on')::date > v_from + 30)
+    or exists (select 1 from jsonb_array_elements(public.operator_billing_installment_page(v_from, null, null, 'futuras', 'DELIVERY B', 1)->'rows') r
+      where (r->>'due_on')::date <= v_from + 30) then
+    raise exception 'collect and future filters split the open installments incorrectly';
+  end if;
   v_rows := public.operator_billing_installment_page(v_from, v_b, null, 'pagas', null, 1);
   if v_rows->>'total' <> '1' or v_rows->'rows'->0->>'status' <> 'paid' then
     raise exception 'paid filter ignored';

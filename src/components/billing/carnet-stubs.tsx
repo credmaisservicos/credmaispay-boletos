@@ -2,13 +2,14 @@ import Image from "next/image";
 import { Scissors } from "lucide-react";
 import { formatCalendarDate, formatCents } from "@/lib/format";
 import type { CarnetInstallment } from "@/components/billing/carnet-document";
+import { BoletoBarcode, barcodeFromLine } from "@/app/cliente/(app)/barcode";
 
 const formatCpf = (cpf?: string | null) => cpf && /^\d{11}$/.test(cpf) ? cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : "";
 
 /**
  * Payment slips of the carnet (one per installment, 4 per A4 page when printed): customer stub on
- * the left, payment part on the right, dashed cut lines. The QR code (when the boleto exists) opens
- * the bank's boleto; otherwise the slip tells where to get it.
+ * the left, payment part on the right, dashed cut lines. The barcode (from the digitable line) is read at the
+ * lottery shop or bank; the QR code opens the bank's boleto; otherwise the slip tells where to get it.
  */
 export function CarnetStubs({ installments, installmentCount, storeName, customerName, customerCpf, protocol, beneficiaryName, latePolicy, qrSvgs = {} }: {
   installments: CarnetInstallment[]; installmentCount: number; storeName: string; customerName: string; customerCpf?: string | null;
@@ -54,6 +55,7 @@ export function CarnetStubs({ installments, installmentCount, storeName, custome
             </dl>
             {qr && !paid ? <div className="stub-qr" dangerouslySetInnerHTML={{ __html: qr }} aria-label="QR code do boleto" /> : null}
           </div>
+          {!paid && item.digitable_line && barcodeFromLine(item.digitable_line) && <div className="stub-barcode"><BoletoBarcode line={item.digitable_line} /></div>}
           <footer>{late} Protocolo {protocol}.</footer>
         </div>
         <span className="stub-cut" aria-hidden><Scissors size={11} /></span>

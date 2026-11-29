@@ -49,3 +49,7 @@ td.cb-bad { font-weight: 700; }
   .cb-table .row-title { display: inline-flex; align-items: center; min-height: 44px; }
   .cb-amount { white-space: normal; }
 }
+/* One line per installment: the main action and "Mais ações" side by side. */
+.cb-table td.cb-acts > .ob-acts:has(> .record-actions) { grid-auto-flow: column; grid-template-columns: auto auto; justify-content: end; width: auto !important; min-width: 0; }
+.cb-table td.cb-acts:has(> .ob-acts > .record-actions) { min-width: 0; }
+.cb-table td.cb-acts > .ob-acts:has(> .record-actions) > * { width: auto; white-space: nowrap; }

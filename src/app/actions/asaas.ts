@@ -13,7 +13,7 @@ export async function emitAsaasBoleto(_previous: FinancialState, data: FormData)
   const result = await issueBoleto(context.client, parsed.data.kind, parsed.data.id);
   if (result.success) {
     revalidatePath("/operador/solicitacoes/[id]", "page"); revalidatePath("/loja/solicitacoes/[id]", "page"); revalidatePath("/operador/mensalidades");
-    revalidatePath("/cliente/compras/[saleId]", "page"); revalidatePath("/cliente/pagamentos");
+    revalidatePath("/cliente/compras/[saleId]", "page"); revalidatePath("/cliente/pagamentos"); revalidatePath("/operador/cobrancas");
   }
   return result;
 }

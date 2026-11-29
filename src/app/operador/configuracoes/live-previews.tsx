@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { LineChart, RankBars, SegmentBar, Waterfall } from "@/components/charts";
 import { PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, addPaymentDays, calculateInstallmentTerms, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { formatCents, formatDay } from "@/lib/ui/labels";
+import { beforeReminderDays } from "@/lib/billing/late-charges";
 import { bpsText, commissionExample, installmentRows, lateExample, moneyField, monthGrid, offerOptions, parseBps, parseReminderDays, parseWholeNumber } from "@/lib/operator/settings-preview";
 
 /**
@@ -125,7 +126,7 @@ export function CollectionPreview({ initial }: { initial: { fee: string; interes
   return <div className="settings-visual-grid">
     <section className="detail-card ladder" aria-labelledby="ladder-title"><h2 id="ladder-title">Régua de uma parcela</h2>
       <ol className="ladder-track">
-        {before > 0 && <li className="is-before"><i /><strong>{before} {before === 1 ? "dia" : "dias"} antes</strong><span>Lembrete do vencimento</span></li>}
+        {beforeReminderDays(before).map((day) => <li key={"b" + day} className="is-before"><i /><strong>{day === 1 ? "Véspera" : `${day} dias antes`}</strong><span>Lembrete do vencimento</span></li>)}
         <li className="is-due"><i /><strong>Vencimento</strong><span>{before > 0 ? "Boleto vence" : "Lembrete no dia"}</span></li>
         {after.map((day) => <li key={day} className="is-after"><i /><strong>{day} {day === 1 ? "dia" : "dias"} depois</strong><span>Lembrete de atraso</span></li>)}
       </ol>

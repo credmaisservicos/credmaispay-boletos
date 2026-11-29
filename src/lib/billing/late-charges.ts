@@ -40,6 +40,9 @@ export function readCollectionPolicy(row: (LateRates & { holidays?: string[] }) 
 
 export const percentText = (bps: number) => `${(bps / 100).toFixed(2).replace(".", ",").replace(/,00$/, "")}%`;
 
+/** Early reminders: the configured days before the due date plus the day before (mirrors private.before_reminder_days). */
+export const beforeReminderDays = (days: number) => days > 1 ? [days, 1] : days === 1 ? [1] : [];
+
 /** Reminder kind label: due, before_N, overdue_N. */
 export function reminderKindLabel(kind: string) {
   if (kind === "due") return "No vencimento";

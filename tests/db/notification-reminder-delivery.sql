@@ -81,5 +81,20 @@ begin
     raise exception 'a policy change altered the existing template stage';
   end if;
   reset role;
+
+  -- Early reminders: the configured days before plus the day before the due date.
+  update public.platform_settings set reminder_days_before = 3 where singleton;
+  insert into public.installments (store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url) values
+    (v_store, v_sale, 2, v_today + 1, 10000, 'issued', 'https://boleto.example.invalid/qa-2'),
+    (v_store, v_sale, 3, v_today + 3, 10000, 'issued', 'https://boleto.example.invalid/qa-3');
+  set local role service_role;
+  perform public.schedule_overdue_reminders(false);
+  reset role;
+  if (select count(*) from public.notification_jobs j join public.installments i on i.id = j.installment_id
+      where i.sale_id = v_sale and i.installment_number = 2 and j.reminder_kind = 'before_1') <> 2
+    or (select count(*) from public.notification_jobs j join public.installments i on i.id = j.installment_id
+      where i.sale_id = v_sale and i.installment_number = 3 and j.reminder_kind = 'before_3') <> 2 then
+    raise exception 'the day-before and configured early reminders were not both scheduled';
+  end if;
 end;
 $$;

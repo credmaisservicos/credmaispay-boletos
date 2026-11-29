@@ -5,8 +5,8 @@ import { storeFilterDay } from "@/lib/store/list-filters";
 import { formatDay } from "@/lib/ui/labels";
 
 export const BILLING_FILTER_LABELS = {
-  "sem-boleto": "Sem boleto", abertas: "Em aberto", vencidas: "Vencidas",
-  semana: "Próximos 7 dias", pagas: "Pagas", todas: "Todas",
+  cobrar: "A cobrar", "sem-boleto": "Sem boleto", abertas: "Em aberto", vencidas: "Vencidas",
+  semana: "Próximos 7 dias", futuras: "Futuras", pagas: "Pagas", todas: "Todas",
 };
 export const OVERDUE_FILTER_LABELS = { todas: "Todas", "ate-7": "1 a 7 dias", "8-30": "8 a 30 dias", "mais-30": "Mais de 30 dias" };
 export const STORE_FILTER_LABELS = {
