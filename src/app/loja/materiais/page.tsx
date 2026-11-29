@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { downloadName, MaterialCard, MATERIAL_KINDS, type Material } from "@/components/material-card";
 import { ErrorNote } from "@/components/ui";
 import { EmptyGuide } from "@/components/store/empty-guide";
@@ -31,7 +32,14 @@ export default async function StoreMaterialsPage({ searchParams }: { searchParam
   const href = (next: number) => `/loja/materiais?${new URLSearchParams({ q, grupo: group, formato: kind, pagina: String(next) })}`;
   return <div className="page-content store-list-page store-complete store-materials ob-page lm-page">
     <header className="ob-hello om-rise"><div><StoreCrumb parent="Divulgação" href="/loja/divulgacao">Materiais</StoreCrumb><h1>Materiais de divulgação</h1><p>Escolha uma arte para baixar. A legenda inclui o link da ficha quando disponível.</p></div><div className="ob-acts">{canPrintLabels && <Link className="ob-btn" href="/loja/etiquetas">Etiquetas de preço</Link>}<Link className="ob-btn" href="/loja/divulgacao">Link e cartaz da ficha</Link></div></header>
-    <section className="panel om-rise"><form method="get" className="store-filter-grid complete-filters"><label className="store-filter-field">Buscar material<input name="q" type="search" maxLength={100} defaultValue={q} placeholder="Título ou descrição…" /></label><label className="store-filter-field">Grupo<select name="grupo" defaultValue={group}><option value="">Todos os grupos</option><option value="meu-ramo">Do meu ramo</option>{Object.entries(MATERIAL_GROUPS).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label><label className="store-filter-field">Formato<select name="formato" defaultValue={kind}><option value="">Todos os formatos</option>{Object.entries(MATERIAL_KINDS).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label><div className="inline-actions"><button className="button-secondary" type="submit">Aplicar filtros</button>{(q || group || kind) && <Link className="button-secondary" href="/loja/materiais">Limpar filtros</Link>}</div></form>{!error && <p className="store-result-summary" role="status">{filtered.length} material(is) no filtro. {(count ?? 0) > all.length ? `Resultado parcial: busca nos ${all.length} mais recentes de ${count} disponíveis.` : `Busca nos ${all.length} materiais carregados, até 300.`}</p>}</section>
+    <section className="panel om-rise"><ListToolbar action="/loja/materiais" label="Buscar material"
+      search={{ name: "q", value: q, maxLength: 100, placeholder: "Título ou descrição" }}
+      filterCount={[group, kind].filter(Boolean).length}
+      filters={<>
+        <label>Grupo<select name="grupo" defaultValue={group}><option value="">Todos os grupos</option><option value="meu-ramo">Do meu ramo</option>{Object.entries(MATERIAL_GROUPS).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label>
+        <label>Formato<select name="formato" defaultValue={kind}><option value="">Todos os formatos</option>{Object.entries(MATERIAL_KINDS).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label>
+      </>}
+      clearHref={q || group || kind ? "/loja/materiais" : undefined} />{!error && <p className="store-result-summary" role="status">{filtered.length} material(is) no filtro. {(count ?? 0) > all.length ? `Resultado parcial: busca nos ${all.length} mais recentes de ${count} disponíveis.` : `Busca nos ${all.length} materiais carregados, até 300.`}</p>}</section>
     {!link && <ErrorNote retry>O link da ficha e o ramo da loja não puderam ser confirmados. As legendas serão copiadas sem o link da loja; confira antes de publicar.</ErrorNote>}
     {error ? <ErrorNote retry>Não foi possível carregar os materiais de divulgação.</ErrorNote> : <>{!visible.length && <section className="ob-card">{q || group || kind
       ? <EmptyGuide title="Nenhum material neste filtro" text="Tente outra palavra, outro grupo ou outro formato." guide="materiais"><Link className="ob-btn is-dark" href="/loja/materiais">Limpar filtros</Link></EmptyGuide>

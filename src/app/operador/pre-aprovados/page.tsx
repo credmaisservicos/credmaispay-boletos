@@ -1,6 +1,6 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
-import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import type { CSSProperties } from "react";
 import { grantPreapproval, revokePreapproval } from "@/app/actions/preapprovals";
 import { editPreapproval, extendPreapprovals, remindStoreAboutOffers, revokePreapprovals } from "@/app/actions/credit-lists";
@@ -94,12 +94,6 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
   return <div className="page-content ob-page pa-page">
     <header className="ob-hello">
       <div><p>Crédito liberado para a próxima compra. Nada é aprovado sozinho: cada compra passa pela análise.</p><h1>Crédito pré-aprovado</h1></div>
-      <SearchForm to="/operador/pre-aprovados" className="ob-search" role="search">
-        {filter !== "active" && <input type="hidden" name="filtro" value={filter} />}
-        <label className="screen-reader-only" htmlFor="preapproval-search">Buscar por nome ou CPF</label>
-        <input id="preapproval-search" name="q" defaultValue={q} placeholder="Nome ou CPF" />
-        <button className="ob-btn is-dark" type="submit">Buscar</button>
-      </SearchForm>
     </header>
     {params.preaprovado && <div className="info-banner" role="status">{({ revogado: "Pré-aprovação revogada.", prorrogado: "Validade prorrogada em 30 dias.", editado: "Pré-aprovação atualizada." } as Record<string, string>)[params.preaprovado] ?? "Pré-aprovação concedida."}{params.n && /^\d+$/.test(params.n) ? ` (${params.n})` : ""}</div>}
     {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? MESSAGES.preaprovado}</div>}
@@ -113,7 +107,10 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
       <button className="ob-btn" type="submit" form="pa-bulk" formAction={revokePreapprovals}>Revogar selecionados</button>
       <CsvButton filename="pre-aprovados.csv" label="Exportar" rows={[["Nome", "CPF", "Valor (R$)", "Parcelas", "Válida até", "Situação"], ...rows.map((row) => [row.full_name ?? "", row.cpf, (Number(row.amount_cents) / 100).toFixed(2).replace(".", ","), row.max_installments ? String(row.max_installments) : "", row.valid_until, row.revoked_at ? "Revogada" : row.valid_until >= today ? "Em vigor" : "Vencida"])]} />
     </div>
-    <nav className="ob-chips" aria-label="Filtros">{(Object.keys(FILTERS) as Filter[]).map((key) => <Link key={key} className="ob-chip" href={href({ filtro: key })} aria-current={key === filter ? "true" : undefined}>{FILTERS[key]}</Link>)}</nav>
+    <ListToolbar action="/operador/pre-aprovados" label="Buscar por nome ou CPF" sealedSearch hidden={{ filtro: filter !== "active" ? filter : "" }}
+      search={{ name: "q", value: q, maxLength: 100, placeholder: "Nome ou CPF", id: "preapproval-search" }}
+      clearHref={q || ref ? `/operador/pre-aprovados${filter !== "active" ? `?filtro=${filter}` : ""}` : undefined}
+      tabs={(Object.keys(FILTERS) as Filter[]).map((key) => ({ label: FILTERS[key], href: href({ filtro: key }), current: key === filter }))} tabsLabel="Situação" />
     {!error && (rows.length > 0 || page === 1) && <p className="ob-quiet">{total} pré-aprovação(ões) · página {page} de {totalPages}</p>}
     <form id="pa-bulk" />
     {!error && rows.length === 0 ? <div className="ob-card"><div className="ob-ghost">{page > 1 ? "Esta página não tem pré-aprovações." : `Nenhum registro neste filtro${q ? " para esta busca" : ""}.`}</div></div>

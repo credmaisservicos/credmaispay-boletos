@@ -1,11 +1,12 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
 import { manageScheduledNotification } from "@/app/actions/financial-management";
-import { CheckCircle2, RotateCcw, Search } from "lucide-react";
+import { CheckCircle2, RotateCcw } from "lucide-react";
 import { retryNotification } from "@/app/actions/applications";
 import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
@@ -147,12 +148,15 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     <div className="lm-main">
       <section className="ob-card lm-list" aria-labelledby="lm-list-title">
         <div className="ob-head"><div><h2 id="lm-list-title">Fila de avisos</h2><p>{filter.label}{channel ? ` · ${CHANNELS.find((item) => item.key === channel)?.label}` : ""}</p></div><span className="ob-chip is-on">{error ? "—" : itemCount}</span></div>
-        <nav className="ob-chips" aria-label="Situação dos envios">{FILTERS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor(item.key)} aria-current={item.key === filter.key ? "page" : undefined}>{item.label}{item.status ? ` · ${countOf(item.status)}` : ""}</Link>)}</nav>
-        <form method="get" className="lm-filters" role="search">
-          <input type="hidden" name="filtro" value={filter.key} />
-          <div className="ob-search"><Search size={16} aria-hidden="true" /><label className="screen-reader-only" htmlFor="billing-search">Buscar cliente, protocolo ou loja</label><input id="billing-search" name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /><button className="ob-chip" type="submit">Buscar</button></div>
-          <label className="lm-channel">Canal<select name="canal" defaultValue={channel}>{CHANNELS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
-        </form>
+        <ListToolbar action="/operador/cobrancas/lembretes" label="Buscar cliente, protocolo ou loja" hidden={{ filtro: filter.key }}
+          search={{ name: "q", value: rawQuery, maxLength: 100, placeholder: "Cliente, protocolo ou loja", id: "billing-search" }}
+          filterCount={channel ? 1 : 0}
+          filters={<label>Canal<select name="canal" defaultValue={channel}>{CHANNELS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>}
+          active={[
+            ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, removeHref: `/operador/cobrancas/lembretes?${new URLSearchParams({ filtro: filter.key, ...(channel ? { canal: channel } : {}) })}` }] : []),
+            ...(channel ? [{ label: CHANNELS.find((item) => item.key === channel)?.label ?? channel, removeHref: hrefFor(filter.key, "") }] : []),
+          ]}
+          tabs={FILTERS.map((item) => ({ label: item.label, href: hrefFor(item.key), count: item.status ? countOf(item.status) : undefined, current: item.key === filter.key }))} tabsLabel="Situação dos envios" />
         {error && <ErrorNote retry>Não foi possível carregar a fila de lembretes.</ErrorNote>}
         {!error && itemCount === 0 && <div className="lm-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum envio neste filtro</strong><span>{filter.key === "falhas" ? "Quando um aviso falhar, ele aparece aqui para reagendar." : "Os avisos entram na fila quando a parcela tem boleto e a régua de cobrança marca a data."}</span><Link className="ob-btn is-dark" href={hrefFor("todas")}>Ver todos os envios</Link></div>}
         <ul className="lm-cards">{pageRows.map((job) => {

@@ -1,5 +1,5 @@
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
-import { ImagePlus, Search } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import { CountUp } from "@/components/operator/count-up";
 import { deleteMaterial, deleteMaterialsBatch, retryMaterialCleanup } from "@/app/actions/admin-management";
 import { MaterialEdit } from "@/components/operator/material-edit";
@@ -9,6 +9,7 @@ import { setMaterialActive } from "@/app/actions/materials";
 import { ErrorNote } from "@/components/ui";
 import { ListPagination, positivePage } from "@/components/list-pagination";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { downloadName, MATERIAL_KINDS, MaterialCard } from "@/components/material-card";
 import { MaterialUpload, OpticalMaterialBatchUpload } from "@/components/operator/material-upload";
 import { PendingSubmit } from "@/components/pending-submit";
@@ -84,12 +85,12 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
 
     <section className="ob-card mt-bar om-rise" aria-label="Filtros da galeria">
       <div className="mt-count"><span className="ob-big">{activeCount == null ? "—" : <CountUp value={activeCount} />}</span><span className="ob-label">no painel das lojas<br />{archivedCount ?? "—"} arquivado(s)</span></div>
-      <div className="mt-filters">
-        <nav className="ob-chips" aria-label="Tipo de material"><Link className="ob-chip" href={href({ tipo: "" })} aria-current={!kind ? "true" : undefined}>Todos {allCount ?? "—"}</Link>{Object.entries(MATERIAL_KINDS).map(([key, label]) => <Link key={key} className="ob-chip" href={href({ tipo: key })} aria-current={kind === key ? "true" : undefined}>{label} {kindCounts.get(key) ?? "—"}</Link>)}</nav>
-        <nav className="ob-chips" aria-label="Situação"><Link className="ob-chip" href={href({ situacao: "" })} aria-current={!status ? "true" : undefined}>Qualquer situação</Link><Link className="ob-chip" href={href({ situacao: "ativos" })} aria-current={status === "ativos" ? "true" : undefined}>Publicados</Link><Link className="ob-chip" href={href({ situacao: "desativados" })} aria-current={status === "desativados" ? "true" : undefined}>Arquivados</Link></nav>
-      </div>
-      <form method="get" className="ob-search" role="search"><Search size={16} aria-hidden="true" />{kind && <input type="hidden" name="tipo" value={kind} />}{status && <input type="hidden" name="situacao" value={status} />}
-        <label className="screen-reader-only" htmlFor="mt-q">Buscar pelo título</label><input id="mt-q" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Buscar pelo título" /><button className="ob-chip is-on" type="submit">Buscar</button></form>
+      <ListToolbar action="/operador/materiais" label="Buscar pelo título" hidden={{ tipo: kind }}
+        search={{ name: "q", value: search, maxLength: 100, placeholder: "Buscar pelo título", id: "mt-q" }}
+        filterCount={status ? 1 : 0}
+        filters={<label>Situação<select name="situacao" defaultValue={status}><option value="">Qualquer situação</option><option value="ativos">Publicados</option><option value="desativados">Arquivados</option></select></label>}
+        active={status ? [{ label: status === "ativos" ? "Publicados" : "Arquivados", removeHref: href({ situacao: "" }) }] : []}
+        tabs={[{ label: "Todos", href: href({ tipo: "" }), count: allCount ?? undefined, current: !kind }, ...Object.entries(MATERIAL_KINDS).map(([key, label]) => ({ label, href: href({ tipo: key }), count: kindCounts.get(key) ?? undefined, current: kind === key }))]} tabsLabel="Tipo de material" />
     </section>
     {(countError || activeError || categoryCounts.some(result => result.error)) && <ErrorNote retry>Não foi possível carregar todos os totais de materiais.</ErrorNote>}
     {cleanupError && <ErrorNote retry>Não foi possível verificar a limpeza dos arquivos desta página.</ErrorNote>}

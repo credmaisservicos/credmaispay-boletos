@@ -1,6 +1,7 @@
 /* Native actions and disclosure triggers share one visible control style. */
 body :is(a, button).action-control,
 body summary.disclosure-button,
+body button.disclosure-button,
 body button.table-link,
 body button.underline,
 .capp-hint button.table-link,

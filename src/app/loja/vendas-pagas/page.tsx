@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { ChevronRight } from "lucide-react";
 import { ListPagination } from "@/components/list-pagination";
 import { ErrorNote } from "@/components/ui";
@@ -67,23 +68,15 @@ export default async function RetailSalesPage({ searchParams }: { searchParams: 
       <div className="ob-head"><div><h2 id="retail-recent-title">Histórico de vendas pagas</h2><p>{filters.invalidRange || salesResult?.error ? "Consulta indisponível." : `${saleCount} venda(s) no filtro, até ${pageSize} por página.`}</p></div>
         {!filters.invalidRange && storeCan(membership, "propostas_ler") && canExport && <a className="button-secondary" href={exportHref}>Exportar CSV</a>}
       </div>
-      <form className="ob-work-filters" method="get" action="/loja/vendas-pagas#historico" role="search" aria-label="Filtrar vendas pagas">
-        <div className="ob-list-tools">
-          <label className="ob-list-field ob-list-search">Buscar venda<input name="q" type="search" maxLength={80} defaultValue={filters.q} placeholder="Nome ou telefone" /></label>
-          <label className="ob-list-field">Pagamento
-            <select name="metodo" defaultValue={filters.method}><option value="">Todas as formas</option><option value="cash">Dinheiro</option><option value="pix">Pix</option><option value="debit_card">Cartão de débito</option><option value="credit_card">Cartão de crédito</option></select>
-          </label>
-          <button className="ob-btn is-dark" type="submit">Aplicar</button>
-          {(filterQuery || filters.invalidRange) && <Link className="ob-btn" href="/loja/vendas-pagas#historico">Limpar</Link>}
-        </div>
-        <details open={Boolean(filters.from || filters.until || filters.invalidRange)}>
-          <summary className="disclosure-button">Período da venda</summary>
-          <div className="ob-list-tools">
-            <label className="ob-list-field">De<input name="de" type="date" defaultValue={filters.from} /></label>
-            <label className="ob-list-field">Até<input name="ate" type="date" defaultValue={filters.until} /></label>
-          </div>
-        </details>
-      </form>
+      <ListToolbar action="/loja/vendas-pagas#historico" label="Filtrar vendas pagas"
+        search={{ name: "q", value: filters.q, maxLength: 80, placeholder: "Nome ou telefone" }}
+        filterCount={[filters.method, filters.from, filters.until].filter(Boolean).length}
+        filters={<>
+          <label>Pagamento<select name="metodo" defaultValue={filters.method}><option value="">Todas as formas</option><option value="cash">Dinheiro</option><option value="pix">Pix</option><option value="debit_card">Cartão de débito</option><option value="credit_card">Cartão de crédito</option></select></label>
+          <label>De<input name="de" type="date" defaultValue={filters.from} /></label>
+          <label>Até<input name="ate" type="date" defaultValue={filters.until} /></label>
+        </>}
+        clearHref={filterQuery || filters.invalidRange ? "/loja/vendas-pagas#historico" : undefined} />
       {filters.invalidRange ? <ErrorNote>Confira as datas: use datas válidas e deixe a data inicial antes da final.</ErrorNote>
         : salesResult?.error ? <ErrorNote retry>Não foi possível consultar o histórico de vendas.</ErrorNote> : sales.length === 0
         ? <p className="ob-ghost">{filterQuery ? "Nenhuma venda corresponde a estes filtros. Ajuste a busca ou o período." : "As vendas aparecem aqui depois que você registra o recebimento."}</p>

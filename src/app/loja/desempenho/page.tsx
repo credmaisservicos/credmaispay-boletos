@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import type { CSSProperties } from "react";
 import { CountUp } from "@/components/operator/count-up";
 import { redirect } from "next/navigation";
@@ -96,7 +97,11 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
     {hasTeam && <section className="ob-card dp-ranking om-rise" id="ranking">
       <div className="ob-head"><div><h2>Ranking da equipe</h2><p>Posição por valor vendido no período. A busca e a ordenação não alteram a posição geral.</p></div></div>
       {!rankingUnavailable && <Link className="button-secondary" href={`/loja/desempenho/exportar?${exportQuery}`}>Exportar CSV</Link>}
-      <form method="get" className="search-form" role="search"><input type="hidden" name="periodo" value={filters.period} /><label className="store-filter-field" htmlFor="performance-search">Nome ou e-mail<input id="performance-search" type="search" name="q" maxLength={100} defaultValue={filters.term} placeholder="Buscar pessoa…" /></label><label className="store-filter-field" htmlFor="performance-sort">Ordenar por<select id="performance-sort" name="ordem" defaultValue={filters.sort}>{PERFORMANCE_SORTS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label><button className="button-secondary" type="submit">Aplicar</button>{(filters.term || filters.sort !== "valor") && <Link className="button-secondary" href={performanceHref({ ...filters, term: "", sort: "valor", page: 1 })}>Limpar busca e ordem</Link>}</form>
+      <ListToolbar action="/loja/desempenho" label="Buscar pessoa" hidden={{ periodo: filters.period }}
+        search={{ name: "q", value: filters.term, maxLength: 100, placeholder: "Nome ou e-mail", id: "performance-search" }}
+        sort={{ name: "ordem", value: filters.sort, options: PERFORMANCE_SORTS.map((item) => ({ value: item.key, label: item.label })) }}
+        active={filters.term ? [{ label: `Busca: ${filters.term}`, removeHref: performanceHref({ ...filters, term: "", page: 1 }) }] : []}
+        clearHref={filters.term || filters.sort !== "valor" ? performanceHref({ ...filters, term: "", sort: "valor", page: 1 }) : undefined} />
       {!rankingUnavailable && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : filters.term ? "Nenhuma pessoa encontrada. Ajuste a busca ou limpe os filtros." : "Nenhuma pessoa disponível neste período."}</p>}
       {!rankingUnavailable && rows.length > 0 && <ol className="dp-cards om-stagger" aria-label="Ranking da equipe">{rows.slice((page - 1) * pageSize, page * pageSize).map(row => { const rank = ranks.get(row.user_id) ?? 0, decidedCount = row.approved + row.rejected; return <li key={row.user_id} className={`dp-card${rank === 1 && row.sales_cents > 0 ? " is-top" : ""}`}>
         <span className="dp-card-avatar" aria-hidden="true">{personName(row.email).split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>

@@ -19,7 +19,7 @@
 .mn-filter label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
 .mn-filter select { min-height: 44px; min-width: 220px; }
 .mn-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.mn-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(90px, auto) minmax(150px, 1fr) minmax(0, 2fr) auto; align-items: center; gap: 8px 14px; padding: 10px 14px; border-left: 4px solid transparent; border-radius: 14px; background: var(--surface-soft); }
+.mn-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(90px, auto) minmax(150px, 1fr) auto; align-items: center; gap: 8px 14px; padding: 10px 14px; border-left: 4px solid transparent; border-radius: 14px; background: var(--surface-soft); }
 .mn-row.is-late { border-left-color: var(--bad); }
 .mn-who { display: grid; min-width: 0; }
 .mn-who small, .mn-due small { color: var(--muted); font-size: 12px; }
@@ -28,5 +28,8 @@
 .mn-due .is-hot { color: var(--bad); font-weight: 700; }
 .mn-pay, .mn-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .mn-pay .ob-chip, .mn-acts .ob-chip { min-height: 44px; }
+/* Charge actions get their own line under the fee; corrections stay on the right. */
+.mn-pay { grid-column: 1 / -1; grid-row: 2; } .mn-pay:empty { display: none; } .mn-acts { justify-content: flex-end; }
 @media (max-width: 1200px) { .mn-top, .mn-mid { grid-template-columns: minmax(0, 1fr); } .mn-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1000px) { .mn-row { grid-template-columns: minmax(0, 1fr) auto; } .mn-due, .mn-pay, .mn-acts { grid-column: 1 / -1; } }
+@media (max-width: 1000px) { .mn-row { grid-template-columns: minmax(0, 1fr) auto; } .mn-due, .mn-pay, .mn-acts { grid-column: 1 / -1; } .mn-pay { grid-row: auto; } .mn-acts { justify-content: flex-start; } }
+.mn-row :is(.mn-pay, .mn-acts) .disclosure-button { background: var(--surface); border-color: var(--line); }

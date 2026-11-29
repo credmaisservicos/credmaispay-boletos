@@ -1,5 +1,6 @@
 import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Pin } from "lucide-react";
 import { deleteBoardPost, setBoardPostPinned } from "@/app/actions/store-edits";
 import { StoreBoardForm } from "@/components/store-draft-forms";
@@ -47,7 +48,13 @@ export default async function StoreBoardPage({ searchParams }: { searchParams: P
     <div className="mu-layout">
     <aside className="mu-side">
     <details id="novo-recado" className="panel board-new om-rise scroll-mt-24" open={params.novo === "1" || Boolean(params.erro)}><summary className="cursor-pointer disclosure-button"><h2 className="inline">Escrever recado</h2></summary><StoreBoardForm key={`${storeId}:${user.id}:new`} canPin={membership.role === "store_admin"} preview={preview} returnQuery={new URLSearchParams({ q, filtro: filter, pagina: String(page) }).toString()} /></details>
-    <section className="panel om-rise"><form method="get" className="store-filter-grid complete-filters mu-filters"><label className="store-filter-field">Buscar nos recados<input name="q" type="search" maxLength={100} defaultValue={q} placeholder="Texto do recado…" /></label><label className="store-filter-field">Mostrar<select name="filtro" defaultValue={filter}><option value="">Todos os recados</option><option value="meus">Escritos por mim</option><option value="fixados">Fixados</option></select></label><div className="inline-actions"><button className="button-secondary" type="submit">Aplicar filtros</button>{(q || filter) && <Link className="button-secondary" href="/loja/mural">Limpar filtros</Link>}</div></form>{!list.error && <p className="store-result-summary" role="status">{list.count ?? 0} recado(s) neste filtro.</p>}</section>
+    <section className="panel om-rise"><ListToolbar action="/loja/mural" label="Buscar nos recados" hidden={{ filtro: filter }}
+      search={{ name: "q", value: q, maxLength: 100, placeholder: "Texto do recado" }}
+      active={q ? [{ label: `Busca: ${q}`, removeHref: filter ? `/loja/mural?filtro=${filter}` : "/loja/mural" }] : []}
+      tabs={[["", "Todos"], ["meus", "Escritos por mim"], ["fixados", "Fixados"]].map(([value, label]) => {
+        const next = new URLSearchParams(); if (q) next.set("q", q); if (value) next.set("filtro", value);
+        return { label, href: next.size ? `/loja/mural?${next}` : "/loja/mural", current: filter === value };
+      })} tabsLabel="Mostrar" />{!list.error && <p className="store-result-summary" role="status">{list.count ?? 0} recado(s) neste filtro.</p>}</section>
     </aside>
     <div className="mu-wall-col">
     {members.error && <ErrorNote retry>Os nomes da equipe não puderam ser carregados. Os recados continuam disponíveis.</ErrorNote>}

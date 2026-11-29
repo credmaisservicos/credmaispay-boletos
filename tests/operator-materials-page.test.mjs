@@ -60,6 +60,7 @@ async function setup() {
     "@/lib/store/registration": { STORE_SEGMENTS: { otica: "Ótica" } },
     "lucide-react": { ImagePlus: () => null, Search: () => null },
     "@/components/operator/count-up": { CountUp: ({ value }) => value },
+    "@/components/ui/list-toolbar": { ListToolbar: ({ tabs = [] }) => tabs.map(tab => `${tab.label} ${tab.count ?? ""}`).join(" | ") },
     "@/components/ui": { ErrorNote: ({ children }) => jsx("p", { role: "alert", children }) },
     "@/components/action-menu": { ActionMenu: ({ children }) => jsx("div", { children }) },
     "@/components/confirm-action": { ConfirmAction: ({ label }) => label },

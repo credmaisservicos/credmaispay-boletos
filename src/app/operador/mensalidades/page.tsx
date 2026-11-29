@@ -7,11 +7,12 @@ import { storeListPage } from "@/lib/store/list-filters";
 import { ModalAction } from "@/components/modal-action";
 import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { ActionMenu } from "@/components/action-menu";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
 import { FinancialForm } from "@/components/billing/financial-form";
 import { correctOpenFee } from "@/app/actions/financial-management";
-import { MessageCircle, QrCode, Search } from "lucide-react";
+import { MessageCircle, QrCode } from "lucide-react";
 import { cancelStoreFee, createStoreFeeCharge, markStoreFeePaid, registerStoreFeeBoleto } from "@/app/actions/fees";
 import { reopenStoreFee } from "@/app/actions/operator-edits";
 import { CancelForm } from "@/components/cancel-form";
@@ -123,12 +124,11 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
 
     <section className="ob-card mn-fees" aria-labelledby="mn-fees-title">
       <div className="ob-head"><div><h2 id="mn-fees-title">Faturas</h2><p>{filter.label} · {storeFilter ? storeName.get(storeFilter) ?? "Unidade selecionada" : "Todas as lojas"} · {error ? "Contagem indisponível" : `${feeCount ?? 0} no recorte`}</p></div></div>
-      <form method="get" className="mn-filter">
-        <input type="hidden" name="filtro" value={filter.key} />
-        <label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-        <button className="ob-btn is-dark" type="submit"><Search size={14} aria-hidden="true" /> Filtrar</button>
-      </form>
-      <nav className="ob-chips" aria-label="Situação da fatura">{FILTERS.map((item) => <Link key={item.key} className="ob-chip" href={hrefFor(item.key)} aria-current={filter.key === item.key ? "page" : undefined}>{item.label}{typeof counts[item.key] === "number" ? ` (${counts[item.key]})` : ""}</Link>)}</nav>
+      <ListToolbar action="/operador/mensalidades" label="Filtrar mensalidades" hidden={{ filtro: filter.key }}
+        filterCount={storeFilter ? 1 : 0}
+        filters={<label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
+        active={storeFilter ? [{ label: storeName.get(storeFilter) ?? "Loja selecionada", removeHref: `/operador/mensalidades?filtro=${filter.key}` }] : []}
+        tabs={FILTERS.map((item) => ({ label: item.label, href: hrefFor(item.key), count: counts[item.key] ?? undefined, current: filter.key === item.key }))} tabsLabel="Situação da fatura" />
       {error && <ErrorNote retry>Não foi possível carregar as mensalidades. Atualize a página.</ErrorNote>}
       {!error && page === 1 && (fees ?? []).length === 0 && <div className="ob-ghost"><span>{filter.key === "atrasadas" ? "Nenhuma mensalidade em atraso." : filter.key === "abertas" ? "Nenhuma mensalidade esperando pagamento." : "Nenhuma mensalidade neste filtro."} As cobranças nascem sozinhas no dia em que vencem.</span></div>}
       {(fees ?? []).length > 0 && <ul className="mn-rows om-stagger">{fees!.map((fee) => {

@@ -53,7 +53,7 @@ export function ListToolbar({ action, label, sealedSearch = false, hidden = {}, 
       {(search || sort) && <button type="submit" className="lt-submit">Buscar</button>}
       {extra}
     </FormShell>
-    {active.length > 0 && <div className="lt-active" aria-label="Filtros ativos">
+    {(active.length > 0 || clearHref) && <div className="lt-active" aria-label="Filtros ativos">
       {active.map((filter) => <Link key={filter.removeHref + filter.label} href={filter.removeHref} className="lt-chip" aria-label={`Remover filtro ${filter.label}`}>
         {filter.label} <X size={14} aria-hidden />
       </Link>)}

@@ -1,5 +1,6 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { redirect } from "next/navigation";
 import { BUREAU_DESCRIPTIONS, BUREAU_GROUPS, bureauGroup, documentLabel } from "@/lib/bureau/items";
 import { loadBureauCatalog } from "@/lib/bureau/run";
@@ -33,13 +34,15 @@ export default async function StoreBureauPricesPage({ searchParams }: { searchPa
     {!catalog.loadError && !catalog.configured && !catalog.preview && <div className="info-banner">Novas consultas estão indisponíveis. A tabela mostra somente os preços cadastrados; confirme a disponibilidade com a CredMaisPay.</div>}
     {!catalog.loadError && !catalog.storeEnabled && <div className="info-banner">Novas consultas estão desativadas para as lojas. O histórico continua disponível.</div>}
     <section className={`panel ${styles.filters}`}><div className="panel-header"><div><h2>Encontrar itens de consulta</h2><p>A ordenação vale dentro de cada grupo.{catalog.updatedAt && ` Preços atualizados em ${formatDateTime(catalog.updatedAt)}.`}</p></div></div>
-      <form method="get" className="store-filter-grid bureau-price-filters">
-        <label className="store-filter-field" htmlFor="bureau-price-search">Buscar item<input id="bureau-price-search" type="search" name="q" defaultValue={term} maxLength={100} placeholder="Nome, código ou descrição…" /></label>
-        <label className="store-filter-field" htmlFor="bureau-price-document">Documento<select id="bureau-price-document" name="documento" defaultValue={document}><option value="">CPF e CNPJ</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option></select></label>
-        <label className="store-filter-field" htmlFor="bureau-price-group">Grupo<select id="bureau-price-group" name="grupo" defaultValue={group}><option value="">Todos os grupos</option>{BUREAU_GROUPS.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-        <label className="store-filter-field" htmlFor="bureau-price-order">Ordenar por<select id="bureau-price-order" name="ordem" defaultValue={order}><option value="preco">Menor preço</option><option value="nome">Nome</option></select></label>
-        <div className="inline-actions"><button className="button-primary" type="submit">Aplicar filtros</button>{filtered && <Link className="button-secondary" href="/loja/consultas/precos">Limpar filtros</Link>}</div>
-      </form>
+      <ListToolbar action="/loja/consultas/precos" label="Buscar item do catálogo"
+        search={{ name: "q", value: term, maxLength: 100, placeholder: "Nome, código ou descrição", id: "bureau-price-search" }}
+        sort={{ name: "ordem", value: order, options: [{ value: "preco", label: "Menor preço" }, { value: "nome", label: "Nome" }] }}
+        filterCount={[document, group].filter(Boolean).length}
+        filters={<>
+          <label htmlFor="bureau-price-document">Documento<select id="bureau-price-document" name="documento" defaultValue={document}><option value="">CPF e CNPJ</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option></select></label>
+          <label htmlFor="bureau-price-group">Grupo<select id="bureau-price-group" name="grupo" defaultValue={group}><option value="">Todos os grupos</option>{BUREAU_GROUPS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        </>}
+        clearHref={filtered ? "/loja/consultas/precos" : undefined} />
       {!catalog.loadError && <p className="store-result-summary" role="status">{items.length} de {catalog.items.length} itens do catálogo.</p>}
     </section>
     {!catalog.loadError && items.length === 0 && <section className="detail-card"><h2>{catalog.items.length ? "Nenhum item neste filtro" : "Catálogo vazio"}</h2><p>{catalog.items.length ? "Ajuste a busca ou limpe os filtros acima." : "Fale com a CredMaisPay para conferir a disponibilidade do catálogo."}</p>{!catalog.items.length && <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Pedir ajuda</Link>}</section>}
