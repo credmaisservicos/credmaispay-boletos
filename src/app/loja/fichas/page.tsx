@@ -1,12 +1,12 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { parseUnitId } from "@/lib/store/active-unit.mjs";
-import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
+import { StoreResultSummary } from "@/components/store/list-controls";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { storeContactPhone, storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { FICHAS_FILTERS, fichasReturnParam } from "@/lib/store/application-list-return";
 import { storeCan } from "@/lib/store/permissions";
 import { searchTerm } from "@/lib/queries/applications";
 import { searchTerm as sealedSearch } from "@/lib/security/document-ref.mjs";
-import { SearchForm } from "@/components/search-form";
 import { ActionMenu } from "@/components/action-menu";
 import { PendingSubmit } from "@/components/pending-submit";
 import { StoreCrumb } from "@/components/store/store-crumb";
@@ -138,30 +138,21 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     <StoreToast message={params.restaurada ? "Ficha restaurada. Ela voltou para “Para atender”." : params.lote_atribuido === "1" ? "Responsável atribuído às fichas marcadas." : params.lote_descartado === "1" ? "Fichas marcadas movidas para Descartadas." : null} />
     <section className="panel" aria-labelledby="forms-filter-title">
       <h2 id="forms-filter-title" className="screen-reader-only">Buscar fichas</h2>
-      <SearchForm key={link({ pagina: "" })} to="/loja/fichas" className="ob-work-filters" role="search">
-        <div className="ob-list-tools">
-          <label className="ob-list-field ob-list-search" htmlFor="forms-search">Buscar ficha
-            <input id="forms-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou telefone" />
-          </label>
-          <label className="ob-list-field" htmlFor="forms-status">Situação
-            <select id="forms-status" name="filtro" defaultValue={filter}>{filters.map((item) => {
-              const total = item.key === "novas" ? newCount : item.key === "atendimento" ? openedCount : null;
-              return <option key={item.key} value={item.key}>{item.label}{!error && total !== null && " (" + total + ")"}</option>;
-            })}</select>
-          </label>
-          <button className="ob-btn is-dark" type="submit">Aplicar</button>
-        </div>
-        <details open={Boolean(source || from || to || order === "antigas")}>
-          <summary className="disclosure-button">Mais filtros</summary>
-          <div className="store-filter-grid">
-          <label className="store-filter-field" htmlFor="forms-source">Origem exata<input id="forms-source" name="origem" defaultValue={source} list="forms-sources" autoComplete="off" maxLength={100} placeholder="Todas as origens" /><datalist id="forms-sources">{[...new Set(["whatsapp", "instagram", "facebook", "qr", "equipe_rua", ...[...visits.keys()].filter((value) => value !== "direto")])].map((value) => <option key={value} value={value} />)}</datalist></label>
-          <label className="store-filter-field" htmlFor="forms-from">Recebida a partir de<input id="forms-from" name="de" type="date" defaultValue={from} max={to || undefined} /></label>
-          <label className="store-filter-field" htmlFor="forms-to">Recebida até<input id="forms-to" name="ate" type="date" defaultValue={to} min={from || undefined} /></label>
-          <label className="store-filter-field" htmlFor="forms-order">Ordenação<select id="forms-order" name="ordem" defaultValue={order}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas primeiro</option></select></label>
-          </div>
-        </details>
-      </SearchForm>
-      <StoreActiveFilters items={activeFilters} clearHref="/loja/fichas" />
+      <ListToolbar key={link({ pagina: "" })} action="/loja/fichas" label="Filtrar fichas" sealedSearch hidden={{ filtro: filter }}
+        search={{ name: "q", value: rawQuery, maxLength: 100, placeholder: "Nome, CPF ou telefone" }}
+        sort={{ name: "ordem", value: order, options: [{ value: "recentes", label: "Mais recentes" }, { value: "antigas", label: "Mais antigas primeiro" }] }}
+        filterCount={[source, from, to].filter(Boolean).length}
+        filters={<>
+          <label htmlFor="forms-source">Origem exata<input id="forms-source" name="origem" defaultValue={source} list="forms-sources" autoComplete="off" maxLength={100} placeholder="Todas as origens" /><datalist id="forms-sources">{[...new Set(["whatsapp", "instagram", "facebook", "qr", "equipe_rua", ...[...visits.keys()].filter((value) => value !== "direto")])].map((value) => <option key={value} value={value} />)}</datalist></label>
+          <label htmlFor="forms-from">Recebida a partir de<input id="forms-from" name="de" type="date" defaultValue={from} max={to || undefined} /></label>
+          <label htmlFor="forms-to">Recebida até<input id="forms-to" name="ate" type="date" defaultValue={to} min={from || undefined} /></label>
+        </>}
+        active={activeFilters.filter((item) => item.href !== link({ filtro: "abertas" }) && item.href !== link({ ordem: "" })).map((item) => ({ label: item.label, removeHref: item.href }))}
+        clearHref={activeFilters.length ? "/loja/fichas" : undefined}
+        tabs={filters.map((item) => {
+          const total = item.key === "novas" ? newCount : item.key === "atendimento" ? openedCount : undefined;
+          return { label: item.label, href: link({ filtro: item.key, pagina: "" }), count: !error && total !== null ? total : undefined, current: filter === item.key };
+        })} tabsLabel="Situação" />
       {from && to && from > to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
       {!error && rows.length > 0 && <StoreResultSummary page={page} count={rows.length} total={count ?? 0} />}
     </section>

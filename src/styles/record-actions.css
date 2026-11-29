@@ -29,11 +29,15 @@
 }
 
 /* Row actions in tables: buttons stacked in the action cell share one width, aligned to the cell. */
-td > :is(.inline-actions, .ob-acts):has(> .record-actions) { display: grid; grid-auto-flow: row; grid-template-columns: 100%; justify-items: stretch; gap: 6px; width: 9.5rem !important; margin-inline-start: auto; }
-td:has(> :is(.inline-actions, .ob-acts) > .record-actions) { min-width: 10rem; }
+td > :is(.inline-actions, .ob-acts):has(> .record-actions) { display: grid; grid-auto-flow: row; grid-template-columns: 100%; justify-items: stretch; gap: 6px; width: max-content !important; min-width: 11.75rem; max-width: 100%; margin-inline-start: auto; }
+td:has(> :is(.inline-actions, .ob-acts) > .record-actions) { min-width: 12.25rem; }
 td > :is(.inline-actions, .ob-acts):has(> .record-actions) > :is(a, button, form, div, .record-actions) { width: 100%; justify-content: center; }
 td > :is(.inline-actions, .ob-acts):has(> .record-actions) :is(.record-actions-trigger, .modal-action-trigger, button) { width: 100%; justify-content: center; }
 /* A money value never breaks in the middle of the number. */
 td :is(strong, b):where(:first-child) { white-space: nowrap; }
 /* Paginated lists grow with the page: one scrollbar, never a second one inside the table. */
 .page-content :is(.cl-scroll, .cb-scroll, .cc-scroll, .fc-scroll, .rp-scroll, .sl-scroll, .vc-scroll, .vd-scroll) { max-height: none; }
+/* Bulk actions for marked rows: one compact row aligned to the list, not a centered block. */
+html:root .page-content form.bulk-bar { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: flex-end !important; justify-content: flex-start !important; gap: 10px 12px; padding: 12px 16px; }
+html:root .page-content form.bulk-bar > * { width: auto; }
+html:root .page-content form.bulk-bar .store-filter-field { min-width: 220px; }

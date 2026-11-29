@@ -11,7 +11,8 @@
   background: color-mix(in srgb, currentColor 12%, transparent); }
 
 .lt-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.lt-search { position: relative; display: flex; align-items: center; flex: 1 1 280px; min-width: 0; }
+.lt-form > :not(.lt-search, .lt-sort, .lt-more, .lt-submit, input[type="hidden"]) { order: 3; }
+.lt-search { position: relative; display: flex; align-items: center; flex: 1 1 220px; min-width: 0; }
 .lt-search > svg { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }
 .lt-search > input { width: 100%; min-height: 42px; padding: 0 14px 0 38px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft, var(--surface)); }
 .lt-search > input:focus { border-color: var(--ink); background: var(--surface); }

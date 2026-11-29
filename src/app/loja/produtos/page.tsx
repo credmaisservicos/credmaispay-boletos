@@ -1,12 +1,13 @@
 import { Notice } from "@/components/ui/notice";
 import { MoneyInput } from "@/components/ui/money-input";
 import { BarcodeScanButton } from "@/components/store/barcode-scan";
-import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
+import { StoreResultSummary } from "@/components/store/list-controls";
 import { storeListPage } from "@/lib/store/list-filters";
 import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
 import { manageCatalogProduct } from "@/app/actions/catalog-management";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { CATALOG_PAGE_SIZE as PAGE, catalogSearchText, lowCatalogStock as isLow, type CatalogPage, type CatalogProduct } from "@/lib/store/catalog-page";
 import { Boxes, Calculator, FilePlus2, MessageCircle, Minus, Package, Plus, Tag, Wrench } from "lucide-react";
 import "./produtos.css";
@@ -99,7 +100,6 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   return <div className="page-content store-list-page ob-page pk-page">
     <header className="ob-hello om-rise"><div><StoreCrumb parent="Início" href="/loja">Produtos</StoreCrumb><h1>Produtos</h1><p>Consulte preço, condições do crediário e estoque.</p></div>
       <div className="ob-acts">
-        {canReadStock && <Link className="ob-btn" href="/loja/produtos/estoque"><Boxes size={16} aria-hidden /> Estoque</Link>}
         {canUseProducts && <Link className="ob-btn" href="/loja/etiquetas"><Tag size={16} aria-hidden /> Etiquetas</Link>}
         {canEdit && <Link className="ob-btn" href="/loja/produtos/precos">Ajustar preços em lote</Link>}
         {canImport && <Link className="ob-btn" href="/loja/produtos/importar">Importar produtos</Link>}
@@ -116,19 +116,23 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {params.erro && !["gestao", "preco", "preco-entrada", "preco-matriz"].includes(params.erro) && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
     {!canEdit && !params.permissao && <Notice>Seu perfil pode consultar o catálogo.{canCreate ? " Você pode usar os produtos na nova solicitação." : ""}</Notice>}
 
-    <form className="pk-filters ob-card" method="get" role="search" action="/loja/produtos" aria-label="Buscar no catálogo">
-      {filter !== "todos" && <input type="hidden" name="filtro" value={filter} />}
-      <label className="form-field pk-search" htmlFor="busca">Buscar no catálogo<input id="busca" name="q" type="search" autoComplete="off" defaultValue={query} placeholder="Nome, SKU, marca ou código" maxLength={80} /></label>
-      {categories.length > 0 && <label className="form-field" htmlFor="categoria">Categoria<select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>}
-      {showTireFilters && <>
-        <label className="form-field" htmlFor="catalog-tire-measure">Medida do pneu<input id="catalog-tire-measure" name="medida" type="search" autoComplete="off" maxLength={30} defaultValue={tireMeasure} placeholder="205/55 R16" /></label>
-        <label className="form-field" htmlFor="catalog-tire-application">Aplicação do pneu<select id="catalog-tire-application" name="aplicacao" defaultValue={tireApplication}><option value="">Todas</option>{TIRE_APPLICATIONS.map((value) => <option key={value}>{value}</option>)}</select></label>
-      </>}
-      <label className="form-field" htmlFor="catalog-order">Ordenação<select id="catalog-order" name="ordem" defaultValue={order}><option value="nome">Nome (A–Z)</option><option value="preco-menor">Menor preço</option><option value="preco-maior">Maior preço</option>{canReadStock && <option value="estoque">Menor estoque</option>}<option value="vendidos">Mais vendido (90 dias)</option></select></label>
-      <div className="ob-acts"><button className="button-secondary" type="submit">Buscar</button><BarcodeScanButton className="button-secondary" target="busca" submit /></div>
-    </form>
-    <nav className="ob-chips" aria-label="Filtros">{chips.map((chip) => <Link key={chip.key} href={href(chip.key)} className="ob-chip" aria-current={chip.key === filter ? "true" : undefined}>{chip.label}{chip.count !== undefined && <b>{chip.count}</b>}</Link>)}</nav>
-    <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos" />
+    <section className="ob-card pk-filters" aria-label="Buscar no catálogo">
+    <ListToolbar action="/loja/produtos" label="Buscar no catálogo" hidden={{ filtro: filter === "todos" ? "" : filter }}
+      search={{ name: "q", value: query, maxLength: 80, placeholder: "Nome, SKU, marca ou código", id: "busca" }}
+      sort={{ name: "ordem", value: order, options: [{ value: "nome", label: "Nome (A–Z)" }, { value: "preco-menor", label: "Menor preço" }, { value: "preco-maior", label: "Maior preço" }, ...(canReadStock ? [{ value: "estoque", label: "Menor estoque" }] : []), { value: "vendidos", label: "Mais vendido (90 dias)" }] }}
+      filterCount={[categoryFilter, tireMeasure, tireApplication].filter(Boolean).length}
+      filters={categories.length > 0 || showTireFilters ? <>
+        {categories.length > 0 && <label htmlFor="categoria">Categoria<select id="categoria" name="categoria" defaultValue={categoryFilter}><option value="">Todas</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>}
+        {showTireFilters && <>
+          <label htmlFor="catalog-tire-measure">Medida do pneu<input id="catalog-tire-measure" name="medida" type="search" autoComplete="off" maxLength={30} defaultValue={tireMeasure} placeholder="205/55 R16" /></label>
+          <label htmlFor="catalog-tire-application">Aplicação do pneu<select id="catalog-tire-application" name="aplicacao" defaultValue={tireApplication}><option value="">Todas</option>{TIRE_APPLICATIONS.map((value) => <option key={value}>{value}</option>)}</select></label>
+        </>}
+      </> : undefined}
+      extra={<BarcodeScanButton className="button-secondary" target="busca" submit />}
+      active={activeFilters.filter((item) => !item.label.startsWith("Grupo:") && !item.label.startsWith("Ordenação:")).map((item) => ({ label: item.label, removeHref: item.href }))}
+      clearHref={activeFilters.length ? "/loja/produtos" : undefined}
+      tabs={chips.map((chip) => ({ label: chip.label, href: href(chip.key), count: chip.count, current: chip.key === filter }))} tabsLabel="Grupo" />
+    </section>
     {error && <ErrorNote retry>Não foi possível carregar os produtos.</ErrorNote>}
     {settingsError && <ErrorNote retry>Não foi possível consultar as taxas para a estimativa das parcelas.</ErrorNote>}
     {!error && <StoreResultSummary page={page} pageSize={PAGE} count={products.length} total={count} />}

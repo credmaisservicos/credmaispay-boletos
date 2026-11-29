@@ -6,7 +6,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 
 export function BulkFichas({ back, canDiscard, assignees }: { back: string; canDiscard: boolean; assignees: { user_id: string; display_name: string }[] }) {
   const [operation, setOperation] = useState("");
-  return <form id="fichas-bulk" action={bulkStorePreApplications} className="ob-card inline-actions">
+  return <form id="fichas-bulk" action={bulkStorePreApplications} className="ob-card bulk-bar">
     <input type="hidden" name="voltarFichas" value={back} />
     <label className="store-filter-field">Ação para as fichas marcadas<select name="operation" value={operation} onChange={(event) => setOperation(event.target.value)} required>
       <option value="" disabled>Escolha a ação</option>

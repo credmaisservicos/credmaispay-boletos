@@ -30,7 +30,7 @@ test("store request search has one unique and associated label id", () => {
   const occurrences = `${shell}\n${page}`.match(/id="store-search"/g) ?? [];
   assert.equal(occurrences.length, 1, "the shared topbar ID must occur only once");
   expectMatch(page, /<ListToolbar[^>]*label="Filtrar solicitações"[\s\S]*?search=\{\{ name: "q"/, "the request search lives in the shared filter bar, which labels its field");
-  expectMatch(read("src/components/ui/list-toolbar.tsx"), /<label className="lt-search">[\s\S]*?screen-reader-only">Buscar<\/span>[\s\S]*?<input type="search"/, "the shared search field carries its own label");
+  expectMatch(read("src/components/ui/list-toolbar.tsx"), /<label className="lt-search">[\s\S]*?screen-reader-only">Buscar<\/span>[\s\S]*?<input [^>]*type="search"/, "the shared search field carries its own label");
 });
 
 test("accepted contract completes digital carnet delivery and clears the QR prompt", () => {

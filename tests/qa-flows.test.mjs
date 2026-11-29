@@ -82,7 +82,8 @@ function load(path, overrides = {}) {
 function nodes(tree, predicate) {
   if (Array.isArray(tree)) return tree.flatMap(item => nodes(item, predicate));
   if (!tree || typeof tree !== "object") return [];
-  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
+  // ListToolbar keeps the less used fields in its `filters` prop.
+  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate), ...nodes(tree.props?.filters, predicate)];
 }
 const settings = { default_addon_rate_bps: 1299, default_weekly_rate_bps: 999, default_fortnightly_rate_bps: 899, commission_rate_bps: 500 };
 async function simulatorPage(overrides = {}) {
