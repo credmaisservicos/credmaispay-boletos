@@ -1,0 +1,34 @@
+/* Floating AI assistant of the store panel, above the Ajuda button. */
+.sa-fab { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 56px); z-index: 41;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: var(--ink); color: var(--surface); font-weight: 700; font-size: 13.5px; box-shadow: 0 10px 28px rgb(0 0 0 / .22); cursor: pointer; }
+.sa-fab:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+.sa-panel { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px); z-index: 42;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; width: min(400px, calc(100vw - 32px)); height: min(560px, calc(100dvh - 150px));
+  border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: 0 24px 60px rgb(0 0 0 / .22); overflow: hidden; }
+.sa-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.sa-head strong { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.sa-head small { display: block; color: var(--muted); font-size: 12px; }
+.sa-close { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 999px; background: var(--surface-soft); color: var(--ink); cursor: pointer; }
+.sa-body { display: grid; align-content: start; gap: 10px; padding: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.sa-empty { display: grid; gap: 8px; color: var(--muted); font-size: 13px; }
+.sa-empty p { margin: 0; }
+.sa-suggestion { min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 13px; text-align: left; cursor: pointer; }
+.sa-suggestion:hover { border-color: var(--ink); }
+.sa-msg { max-width: 88%; padding: 10px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sa-msg.is-user { justify-self: end; background: var(--ink); color: var(--surface); border-bottom-right-radius: 4px; }
+.sa-msg.is-assistant { justify-self: start; background: var(--surface-soft); color: var(--ink); border-bottom-left-radius: 4px; }
+.sa-msg.is-assistant a { color: var(--brand, var(--ink)); font-weight: 600; text-decoration: underline; }
+.sa-msg.is-failed { background: var(--warn-soft, #fff4e5); color: var(--warn, #8a5300); }
+.sa-msg.is-pending { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.sa-form { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.sa-form textarea { flex: 1; min-height: 44px; max-height: 120px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); font: inherit; font-size: 14px; resize: none; }
+.sa-send { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--ink); color: var(--surface); cursor: pointer; }
+.sa-send:disabled { opacity: .4; cursor: not-allowed; }
+.sa-note { margin: 0; padding: 0 12px 10px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+@media (max-width: 640px) {
+  .sa-fab { bottom: calc(150px + env(safe-area-inset-bottom)); width: 46px; padding: 0; justify-content: center; }
+  .sa-fab span { display: none; }
+  .sa-panel { right: 8px; left: 8px; bottom: calc(96px + env(safe-area-inset-bottom)); width: auto; height: min(70dvh, 560px); }
+}
+@media print { .sa-fab, .sa-panel { display: none !important; } }

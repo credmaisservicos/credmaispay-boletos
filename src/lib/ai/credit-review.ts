@@ -8,6 +8,8 @@ import { z } from "zod";
 export const AI_REVIEW_MODEL = process.env.AI_REVIEW_MODEL?.trim() ?? "";
 const isReviewModel = (model: string) => /^(claude|gpt)-[a-z0-9.-]{2,40}$/.test(model);
 export const isOpenAi = (model: string) => model.startsWith("gpt-");
+export { openAiReasoning } from "./reasoning";
+import { openAiReasoning } from "./reasoning";
 const hasKey = (model: string) => Boolean(isOpenAi(model) ? process.env.OPENAI_API_KEY : process.env.ANTHROPIC_API_KEY);
 const SUPPORT_AI_MODEL = process.env.SUPPORT_AI_MODEL?.trim() || AI_REVIEW_MODEL;
 
@@ -274,6 +276,7 @@ async function openAiJson(model: string, call: JsonCall, facts: string, document
   const response = await client.responses.create({
     model,
     store: false,
+    ...openAiReasoning(model, call.effort),
     instructions: call.system,
     input: [{ role: "user", content }],
     max_output_tokens: call.maxTokens,

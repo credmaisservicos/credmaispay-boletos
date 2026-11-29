@@ -11,6 +11,8 @@ import { AppShell } from "@/components/app-shell";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import { PreviewStrip } from "@/components/preview-strip";
 import { ConnectionNotice } from "@/components/store/connection-notice";
+import { StoreAssistant } from "@/components/store/store-assistant";
+import { storeAssistantConfigured } from "@/lib/ai/store-assistant";
 import { UnitGuard } from "@/components/store/unit-guard";
 import { UnitSwitcher } from "@/components/store/unit-switcher";
 import { StoreTourMount, StoreTourProvider } from "@/components/store/store-tour-launcher";
@@ -51,6 +53,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
     {unit.multi && <UnitGuard unitId={storeId} />}
     <PreviewStrip area="store" />
     <ConnectionNotice />
+    {!blocked && storeCan(membership, "suporte_ler") && storeAssistantConfigured() && <StoreAssistant />}
     {upcoming.success && <div className="info-banner" role="status">
       Há uma atualização do contrato da unidade prevista para {formatDay(upcoming.data.effective_on)}.
       <Link href="/loja/contratos#alteracao-contratual" className="button-secondary ml-2">Ver mudanças</Link>

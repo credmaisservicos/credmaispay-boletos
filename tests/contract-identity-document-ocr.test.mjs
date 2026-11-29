@@ -22,6 +22,7 @@ function setup({ enabled = true, role = "analyst", reservation = { cpf, front_sh
     "@/lib/identity/capture": capture,
     "@/lib/identity/contract-capture": contract,
     zod: { z },
+    "@/lib/ai/reasoning": loadTs("src/lib/ai/reasoning.ts"),
     openai: { default: class OpenAI {
       constructor(options) { calls.push({ sdk: options }); }
       responses = { create: async (request) => { calls.push({ request }); return provider; } };
