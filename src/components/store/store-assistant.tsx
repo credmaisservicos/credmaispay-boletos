@@ -11,7 +11,7 @@ const SUGGESTIONS = ["Como faço uma nova solicitação de crédito?", "Como env
 
 /** Turns the /loja/... paths in an answer into links to the screens. */
 function Answer({ text }: { text: string }) {
-  return <>{text.split(/(\/loja(?:\/[\w\-./?=&#]*)?)/g).map((part, index) => part.startsWith("/loja")
+  return <>{text.replace(/\*\*|__|^#+\s*/gm, "").split(/(\/loja(?:\/[\w\-./?=&#]*)?)/g).map((part, index) => part.startsWith("/loja")
     ? <Link key={index} href={part.replace(/[.,;:)]+$/, "")}>{part.replace(/[.,;:)]+$/, "")}</Link>
     : <span key={index}>{part}</span>)}</>;
 }
