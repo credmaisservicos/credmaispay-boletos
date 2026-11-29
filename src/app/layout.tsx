@@ -11,6 +11,7 @@ import "@/styles/record-actions.css";
 import "@/styles/mono.css";
 import "@/styles/skin.css";
 import "@/styles/task-layout.css";
+import "@/styles/list-toolbar.css";
 
 const manrope = localFont({ src: "./fonts/manrope-latin.woff2", weight: "200 800", variable: "--font-manrope", display: "swap" });
 

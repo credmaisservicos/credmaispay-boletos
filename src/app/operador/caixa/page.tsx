@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { AlarmClock, ArrowRight, Banknote, CheckCircle2, Clock3, FileText, Headset, LifeBuoy, MessagesSquare, Play, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { SearchForm } from "@/components/search-form";
@@ -199,27 +200,23 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
 
       <section className="ob-card inbox-work" aria-labelledby="inbox-work-title">
         <div className="ob-head"><div><h2 id="inbox-work-title">Lista de trabalho</h2><p>{group ? GROUPS[group] + " · " : ""}{filtered.length} {filtered.length === 1 ? "item" : "itens"}</p></div></div>
-        <form key={href(group)} action="/operador/caixa" className="ob-list-tools" role="search">
-          {group && <input type="hidden" name="tipo" value={group} />}
-          {atStore && <input type="hidden" name="naloja" value="1" />}
-          {showSnoozed && <input type="hidden" name="adiados" value="1" />}
-          <label className="ob-list-field ob-list-search" htmlFor="inbox-search">Buscar item
-            <input id="inbox-search" type="search" name="q" defaultValue={search} maxLength={160} autoComplete="off" placeholder="Cliente, loja, protocolo ou assunto" />
-          </label>
-          <label className="ob-list-field" htmlFor="inbox-store">Loja
-            <select id="inbox-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
-          </label>
-          <label className="ob-list-field" htmlFor="inbox-order">Ordenar por
-            <select id="inbox-order" name="ordem" defaultValue={newest ? "recentes" : ""}><option value="">Mais antigos</option><option value="recentes">Mais recentes</option></select>
-          </label>
-          <button className="ob-btn is-dark" type="submit">Aplicar</button>
-        </form>
-        <div className="ob-chips">
-          <Link className="ob-chip" href={withParam("naloja", atStore ? "" : "1")} aria-current={atStore ? "true" : undefined}>Cliente na loja {inStore}</Link>
-          <Link className="ob-chip" href={withParam("adiados", showSnoozed ? "" : "1")} aria-current={showSnoozed ? "true" : undefined}>Adiados {snoozed.size}</Link>
-          {activeFilters && <Link className="ob-chip" href="/operador/caixa">Limpar filtros</Link>}
-        </div>
-        <nav className="ob-chips inbox-areas" aria-label="Filtrar por área"><Link className={`ob-chip${!group ? " is-on" : ""}`} href={href("")} aria-current={!group ? "page" : undefined}>Todas</Link>{groupCounts.map(row => <Link key={row.key} className={`ob-chip${group === row.key ? " is-on" : ""}`} href={href(row.key)} aria-current={group === row.key ? "page" : undefined}>{row.label} · {row.count}</Link>)}</nav>
+        <ListToolbar action="/operador/caixa" label="Filtrar a lista de trabalho" hidden={{ tipo: group }}
+          search={{ name: "q", value: search, placeholder: "Cliente, loja, protocolo ou assunto" }}
+          sort={{ name: "ordem", value: newest ? "recentes" : "", options: [{ value: "", label: "Mais antigos" }, { value: "recentes", label: "Mais recentes" }] }}
+          filterCount={[storeFilter, atStore, showSnoozed].filter(Boolean).length}
+          filters={<>
+            <label htmlFor="inbox-store">Loja<select id="inbox-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+            <label><input type="checkbox" name="naloja" value="1" defaultChecked={atStore} /> Só cliente aguardando na loja ({inStore})</label>
+            <label><input type="checkbox" name="adiados" value="1" defaultChecked={showSnoozed} /> Mostrar itens adiados ({snoozed.size})</label>
+          </>}
+          active={[
+            ...(search ? [{ label: `Busca: ${search}`, removeHref: withParam("q", "") }] : []),
+            ...(storeFilter ? [{ label: `Loja: ${storeOptions.find(([id]) => id === storeFilter)?.[1] ?? "selecionada"}`, removeHref: withParam("loja", "") }] : []),
+            ...(atStore ? [{ label: "Cliente na loja", removeHref: withParam("naloja", "") }] : []),
+            ...(showSnoozed ? [{ label: "Adiados", removeHref: withParam("adiados", "") }] : []),
+          ]}
+          clearHref={activeFilters ? "/operador/caixa" : undefined}
+          tabs={[{ label: "Todas", href: href(""), count: active.length, current: !group }, ...groupCounts.map((row) => ({ label: row.label, href: href(row.key), count: row.count, current: group === row.key }))]} />
         <div className="ob-cols">{sections.map((section) => <section key={section.key} className={`ob-col inbox-col is-${section.key}`} aria-labelledby={`inbox-${section.key}`}>
           <header><h3 id={`inbox-${section.key}`}>{section.title}</h3><span>{section.items.length}</span></header>
           {section.items.length === 0 ? <p className="ob-ghost">{activeFilters ? "Nada com estes filtros." : EMPTY_COLUMN[section.key]}</p>

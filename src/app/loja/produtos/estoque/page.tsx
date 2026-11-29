@@ -16,14 +16,16 @@ import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
+import { finishUnitStockTransfer } from "@/app/actions/network-stock";
 import { StockMovementForm, type StockOptionGroup } from "./stock-form";
 import { variantLabel } from "@/lib/store/niches";
 import { formatDateTime } from "@/lib/ui/labels";
 
-const REASONS: Record<string, string> = { entrada: "Entrada", venda: "Venda", cancelamento: "Venda cancelada", ajuste: "Ajuste", perda: "Perda", devolucao: "Devolução" };
+const REASONS: Record<string, string> = { entrada: "Entrada", venda: "Venda", cancelamento: "Venda cancelada", ajuste: "Ajuste", perda: "Perda", devolucao: "Devolução", transferencia_saida: "Transferência enviada", transferencia_entrada: "Transferência recebida ou devolvida" };
 const ERRORS: Record<string, string> = {
   estorno: "Não foi possível estornar. Informe o motivo; a movimentação precisa ser manual, ainda não estornada, e o saldo resultante não pode ser negativo.",
   dados: "Escolha o produto, o motivo e uma quantidade de 1 a 100.000.", permissao: "Seu perfil não movimenta estoque.",
+  transferencia: "Não foi possível concluir a transferência. Ela pode já ter sido recebida ou cancelada.",
   variacao: "Este produto tem variações: escolha a variação (tamanho, cor...).", "sem-controle": "Este produto está sem controle de estoque. Ligue o controle na edição do produto.",
 };
 
@@ -36,7 +38,7 @@ async function readStockPages<Row>(page: (from: number, to: number) => PromiseLi
 }
 
 /** Stock balances, manual movements and paginated history. */
-export default async function StockPage({ searchParams }: { searchParams: Promise<{ produto?: string; motivo?: string; pagina?: string; erro?: string; movimentado?: string }> }) {
+export default async function StockPage({ searchParams }: { searchParams: Promise<{ produto?: string; motivo?: string; pagina?: string; erro?: string; movimentado?: string; recebida?: string; cancelada?: string }> }) {
   const { client, storeId, membership } = await requireStoreCan("estoque_ler");
   const canMove = storeCan(membership, "estoque_movimentar");
   const params = await searchParams;
@@ -45,7 +47,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   let page = storeListPage(params.pagina);
   const PAGE = 50;
   const buildMovements = (n: number) => {
-    let query = client.from("stock_movements").select("id, product_id, variant_id, delta, reason, note, sale_id, created_at, reversal_of", { count: "exact" }).order("created_at", { ascending: false }).order("id").range((n - 1) * PAGE, n * PAGE - 1);
+    let query = client.from("stock_movements").select("id, product_id, variant_id, delta, reason, note, sale_id, retail_sale_id, transfer_id, created_at, reversal_of", { count: "exact" }).order("created_at", { ascending: false }).order("id").range((n - 1) * PAGE, n * PAGE - 1);
     if (productFilter) query = query.eq("product_id", productFilter);
     if (reasonFilter) query = query.eq("reason", reasonFilter);
     return query;
@@ -58,6 +60,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       .order("created_at").order("id").range(from, to)),
     buildMovements(page),
   ]);
+  // Transfers between units of the network that are still on the way (RLS: only this unit's).
+  const { data: transferRows, error: transferError } = await client.from("stock_transfers")
+    .select("id, from_store_id, to_store_id, from_product_id, to_product_id, from_variant_id, to_variant_id, quantity, note, created_at")
+    .eq("status", "em_transito").order("created_at").order("id").range(0, 99);
   let { data: movements, count: movementCount, error: movementError } = initial;
   let pages = Math.max(1, Math.ceil((movementCount ?? 0) / PAGE));
   if (page > 1 && ((!movementError && page > pages) || movementError?.code === "PGRST103")) {
@@ -118,7 +124,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   return <div className="page-content store-list-page ob-page sk-page">
     <header className="ob-hello om-rise"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Estoque</StoreCrumb><h1>Estoque</h1><p>Lance entradas, ajustes e perdas. Confira o saldo antes de movimentar um produto.</p></div>
       <div className="ob-acts"><a className="ob-btn" href="#movimentar">Ir para lançamento</a><a className="ob-btn" href="#historico">Ver histórico</a></div></header>
-    <StoreToast message={params.movimentado ? "Estoque atualizado." : null} />
+    <StoreToast message={params.movimentado ? "Estoque atualizado." : params.recebida ? "Recebimento confirmado. As peças entraram no estoque." : params.cancelada ? "Transferência cancelada. As peças voltaram ao estoque." : null} />
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Não foi possível movimentar o estoque. Tente de novo."}</ErrorNote>}
     {stockIncomplete && <ErrorNote>A consulta atingiu o limite de produtos ou variações. Os saldos e lançamentos desta tela estão indisponíveis. Fale com a CredMaisPay.</ErrorNote>}
     {(productsResult.error || variantsResult.error || movementError || reversalError || historicProducts.error || historicVariants.error) && <ErrorNote retry>Alguns dados de estoque não puderam ser consultados. Recarregue antes de movimentar ou estornar.</ErrorNote>}
@@ -162,6 +168,22 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     </section>
     </div>
 
+    {(transferError || (transferRows ?? []).length > 0) && <section className="ob-card om-rise scroll-mt-24" id="transferencias" aria-labelledby="transfers-title">
+      <h2 id="transfers-title">Transferências entre unidades</h2>
+      {transferError ? <ErrorNote retry>Não foi possível carregar as transferências.</ErrorNote> : <ul className="store-result-list">{(transferRows ?? []).map((item) => {
+        const incoming = item.to_store_id === storeId;
+        const product = productNames.get(incoming ? item.to_product_id : item.from_product_id) ?? "Produto";
+        const variant = incoming ? item.to_variant_id : item.from_variant_id;
+        return <li key={item.id} className="inline-actions">
+          <span><strong>{incoming ? "A receber" : "Enviada"}: {item.quantity} × {product}</strong>{variant && variantAttributes.get(variant) ? ` · ${variantLabel(variantAttributes.get(variant) ?? {})}` : ""}
+            <small className="block">Desde {formatDateTime(item.created_at)}{item.note ? ` · ${item.note}` : ""}</small></span>
+          {canMove && <ConfirmAction action={finishUnitStockTransfer} hidden={{ transfer_id: item.id, acao: incoming ? "receber" : "cancelar" }}
+            label={incoming ? "Confirmar recebimento" : "Cancelar envio"} confirmLabel={incoming ? "Confirmar recebimento" : "Cancelar envio"}
+            warning={incoming ? "Confirme só depois de conferir as peças. Elas entram no estoque desta unidade." : "As peças voltam para o estoque desta unidade."} />}
+        </li>;
+      })}</ul>}
+    </section>}
+
     <section className="ob-card om-rise scroll-mt-24" id="historico">
       <h2>Movimentações{productFilter && productNames.has(productFilter) ? ` · ${productNames.get(productFilter)}` : ""}</h2>
       <form method="get" action="/loja/produtos/estoque#historico" className="search-form"><div className="store-filter-grid w-full">
@@ -182,7 +204,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
               <td>{REASONS[movement.reason] ?? movement.reason}</td>
               <td className={movement.delta < 0 ? "text-[var(--bad)]" : "text-[var(--good)]"}>{movement.delta > 0 ? `+${movement.delta}` : movement.delta}</td>
               <td>{movement.note ?? "—"}{movement.reversal_of && <small>Estorno da movimentação {movement.reversal_of}</small>}{reversed.has(movement.id) && <small>Estornada — original preservado</small>}</td>
-              {canMove && !movement.sale_id && !movement.reversal_of && !reversed.has(movement.id) && !reversalError ? <td><ActionMenu title="Ações da movimentação"><ConfirmAction action={reverseStockMovement} hidden={{id:movement.id}} label="Estornar movimentação" warning={`Estorno de ${productNames.get(movement.product_id) ?? "produto"}${attributes ? ` · ${variantLabel(attributes)}` : ""}. Movimento original: ${REASONS[movement.reason] ?? movement.reason}. O estorno ${movement.delta > 0 ? "retira" : "adiciona"} ${Math.abs(movement.delta)} unidade(s) e preserva o lançamento original. O saldo precisa continuar igual ou maior que zero.`} confirmLabel="Confirmo o estorno desta movimentação"><label>Motivo<input name="reason" required minLength={3} maxLength={250}/></label></ConfirmAction></ActionMenu></td> : <td />}
+              {canMove && !movement.sale_id && !movement.retail_sale_id && !movement.transfer_id && !movement.reversal_of && !reversed.has(movement.id) && !reversalError ? <td><ActionMenu title="Ações da movimentação"><ConfirmAction action={reverseStockMovement} hidden={{id:movement.id}} label="Estornar movimentação" warning={`Estorno de ${productNames.get(movement.product_id) ?? "produto"}${attributes ? ` · ${variantLabel(attributes)}` : ""}. Movimento original: ${REASONS[movement.reason] ?? movement.reason}. O estorno ${movement.delta > 0 ? "retira" : "adiciona"} ${Math.abs(movement.delta)} unidade(s) e preserva o lançamento original. O saldo precisa continuar igual ou maior que zero.`} confirmLabel="Confirmo o estorno desta movimentação"><label>Motivo<input name="reason" required minLength={3} maxLength={250}/></label></ConfirmAction></ActionMenu></td> : <td />}
             </tr>;
           })}</tbody></DataTable>}
     </section>

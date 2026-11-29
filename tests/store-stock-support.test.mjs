@@ -90,7 +90,7 @@ function setupPage({ cap = "", exact = false, missing = false, canMove = true } 
   }];
   const client = { from(table) {
     const filter = {};
-    const rows = { store_products: products, product_variants: [], stock_movements: movements };
+    const rows = { store_products: products, product_variants: [], stock_movements: movements, stock_transfers: [] };
     const cursor = {
       select() { return this; }, eq(key, value) { filter[key] = value; return this; }, order() { return this; },
       in() { return Promise.resolve({ data: [], error: null }); },
@@ -143,7 +143,7 @@ test("stock can select a product beyond row 500 and labels an inactive variation
   assert.match(html, /501 produtos ativos/);
   assert.match(html, /Produto 501 \(estoque 2\)/);
   assert.match(html, /Produto de estoque desativado · Grande/);
-  assert.deepEqual(read.filter(({ table }) => table !== "stock_movements").map(({ filter }) => filter), [
+  assert.deepEqual(read.filter(({ table }) => table !== "stock_movements" && table !== "stock_transfers").map(({ filter }) => filter), [
     { store_id: "unit", track_stock: true }, { store_id: "unit", active: true, "store_products.active": true, "store_products.track_stock": true },
   ]);
 });

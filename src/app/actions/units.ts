@@ -49,6 +49,7 @@ export async function selectUnitForNavigation(formData: FormData): Promise<{ hre
   if (destination === "mensalidade") href = recordId ? `/loja/mensalidade#mensalidade-${recordId}` : "/loja/mensalidade";
   if (destination === "solicitacao" && recordId) href = `/loja/solicitacoes/${recordId}`;
   if (destination === "ficha" && recordId) href = `/loja/fichas?ficha=${recordId}`;
+  if (destination === "suporte" && recordId) href = `/loja/suporte/${recordId}`;
   if (destination === "balcao" && recordId) href = `/loja/vendas-pagas/${recordId}`;
   if (destination === "pos-venda" && recordId) href = `/loja/pos-venda?venda=${recordId}#historico`;
   if (destination === "pos-venda-balcao" && recordId) href = `/loja/vendas-pagas/${recordId}${caseId ? `?caso=${caseId}#caso-${caseId}` : "#pos-venda"}`;

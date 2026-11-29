@@ -68,6 +68,18 @@ A reserva bloqueia a emissão individual das mensalidades selecionadas. O aviso 
 
 O recurso inicia desabilitado em Configurações → Funções em teste, com a chave network_fee_pix. No piloto, selecione a matriz. Desativar o piloto impede novas reservas e deixa a consulta e o encerramento das cobranças existentes disponíveis. A aprovação do piloto depende da homologação da emissão, da confirmação e do encerramento no Asaas. Migration 202611280484.
 
+## Ferramentas do dia a dia da rede
+
+A administração autorizada da matriz tem, em **Minhas unidades**:
+
+- **Pendências**: o que está parado em cada unidade hoje. Inclui parcelas atrasadas e vencendo, pedido de informação da análise, aprovação perto de vencer, entrada não paga, contrato sem aceite, entrega não registrada, resposta do suporte e fichas sem atendimento. Cada item abre na unidade certa. É só leitura (`store_network_pending`, migration `202611280512`).
+- **Estoque da rede**: saldo de cada produto por unidade, pelo vínculo do catálogo da rede. Ao enviar, as peças saem da origem na hora e ficam em trânsito. A unidade de destino confirma em **Produtos › Estoque**. O cancelamento devolve as peças, e cada passo gera movimentação e auditoria (`stock_transfers`, migration `202611280513`).
+- **Recados**: aviso interno para as unidades escolhidas, com confirmação de leitura por unidade. O recado aparece em **Comunicados** no painel da unidade (`network_notices`, migration `202611280514`).
+- **Metas**: meta mensal de vendas no crediário por unidade, a mesma meta da unidade que a loja vê, e o andamento do mês (`network_goals`, migration `202611280516`).
+- **Padrões**: compara e aplica a várias unidades as configurações que a loja controla: o que os funcionários veem e o alerta de saldo baixo das consultas (`apply_network_store_defaults`, migration `202611280515`).
+
+O alcance é sempre o de `private.network_units()`. Unidade fora da rede é recusada no banco.
+
 ## Catálogo da rede
 
 Em **Minhas unidades → Catálogo**, a administração da Matriz seleciona produtos ativos e publica em uma filial ativa da rede. A filial recebe uma cópia vinculada com suas variações e estoque inicial zero. Custo, fotos, estoque e histórico são próprios de cada unidade. A Matriz escolhe se a filial pode ajustar o preço, a entrada e o preço das variações. Uma nova publicação usa a cópia que já existe, preserva seu estoque e atualiza essa permissão. Quando somente a Matriz pode ajustar o preço, a publicação aplica os valores atuais da Matriz novamente. Se um SKU já estiver em uso na filial, a seleção inteira volta para conferência. Migration `202611260413_store_network_catalog.sql`.

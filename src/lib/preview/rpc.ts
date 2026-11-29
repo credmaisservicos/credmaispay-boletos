@@ -135,6 +135,12 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   if (name === "collection_policy_calendar") return { data: { ...table("platform_settings")[0], holidays: table("holidays").map(row => row.day) } };
   if (name === "operator_inactive_monthly_fees") return scope ? null : { data: { count: 0, items: [] } };
   if (name === "application_request_list") return previewApplicationRequestList(args, scope);
+  // Network tools of the matrix: empty in the demo (no sale or stock movement happens there).
+  if (name === "unit_network_notices") return scope ? { data: [] } : null;
+  if (name === "store_network_pending") return scope && networkAdmin ? { data: { today: new Date().toISOString().slice(0, 10), counts: [], items: [] } } : null;
+  if (name === "store_network_stock") return scope && networkAdmin ? { data: { page: 1, total: 0, products: [] } } : null;
+  if (name === "store_network_transfers" || name === "network_notices_overview") return scope && networkAdmin ? { data: { page: 1, items: [] } } : null;
+  if (name === "network_store_defaults" || name === "network_goals") return scope && networkAdmin ? { data: [] } : null;
   if (name === "read_audited_sale_contract") {
     if (actorId === PREVIEW_FIELD_ID) return { data: [] };
     const contract = table("sale_contracts").find(row => row.sale_id === args.p_sale_id && (!scope || row.store_id === scope));

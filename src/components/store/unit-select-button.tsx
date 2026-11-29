@@ -7,7 +7,7 @@ import { TAB_UNIT_KEY } from "@/lib/store/active-unit.mjs";
 
 export type UnitDestination =
   | "financeiro" | "caixa" | "recebimentos" | "revisao" | "mensalidade" | "antecipacoes-enviadas"
-  | "solicitacao" | "ficha" | "balcao" | "pos-venda" | "pos-venda-balcao";
+  | "solicitacao" | "ficha" | "suporte" | "balcao" | "pos-venda" | "pos-venda-balcao";
 
 export function UnitSelectButton({ unitId, className, children, disabled = false, destination, day, recordId, caseId, autoSubmit = false }: { unitId: string; className?: string; children: ReactNode; disabled?: boolean; destination?: UnitDestination; day?: string; recordId?: string | null; caseId?: string; autoSubmit?: boolean }) {
   const [pending, startTransition] = useTransition();
