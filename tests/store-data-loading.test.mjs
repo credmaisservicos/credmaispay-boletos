@@ -99,7 +99,8 @@ test("store TV uses the exact valid-approval count and displays unavailable on f
 function nodes(tree, predicate) {
   if (Array.isArray(tree)) return tree.flatMap((node) => nodes(node, predicate));
   if (!tree || typeof tree !== "object") return [];
-  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
+  // ListToolbar keeps the less used fields in its `filters` prop.
+  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate), ...nodes(tree.props?.filters, predicate)];
 }
 
 function applications() {
@@ -252,8 +253,8 @@ test("an unavailable seller filter keeps the controls without loading or exporti
     assert.equal(sellerSelect.props.defaultValue, params.quem);
     assert.ok(nodes(sellerSelect, (node) => node.type === "option" && node.props.value === params.quem).length);
     assert.equal(nodes(tree, (node) => node.type === "ErrorNote")[0].props.retry ?? false, Boolean(memberError));
-    const [filters] = nodes(tree, (node) => node.type === "StoreActiveFilters");
-    assert.ok(filters.props.items.some((item) => item.href === "/loja/solicitacoes?filtro=vendidas&ordem=valor"));
+    const [toolbar] = nodes(tree, (node) => node.type === "ListToolbar");
+    assert.ok(toolbar.props.active.some((item) => item.removeHref === "/loja/solicitacoes?filtro=vendidas&ordem=valor"));
     assert.equal(nodes(tree, (node) => node.type === "a" && node.props.href.includes("/solicitacoes/exportar")).length, 0);
     await render({ filtro: "vendidas", ordem: "valor" });
     assert.equal(requests[0].p_author, null);

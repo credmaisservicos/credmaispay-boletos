@@ -15,7 +15,8 @@
 .lt-search > svg { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }
 .lt-search > input { width: 100%; min-height: 42px; padding: 0 14px 0 38px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft, var(--surface)); }
 .lt-search > input:focus { border-color: var(--ink); background: var(--surface); }
-.lt-sort > select { min-height: 42px; padding: 0 34px 0 14px; border: 1px solid var(--line); border-radius: 999px; background-color: var(--surface); font-weight: 600; }
+.list-toolbar .lt-sort > select { height: 42px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 1.2;
+  min-height: 42px; padding: 0 34px 0 14px; border: 1px solid var(--line); border-radius: 999px; background-color: var(--surface); font-weight: 600; }
 .lt-more { position: relative; }
 .lt-more > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px;
   font-weight: 600; cursor: pointer; list-style: none; background: var(--surface); }

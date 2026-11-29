@@ -1,7 +1,7 @@
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 import { ActionMenu } from "@/components/action-menu";
-import { SearchForm } from "@/components/search-form";
-import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { StoreResultSummary } from "@/components/store/list-controls";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { storeApplicationStep, storeSaleStep, type StoreSaleStep } from "@/lib/workflow/store-sale";
 import { storeListPage } from "@/lib/store/list-filters";
@@ -35,6 +35,8 @@ function waitedFor(iso: string) {
 }
 /** Familiar status counts for the options that describe the loaded list. */
 const COUNTED_GROUPS = ["todas", "acao", "documentos", "aprovadas", "andamento", "rascunhos", "vendidas"];
+// The daily groups are tabs; the others stay in the Filtros panel.
+const TAB_GROUPS = ["todas", "acao", "andamento", "contrato", "vendidas"];
 
 export default async function StoreApplicationsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; de?: string; ate?: string; min?: string; max?: string; pagina?: string; quem?: string; ordem?: string; loja?: string; ver?: string; visao?: string; lote?: string; ref?: string }> }) {
   const { client, storeId, user, membership } = await requireStoreCan("propostas_ler");
@@ -176,43 +178,28 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       {canSell && <div className="ob-acts"><Link href={returnParam ? `/loja/solicitacoes/nova?${returnParam}` : "/loja/solicitacoes/nova"} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link><ActionMenu label="Mais opções" title="Solicitações"><Link className="button-secondary" href="/loja/simulador"><Calculator size={16} aria-hidden /> Simular parcelas</Link></ActionMenu></div>}
     </header>
     <section className="panel">
-      <SearchForm key={hrefFor(group.key)} to="/loja/solicitacoes" className="ob-work-filters" role="search">
-        {atStore && <input type="hidden" name="loja" value="1" />}
-        <div className="ob-list-tools">
-          <label className="ob-list-field ob-list-search" htmlFor="application-search">Buscar solicitação
-            <input id="application-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF, telefone ou protocolo" />
-          </label>
-          <label className="ob-list-field" htmlFor="store-status">Situação
-            <select id="store-status" name="filtro" defaultValue={group.key}>
-              {[...GROUPS, ...(GROUPS.includes(group) ? [] : [group])].map((item) => <option key={item.key} value={item.key}>{item.label}{listAvailable && COUNTED_GROUPS.includes(item.key) && " (" + countOf(item.key) + ")"}</option>)}
-            </select>
-          </label>
-          <button className="ob-btn is-dark" type="submit">Aplicar</button>
-        </div>
-        <details open={Boolean(from || to || params.min || params.max || params.quem || order !== "recentes")}>
-          <summary className="disclosure-button">Mais filtros</summary>
-          <div className="store-filter-grid">
-            <label className="store-filter-field" htmlFor="store-from">Criada a partir de<input id="store-from" name="de" type="date" defaultValue={from} max={to || undefined} /></label>
-            <label className="store-filter-field" htmlFor="store-to">Criada até<input id="store-to" name="ate" type="date" defaultValue={to} min={from || undefined} /></label>
-            <label className="store-filter-field" htmlFor="store-min">Valor mínimo (R$)<input id="store-min" name="min" inputMode="decimal" autoComplete="off" defaultValue={params.min ?? ""} placeholder="Ex.: 100,00" /></label>
-            <label className="store-filter-field" htmlFor="store-max">Valor máximo (R$)<input id="store-max" name="max" inputMode="decimal" autoComplete="off" defaultValue={params.max ?? ""} placeholder="Ex.: 2000,00" /></label>
-            {(memberList.length > 1 || params.quem) && <label className="store-filter-field" htmlFor="store-who">Quem cadastrou<select id="store-who" name="quem" defaultValue={params.quem ?? ""}><option value="">Toda a equipe</option><option value="eu">Só as minhas</option>{invalidAuthor && <option value={params.quem}>Vendedor indisponível</option>}{memberList.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)}</select></label>}
-            <label className="store-filter-field" htmlFor="store-order">Ordenação<select id="store-order" name="ordem" defaultValue={order}><option value="recentes">Mais recentes</option><option value="antigas">Mais antigas</option><option value="valor">Maior valor</option><option value="cliente">Cliente (A–Z)</option></select></label>
-          </div>
-          <nav className="chip-row !flex-wrap !overflow-visible" aria-label="Atalhos de período">
-            {periods.map((period) => { const active = from === period.de && to === period.ate; return <IntentLink key={period.key} className="filter-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</IntentLink>; })}
-          </nav>
-        </details>
-      </SearchForm>
-      <StoreActiveFilters items={activeFilters} clearHref="/loja/solicitacoes" />
+      <ListToolbar key={hrefFor(group.key)} action="/loja/solicitacoes" label="Filtrar solicitações" sealedSearch
+        search={{ name: "q", value: rawQuery, maxLength: 100, placeholder: "Nome, CPF, telefone ou protocolo" }}
+        sort={{ name: "ordem", value: order, options: [{ value: "recentes", label: "Mais recentes" }, { value: "antigas", label: "Mais antigas" }, { value: "valor", label: "Maior valor" }, { value: "cliente", label: "Cliente (A–Z)" }] }}
+        filterCount={[from, to, minCents !== null, maxCents !== null, params.quem, atStore].filter(Boolean).length}
+        filters={<>
+          <label htmlFor="store-status">Situação<select id="store-status" name="filtro" defaultValue={group.key}>
+            {[...GROUPS, ...(GROUPS.includes(group) ? [] : [group])].map((item) => <option key={item.key} value={item.key}>{item.label}{listAvailable && COUNTED_GROUPS.includes(item.key) && " (" + countOf(item.key) + ")"}</option>)}
+          </select></label>
+          <label htmlFor="store-from">Criada a partir de<input id="store-from" name="de" type="date" defaultValue={from} max={to || undefined} /></label>
+          <label htmlFor="store-to">Criada até<input id="store-to" name="ate" type="date" defaultValue={to} min={from || undefined} /></label>
+          <nav className="lt-active" aria-label="Atalhos de período">{periods.map((period) => { const active = from === period.de && to === period.ate; return <IntentLink key={period.key} className="lt-chip" href={linkWith(active ? { de: "", ate: "" } : { de: period.de, ate: period.ate })} aria-current={active ? "true" : undefined}>{period.label}</IntentLink>; })}</nav>
+          <label htmlFor="store-min">Valor mínimo (R$)<input id="store-min" name="min" inputMode="decimal" autoComplete="off" defaultValue={params.min ?? ""} placeholder="Ex.: 100,00" /></label>
+          <label htmlFor="store-max">Valor máximo (R$)<input id="store-max" name="max" inputMode="decimal" autoComplete="off" defaultValue={params.max ?? ""} placeholder="Ex.: 2000,00" /></label>
+          {(memberList.length > 1 || params.quem) && <label htmlFor="store-who">Quem cadastrou<select id="store-who" name="quem" defaultValue={params.quem ?? ""}><option value="">Toda a equipe</option><option value="eu">Só as minhas</option>{invalidAuthor && <option value={params.quem}>Vendedor indisponível</option>}{memberList.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)}</select></label>}
+          <label><input type="checkbox" name="loja" value="1" defaultChecked={atStore} /> Só cliente aguardando na loja ({waitingCount})</label>
+        </>}
+        active={activeFilters.filter((item) => !item.label.startsWith("Ordem:")).map((item) => ({ label: item.label, removeHref: item.href }))}
+        clearHref={activeFilters.length ? "/loja/solicitacoes" : undefined}
+        tabs={TAB_GROUPS.map((key) => ({ label: key === "todas" ? "Todas" : GROUPS.find((item) => item.key === key)!.label, href: hrefFor(key), count: !listAvailable ? undefined : key === "acao" ? actionCount : COUNTED_GROUPS.includes(key) ? countOf(key) : undefined, current: group.key === key }))} tabsLabel="Situação" />
       {params.visao === "erro" && <p className="form-error" role="alert">Não foi possível salvar ou remover o filtro. Use um nome curto e diferente dos outros (até 12 filtros).</p>}
       <StoreSavedFilters scope="solicitacoes" current={hrefFor(group.key, true, false).split("?")[1] ?? ""} views={savedViews ?? []} failed={Boolean(savedViewsError)} />
       {invalidRange && <ErrorNote>O início do período ou valor mínimo é maior que o final. Ajuste os campos ou limpe os filtros.</ErrorNote>}
-      <nav className="ob-chips" aria-label="Atalhos de trabalho">
-        {[["acao", "Precisa de ação"], ["andamento", "Em análise"], ["contrato", "Aguardando aceite"], ["vendidas", "Vendidas"]].map(([key, label]) =>
-          <IntentLink key={key} className="ob-chip" href={hrefFor(key)} aria-current={group.key === key ? "true" : undefined}>{label}{key === "acao" && listAvailable && <span className="chip-count">{actionCount}</span>}</IntentLink>)}
-        {(waitingCount > 0 || atStore) && <IntentLink className="ob-chip" href={linkWith({ loja: atStore ? "" : "1" })} aria-current={atStore ? "true" : undefined}>Cliente na loja <span className="chip-count">{waitingCount}</span></IntentLink>}
-      </nav>
       {invalidAuthor && <ErrorNote retry={membersUnavailable}>{membersUnavailable ? "Não foi possível verificar o vendedor. Tente novamente ou remova o filtro." : "Vendedor indisponível nesta unidade. Selecione outro ou remova o filtro."}</ErrorNote>}
       {result?.error && <ErrorNote retry>Falha ao carregar solicitações. Tente novamente.</ErrorNote>}
       {listAvailable && rows.length === 0 && (activeFilters.length === 0 && count === 0
