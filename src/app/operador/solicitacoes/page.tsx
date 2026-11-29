@@ -1,6 +1,6 @@
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 import { ActionMenu } from "@/components/action-menu";
-import { SearchForm } from "@/components/search-form";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
@@ -98,22 +98,14 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
     {params.erro && <div className="form-error" role="alert">{params.erro === "selecao" ? "Marque ao menos uma solicitação." : params.erro === "filtro" ? "Não foi possível salvar ou remover a visão. Use um nome de até 40 caracteres (limite de 10 filtros por operador)." : "Não foi possível atribuir. Atualize a página e tente de novo."}</div>}
     <section className="ob-card sl-list" aria-labelledby="sl-title">
       <div className="ob-head"><div><h2 id="sl-title">Lista de solicitações</h2>{storeFilter && <p>{storeName ?? "Loja selecionada"}</p>}</div></div>
-      <SearchForm key={hrefFor({})} to="/operador/solicitacoes" className="ob-list-tools" role="search">
-        {storeFilter && <input type="hidden" name="loja" value={storeFilter} />}
-        {compare && <input type="hidden" name="comparar" value="1" />}
-        {byStore && <input type="hidden" name="taxa" value="1" />}
-        <label className="ob-list-field ob-list-search" htmlFor="operator-search">Buscar solicitação
-          <input id="operator-search" name="q" type="search" defaultValue={ref && !canCredit ? "" : rawQuery} maxLength={100} autoComplete="off"
-            placeholder={canCredit ? "Cliente, telefone, CPF, protocolo ou loja" : "Cliente, telefone, protocolo ou loja"} />
-        </label>
-        <label className="ob-list-field" htmlFor="operator-status">Situação
-          <select id="operator-status" name="filtro" defaultValue={group.key}>{GROUPS.map((item) => <option key={item.key} value={item.key}>{item.label}{!result.error && " (" + requestGroupCount(result.status_counts, item.statuses) + ")"}</option>)}</select>
-        </label>
-        <button className="ob-btn is-dark" type="submit">Aplicar</button>
-      </SearchForm>
+      <ListToolbar key={hrefFor({})} action="/operador/solicitacoes" label="Filtrar solicitações" sealedSearch
+        hidden={{ filtro: group.key === "todas" ? "" : group.key, loja: storeFilter, comparar: compare ? "1" : "", taxa: byStore ? "1" : "" }}
+        search={{ name: "q", value: ref && !canCredit ? "" : rawQuery, maxLength: 100, placeholder: canCredit ? "Cliente, telefone, CPF, protocolo ou loja" : "Cliente, telefone, protocolo ou loja" }}
+        active={rawQuery || ref ? [{ label: ref && !canCredit ? "Busca informada" : `Busca: ${rawQuery}`, removeHref: (() => { const next = new URL(hrefFor({ ref: false }), "http://x"); next.searchParams.delete("q"); return next.pathname + next.search; })() }] : []}
+        clearHref={rawQuery || group.key !== "todas" ? (storeFilter ? "/operador/solicitacoes?loja=" + storeFilter : "/operador/solicitacoes") : undefined}
+        tabs={GROUPS.map((item) => ({ label: item.label, href: hrefFor({ key: item.key }), count: result.error ? undefined : requestGroupCount(result.status_counts, item.statuses), current: item.key === group.key }))} tabsLabel="Situação" />
       {!result.error && <div className="ob-list-meta">
         <span>{count} {count === 1 ? "solicitação" : "solicitações"}</span>
-        {(rawQuery || group.key !== "todas") && <Link href={storeFilter ? "/operador/solicitacoes?loja=" + storeFilter : "/operador/solicitacoes"}>Limpar filtros</Link>}
       </div>}
       <details className="sl-saved">
         <summary className="ob-chip">Visões salvas</summary>

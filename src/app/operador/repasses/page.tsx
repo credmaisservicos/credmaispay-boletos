@@ -2,6 +2,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/data-table";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { retryFailedPayouts } from "@/app/actions/improvements";
 import { Download } from "lucide-react";
 import { approveStoreAdvance, retryStorePayout } from "@/app/actions/payments";
@@ -233,21 +234,22 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
       <div className="ob-head"><div><h2>Histórico de envios</h2>{!error && <p>{total} {total === 1 ? "envio" : "envios"}{pages > 1 && " · página " + page + " de " + pages}</p>}</div>
         {canFinance && !error && <a className="ob-btn" href={"/operador/repasses/exportar?" + search({})}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}
       </div>
-      <form className="ob-list-tools" action="/operador/repasses#historico" role="search" key={search({}).toString()}>
-        <label className="ob-list-field ob-list-search" htmlFor="payout-q">Buscar envio
-          <input id="payout-q" type="search" name="q" defaultValue={filters.q} placeholder="Protocolo ou nome do cliente" minLength={3} maxLength={40} />
-        </label>
-        <label className="ob-list-field" htmlFor="payout-status">Situação
-          <select id="payout-status" name="filtro" defaultValue={filter.key}>{OPERATOR_PAYOUT_FILTERS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
-        </label>
-        <label className="ob-list-field" htmlFor="payout-store">Loja
-          <select id="payout-store" name="loja" defaultValue={filters.store}><option value="">Todas as lojas</option>{(storeOptions ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-        </label>
-        <label className="ob-list-field" htmlFor="payout-from">Gerado de<input id="payout-from" type="date" name="de" defaultValue={filters.from} /></label>
-        <label className="ob-list-field" htmlFor="payout-to">Gerado até<input id="payout-to" type="date" name="ate" defaultValue={filters.to} /></label>
-        <button className="ob-btn is-dark" type="submit">Aplicar</button>
-      </form>
-      {filtered && <div className="ob-list-meta"><Link href={hrefFor({ loja: "", de: "", ate: "", q: "" }) + "#historico"}>Limpar busca, loja e datas</Link></div>}
+      <ListToolbar key={search({}).toString()} action="/operador/repasses#historico" label="Filtrar histórico de envios" hidden={{ filtro: filter.key }}
+        search={{ name: "q", value: filters.q, maxLength: 40, placeholder: "Protocolo ou nome do cliente" }}
+        filterCount={[filters.store, filters.from, filters.to].filter(Boolean).length}
+        filters={<>
+          <label htmlFor="payout-store">Loja<select id="payout-store" name="loja" defaultValue={filters.store}><option value="">Todas as lojas</option>{(storeOptions ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+          <label htmlFor="payout-from">Gerado de<input id="payout-from" type="date" name="de" defaultValue={filters.from} /></label>
+          <label htmlFor="payout-to">Gerado até<input id="payout-to" type="date" name="ate" defaultValue={filters.to} /></label>
+        </>}
+        active={[
+          ...(filters.q ? [{ label: `Busca: ${filters.q}`, removeHref: hrefFor({ q: "" }) + "#historico" }] : []),
+          ...(filters.store ? [{ label: `Loja: ${(storeOptions ?? []).find((store) => store.id === filters.store)?.name ?? "selecionada"}`, removeHref: hrefFor({ loja: "" }) + "#historico" }] : []),
+          ...(filters.from ? [{ label: `Desde ${filters.from.split("-").reverse().join("/")}`, removeHref: hrefFor({ de: "" }) + "#historico" }] : []),
+          ...(filters.to ? [{ label: `Até ${filters.to.split("-").reverse().join("/")}`, removeHref: hrefFor({ ate: "" }) + "#historico" }] : []),
+        ]}
+        clearHref={filtered ? hrefFor({ loja: "", de: "", ate: "", q: "" }) + "#historico" : undefined}
+        tabs={OPERATOR_PAYOUT_FILTERS.map((item) => ({ label: item.label, href: `/operador/repasses?${new URLSearchParams([...search({}).entries()].filter(([key]) => key !== "filtro" && key !== "pagina").concat([["filtro", item.key]]))}#historico`, current: item.key === filter.key }))} tabsLabel="Situação" />
       {error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
       {!error && payouts.length === 0 && <EmptyState>{filtered ? "Nenhuma antecipação com estes filtros." : EMPTY[filter.status ?? ""] ?? "Nenhuma antecipação ainda. Ela surge quando o contrato é aceito e a entrada é paga (ou não há entrada)."}</EmptyState>}
       {payouts.length > 0 && <TableScroll label="Histórico de antecipações" className="rp-scroll"><table className="rp-table">

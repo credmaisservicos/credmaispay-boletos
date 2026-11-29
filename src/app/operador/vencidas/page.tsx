@@ -1,6 +1,7 @@
 import { TableScroll } from "@/components/ui/data-table";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { Handshake, Mail, MessageCircle, PhoneCall, X } from "lucide-react";
@@ -171,21 +172,17 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     <div className={picked || agenda.length ? "vc-work has-side" : "vc-work"}>
       <section id="lista-vencidas" tabIndex={-1} className="ob-card vc-list" aria-labelledby="vc-list-title">
         <div className="ob-head"><div><h2 id="vc-list-title">Em atraso</h2><p>Mais antigas primeiro</p></div><span className="ob-chip is-on">{error ? "—" : result?.total ?? 0}</span></div>
-        <form method="get" action="/operador/vencidas#lista-vencidas" className="ob-list-tools" role="search">
-          <label className="ob-list-field ob-list-search">Buscar parcela
-            <input name="q" type="search" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
-          </label>
-          <label className="ob-list-field">Loja
-            <select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select>
-          </label>
-          <label className="ob-list-field">Dias de atraso
-            <select name="faixa" defaultValue={bucket.key}>{BUCKETS.map((item) => <option key={item.key} value={item.key}>{OVERDUE_FILTER_LABELS[item.key]}</option>)}</select>
-          </label>
-          {params.mes && <input type="hidden" name="mes" value={recoveryPeriod.month} />}
-          {recoveryView && <input type="hidden" name="visao" value={recoveryView} />}
-          <button className="ob-btn is-dark" type="submit">Aplicar</button>
-          {(rawQuery || storeFilter || bucket.key !== "todas") && <Link className="ob-btn" href="/operador/vencidas#lista-vencidas">Limpar</Link>}
-        </form>
+        <ListToolbar action="/operador/vencidas#lista-vencidas" label="Filtrar parcelas vencidas"
+          hidden={{ faixa: bucket.key === "todas" ? "" : bucket.key, mes: params.mes ? recoveryPeriod.month : "", visao: recoveryView }}
+          search={{ name: "q", value: rawQuery, placeholder: "Cliente, protocolo ou loja" }}
+          filterCount={storeFilter ? 1 : 0}
+          filters={<label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>}
+          active={[
+            ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, removeHref: `${hrefFor(bucket.key, { q: "" })}#lista-vencidas` }] : []),
+            ...(storeFilter ? [{ label: `Loja: ${storeName.get(storeFilter) ?? "selecionada"}`, removeHref: `${hrefFor(bucket.key, { loja: "" })}#lista-vencidas` }] : []),
+          ]}
+          clearHref={rawQuery || storeFilter || bucket.key !== "todas" ? "/operador/vencidas#lista-vencidas" : undefined}
+          tabs={BUCKETS.map((item) => ({ label: OVERDUE_FILTER_LABELS[item.key], href: `${hrefFor(item.key)}#lista-vencidas`, current: item.key === bucket.key }))} tabsLabel="Dias de atraso" />
         <OperatorListSavedFilters scope="vencidas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
         {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
         {error && <ErrorNote retry>Não foi possível carregar as parcelas vencidas.</ErrorNote>}

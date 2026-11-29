@@ -1,6 +1,7 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { FinanceSummary } from "@/components/finance-workspace";
 import { ActionMenu } from "@/components/action-menu";
 import { FinancialForm } from "@/components/billing/financial-form";
@@ -239,16 +240,22 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
 
     {history ? <section className="ob-card">
       <div className="ob-head"><div><h2>Histórico de conferências</h2><p>{historyCount === null ? "Contagem indisponível" : `${historyCount} conferência(s) no recorte`} · data do registro original</p></div>{(!historyFilters.referencia || canTrace(historyFilters.referencia)) && <Link className="ob-btn" href={`/operador/auditoria?${new URLSearchParams({ grupo: "dinheiro", foco: "conciliacao", ...(canTrace(historyFilters.referencia) ? { referencia: historyFilters.referencia } : {}), ...(historyFilters.de ? { de: historyFilters.de } : {}), ...(historyFilters.ate ? { ate: historyFilters.ate } : {}) })}`}>Eventos de conciliação neste intervalo</Link>}</div>
-      <form method="get" className="form-grid cc-history-filters">
-        <input type="hidden" name="historico" value="1" />
-        <label className="form-field">Natureza<select name="natureza" defaultValue={historyFilters.natureza}><option value="">Todas</option>{Object.entries(HISTORY_DEAL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="form-field">Tratamento<select name="resolucao" defaultValue={historyFilters.resolucao}><option value="">Todos</option>{Object.entries(RESOLUTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="form-field">Situação<select name="situacao" defaultValue={historyFilters.situacao}><option value="">Todas</option>{Object.entries(HISTORY_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="form-field">Referência exata<input name="referencia" maxLength={120} defaultValue={historyFilters.referencia} /></label>
-        <label className="form-field">Registrada de<input name="de" type="date" defaultValue={historyFilters.de} /></label>
-        <label className="form-field">Registrada até<input name="ate" type="date" defaultValue={historyFilters.ate} /></label>
-        <div className="form-field-wide ob-acts"><button className="ob-btn is-dark" type="submit">Filtrar histórico</button>{Object.values(historyFilters).some(Boolean) && <Link className="ob-btn" href="/operador/conciliacao?historico=1">Limpar</Link>}</div>
-      </form>
+      <ListToolbar action="/operador/conciliacao" label="Filtrar histórico de conferências" hidden={{ historico: "1" }}
+        search={{ name: "referencia", value: historyFilters.referencia, maxLength: 120, placeholder: "Referência exata (cobrança, evento ou protocolo)" }}
+        filterCount={[historyFilters.natureza, historyFilters.resolucao, historyFilters.situacao, historyFilters.de, historyFilters.ate].filter(Boolean).length}
+        filters={<>
+          <label>Natureza<select name="natureza" defaultValue={historyFilters.natureza}><option value="">Todas</option>{Object.entries(HISTORY_DEAL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Tratamento<select name="resolucao" defaultValue={historyFilters.resolucao}><option value="">Todos</option>{Object.entries(RESOLUTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Situação<select name="situacao" defaultValue={historyFilters.situacao}><option value="">Todas</option>{Object.entries(HISTORY_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Registrada de<input name="de" type="date" defaultValue={historyFilters.de} /></label>
+          <label>Registrada até<input name="ate" type="date" defaultValue={historyFilters.ate} /></label>
+        </>}
+        active={Object.entries(historyFilters).filter(([, value]) => value).map(([key, value]) => ({
+          label: key === "natureza" ? `Natureza: ${HISTORY_DEAL[value as keyof typeof HISTORY_DEAL] ?? value}` : key === "resolucao" ? `Tratamento: ${RESOLUTION_LABELS[value as keyof typeof RESOLUTION_LABELS] ?? value}`
+            : key === "situacao" ? `Situação: ${HISTORY_STATUS[value as keyof typeof HISTORY_STATUS] ?? value}` : key === "de" ? `Desde ${value.split("-").reverse().join("/")}` : key === "ate" ? `Até ${value.split("-").reverse().join("/")}` : `Referência: ${value}`,
+          removeHref: `/operador/conciliacao?${new URLSearchParams({ historico: "1", ...Object.fromEntries(Object.entries(historyFilters).filter(([name, item]) => item && name !== key)) })}`,
+        }))}
+        clearHref={Object.values(historyFilters).some(Boolean) ? "/operador/conciliacao?historico=1" : undefined} />
       {historyError && <ErrorNote retry>Não foi possível carregar o histórico de conferências.</ErrorNote>}
       {historyError?.code === "PGRST103" && page > 1 && <Link className="ob-btn" href={historyHref()}>Voltar à primeira página</Link>}
       {teamError && <p className="ob-quiet">Os nomes dos responsáveis estão indisponíveis. O registro mostra o identificador.</p>}

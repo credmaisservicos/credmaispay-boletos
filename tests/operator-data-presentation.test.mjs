@@ -137,9 +137,9 @@ test("payout summary and monthly failures never render zero metrics or an empty 
   assert.ok(failingStages.every(metric => metric.value === "Indisponível" && metric.detail === undefined));
   assert.equal(nodes(tree, node => node.type === "MonthBars").length, 0);
   assert.match(text(tree), /receber|carregar.*mês/i);
-  const statusOptions = nodes(tree, (node) => node.type === "option" && node.props.value === "pendentes");
-  assert.equal(statusOptions.length, 1);
-  assert.equal(text(statusOptions[0]), "Pendentes");
+  // The payout status is a tab of the shared filter bar.
+  const [toolbar] = nodes(tree, (node) => node.type === "ListToolbar");
+  assert.equal(toolbar.props.tabs.filter((tab) => tab.label === "Pendentes" && /filtro=pendentes/.test(tab.href)).length, 1);
   assert.match(text(tree), /Não foi possível carregar o resumo das antecipações/);
   assert.doesNotMatch(text(tree), /Envios concluídos\s*0/);
 });
