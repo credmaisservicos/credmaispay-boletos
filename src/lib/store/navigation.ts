@@ -1,6 +1,6 @@
 import {
   Bell, Building2, Calculator, CalendarClock, FileText, History, Home, Inbox, LifeBuoy,
-  KeyRound, LineChart, Megaphone, Monitor, Package, Receipt, Search, SearchCheck, ShoppingBag, UserRound, Users, Wallet,
+  LineChart, Megaphone, Monitor, Package, Receipt, Search, SearchCheck, Settings, ShoppingBag, UserRound, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { storeCan, type StaffPermissions } from "./permissions";
@@ -80,15 +80,18 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
     ] },
     ...(money.length ? [{ label: "Dinheiro", items: [navModule(finance ? "Financeiro" : monthly.label, Wallet, ...money)] }] : []),
     { label: "Minha loja", items: [
-      page(Building2, "/perfil", "Dados da loja", "Confira os contatos, o endereço e a apresentação da unidade."),
-      page(UserRound, "/conta", "Minha conta", "Atualize sua senha, confira seus acessos e gerencie a verificação em duas etapas."),
+      // One settings area: each page keeps its route and its own access check; the module shows them as tabs.
+      navModule("Configurações", Settings,
+        destination("/perfil", "Dados da loja", "Confira os contatos, o endereço e a apresentação da unidade."),
+        destination("/conta", "Minha conta e segurança", "Atualize sua senha, confira seus acessos e gerencie a verificação em duas etapas."),
+        destination("/notificacoes/preferencias", "Notificações", "Escolha quais avisos receber e por qual canal."),
+        ...(admin ? [destination("/equipe", "Equipe e acessos", "Confira quem tem acesso à unidade e revise as permissões.")] : []),
+        ...(can("repasses_ler") ? [destination("/repasses/conta", "Conta de recebimento", "Confira a chave Pix que recebe as antecipações.")] : []),
+        ...(admin ? [destination("/contratos", "Contratos", "Consulte os contratos de credenciamento da unidade."),
+          destination("/integracoes", "Integrações", "Crie e revogue chaves de API desta unidade.")] : [])),
       page(Megaphone, "/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
       ...(admin && networkAdmin ? [navModule("Matriz e filiais", Building2, { href: "/unidades", label: "Matriz e filiais", description: "Acompanhe a rede, escolha uma unidade ou gerencie as equipes." })]
         : admin && multiUnit ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),
-      ...(admin ? [
-        page(Users, "/equipe", "Equipe e acessos", "Confira quem tem acesso à unidade e revise as permissões."),
-        page(KeyRound, "/integracoes", "Integrações", "Crie e revogue chaves de API desta unidade."),
-      ] : []),
       navModule("Avisos", Bell,
         destination("/notificacoes", "Notificações", "Abra avisos de propostas, vendas e atendimentos."),
         destination("/comunicados", "Comunicados", "Leia os avisos enviados pela CredMaisPay.")),

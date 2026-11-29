@@ -1,7 +1,7 @@
 import "./conta.css";
 import Link from "next/link";
 import { z } from "zod";
-import { MonitorSmartphone, ShieldCheck, Store } from "lucide-react";
+import { MonitorSmartphone, Store } from "lucide-react";
 import { signOutOtherStoreDevices } from "@/app/actions/store-edits";
 import { AccountPanel, verifiedFactor } from "@/components/account-panel";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -42,21 +42,6 @@ export default async function StoreAccountPage({ searchParams }: { searchParams:
         {showOnboarding && <Link className="ob-chip" href="#credenciamento">Credenciamento</Link>}
         {unit.multi && <Link className="ob-chip" href="#unidades">Unidades</Link>}
       </nav>
-      <section className={`ob-card ls-account-2fa om-rise${protectedAccount ? " is-on" : ""}`} aria-label="Verificação em duas etapas">
-        <div className="ls-shield">
-          <svg viewBox="0 0 120 120" aria-hidden className="ls-shield-art">{protectedAccount
-            ? <><circle cx="60" cy="60" r="52" pathLength="1000" className="om-draw" /><path d="M38 62 l15 15 l30 -32" pathLength="1000" className="om-draw" style={{ animationDelay: ".5s" }} /></>
-            : <><circle cx="60" cy="60" r="52" className="is-off" /><path d="M60 34 v34 M60 82 v4" /></>}</svg>
-          <div className="ls-shield-text">
-            <div className="ob-head"><h2><ShieldCheck size={16} className="mr-1 inline" aria-hidden="true" />Verificação em duas etapas</h2><span className={`ob-chip${protectedAccount ? " is-on" : ""}`}>{protectedAccount ? "Ativada" : "Desativada"}</span></div>
-            {protectedAccount ? <p>Seu acesso pede um segundo código{totp && phone ? " (aplicativo e telefone)" : totp ? " (aplicativo autenticador)" : " (código por mensagem)"}. Mantenha o aparelho cadastrado com você.</p> : <p>Escolha como receber o segundo código para proteger o acesso aos documentos dos clientes.</p>}
-            <div className="ob-acts">
-              <Link className="ob-btn" href="#app-autenticador">Aplicativo autenticador</Link>
-              <Link className="ob-btn" href="#codigo-mensagem">Código por mensagem</Link>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
     <AccountPanel email={user.email ?? "—"} role={membership.role} storeName={storeName} since={user.created_at ? formatDateTime(user.created_at) : undefined} factor={verifiedFactor(user.factors)} phoneFactor={verifiedFactor(user.factors, "phone")} guidedMessageFactor />
     <div className="page-content pt-0">

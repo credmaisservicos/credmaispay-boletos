@@ -12,6 +12,13 @@ function formValues(form: HTMLFormElement) {
 
 const DraftOwner = createContext("");
 
+/** Number of fields whose value differs from the snapshot (multi-value fields count once). */
+function changedFields(form: HTMLFormElement, snapshot: string) {
+  const group = (pairs: [string, string][]) => { const map = new Map<string, string[]>(); for (const [name, value] of pairs) map.set(name, [...(map.get(name) ?? []), value]); return map; };
+  const before = group(snapshot ? JSON.parse(snapshot) : []), after = group(JSON.parse(formValues(form)));
+  return [...new Set([...before.keys(), ...after.keys()])].filter((name) => JSON.stringify(before.get(name) ?? []) !== JSON.stringify(after.get(name) ?? [])).length;
+}
+
 function restoreFormValues(form: HTMLFormElement, snapshot: string) {
   const values = new Map<string, string[]>();
   for (const [name, value] of JSON.parse(snapshot) as [string, string][]) values.set(name, [...(values.get(name) ?? []), value]);
@@ -31,6 +38,7 @@ export function SettingsForm({ children, formKey, ...props }: ComponentProps<"fo
   const ref = useRef<HTMLFormElement>(null);
   const initial = useRef("");
   const [dirty, setDirty] = useState(false);
+  const [changes, setChanges] = useState(0);
   const [recovery, setRecovery] = useState<string | null>(null);
   useEffect(() => {
     let mounted = true;
@@ -43,6 +51,7 @@ export function SettingsForm({ children, formKey, ...props }: ComponentProps<"fo
     if (!ref.current || !recovery) return;
     restoreFormValues(ref.current, recovery);
     setDirty(formValues(ref.current) !== initial.current);
+    setChanges(changedFields(ref.current, initial.current));
     setRecovery(null);
   };
   return <form {...props} ref={ref} data-settings-dirty={dirty ? "true" : undefined}
@@ -51,18 +60,27 @@ export function SettingsForm({ children, formKey, ...props }: ComponentProps<"fo
       const value = formValues(ref.current);
       const changed = value !== initial.current;
       setDirty(changed);
+      setChanges(changed ? Math.max(1, changedFields(ref.current, initial.current)) : 0);
       setRecovery(null);
       if (changed) drafts.set(draftKey, value); else drafts.delete(draftKey);
     }}
     onReset={() => {
       setDirty(false);
+      setChanges(0);
       setRecovery(null);
       drafts.delete(draftKey);
       queueMicrotask(() => { if (ref.current) initial.current = formValues(ref.current); });
     }}>
     {recovery && <div className="settings-dirty-note settings-draft-recovery" role="status"><span>Há uma edição não salva nesta aba. Você pode recuperá-la e revisar antes de salvar.</span><div><button type="button" className="button-secondary" onClick={recover}>Recuperar edição</button><button type="button" className="button-secondary" onClick={() => { if (window.confirm("Descartar esta edição não salva? Não será possível recuperá-la.")) { drafts.delete(draftKey); setRecovery(null); } }}>Descartar rascunho</button></div></div>}
-    {dirty && <p className="settings-dirty-note" role="status">Há alterações não salvas neste formulário.</p>}
     {children}
+    {dirty && <div className="settings-savebar" role="status">
+      <span>{changes === 1 ? "1 alteração não salva" : `${changes} alterações não salvas`}</span>
+      <div>
+        <button type="reset" className="button-secondary">Descartar</button>
+        {/* Clicks the form's own button, so its confirmation (impact, second approval) still runs. */}
+        <button type="button" className="button-primary" onClick={() => ref.current?.querySelector<HTMLButtonElement>("button[type=submit]:not(.settings-savebar button), button:not([type]):not(.settings-savebar button)")?.click()}>Salvar</button>
+      </div>
+    </div>}
   </form>;
 }
 

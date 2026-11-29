@@ -6,7 +6,8 @@ import { useEffect, useRef } from "react";
 import { ChevronLeft } from "lucide-react";
 import { SETTINGS_SECTIONS, legacySettingsSection, settingsHref } from "./sections";
 
-export function SettingsNavigation({ canAdmin }: { canAdmin: boolean }) {
+/** Keeps old links and focus working; the breadcrumb shows only when there is no settings menu (non-admins). */
+export function SettingsNavigation({ canAdmin, withMenu = false }: { canAdmin: boolean; withMenu?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const home = canAdmin ? "/operador/configuracoes" : "/operador/configuracoes/feriados";
@@ -26,7 +27,7 @@ export function SettingsNavigation({ canAdmin }: { canAdmin: boolean }) {
     if (changed && active) document.querySelector<HTMLElement>(".settings-page-heading h1[tabindex='-1']")?.focus();
   }, [pathname, active]);
 
-  if (pathname === home) return null;
+  if (withMenu || pathname === home) return null;
   return <nav className="settings-return" aria-label="Navegação das configurações">
     <Link href={home}><ChevronLeft size={16} aria-hidden="true" />Todas as configurações</Link>
     {active && <span aria-current="page">{active.label}</span>}

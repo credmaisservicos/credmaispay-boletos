@@ -12,6 +12,8 @@ test("settings search ignores accents, matches keywords, and keeps every option"
 
 test("settings shows category links without requiring expansion", () => {
   const source = readFileSync(new URL("../src/app/operador/configuracoes/page.tsx", import.meta.url), "utf8");
-  assert.match(source, /<section className="settings-category-card"[\s\S]+<ul className="settings-category-list">/);
-  assert.doesNotMatch(source, /<details className="settings-category-card"/);
+  const menu = readFileSync(new URL("../src/app/operador/configuracoes/settings-sidebar.tsx", import.meta.url), "utf8");
+  assert.match(source, /className="settings-overview-card"/);
+  assert.match(menu, /<ul>\{items\.map/);
+  assert.doesNotMatch(source + menu, /<details/);
 });
