@@ -78,6 +78,9 @@ A administração autorizada da matriz tem, em **Minhas unidades**:
 - **Metas**: meta mensal de vendas no crediário por unidade, a mesma meta da unidade que a loja vê, e o andamento do mês (`network_goals`, migration `202611280516`).
 - **Padrões**: compara e aplica a várias unidades as configurações que a loja controla: o que os funcionários veem e o alerta de saldo baixo das consultas (`apply_network_store_defaults`, migration `202611280515`).
 
+- **Visão geral**: entrada de **Matriz e filiais** com vendas do mês, solicitações em análise, pendências de hoje e antecipação a receber da rede e de cada unidade (`owner_units_summary` e `store_network_pending`).
+- **Dados das filiais**: telefone, e-mail e WhatsApp da ficha online de cada unidade, editados num lugar só e auditados na filial (`network_unit_contacts`, `update_network_unit_contacts`, migration `202611300534`). Razão social, documento e endereço continuam no cadastro conferido pela CredMaisPay.
+
 O alcance é sempre o de `private.network_units()`. Unidade fora da rede é recusada no banco.
 
 ## Catálogo da rede

@@ -8604,6 +8604,8 @@ export type Database = {
       end_user_sessions: { Args: { p_user_id: string }; Returns: number }
       ensure_monthly_deliveries: { Args: { p_month: string }; Returns: number }
       enqueue_overdue_store_webhooks: { Args: { p_limit?: number }; Returns: number }
+      network_unit_contacts: { Args: never; Returns: { store_id: string; name: string; neighborhood: string | null; city: string | null; state: string | null; is_head_office: boolean; phone: string | null; email: string | null; whatsapp: string | null; address: string | null }[] }
+      update_network_unit_contacts: { Args: { p_store_id: string; p_phone: string; p_email: string; p_whatsapp: string }; Returns: undefined }
       mark_external_provider_payment: { Args: { p_provider: string; p_event_id: string }; Returns: boolean }
       expire_operational_deliveries: { Args: never; Returns: number }
       expire_operator_alerts: { Args: { p_max_age?: string }; Returns: number }
