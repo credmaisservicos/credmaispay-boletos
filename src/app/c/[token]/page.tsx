@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoRefresh } from "@/components/auto-refresh";
 import Image from "next/image";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
@@ -180,7 +181,11 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         <CaptureForm token={token} contract={{ sha256: contract.sha256, documentOcr: contractDocumentOcrEnabled() }} />
       </> : <>
         <ContractDocument body={contract.body} pdfHref={`/c/${token}/contrato`} accepted={contract.status === "accepted"} />
-        {identity === "pending_review" && <p className="info-banner" role="status">Recebemos seu documento e suas selfies. A assinatura fica disponível neste navegador depois da conferência. Volte ao mesmo link em até 72 horas.</p>}
+        {identity === "pending_review" && <>
+          <p className="info-banner" role="status">Recebemos seu documento e suas selfies. Estamos conferindo, normalmente em menos de um minuto, e a assinatura aparece aqui sozinha. Se for preciso um analista, volte a este link neste navegador em até 72 horas.</p>
+          {/* The automatic check usually finishes within a minute: refresh for a few minutes, then stop. */}
+          <AutoRefresh seconds={8} forSeconds={240} />
+        </>}
         {identity === "unavailable" && <ErrorNote retry>A conferência de identidade está indisponível. Tente novamente ou fale com a loja onde fez a compra.</ErrorNote>}
         {identity === "closed" && <p className="form-error" role="status">Este link parou de aceitar capturas. Peça um novo link à loja onde comprou.</p>}
         {contractPending && (identity === null || identity === "ready") && <ContractAcceptForm token={token} sha256={contract.sha256} />}

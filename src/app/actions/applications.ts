@@ -469,11 +469,16 @@ export async function completeSale(formData: FormData) {
     }
   }
   if (saleId && storeCan(context.membership, "propostas_aceite") && storeCan(context.membership, "documentos_ler")) {
-    const linkRequest = new FormData();
-    linkRequest.set("sale_id", saleId);
-    linkRequest.set("send", "qr");
-    // A failed or concurrent link request leaves the confirmed sale available for manual sharing.
-    await shareSaleLinks({}, linkRequest).catch(() => undefined);
+    // Concluding the sale sends the acceptance link at once: WhatsApp first, then e-mail when WhatsApp was not
+    // delivered. A failed or concurrent request leaves the confirmed sale available for manual sharing (QR on screen).
+    const send = (channel: "whatsapp" | "email") => {
+      const linkRequest = new FormData();
+      linkRequest.set("sale_id", saleId);
+      linkRequest.set("send", channel);
+      return shareSaleLinks({}, linkRequest).catch(() => null);
+    };
+    const whatsapp = await send("whatsapp");
+    if (!whatsapp?.sent) await send("email");
   }
   revalidatePath("/loja");
   redirect(`${resultHref("venda=1", true)}#contrato`);

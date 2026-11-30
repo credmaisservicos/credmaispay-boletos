@@ -162,3 +162,6 @@
   .settings-sidebar:not(.is-index) .settings-sidebar-back { display: inline-flex; }
   .settings-shell:has(.settings-sidebar.is-index) .settings-overview { display: none; }
 }
+/* The global "rule on top" tile style strips padding and background; the settings cards keep their framed card look. */
+html:root .settings-shell .settings-overview-card { padding: 16px 36px 16px 16px; border-radius: 14px; background: var(--surface); }
+html:root .settings-shell .settings-overview-card:hover { background: var(--surface-soft); }

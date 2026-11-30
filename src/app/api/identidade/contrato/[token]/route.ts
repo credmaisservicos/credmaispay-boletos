@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { checkCustomerRequestOrigin } from "@/lib/customer/request-origin";
 import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
 import { CAPTURE_LIMITS, CAPTURE_TOKEN_PATTERN, newCaptureToken } from "@/lib/identity/capture";
 import { CONTRACT_IDENTITY_BUCKET, contractIdentityCaptureEnabled, contractIdentityChallenge, contractIdentityCookie, contractIdentityCookieOptions, contractIdentityMime } from "@/lib/identity/contract-capture";
+import { autoReviewContractIdentity } from "@/lib/identity/contract-auto-review";
 import { contractDocumentOcrEnabled } from "@/lib/identity/contract-document-ocr";
 import { publicOrigin } from "@/lib/public-origin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -49,7 +50,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   try { form = await readBoundedFormData(request, MAX_REQUEST_BYTES); }
   catch (error) { return reply(error instanceof BodyTooLargeError ? 413 : 400, "bad_images"); }
   if (form.get("consent") !== "yes") return reply(400, "consent_required");
-  const consentVersion = form.get("document_ocr_consent") === "yes" && contractDocumentOcrEnabled() ? 2 : 1;
+  // 3: automatic face comparison; 4: also the assisted CPF reading (only 4 can be approved without an analyst).
+  const consentVersion = form.get("document_ocr_consent") === "yes" && contractDocumentOcrEnabled() ? 4 : 3;
   const type = form.get("document_type");
   const bodySha = form.get("body_sha256");
   const rawFrames = form.getAll("frame");
@@ -80,7 +82,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       p_frame_sha256: frames.map((frame) => frame.sha256), p_consent_version: consentVersion,
     });
     if (!error) {
-      if (data === "submitted") return success();
+      if (data === "submitted") {
+        // The automatic check runs after the response; the contract page picks up an approval on its next refresh.
+        after(() => autoReviewContractIdentity(admin, id).catch(() => undefined));
+        return success();
+      }
       await discard();
       if (data === "pending_review" || data === "ready") return success();
       if (data === "closed") return reply(410, "closed");

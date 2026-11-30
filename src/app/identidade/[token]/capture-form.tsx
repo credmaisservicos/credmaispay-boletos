@@ -183,12 +183,12 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
         if (!event.target.checked) { stop(); setStep("idle"); }
       }} />
       <span>{contract
-        ? "Autorizo a CredMaisPay a conferir minha identidade para esta assinatura, comparando o documento e as fotos da câmera. O analista autorizado pode consultar as imagens durante a revisão, por até 72 horas. Depois da remoção das imagens, o registro da conferência fica vinculado ao contrato."
+        ? "Autorizo a CredMaisPay a conferir minha identidade para esta assinatura, comparando automaticamente meu rosto com a foto do documento. Se a conferência automática não confirmar, um analista autorizado revisa as imagens por até 72 horas. Depois da decisão as imagens são removidas e o registro da conferência fica vinculado ao contrato."
         : "Autorizo a CredMaisPay a comparar meu rosto, capturado agora pela câmera, com a foto do meu documento, apenas para conferir a identidade desta proposta. As imagens da câmera não ficam guardadas; só o resultado da comparação."}</span>
     </label>
     {contract?.documentOcr && <label className="cancel-confirm">
       <input type="checkbox" checked={documentOcrConsent} disabled={busy} onChange={(event) => setDocumentOcrConsent(event.target.checked)} />
-      <span>Autorizo a leitura assistida do CPF pela OpenAI. As imagens do documento serão enviadas para essa leitura. As selfies ficam na CredMaisPay. Esta opção é facultativa e a identidade continua sendo conferida por uma pessoa.</span>
+      <span>Autorizo a leitura do CPF do documento pela OpenAI, para confirmar que o documento é meu. Só as imagens do documento são enviadas; as selfies ficam na CredMaisPay. Com esta opção a conferência pode ser aprovada na hora. Sem ela, um analista confere.</span>
     </label>}
     {message && <p className="form-error" role="alert">{message}</p>}
     {(step === "camera" || step === "capturing") && <div className="identity-camera"><video ref={video} playsInline muted aria-label="Prévia da câmera" /><span className="identity-face-guide" aria-hidden="true" /></div>}

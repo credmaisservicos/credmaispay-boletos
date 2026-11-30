@@ -147,7 +147,8 @@ test("sale confirmation uses the recorded date and opens the link directly", asy
   form.set("first_due_on", "2026-12-20");
   await assert.rejects(complete(form), /venda=1#contrato/);
   assert.deepEqual(events.find(event => event.rpc === "complete_sale").args, { p_application_id: applicationId, p_first_due_on: "2026-12-10" });
-  assert.deepEqual(events.find(event => event.sale_id), { sale_id: saleId, send: "qr" });
+  // The link goes out at once: WhatsApp first and, when it was not delivered, e-mail.
+  assert.deepEqual(events.filter(event => event.sale_id), [{ sale_id: saleId, send: "whatsapp" }, { sale_id: saleId, send: "email" }]);
 });
 
 test("a past proposal date needs a valid replacement before the sale can be confirmed", async () => {

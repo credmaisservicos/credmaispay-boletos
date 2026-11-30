@@ -270,6 +270,40 @@ begin
             or public.review_contract_identity(v_proof, 'approved', 'Conferência QA') is distinct from 'review_incomplete' then
             raise exception 'OCR was repeated or replaced human review';
           end if;
+          -- Automatic check: only consent 4, once, and only a verified face without spoof signal plus the signer's CPF approve.
+          reset role;
+          perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+          set local role service_role;
+          if public.contract_identity_auto_input(v_proof) is not null then raise exception 'consent 2 was checked automatically'; end if;
+          reset role;
+          update private.contract_identity_verifications set consent_version = 4 where id = v_proof;
+          set local role service_role;
+          if public.contract_identity_auto_input(v_proof)->>'cpf' is distinct from v_cpf then raise exception 'automatic check input missing'; end if;
+          if public.contract_identity_auto_input(v_proof) is not null then raise exception 'automatic check ran twice'; end if;
+          if public.record_contract_identity_auto_review(v_proof, 'verified', 'no_signal', 'cpf_differs', '{}') is distinct from 'pending' then
+            raise exception 'a different CPF was approved automatically';
+          end if;
+          if public.record_contract_identity_auto_review(v_proof, 'verified', 'suspect', 'cpf_found', '{}') is distinct from 'pending' then
+            raise exception 'a spoof signal was approved automatically';
+          end if;
+          if public.record_contract_identity_auto_review(v_proof, 'failed', 'no_signal', 'cpf_found', '{}') is distinct from 'pending' then
+            raise exception 'a different face was approved automatically';
+          end if;
+          if public.contract_identity_portal_state(v_portal, v_challenge) is distinct from 'pending_review' then
+            raise exception 'a doubtful capture left the review queue';
+          end if;
+          if public.record_contract_identity_auto_review(v_proof, 'verified', 'no_signal', 'cpf_found', '{"cosine":0.9}') is distinct from 'approved' then
+            raise exception 'a matching capture was not approved automatically';
+          end if;
+          if public.contract_identity_portal_state(v_portal, v_challenge) is distinct from 'ready' then
+            raise exception 'an automatic approval did not open the signature';
+          end if;
+          reset role;
+          -- Back to a pending manual review so the rest of this script checks the analyst path.
+          update private.contract_identity_verifications set review_state = 'pending', reviewed_at = null, reviewed_by = null,
+            review_reason = null, verified_at = null, consent_version = 2 where id = v_proof;
+          perform set_config('request.jwt.claims', jsonb_build_object('sub', v_analyst, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+          set local role authenticated;
           foreach v_artifact in array array['document', 'document-back', 'frame-0', 'frame-1', 'frame-2'] loop
             if public.open_contract_identity_review_artifact(v_proof, v_artifact) is distinct from v_proof || '/' || v_artifact then
               raise exception 'authorized reviewer could not open %', v_artifact;

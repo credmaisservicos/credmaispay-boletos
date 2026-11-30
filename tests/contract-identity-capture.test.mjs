@@ -22,7 +22,8 @@ function setup({ state = "collect", outcome = "submitted", enabled = true, ocrEn
   };
   const nextResponse = { json: (body, init) => Object.assign(Response.json(body, init), { cookies: { set: (...args) => { calls.push({ cookie: args }); } } }) };
   const { POST } = loadTs("src/app/api/identidade/contrato/[token]/route.ts", {
-    "next/server": { NextResponse: nextResponse },
+    "next/server": { NextResponse: nextResponse, after: (task) => { calls.push("after"); task(); } },
+    "@/lib/identity/contract-auto-review": { autoReviewContractIdentity: async (_admin, id) => { calls.push({ autoReview: id }); return "pending"; } },
     "@/lib/identity/capture": capture,
     "@/lib/identity/contract-capture": { ...contractCapture, contractIdentityCaptureEnabled: () => enabled },
     "@/lib/identity/contract-document-ocr": { contractDocumentOcrEnabled: () => ocrEnabled },
@@ -53,7 +54,8 @@ test("pilot disabled or invalid portal link stops before reading any identity im
 });
 
 test("document OCR consent is optional and applies only with the configured pilot", async () => {
-  for (const [ocrEnabled, ocrConsent, expected] of [[false, true, 1], [true, false, 1], [true, true, 2]]) {
+  // 3: automatic face comparison only; 4: also the assisted CPF reading (the only one eligible for automatic approval).
+  for (const [ocrEnabled, ocrConsent, expected] of [[false, true, 3], [true, false, 3], [true, true, 4]]) {
     const s = setup({ ocrEnabled });
     assert.equal((await s.submit({ ocrConsent })).status, 200);
     assert.equal(s.calls.find((item) => item.name === "submit_contract_identity_capture").args.p_consent_version, expected);
@@ -65,6 +67,7 @@ test("capture hashes uploaded images and uses a server-issued browser challenge"
   const response = await s.submit();
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true });
+  assert.ok(s.calls.includes("after") && s.calls.some((item) => item.autoReview), "the automatic check is scheduled after the response");
   const uploads = s.calls.filter((item) => item.bucket);
   const { args } = s.calls.find((item) => item.name === "submit_contract_identity_capture");
   const { cookie } = s.calls.find((item) => item.cookie);
