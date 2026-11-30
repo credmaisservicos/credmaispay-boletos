@@ -113,8 +113,17 @@ test("stale received event for a payment outside CredMaisPay does not create a p
   const s = setup({ event: "PAYMENT_RECEIVED", payment: { id: "pay_1", customer: "cus_1", billingType: "PIX", value: 10, status: "CONFIRMED", externalReference: "external", paymentDate: "2026-11-09" }, settlementOutcome: "unknown_charge" });
   const r = await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } });
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).outcome, "operator_review");
+  assert.equal((await r.json()).outcome, "external_payment");
+  assert.ok(s.calls.some(item => item.rpc === "mark_external_provider_payment" && item.args.p_event_id === "production:evt_1"));
+  assert.ok(!s.calls.includes("flag_payment_review"));
   assert.ok(!s.writes.some(({ table, data }) => table === "asaas_webhook_anomalies" && data.reason === "payment_received_status_pending"));
+});
+test("an unknown payment that carries an app reference still goes to operator review", async () => {
+  const s = setup({ event: "PAYMENT_RECEIVED", payment: { id: "pay_1", customer: "cus_1", billingType: "PIX", value: 10, netValue: 9, status: "RECEIVED",
+    externalReference: "installment:10000000-0000-4000-8000-000000000001", paymentDate: "2026-11-09" }, settlementOutcome: "unknown_charge" });
+  const r = await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } });
+  assert.equal((await r.json()).outcome, "operator_review");
+  assert.ok(!s.calls.some(item => item.rpc === "mark_external_provider_payment"));
 });
 test("stale received event for a Pix Automático entry is logged before it can be attached", async () => {
   const s = setup({ event: "PAYMENT_RECEIVED", payment: { id: "pay_1", customer: "cus_1", billingType: "PIX", value: 10, status: "CONFIRMED", pixQrCodeId: "qr_1" } });

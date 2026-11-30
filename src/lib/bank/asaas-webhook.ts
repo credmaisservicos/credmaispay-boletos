@@ -6,6 +6,9 @@ import { PIX_INSTRUCTION_REFUSED, publishAutomaticPixFallback } from "@/lib/bank
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
+/** External references of every charge the app creates (see createCharge in asaas.ts). */
+const APP_CHARGE_REFERENCE = /^(installment|agreement_installment|entry|fee|fee_batch|topup|payoff|bundle):[0-9a-f-]{36}$/i;
+
 const text = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 200 ? value : null;
 const json = NextResponse.json;
 const UNATTACHED_GRACE_MS = 10 * 60_000;
@@ -146,6 +149,13 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
       const { data: outcome, error } = await admin.rpc("record_provider_payment", { p_provider: "asaas", p_event_id: eventId, p_charge_id: chargeId,
         p_amount_cents: gross, p_paid_at: paidAt.toISOString() });
       if (error) return json({ error: "settlement_unavailable" }, { status: 503 });
+      // Money that did not come from the app (a Pix sent straight to the account key, a charge made by hand in the Asaas
+      // panel): no app reference and no local operation. It is logged as external and kept out of the reconciliation.
+      if (outcome === "unknown_charge" && !op && !APP_CHARGE_REFERENCE.test(payment.externalReference ?? "")) {
+        const { error: externalError } = await admin.rpc("mark_external_provider_payment", { p_provider: "asaas", p_event_id: eventId });
+        if (externalError) return json({ error: "review_unavailable" }, { status: 503 });
+        return done("external_payment");
+      }
       if (!["installment_paid", "entry_paid", "fee_paid", "topup_paid", "payoff_paid", "agreement_installment_paid", "bundle_paid", "duplicate"].includes(String(outcome))) {
         const { error: reviewError } = await admin.rpc("flag_payment_review", { p_charge_id: chargeId, p_outcome: String(outcome), p_amount_cents: gross });
         if (reviewError) return json({ error: "review_unavailable" }, { status: 503 });
