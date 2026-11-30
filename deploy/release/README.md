@@ -63,3 +63,5 @@ A ativação confere a reconstrução antes de substituir o contêiner. A cópia
 Para recriar a tag de rollback a partir do arquivo, execute `bash "$release/activate.sh" --restore-image production "$release"`. O comando deixa a imagem pronta para o procedimento de rollback. Registre a publicação em [docs/release/registro](../../docs/release/registro/modelo.md).
 
 Para preparar uma recuperação em host isolado, use o [roteiro de recuperação](../../docs/runbooks/recuperacao-desastre.md) com o snapshot completo e a exportação da imagem validada.
+
+Depois de cada ativação em produção, `activate.sh` mantém em `/opt/crediario-boletos/releases` só as 15 pastas mais recentes, a atual e a apontada por `rollback-basis.txt` (os pacotes antigos chegaram a ocupar 48 GB do disco compartilhado).

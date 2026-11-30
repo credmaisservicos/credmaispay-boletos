@@ -204,4 +204,17 @@ test "$(docker exec "$app" cat /app/.next/BUILD_ID)" = "$build_id"
 check_endpoints
 printf '%s\n' "$digest" > "activated-$target.txt"
 trap - EXIT INT TERM HUP
+
+# Old release folders only hold build packages and rollback archives (tens of GB on a shared disk). After a production
+# activation keep the 15 newest, the current one and the compact rollback basis. Pruning never fails the release.
+if [ "$target" = production ]; then
+  (
+    current_dir=$(basename -- "$PWD")
+    cd .. || exit 0
+    basis=$(sed -n '1s#/.*##p' rollback-basis.txt 2>/dev/null || true)
+    ls -1dt -- */ 2>/dev/null | sed 's#/$##' | grep -E '^[a-f0-9]{12,40}$' | tail -n +16 | while IFS= read -r dir; do
+      [ "$dir" = "$basis" ] || [ "$dir" = "$current_dir" ] || rm -rf -- "$dir"
+    done
+  ) || true
+fi
 printf '%s UTC %s %s rollback=%s\n' "$(date -u +%FT%TZ)" "$target" "$digest" "$rollback"
