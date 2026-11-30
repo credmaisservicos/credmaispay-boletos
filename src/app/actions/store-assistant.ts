@@ -12,10 +12,9 @@ const conversation = z.array(z.object({ role: z.enum(["user", "assistant"]), con
 
 export type StoreAssistantReply = { text: string } | { error: string };
 
-/** Store staff question to the AI assistant: re-checks the session, the permission and the daily quota on every call. */
+/** Store member question to the AI assistant: re-checks the session and the daily quota on every call. */
 export async function askStoreAssistantAction(messages: unknown): Promise<StoreAssistantReply> {
   const { client, membership, blocked, unit } = await requireStore(true);
-  if (!storeCan(membership, "suporte_ler")) return { error: "Seu perfil não tem acesso ao assistente. Fale com o responsável da loja." };
   if (!storeAssistantConfigured()) return { error: "O assistente está desligado no momento. Use a Central de ajuda em /loja/ajuda." };
   const parsed = conversation.safeParse(messages);
   if (!parsed.success) return { error: "Escreva a pergunta com pelo menos 3 letras (até 1.500 caracteres)." };

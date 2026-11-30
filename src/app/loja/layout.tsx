@@ -53,7 +53,8 @@ export default async function StoreLayout({ children }: { children: ReactNode })
     {unit.multi && <UnitGuard unitId={storeId} />}
     <PreviewStrip area="store" />
     <ConnectionNotice />
-    {!blocked && storeCan(membership, "suporte_ler") && storeAssistantConfigured() && <StoreAssistant />}
+    {/* Every member, including a blocked unit: it only explains the panel from the guides and sees no customer data. */}
+    {!preview && storeAssistantConfigured() && <StoreAssistant />}
     {upcoming.success && <div className="info-banner" role="status">
       Há uma atualização do contrato da unidade prevista para {formatDay(upcoming.data.effective_on)}.
       <Link href="/loja/contratos#alteracao-contratual" className="button-secondary ml-2">Ver mudanças</Link>
