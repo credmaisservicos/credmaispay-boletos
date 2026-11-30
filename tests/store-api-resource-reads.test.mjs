@@ -51,3 +51,29 @@ test("cursor preserves the timestamp precision and the returning row is restrict
   assert.equal((await fixture.listStoreApiResources(new Request(url), "antecipacoes")).status, 400);
   assert.deepEqual(fixture.calls.at(-1), ["scope", "antecipacoes:ler"]);
 });
+
+test("the change feed resumes from its own cursor, keeps the cursor when nothing changed and refuses mixed modes", async () => {
+  const item = { ...cursor, status: "paid", protocol: "CMP-2026-0001", sale_amount_cents: 10000, updated_at: cursor.created_at };
+  const fixture = resources({ data: { data: [item], next_position: cursor, has_more: false } });
+  const url = new URL("https://example.invalid/api/v1/vendas");
+  url.searchParams.set("alterados_desde", "2026-11-01T00:00:00-03:00");
+  const first = await (await fixture.listStoreApiResources(new Request(url), "vendas")).json();
+  assert.equal(first.has_more, false);
+  assert.equal(first.data[0].updated_at, cursor.created_at);
+  assert.deepEqual(fixture.calls.at(-1), ["list_store_api_changes", { p_key_id: auth.keyId, p_resource: "vendas", p_since: "2026-11-01T00:00:00-03:00",
+    p_limit: 50, p_after_at: null, p_after_id: null }]);
+  url.searchParams.set("cursor", first.next_cursor);
+  await fixture.listStoreApiResources(new Request(url), "vendas");
+  assert.deepEqual(fixture.calls.at(-1)[1], { p_key_id: auth.keyId, p_resource: "vendas", p_since: "2026-11-01T00:00:00-03:00",
+    p_limit: 50, p_after_at: cursor.created_at, p_after_id: cursor.id });
+
+  const idle = resources({ data: { data: [], next_position: null, has_more: false } });
+  assert.equal((await (await idle.listStoreApiResources(new Request(url), "vendas")).json()).next_cursor, first.next_cursor);
+
+  const pages = new URL("https://example.invalid/api/v1/vendas");
+  pages.searchParams.set("desde", "2026-11-01T00:00:00-03:00");
+  pages.searchParams.set("cursor", first.next_cursor);
+  assert.equal((await fixture.listStoreApiResources(new Request(pages), "vendas")).status, 400);
+  url.searchParams.set("desde", "2026-11-01T00:00:00-03:00");
+  assert.equal((await fixture.listStoreApiResources(new Request(url), "vendas")).status, 400);
+});

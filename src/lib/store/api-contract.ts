@@ -21,19 +21,20 @@ export const lookup = {
   solicitacoes: { field: protocol, data: z.object({ protocol, status: z.string(), submitted_at: instant, updated_at: instant }) },
 };
 export const pages = {
-  vendas: z.array(z.object({ ...position.shape, status: z.string(), protocol, sale_amount_cents: money })),
+  vendas: z.array(z.object({ ...position.shape, status: z.string(), protocol, sale_amount_cents: money, updated_at: instant.optional() })),
   antecipacoes: z.array(z.object({ ...position.shape, status: z.string(), sale_id: z.uuid(), completed_at: instant.nullable(),
-    amount_cents: money, commission_cents: money, gross_cents: money })),
+    amount_cents: money, commission_cents: money, gross_cents: money, updated_at: instant.optional() })),
   produtos: z.array(z.object({ ...position.shape, name: z.string(), sku: z.string().nullable(), brand: z.string().nullable(),
     barcode: z.string().nullable(), price_cents: money, kind: z.enum(["product", "service"]), stock_qty: z.number().int().nullable(), active: z.boolean(),
     updated_at: instant })),
   clientes: z.array(z.object({ ...position.shape, cpf: z.string(), full_name: z.string(), phone: z.string(), email: z.string().nullable(),
-    updated_at: instant })),
+    updated_at: instant, archived: z.boolean().optional() })),
   parcelas: z.array(z.object({ ...position.shape, sale_id: z.uuid(), number: z.number().int().positive(), due_on: z.iso.date(),
     amount_cents: money, status: z.string(), paid_at: instant.nullable(), overdue: z.boolean(), boleto_url: z.string().nullable(),
-    digitable_line: z.string().nullable() })),
+    digitable_line: z.string().nullable(), updated_at: instant.optional() })),
 };
-export const paginated = (resource: keyof typeof pages) => z.object({ data: pages[resource], next_cursor: cursorParam.nullable() });
+export const paginated = (resource: keyof typeof pages) => z.object({ data: pages[resource], next_cursor: cursorParam.nullable(),
+  has_more: z.boolean().optional() });
 
 const row = z.record(z.string(), z.unknown());
 export const importBody = z.union([row, z.array(row).min(1).max(500)]);

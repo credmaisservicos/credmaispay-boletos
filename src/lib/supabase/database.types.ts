@@ -9048,6 +9048,8 @@ export type Database = {
       lookup_store_api_resource: { Args: { p_key_id: string; p_resource: string; p_lookup: string }; Returns: Json | null }
       list_store_api_resources: { Args: { p_key_id: string; p_resource: string; p_since: string; p_limit: number;
         p_before_at: string | null; p_before_id: string | null }; Returns: Json }
+      list_store_api_changes: { Args: { p_key_id: string; p_resource: string; p_since: string; p_limit: number;
+        p_after_at: string | null; p_after_id: string | null }; Returns: Json }
       purge_store_api_request_buckets: { Args: never; Returns: number }
       store_customer_transfer_options: { Args: { p_customer_id: string }; Returns: Json }
       can_edit_delegated_branch_team: { Args: never; Returns: boolean }

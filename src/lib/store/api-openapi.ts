@@ -18,7 +18,8 @@ const exampleDate = "2026-11-22T10:15:00-03:00";
 const saleId = "01000000-0000-4000-8000-000000000003";
 const exampleProtocol = "CMP-2026-000001";
 const standardErrors = ["invalid_key", "insufficient_scope", "rate_limit", "api_unavailable"] as const;
-const listParams = [param("desde", "query", instant, true, "2026-11-01T00:00:00-03:00"),
+const listParams = [param("desde", "query", instant, false, "2026-11-01T00:00:00-03:00", "Registros criados desde a data, do mais novo ao mais antigo. Informe desde ou alterados_desde."),
+  param("alterados_desde", "query", instant, false, undefined, "Sincronização: registros criados ou alterados desde a data, do mais antigo ao mais novo. Guarde o next_cursor e envie-o na próxima chamada com a mesma data; com has_more falso, já está em dia."),
   param("limite", "query", limitParam, false, "50", "Até 100 registros. O padrão é 50."), param("cursor", "query", cursorParam, false)];
 const writeParams = [param("Idempotency-Key", "header", idempotencyParam, true, "importacao-qa-001"),
   param("modo", "query", modeParam, false, "fill_missing", "Completar campos vazios é o padrão. Para sobrescrever os campos informados, use overwrite.")];

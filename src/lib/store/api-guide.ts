@@ -28,6 +28,7 @@ export const webhookGuide = {
     "Em Minha loja › Integrações, confirme o endereço HTTPS público na porta 443 com a verificação em duas etapas. Guarde o segredo de assinatura em um cofre. O painel o mostra uma vez. Clientes e documentos não entram no corpo do webhook.",
     "Leia X-CredMaisPay-Signature no formato t=<segundos Unix>,v1=<hexadecimal>. Calcule HMAC-SHA256 de t + '.' + corpo UTF-8 original. Use o segredo como texto UTF-8 e compare em tempo constante. Rejeite assinaturas antigas ou inválidas antes de usar o JSON.",
     "Use o id do evento para ignorar duplicatas. Responda com HTTP 2xx após gravar o recebimento. As tentativas automáticas usam espera crescente por até 24 horas. O histórico permite reenviar falhas com o mesmo id.",
+    "Sincronização: chame a listagem com alterados_desde e repita com next_cursor enquanto has_more for verdadeiro. Guarde o último next_cursor e use-o na próxima rodada com a mesma data. Alterações aparecem após 1 minuto. Cadastros arquivados vêm com archived verdadeiro e produtos desativados com active falso.",
     "Solicitações: envie ao cliente o link /ficha/<slug>?ref=<origem> da unidade (ref: até 40 caracteres a-z, 0-9, - ou _). A análise é humana. A venda nasce do aceite do contrato e os boletos saem automaticamente.",
   ],
   types: Object.keys(webhookEventData),
