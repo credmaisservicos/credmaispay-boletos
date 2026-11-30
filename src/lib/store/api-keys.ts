@@ -8,6 +8,7 @@ export const API_KEY_SCOPES = {
   "solicitacoes:ler": "Consultar situação de solicitações",
   "vendas:ler": "Consultar resumo das vendas",
   "antecipacoes:ler": "Consultar antecipações",
+  "parcelas:ler": "Consultar parcelas, boletos e atrasos",
 } as const;
 
 export type ApiKeyScope = keyof typeof API_KEY_SCOPES;

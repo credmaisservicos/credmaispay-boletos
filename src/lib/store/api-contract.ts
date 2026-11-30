@@ -26,6 +26,11 @@ export const pages = {
     amount_cents: money, commission_cents: money, gross_cents: money })),
   produtos: z.array(z.object({ ...position.shape, name: z.string(), sku: z.string().nullable(), brand: z.string().nullable(),
     barcode: z.string().nullable(), price_cents: money, stock_qty: z.number().int().nullable(), active: z.boolean(), updated_at: instant })),
+  clientes: z.array(z.object({ ...position.shape, cpf: z.string(), full_name: z.string(), phone: z.string(), email: z.string().nullable(),
+    updated_at: instant })),
+  parcelas: z.array(z.object({ ...position.shape, sale_id: z.uuid(), number: z.number().int().positive(), due_on: z.iso.date(),
+    amount_cents: money, status: z.string(), paid_at: instant.nullable(), overdue: z.boolean(), boleto_url: z.string().nullable(),
+    digitable_line: z.string().nullable() })),
 };
 export const paginated = (resource: keyof typeof pages) => z.object({ data: pages[resource], next_cursor: cursorParam.nullable() });
 
