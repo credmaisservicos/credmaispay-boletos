@@ -1,5 +1,9 @@
 /* One filter bar for every list (ListToolbar): tabs, search + sort + "Filtros" panel, active filter chips. */
 .list-toolbar { display: grid; gap: 10px; margin: 4px 0 14px; min-width: 0; }
+/* Inside a flex card the bar takes the free width, and page styles that size inputs cannot shrink the search field. */
+.list-toolbar { flex: 1 1 auto; }
+.list-toolbar .lt-search > input[type="search"] { width: 100%; max-width: none; flex: 1 1 auto; padding-inline-start: 38px; }
+@media (min-width: 1280px) { .lt-search { flex-basis: 420px; } }
 
 .lt-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .lt-tabs::-webkit-scrollbar { display: none; }

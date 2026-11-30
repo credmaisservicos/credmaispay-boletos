@@ -128,7 +128,7 @@ test("the help tour uses visible controls and skips steps without a reachable ta
   const targets = {
     '.sidebar-nav a[href="/loja"]': [target(true)],
     ".mobile-tabbar": [target()],
-    '.ls-help-shortcuts a[href="/loja/solicitacoes/nova"]': [target()],
+    '.hc-shortcuts a[href="/loja/solicitacoes/nova"]': [target()],
     '.sidebar-nav a[href="/loja/simulador"]': [target(true)],
     "#help-search": [target()],
   };

@@ -27,6 +27,12 @@ export function StoreAssistant() {
 
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, pending]);
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
+  // Other screens (the help center) open the assistant with this event.
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("cmp:assistant-open", show);
+    return () => window.removeEventListener("cmp:assistant-open", show);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };

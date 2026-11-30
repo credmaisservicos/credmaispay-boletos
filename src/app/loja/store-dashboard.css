@@ -9,10 +9,13 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .bento-attention .terms-card { display: grid; gap: 10px; }
 .store-shell .bento-attention .terms-card .button-primary { justify-self: start; }
 
-.store-shell .bento-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas:
+/* The counter card spans the first rows; the tiles keep their natural height and the tools fill the space below them. */
+.store-shell .bento-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto 1fr;
+  grid-template-areas:
   "focus focus m1 m2"
   "focus focus m3 money"
-  "recent recent recent tools"
+  "focus focus tools tools"
+  "recent recent recent recent"
   "chart chart chart chart"
   "extras extras extras extras"; }
 .store-shell .bento-m1 { grid-area: m1; } .store-shell .bento-m2 { grid-area: m2; } .store-shell .bento-m3 { grid-area: m3; }

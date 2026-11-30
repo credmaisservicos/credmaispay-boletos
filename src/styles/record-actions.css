@@ -33,6 +33,13 @@ td > :is(.inline-actions, .ob-acts):has(> .record-actions) { display: grid; grid
 td:has(> :is(.inline-actions, .ob-acts) > .record-actions) { min-width: 12.25rem; }
 td > :is(.inline-actions, .ob-acts):has(> .record-actions) > :is(a, button, form, div, .record-actions) { width: 100%; justify-content: center; }
 td > :is(.inline-actions, .ob-acts):has(> .record-actions) :is(.record-actions-trigger, .modal-action-trigger, button) { width: 100%; justify-content: center; }
+/* Wide desktop screens: the row actions sit side by side, so each row keeps one line height. */
+@media (min-width: 1440px) {
+  td > :is(.inline-actions, .ob-acts):has(> .record-actions) { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 6px; width: auto !important; min-width: 0; }
+  td:has(> :is(.inline-actions, .ob-acts) > .record-actions) { min-width: 0; white-space: nowrap; }
+  td > :is(.inline-actions, .ob-acts):has(> .record-actions) > :is(a, button, form, div, .record-actions),
+  td > :is(.inline-actions, .ob-acts):has(> .record-actions) :is(.record-actions-trigger, .modal-action-trigger, button) { width: auto; }
+}
 /* A money value never breaks in the middle of the number. */
 td :is(strong, b):where(:first-child) { white-space: nowrap; }
 /* Paginated lists grow with the page: one scrollbar, never a second one inside the table. */

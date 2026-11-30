@@ -68,3 +68,9 @@ html:root .page-content.pk-page .pk-filters > .form-field > :is(input[type="sear
   .pk-frame { grid-row: auto; }
   .pk-values, .pk-actions { grid-column: 1 / -1; }
 }
+/* Wide desktop screens: two products per row instead of one stretched card. */
+@media (min-width: 1440px) {
+  .pk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pk-page .pk-card { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 200px); }
+}
+@media (min-width: 2200px) { .pk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
