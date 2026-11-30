@@ -144,6 +144,8 @@ export async function heartbeatWriteError(
 }
 
 export function backupOffsiteWarning(info: unknown) {
+  // BACKUP_OFFSITE_OPTIONAL=true records the owner's decision to keep backups only on the server.
+  if (process.env.BACKUP_OFFSITE_OPTIONAL === "true") return false;
   return typeof info === "string" && /(?:^|\s)offsite=not_configured(?:\s|$)/.test(info);
 }
 

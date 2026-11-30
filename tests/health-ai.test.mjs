@@ -34,3 +34,8 @@ test("Asaas anomaly panel shows the provider payment ID needed for reconciliatio
   assert.match(page, /select\("id, reason, recorded_event_type, recorded_remote_id, received_event_type, received_remote_id/);
   assert.match(page, /Asaas: \{row\.recorded_remote_id\} → \{row\.received_remote_id\}/);
 });
+
+test("the offsite warning respects the decision to keep backups only on the server", () => {
+  const { backupOffsiteWarning: optional } = loadTs("src/lib/health.ts", { "server-only": {} }, { BACKUP_OFFSITE_OPTIONAL: "true" });
+  assert.equal(optional("restore=ok storage=ok offsite=not_configured"), false);
+});

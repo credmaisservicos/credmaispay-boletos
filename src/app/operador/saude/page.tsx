@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RefreshCw } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ErrorNote } from "@/components/ui";
-import { aiBatchSummary, asaasConfigurationProblem, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, monthlyReportsScheduled, requiredHeartbeatJobs, scheduledHeartbeat, type Heartbeat } from "@/lib/health";
+import { aiBatchSummary, asaasConfigurationProblem, backupOffsiteWarning, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, monthlyReportsScheduled, requiredHeartbeatJobs, scheduledHeartbeat, type Heartbeat } from "@/lib/health";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
@@ -126,7 +126,7 @@ export default async function OperatorHealthPage() {
   if (asaasConfigProblem && !paused) problems.set("asaas_config", "configuração inválida");
   else problems.delete("asaas_config");
   const queues = ((checks ?? []) as { check_key: string; item_count: number }[]).map((row) => ({ ...row, count: Number(row.item_count), meta: HEALTH_CHECKS[row.check_key] }));
-  const offsiteMissing = String(byJob.get("backup")?.details?.info ?? "").includes("offsite=not_configured");
+  const offsiteMissing = backupOffsiteWarning(byJob.get("backup")?.details?.info);
   const healthDataErrors = [beatsError, checksError, failuresError, storesWithoutAccountError, anomalyError, providerMetricsError].filter(Boolean).length;
   const attention = queues.filter((row) => row.count > 0 && row.meta?.alert).length + problems.size + (storesWithoutAccount ? 1 : 0) + (offsiteMissing && !problems.has("backup") ? 1 : 0) + (anomalies?.length ? 1 : 0) + healthDataErrors;
   const alert = byJob.get("alerta");
