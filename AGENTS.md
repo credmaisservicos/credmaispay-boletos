@@ -29,6 +29,7 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 - Decisão de crédito é humana. Exceção: aprovação automática de casos fáceis, desligada por padrão e ligada só por administrador. O parecer da IA é só sugestão e nunca recusa nem bloqueia. Não adicione recusa automática, pontuação ou bloqueio sem decisão de produto.
 - Consulta de bureau só no produto definido, com confirmação de finalidade (LGPD); resultados nunca vão para a IA.
 - Os painéis da loja e do operador são separados e nunca se cruzam.
+- Frontend: siga `docs/arquitetura/frontend.md` (tokens, componentes, CSS de página sem `html:root`/`!important`, desenho para 1440–1920 px) e valide mudanças visuais com `pnpm visual`.
 - Mudanças de banco entram em migration. Em produção: backup (`pg_dumpall`) antes e aplicação com `psql -v ON_ERROR_STOP=1 --single-transaction`.
 
 ## Produção e infraestrutura

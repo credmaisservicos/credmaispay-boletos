@@ -1,0 +1,34 @@
+# Arquitetura do frontend
+
+Objetivo: telas organizadas e previsíveis, com o mesmo rigor do banco (regra num lugar só, contrato e teste). O alvo principal é a tela de computador (1280 a 1920 px); o celular é a adaptação.
+
+## Situação em 30/11/2026
+
+- 140 arquivos CSS (11,6 mil linhas), 635 seletores `html:root` e 130 `!important`, sem `@layer`.
+- Camadas visuais que se sobrepõem por ordem de importação: `globals.css` → `tokens.css` → `mono.css` (skin monocromático, carregado depois para vencer as páginas) → `skin.css` → CSS de área (`loja-wave`, `loja-mobile`, `store-lists`, `operador-wave`) → CSS de página.
+- Consequência: cada ajuste de tela precisa vencer o skin com seletores mais fortes, e um ajuste global muda telas sem aviso.
+
+## Regras para código novo
+
+1. **Tokens** (`src/styles/tokens.css`): cores, espaços, raios, tipografia e larguras. Página não define cor nem tamanho fixo; usa `var(--...)`.
+2. **Componentes** (`src/components/ui/*`): cabeçalho de página, cartão, indicador, barra de lista (`ListToolbar`), ações de linha (`record-actions`), estado vazio, acordeão. Tela nova monta com eles antes de criar classe própria.
+3. **CSS de página** fica no diretório da rota e com prefixo próprio (ex.: `.hc-*` na Central de ajuda, `.pk-*` em Produtos). Nunca usar `html:root` nem `!important` em CSS de página.
+4. **Larguras**: projetar primeiro para 1440–1920 px. Listas usam linhas compactas com ações lado a lado; cartões não esticam para preencher altura; grades usam `auto-fit/minmax`. Testar também em 390 px.
+5. **Lógica fora da tela**: regras de negócio em `src/lib/<área>` como funções puras e testadas; a página só busca dados e monta componentes. Componente acima de ~300 linhas é dividido por seção.
+
+## Migração para camadas (`@layer`)
+
+Ordem alvo: `reset, tokens, base, components, skin, areas, pages, utilities`. Camada posterior vence sem aumentar especificidade, e o skin deixa de precisar de `html:root`.
+
+Cada passo move um arquivo para a camada dele, remove os `html:root`/`!important` que deixaram de ser necessários e só é publicado com a comparação visual sem diferença inesperada:
+
+```bash
+ENABLE_PRODUCTION_DEMO_PREVIEW=true pnpm build
+ENABLE_PRODUCTION_DEMO_PREVIEW=true npx next start -p 3918
+pnpm visual capture .visual/antes
+# alterar, gerar o build de novo e reiniciar
+pnpm visual capture .visual/depois
+pnpm visual compare .visual/antes .visual/depois   # lista as telas que mudaram e grava *.diff.png
+```
+
+Sequência: (1) `list-toolbar`, `record-actions`, `action-controls` → `components`; (2) `mono.css` e `skin.css` → `skin`; (3) CSS de área → `areas`; (4) CSS de página → `pages`. As telas da loja vêm antes das do operador.

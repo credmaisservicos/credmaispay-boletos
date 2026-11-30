@@ -54,3 +54,6 @@ supabase/.temp/
 # local tool output
 debug.log
 graphify-out/
+
+# Visual regression screenshots (scripts/visual-snapshots.mjs)
+.visual/
