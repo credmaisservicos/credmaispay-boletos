@@ -8603,6 +8603,7 @@ export type Database = {
       }
       end_user_sessions: { Args: { p_user_id: string }; Returns: number }
       ensure_monthly_deliveries: { Args: { p_month: string }; Returns: number }
+      enqueue_overdue_store_webhooks: { Args: { p_limit?: number }; Returns: number }
       expire_operational_deliveries: { Args: never; Returns: number }
       expire_operator_alerts: { Args: { p_max_age?: string }; Returns: number }
       field_commercial_export: {

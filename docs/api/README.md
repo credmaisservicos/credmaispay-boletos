@@ -13,7 +13,7 @@ A D19 define os limites e as condições comerciais antes de habilitar a API pú
 
 ## Webhooks de saída
 
-O [contrato OpenAPI](openapi.json) descreve aprovação e recusa da solicitação, aceite do contrato, pagamento de parcela e confirmação do envio de antecipação. Cada evento tem `id`, `type`, `unit_id`, `created_at` e referências em `data`. Use `id` para deduplicar com o registro de recebimento. O mesmo `id` acompanha as novas tentativas.
+O [contrato OpenAPI](openapi.json) descreve aprovação e recusa da solicitação, aceite do contrato, boleto emitido, parcela vencida, pagamento de parcela e confirmação do envio de antecipação. `parcela.vencida` sai uma vez por parcela, no dia seguinte ao vencimento, só para parcelas vencidas nos últimos 30 dias. Cada evento tem `id`, `type`, `unit_id`, `created_at` e referências em `data`. Use `id` para deduplicar com o registro de recebimento. O mesmo `id` acompanha as novas tentativas.
 
 O responsável confirma o destino em Minha loja › Integrações com verificação em duas etapas. Guarde o segredo mostrado uma vez. O destino precisa aceitar HTTPS na porta 443 com certificado válido. A entrega envia `X-CredMaisPay-Signature` no formato `t=<Unix em segundos>,v1=<hexadecimal>`. Calcule `HMAC-SHA256(segredo como texto UTF-8, t + '.' + corpo original)`. Compare em tempo constante, confira a atualidade do carimbo e só então leia o JSON. O prazo do carimbo é independente da idade do evento. A assinatura é refeita a cada tentativa.
 

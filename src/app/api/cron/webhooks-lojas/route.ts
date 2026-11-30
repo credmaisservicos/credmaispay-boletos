@@ -30,7 +30,10 @@ export async function POST(request: Request) {
   }));
   const summary = { claimed: results.length, delivered: results.filter(value => value === "delivered").length,
     failed: results.filter(value => value === "failed").length, unconfirmed: results.filter(value => value === "unconfirmed").length };
-  const heartbeat = await admin.rpc("record_heartbeat", { p_job: "store_webhooks", p_ok: summary.unconfirmed === 0,
-    p_error: summary.unconfirmed ? "delivery_unconfirmed" : undefined, p_details: { ...summary, duration_ms: Math.floor(performance.now() - started) } });
-  return NextResponse.json(summary, { status: summary.unconfirmed || heartbeat.error ? 503 : 200 });
+  // Overdue installments are queued here once each and delivered on the next run.
+  const overdue = await admin.rpc("enqueue_overdue_store_webhooks", { p_limit: 200 });
+  const heartbeat = await admin.rpc("record_heartbeat", { p_job: "store_webhooks", p_ok: summary.unconfirmed === 0 && !overdue.error,
+    p_error: summary.unconfirmed ? "delivery_unconfirmed" : overdue.error ? "overdue_unavailable" : undefined,
+    p_details: { ...summary, duration_ms: Math.floor(performance.now() - started) } });
+  return NextResponse.json(summary, { status: summary.unconfirmed || overdue.error || heartbeat.error ? 503 : 200 });
 }

@@ -19,7 +19,7 @@ export const apiGuideSections = [
   { title: "Erros e versões", paragraphs: [
     "Os erros usam application/problem+json com status e code. Em caso de 401, confira a credencial. Em caso de 403, confira o escopo com o responsável. Em caso de 503, confirme se o ambiente está habilitado.",
     API_DEPRECATION,
-    `Histórico da versão ${API_VERSION}. Contrato inicial de consultas e importações, com cinco tipos de webhook de saída. Consulte o OpenAPI para ver os formatos.`,
+    `Histórico da versão ${API_VERSION}. Listagens de catálogo, cadastros e parcelas e sete tipos de webhook. Consulte o OpenAPI para ver os formatos.`,
   ] },
 ] as const;
 
@@ -28,6 +28,7 @@ export const webhookGuide = {
     "Em Minha loja › Integrações, confirme o endereço HTTPS público na porta 443 com a verificação em duas etapas. Guarde o segredo de assinatura em um cofre. O painel o mostra uma vez. Clientes e documentos não entram no corpo do webhook.",
     "Leia X-CredMaisPay-Signature no formato t=<segundos Unix>,v1=<hexadecimal>. Calcule HMAC-SHA256 de t + '.' + corpo UTF-8 original. Use o segredo como texto UTF-8 e compare em tempo constante. Rejeite assinaturas antigas ou inválidas antes de usar o JSON.",
     "Use o id do evento para ignorar duplicatas. Responda com HTTP 2xx após gravar o recebimento. As tentativas automáticas usam espera crescente por até 24 horas. O histórico permite reenviar falhas com o mesmo id.",
+    "Solicitações: envie ao cliente o link /ficha/<slug>?ref=<origem> da unidade (ref: até 40 caracteres a-z, 0-9, - ou _). A análise é humana. A venda nasce do aceite do contrato e os boletos saem automaticamente.",
   ],
   types: Object.keys(webhookEventData),
   example: webhookExample("solicitacao.aprovada"),

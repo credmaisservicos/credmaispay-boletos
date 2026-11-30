@@ -2,7 +2,7 @@ import { z } from "zod";
 import { apiProblems, cursorParam, idempotencyParam, importBody, importResult, instant, legalBasisParam, limitParam,
   lookup, modeParam, paginated, problemDetails, product, sku } from "./api-contract.ts";
 
-export const API_VERSION = "1.0.0";
+export const API_VERSION = "1.1.0";
 export const API_DOCS_PATH = "/desenvolvedores";
 export const API_CONTRACT_PATH = "/api/v1/openapi.json";
 export const API_DEPRECATION = "Mudanças incompatíveis usam uma nova versão na URL. Um aviso de descontinuação informa a data com pelo menos 90 dias de antecedência.";
@@ -30,6 +30,8 @@ export const webhookEventData = {
   "solicitacao.recusada": application,
   "contrato.aceito": { sale_id: saleId },
   "parcela.paga": { sale_id: saleId, installment_id: productId },
+  "parcela.vencida": { sale_id: saleId, installment_id: productId },
+  "boleto.emitido": { sale_id: saleId, installment_id: productId },
   "antecipacao.enviada": { sale_id: saleId, advance_id: productId },
 } as const;
 

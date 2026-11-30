@@ -16,7 +16,7 @@ test("versioned OpenAPI and the served contract match the runtime schemas", asyn
   assert.deepEqual(await GET().json(), source);
   assert.equal(source.openapi, "3.1.0");
   assert.deepEqual(source.security, [{ storeBearer: [] }]);
-  assert.deepEqual(Object.keys(source.webhooks).sort(), ["antecipacao.enviada", "contrato.aceito", "parcela.paga", "solicitacao.aprovada", "solicitacao.recusada"]);
+  assert.deepEqual(Object.keys(source.webhooks).sort(), ["antecipacao.enviada", "boleto.emitido", "contrato.aceito", "parcela.paga", "parcela.vencida", "solicitacao.aprovada", "solicitacao.recusada"]);
   for (const [event, webhook] of Object.entries(source.webhooks)) {
     assert.deepEqual(webhook.post.security, [{ webhookSignature: [] }]);
     const { example, schema } = webhook.post.requestBody.content["application/json"];
@@ -46,8 +46,9 @@ test("the downloadable guide contains all operations and demo access stays read-
   const response = GET();
   assert.equal(response.headers.get("Content-Type"), "application/pdf");
   const { text, totalPages } = await extractText(await getDocumentProxy(await response.arrayBuffer()), { mergePages: false });
-  assert.equal(totalPages, apiOperations.length + 2);
-  assert.match(text.at(-1).replace(/\s+/g, " "), /X-CredMaisPay-Signature/);
+  // One introduction page, one page per operation, then the webhook guide (which may continue on another page).
+  assert.ok(totalPages >= apiOperations.length + 2);
+  assert.match(text.slice(apiOperations.length + 1).join(" ").replace(/\s+/g, " "), /X-CredMaisPay-Signature/);
   for (const [index, operation] of apiOperations.entries()) assert.ok(text[index + 1].replace(/\s+/g, " ").includes(operation.name.toUpperCase()), operation.id);
   for (const path of ["/desenvolvedores", guide.API_PDF_PATH, guide.API_COLLECTION_PATH, "/api/v1/openapi.json"]) {
     assert.equal(isAllowedPreviewRequest("GET", path), true);

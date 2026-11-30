@@ -18,6 +18,8 @@ const eventLabels: Record<string, string> = {
   "solicitacao.recusada": "Solicitação recusada",
   "contrato.aceito": "Contrato aceito",
   "parcela.paga": "Parcela paga",
+  "parcela.vencida": "Parcela vencida",
+  "boleto.emitido": "Boleto emitido",
   "antecipacao.enviada": "Antecipação enviada",
 };
 const statusLabels: Record<string, string> = {
