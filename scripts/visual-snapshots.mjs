@@ -10,7 +10,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const SCREENS = {
   store: ["/loja", "/loja/solicitacoes", "/loja/clientes", "/loja/produtos", "/loja/financeiro", "/loja/repasses", "/loja/ajuda",
@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function capture(out) {
   mkdirSync(out, { recursive: true });
-  const browser = spawn(BROWSER, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(out, ".browser")}`, "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
+  const browser = spawn(BROWSER, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${resolve(out, ".browser")}`, "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
   try {
     let target;
     for (let attempt = 0; attempt < 40 && !target; attempt++) {
