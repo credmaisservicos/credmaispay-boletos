@@ -53,8 +53,15 @@ begin
   values(v_new,v_store_b,'approve','Evidências sintéticas QA','qa',true,true);
   update public.platform_settings set auto_approve_enabled=true,auto_approve_max_cents=1000000,auto_approve_min_paid=1 where singleton;
 
+  -- Payment capacity: without a complete analysis, or when the installment does not fit 30% of the surplus, it waits.
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   set local role service_role;
+  if public.auto_approve_application(v_new) is distinct from 'capacidade' then raise exception 'approved without capacity analysis'; end if;
+  perform public.save_capacity_snapshot(v_new,'qa','ready','{}',200000,199000,1000,300,'{}');
+  if public.auto_approve_application(v_new) is distinct from 'capacidade' then raise exception 'approved an installment above the capacity'; end if;
+  perform public.save_capacity_snapshot(v_new,'qa','partial','{}',2000000,0,2000000,600000,'{}');
+  if public.auto_approve_application(v_new) is distinct from 'capacidade' then raise exception 'approved with a partial capacity analysis'; end if;
+  perform public.save_capacity_snapshot(v_new,'qa','ready','{}',2000000,0,2000000,600000,'{}');
   v_result:=public.auto_approve_application(v_new);
   reset role;
   if v_result is distinct from 'limite_cpf' or (select status from public.applications where id=v_new)<>'submitted' then
