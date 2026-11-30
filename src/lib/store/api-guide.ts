@@ -6,10 +6,10 @@ export const API_COLLECTION_PATH = `${API_DOCS_PATH}/colecao.json`;
 export const apiGuideSections = [
   { title: "Autenticação e ambiente", paragraphs: [
     "Em Minha loja › Integrações, o responsável da unidade confirma o código de segurança e cria uma chave com os escopos necessários. O segredo aparece uma vez. Guarde em um cofre e envie Authorization: Bearer seguido da chave.",
-    "Use a chave de teste no endereço autorizado de homologação e dados de teste. A configuração padrão mantém a API fechada. A disponibilidade e os limites comerciais dependem da liberação do ambiente.",
+    "Endereço: https://crediario.sejacredmais.com/api/v1. Teste a chave com GET /api/v1/catalogo?desde=2020-01-01T00:00:00-03:00. Uma chave revogada deixa de funcionar na hora.",
   ] },
   { title: "Limites, datas e valores", paragraphs: [
-    "Os limites ativos são por chave, origem e unidade. Ao receber 429, aguarde o número de segundos em Retry-After. Os limites comerciais serão informados na liberação da integração.",
+    "Limites: 60 chamadas por minuto por chave, 120 por minuto por origem e 10.000 por dia por unidade. Ao receber 429, aguarde os segundos de Retry-After.",
     "Envie datas ISO 8601 com fuso e valores em centavos inteiros. Nas listagens, mantenha os filtros e envie next_cursor como cursor na chamada seguinte. A paginação termina quando esse valor for nulo.",
   ] },
   { title: "Importações e idempotência", paragraphs: [

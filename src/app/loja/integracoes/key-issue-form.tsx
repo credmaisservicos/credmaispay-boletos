@@ -4,18 +4,26 @@ import { useActionState, useState } from "react";
 import { API_KEY_SCOPES } from "@/lib/store/api-keys";
 import { issueStoreApiKey } from "./actions";
 
-export function KeyIssueForm({ unitId }: { unitId: string }) {
+type Environment = "test" | "live";
+
+export function KeyIssueForm({ unitId, environment, baseUrl }: { unitId: string; environment: Environment; baseUrl: string }) {
   const [requestId, setRequestId] = useState<string | null>(null);
-  return requestId ? <KeyIssueFields unitId={unitId} requestId={requestId} close={() => setRequestId(null)} />
+  return requestId ? <KeyIssueFields unitId={unitId} requestId={requestId} environment={environment} baseUrl={baseUrl} close={() => setRequestId(null)} />
     : <button className="button-primary" type="button" onClick={() => setRequestId(crypto.randomUUID())}>Nova chave</button>;
 }
 
-function KeyIssueFields({ unitId, requestId, close }: { unitId: string; requestId: string; close: () => void }) {
+function KeyIssueFields({ unitId, requestId, environment, baseUrl, close }: {
+  unitId: string; requestId: string; environment: Environment; baseUrl: string; close: () => void;
+}) {
   const [state, action, pending] = useActionState(issueStoreApiKey, {});
   if (state.credential) return <div className="grid gap-3">
     <p role="status">Chave criada. Copie e guarde o valor completo agora. A lista mostra apenas o prefixo.</p>
     <label className="form-field">Chave completa
       <input value={state.credential} readOnly spellCheck={false} autoComplete="off" className="font-mono" />
+    </label>
+    <label className="form-field">Teste a chave (lista o catálogo se ela tiver a permissão de consultar produtos)
+      <textarea readOnly rows={3} spellCheck={false} className="font-mono text-sm"
+        value={`curl -H "Authorization: Bearer ${state.credential}" "${baseUrl}/api/v1/catalogo?desde=2020-01-01T00:00:00-03:00"`} />
     </label>
     <div><button className="button-primary" type="button" onClick={close}>Concluir</button></div>
   </div>;
@@ -26,13 +34,8 @@ function KeyIssueFields({ unitId, requestId, close }: { unitId: string; requestI
     <label className="form-field">Nome da integração
       <input name="nome" required maxLength={80} />
     </label>
-    <label className="form-field">Ambiente da chave
-      <select name="ambiente" defaultValue="" required>
-        <option value="" disabled>Selecione um ambiente</option>
-        <option value="test">Homologação</option>
-        <option value="live">Produção</option>
-      </select>
-    </label>
+    <input type="hidden" name="ambiente" value={environment} />
+    <p className="text-sm text-muted">Chave de {environment === "live" ? "produção" : "homologação"} para {baseUrl}.</p>
     <fieldset className="grid gap-2">
       <legend className="font-semibold">Permissões</legend>
       <p className="text-sm text-muted">Marque apenas as ações que a integração precisa executar.</p>

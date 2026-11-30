@@ -33,6 +33,8 @@ export default async function StoreIntegrationsPage({ searchParams }: {
   if (membership.role !== "store_admin") redirect("/loja?permissao=1");
   const hasFactor = Boolean(verifiedFactor(user.factors) || verifiedFactor(user.factors, "phone"));
   const environment = process.env.STORE_API_ENVIRONMENT;
+  const apiEnvironment = environment === "test" || environment === "live" ? environment : null;
+  const baseUrl = (() => { try { return new URL(process.env.APP_URL ?? "").origin; } catch { return null; } })();
   const webhookEnvironment = !demo && (environment === "test" || environment === "live") && storeWebhookKey() ? environment : null;
   const [result, usageResult, claims, webhookEndpoints, webhookDeliveries] = await Promise.all([
     demo ? null : client.rpc("list_store_api_keys", { p_store_id: storeId }),
@@ -48,7 +50,7 @@ export default async function StoreIntegrationsPage({ searchParams }: {
 
   return <div className="page-content ob-page">
     <header className="ob-hello"><div><p>{storeName} · Minha loja</p><h1>Integrações</h1>
-      <p>Prepare chaves de API para os sistemas da unidade. O uso depende da liberação da API.</p></div>
+      <p>Conecte o sistema da loja (ERP, PDV ou CRM): crie uma chave, guarde-a em local seguro e siga a documentação.</p></div>
       <Link className="button-secondary" href="/desenvolvedores">Documentação da API</Link></header>
     {demo ? <p className="ob-card">Entre na sua loja para gerenciar chaves de API.</p> : <>
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -68,7 +70,8 @@ export default async function StoreIntegrationsPage({ searchParams }: {
         {!hasFactor ? <p>Ative a verificação em duas etapas em <Link className="row-subtle-link" href="/loja/conta">Minha conta</Link> para criar ou revogar chaves.</p>
           : !confirmed ? <div><Link className="button-primary" href={stepUpHref(STORE_INTEGRATIONS_PATH)}>Confirmar código para gerenciar chaves</Link></div>
             : blocked || billingCheckError ? <ErrorNote>A criação de chaves depende da liberação da unidade.</ErrorNote>
-              : <div><KeyIssueForm key={storeId} unitId={storeId} /></div>}
+              : !apiEnvironment || !baseUrl ? <ErrorNote>A API não está disponível neste endereço.</ErrorNote>
+                : <div><KeyIssueForm key={storeId} unitId={storeId} environment={apiEnvironment} baseUrl={baseUrl} /></div>}
         {result?.error ? <ErrorNote retry>Não foi possível consultar as chaves.</ErrorNote>
           : keys.length === 0 ? <p className="text-sm text-muted">Nenhuma chave criada nesta unidade.</p>
             : <ul>{keys.map((key) => <li key={key.id} className="grid gap-2 border-t border-[var(--line)] py-3">

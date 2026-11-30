@@ -27,6 +27,8 @@ export async function issueStoreApiKey(_previous: ApiKeyIssueState, form: FormDa
     requestId: form.get("pedido"), name: form.get("nome"), environment: form.get("ambiente"), scopes: form.getAll("escopo"),
   });
   if (!parsed.success) return { error: "Informe o nome, o ambiente e pelo menos uma permissão." };
+  // Only keys for the environment this server answers can ever authenticate.
+  if (parsed.data.environment !== process.env.STORE_API_ENVIRONMENT) return { error: "A API não atende chaves deste ambiente neste endereço." };
   await requireFreshMfa(context.client, STORE_INTEGRATIONS_PATH);
 
   const { data, error } = await context.client.rpc("create_store_api_key", {

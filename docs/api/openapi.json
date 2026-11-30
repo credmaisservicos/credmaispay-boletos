@@ -3,12 +3,12 @@
   "info": {
     "title": "API CredMaisPay",
     "version": "1.1.0",
-    "description": "Contrato para integração por unidade. A execução depende da habilitação do ambiente."
+    "description": "Integração por unidade: produtos, serviços, cadastros, parcelas e webhooks."
   },
   "servers": [
     {
-      "url": "https://staging.example.invalid",
-      "description": "Substitua pelo endereço autorizado de homologação"
+      "url": "https://crediario.sejacredmais.com",
+      "description": "Produção (chaves cmp_live_)"
     }
   ],
   "security": [

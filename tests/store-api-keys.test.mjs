@@ -28,7 +28,7 @@ function integrationActions() {
       if (!auth.fresh) throw new Error(`reconfirm:${path}`);
     } },
     "@/lib/auth/step-up-target": { stepUpHref: path => `reconfirm:${path}` },
-  });
+  }, { STORE_API_ENVIRONMENT: "test" });
   return { ...actions, auth, calls };
 }
 
@@ -60,6 +60,8 @@ test("issuing a key rechecks role, environment, explicit scope and fresh MFA and
   form.set("unidade", store);
   form.set("ambiente", "other");
   assert.ok((await issueStoreApiKey(previousState, form)).error);
+  form.set("ambiente", "live");
+  assert.match((await issueStoreApiKey(previousState, form)).error, /ambiente/);
   form.set("ambiente", "test");
   form.set("escopo", "*");
   assert.ok((await issueStoreApiKey(previousState, form)).error);

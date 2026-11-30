@@ -130,8 +130,8 @@ export function buildApiOpenApi() {
       responses: { "2XX": { description: "Evento recebido" }, default: { description: "O evento não foi recebido. Consulte o histórico de entregas." } },
     } }];
   }));
-  return { openapi: "3.1.0", info: { title: "API CredMaisPay", version: API_VERSION, description: "Contrato para integração por unidade. A execução depende da habilitação do ambiente." },
-    servers: [{ url: "https://staging.example.invalid", description: "Substitua pelo endereço autorizado de homologação" }],
+  return { openapi: "3.1.0", info: { title: "API CredMaisPay", version: API_VERSION, description: "Integração por unidade: produtos, serviços, cadastros, parcelas e webhooks." },
+    servers: [{ url: "https://crediario.sejacredmais.com", description: "Produção (chaves cmp_live_)" }],
     security: [{ storeBearer: [] }], components: { securitySchemes: { storeBearer: { type: "http", scheme: "bearer" },
       webhookSignature: { type: "apiKey", in: "header", name: "X-CredMaisPay-Signature", description: "HMAC-SHA256 sobre o carimbo de tempo em segundos, um ponto e o corpo UTF-8 original." } },
       schemas: { ProblemDetails: jsonSchema(problemDetails, "output") } }, paths, webhooks, "x-deprecation-policy": API_DEPRECATION };
