@@ -299,7 +299,7 @@
       "post": {
         "operationId": "importProducts",
         "summary": "Importar produtos",
-        "description": "Importa um item ou lote de até 500. Campos usuais são name, sku, brand, barcode, description, price_cents e cost_cents.",
+        "description": "Importa produtos ou serviços (lote de até 500): name, sku, brand, barcode, description, price_cents, cost_cents, kind.",
         "x-required-scope": "produtos:gravar",
         "parameters": [
           {
@@ -658,7 +658,7 @@
       "get": {
         "operationId": "listProducts",
         "summary": "Listar catálogo",
-        "description": "Lista os produtos da unidade cadastrados desde a data informada, do mais novo ao mais antigo. stock_qty é nulo quando o produto não controla estoque. Use next_cursor para a próxima página.",
+        "description": "Lista produtos e serviços desde a data informada. stock_qty é nulo sem controle de estoque.",
         "x-required-scope": "produtos:ler",
         "parameters": [
           {
@@ -742,6 +742,13 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "product",
+                              "service"
+                            ]
+                          },
                           "stock_qty": {
                             "anyOf": [
                               {
@@ -771,6 +778,7 @@
                           "brand",
                           "barcode",
                           "price_cents",
+                          "kind",
                           "stock_qty",
                           "active",
                           "updated_at"
@@ -807,6 +815,7 @@
                       "brand": null,
                       "barcode": null,
                       "price_cents": 24900,
+                      "kind": "product",
                       "stock_qty": 12,
                       "active": true
                     }

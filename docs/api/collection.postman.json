@@ -53,7 +53,7 @@
       "request": {
         "method": "POST",
         "url": "{{baseUrl}}/api/v1/produtos?modo=fill_missing",
-        "description": "Importa um item ou lote de até 500. Campos usuais são name, sku, brand, barcode, description, price_cents e cost_cents. Escopo produtos:gravar.",
+        "description": "Importa produtos ou serviços (lote de até 500): name, sku, brand, barcode, description, price_cents, cost_cents, kind. Escopo produtos:gravar.",
         "header": [
           {
             "key": "Idempotency-Key",
@@ -94,7 +94,7 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00&limite=50",
-        "description": "Lista os produtos da unidade cadastrados desde a data informada, do mais novo ao mais antigo. stock_qty é nulo quando o produto não controla estoque. Use next_cursor para a próxima página. Escopo produtos:ler.",
+        "description": "Lista produtos e serviços desde a data informada. stock_qty é nulo sem controle de estoque. Escopo produtos:ler.",
         "header": []
       },
       "response": [
@@ -108,7 +108,7 @@
               "value": "application/json"
             }
           ],
-          "body": "{\n  \"data\": [\n    {\n      \"id\": \"01000000-0000-4000-8000-000000000002\",\n      \"created_at\": \"2026-11-22T10:15:00-03:00\",\n      \"updated_at\": \"2026-11-22T10:15:00-03:00\",\n      \"name\": \"Pneu de exemplo\",\n      \"sku\": \"0001\",\n      \"brand\": null,\n      \"barcode\": null,\n      \"price_cents\": 24900,\n      \"stock_qty\": 12,\n      \"active\": true\n    }\n  ],\n  \"next_cursor\": null\n}"
+          "body": "{\n  \"data\": [\n    {\n      \"id\": \"01000000-0000-4000-8000-000000000002\",\n      \"created_at\": \"2026-11-22T10:15:00-03:00\",\n      \"updated_at\": \"2026-11-22T10:15:00-03:00\",\n      \"name\": \"Pneu de exemplo\",\n      \"sku\": \"0001\",\n      \"brand\": null,\n      \"barcode\": null,\n      \"price_cents\": 24900,\n      \"kind\": \"product\",\n      \"stock_qty\": 12,\n      \"active\": true\n    }\n  ],\n  \"next_cursor\": null\n}"
         }
       ]
     },

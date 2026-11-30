@@ -64,16 +64,16 @@ begin
   if exists(select 1 from public.store_products where sku='QA-EAN' or name='Novo QA') or not exists(
     select 1 from public.store_products where id=current_setting('qa.prodimport.existing')::uuid and brand is null
   ) then raise exception 'preview changed the catalog'; end if;
-  if not exists(select 1 from public.import_jobs where id=v_job and kind='products' and status='staged' and mode='fill_missing' and rejected_rows=7)
+  if not exists(select 1 from public.import_jobs where id=v_job and kind='products' and status='staged' and mode='fill_missing' and rejected_rows=6)
     or not exists(select 1 from public.import_rows where job_id=v_job and row_number=4 and proposed_action='create')
     or not exists(select 1 from public.import_rows where job_id=v_job and row_number=5 and error_codes=array['ambiguous_identity'])
     or not exists(select 1 from public.import_rows where job_id=v_job and row_number=6 and error_codes=array['ambiguous_identity'])
-    or not exists(select 1 from public.import_rows where job_id=v_job and row_number=7 and error_codes=array['inactive_or_service'])
+    or not exists(select 1 from public.import_rows where job_id=v_job and row_number=7 and proposed_action='skip')
     or (select count(*) from public.import_rows where job_id=v_job and error_codes=array['duplicate_in_batch'])<>2 then
     raise exception 'plan did not classify or isolate catalog identifiers';
   end if;
   v_report:=public.apply_store_product_import(v_job);
-  if v_report is distinct from '{"created":1,"updated":3,"skipped":1,"rejected":7}'::jsonb
+  if v_report is distinct from '{"created":1,"updated":3,"skipped":2,"rejected":6}'::jsonb
     or public.apply_store_product_import(v_job) is distinct from v_report then
     raise exception 'result or idempotent replay was wrong: %',v_report;
   end if;
