@@ -79,8 +79,8 @@ printf 'completed_at=%s\nrestore=%s\nrestore_duration_seconds=%s\n' "$(date -u +
 
 # Retention is limited to the fixed project directory, after a complete new backup.
 [[ "$(realpath "$DIR")" = /root/crediario-backups/diario ]] || fail retention_path
-find "$DIR" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' -mtime +14 -exec rm -rf -- {} +
-find "$DIR" -maxdepth 1 -type f -name 'crediario-*.dump' -mtime +14 -delete
+find "$DIR" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' -mtime +1 -exec rm -rf -- {} +
+find "$DIR" -maxdepth 1 -type f -name 'crediario-*.dump' -mtime +1 -delete
 
 # Optional encrypted copy over verified SSH.
 offsite=not_configured
