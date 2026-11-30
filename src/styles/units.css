@@ -21,7 +21,22 @@ dialog.unit-return { width: 100%; max-width: none; height: 100%; max-height: non
 .units-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; max-width: 960px; margin: 0 auto; }
 .units-main { display: grid; gap: 24px; max-width: 960px; margin: 0 auto; padding: 8px 16px 48px; }
 .units-page.units-in-store { min-height: 0; background: transparent; }
-.units-in-store .units-main { max-width: 1200px; padding: 24px clamp(12px, 2vw, 24px) 48px; }
+.units-in-store .units-main { max-width: 1680px; padding: 24px clamp(12px, 2vw, 28px) 48px; }
+/* Network navigation: one row that scrolls sideways instead of wrapping into two. */
+.unit-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
+.unit-nav > * { flex: none; }
+/* Network month at a glance and the numbers of each unit card. */
+.units-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.units-kpis > * { display: grid; gap: 4px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--ink); text-decoration: none; }
+.units-kpis > a:hover { border-color: var(--ink); }
+.units-kpis span { color: var(--muted); font-size: 13px; font-weight: 600; }
+.units-kpis strong { font-size: clamp(20px, 1.6vw, 26px); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.units-kpis small { color: var(--muted); font-size: 12px; }
+.unit-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 12px 0 0; }
+.unit-metrics div { display: grid; gap: 2px; }
+.unit-metrics dt { color: var(--muted); font-size: 12px; }
+.unit-metrics dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (min-width: 1440px) { .units-grid { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); } }
 .units-main h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -.02em; }
 .units-main h2 { margin: 0 0 8px; font-size: 1.0625rem; }
 .units-lead { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }

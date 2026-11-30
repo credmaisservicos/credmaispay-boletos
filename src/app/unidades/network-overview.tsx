@@ -31,8 +31,8 @@ type Scope = "unidades" | "pendencias" | "resumo" | "estoque" | "recados" | "pad
 
 export function NetworkNavigation({ current, filters }: { current?: Scope; filters?: Filters }) {
   const period = filters ? { ...filters, category: undefined, status: undefined, page: undefined } : undefined;
-  return <nav className="inline-actions" aria-label="Rede de unidades">
-    <Link className="unit-period" aria-current={current === "unidades" ? "true" : undefined} href="/unidades">Unidades</Link>
+  return <nav className="inline-actions unit-nav" aria-label="Rede de unidades">
+    <Link className="unit-period" aria-current={current === "unidades" ? "true" : undefined} href="/unidades">Visão geral</Link>
     <Link className="unit-period" aria-current={current === "pendencias" ? "true" : undefined} href="/unidades/pendencias">Pendências</Link>
     <Link className="unit-period" aria-current={current === "resumo" ? "true" : undefined} href={filters ? summaryHref(filters) : "/unidades/resumo"}>Resumo da rede</Link>
     <Link className="unit-period" aria-current={current === "solicitacoes" ? "true" : undefined} href={period ? networkHref("solicitacoes", period) : "/unidades/solicitacoes"}>Solicitações e vendas</Link>

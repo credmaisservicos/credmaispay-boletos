@@ -72,7 +72,9 @@
   font-variant-numeric: tabular-nums;
   font-weight: 750;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  /* An amount never breaks inside the number; only between words when the card is narrow. */
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 
 .value a,
