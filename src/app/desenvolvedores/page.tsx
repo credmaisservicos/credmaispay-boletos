@@ -22,7 +22,7 @@ export default function DeveloperGuidePage() {
     <main className={`${styles.main} space-y-10 py-10 sm:py-14`}>
       <header className="max-w-3xl space-y-4">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">API CredMaisPay</h1>
-        <p className="text-lg leading-relaxed text-[var(--muted)]">Versão {API_VERSION}. Consulte vendas e antecipações ou importe registros na unidade autorizada.</p>
+        <p className="text-lg leading-relaxed text-[var(--muted)]">Versão {API_VERSION}. Consulte o catálogo, vendas e antecipações ou importe produtos e clientes na unidade autorizada.</p>
         <nav aria-label="Formatos da documentação" className={`${styles.actions} api-guide-controls`}>
           <a className={styles.primary} href={API_CONTRACT_PATH}>OpenAPI</a>
           <a className={styles.secondary} href={API_PDF_PATH} download>Baixar PDF</a>

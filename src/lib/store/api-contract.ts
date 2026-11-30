@@ -24,6 +24,8 @@ export const pages = {
   vendas: z.array(z.object({ ...position.shape, status: z.string(), protocol, sale_amount_cents: money })),
   antecipacoes: z.array(z.object({ ...position.shape, status: z.string(), sale_id: z.uuid(), completed_at: instant.nullable(),
     amount_cents: money, commission_cents: money, gross_cents: money })),
+  produtos: z.array(z.object({ ...position.shape, name: z.string(), sku: z.string().nullable(), brand: z.string().nullable(),
+    barcode: z.string().nullable(), price_cents: money, stock_qty: z.number().int().nullable(), active: z.boolean(), updated_at: instant })),
 };
 export const paginated = (resource: keyof typeof pages) => z.object({ data: pages[resource], next_cursor: cursorParam.nullable() });
 

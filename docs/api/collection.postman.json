@@ -90,6 +90,29 @@
       ]
     },
     {
+      "name": "Listar catálogo",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00&limite=50",
+        "description": "Lista os produtos da unidade cadastrados desde a data informada, do mais novo ao mais antigo. stock_qty é nulo quando o produto não controla estoque. Use next_cursor para a próxima página. Escopo produtos:ler.",
+        "header": []
+      },
+      "response": [
+        {
+          "name": "Operação concluída",
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"data\": [\n    {\n      \"id\": \"01000000-0000-4000-8000-000000000002\",\n      \"created_at\": \"2026-11-22T10:15:00-03:00\",\n      \"updated_at\": \"2026-11-22T10:15:00-03:00\",\n      \"name\": \"Pneu de exemplo\",\n      \"sku\": \"0001\",\n      \"brand\": null,\n      \"barcode\": null,\n      \"price_cents\": 24900,\n      \"stock_qty\": 12,\n      \"active\": true\n    }\n  ],\n  \"next_cursor\": null\n}"
+        }
+      ]
+    },
+    {
       "name": "Consultar cadastro PF",
       "request": {
         "method": "GET",
