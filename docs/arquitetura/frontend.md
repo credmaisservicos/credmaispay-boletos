@@ -25,10 +25,12 @@ Cada passo move um arquivo para a camada dele, remove os `html:root`/`!important
 ```bash
 ENABLE_PRODUCTION_DEMO_PREVIEW=true pnpm build
 ENABLE_PRODUCTION_DEMO_PREVIEW=true npx next start -p 3918
-pnpm visual capture .visual/antes
+node scripts/visual-snapshots.mjs capture .visual/antes
 # alterar, gerar o build de novo e reiniciar
-pnpm visual capture .visual/depois
-pnpm visual compare .visual/antes .visual/depois   # lista as telas que mudaram e grava *.diff.png
+node scripts/visual-snapshots.mjs capture .visual/depois
+node scripts/visual-snapshots.mjs compare .visual/antes .visual/depois   # lista as telas que mudaram e grava *.diff.png
 ```
+
+Medição de 30/11/2026: colocar `mono.css` e `skin.css` inteiros numa camada mudou as 46 telas capturadas (5% a 22% dos pixels), porque o skin depende de carregar por último. A migração do skin precisa ser por bloco de regras, não pelo arquivo inteiro.
 
 Sequência: (1) `list-toolbar`, `record-actions`, `action-controls` → `components`; (2) `mono.css` e `skin.css` → `skin`; (3) CSS de área → `areas`; (4) CSS de página → `pages`. As telas da loja vêm antes das do operador.
