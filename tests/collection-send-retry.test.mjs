@@ -6,11 +6,15 @@ import * as customerEmail from "../src/lib/customer/email.ts";
 let providerOutcome = "timeout";
 let providerAccepted = false;
 let providerSendCount = 0;
+let senderConfig = { managed: false, instance_names: [] };
 const evolution = loadTs("src/lib/whatsapp/evolution.ts", {
   "server-only": {},
-  "@/lib/supabase/admin": { createSupabaseAdminClient: () => null },
+  "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async () => ({ data: senderConfig, error: null }) }) },
   fetch: async (url) => {
     const path = String(url);
+    if (path.includes("/instance/fetchInstances")) {
+      return new Response(JSON.stringify([{ instance: { instanceName: "qa", owner: "5511999999999:2@s.whatsapp.net", apikey: "provider-secret" } }]), { status: 200 });
+    }
     if (path.includes("/instance/connectionState/")) {
       return new Response(JSON.stringify({ instance: { state: "open" } }), { status: 200 });
     }
@@ -43,6 +47,19 @@ const welcome = loadTs("src/lib/messages/welcome.ts", {
 });
 
 const saleId = "00000000-0000-4000-8000-000000000001";
+
+test("an intentionally empty managed sender list does not restore the legacy environment instance", async () => {
+  senderConfig = { managed: true, instance_names: [] };
+  evolution.invalidateEvolutionSenderCache();
+  assert.deepEqual(await evolution.getEvolutionConfigs(), []);
+  senderConfig = { managed: false, instance_names: [] };
+  evolution.invalidateEvolutionSenderCache();
+});
+
+test("connected number lookup returns the owner phone without provider credentials", async () => {
+  const number = await evolution.getEvolutionInstanceNumber({ baseUrl: "https://evolution.invalid", apiKey: "test-key", instance: "qa" });
+  assert.equal(number, "5511999999999");
+});
 
 function collectionAction() {
   const calls = [];

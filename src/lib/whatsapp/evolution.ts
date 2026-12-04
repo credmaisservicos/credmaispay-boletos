@@ -28,14 +28,16 @@ export async function getEvolutionConfigs(): Promise<EvolutionConfig[]> {
   const api = getEvolutionApiConfig();
   if (!api) return [];
   if (senderCache && senderCache.expiresAt > Date.now()) return senderCache.configs;
-  let names = process.env.EVOLUTION_INSTANCE ? [process.env.EVOLUTION_INSTANCE] : [];
+  let names: string[] = [];
   try {
     const admin = createSupabaseAdminClient();
-    if (admin) {
-      const { data, error } = await admin.from("whatsapp_sender_instances").select("instance_name, priority").order("priority");
-      if (!error && data?.length) names = data.map((row) => row.instance_name);
-    }
-  } catch { /* Keep the configured legacy sender if the database cannot be read. */ }
+    if (!admin) throw new Error("sender_config_unavailable");
+    const { data, error } = await admin.rpc("get_whatsapp_sender_config");
+    if (error || !data || typeof data !== "object" || Array.isArray(data)) throw new Error("sender_config_unavailable");
+    const config = data as { managed?: unknown; instance_names?: unknown };
+    names = Array.isArray(config.instance_names) ? config.instance_names.filter((name): name is string => typeof name === "string") : [];
+    if (!names.length && config.managed === false && process.env.EVOLUTION_INSTANCE) names = [process.env.EVOLUTION_INSTANCE];
+  } catch { names = []; }
   const configs = [...new Set(names)].map((instance) => ({ ...api, instance }));
   senderCache = { expiresAt: Date.now() + 30_000, configs };
   return configs;
@@ -78,6 +80,19 @@ export async function getConnectionState(config: EvolutionConfig) {
   return payload.instance?.state ?? "unknown";
 }
 
+/** Returns only the connected phone; Evolution's instance response may also contain credentials. */
+export async function getEvolutionInstanceNumber(config: EvolutionConfig) {
+  const payload = await call<Array<{ instance?: { instanceName?: string; owner?: string; ownerJid?: string; number?: string } }>>(
+    config,
+    `/instance/fetchInstances?instanceName=${encodeURIComponent(config.instance)}`,
+  );
+  const instance = Array.isArray(payload) ? payload.find((row) => row.instance?.instanceName === config.instance)?.instance : undefined;
+  const jid = instance?.owner ?? instance?.ownerJid ?? instance?.number;
+  if (typeof jid !== "string") return null;
+  const number = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
+  return number || null;
+}
+
 /** QR code (data URL) to connect the instance; null when already connected. */
 export async function getConnectQr(config: EvolutionConfig) {
   const payload = await call<{ base64?: string; qrcode?: { base64?: string } }>(config, `/instance/connect/${encodeURIComponent(config.instance)}`);
@@ -98,7 +113,10 @@ export async function logoutEvolutionInstance(config: EvolutionConfig) {
 export async function deleteEvolutionInstance(instance: string) {
   const api = getEvolutionApiConfig();
   if (!api) throw new Error("evolution_not_configured");
-  await call(api, `/instance/delete/${encodeURIComponent(instance)}`, { method: "DELETE" });
+  try { await call(api, `/instance/delete/${encodeURIComponent(instance)}`, { method: "DELETE" }); }
+  catch (error) {
+    if (!(error instanceof Error) || error.message !== "evolution_http_404") throw error;
+  }
 }
 
 function sendTextMessage(config: EvolutionConfig, number: string, text: string) {
