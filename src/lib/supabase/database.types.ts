@@ -7231,6 +7231,53 @@ export type Database = {
           },
         ]
       }
+      store_company_contacts: {
+        Row: {
+          created_at: string
+          created_by: string
+          cnpj: string
+          email: string | null
+          id: string
+          name: string
+          phone: string | null
+          store_id: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          cnpj: string
+          email?: string | null
+          id?: string
+          name: string
+          phone?: string | null
+          store_id: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          cnpj?: string
+          email?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+          store_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_company_contacts_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       webauthn_challenges: {
         Row: {
           challenge: string
@@ -7257,6 +7304,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      preview_store_company_contact_import: {
+        Args: { p_basis_confirmed: boolean; p_rows: Json }
+        Returns: Json
+      }
+      apply_store_company_contact_import: {
+        Args: { p_basis_confirmed: boolean; p_rows: Json }
+        Returns: Json
+      }
       audit_bureau_consultation_access_v2: {
         Args: { p_access_type: string; p_consultation_id: string }
         Returns: undefined

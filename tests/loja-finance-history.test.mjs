@@ -161,7 +161,7 @@ test("an unscoped multi-unit download cannot reuse the browser cookie to read da
       "@/lib/supabase/server": {
         createSupabaseServerClient: async (options) => options?.unit === "invalid" ? deniedClient : storeClient,
       },
-      "@/lib/store/active-unit": { requestUnitSelection: async () => ({ requested: unitId, explicit, download: true }) },
+      "@/lib/store/active-unit.ts": { requestUnitSelection: async () => ({ requested: unitId, explicit, download: true }) },
       "@/lib/store/active-unit.mjs": activeUnit,
     };
     const module = { exports: {} };

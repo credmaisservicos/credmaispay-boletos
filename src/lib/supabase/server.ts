@@ -2,7 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
-import { requestedUnitFromRequest } from "@/lib/store/active-unit";
+import { requestedUnitFromRequest } from "@/lib/store/active-unit.ts";
 import { ACTIVE_UNIT_HEADER } from "@/lib/store/active-unit.mjs";
 
 /**
