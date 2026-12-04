@@ -48,9 +48,11 @@ export async function addWhatsAppSender() {
   const { data: current, error } = await context.client.rpc("operator_whatsapp_senders");
   if (error) redirect("/operador/whatsapp?erro=remetentes");
   const senders = (current ?? []) as SenderRow[];
+  const { data: registryManaged, error: registryError } = await context.client.rpc("operator_whatsapp_sender_registry_managed");
+  if (registryError) redirect("/operador/whatsapp?erro=remetentes");
   if (senders.length >= 2) redirect("/operador/whatsapp?erro=limite");
   let priority: number = senders.length + 1;
-  if (!senders.length && process.env.EVOLUTION_INSTANCE) {
+  if (!senders.length && process.env.EVOLUTION_INSTANCE && !registryManaged) {
     const { error: primaryError } = await context.client.rpc("save_operator_whatsapp_sender", { p_instance_name: process.env.EVOLUTION_INSTANCE, p_priority: 1 });
     if (primaryError) redirect("/operador/whatsapp?erro=remetentes");
     priority = 2;
@@ -82,6 +84,24 @@ export async function disconnectWhatsAppSender(formData: FormData) {
   } catch { redirect("/operador/whatsapp?erro=desconectar"); }
   revalidatePath("/operador/whatsapp");
   redirect("/operador/whatsapp?desconectado=1");
+}
+
+export async function removeWhatsAppSender(formData: FormData) {
+  const context = await requireOperatorAction();
+  const instance = String(formData.get("instance") ?? "");
+  if (!instanceSchema.test(instance) || formData.get("confirm") !== "yes") redirect("/operador/whatsapp?erro=confirmar-remocao");
+  const { data, error } = await context.client.rpc("operator_whatsapp_senders");
+  const senders = (data ?? []) as SenderRow[];
+  const sender = senders.find((row) => row.instance_name === instance);
+  if (error || !sender) redirect("/operador/whatsapp?erro=instancia");
+  if (!getEvolutionApiConfig()) redirect("/operador/whatsapp?erro=configuracao");
+  try { await deleteEvolutionInstance(instance); }
+  catch { redirect("/operador/whatsapp?erro=remocao"); }
+  const { error: removeError } = await context.client.rpc("remove_operator_whatsapp_sender", { p_instance_name: instance });
+  if (removeError) redirect("/operador/whatsapp?erro=remocao-registro");
+  invalidateEvolutionSenderCache();
+  revalidatePath("/operador/whatsapp");
+  redirect("/operador/whatsapp?removido=1");
 }
 
 export async function makeWhatsAppSenderPrimary(formData: FormData) {

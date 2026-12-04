@@ -9143,6 +9143,18 @@ export type Database = {
         Args: never
         Returns: { created_at: string; instance_name: string; priority: number }[]
       }
+      operator_whatsapp_sender_registry_managed: {
+        Args: never
+        Returns: boolean
+      }
+      get_whatsapp_sender_config: {
+        Args: never
+        Returns: Json
+      }
+      remove_operator_whatsapp_sender: {
+        Args: { p_instance_name: string }
+        Returns: boolean
+      }
       operator_analysis_queue: {
         Args: {
           p_filter?: string
