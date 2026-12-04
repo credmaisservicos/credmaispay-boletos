@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getPreviewAccessContext, isPreviewMode } from "@/lib/preview/client";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { requestUnitSelection } from "@/lib/store/active-unit";
+import { requestUnitSelection } from "@/lib/store/active-unit.ts";
 import { requireDownloadUnit, unitState } from "@/lib/store/active-unit.mjs";
 import { operatorRoleOf } from "@/lib/operator/permissions";
 import { operatorFunction } from "@/lib/operator/function-roles";

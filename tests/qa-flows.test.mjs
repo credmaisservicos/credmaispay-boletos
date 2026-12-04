@@ -45,7 +45,7 @@ test("a entrada automática escolhe somente a matriz ativa retornada para a sess
         membership: { active: true, role }, unit: { needsChoice: true },
         client: { rpc: async (name) => { assert.equal(name, "my_store_network"); return { data: rows, error: rows ? null : { code: "unavailable" } }; } },
       }) },
-      "@/lib/store/active-unit": { requestUnitSelection: async () => ({ explicit }) },
+      "@/lib/store/active-unit.ts": { requestUnitSelection: async () => ({ explicit }) },
       "@/app/actions/units": { selectUnitForNavigation: async data => { picks.push(data.get("unit_id")); return { href: "/loja", unitId: matrix }; } },
     });
     await assert.rejects(route.GET(), error => error.path === path);

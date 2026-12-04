@@ -74,6 +74,7 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
     { label: "Clientes", items: [
       ...(can("clientes_ler") ? [navModule("Clientes", UserRound,
         destination("/clientes", "Clientes", "Encontre o cadastro, o histórico da compra e as formas de contato."),
+        destination("/clientes/empresas", "Empresas (PJ)", "Consulte e cadastre contatos empresariais separados."),
         ...(sell ? [destination("/recompra", "Prontos para nova compra", "Veja clientes com histórico para oferecer uma nova compra.")] : [])),
         ...(can("propostas_criar") ? [page(Search, "/consulta", "Buscar cliente pelo CPF", "Localize o cadastro interno do cliente e confira os próximos passos.")] : [])] : []),
       ...(consultations.length ? [navModule("Consulta de crédito (bureau)", SearchCheck, ...consultations)] : []),

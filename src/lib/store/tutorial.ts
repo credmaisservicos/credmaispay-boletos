@@ -486,6 +486,21 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         related: ["ficha-do-cliente", "cadastrar-cliente"],
       },
       {
+        slug: "empresas-pj",
+        title: "Cadastrar e importar empresas",
+        summary: "Mantenha contatos empresariais separados das pessoas físicas.",
+        access: "todos",
+        keywords: "empresa PJ pessoa jurídica CNPJ importar carteira cadastro",
+        steps: [
+          "Abra Clientes › Empresas (PJ) para consultar os contatos empresariais da unidade.",
+          "Para importar uma planilha, use as colunas Nome completo, CNPJ, Telefone com DDD e E-mail; CSV, Excel (.xlsx) e JSON aceitam até 500 linhas.",
+          "Confira a prévia, confirme a base legal e aplique as linhas válidas. CNPJs existentes só recebem telefone ou e-mail se estiverem vazios.",
+        ],
+        notes: ["O cadastro PJ é separado de pessoas físicas e não abre proposta, consulta bureau nem envia mensagens."],
+        links: [{ href: "/loja/clientes/empresas", label: "Empresas (PJ)" }],
+        related: ["lista-de-clientes", "cadastrar-cliente"],
+      },
+      {
         slug: "cadastrar-cliente",
         title: "Cadastrar ou importar clientes",
         summary: "Compartilhe o cadastro da unidade, cadastre no balcão ou importe a carteira de uma planilha.",

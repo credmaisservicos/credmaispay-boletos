@@ -11,7 +11,7 @@ function context({ role = "operator", operatorRole = "admin", factors = [], leve
     "@/lib/preview/client": { isPreviewMode: async () => false },
     "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
     "@/lib/operator/function-roles": loadTs("src/lib/operator/function-roles.ts"),
-    "@/lib/store/active-unit": { requestUnitSelection: async () => ({}) },
+    "@/lib/store/active-unit.ts": { requestUnitSelection: async () => ({}) },
     "@/lib/store/active-unit.mjs": { requireDownloadUnit: () => false, unitState: () => ({ selected: true }) },
     "@/lib/supabase/server": { createSupabaseServerClient: async () => ({
       auth: { getUser: async () => ({ data: { user: { id: "synthetic", factors } } }),

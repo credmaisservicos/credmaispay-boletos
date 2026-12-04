@@ -14,7 +14,7 @@ const pending = {
 };
 
 test("operator approval charges the selected rate per installment on the full sale", () => {
-  const approved = approveDemoApplication(pending, { addonRateBps: 500, validUntil: "2026-11-30" });
+  const approved = approveDemoApplication(pending, { addonRateBps: 500, validUntil: "2026-11-30" }, "2026-11-01");
   assert.equal(approved.status, "approved");
   assert.equal(approved.approvedTerms.paymentFrequency, "monthly");
   assert.equal(approved.approvedTerms.totalInstallmentsCents, 196250);
@@ -61,8 +61,8 @@ test("only valid, pending applications can be decided", () => {
 });
 
 test("store completes an unexpired approval and receives its schedule", () => {
-  const approved = approveDemoApplication(pending, { addonRateBps: 500, validUntil: "2026-11-30" });
-  const completed = completeDemoSale(approved, "2026-11-10", "2026-10-31");
+  const approved = approveDemoApplication(pending, { addonRateBps: 500, validUntil: "2026-11-30" }, "2026-11-01");
+  const completed = completeDemoSale(approved, "2026-11-10", "2026-11-01");
   assert.equal(completed.status, "sale_completed");
   assert.equal(completed.installments.reduce((sum, row) => sum + row.amountCents, 0), 196250);
   assert.throws(() => completeDemoSale(pending, "2026-11-10", "2026-10-31"));
@@ -70,8 +70,8 @@ test("store completes an unexpired approval and receives its schedule", () => {
 });
 
 test("store registers HTTPS boletos and payment updates are idempotent", () => {
-  const approved = approveDemoApplication(pending, { addonRateBps: 500, validUntil: "2026-11-30" });
-  const completed = completeDemoSale(approved, "2026-11-10", "2026-10-31");
+  const approved = approveDemoApplication(pending, { addonRateBps: 500, validUntil: "2026-11-30" }, "2026-11-01");
+  const completed = completeDemoSale(approved, "2026-11-10", "2026-11-01");
   const issued = registerDemoBoleto(completed, 1, "https://bank.example.test/boleto/1", "00190.00009 01234.567890 12345.678901 1 00000003150000");
   assert.equal(issued.installments[0].status, "issued");
   assert.equal(issued.installments[0].boletoUrl, "https://bank.example.test/boleto/1");

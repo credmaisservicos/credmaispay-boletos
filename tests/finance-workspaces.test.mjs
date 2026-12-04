@@ -95,7 +95,7 @@ test("the store workspace reads only the authorized unit and does not show zero 
       };
     } } };
   });
-  const tree = await page();
+  const tree = await page({ searchParams: Promise.resolve({}) });
   assert.deepEqual(calls, [
     { name: "payout_summary", params: { p_store_id: "unit-qa" } },
     { name: "store_finance_period", params: { p_from: "2026-11-01", p_to: "2026-11-25" } },

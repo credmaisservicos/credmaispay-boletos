@@ -10,13 +10,13 @@ import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 export const metadata: Metadata = { title: "Financeiro da unidade · CredMaisPay" };
 
-export default async function StoreFinancePage({ searchParams }: { searchParams?: Promise<{ de?: string; ate?: string; dia?: string }> } = {}) {
+export default async function StoreFinancePage({ searchParams }: { searchParams: Promise<{ de?: string; ate?: string; dia?: string }> }) {
   const { client, storeId, storeName, membership, unit } = await requireStoreAny(["repasses_ler", "caixa_ler", "financeiro_ler"]);
   const canReadPayouts = storeCan(membership, "repasses_ler");
   const canReadCash = storeCan(membership, "caixa_ler");
   const canReadReports = storeCan(membership, "financeiro_ler");
   const today = todayInBrazil();
-  const { from, to: day, invalid } = financePeriod((await searchParams) ?? {}, today);
+  const { from, to: day, invalid } = financePeriod(await searchParams, today);
   const oneDay = from === day;
   const [payouts, movement] = await Promise.all([
     canReadPayouts ? client.rpc("payout_summary", { p_store_id: storeId }) : { data: null, error: null },

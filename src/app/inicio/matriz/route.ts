@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { selectUnitForNavigation } from "@/app/actions/units";
 import type { NetworkUnit } from "@/app/unidades/network-overview";
 import { getAccessContext } from "@/lib/auth/access";
-import { requestUnitSelection } from "@/lib/store/active-unit";
+import { requestUnitSelection } from "@/lib/store/active-unit.ts";
 
 /** Start a network administrator in the operating panel of their head office. */
 export async function GET() {
