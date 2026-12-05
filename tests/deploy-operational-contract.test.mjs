@@ -75,6 +75,11 @@ test("QA runner accepts only the dedicated staging app and database projects", (
   assert.match(script, /DB_PROJECT_EXPECTED/);
 });
 
+test("staging activation recreates the app in its own Compose project", () => {
+  const script = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
+  assert.match(script, /staging\)\s+compose=\/opt\/crediario-staging\s+compose_project=crediario_staging_app/);
+});
+
 test("QA runner pins the app's public and internal Supabase targets away from production", () => {
   const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
   for (const name of [

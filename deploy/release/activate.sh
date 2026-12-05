@@ -12,7 +12,7 @@ read_release "$2"
 case "$target" in
   staging)
     compose=/opt/crediario-staging
-    compose_project=crediario_staging
+    compose_project=crediario_staging_app
     app=crediario-staging-app
     db=crediario_staging-db-1
     backup_dir=$compose/backups
