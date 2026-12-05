@@ -50,7 +50,7 @@ try {
     await qa.clickText("Receber link no WhatsApp"); await qa.clickText("Receber link no WhatsApp").catch(() => undefined);
     await pause(300);
     t.ok(`login ${width}px: buttons locked while sending (1 request)`, qa.requests.filter((r) => r.url.includes("/api/cliente/link")).length === 1 && (await qa.evaluate(`[...document.querySelectorAll(".capp-form button")].every((b) => b.disabled)`)), JSON.stringify(qa.requests));
-    t.ok(`login ${width}px: link accepted shows confirmation and wait`, await waitText(".capp-form", "pedir outro em"), await qa.text(".capp-form"));
+    t.ok(`login ${width}px: link accepted shows confirmation and resend countdown`, await waitFor(`(() => { const button = [...document.querySelectorAll(".capp-form button")].find((item) => /Reenviar link em \\d+ s/.test(item.textContent ?? "")); return !!button?.disabled; })()`), await qa.text(".capp-form"));
     await shot(`login-link-${width}`);
     await noScroll(`login ${width}px`);
     await qa.send("Fetch.disable");
@@ -68,11 +68,11 @@ try {
     await qa.send("Page.navigate", { url: "about:blank" }); await qa.open(`/cliente/link#${TOKEN}`);
     t.ok(`link ${width}px: token leaves the address bar`, !(await qa.evaluate("location.href")).includes(TOKEN));
     await qa.clickText("Entrar");
-    t.ok(`link ${width}px: 429 keeps the button and the link`, (await waitText(".capp-form", "continua valendo")) && (await qa.evaluate(`!!document.querySelector(".capp-form button.capp-button:not([disabled])")`)), await qa.text(".capp-form"));
+    t.ok(`link ${width}px: 429 keeps the retry button and token`, (await waitText(".capp-form", "Muitas tentativas")) && (await qa.evaluate(`!!document.querySelector(".capp-form button.capp-button:not([disabled])")`)), await qa.text(".capp-form"));
     linkMode = "503"; await qa.clickText("Entrar");
     t.ok(`link ${width}px: 503 retry message`, await waitText(".capp-form", "instável"));
     linkMode = "expired"; await qa.clickText("Entrar");
-    t.ok(`link ${width}px: expired replaces the button by the way back`, (await waitText(".capp-form", "expirou")) && (await qa.evaluate(`!!document.querySelector('.capp-form a[href="/cliente"]')`)), await qa.text(".capp-form"));
+    t.ok(`link ${width}px: expired offers a new link or code`, (await waitText(".capp-form", "venceu")) && (await qa.evaluate(`!!document.querySelector('.capp-form a[href="/cliente"]')`)), await qa.text(".capp-form"));
     await noScroll(`link ${width}px`);
     if (width === 390) await shot("link-expirado-390");
   }
