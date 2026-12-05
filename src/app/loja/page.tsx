@@ -1,7 +1,7 @@
 import { StoreCommercialAlerts, loadStoreCommercialAlerts } from "@/components/commercial-alerts";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { ArrowRight, BookOpen, Cake, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
@@ -12,6 +12,7 @@ import { CpfLookup } from "@/components/store/cpf-lookup";
 import { HomeShortcuts } from "@/components/store/home-shortcuts";
 import { QueuePauseNotice, loadQueuePause } from "@/components/store/queue-pause-notice";
 import { StoreHomeFold } from "@/components/store/home-fold";
+import { StoreHomeInsights } from "@/components/store/home-insights";
 import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
 import { LineChart } from "@/components/charts";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
@@ -43,15 +44,12 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   // The pause notice and the commercial alerts render below; start their reads now instead of after this wave.
   void loadQueuePause(client);
   if (canSell) void loadStoreCommercialAlerts();
-  const { announcements, announcementReads, benchmarkData, terms, lastNps, newFormRows, newForms,
+  const { announcements, announcementReads, terms, lastNps, newFormRows, newForms,
     recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees, summaryData, summaryError, todayApps, todayApprovals,
-    reminders, remindersError, entryPending, entryPendingError, contractPending, contractPendingError, birthdays,
-    repurchase, setup, firstName, payouts, followSaleIds, validUntil, approvalValidityError, saleContexts, saleContextError } = await loadStoreHome(context, today);
+    reminders, remindersError, entryPending, entryPendingError, contractPending, contractPendingError,
+    setup, firstName, payouts, followSaleIds, validUntil, approvalValidityError, saleContexts, saleContextError } = await loadStoreHome(context, today);
   const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
-  const bench = benchmarkData as { approvals_expiring: number; month_to_date_cents: number; last_month_same_day_cents: number } | null;
-  const salesDrop = bench && Number(bench.last_month_same_day_cents) > 0 && Number(bench.month_to_date_cents) < Number(bench.last_month_same_day_cents) * 0.6;
   const askNps = isAdmin && (!lastNps || olderThanDays(lastNps.created_at, 90));
-  const repurchaseCount = Array.isArray(repurchase) ? repurchase.length : 0;
 
   const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
   const monthLabel = (key: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${key}-15T12:00:00Z`)).replace(". de ", "/").replace(" de ", "/");
@@ -70,7 +68,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const waitingNow = Number(summary?.waiting_now ?? 0);
   const todaySalesCount = Number(summary?.today_sales.count ?? 0), todaySoldCents = Number(summary?.today_sales.cents ?? 0);
   const todayPayoutCount = Number(summary?.today_payouts.count ?? 0), todayPaidCents = Number(summary?.today_payouts.cents ?? 0);
-  const birthdayCount = Number((birthdays as { total_count: number }[] | null)?.[0]?.total_count ?? 0);
 
   const dueFees = lateFees.data ?? [];
   const dueSetup = dueFees.find((fee) => fee.kind === "setup");
@@ -131,9 +128,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date(consultedAt)));
   const greeting = `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${firstName ? `, ${firstName}` : ""}`;
   const monthSoldCents = soldByMonth[soldByMonth.length - 1].value;
-  // Month so far vs. the same days of last month (same rule as the sales-drop notice); hidden without last month's sales.
-  const lastSameDays = Number(bench?.last_month_same_day_cents ?? 0);
-  const monthChange = lastSameDays > 0 ? Math.round((Number(bench!.month_to_date_cents) - lastSameDays) / lastSameDays * 100) : null;
   const payoutParts = [
     { label: "Aguardando aprovação", cents: payoutTotal(["awaiting_approval"]), tone: " is-soft" },
     { label: "Aguardando envio", cents: payoutTotal(["pending"]), tone: "" },
@@ -176,9 +170,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     !dueSetup && dueFees.length > 0 && <div key="fees" className="ob-card store-strip is-bad" role="alert"><span className="store-strip-icon" aria-hidden><Receipt size={18} /></span><span className="store-strip-text"><strong>{dueFees.length === 1 ? "Mensalidade do sistema vencida" : `${dueFees.length} mensalidades do sistema vencidas`}</strong><small>Total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}</small></span><Link href="/loja/mensalidade" className="ob-btn is-dark">Pagar com Pix</Link></div>,
     canRead && Boolean(newForms) && <section key="forms" className="store-strip store-inline-forms" aria-labelledby="store-forms-title"><span className="store-strip-avatars" aria-hidden>{(newFormRows ?? []).slice(0, 3).map((row) => <i key={row.id}>{initials(row.full_name)}</i>)}{(newForms ?? 0) > 3 && <i>+{(newForms ?? 0) - 3}</i>}</span><span className="store-strip-text"><strong id="store-forms-title">{newForms === 1 ? "1 ficha online nova" : `${newForms} fichas online novas`}</strong><small>{formNames.length ? `${formNames.join(", ")}${(newForms ?? 0) > formNames.length ? " e outros" : ""} esperando atendimento` : "Clientes esperando atendimento"}</small></span><Link href="/loja/fichas" className="button-secondary">Abrir fichas</Link></section>,
     unread.length > 0 && <Link key="news" href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>,
-    birthdayCount > 0 && <Link key="birthday" href="/loja/clientes?filtro=aniversario_hoje" className="info-banner home-forms-banner"><Cake size={15} className="mr-1 inline" />{birthdayCount} cliente(s) fazem aniversário hoje. <strong>Mandar parabéns</strong></Link>,
     lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner home-forms-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
-    salesDrop && canSell && <Link key="drop" href="/loja/recompra" className="info-banner home-forms-banner">As vendas deste mês estão abaixo do mesmo período do mês passado ({formatCents(Number(bench!.month_to_date_cents))} contra {formatCents(Number(bench!.last_month_same_day_cents))}). <strong>Ver clientes para nova compra</strong></Link>,
   ].filter(Boolean);
 
   const extraNotices = notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)));
@@ -253,7 +245,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
 
       <section className="ob-card bento-m1" aria-labelledby="store-month-title">
         <div className="ob-head"><div className="st-hint-row"><h2 id="store-month-title">Vendas no mês</h2><MoneyHint term="Vendas no mês">Soma do valor dos produtos vendidos neste mês (horário de Brasília), sem as vendas canceladas. É o valor da venda, não o que a loja recebe.</MoneyHint></div>{summaryUnavailable ? <ShoppingBag size={17} aria-hidden /> : <svg className="bento-spark" viewBox="0 0 100 40" aria-hidden="true"><polyline className="om-draw" pathLength={1000} points={sparkPoints} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}</div>
-        <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : formatCents(monthSoldCents)}</strong>{!summaryUnavailable && monthChange !== null && <small className={`st-change${monthChange < 0 ? " is-down" : ""}`}>{monthChange > 0 ? "+" : monthChange < 0 ? "−" : ""}{Math.abs(monthChange)}% vs. os mesmos dias do mês passado</small>}<small>{summaryUnavailable ? "Valor indisponível" : <>Hoje: <CountUp value={todaySalesCount} /> venda(s), {formatCents(todaySoldCents)}</>}</small></div></div>
+        <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : formatCents(monthSoldCents)}</strong><small>{summaryUnavailable ? "Valor indisponível" : <>Hoje: <CountUp value={todaySalesCount} /> venda(s), {formatCents(todaySoldCents)}</>}</small></div></div>
       </section>
       <Link className="ob-card om-lift bento-m2" href="/loja/solicitacoes?filtro=andamento">
         <div className="ob-head"><h2>Em análise</h2><span className="ob-arrow"><Clock3 size={15} aria-hidden /></span></div>
@@ -321,7 +313,7 @@ ${formatCents(row.value)}`}>
 
       <section className="ob-card bento-extras" aria-labelledby="store-extras-title">
         <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2><Link href="/loja/modulos" className="ob-chip">Todos os módulos <ArrowRight size={16} aria-hidden /></Link></div>
-        {canSell && repurchaseCount > 0 && <Link href="/loja/recompra" className="bento-row"><span>Prontos para nova compra <small>{repurchaseCount} cliente(s) com bom histórico</small></span><ArrowRight size={15} aria-hidden /></Link>}
+        <StoreHomeInsights />
         <StoreHomeFold preference={`${foldPreference}:dia`}><summary>Resultados do dia <span>Atividade e totais</span></summary><dl className="bento-legend">
           <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
           {seesMoney && <div><dt>Solicitações aprovadas hoje</dt><dd>{todayApprovals.error ? "Indisponível" : todayApprovals.count ?? 0}</dd></div>}
