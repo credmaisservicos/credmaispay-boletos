@@ -216,7 +216,8 @@ test("a navegação agrupa ferramentas comerciais e integrações sem mudar perm
   const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
   const paths = (role, label) => operatorNavigation(role).find((group) => group.label === label).items.flatMap((item) => item.tabs.map((tab) => tab.href));
   assert.ok(paths("admin", "Financeiro").includes("/operador/mensalidades"));
-  assert.ok(paths("admin", "Cobrança").includes("/operador/contatos-invalidos"));
+  assert.ok(!paths("admin", "Cobrança").includes("/operador/contatos-invalidos"));
+  assert.ok(paths("admin", "Rede e vendas").includes("/operador/contatos-invalidos"));
   for (const path of ["/operador/rua", "/operador/funil-comercial", "/operador/prospeccao"]) assert.ok(paths("admin", "Rede e vendas").includes(path));
   assert.ok(!paths("analyst", "Rede e vendas").includes("/operador/funil-comercial"));
   for (const path of ["/operador/mensagens", "/operador/whatsapp"]) {
