@@ -57,16 +57,16 @@ export async function requireStoreAny(capabilities: StoreCapability[]) {
   return context;
 }
 
-/** First name for the greeting: the account name, else the name the store admin gave the member (empty when neither exists). */
-export const loadStoreFirstName = cache(async () => {
-  const { client, user } = await loadStore();
-  const first = (name: unknown) => String(name ?? "").trim().split(/\s+/)[0];
-  const fromAccount = first(user.user_metadata?.full_name);
-  if (fromAccount) return fromAccount;
-  try {
-    const { data } = await client.from("user_memberships").select("display_name").eq("user_id", user.id).maybeSingle();
-    return first(data?.display_name);
-  } catch {
-    return "";
+/** First name for the greeting, reusing the membership already loaded for the request. */
+export const loadStoreFirstName = cache(async (
+  currentUser?: { user_metadata?: Record<string, unknown> },
+  currentMembership?: { role?: string; display_name?: string | null },
+) => {
+  if (!currentUser || !currentMembership) {
+    const context = await loadStore();
+    currentUser ??= context.user;
+    currentMembership ??= context.membership;
   }
+  const first = (name: unknown) => String(name ?? "").trim().split(/\s+/)[0];
+  return first(currentUser?.user_metadata?.full_name) || first(currentMembership?.display_name);
 });

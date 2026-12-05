@@ -74,7 +74,7 @@ export async function loadStoreHome({ client, storeId, user, membership }: Await
       return { verified: Boolean(data?.[0]?.payout_destination), error, href: "/loja/repasses#conta-recebimento" };
     }),
    ]) : Promise.resolve(null),
-   loadStoreFirstName(),
+   loadStoreFirstName(user, membership),
   ]);
   const approvedIds = actionable.rows.filter((row) => row.status === "approved").map((row) => row.id);
   const payouts = recentPayouts.data ?? [];

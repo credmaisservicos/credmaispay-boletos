@@ -340,6 +340,21 @@ test("home insights use the active store and do not return customer details", as
   assert.equal(JSON.stringify(calls).includes("Private Customer"), false);
 });
 
+test("store greeting reuses the current membership display name", async () => {
+  let loadedAccessContext = false;
+  const context = loadModule("../src/lib/store/context.ts", {
+    react: { cache: (fn) => fn },
+    "next/navigation": { redirect: () => { throw new Error("unexpected redirect"); } },
+    "@/lib/auth/access": { requireRole: async () => { loadedAccessContext = true; } },
+  });
+  const currentUser = { user_metadata: {} };
+  const membership = { display_name: "Rosangela Loja" };
+
+  assert.equal(await context.loadStoreFirstName(currentUser, membership), "Rosangela");
+  assert.equal(await context.loadStoreFirstName({ user_metadata: { full_name: "Gustavo Lopes" } }, membership), "Gustavo");
+  assert.equal(loadedAccessContext, false);
+});
+
 test("home insights omit client queries without the corresponding store capabilities", async () => {
   const calls = [];
   const route = loadModule("../src/app/api/loja/home-insights/route.ts", {
