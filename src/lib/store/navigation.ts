@@ -1,5 +1,5 @@
 import {
-  Bell, Building2, Calculator, CalendarClock, FileText, History, Home, Inbox, LifeBuoy,
+  Bell, Building2, Calculator, CalendarClock, FileText, FileUp, History, Home, Inbox, LifeBuoy,
   LineChart, Megaphone, Monitor, Package, Receipt, Search, SearchCheck, Settings, ShoppingBag, UserRound, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -90,6 +90,8 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
         ...(can("repasses_ler") ? [destination("/repasses/conta", "Conta de recebimento", "Confira a chave Pix que recebe as antecipações.")] : []),
         ...(admin ? [destination("/contratos", "Contratos", "Consulte os contratos de credenciamento da unidade."),
           destination("/integracoes", "Integrações", "Crie e revogue chaves de API desta unidade.")] : [])),
+      ...(can("clientes_importar") ? [page(FileUp, "/clientes/importar", "Importar clientes", "Importe cadastros em lote e confira as linhas antes de aplicar.")] : []),
+      ...(can("produtos_importar") ? [page(FileUp, "/produtos/importar", "Importar produtos", "Importe produtos em lote e confira nomes e preços antes de aplicar.")] : []),
       page(Megaphone, "/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
       ...(admin && networkAdmin ? [navModule("Matriz e filiais", Building2, { href: "/unidades", label: "Matriz e filiais", description: "Acompanhe a rede, escolha uma unidade ou gerencie as equipes." })]
         : admin && multiUnit ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),

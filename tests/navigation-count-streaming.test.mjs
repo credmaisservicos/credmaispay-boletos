@@ -95,6 +95,8 @@ test("diretório da loja respeita o perfil da unidade e a situação de acesso",
   const owner = { role: "store_admin" };
   const full = paths(owner, { multiUnit: true });
   assert.equal(new Set(full).size, full.length);
+  assert.ok(full.includes("/loja/clientes/importar"));
+  assert.ok(full.includes("/loja/produtos/importar"));
   for (const path of ["simulador", "consulta", "consultas", "consultas/recarga", "caixa", "equipe", "produtos/estoque", "etiquetas"]) assert.ok(full.includes(`/loja/${path}`));
   assert.ok(paths(owner).includes("/loja/equipe"));
   assert.deepEqual(paths(owner, { blocked: true }), ["/loja/mensalidade", "/loja/suporte"]);
@@ -102,8 +104,12 @@ test("diretório da loja respeita o perfil da unidade e a situação de acesso",
   for (const path of ["caixa", "consultas/recarga", "consultas/historico", "produtos"]) assert.ok(cashier.includes(`/loja/${path}`));
   for (const path of ["agenda", "simulador", "recompra", "consultas", "consulta", "produtos/estoque"]) assert.ok(!cashier.includes(`/loja/${path}`));
   const seller = paths({ role: "store_staff", staff_profile: "vendedor", staff_permissions: { consultas: false, produtos: false } });
+  assert.ok(seller.includes("/loja/clientes/importar"));
+  assert.ok(!seller.includes("/loja/produtos/importar"));
   for (const path of ["mensalidade", "consultas", "consultas/recarga", "etiquetas", "produtos/estoque"]) assert.ok(!seller.includes(`/loja/${path}`));
   assert.ok(seller.includes("/loja/consultas/historico"));
+  const restrictedImporter = paths({ role: "store_staff", staff_profile: "vendedor", staff_permissions: { clientes_importar: false } });
+  assert.ok(!restrictedImporter.includes("/loja/clientes/importar"));
 });
 
 test("atalhos móveis indicam Balcão ao abrir uma solicitação", () => {
