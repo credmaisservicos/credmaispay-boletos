@@ -101,6 +101,12 @@ try {
   check("admin liga com limites", await setAuto({ p_enabled: true, p_max_cents: 50000, p_min_paid: 3 }));
   check("acima do limite: não aprova", (await srpc("auto_approve_application", { p_application_id: app.id })).data === "valor");
   await setAuto({ p_enabled: true, p_max_cents: 200000, p_min_paid: 4 });
+  check("sem capacidade analisada: não aprova", (await srpc("auto_approve_application", { p_application_id: app.id })).data === "capacidade");
+  const capacity = await srpc("save_capacity_snapshot", {
+    p_application_id: app.id, p_policy: "qa", p_status: "ready", p_document_ids: [],
+    p_income: 1000000, p_expenses: 0, p_surplus: 1000000, p_cap: 300000, p_result: {},
+  });
+  check("capacidade completa registrada para o caso sintético", capacity.ok);
   check("histórico curto: não aprova", (await srpc("auto_approve_application", { p_application_id: app.id })).data === "historico");
   await setAuto({ p_enabled: true, p_max_cents: 200000, p_min_paid: 3 });
   await service("PATCH", `/rest/v1/installments?id=eq.${installments[1].id}`, { paid_at: new Date(Date.now() + 5 * 86400000).toISOString() }, { Prefer: "return=minimal" });
@@ -127,6 +133,11 @@ try {
   // Attention signal blocks it (same CPF asked in another store this week is one; a restriction is simplest).
   const app2 = await application("submitted", 30000);
   check("documentos completos criados para segunda proposta", (await addCompleteEvidence(app2.id)).ok);
+  const capacity2 = await srpc("save_capacity_snapshot", {
+    p_application_id: app2.id, p_policy: "qa", p_status: "ready", p_document_ids: [],
+    p_income: 1000000, p_expenses: 0, p_surplus: 1000000, p_cap: 300000, p_result: {},
+  });
+  check("capacidade completa registrada para a segunda proposta", capacity2.ok);
   await service("POST", "/rest/v1/application_ai_reviews", { application_id: app2.id, store_id: storeId, recommendation: "approve", documents_ok: true, documents_read_complete: true, summary: "QA", model: "x" }, { Prefer: "return=minimal" });
   await service("POST", "/rest/v1/cpf_restrictions", { cpf: customer.cpf, reason: "QA restrição" }, { Prefer: "return=minimal" });
   check("CPF com restrição: não aprova", (await srpc("auto_approve_application", { p_application_id: app2.id })).data === "sinais");
