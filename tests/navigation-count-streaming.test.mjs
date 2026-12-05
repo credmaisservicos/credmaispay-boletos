@@ -178,7 +178,7 @@ test("Balcão e Vendas têm atalhos próprios sem perder a ficha aberta", () => 
   const groups = storeNavigation(member);
   assert.deepEqual(groups.filter((group) => !group.tools).map(({ label }) => label), ["Balcão", "Vendas", "Clientes", "Dinheiro", "Minha loja"]);
   assert.ok(groups[0].items.some(({ href }) => href === "/loja/fichas"));
-  assert.ok(groups[1].items.some(({ href }) => href === "/loja/solicitacoes"));
+  assert.ok(groups[0].items.some(({ href }) => href === "/loja/solicitacoes"));
   assert.ok(groups[1].items.some(({ href }) => href === "/loja/produtos"));
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", ...member }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
