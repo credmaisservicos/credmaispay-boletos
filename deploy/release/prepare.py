@@ -52,6 +52,10 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="somente manifesto e Dockerfile, sem build")
     parser.add_argument("--overlay-from", type=Path, help="diretório local do pacote completo publicado")
     parser.add_argument("--overlay-image", help="digest sha256 da imagem publicada em --base")
+    parser.add_argument("--staging-previous", help="commit exato da imagem que já roda no staging")
+    parser.add_argument("--legacy-production-revision", help="commit comprovado pelo BUILD_ID da imagem legada de produção")
+    parser.add_argument("--legacy-production-image", help="digest sha256 exato da imagem legada de produção")
+    parser.add_argument("--legacy-production-build-id", help="BUILD_ID observado na imagem legada de produção")
     args = parser.parse_args()
     if bool(args.overlay_from) != bool(args.overlay_image) or (args.overlay_from and args.dry_run):
         parser.error("Use --overlay-from e --overlay-image juntos, com o build habilitado.")
@@ -59,13 +63,31 @@ def main():
         parser.error("O modo incremental herda diretamente a imagem de --base.")
     if args.overlay_image and not re.fullmatch(r"sha256:[0-9a-f]{64}", args.overlay_image):
         parser.error("--overlay-image precisa ser o digest exato do Docker.")
+    legacy_values = (args.legacy_production_revision, args.legacy_production_image, args.legacy_production_build_id)
+    if any(legacy_values) and not all(legacy_values):
+        parser.error("A baseline legada de produção exige revisão, digest da imagem e BUILD_ID.")
+    if args.legacy_production_image and not re.fullmatch(r"sha256:[0-9a-f]{64}", args.legacy_production_image):
+        parser.error("--legacy-production-image precisa ser o digest exato do Docker.")
+    if args.legacy_production_build_id and not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", args.legacy_production_build_id):
+        parser.error("--legacy-production-build-id precisa ter o formato BUILD_ID do Next.js.")
     for flag, revision in (("--base", args.base), ("--runtime-base", args.runtime_base)):
         if revision is not None and not re.fullmatch(r"[0-9a-f]{7,40}", revision):
             parser.error(f"{flag} precisa ser um SHA Git")
+    if args.staging_previous and not re.fullmatch(r"[0-9a-f]{7,40}", args.staging_previous):
+        parser.error("--staging-previous precisa ser um SHA Git")
+    if args.legacy_production_revision and not re.fullmatch(r"[0-9a-f]{7,40}", args.legacy_production_revision):
+        parser.error("--legacy-production-revision precisa ser um SHA Git")
     base = git("rev-parse", "--verify", args.base + "^{commit}")
     runtime_base = git("rev-parse", "--verify", args.runtime_base + "^{commit}") if args.runtime_base else base
     commit = git("rev-parse", "HEAD")
     subprocess.run(["git", "merge-base", "--is-ancestor", base, commit], cwd=ROOT, check=True)
+    staging_previous = git("rev-parse", "--verify", args.staging_previous + "^{commit}") if args.staging_previous else ""
+    if staging_previous:
+        subprocess.run(["git", "merge-base", "--is-ancestor", base, staging_previous], cwd=ROOT, check=True)
+        subprocess.run(["git", "merge-base", "--is-ancestor", staging_previous, commit], cwd=ROOT, check=True)
+    legacy_production_revision = git("rev-parse", "--verify", args.legacy_production_revision + "^{commit}") if args.legacy_production_revision else ""
+    if legacy_production_revision and legacy_production_revision != base:
+        parser.error("A revisão legada de produção precisa ser exatamente --base.")
     if args.runtime_base:
         subprocess.run(["git", "merge-base", "--is-ancestor", runtime_base, base], cwd=ROOT, check=True)
     if git("diff", "--name-only", runtime_base, commit, "--", "Dockerfile", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"):
@@ -103,6 +125,14 @@ def main():
         "migrations": migrations,
         "dryRun": args.dry_run,
     }
+    if staging_previous:
+        manifest["stagingPreviousRevision"] = staging_previous
+    if legacy_production_revision:
+        manifest["legacyProductionBaseline"] = {
+            "revision": legacy_production_revision,
+            "imageDigest": args.legacy_production_image,
+            "buildId": args.legacy_production_build_id,
+        }
     if not args.dry_run:
         if not all(os.environ.get(key) for key in ("NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")):
             raise SystemExit("Configure só as duas variáveis públicas do Supabase para o build.")

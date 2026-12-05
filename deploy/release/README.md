@@ -2,6 +2,8 @@
 
 Use o checkout limpo do commit validado. Informe em `--base` o SHA completo ou abreviado do commit publicado. O plano de migrations parte desse commit. Por padrão, o Dockerfile de cópia também usa a imagem desse commit.
 
+Se a imagem de produção perdeu o rótulo Git durante uma migração de plataforma, só aceite a transição após confirmar o digest exato da imagem ativa e que seu `BUILD_ID` corresponde ao manifesto de uma release conhecida. Para essa única transição, informe `--legacy-production-revision` (igual a `--base`), `--legacy-production-image` e `--legacy-production-build-id`. Se o staging já estiver em um commit posterior ao baseline de produção, informe `--staging-previous` com a revisão exata da imagem ativa. A preparação confirma que esse commit está entre `--base` e o candidato; a ativação exige a revisão exata no staging. Sem esses campos, as verificações continuam exigindo a revisão de base normal.
+
 ```powershell
 py deploy/release/prepare.py --dry-run --base c0418e0 --output (Join-Path $env:TEMP 'cmp-release-plano')
 ```

@@ -17,6 +17,11 @@ with open("manifest.json", encoding="utf-8") as stream:
 base, commit, artifact = (manifest[key] for key in ("base", "commit", "artifactSha256"))
 runtime = manifest.get("runtimeBase", "")
 build = manifest["buildId"]
+staging_previous = manifest.get("stagingPreviousRevision", "")
+legacy = manifest.get("legacyProductionBaseline", {})
+legacy_revision = legacy.get("revision", "")
+legacy_image = legacy.get("imageDigest", "")
+legacy_build = legacy.get("buildId", "")
 artifact_format = manifest.get("artifactFormat", "complete")
 base_image = runtime_tree = ""
 if artifact_format == "overlay-v1":
@@ -31,6 +36,13 @@ else:
 assert all(re.fullmatch("[0-9a-f]{40}", sha) for sha in (base, commit))
 if "runtimeBase" in manifest:
     assert re.fullmatch("[0-9a-f]{40}", runtime)
+assert not staging_previous or re.fullmatch("[0-9a-f]{40}", staging_previous)
+assert not any((legacy_revision, legacy_image, legacy_build)) or (
+    re.fullmatch("[0-9a-f]{40}", legacy_revision)
+    and legacy_revision == base
+    and re.fullmatch("sha256:[0-9a-f]{64}", legacy_image)
+    and re.fullmatch("[A-Za-z0-9_-]{8,64}", legacy_build)
+)
 assert re.fullmatch("[0-9a-f]{64}", artifact) and re.fullmatch("[A-Za-z0-9_-]{8,64}", build)
 assert manifest["dryRun"] is False
 assert manifest["image"] == "crediario-boletos:release-" + commit[:12]
@@ -43,10 +55,11 @@ for item in manifest["migrations"]:
     versions.append(match.group(1))
     migrations.append(digest + "  " + path.rsplit("/", 1)[1])
 assert versions == sorted(set(versions))
-print(base, commit, build, artifact, runtime, artifact_format, base_image, runtime_tree, *migrations, sep="\n")
+print(base, commit, build, artifact, runtime, artifact_format, base_image, runtime_tree,
+      staging_previous or "-", legacy_revision or "-", legacy_image or "-", legacy_build or "-", *migrations, sep="\n")
 PY
   )
-  test "${#fields[@]}" -ge 8
+  test "${#fields[@]}" -ge 12
   base_revision=${fields[0]}
   revision=${fields[1]}
   build_id=${fields[2]}
@@ -55,11 +68,19 @@ PY
   artifact_format=${fields[5]}
   overlay_base_image=${fields[6]}
   runtime_tree_sha=${fields[7]}
+  staging_previous_revision=${fields[8]:-}
+  legacy_production_revision=${fields[9]:-}
+  legacy_production_image=${fields[10]:-}
+  legacy_production_build_id=${fields[11]:-}
+  [ "$staging_previous_revision" != - ] || staging_previous_revision=
+  [ "$legacy_production_revision" != - ] || legacy_production_revision=
+  [ "$legacy_production_image" != - ] || legacy_production_image=
+  [ "$legacy_production_build_id" != - ] || legacy_production_build_id=
   short=${revision:0:12}
   image=crediario-boletos:release-$short
   expected_name=${path##*/}
   test "$short" = "$expected_name"
-  migrations=("${fields[@]:8}")
+  migrations=("${fields[@]:12}")
 }
 
 inspect_image() {
