@@ -13,6 +13,7 @@
 .capp-login .capp-code { font-size: 28px; font-weight: 700; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
 .capp-login .capp-button { min-height: 52px; border-radius: var(--radius-control); }
 .capp-login .capp-button:active { transform: scale(.98); }
+.capp-login .capp-footnote a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; }
 .capp-login .capp-hint { font-size: 14px; line-height: 1.5; color: var(--c-muted); }
 .capp-login .capp-login-step { font-size: 18px; font-weight: 700; color: var(--c-ink); }
 .capp-login button.table-link { justify-self: start; }
