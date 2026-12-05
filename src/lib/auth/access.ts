@@ -17,6 +17,8 @@ export type Membership = {
   staff_profile?: "gerente" | "vendedor" | "caixa" | null;
   /** Store staff only: per-member adjustments over the profile ({} = profile default). */
   staff_permissions?: import("@/lib/store/permissions").StaffPermissions | null;
+  /** Optional name configured by the store owner for this member. */
+  display_name?: string | null;
 };
 
 /** Which unit (store) the request works on; see requireStore for the choice screen. Preview and single-unit accounts: always selected. */
@@ -49,7 +51,7 @@ export async function getAccessContext(previewRoles?: Membership["role"][], opti
 
   const { data: membership, error: membershipError } = await client
     .from("user_memberships")
-    .select("role, store_id, active, operator_role, staff_profile, staff_permissions")
+    .select("role, store_id, active, operator_role, staff_profile, staff_permissions, display_name")
     .eq("user_id", user.id)
     .maybeSingle();
 
