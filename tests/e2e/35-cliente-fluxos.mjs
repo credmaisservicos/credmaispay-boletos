@@ -43,7 +43,7 @@ try {
     t.ok(`login ${width}px: button enabled after failure`, await qa.evaluate(`!document.querySelector(".capp-form .capp-button[type=submit]").disabled`));
     t.ok(`login ${width}px: CPF kept after failure`, (await qa.evaluate(`document.querySelector("#cliente-cpf").value`)) === CPF);
     mode = "429"; await qa.clickText("Receber código");
-    t.ok(`login ${width}px: code 429 message`, await waitText(".capp-form", "Muitos códigos"));
+    t.ok(`login ${width}px: code 429 message`, await waitText(".capp-form", "Limite de solicitações atingido"));
     mode = "net"; await qa.clickText("Receber código");
     t.ok(`login ${width}px: network failure message`, await waitText(".capp-form", "Sem conexão"));
     mode = "slow"; qa.requests.length = 0;
