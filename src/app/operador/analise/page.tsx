@@ -100,7 +100,6 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           <ul className="ob-list">
             <li><Link href="/operador/fila?filtro=informacao"><span className="ob-ico">{waitingStore ?? 0}</span><span className="ob-txt"><strong>Aguardando a loja</strong><small>fichas com pedido de documento ou ajuste</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
             {canCredit && <li><Link href="/operador/restricoes"><span className="ob-ico">{openRestricted ?? 0}</span><span className="ob-txt"><strong>Restrições de CPF</strong><small>lista de atenção em vigor</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>}
-            <li><Link href="/operador/cobranca-hoje"><span className="ob-ico">$</span><span className="ob-txt"><strong>Cobrança de hoje</strong><small>vencidas e promessas</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
             <li><Link href="/operador/solicitacoes"><span className="ob-ico">≡</span><span className="ob-txt"><strong>Todas as solicitações</strong><small>funil e histórico</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
           </ul>
         </section>

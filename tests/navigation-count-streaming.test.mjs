@@ -106,12 +106,12 @@ test("diretório da loja respeita o perfil da unidade e a situação de acesso",
   assert.ok(seller.includes("/loja/consultas/historico"));
 });
 
-test("atalhos móveis mantêm Solicitações como destino e indicam o módulo aberto", () => {
+test("atalhos móveis indicam Balcão ao abrir uma solicitação", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/solicitacoes/nova");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", role: "store_admin" }));
   const mobileNav = html.match(/<nav class="mobile-tabbar"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
-  assert.match(mobileNav, /href="\/loja\/solicitacoes" aria-current="page"[^>]*>[\s\S]*?Vendas/);
-  assert.doesNotMatch(mobileNav, /href="\/loja\/solicitacoes\/nova"/);
+  assert.match(mobileNav, /href="\/loja" aria-current="location"[^>]*>[\s\S]*?Balcão/);
+  assert.doesNotMatch(mobileNav, /href="\/loja\/solicitacoes"/);
 });
 
 test("atalhos do financeiro e do analista levam às suas rotinas", () => {
@@ -178,7 +178,7 @@ test("Balcão e Vendas têm atalhos próprios sem perder a ficha aberta", () => 
   const groups = storeNavigation(member);
   assert.deepEqual(groups.filter((group) => !group.tools).map(({ label }) => label), ["Balcão", "Vendas", "Clientes", "Dinheiro", "Minha loja"]);
   assert.ok(groups[0].items.some(({ href }) => href === "/loja/fichas"));
-  assert.ok(groups[1].items.some(({ href }) => href === "/loja/solicitacoes"));
+  assert.ok(groups[0].items.some(({ href }) => href === "/loja/solicitacoes"));
   assert.ok(groups[1].items.some(({ href }) => href === "/loja/produtos"));
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", ...member }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
@@ -216,7 +216,8 @@ test("a navegação agrupa ferramentas comerciais e integrações sem mudar perm
   const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
   const paths = (role, label) => operatorNavigation(role).find((group) => group.label === label).items.flatMap((item) => item.tabs.map((tab) => tab.href));
   assert.ok(paths("admin", "Financeiro").includes("/operador/mensalidades"));
-  assert.ok(paths("admin", "Cobrança").includes("/operador/contatos-invalidos"));
+  assert.ok(!paths("admin", "Cobrança").includes("/operador/contatos-invalidos"));
+  assert.ok(paths("admin", "Rede e vendas").includes("/operador/contatos-invalidos"));
   for (const path of ["/operador/rua", "/operador/funil-comercial", "/operador/prospeccao"]) assert.ok(paths("admin", "Rede e vendas").includes(path));
   assert.ok(!paths("analyst", "Rede e vendas").includes("/operador/funil-comercial"));
   for (const path of ["/operador/mensagens", "/operador/whatsapp"]) {

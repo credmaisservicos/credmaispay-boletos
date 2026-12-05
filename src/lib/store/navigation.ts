@@ -58,10 +58,10 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
     { label: "Balcão", items: [
       page(Home, "", "Início", "Veja o que precisa de atenção no balcão desta unidade."),
       ...(sell ? [page(Inbox, "/fichas", "Fichas online", "Confira o que chegou pelo link da loja.")] : []),
+      ...(sell ? [page(FileText, "/solicitacoes", "Solicitações", "Acompanhe propostas e vendas.")] : []),
       ...(can("propostas_criar") ? [page(Calculator, "/simulador", "Simular parcelas", "Confira as condições de parcelamento para o cliente.")] : []),
     ] },
     { label: "Vendas", items: [
-      ...(sell ? [page(FileText, "/solicitacoes", "Solicitações", "Acompanhe propostas e vendas.")] : []),
       ...(can("agenda_ler") ? [
         navModule("Orçamentos e contatos", CalendarClock,
           destination("/orcamentos", "Orçamentos", "Prepare propostas comerciais e combine o retorno com o cliente."),

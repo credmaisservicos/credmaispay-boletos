@@ -104,7 +104,6 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
           {canExport && <><a className="button-secondary" href={exportHref}><Download size={16} aria-hidden /> Exportar CSV com os filtros aplicados</a><a className="button-secondary" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></>}
           {canManage && <a className="button-secondary" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={16} aria-hidden /> Baixar modelo de importação</a>}
           {canSell && <Link className="button-secondary" href="/loja/recompra">Ver oportunidades de recompra</Link>}
-          <Link className="button-secondary" href="/loja/avaliacoes">Ver avaliações da loja</Link>
         </ActionMenu>
       </div>
     </header>

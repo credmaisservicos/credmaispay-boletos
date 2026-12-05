@@ -111,8 +111,7 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
           { href: "/operador/cobrancas", label: "Parcelas e boletos" },
           { href: "/operador/entregas", label: "Envios" },
           { href: "/operador/cobrancas/lote", label: "Em lote", contextual: true },
-          { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos", contextual: true },
-          { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }),
+          { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos", contextual: true }),
       ] },
       { label: "Financeiro", items: [
         ...mod("Financeiro", Wallet,
@@ -125,7 +124,7 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
           ...(canManageFinance ? [{ href: "/operador/custos", label: "Custos e resultado", contextual: true }, { href: "/operador/tesouraria", label: "Tesouraria Asaas", contextual: true }] : [])),
       ] },
       { label: "Rede e vendas", items: [
-        ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/lojas/cadastros", label: "Cadastros de lojas", admin: true }, { href: "/operador/mensalidades", label: "Mensalidades" }),
+        ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/lojas/cadastros", label: "Cadastros de lojas", admin: true }),
         ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }, { href: "/operador/cancelamentos", label: "Cancelamentos" }, { href: "/operador/pos-venda", label: "Pós-venda" }),
         ...mod("Clientes", UserRound, { href: "/operador/clientes", label: "Clientes" }, { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }, { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos" }),
         ...mod("Comunicados", Megaphone, { href: "/operador/comunicados", label: "Para as lojas" }, { href: "/operador/avisos-clientes", label: "No app do cliente" }),

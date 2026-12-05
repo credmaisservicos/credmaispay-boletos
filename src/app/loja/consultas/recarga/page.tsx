@@ -72,7 +72,7 @@ export default async function StoreBureauTopupPage({ searchParams }: { searchPar
     : <section className="ob-card" id="recarregar" tabIndex={-1} aria-labelledby="nova-recarga-title"><div className="ob-head"><h2 id="nova-recarga-title">Nova recarga</h2></div>{createForm}</section>;
 
   return <div className="page-content store-list-page store-bureau store-bureau-topups ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Histórico e extrato" href="/loja/consultas/historico">Recarga</StoreCrumb><h1>Recarregar saldo</h1><p>Use Pix para adicionar saldo às consultas de crédito.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/financeiro/projecao">Projeção de caixa</Link></div></header>
+    <header className="ob-hello"><div><StoreCrumb parent="Histórico e extrato" href="/loja/consultas/historico">Recarga</StoreCrumb><h1>Recarregar saldo</h1><p>Use Pix para adicionar saldo às consultas de crédito.</p></div></header>
     <section className="ob-card ob-dark" aria-labelledby="saldo-atual">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="saldo-atual" className="text-sm font-bold">Saldo atual</h2><strong className="lv-balance">{balanceError ? "—" : formatCents(Number(balance?.balance_cents ?? 0))}</strong></div><RetryButton label="Atualizar saldo e Pix" pendingLabel="Atualizando…" /></div>
       <p className="ob-quiet">O saldo fica disponível após a confirmação do pagamento.</p>

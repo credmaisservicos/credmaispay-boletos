@@ -41,7 +41,7 @@ export default async function StoreBoardPage({ searchParams }: { searchParams: P
     { label: "Recados recentes", items: posts.filter(post => !post.pinned) },
   ].filter(group => group.items.length > 0);
   return <div className="page-content store-list-page store-complete store-board ob-page lm-page">
-    <header className="ob-hello om-rise"><div><p>Equipe · Recados</p><h1>Mural da equipe</h1><p>Recados entre a equipe da loja. Os fixados pelo responsável aparecem primeiro.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/treinamento">Treinamento</Link><Link className="ob-btn is-dark" href={composeHref}>Escrever recado</Link></div></header>
+    <header className="ob-hello om-rise"><div><p>Equipe · Recados</p><h1>Mural da equipe</h1><p>Recados entre a equipe da loja. Os fixados pelo responsável aparecem primeiro.</p></div><div className="ob-acts"><Link className="ob-btn is-dark" href={composeHref}>Escrever recado</Link></div></header>
     {preview && <p className="info-banner">Demonstração: publicação e alterações de recados estão desativadas.</p>}
     <StoreToast message={params.salvo ? "Mural atualizado." : null} />
     {params.erro && <p className="form-error" role="alert">{params.erro === "permissao" ? "Não foi possível alterar o recado. Confira se ainda existe e se você tem permissão." : params.erro === "salvar" ? "Não foi possível publicar o recado. Tente novamente." : "Escreva um recado de até 1.000 caracteres."}</p>}
