@@ -61,7 +61,7 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
       {error && <ErrorNote retry>Não foi possível carregar os clientes.</ErrorNote>}
       <div className={chosen ? "cl-split has-preview" : "cl-split"}>
         <div className="cl-list">
-          {!error && rows.length === 0 && <div className="cl-empty"><strong>{raw || filter ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda."}</strong><span>{raw || filter ? `Confira a busca por ${searchFields.toLowerCase()} ou retire o filtro.` : "Os clientes aparecem aqui quando as lojas enviam a primeira ficha."}</span>{(raw || filter) ? <Link className="ob-btn is-dark" href="/operador/clientes">Ver todos</Link> : <Link className="ob-btn is-dark" href="/operador/lojas">Ver lojas</Link>}</div>}
+          {!error && rows.length === 0 && <div className="cl-empty"><strong>{raw || filter ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda."}</strong><span>{raw || filter ? `Confira a busca por ${searchFields.toLowerCase()} ou retire o filtro.` : "Os clientes aparecem aqui quando as lojas enviam a primeira ficha."}</span>{(raw || filter) && <Link className="ob-btn is-dark" href="/operador/clientes">Ver todos</Link>}</div>}
           {rows.length > 0 && <TableScroll label="Clientes encontrados" className="cl-scroll"><table className="cl-table">
             <thead><tr><th scope="col">Cliente</th><th scope="col">Lojas</th><th scope="col">Compras</th><th scope="col">Em aberto</th><th scope="col">Vencido</th></tr></thead>
             <tbody>{rows.map((row, index) => {
