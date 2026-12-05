@@ -311,11 +311,43 @@ test("home omits financial reads for sellers and keeps them for financial profil
     assert.equal(reads.includes("payout_summary"), seesMoney, staffProfile);
     assert.equal(reads.includes("store_payouts"), seesMoney, staffProfile);
     assert.ok(reads.includes("store_home_summary"));
+    for (const deferred of ["store_benchmarks", "store_customer_list", "store_repurchase_candidates"]) assert.equal(reads.includes(deferred), false, deferred);
     assert.ok(reads.includes("store_fees"));
     // Admin-only reads (goal gauge, NPS survey, first steps) never run for staff.
     for (const adminOnly of ["store_insights", "store_nps", "store_products", "store_payout_account", "store_onboarding_status"]) assert.equal(reads.includes(adminOnly), false, `${staffProfile}: ${adminOnly}`);
     assert.equal(nodes(tree, (node) => node.type === "section" && node.props?.["aria-labelledby"] === "store-recent-payouts").length, Number(seesMoney));
   }
+});
+
+test("home insights use the active store and do not return customer details", async () => {
+  const calls = [];
+  const client = { async rpc(name, args) {
+    calls.push([name, args]);
+    if (name === "store_benchmarks") return { data: { month_to_date_cents: 6200, last_month_same_day_cents: 10000 }, error: null };
+    if (name === "store_customer_list") return { data: [{ full_name: "Private Customer", total_count: 2 }], error: null };
+    return { data: [{ full_name: "Private Customer" }, { full_name: "Another Customer" }], error: null };
+  } };
+  const route = loadModule("../src/app/api/loja/home-insights/route.ts", {
+    "@/lib/store/context": { requireStore: async () => ({ client, storeId: "active-store", membership: { store_id: "stale-membership-store", role: "store_admin" } }) },
+    "@/lib/store/permissions": { storeCan: (_membership, capability) => ["clientes_ler", "vender"].includes(capability) },
+  });
+
+  const response = await route.GET();
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(await response.json(), { monthToDateCents: 6200, lastMonthSameDayCents: 10000, birthdayCount: 2, repurchaseCount: 2 });
+  assert.deepEqual(calls.map(([name]) => name), ["store_benchmarks", "store_customer_list", "store_repurchase_candidates"]);
+  assert.equal(calls[1][1].p_store_id, "active-store");
+  assert.equal(JSON.stringify(calls).includes("Private Customer"), false);
+});
+
+test("home insights omit client queries without the corresponding store capabilities", async () => {
+  const calls = [];
+  const route = loadModule("../src/app/api/loja/home-insights/route.ts", {
+    "@/lib/store/context": { requireStore: async () => ({ client: { async rpc(name) { calls.push(name); return { data: null, error: null }; } }, storeId: "store-1", membership: { role: "store_staff" } }) },
+    "@/lib/store/permissions": { storeCan: () => false },
+  });
+  assert.deepEqual(await (await route.GET()).json(), { monthToDateCents: null, lastMonthSameDayCents: null, birthdayCount: null, repurchaseCount: null });
+  assert.deepEqual(calls, ["store_benchmarks"]);
 });
 
 test("setup of a new unit starts with its receiving account and shows optional team and public form links", async () => {
