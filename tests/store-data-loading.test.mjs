@@ -363,6 +363,14 @@ test("home insights keep repurchase and sales-drop controls behind selling capab
   assert.deepEqual(calls, ["store_benchmarks", "store_customer_list"]);
 });
 
+test("home insights do not render the sales-drop or repurchase link without selling access", () => {
+  const insights = loadModule("../src/components/store/home-insights.tsx", {
+    react: { useEffect() {}, useState: () => [{ canSell: false, monthToDateCents: 100, lastMonthSameDayCents: 1000, birthdayCount: 0, repurchaseCount: null }, () => {}] },
+  });
+  const tree = insights.StoreHomeInsights();
+  assert.equal(nodes(tree, (node) => node.type === "a" && node.props.href === "/loja/recompra").length, 0);
+});
+
 test("setup of a new unit starts with its receiving account and shows optional team and public form links", async () => {
   const accounts = [];
   const client = {
