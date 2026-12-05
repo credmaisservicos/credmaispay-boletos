@@ -41,6 +41,12 @@ legacy_name() {
   printf 'rollback-image-%s.tar.gz\n' "${1#sha256:}"
 }
 
+verify_legacy_manifest() {
+  local path=/opt/crediario-boletos/releases/${legacy_production_revision:0:12}/manifest.json
+  [ -n "$legacy_production_manifest_sha" ] && [ -s "$path" ] &&
+    printf '%s  %s\n' "$legacy_production_manifest_sha" "$path" | sha256sum --status --check --strict -
+}
+
 verify_legacy() {
   local archive="$1" checksum recorded
   read -r checksum recorded < "$archive.sha256" || return 1
@@ -103,6 +109,7 @@ install_rollback_image() {
     if [ "$target" = staging ] && [ "$expected_revision" = "$staging_previous_revision" ]; then
       :
     elif [ "$target" = production ] && [ "$expected" = "$legacy_production_image" ] &&
+      verify_legacy_manifest &&
       [ "$(docker run --pull never --rm --network none --read-only --no-healthcheck --entrypoint cat "$expected" /app/.next/BUILD_ID 2>/dev/null)" = "$legacy_production_build_id" ]; then
       :
     else
@@ -152,6 +159,7 @@ read_live() {
       :
     elif [ "$target" = production ] && [ -n "$legacy_production_revision" ] &&
       [ "$legacy_production_revision" = "$base_revision" ] && [ "$current" = "$legacy_production_image" ] &&
+      verify_legacy_manifest &&
       [ "$(docker run --pull never --rm --network none --read-only --no-healthcheck --entrypoint cat "$current" /app/.next/BUILD_ID 2>/dev/null)" = "$legacy_production_build_id" ]; then
       printf 'Accepted pinned legacy production image for revision %s\n' "$legacy_production_revision"
     else

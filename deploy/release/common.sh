@@ -22,6 +22,7 @@ legacy = manifest.get("legacyProductionBaseline", {})
 legacy_revision = legacy.get("revision", "")
 legacy_image = legacy.get("imageDigest", "")
 legacy_build = legacy.get("buildId", "")
+legacy_manifest = legacy.get("manifestSha256", "")
 artifact_format = manifest.get("artifactFormat", "complete")
 base_image = runtime_tree = ""
 if artifact_format == "overlay-v1":
@@ -42,6 +43,7 @@ assert not any((legacy_revision, legacy_image, legacy_build)) or (
     and legacy_revision == base
     and re.fullmatch("sha256:[0-9a-f]{64}", legacy_image)
     and re.fullmatch("[A-Za-z0-9_-]{8,64}", legacy_build)
+    and re.fullmatch("[0-9a-f]{64}", legacy_manifest)
 )
 assert re.fullmatch("[0-9a-f]{64}", artifact) and re.fullmatch("[A-Za-z0-9_-]{8,64}", build)
 assert manifest["dryRun"] is False
@@ -56,10 +58,10 @@ for item in manifest["migrations"]:
     migrations.append(digest + "  " + path.rsplit("/", 1)[1])
 assert versions == sorted(set(versions))
 print(base, commit, build, artifact, runtime, artifact_format, base_image, runtime_tree,
-      staging_previous or "-", legacy_revision or "-", legacy_image or "-", legacy_build or "-", *migrations, sep="\n")
+      staging_previous or "-", legacy_revision or "-", legacy_image or "-", legacy_build or "-", legacy_manifest or "-", *migrations, sep="\n")
 PY
   )
-  test "${#fields[@]}" -ge 12
+  test "${#fields[@]}" -ge 13
   base_revision=${fields[0]}
   revision=${fields[1]}
   build_id=${fields[2]}
@@ -72,15 +74,17 @@ PY
   legacy_production_revision=${fields[9]:-}
   legacy_production_image=${fields[10]:-}
   legacy_production_build_id=${fields[11]:-}
+  legacy_production_manifest_sha=${fields[12]:-}
   [ "$staging_previous_revision" != - ] || staging_previous_revision=
   [ "$legacy_production_revision" != - ] || legacy_production_revision=
   [ "$legacy_production_image" != - ] || legacy_production_image=
   [ "$legacy_production_build_id" != - ] || legacy_production_build_id=
+  [ "$legacy_production_manifest_sha" != - ] || legacy_production_manifest_sha=
   short=${revision:0:12}
   image=crediario-boletos:release-$short
   expected_name=${path##*/}
   test "$short" = "$expected_name"
-  migrations=("${fields[@]:12}")
+  migrations=("${fields[@]:13}")
 }
 
 inspect_image() {

@@ -80,7 +80,7 @@ test("staging activation recreates the app in its own Compose project", () => {
   assert.match(script, /staging\)\s+compose=\/opt\/crediario-staging\s+compose_project=crediario_staging_app/);
 });
 
-test("legacy Coolify baseline requires the exact production digest and BUILD_ID", () => {
+test("legacy Coolify baseline requires the exact production digest, BUILD_ID and archived manifest", () => {
   const activate = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
   const common = readFileSync(new URL("../deploy/release/common.sh", import.meta.url), "utf8");
   const prepare = readFileSync(new URL("../deploy/release/prepare.py", import.meta.url), "utf8");
@@ -88,11 +88,14 @@ test("legacy Coolify baseline requires the exact production digest and BUILD_ID"
   assert.match(activate, /docker run --pull never --rm --network none --read-only --no-healthcheck --entrypoint cat/);
   assert.match(activate, /\[ \"\$legacy_production_revision\" = \"\$base_revision\" \]/);
   assert.match(activate, /Rollback image does not match a recorded baseline/);
+  assert.match(activate, /verify_legacy_manifest/);
   assert.match(activate, /expected_revision.*staging_previous_revision/);
   assert.match(common, /legacy_revision == base/);
   assert.match(common, /staging_previous or "-"/);
-  assert.match(common, /fields\[@\]:12/);
+  assert.match(common, /fields\[@\]:13/);
   assert.match(prepare, /legacy_production_revision != base/);
+  assert.match(prepare, /legacy_manifest.get\("commit"\)/);
+  assert.match(prepare, /legacy_manifest.get\("buildId"\)/);
   assert.match(prepare, /merge-base.*base, staging_previous/);
   assert.match(prepare, /merge-base.*staging_previous, commit/);
 });
