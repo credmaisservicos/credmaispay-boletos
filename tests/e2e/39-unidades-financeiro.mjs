@@ -19,7 +19,7 @@ try {
   await b.clickText("Resumo da rede", "a"); await pause(3000);
   ok("link opens the summary", await b.evaluate("location.pathname") === "/unidades/resumo");
   const text = await b.text("main");
-  ok("summary lists both administered units", text.includes("Loja Exemplo · Shopping") && /Por unidade/.test(text));
+  ok("summary lists both administered units", text.includes("Matriz") && text.includes("Shopping") && /Comparativo por unidade/i.test(text));
   ok("summary explains advance dates and separates proposals waiting for signature", /Antecipações creditadas pela data do crédito/.test(text) && /Aprovadas aguardando aceite/.test(text));
   ok("summary shows the totals of the 2 units", /Total das 2 unidades/.test(text));
   ok("filter shows the selected period as pressed", await b.evaluate(`document.querySelector('.unit-periods .unit-period[aria-current="true"]')?.textContent`) === "Este mês");
