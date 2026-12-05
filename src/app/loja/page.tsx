@@ -143,7 +143,15 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const todosUnavailable = Boolean(actionable.error || remindersError || entryPendingError || contractPendingError
     || approvalValidityError || (followSaleIds.length && saleContextError));
   // Header shortcuts this profile may open (same rules as the menu); the rest of the list never reaches the browser.
-  const shortcutKeys = [...(canCreate ? ["simulador"] : []), ...(storeCan(membership, "clientes_ler") ? [...(canCreate ? ["consulta"] : []), "clientes"] : []), ...(canRead ? ["fichas"] : []), ...(storeCan(membership, "produtos_ler") ? ["produtos"] : []), ...(storeCan(membership, "repasses_ler") ? ["recebimentos"] : [])];
+  const shortcutKeys = [
+    ...(storeCan(membership, "clientes_importar") ? ["importar_clientes"] : []),
+    ...(storeCan(membership, "produtos_importar") ? ["importar_produtos"] : []),
+    ...(canCreate ? ["simulador"] : []),
+    ...(storeCan(membership, "clientes_ler") ? [...(canCreate ? ["consulta"] : []), "clientes"] : []),
+    ...(canRead ? ["fichas"] : []),
+    ...(storeCan(membership, "produtos_ler") ? ["produtos"] : []),
+    ...(storeCan(membership, "repasses_ler") ? ["recebimentos"] : []),
+  ];
   const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const formNames = (newFormRows ?? []).slice(0, 3).map((row) => row.full_name.trim().split(/\s+/)[0]).filter(Boolean);
@@ -191,6 +199,11 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
           <Link className="ob-btn is-dark" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>
         </> : <Link className="ob-btn is-dark" href={seesMoney ? "/loja/financeiro" : canRead ? "/loja/solicitacoes" : "/loja/conta"}>{seesMoney ? "Visão financeira" : canRead ? "Ver solicitações" : "Minha conta"} <ArrowRight size={16} aria-hidden /></Link>}
       </>} />
+
+    <section className="ob-card bento-shortcuts" aria-labelledby="store-shortcuts-title">
+      <div className="ob-head"><div><h2 id="store-shortcuts-title">Ações rápidas</h2><p>Abra direto as tarefas que você mais usa.</p></div></div>
+      <HomeShortcuts allowed={shortcutKeys} defaults={shortcutKeys.slice(0, 2)} />
+    </section>
 
     {showSetup && <section className="ob-card bento-start" aria-labelledby="store-start-title">
       <div className="ob-head"><div><h2 id="store-start-title">Primeiros passos</h2>{nextSetup && <p>Próximo: {nextSetup.label}. {nextSetup.hint}</p>}</div><span className="count-pill">{setupDone} de {setupSteps.length}</span></div>
@@ -330,9 +343,5 @@ ${formatCents(row.value)}`}>
         {askNps && terms && <StoreHomeFold preference={`${foldPreference}:avaliacao`}><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></StoreHomeFold>}
       </section>
     </div>
-    <section className="ob-card bento-shortcuts" aria-labelledby="store-favorites-title">
-      <div className="ob-head"><h2 id="store-favorites-title">Atalhos favoritos</h2></div>
-      <HomeShortcuts allowed={shortcutKeys} defaults={shortcutKeys.slice(0, 2)} />
-    </section>
   </div>;
 }

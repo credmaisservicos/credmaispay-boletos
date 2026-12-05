@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import { Calculator, CalendarClock, Inbox, Package, Search, Settings2, UserRound, type LucideIcon } from "lucide-react";
+import { Calculator, CalendarClock, FileUp, Inbox, Package, Search, Settings2, UserRound, type LucideIcon } from "lucide-react";
 
 /** Fixed list of home shortcuts; the server passes only the keys this profile may open. */
 const SHORTCUTS: Record<string, { href: string; label: string; icon: LucideIcon }> = {
   simulador: { href: "/loja/simulador", label: "Simular parcelas", icon: Calculator },
+  importar_clientes: { href: "/loja/clientes/importar", label: "Importar clientes", icon: FileUp },
+  importar_produtos: { href: "/loja/produtos/importar", label: "Importar produtos", icon: FileUp },
   consulta: { href: "/loja/consulta", label: "Ver cadastro pelo CPF", icon: Search },
   clientes: { href: "/loja/clientes", label: "Clientes", icon: UserRound },
   fichas: { href: "/loja/fichas", label: "Fichas online", icon: Inbox },
