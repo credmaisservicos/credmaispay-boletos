@@ -15,7 +15,7 @@ Navegador / app Android (TWA) / sistema da loja (API v1)
 Cloudflare (DNS, TLS, WAF, Turnstile)  ── só aceita tráfego vindo dele ──►  Traefik (VPS, middleware cloudflare-only)
         │
         ▼
-Contêiner do app Next.js 16 (crediario-boletos-app)
+Contêiner do app Next.js 16 (recurso `vdyr7lx96nydsyuou9mep4tl` no Coolify)
   ├─ src/proxy.ts ............ host → painel, Origin nas escritas, CSP com nonce, unidade ativa (x-active-store)
   ├─ Server Components ....... leitura com a sessão do usuário (RLS)
   ├─ Server Actions .......... escrita dos painéis (zod + papel + RPC)
@@ -87,7 +87,9 @@ Rotinas atuais: `notificacoes`, `resumos`, `importacoes`, `webhooks-lojas`, `ana
 | Homologação | VPS, projeto `crediario_staging`, host `staging.sejacredmais.com` (`docs/release/homologacao.md`) | Validar o release completo antes da produção | Sintéticos | Asaas **sandbox**; e-mail, WhatsApp e push só para destinos de teste |
 | Produção | VPS, projeto `crediario`, hosts `adminboletos`, `crediario` e `api.sejacredmais.com` | Operação real | Reais | Asaas produção e demais |
 
-O `AGENTS.md` limita as operações aos projetos Easypanel `crediario` e `crediario_staging`.
+Produção: o Coolify gerencia o app `vdyr7lx96nydsyuou9mep4tl` e o Supabase `g4qjjcw8brfjf5sfinmjmzzq` no projeto Crediario. Os Supabases CredMaisApp (`whdupw3olnskc67lef4roqca`) e CredMaisPay (`p021zeuy6cqc1hksatpmau9x`) também são recursos Coolify, cada um em seu projeto. Os dados continuam nos bind mounts originais; os arquivos Compose e ambientes privados ficam em `/opt/coolify-migration/`. Homologação permanece no Easypanel `crediario_staging`. O Traefik do Easypanel continua como entrada pública compartilhada nas portas 80/443; não interrompa o proxy global nem os serviços auxiliares usados por outros projetos.
+
+Cron, backup, migrations e ativação de releases identificam os recursos de produção pelos UUIDs e labels do Coolify. A ativação agenda o deploy do app pelo serviço do Coolify. O registro e o backup do Supabase incluem tanto as configurações originais quanto o Compose e arquivos de ambiente Coolify, necessários para recuperação.
 
 ---
 

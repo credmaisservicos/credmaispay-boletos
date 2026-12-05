@@ -9,10 +9,12 @@ if [ "$#" -ne 2 ]; then echo "Usage: apply-migrations.sh [--plan] staging|produc
 target=$1
 read_release "$2"
 case "$target" in
-  staging) db=crediario_staging-db-1; compose=/opt/crediario-staging ;;
-  production) db=crediario_supabase-db-1; compose=/opt/crediario-boletos ;;
+  staging) db=crediario_staging-db-1; compose=/opt/crediario-staging; backup_dir=$compose/backups ;;
+  production) db_service_uuid=g4qjjcw8brfjf5sfinmjmzzq; compose=/opt/crediario-boletos; backup_dir=$compose/backups ;;
   *) exit 2 ;;
 esac
+
+if [ "$target" = production ]; then db=$(coolify_container "$db_service_uuid" db); fi
 
 if [ "${#migrations[@]}" -eq 0 ]; then echo "No migrations in this release"; exit; fi
 check_artifact
@@ -67,7 +69,7 @@ done
 
 if "$plan_only"; then exit; fi
 backup_record=db-backup-$target.txt
-release_backup "$db" "$compose/backups" "$backup_record"
+release_backup "$db" "$backup_dir" "$backup_record"
 
 for entry in "${pending[@]}"; do
   read -r checksum file <<< "$entry"

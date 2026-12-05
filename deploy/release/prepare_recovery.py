@@ -19,11 +19,20 @@ SNAPSHOT_FILES = {
     "supabase-config.tar.gz", "postgres-config.tar.gz", "supabase-containers.json", "crediario-traefik.yaml",
 }
 APP_FILES = {"app.env", "docker-compose.yml", "cron.sh", "backup.sh", "backup-verify.py"}
+COOLIFY_APP_FILES = {"compose.json"}
 APP_ENV_KEYS = {
     "APP_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY",
     "CRON_SECRET", "VISION_URL", "VISION_TOKEN",
 }
 PROJECT = PurePosixPath("/etc/easypanel/projects/crediario")
+COOLIFY_SUPABASE_SERVICE_UUID = "g4qjjcw8brfjf5sfinmjmzzq"
+COOLIFY_SUPABASE_COMPOSE = PurePosixPath(
+    f"/data/coolify/services/{COOLIFY_SUPABASE_SERVICE_UUID}/docker-compose.yml"
+)
+EASYPANEL_SUPABASE_COMPOSE = [
+    "supabase/code/supabase/code/docker-compose.yml",
+    "supabase/code/supabase/code/docker-compose.override.yml",
+]
 VISION_IMAGE = "ghcr.io/credmaisservicos/credmaispay-vision"
 MAX_METADATA = 16 * 1024 * 1024
 
@@ -117,7 +126,7 @@ def app_config(archive_path):
     with tarfile.open(archive_path, "r:*") as archive:
         for member in archive:
             name = member.name
-            if not member.isfile() or name not in APP_FILES | {"backup.env", "backup-offsite.py"} or name in files:
+            if not member.isfile() or name not in APP_FILES | COOLIFY_APP_FILES | {"backup.env", "backup-offsite.py"} or name in files:
                 raise ValueError("invalid member in app-config.tar.gz")
             with archive.extractfile(member) as stream:
                 files[name] = read_limited(stream, name, allow_empty=name == "backup.env")
@@ -129,7 +138,17 @@ def app_config(archive_path):
 def supabase_inventory(snapshot):
     records = read_json(read_small(snapshot / "supabase-containers.json"), "supabase-containers.json")
     if not isinstance(records, list) or not any(
-        isinstance(record, dict) and record.get("Name") == "/crediario_supabase-db-1" for record in records
+        isinstance(record, dict)
+        and (
+            record.get("Name") == "/crediario_supabase-db-1"
+            or (
+                isinstance(record.get("Config"), dict)
+                and isinstance(record["Config"].get("Labels"), dict)
+                and record["Config"]["Labels"].get("coolify.serviceUuid") == COOLIFY_SUPABASE_SERVICE_UUID
+                and record["Config"]["Labels"].get("coolify.service.subName") == "db"
+            )
+        )
+        for record in records
     ):
         raise ValueError("snapshot lacks the Supabase database container inventory")
     images, compose_sets = set(), []
@@ -140,6 +159,14 @@ def supabase_inventory(snapshot):
         image = config.get("Image") if isinstance(config, dict) else None
         if not isinstance(paths, str) or not isinstance(image, str) or not image:
             raise ValueError("Supabase inventory lacks image or Compose labels")
+        if labels.get("coolify.serviceUuid") == COOLIFY_SUPABASE_SERVICE_UUID:
+            if paths != str(COOLIFY_SUPABASE_COMPOSE):
+                raise ValueError("Coolify Supabase container points to an unexpected Compose file")
+            relatives = EASYPANEL_SUPABASE_COMPOSE
+            if relatives not in compose_sets:
+                compose_sets.append(relatives)
+            images.add(image)
+            continue
         relatives = []
         for path in map(PurePosixPath, (item.strip() for item in paths.split(","))):
             if PROJECT not in path.parents or ".." in path.parts:
@@ -154,6 +181,26 @@ def supabase_inventory(snapshot):
             matches = [member for member in members if str(PurePosixPath(member.name)) == name]
             if len(matches) != 1 or not matches[0].isfile() or matches[0].size == 0:
                 raise ValueError(f"missing regular Supabase Compose file: {name}")
+        if any(
+            isinstance(record, dict)
+            and isinstance(record.get("Config"), dict)
+            and isinstance(record["Config"].get("Labels"), dict)
+            and record["Config"]["Labels"].get("coolify.serviceUuid") == COOLIFY_SUPABASE_SERVICE_UUID
+            for record in records
+        ):
+            source = [member for member in members if member.name == "coolify-migration/compose.json"]
+            if len(source) != 1 or not source[0].isfile():
+                raise ValueError("snapshot lacks the Coolify Supabase Compose source")
+            with archive.extractfile(source[0]) as stream:
+                compose = read_json(read_limited(stream, "Coolify Compose source"), "Coolify Compose source")
+            for service in compose.get("services", {}).values():
+                for item in service.get("env_file", []):
+                    path = item if isinstance(item, str) else item.get("path", "")
+                    expected = f"coolify-migration/{PurePosixPath(path).name}"
+                    if not path.startswith("/opt/coolify-migration/crediario/crediario_supabase/") or not any(
+                        member.name == expected and member.isfile() for member in members
+                    ):
+                        raise ValueError("snapshot lacks a Coolify service environment file")
     return images, compose_sets
 
 

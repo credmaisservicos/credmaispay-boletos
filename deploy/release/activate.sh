@@ -12,17 +12,22 @@ read_release "$2"
 case "$target" in
   staging)
     compose=/opt/crediario-staging
+    compose_project=crediario_staging
     app=crediario-staging-app
     db=crediario_staging-db-1
+    backup_dir=$compose/backups
     tag=crediario-boletos:staging
     rollback=crediario-boletos:staging-rollback-pre-$short
     app_lock=.app-staging.lock
     hosts=(staging.sejacredmais.com)
     ;;
   production)
-    compose=/opt/crediario-boletos
-    app=crediario-boletos-app
-    db=crediario_supabase-db-1
+    compose=/data/coolify/services/vdyr7lx96nydsyuou9mep4tl
+    compose_project=vdyr7lx96nydsyuou9mep4tl
+    coolify_app_service_uuid=vdyr7lx96nydsyuou9mep4tl
+    coolify_app_application_uuid=wl9c1rybpkmfyubvt176kcvt
+    coolify_db_service_uuid=g4qjjcw8brfjf5sfinmjmzzq
+    backup_dir=/opt/crediario-boletos/backups
     tag=crediario-boletos:latest
     rollback=crediario-boletos:rollback-pre-$short
     app_lock=.app-deploy.lock
@@ -120,9 +125,13 @@ fi
 backup_record=db-backup-$target.txt
 
 read_live() {
+  if [ "$target" = production ]; then
+    app=$(coolify_container "$coolify_app_service_uuid" app)
+    db=$(coolify_container "$coolify_db_service_uuid" db)
+  fi
   current=$(docker inspect --format '{{.Image}}' "$app")
   test "$(inspect_image '{{.Id}}' "$tag")" = "$current"
-  test "$(docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" config --images)" = "$tag"
+  test "$(docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" config --images)" = "$tag"
   if [ "$current" != "$digest" ]; then
     test "$(image_revision "$current")" = "$base_revision"
   fi
@@ -153,7 +162,7 @@ check_endpoints() {
 
 if [ "$mode" = --check ]; then
   read_live
-  if [ -s "$backup_record" ]; then check_release_backup "$compose/backups" "$backup_record"; fi
+  if [ -s "$backup_record" ]; then check_release_backup "$backup_dir" "$backup_record"; fi
   check_endpoints
   printf '%s preflight passed for %s\n' "$target" "$revision"
   exit
@@ -166,26 +175,36 @@ flock -n 9
 read_live
 if [ "$current" = "$digest" ]; then
   grep -Fxq "$digest" "activated-$target.txt"
-  check_release_backup "$compose/backups" "$backup_record"
+  check_release_backup "$backup_dir" "$backup_record"
   check_endpoints
   echo "Already active and healthy in $target"
   exit
 fi
 
-release_backup "$db" "$compose/backups" "$backup_record"
+release_backup "$db" "$backup_dir" "$backup_record"
 docker tag "$current" "$rollback"
 test "$(inspect_image '{{.Id}}' "$rollback")" = "$current"
 save_rollback_archive
 
 apply_image() {
-  docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" up -d --no-build --pull never --no-deps --wait --wait-timeout 120 app
+  local expected=$1
+  if [ "$target" = production ]; then
+    coolify_deploy_application "$coolify_app_application_uuid"
+    for _ in {1..60}; do
+      app=$(coolify_container "$coolify_app_service_uuid" app 2>/dev/null) || app=
+      if [ -n "$app" ] && ready "$app" "$expected"; then return 0; fi
+      sleep 2
+    done
+    return 1
+  fi
+  docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" up -d --no-build --pull never --no-deps --wait --wait-timeout 120 app
 }
 
 restore() {
   local status=$?
   trap - EXIT INT TERM HUP
   if [ "$status" -ne 0 ]; then
-    if install_rollback_image "$current" && docker tag "$rollback" "$tag" && apply_image && ready "$app" "$current"; then
+    if install_rollback_image "$current" && docker tag "$rollback" "$tag" && apply_image "$current"; then
       printf 'Previous image restored in %s.\n' "$target" >&2
     else
       printf 'Image rollback failed in %s.\n' "$target" >&2
@@ -198,7 +217,7 @@ restore() {
 trap restore EXIT
 trap 'exit 130' INT TERM HUP
 docker tag "$digest" "$tag"
-apply_image
+apply_image "$digest"
 ready "$app" "$digest"
 test "$(docker exec "$app" cat /app/.next/BUILD_ID)" = "$build_id"
 check_endpoints
