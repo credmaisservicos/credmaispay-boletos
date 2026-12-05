@@ -41,6 +41,12 @@ legacy_name() {
   printf 'rollback-image-%s.tar.gz\n' "${1#sha256:}"
 }
 
+verify_legacy_manifest() {
+  local path=/opt/crediario-boletos/releases/${legacy_production_revision:0:12}/manifest.json
+  [ -n "$legacy_production_manifest_sha" ] && [ -s "$path" ] &&
+    printf '%s  %s\n' "$legacy_production_manifest_sha" "$path" | sha256sum --status --check --strict -
+}
+
 verify_legacy() {
   local archive="$1" checksum recorded
   read -r checksum recorded < "$archive.sha256" || return 1
@@ -97,7 +103,20 @@ install_rollback_image() {
     fi
   fi
   test "$(inspect_image '{{.Id}}' "$expected")" = "$expected" || return 1
-  test "$(image_revision "$expected")" = "$base_revision" || return 1
+  local expected_revision
+  expected_revision=$(image_revision "$expected")
+  if [ "$expected_revision" != "$base_revision" ]; then
+    if [ "$target" = staging ] && [ "$expected_revision" = "$staging_previous_revision" ]; then
+      :
+    elif [ "$target" = production ] && [ "$expected" = "$legacy_production_image" ] &&
+      verify_legacy_manifest &&
+      [ "$(docker run --pull never --rm --network none --read-only --no-healthcheck --entrypoint cat "$expected" /app/.next/BUILD_ID 2>/dev/null)" = "$legacy_production_build_id" ]; then
+      :
+    else
+      echo "Rollback image does not match a recorded baseline." >&2
+      return 1
+    fi
+  fi
   docker tag "$expected" "$rollback"
 }
 
@@ -133,7 +152,20 @@ read_live() {
   test "$(inspect_image '{{.Id}}' "$tag")" = "$current"
   test "$(docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" config --images)" = "$tag"
   if [ "$current" != "$digest" ]; then
-    test "$(image_revision "$current")" = "$base_revision"
+    live_revision=$(image_revision "$current")
+    if [ "$live_revision" = "$base_revision" ]; then
+      :
+    elif [ "$target" = staging ] && [ -n "$staging_previous_revision" ] && [ "$live_revision" = "$staging_previous_revision" ]; then
+      :
+    elif [ "$target" = production ] && [ -n "$legacy_production_revision" ] &&
+      [ "$legacy_production_revision" = "$base_revision" ] && [ "$current" = "$legacy_production_image" ] &&
+      verify_legacy_manifest &&
+      [ "$(docker run --pull never --rm --network none --read-only --no-healthcheck --entrypoint cat "$current" /app/.next/BUILD_ID 2>/dev/null)" = "$legacy_production_build_id" ]; then
+      printf 'Accepted pinned legacy production image for revision %s\n' "$legacy_production_revision"
+    else
+      echo "Active image does not match a recorded release baseline." >&2
+      return 1
+    fi
   fi
   ready "$app" "$current"
 }
