@@ -124,6 +124,48 @@ class PrepareRecoveryTest(unittest.TestCase):
         self.assertIn("CRON_SECRET", result.stderr)
         self.assertFalse(self.output.exists())
 
+    def test_coolify_inventory_requires_saved_compose_and_env_sources(self):
+        service_uuid = "g4qjjcw8brfjf5sfinmjmzzq"
+        compose_path = f"/data/coolify/services/{service_uuid}/docker-compose.yml"
+        (self.snapshot / "supabase-containers.json").write_text(json.dumps([{
+            "Name": "/db-g4qjjcw8brfjf5sfinmjmzzq",
+            "Config": {
+                "Image": DB,
+                "Labels": {
+                    "com.docker.compose.project.config_files": compose_path,
+                    "coolify.serviceUuid": service_uuid,
+                    "coolify.service.subName": "db",
+                },
+            },
+        }]), encoding="utf-8")
+        coolify_compose = json.dumps({"services": {"db": {"env_file": [
+            "/opt/coolify-migration/crediario/crediario_supabase/db.env"
+        ]}}})
+        tar(self.supabase_archive, {
+            "./" + DB_COMPOSE: "services: {}\n",
+            "./supabase/code/supabase/code/docker-compose.override.yml": "services: {}\n",
+            "coolify-migration/compose.json": coolify_compose,
+            "coolify-migration/db.env": "POSTGRES_PASSWORD=synthetic-secret\n",
+        })
+        self.write_checksums()
+        result = self.run_stager()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        inventory = json.loads((self.output / "inventory.json").read_text(encoding="utf-8"))
+        self.assertEqual(inventory["supabaseCompose"], [
+            [DB_COMPOSE, "supabase/code/supabase/code/docker-compose.override.yml"]
+        ])
+
+        tar(self.supabase_archive, {
+            "./" + DB_COMPOSE: "services: {}\n",
+            "./supabase/code/supabase/code/docker-compose.override.yml": "services: {}\n",
+            "coolify-migration/compose.json": coolify_compose,
+        })
+        self.write_checksums()
+        missing_env = self.run_stager("--output", str(self.root / "missing-env"))
+        self.assertNotEqual(missing_env.returncode, 0)
+        self.assertIn("environment file", missing_env.stderr)
+        self.assertFalse((self.root / "missing-env").exists())
+
     def test_mismatched_vision_env_leaves_no_workspace_and_empty_offsite_config_is_allowed(self):
         self.vision_env.write_text("VISION_TOKEN=wrong-synthetic-token\n", encoding="utf-8")
         result = self.run_stager()

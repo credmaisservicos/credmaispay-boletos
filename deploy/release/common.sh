@@ -66,6 +66,24 @@ inspect_image() {
   docker image inspect --format "$1" "$2"
 }
 
+coolify_container() {
+  local service_uuid=$1 subname=$2
+  local -a names
+  mapfile -t names < <(docker ps --filter "label=coolify.serviceUuid=$service_uuid" --filter "label=coolify.service.subName=$subname" --format '{{.Names}}')
+  if [ "${#names[@]}" -ne 1 ]; then
+    printf 'Expected one running Coolify container for %s/%s; found %s.\n' "$service_uuid" "$subname" "${#names[@]}" >&2
+    return 1
+  fi
+  printf '%s\n' "${names[0]}"
+}
+
+coolify_deploy_application() {
+  local application_uuid=$1
+  [[ "$application_uuid" =~ ^[a-z0-9]{24}$ ]] || return 2
+  local expression="App\\Actions\\Service\\DeployServiceApplication::dispatch(App\\Models\\ServiceApplication::where('uuid', '$application_uuid')->firstOrFail());"
+  docker exec coolify php artisan tinker --execute="$expression" >/dev/null
+}
+
 image_revision() {
   inspect_image '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1"
 }

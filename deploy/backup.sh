@@ -2,8 +2,9 @@
 # Project-only backup: full database/roles, Storage and app configuration.
 set -euo pipefail
 umask 077
-DB=crediario_supabase-db-1
 APP=/opt/crediario-boletos
+DB_SERVICE_UUID=g4qjjcw8brfjf5sfinmjmzzq
+STORAGE_SERVICE_UUID=g4qjjcw8brfjf5sfinmjmzzq
 DIR=/root/crediario-backups/diario
 STATUS=$APP/backup-status
 mkdir -p "$DIR"
@@ -12,6 +13,15 @@ exec 9>"$APP/backup.lock"
 flock -n 9 || exit 0
 
 fail() { printf 'error %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" > "$STATUS"; echo "backup: $1" >&2; exit 1; }
+coolify_container() {
+  local uuid=$1 subname=$2
+  local -a names
+  mapfile -t names < <(docker ps --filter "label=coolify.serviceUuid=$uuid" --filter "label=coolify.service.subName=$subname" --format '{{.Names}}')
+  [[ "${#names[@]}" = 1 ]] || fail "coolify_${subname}_container"
+  printf '%s\n' "${names[0]}"
+}
+DB=$(coolify_container "$DB_SERVICE_UUID" db)
+STORAGE_CONTAINER=$(coolify_container "$STORAGE_SERVICE_UUID" storage)
 scratch=''
 scratch_created=0
 cleanup() {
@@ -31,29 +41,32 @@ gzip -t "$snapshot/cluster.sql.gz" || fail cluster_archive
 gzip -dc "$snapshot/cluster.sql.gz" | tail -5 | grep -q 'PostgreSQL database cluster dump complete' || fail cluster_incomplete
 docker exec -i "$DB" pg_restore --list < "$snapshot/database.dump" > "$snapshot/archive.list" || fail archive_list
 
-storage=$(docker inspect crediario_supabase-storage-1 --format '{{range .Mounts}}{{if eq .Destination "/var/lib/storage"}}{{println .Source}}{{end}}{{end}}')
+storage=$(docker inspect "$STORAGE_CONTAINER" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/storage"}}{{println .Source}}{{end}}{{end}}')
 storage=$(realpath "$storage") || fail storage_path
 case "$storage" in /etc/easypanel/projects/crediario/*) ;; *) fail storage_outside_project ;; esac
-docker inspect crediario_supabase-storage-1 | python3 -c 'import json,sys; c=json.load(sys.stdin)[0]; e=dict(x.split("=",1) for x in c["Config"]["Env"] if "=" in x); assert e.get("STORAGE_BACKEND")=="file"; print(json.dumps({"image":c["Config"]["Image"],"bucket":e.get("GLOBAL_S3_BUCKET","stub"),"tenant":e.get("TENANT_ID","stub"),"separator":e.get("TUS_USE_FILE_VERSION_SEPARATOR", "false").lower()=="true"}))' > "$snapshot/storage-layout.json" || fail storage_layout
+docker inspect "$STORAGE_CONTAINER" | python3 -c 'import json,sys; c=json.load(sys.stdin)[0]; e=dict(x.split("=",1) for x in c["Config"]["Env"] if "=" in x); assert e.get("STORAGE_BACKEND")=="file"; print(json.dumps({"image":c["Config"]["Image"],"bucket":e.get("GLOBAL_S3_BUCKET","stub"),"tenant":e.get("TENANT_ID","stub"),"separator":e.get("TUS_USE_FILE_VERSION_SEPARATOR", "false").lower()=="true"}))' > "$snapshot/storage-layout.json" || fail storage_layout
 tar --format=pax --xattrs --xattrs-include='user.supabase.*' -czf "$snapshot/storage.tar.gz" -C "$storage" . || fail storage_archive
 tar -tzf "$snapshot/storage.tar.gz" > "$snapshot/storage-files.txt" || fail storage_archive_invalid
 config_files=(app.env docker-compose.yml cron.sh backup.sh backup-verify.py)
 [[ ! -f "$APP/backup-offsite.py" ]] || config_files+=(backup-offsite.py)
 [[ ! -f "$APP/backup.env" ]] || config_files+=(backup.env)
-tar -czf "$snapshot/app-config.tar.gz" -C "$APP" "${config_files[@]}" || fail configuration_archive
+tar -czf "$snapshot/app-config.tar.gz" -C "$APP" "${config_files[@]}" -C /opt/coolify-migration/crediario/crediario_boletos compose.json || fail configuration_archive
 tar -tzf "$snapshot/app-config.tar.gz" >/dev/null || fail configuration_archive_invalid
 
-# Include only this Easypanel project; database pages and Storage content have their own archives.
+# Include this project's source config and Coolify's root-only environment files; database pages and Storage content have their own archives.
 project=/etc/easypanel/projects/crediario
 [[ "$(realpath "$project")" = "$project" ]] || fail supabase_configuration_path
 dbdata=$(docker inspect "$DB" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{println .Source}}{{end}}{{end}}')
 dbdata=$(realpath "$dbdata") || fail database_data_path
 case "$dbdata" in "$project"/*) ;; *) fail database_data_outside_project ;; esac
-tar --exclude='./*/.git' --exclude='./*/node_modules' --exclude="./${storage#"$project"/}" --exclude="./${dbdata#"$project"/}" -czf "$snapshot/supabase-config.tar.gz" -C "$project" . || fail supabase_configuration_archive
+coolify_supabase=/opt/coolify-migration/crediario/crediario_supabase
+coolify_files=("$coolify_supabase"/compose.json "$coolify_supabase"/*.env)
+coolify_names=("${coolify_files[@]##*/}")
+tar --exclude='./*/.git' --exclude='./*/node_modules' --exclude="./${storage#"$project"/}" --exclude="./${dbdata#"$project"/}" -czf "$snapshot/supabase-config.tar.gz" -C "$project" . -C "$coolify_supabase" --transform='s,^\([^./][^/]*\)$,coolify-migration/\1,' "${coolify_names[@]}" || fail supabase_configuration_archive
 tar -tzf "$snapshot/supabase-config.tar.gz" >/dev/null || fail supabase_configuration_archive_invalid
 docker exec "$DB" tar -czf - -C /etc/postgresql-custom . > "$snapshot/postgres-config.tar.gz" || fail postgres_configuration_archive
 tar -tzf "$snapshot/postgres-config.tar.gz" >/dev/null || fail postgres_configuration_archive_invalid
-containers=$(docker ps -aq --filter 'name=^/crediario_supabase-')
+containers=$(docker ps -aq --filter "label=coolify.serviceUuid=$DB_SERVICE_UUID")
 [[ -n "$containers" ]] || fail supabase_containers_absent
 docker inspect $containers > "$snapshot/supabase-containers.json" || fail supabase_container_configuration
 cp /etc/easypanel/traefik/config/crediario.yaml "$snapshot/crediario-traefik.yaml" || fail project_routes
@@ -68,7 +81,7 @@ restore_started=$SECONDS
   sed '/ACL.*graphql_public.*FUNCTION graphql(/d' "$snapshot/archive.list" > "$snapshot/restore.list"
   docker cp "$snapshot/restore.list" "$DB:/tmp/crediario-restore-$ts.list" >/dev/null || fail restore_list
   docker exec -i "$DB" pg_restore -U supabase_admin -d "$scratch" --exit-on-error --use-list="/tmp/crediario-restore-$ts.list" < "$snapshot/database.dump" > "$snapshot/restore.log" 2>&1 || fail restore_failed
-  python3 "$APP/backup-verify.py" "$snapshot/database.dump" "$scratch" > "$snapshot/restore-verification.json" || fail restore_content
+  CREDIARIO_DB_CONTAINER="$DB" python3 "$APP/backup-verify.py" "$snapshot/database.dump" "$scratch" > "$snapshot/restore-verification.json" || fail restore_content
   docker exec "$DB" dropdb -U supabase_admin "$scratch" || fail scratch_drop
   scratch_created=0
   docker exec "$DB" rm -f "/tmp/crediario-restore-$ts.list"

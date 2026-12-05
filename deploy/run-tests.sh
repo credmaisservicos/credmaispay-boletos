@@ -34,10 +34,10 @@ case "$CREDIMAISPAY_TEST_PROJECT" in
   *) fail "Compose project is not an approved isolated QA target" ;;
 esac
 case "$CREDIMAISPAY_TEST_APP" in
-  crediario-boletos-app|crediario_supabase-db-1) fail "production container name rejected" ;;
+  crediario-boletos-app|crediario_supabase-db-1|app-vdyr7lx96nydsyuou9mep4tl|db-g4qjjcw8brfjf5sfinmjmzzq) fail "production container name rejected" ;;
 esac
 case "$CREDIMAISPAY_TEST_DB" in
-  crediario-boletos-app|crediario_supabase-db-1) fail "production container name rejected" ;;
+  crediario-boletos-app|crediario_supabase-db-1|app-vdyr7lx96nydsyuou9mep4tl|db-g4qjjcw8brfjf5sfinmjmzzq) fail "production container name rejected" ;;
 esac
 [ "$CREDIMAISPAY_TEST_APP" != "$CREDIMAISPAY_TEST_DB" ] || fail "app and database must be separate containers"
 

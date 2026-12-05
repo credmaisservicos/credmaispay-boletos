@@ -8,7 +8,7 @@ test("cron defers bearer expansion to the shell inside the app container", () =>
   assert.ok(invocation, "cron invokes docker exec");
   const [execArgs, request] = invocation.split(" sh -c ", 2);
   assert.ok(request, "cron runs the request inside the app container");
-  assert.doesNotMatch(execArgs, /\$[A-Z_][A-Z0-9_]*/i, "docker argv contains no expanded host environment value");
+  assert.doesNotMatch(execArgs, /\$(?!APP_CONTAINER\b)[A-Z_][A-Z0-9_]*/i, "docker argv contains no expanded host environment value");
   assert.match(request, /Authorization: Bearer \\\$CRON_SECRET/);
   assert.match(cron, /call\(\) \([\s\S]*\$LOCK_DIR\/\$\{1##\*\/\}\.lock[\s\S]*flock -n 9/, "each cron has its own lock");
 });
@@ -25,6 +25,20 @@ test("cron calls have a finite execution limit and record timed-out calls", () =
   const cron = readFileSync(new URL("../deploy/cron.sh", import.meta.url), "utf8");
   assert.match(cron, /timeout(?:\s+--kill-after=[^\s]+)?\s+[0-9]+s\s+docker exec/, "a stuck docker exec must not hold the batch lock forever");
   assert.match(cron, /124[^\n]*(timeout|limite)|timeout[^\n]*(124|limite)/i, "timeout must be visible in the host cron log");
+});
+
+test("production cron targets exactly one healthy Coolify app", () => {
+  const cron = readFileSync(new URL("../deploy/cron.sh", import.meta.url), "utf8");
+  assert.match(cron, /mapfile -t app_containers/);
+  assert.match(cron, /healthy_containers\+=\("\$container"\)/);
+  assert.match(cron, /\[ "\$\{#healthy_containers\[@\]\}" -ne 1 \]/);
+});
+
+test("failed production cron pause removes only the marker it created", () => {
+  const pause = readFileSync(new URL("../deploy/cron-pause.sh", import.meta.url), "utf8");
+  assert.match(pause, /marker_created=0[\s\S]*touch -- "\$marker"[\s\S]*marker_created=1/);
+  assert.match(pause, /cleanup_failed_pause\(\)[\s\S]*\[ "\$status" -ne 0 \] && \[ "\$marker_created" = 1 \][\s\S]*rm -f -- "\$marker"/);
+  assert.match(pause, /pause\) test "\$reply" = '\{"paused":true\}'; marker_created=0/);
 });
 
 test("local logs and tooling artifacts are excluded from the Docker build context", () => {

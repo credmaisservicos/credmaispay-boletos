@@ -9,7 +9,9 @@ import subprocess
 import sys
 import tarfile
 
-CONTAINER = 'crediario_supabase-db-1'
+CONTAINER = os.environ.get('CREDIARIO_DB_CONTAINER', 'crediario_supabase-db-1')
+if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}', CONTAINER):
+    raise SystemExit('invalid database container identifier')
 archive = Path(sys.argv[1]).resolve()
 database = sys.argv[2]
 if not re.fullmatch(r'crediario_restore_\d{8}_\d{6}', database):
