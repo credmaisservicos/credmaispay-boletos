@@ -18,6 +18,7 @@ export async function GET() {
 
   const benchmark = benchmarks.error ? null : benchmarks.data as { month_to_date_cents?: number; last_month_same_day_cents?: number } | null;
   return Response.json({
+    canSell,
     monthToDateCents: benchmark?.month_to_date_cents ?? null,
     lastMonthSameDayCents: benchmark?.last_month_same_day_cents ?? null,
     birthdayCount: !canReadCustomers || birthdays.error ? null : Number(birthdays.data?.[0]?.total_count ?? 0),

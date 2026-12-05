@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type Insights = {
+  canSell: boolean;
   monthToDateCents: number | null;
   lastMonthSameDayCents: number | null;
   birthdayCount: number | null;
@@ -25,7 +26,7 @@ export function StoreHomeInsights() {
   const previous = Number(insights.lastMonthSameDayCents ?? 0);
   const current = Number(insights.monthToDateCents ?? 0);
   const change = previous > 0 ? Math.round((current - previous) / previous * 100) : null;
-  const salesDrop = previous > 0 && current < previous * 0.6;
+  const salesDrop = insights.canSell && previous > 0 && current < previous * 0.6;
 
   return <div className="bento-notices">
     {change !== null && <p className={`st-change${change < 0 ? " is-down" : ""}`}>Vendas: {change > 0 ? "+" : change < 0 ? "−" : ""}{Math.abs(change)}% vs. os mesmos dias do mês passado</p>}

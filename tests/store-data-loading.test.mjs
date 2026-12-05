@@ -334,7 +334,7 @@ test("home insights use the active store and do not return customer details", as
 
   const response = await route.GET();
   assert.equal(response.headers.get("cache-control"), "private, no-store");
-  assert.deepEqual(await response.json(), { monthToDateCents: 6200, lastMonthSameDayCents: 10000, birthdayCount: 2, repurchaseCount: 2 });
+  assert.deepEqual(await response.json(), { canSell: true, monthToDateCents: 6200, lastMonthSameDayCents: 10000, birthdayCount: 2, repurchaseCount: 2 });
   assert.deepEqual(calls.map(([name]) => name), ["store_benchmarks", "store_customer_list", "store_repurchase_candidates"]);
   assert.equal(calls[1][1].p_store_id, "active-store");
   assert.equal(JSON.stringify(calls).includes("Private Customer"), false);
@@ -346,8 +346,21 @@ test("home insights omit client queries without the corresponding store capabili
     "@/lib/store/context": { requireStore: async () => ({ client: { async rpc(name) { calls.push(name); return { data: null, error: null }; } }, storeId: "store-1", membership: { role: "store_staff" } }) },
     "@/lib/store/permissions": { storeCan: () => false },
   });
-  assert.deepEqual(await (await route.GET()).json(), { monthToDateCents: null, lastMonthSameDayCents: null, birthdayCount: null, repurchaseCount: null });
+  assert.deepEqual(await (await route.GET()).json(), { canSell: false, monthToDateCents: null, lastMonthSameDayCents: null, birthdayCount: null, repurchaseCount: null });
   assert.deepEqual(calls, ["store_benchmarks"]);
+});
+
+test("home insights keep repurchase and sales-drop controls behind selling capability", async () => {
+  const calls = [];
+  const route = loadModule("../src/app/api/loja/home-insights/route.ts", {
+    "@/lib/store/context": { requireStore: async () => ({ client: { async rpc(name) { calls.push(name); return { data: name === "store_benchmarks" ? { month_to_date_cents: 100, last_month_same_day_cents: 1000 } : [], error: null }; } }, storeId: "store-1", membership: { role: "store_staff" } }) },
+    "@/lib/store/permissions": { storeCan: (_membership, capability) => capability === "clientes_ler" },
+  });
+  const data = await (await route.GET()).json();
+  assert.equal(data.canSell, false);
+  assert.equal(data.birthdayCount, 0);
+  assert.equal(data.repurchaseCount, null);
+  assert.deepEqual(calls, ["store_benchmarks", "store_customer_list"]);
 });
 
 test("setup of a new unit starts with its receiving account and shows optional team and public form links", async () => {
