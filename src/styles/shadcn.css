@@ -1,0 +1,146 @@
+/* shadcn skin (base: square-ui dashboard-1 and shadcn-dashboard-landing-template).
+   White background, neutral (zinc) palette, sidebar flush to the left edge with a hairline border, header with a
+   bottom border, cards rounded-xl with a 1px border and shadow-xs, controls rounded-md 36-40px tall, active nav
+   item in light grey. Loaded last (root layout and each area layout) so it wins over mono/skin/area CSS without
+   new !important; the html:root body prefix matches the specificity of the older skin rules. */
+
+/* Tokens: the shadcn neutral scale mapped onto the existing variables, so every page using var(--...) follows. */
+html:root, html:root :is(.store-shell, .operator-shell) {
+  --canvas: #ffffff; --surface: #ffffff; --surface-soft: #f5f5f5; --line: #e5e5e5; --line-strong: #d4d4d4;
+  --ink: #0a0a0a; --muted: #737373;
+  --brand: #171717; --on-brand: #fafafa; --brand-soft: #f5f5f5; --brand-deep: #171717; --accent: #2563eb;
+  --radius-card: 12px; --radius-control: 8px; --radius-small: 6px;
+  --panel-canvas: #ffffff;
+  --sh-sidebar: #fafafa; --sh-ring: #a3a3a3;
+  --sh-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 5%);
+  --sh-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 8%), 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --bento-border: var(--line); --bento-shadow: var(--sh-shadow-xs); --bento-shadow-hover: var(--sh-shadow-sm);
+}
+html[data-theme="dark"]:root, html[data-theme="dark"]:root :is(.store-shell, .operator-shell) {
+  --canvas: #0a0a0a; --surface: #171717; --surface-soft: #262626; --line: rgb(255 255 255 / 10%); --line-strong: rgb(255 255 255 / 18%);
+  --ink: #fafafa; --muted: #a1a1a1;
+  --brand: #e5e5e5; --on-brand: #171717; --brand-soft: #262626; --brand-deep: #e5e5e5; --accent: #60a5fa;
+  --panel-canvas: #0a0a0a; --sh-sidebar: #171717; --sh-ring: #737373;
+  --sh-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 30%); --sh-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 40%);
+}
+html[data-theme="contrast"]:root, html[data-theme="contrast"]:root :is(.store-shell, .operator-shell) {
+  --canvas: #ffffff; --surface: #ffffff; --surface-soft: #ffffff; --line: #000000; --line-strong: #000000;
+  --ink: #000000; --muted: #1f1f1f; --brand: #0033cc; --on-brand: #ffffff; --brand-soft: #eef3ff; --accent: #0033cc;
+  --sh-sidebar: #ffffff; --sh-ring: #000000;
+}
+
+html:root body { background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; }
+html:root body :is(.dashboard-shell, .store-shell, .operator-shell, .capp) { background: var(--canvas); }
+html:root body :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--sh-ring); outline-offset: 2px; }
+
+/* Shell: sidebar flush, full height, hairline border (shadcn Sidebar). */
+@media (min-width: 851px) {
+  html:root body :is(.dashboard-frame, .store-shell .dashboard-frame) > .app-sidebar {
+    width: auto; height: calc(100vh / var(--page-zoom, 1)); margin: 0; border: 0; border-right: 1px solid var(--line);
+    border-radius: 0; background: var(--sh-sidebar); box-shadow: none;
+  }
+}
+html:root body .app-sidebar { background: var(--sh-sidebar); }
+html:root body .sidebar-group-label { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+html:root body :is(.store-shell, .operator-shell, .dashboard-shell) .rail-button {
+  min-height: 32px; padding-inline: 8px; gap: 8px; border-radius: 6px; color: var(--ink); font-size: 14px; font-weight: 400;
+}
+html:root body :is(.store-shell, .operator-shell, .dashboard-shell) .rail-button > svg { color: var(--muted); }
+html:root body :is(.store-shell, .operator-shell, .dashboard-shell) .rail-button:hover:not([aria-current="page"]) { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
+html:root body :is(.store-shell, .operator-shell, .dashboard-shell) .rail-button[aria-current="page"] { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font-weight: 500; }
+html:root body :is(.store-shell, .operator-shell, .dashboard-shell) .rail-button[aria-current="page"] > svg { color: var(--ink); }
+html:root body .rail-button[aria-current="page"] .nav-count { background: var(--brand); color: var(--on-brand); }
+html:root body .sidebar-cta { border-radius: 8px; background: var(--brand); color: var(--on-brand); box-shadow: var(--sh-shadow-xs); }
+html:root body .sidebar-cta:hover, html:root body .sidebar-cta[aria-current="page"] { background: color-mix(in srgb, var(--brand) 90%, var(--surface)); }
+html:root body :is(.sidebar-workspace, .sidebar-account) { border-radius: 8px; }
+
+/* Header: sticky bar on the background with a bottom border (square-ui DashboardHeader). */
+html:root body .topbar { border: 0; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--canvas) 92%, transparent); }
+html:root body .topbar-search { height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); box-shadow: var(--sh-shadow-xs); }
+
+/* Section tabs: shadcn Tabs (muted track, active tab white with shadow). */
+html:root body .module-tabs { padding: 3px; gap: 0; border: 0; border-radius: 10px; background: var(--surface-soft); box-shadow: none; }
+html:root body .module-tabs a { height: 32px; padding: 0 12px; border-radius: 7px; color: var(--muted); font-size: 14px; font-weight: 500; }
+html:root body .module-tabs a:hover:not([aria-current="page"]) { background: transparent; color: var(--ink); }
+html:root body .module-tabs a[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: var(--sh-shadow-sm); }
+html:root body .module-tabs a[aria-current="page"] .nav-count { background: var(--brand); color: var(--on-brand); }
+
+/* Cards: rounded-xl, 1px border, shadow-xs (shadcn Card). */
+html:root body .page-content :is(.panel, .detail-card, .form-panel, .metric-card, .decision-dark-card),
+html:root body :is(.panel, .detail-card, .form-panel, .metric-card, .ob-card, .portal-card, .capp-card) {
+  border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--sh-shadow-xs);
+}
+html:root body :is(a.ob-card, a.metric-card):hover { transform: none; border-color: var(--line-strong); box-shadow: var(--sh-shadow-sm); }
+html:root body .ob-card h2, html:root body .panel h2 { font-weight: 600; letter-spacing: -.01em; }
+html:root body :is(.ob-big, .metric-value, .metric-card > strong) { font-weight: 600; letter-spacing: -.025em; }
+html:root body .ob-dark { border-top: 1px solid var(--line); }
+html:root body .page-content .panel.detail-panel { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--ink); box-shadow: var(--sh-shadow-xs); }
+html:root body :is(.ob-list > li > :is(a, div, label), .ob-col, .ob-tpl, .ob-week li) { border-radius: 8px; }
+html:root body .ob-list > li > a:hover { box-shadow: none; background: color-mix(in srgb, var(--ink) 6%, var(--surface-soft)); }
+html:root body .ob-hello h1 { font-weight: 600; letter-spacing: -.025em; }
+
+/* Buttons: shadcn Button (default / outline / ghost), rounded-md. */
+html:root body :is(.button-primary, .button-secondary, .ob-btn, .ob-white-btn, .capp-button, .qb-btn) {
+  min-height: 36px; padding-inline: 16px; border-radius: 8px; font-size: 14px; font-weight: 500; letter-spacing: 0; transform: none;
+}
+html:root body :is(.button-primary, .ob-btn.is-dark, .ob-white-btn) { border: 1px solid transparent; background: var(--brand); color: var(--on-brand); box-shadow: var(--sh-shadow-xs); }
+html:root body :is(.button-primary, .ob-btn.is-dark, .ob-white-btn):hover:not(:disabled) { transform: none; background: color-mix(in srgb, var(--brand) 90%, var(--surface)); box-shadow: var(--sh-shadow-xs); }
+html:root body .button-primary > svg:first-child { order: 0; margin: 0; padding: 0; width: 16px; height: 16px; background: transparent; color: currentColor; }
+html:root body .button-primary:hover > svg:first-child { transform: none; }
+html:root body .ob-btn.is-dark > .ob-btn-icon { width: auto; height: auto; margin: 0; background: transparent; color: currentColor; }
+html:root body :is(.button-secondary, .ob-btn:not(.is-dark)),
+html:root body :is(.panel, .detail-card) .button-secondary {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); box-shadow: var(--sh-shadow-xs);
+}
+html:root body :is(.button-secondary, .ob-btn:not(.is-dark)):hover:not(:disabled) { border-color: var(--line); background: var(--surface-soft); color: var(--ink); }
+html:root body :is(.button-primary, .button-secondary, .ob-btn):active:not(:disabled) { transform: none; }
+
+/* Chips and badges: shadcn Badge / toggle chips, rounded-md. */
+html:root body :is(.ob-chip, .filter-chip) { min-height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-weight: 500; }
+html:root body :is(.ob-chip, .filter-chip):hover { border-color: var(--line); background: var(--surface-soft); color: var(--ink); }
+html:root body :is(.ob-chip, .filter-chip):is([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .is-on, .is-active) { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+html:root body .status-pill { padding: 2px 8px; border: 1px solid transparent; border-radius: 6px; font-size: 12px; font-weight: 500; }
+html:root body .nav-count { border-radius: 6px; font-weight: 600; }
+
+/* Fields: shadcn Input (h-9, rounded-md, border-input, shadow-xs, ring on focus). */
+html:root body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]), select, textarea) {
+  border-color: var(--line); border-radius: 8px; background-color: var(--surface); box-shadow: var(--sh-shadow-xs);
+}
+html:root body :is(input, select, textarea):focus-visible { border-color: var(--sh-ring); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sh-ring) 35%, transparent); }
+html:root body .ob-search { border-color: var(--line); border-radius: 8px; box-shadow: var(--sh-shadow-xs); }
+html:root body .ob-search:focus-within { border-color: var(--sh-ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sh-ring) 35%, transparent); }
+html:root body .page-content .ob-search input:not([type="hidden"]) { box-shadow: none; }
+html:root body .form-field > span, html:root body .form-field > label { font-weight: 500; }
+
+/* Tables: shadcn Table (muted header text, hairline rows, hover row). */
+html:root body .data-table th, html:root body .store-shell .page-content .data-table th {
+  height: 40px; border-bottom: 1px solid var(--line); background: transparent; box-shadow: none; color: var(--muted); font-size: 13px; font-weight: 500;
+}
+html:root body .data-table td { border-bottom: 1px solid var(--line); }
+html:root body .data-table tbody tr:hover { background: color-mix(in srgb, var(--surface-soft) 60%, transparent); }
+
+/* List toolbar (ListToolbar): tabs as shadcn Tabs, search/sort/filters as rounded-md controls. */
+html:root body .lt-tabs { width: max-content; max-width: 100%; gap: 0; padding: 3px; border-radius: 10px; background: var(--surface-soft); }
+html:root body .lt-tab { min-height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
+html:root body .lt-tab:hover { color: var(--ink); }
+html:root body .lt-tab.is-on { background: var(--surface); color: var(--ink); box-shadow: var(--sh-shadow-sm); }
+html:root body .lt-count { border-radius: 6px; }
+/* Same specificity as the GET-form rule in mono.css, which otherwise drops the padding under the search icon. */
+html:root body .page-content .list-toolbar .lt-search > input[type="search"]:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+html:root body .list-toolbar .lt-search > input[type="search"] { min-height: 36px; padding-inline-start: 38px; border-radius: 8px; background: var(--surface); }
+html:root body .list-toolbar .lt-sort > select, html:root body .lt-more > summary { height: 36px; min-height: 36px; border-radius: 8px; box-shadow: var(--sh-shadow-xs); }
+html:root body .lt-submit { min-height: 36px; border-color: var(--brand); border-radius: 8px; background: var(--brand); color: var(--on-brand); font-size: 14px; font-weight: 500; box-shadow: var(--sh-shadow-xs); }
+html:root body .lt-more[open] > summary { border-color: var(--line-strong); }
+html:root body .lt-panel { border-radius: var(--radius-card); box-shadow: var(--sh-shadow-xs); }
+html:root body .lt-panel input:not([type="checkbox"]) { border-radius: 8px; }
+
+/* Notices and folds. */
+html:root body .info-banner { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--ink); box-shadow: var(--sh-shadow-xs); }
+html:root body .disclosure-button, html:root body details > summary.disclosure-button { border-radius: 8px; }
+html:root body .ob-ghost { border: 1px dashed var(--line-strong); border-radius: 8px; }
+
+/* Phones keep 44px touch targets. */
+@media (max-width: 850px), (pointer: coarse) {
+  html:root body :is(.button-primary, .button-secondary, .ob-btn, .ob-white-btn, .capp-button, .ob-chip, .filter-chip) { min-height: 44px; }
+  html:root body :is(.store-shell, .operator-shell, .dashboard-shell) .rail-button { min-height: 44px; }
+}

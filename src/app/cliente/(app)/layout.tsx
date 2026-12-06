@@ -22,6 +22,7 @@ import { OfflineCodeScope } from "@/components/copy-button";
 import "@/styles/operator-motion.css";
 import "@/styles/cliente-home.css";
 import "./customer-finance.css";
+import "@/styles/shadcn.css";
 
 export const metadata: Metadata = {
   title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },

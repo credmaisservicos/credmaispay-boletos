@@ -4,6 +4,7 @@ import StoreLayout from "@/app/loja/layout";
 import { getAccessContext } from "@/lib/auth/access";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import "@/styles/units.css";
+import "@/styles/shadcn.css";
 
 export default async function UnitsLayout({ children }: { children: ReactNode }) {
   const context = await getAccessContext(["store_admin", "store_staff"]);
