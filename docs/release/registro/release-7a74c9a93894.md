@@ -1,0 +1,11 @@
+# Publicação 7a74c9a93894
+
+- Tag `release-7a74c9a93894`, commit `7a74c9a93894125772c9fe4318ed0f39382d28fd` (PR #18): visual shadcn (`src/styles/shadcn.css`) em todos os painéis. Só CSS e imports de layout; sem migration e sem mudança de lockfile.
+- Base e runtime `e449f5dbbd64`. A tag `crediario-boletos:release-e449f5dbbd64` tinha sido limpa; foi recriada a partir do digest ativo `sha256:bbbfed1b…` após conferir o rótulo de revisão. Pacote `app.tar.gz` SHA-256 `aeb2269626434395dc425a06843648b5d46601dc964041156d649ad35b961a0b`, BUILD_ID `-K3KGFxdQicn2Wzc1YvFA`.
+- Portão local: lint e tipos com código 0, 1.821 testes Node, build. Testes SQL não rodaram (sem mudança de banco).
+- Imagem montada com `DOCKER_BUILDKIT=0` (o BuildKit travou no `FROM` com a carga ~60 da VPS). `verify-candidate.sh` passou na segunda tentativa; a primeira deu timeout de 8 s em `/operador/saude`.
+- **Sem homologação:** o projeto Easypanel `crediario_staging` (app e banco) foi removido em 06/12/2026 por volta das 08:03, sem registro. Por decisão do usuário, a produção foi ativada com cópia do `activate.sh` sem as duas conferências de staging (`activate-no-staging.sh`).
+- **Arquivo de rollback não gerado:** `docker image save` avançava a ~150 KB/s (cerca de 2 h para 745 MB). A ativação foi interrompida antes da troca e repetida com `activate-fast.sh`, que só grava `rollback-production.digest`. A imagem anterior `sha256:bbbfed1ba5c22567064f929c8331e8974419b72f4c8a8fd177139d4e57dfd52f` continua local com as tags `crediario-boletos:rollback-pre-7a74c9a93894` e `release-e449f5dbbd64`; não a remova antes de gerar o arquivo.
+- Produção ativa às 19:58:55 UTC de 06/12/2026 com `sha256:208f4d6622cf2a03799bb2b1d0f88172891c8a02c88a949a5dd2cc6f31e22a94`, rótulo `7a74c9a93894…`. Login interno e CSS 200 nos dois hosts, `/entrar` público 200, API 401 sem credenciais. O CSS servido contém a camada nova.
+- Backup do banco de produção: `/opt/crediario-boletos/backups/pre-7a74c9a93894-20261206T191106Z.sql.gz`, conferido.
+- Pendências: recriar ou formalizar a remoção da homologação; gerar o arquivo de rollback com a máquina menos carregada; investigar a carga ~60 em 2 CPUs (cron por `docker exec` e Coolify sentinel).
