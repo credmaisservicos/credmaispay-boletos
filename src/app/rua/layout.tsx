@@ -12,6 +12,7 @@ import { FieldModuleNav } from "./field-nav";
 import "@/styles/operator-bento.css";
 import "@/styles/operator-motion.css";
 import "./rua.css";
+import "@/styles/shadcn.css";
 
 export const metadata: Metadata = { title: "Equipe de rua · CredMaisPay", robots: { index: false, follow: false } };
 export const viewport: Viewport = { themeColor: "#0a0a0a" };

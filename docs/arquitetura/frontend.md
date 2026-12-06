@@ -8,6 +8,10 @@ Objetivo: telas organizadas e previsíveis, com o mesmo rigor do banco (regra nu
 - Camadas visuais que se sobrepõem por ordem de importação: `globals.css` → `tokens.css` → `mono.css` (skin monocromático, carregado depois para vencer as páginas) → `skin.css` → CSS de área (`loja-wave`, `loja-mobile`, `store-lists`, `operador-wave`) → CSS de página.
 - Consequência: cada ajuste de tela precisa vencer o skin com seletores mais fortes, e um ajuste global muda telas sem aviso.
 
+## Visual shadcn (06/12/2026)
+
+`src/styles/shadcn.css` aplica o visual dos templates square-ui (dashboard-1) e shadcn-dashboard-landing-template: fundo branco, paleta neutra, menu lateral fixo com borda, cabeçalho com borda inferior, cartões `rounded-xl` com borda de 1 px e sombra leve, controles `rounded-md` e abas no estilo Tabs. É importado por último no layout raiz e nos layouts de área (`loja`, `operador`, `unidades`, `rua`, `cliente`), mapeia os tokens existentes e não adiciona dependência (o release por cópia exige o mesmo lockfile). Ajuste visual geral entra nesse arquivo; no celular os alvos de toque continuam com 44 px.
+
 ## Regras para código novo
 
 1. **Tokens** (`src/styles/tokens.css`): cores, espaços, raios, tipografia e larguras. Página não define cor nem tamanho fixo; usa `var(--...)`.
