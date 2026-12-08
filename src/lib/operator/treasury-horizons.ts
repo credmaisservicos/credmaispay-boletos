@@ -1,7 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import type { readOperatorBalance } from "@/lib/operator-modules-balance";
 import { storeFilterDay } from "@/lib/store/list-filters";
 
 const cents = z.int().nonnegative();
@@ -16,7 +15,6 @@ const report = z.object({
 });
 
 export type TreasuryHorizons = z.infer<typeof report>;
-export type TreasuryBalance = Awaited<ReturnType<typeof readOperatorBalance>>;
 
 export async function loadTreasuryHorizons(client: SupabaseClient): Promise<TreasuryHorizons | null> {
   try {
@@ -35,10 +33,9 @@ export async function loadTreasuryHorizons(client: SupabaseClient): Promise<Trea
   }
 }
 
-export function projectedHeadroom(balance: TreasuryBalance, row: TreasuryHorizons["horizons"][number]): number | null {
-  if (balance.status !== "available" || balance.environment !== "production" || row.estimated_cents === null) return null;
-  const headroom = BigInt(balance.cents) + BigInt(row.estimated_cents) - BigInt(row.payouts_dated_cents)
-    - BigInt(row.payouts_undated_cents) - BigInt(row.expenses_undated_cents);
-  const value = Number(headroom);
+/** Expected money in minus the registered commitments of the app. */
+export function projectedResult(row: TreasuryHorizons["horizons"][number]): number | null {
+  if (row.estimated_cents === null) return null;
+  const value = row.estimated_cents - row.payouts_dated_cents - row.payouts_undated_cents - row.expenses_undated_cents;
   return Number.isSafeInteger(value) ? value : null;
 }

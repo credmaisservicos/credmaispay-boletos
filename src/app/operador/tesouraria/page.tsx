@@ -2,14 +2,13 @@ import Link from "next/link";
 import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { CountUp } from "@/components/operator/count-up";
 import { requireOperatorPermission } from "@/lib/operator/context";
+import { selectAllPages } from "@/lib/queries/batch";
 import { shiftMonth } from "@/lib/operator/finance-view";
 import { loadTreasuryHorizons } from "@/lib/operator/treasury-horizons";
-import { readOperatorBalance } from "@/lib/operator-modules-balance";
 import { operatorMonthRange } from "@/lib/operator-modules";
 import { isPreviewMode } from "@/lib/preview/client";
-import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
+import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { ErrorNote } from "@/components/ui";
 import { TreasuryHorizonPanel } from "./treasury-horizons";
 import "./tesouraria.css";
@@ -22,16 +21,19 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
   const [params, preview] = await Promise.all([searchParams, isPreviewMode()]);
   const current = todayInBrazil().slice(0, 7);
   const month = operatorMonthRange(params.mes ?? "") ? params.mes! : current;
+  const period = operatorMonthRange(month)!;
   const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
-  const [{ data, error }, balance, { data: forecast, error: forecastError }, { data: byStore, error: byStoreError }, projection] = await Promise.all([
-    client.rpc("operator_treasury_summary", { p_month: `${month}-01` }), readOperatorBalance(),
+  const [{ data, error }, { data: forecast, error: forecastError }, { data: byStore, error: byStoreError }, projection, transfers] = await Promise.all([
+    client.rpc("operator_treasury_summary", { p_month: `${month}-01` }),
     client.rpc("operator_cash_forecast"), client.rpc("monthly_closing_by_store", { p_month: `${month}-01` }),
     preview ? null : loadTreasuryHorizons(client),
+    // Only transfers already completed: an advance still waiting did not leave the account.
+    selectAllPages<{ amount_cents: number }>((first, last) => client.from("store_payouts").select("amount_cents").eq("status", "completed")
+      .gte("completed_at", `${period.from}T00:00:00-03:00`).lte("completed_at", `${period.to}T23:59:59.999999-03:00`).order("id").range(first, last)),
   ]);
   const summary = error ? null : data as Treasury | null;
-  const committed = summary ? Number(summary.committed_payouts_cents) + Number(summary.expenses_planned_cents) : 0;
-  const checkedAt = balance.status === "available" ? new Date().toISOString() : null;
-  const after = balance.status === "available" && summary ? balance.cents - committed : null;
+  const paidOut = transfers.error || transfers.truncated ? null : transfers.data.reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const monthResult = summary && paidOut !== null ? Number(summary.net_cents) - paidOut - Number(summary.transfer_fees_cents) : null;
   // Face value of the obligations due by month.
   const months = ((forecastError ? [] : forecast ?? []) as { month: string; installments_cents: number; agreements_cents: number }[]).map((row) => ({ key: row.month, label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${row.month}T12:00:00Z`)).replace(".", ""), cents: Number(row.installments_cents) + Number(row.agreements_cents) }));
   const top = Math.max(1, ...months.map((point) => point.cents));
@@ -41,9 +43,9 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
   const storeMax = Math.max(1, ...stores.map((row) => Number(row.received_cents)));
 
   return <div className="page-content ob-page ts-page">
-    <FinanceHeading title="Tesouraria" description="Consulte o saldo disponível, os compromissos e os recebimentos registrados." backHref="/operador/financeiro" />
+    <FinanceHeading title="Tesouraria" description="Veja o que entrou e saiu pelo crediário e os compromissos registrados." backHref="/operador/financeiro" />
     <OperatorRelatedNav current="tesouraria" role={membership.operator_role} />
-    <section className="ob-card ts-period" aria-labelledby="ts-period-title"><div className="ob-head"><div><h2 id="ts-period-title">Período dos registros internos</h2><p>{monthLabel} · saldo e operações em acompanhamento são atuais</p></div></div>
+    <section className="ob-card ts-period" aria-labelledby="ts-period-title"><div className="ob-head"><div><h2 id="ts-period-title">Período dos registros internos</h2><p>{monthLabel} · compromissos e operações em acompanhamento são atuais</p></div></div>
       <nav className="ob-acts" aria-label="Mês da tesouraria">
         <Link className="ob-arrow" href={`/operador/tesouraria?mes=${shiftMonth(month, -1)}`} aria-label="Mês anterior"><ChevronLeft size={16} aria-hidden="true" /></Link>
         <form method="get" className="ts-month"><label className="screen-reader-only" htmlFor="treasury-month">Mês</label><input id="treasury-month" type="month" name="mes" defaultValue={month} required className="month-input" /><button className="ob-chip" type="submit">Ver mês</button></form>
@@ -52,11 +54,17 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
     </section>
 
     <div className="ts-top">
-      <section className="ob-card ob-dark" aria-label="Saldo no Asaas">
-        <div className="ob-head"><div><h2>Disponível no Asaas agora</h2><p>{balance.status === "available" ? (balance.environment === "sandbox" ? "Ambiente de testes: saldo sem valor financeiro real." : "Consultado agora no provedor.") : balance.status === "unconfigured" ? "Asaas não configurado ou desativado." : "Saldo indisponível: a consulta falhou. Atualize a página."}</p></div></div>
-        <strong className="ob-big">{balance.status === "available" ? <CountUp value={balance.cents} format="brl" /> : "—"}</strong>
-        {checkedAt && <small>Consultado em <time dateTime={checkedAt}>{formatDateTime(checkedAt)}</time></small>}
-        <dl className="ts-facts"><div><dt>Compromissos registrados</dt><dd>{summary ? formatCents(committed) : "—"}</dd></div><div className={after !== null && after < 0 ? "is-hot" : undefined}><dt>Disponível após compromissos, estimado</dt><dd>{after !== null ? formatCents(after) : "—"}</dd></div></dl>
+      {/* The Asaas account also moves money that is not of the app, so its balance is not shown here. */}
+      <section className="ob-card ob-dark" aria-label="Resultado do crediário no mês">
+        <div className="ob-head"><div><h2>Entrou menos saiu pelo crediário</h2><p>{monthLabel} · só o que passou por este sistema.</p></div></div>
+        <strong className="ob-big">{monthResult !== null ? formatCents(monthResult) : "—"}</strong>
+        <dl className="ts-facts">
+          <div><dt>Entrou, já sem tarifas</dt><dd>{summary ? formatCents(Number(summary.net_cents)) : "—"}</dd></div>
+          <div><dt>Saiu para as lojas</dt><dd>{paidOut !== null ? formatCents(paidOut) : "—"}</dd></div>
+          <div><dt>Tarifas de transferência</dt><dd>{summary ? formatCents(Number(summary.transfer_fees_cents)) : "—"}</dd></div>
+        </dl>
+        {paidOut === null && <ErrorNote retry>Não foi possível consultar as transferências do mês.</ErrorNote>}
+        <small>Antes de estornos, que aparecem no Fechamento.</small>
       </section>
       <FinanceSummary label="Registros internos" metrics={[
         { label: "Recebido no mês", value: summary ? formatCents(Number(summary.received_cents)) : "Indisponível", detail: monthLabel, href: summary ? `/operador/movimentacoes?tipo=recebimentos&mes=${month}` : undefined },
@@ -65,7 +73,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
       ]} />
     </div>
 
-    <TreasuryHorizonPanel projection={projection} balance={balance} preview={preview} />
+    <TreasuryHorizonPanel projection={projection} preview={preview} />
 
     {!summary ? <ErrorNote retry>Não foi possível consultar os registros internos.</ErrorNote> : <>
       <div className="ts-mid">
