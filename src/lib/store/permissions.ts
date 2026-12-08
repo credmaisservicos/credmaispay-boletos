@@ -28,10 +28,11 @@ export const STORE_CAPABILITIES: { key: LegacyCapability; label: string; hint: s
 ];
 
 /** What a person ends up able to do, in plain words, for the summary of the team page. */
-export const STAFF_ABILITIES: { key: StoreCapability; label: string }[] = [
+export const STAFF_ABILITIES: { key: StoreCapability; also?: StoreCapability; label: string }[] = [
   { key: "propostas_criar", label: "Abrir solicitações" },
   { key: "vendas_concluir", label: "Concluir vendas" },
-  { key: "vendas_cancelar", label: "Pedir cancelamento de venda" },
+  // The request is made on the sale page, which needs access to the records.
+  { key: "vendas_cancelar", also: "propostas_ler", label: "Pedir cancelamento de venda" },
   { key: "clientes_editar", label: "Alterar clientes" },
   { key: "clientes_exportar", label: "Baixar a lista de clientes" },
   { key: "estoque_movimentar", label: "Movimentar o estoque" },
@@ -154,6 +155,8 @@ export function permissionOverrides(profile: string | null | undefined, chosen: 
   }
   return result;
 }
+
+export const staffAble = (member: MembershipLike, { key, also }: (typeof STAFF_ABILITIES)[number]) => storeCan(member, key) && (!also || storeCan(member, also));
 
 /** True when the form repeats the access the person already has, so saving it must not rewrite anything. */
 export function sameStaffAccess(member: MembershipLike, profile: string, chosen: Partial<Record<StoreCapability, boolean>>) {

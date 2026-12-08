@@ -62,6 +62,10 @@ export async function inviteStaffMember(formData: FormData) {
   // Checked before the invite goes out: a new member without a profile would have full staff access.
   const access = readAccess(formData);
   if (!access) redirect("/loja/equipe?erro=funcao");
+  // Someone already on the team keeps their permissions: they are edited or reactivated, never invited over.
+  const { data: team, error: teamError } = await context.client.rpc("store_member_access", { p_store_id: context.membership!.store_id! });
+  if (teamError) redirect("/loja/equipe?erro=convite");
+  if (((team ?? []) as { email: string | null }[]).some((row) => row.email?.toLowerCase() === email.data)) redirect("/loja/equipe?erro=ja-equipe");
   const admin = createSupabaseAdminClient();
   if (!admin) redirect("/loja/equipe?erro=configuracao");
   const invited = await findOrInviteUser(admin, email.data);
@@ -69,10 +73,16 @@ export async function inviteStaffMember(formData: FormData) {
   const { error } = await context.client.rpc("assign_store_staff", { p_user_id: invited.userId });
   if (error) redirect(`/loja/equipe?erro=${error.code === "23505" ? "outra-loja" : "convite"}`);
   const accessSaved = await applyStaffAccess(context.client, invited.userId, access.profile, access.chosen, true);
+  if (!accessSaved) {
+    // Without a saved profile the new member would have full staff access, so the account stays blocked.
+    const { error: blockError } = await context.client.rpc("set_store_staff_active", { p_user_id: invited.userId, p_active: false });
+    revalidatePath("/loja/equipe");
+    redirect(`/loja/equipe?erro=${blockError ? "perfil" : "bloqueado"}`);
+  }
   const name = field(formData, "name");
   const { error: nameError } = name ? await context.client.rpc("set_member_display_name", { p_user_id: invited.userId, p_name: name }) : { error: null };
   revalidatePath("/loja/equipe");
-  redirect(!accessSaved || nameError ? "/loja/equipe?convite=1&erro=perfil" : "/loja/equipe?convite=1");
+  redirect(nameError ? "/loja/equipe?convite=1&erro=nome-convite" : "/loja/equipe?convite=1");
 }
 
 /** Store admin resends the invite e-mail to a staff member of their own store who never signed in. */
@@ -109,7 +119,8 @@ export async function saveStaffAccess(formData: FormData) {
   const { data: member } = await context.client.from("user_memberships").select("role, staff_profile, staff_permissions, display_name").eq("user_id", userId.data).eq("store_id", context.membership!.store_id!).maybeSingle();
   if (member?.role !== "store_staff") redirect("/loja/equipe?erro=usuario");
   const current = { ...member, staff_permissions: member.staff_permissions as Record<string, unknown> | null };
-  if (!sameStaffAccess(current, access.profile, access.chosen)
+  // "reset" clears permissions set elsewhere even when the six choices of this form did not change.
+  if ((field(formData, "reset") === "1" || !sameStaffAccess(current, access.profile, access.chosen))
     && !await applyStaffAccess(context.client, userId.data, access.profile, access.chosen, (member.staff_profile ?? "gerente") !== access.profile)) redirect("/loja/equipe?erro=permissoes");
   if (name && name !== member.display_name) {
     const { error } = await context.client.rpc("set_member_display_name", { p_user_id: userId.data, p_name: name });

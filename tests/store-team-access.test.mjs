@@ -15,7 +15,8 @@ function team({ member = { role: "store_staff", staff_profile: "vendedor", staff
   const client = {
     rpc: async (name, args) => {
       if (name === "store_team_is_centralized") return { data: false, error: null };
-      calls.push([name, args.p_permissions ?? args.p_profile ?? args.p_name ?? args.p_user_id]);
+      if (name === "store_member_access") return { data: [{ email: "Ana@exemplo.invalid" }], error: null };
+      calls.push([name, args.p_permissions ?? args.p_active ?? args.p_profile ?? args.p_name ?? args.p_user_id]);
       return { data: null, error: name === failAt ? { code: "42501" } : null };
     },
     from: () => ({ select: (columns) => {
@@ -96,4 +97,28 @@ test("an invite needs a valid profile before any e-mail and carries the customiz
     ["set_store_staff_permissions", { vendas_sensiveis: false, consultas: false, clientes: false, produtos: false }],
     ["set_member_display_name", "Nova"],
   ]);
+});
+
+test("inviting someone already on the team changes nothing and sends no e-mail", async () => {
+  const flow = team();
+  await assert.rejects(flow.run("inviteStaffMember", { email: "ana@exemplo.invalid", profile: "gerente", capability: ALL }), /erro=ja-equipe/);
+  assert.deepEqual([flow.invites, flow.calls], [[], []]);
+});
+
+test("an invite whose access cannot be saved leaves the account blocked", async () => {
+  const flow = team({ failAt: "set_store_staff_permissions" });
+  await assert.rejects(flow.run("inviteStaffMember", { email: "nova@exemplo.invalid", profile: "caixa", capability: ["financeiro"] }), /erro=bloqueado/);
+  assert.deepEqual(flow.calls.at(-1), ["set_store_staff_active", false]);
+});
+
+test("back to the default clears permissions set in another screen", async () => {
+  const flow = team({ member: { role: "store_staff", staff_profile: "vendedor", staff_permissions: { propostas_criar: false }, display_name: "Ana" } });
+  await assert.rejects(flow.run("saveStaffAccess", { user_id: person, name: "Ana", profile: "vendedor", capability: seller, reset: "1" }), /atualizado=1/);
+  assert.deepEqual(flow.calls, [["set_store_staff_permissions", {}]]);
+});
+
+test("the summary only promises what a screen offers", () => {
+  const cancel = permissions.STAFF_ABILITIES.find(({ key }) => key === "vendas_cancelar");
+  assert.equal(permissions.staffAble({ role: "store_staff", staff_profile: "caixa" }, cancel), false);
+  assert.equal(permissions.staffAble({ role: "store_staff", staff_profile: "vendedor" }, cancel), true);
 });

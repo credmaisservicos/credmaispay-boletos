@@ -7,7 +7,7 @@ import { Send, UserPlus } from "lucide-react";
 import { setStaffVisibility } from "@/app/actions/store-tools";
 import { saveBranchStaffPermissions } from "@/app/actions/branch-team";
 import { endMemberSessions, grantUnitStaff, inviteStaffMember, resendStaffInvite, revokeUnitStaff, saveStaffAccess, setMemberName, setStaffActive, setUnitStaffProfile } from "@/app/actions/team";
-import { STAFF_ABILITIES, STAFF_PROFILE_CARDS, storeCan, type StaffPermissions, type StaffProfile } from "@/lib/store/permissions";
+import { STAFF_ABILITIES, STAFF_PROFILE_CARDS, staffAble, storeCan, type StaffPermissions, type StaffProfile } from "@/lib/store/permissions";
 import { BRANCH_TEAM_CAPABILITIES } from "@/lib/store/branch-team-permissions";
 import { ConfirmAction } from "@/components/confirm-action";
 import { StoreToast } from "@/components/store/store-toast";
@@ -36,7 +36,10 @@ const MESSAGES: Record<string, string> = {
   nome: "Use um nome de 2 a 80 letras.",
   visibilidade: "Não foi possível alterar a visibilidade das solicitações. Tente novamente.",
   funcao: "Escolha a função da pessoa: Vendedor, Caixa ou Gerente.",
-  perfil: "O convite foi enviado, mas não foi possível salvar todo o acesso ou o nome. Abra Editar acesso e confira agora.",
+  "ja-equipe": "Esta pessoa já está na equipe. Use Editar acesso na lista ou, se ela estiver inativa, Reativar no menu Ações.",
+  bloqueado: "Não foi possível salvar as permissões, então o acesso desta pessoa ficou bloqueado. Abra Editar acesso, salve e depois use Reativar no menu Ações.",
+  perfil: "O convite foi enviado, mas as permissões não foram salvas e a pessoa pode ter acesso amplo. Abra Editar acesso agora e salve.",
+  "nome-convite": "O convite foi enviado, mas não foi possível salvar o nome. Ajuste em Editar acesso.",
   permissoes: "Não foi possível salvar as permissões desta pessoa. Tente novamente.",
   "gestao-local": "Não foi possível salvar as capacidades. Confira se a autorização e o vínculo da pessoa continuam ativos.",
   vinculo: "Não foi possível dar acesso a esta pessoa. Ela precisa ser funcionária ativa de outra unidade em que você é responsável.",
@@ -136,7 +139,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const adjustments = (member.staff_permissions ?? {}) as StaffPermissions;
             const staffProfile = (member.staff_profile ?? "gerente") as StaffProfile;
             const profileCard = STAFF_PROFILE_CARDS.find(({ key }) => key === staffProfile) ?? STAFF_PROFILE_CARDS[2];
-            const abilities = STAFF_ABILITIES.filter(({ key }) => storeCan({ role: "store_staff", staff_profile: staffProfile, staff_permissions: adjustments }, key)).length;
+            const abilities = STAFF_ABILITIES.filter((ability) => staffAble({ role: "store_staff", staff_profile: staffProfile, staff_permissions: adjustments }, ability)).length;
             const custom = Object.keys(adjustments).length > 0;
             const label = member.display_name ?? access?.email ?? "Usuário";
             return <li key={member.user_id} className={`action-item tm-person${member.active ? "" : " is-expired"}`}>
