@@ -1849,6 +1849,8 @@ html:root .modal-action .modal-action-cancel:hover { color: var(--ink); }
    so on phones their content scales 15%; navigation and sheets keep their own sizes. */
 @media (max-width: 640px) {
   html:root .store-shell #conteudo .page-content { zoom: 1.15; }
+  /* Dialogs are sized in vw/dvh: without undoing the page zoom they run 15% past the screen. */
+  html:root .store-shell #conteudo .page-content dialog.record-actions-dialog { zoom: calc(1 / 1.15); }
 }
 /* Phones: an action button that does not fit beside its title or neighbours drops to its own line at full
    width, instead of squeezing its label onto two lines. */

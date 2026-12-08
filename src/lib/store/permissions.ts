@@ -10,14 +10,38 @@ export type StaffProfile = "gerente" | "vendedor" | "caixa";
 export type StaffPermissions = Partial<Record<StoreCapability, boolean>>;
 export const STAFF_PROFILES: Record<StaffProfile, string> = { gerente: "Gerente (vende e vê o financeiro)", vendedor: "Vendedor (só vendas)", caixa: "Caixa (só financeiro)" };
 
+/** The three profiles as shown in the team form, the least powerful first. */
+export const STAFF_PROFILE_CARDS: { key: StaffProfile; label: string; hint: string }[] = [
+  { key: "vendedor", label: "Vendedor", hint: "Atende e vende. Não vê o financeiro da loja." },
+  { key: "caixa", label: "Caixa", hint: "Vê o financeiro da loja. Não abre solicitações." },
+  { key: "gerente", label: "Gerente", hint: "Atende, vende e vê o financeiro da loja." },
+];
+
 /** Labels and help for the team page, in display order. */
 export const STORE_CAPABILITIES: { key: LegacyCapability; label: string; hint: string }[] = [
-  { key: "vender", label: "Vender", hint: "Nova solicitação, acompanhamento das vendas, agenda e orçamentos." },
-  { key: "financeiro", label: "Financeiro", hint: "Recebimentos, movimento do dia, relatórios e mensalidade." },
-  { key: "vendas_sensiveis", label: "Ações sensíveis de venda", hint: "Cancelar solicitação, concluir venda e cobrar a entrada (também exigem Vender) e pedir cancelamento de venda." },
-  { key: "consultas", label: "Consultas de crédito", hint: "Fazer consulta paga (também exige Vender) e recarregar o saldo (também exige Financeiro)." },
-  { key: "clientes", label: "Clientes", hint: "Editar, arquivar e importar clientes. Também exige Vender; exportar CSV exige ainda Financeiro." },
-  { key: "produtos", label: "Estoque e etiquetas", hint: "Movimentar estoque (também exige Vender) e gerar etiquetas. Cadastrar produtos é só do responsável." },
+  { key: "vender", label: "Atender e vender", hint: "Abrir solicitações, acompanhar vendas, agenda e orçamentos." },
+  { key: "financeiro", label: "Ver o financeiro", hint: "Recebimentos, movimento do dia, relatórios e mensalidade." },
+  { key: "vendas_sensiveis", label: "Concluir e cancelar vendas", hint: "Concluir a venda, cobrar a entrada, cancelar solicitação e pedir cancelamento de venda." },
+  { key: "consultas", label: "Consultas de crédito pagas", hint: "Fazer consulta paga. Comprar saldo exige também “Ver o financeiro”." },
+  { key: "clientes", label: "Alterar clientes", hint: "Editar, arquivar e importar clientes. Baixar a lista exige também “Ver o financeiro”." },
+  { key: "produtos", label: "Estoque e etiquetas", hint: "Registrar entradas e saídas do estoque e gerar etiquetas de preço." },
+];
+
+/** What a person ends up able to do, in plain words, for the summary of the team page. */
+export const STAFF_ABILITIES: { key: StoreCapability; also?: StoreCapability; label: string }[] = [
+  { key: "propostas_criar", label: "Abrir solicitações" },
+  { key: "vendas_concluir", label: "Concluir vendas" },
+  // The request is made on the sale page, which needs access to the records.
+  { key: "vendas_cancelar", also: "propostas_ler", label: "Pedir cancelamento de venda" },
+  { key: "clientes_editar", label: "Alterar clientes" },
+  { key: "clientes_exportar", label: "Baixar a lista de clientes" },
+  { key: "estoque_movimentar", label: "Movimentar o estoque" },
+  { key: "etiquetas_gerar", label: "Gerar etiquetas" },
+  { key: "repasses_ler", label: "Ver recebimentos" },
+  { key: "financeiro_ler", label: "Ver relatórios financeiros" },
+  { key: "mensalidade_pagar", label: "Pagar a mensalidade" },
+  { key: "consultas_fazer", label: "Fazer consulta paga" },
+  { key: "consultas_recarregar", label: "Comprar saldo de consultas" },
 ];
 
 export const STORE_ACTION_CAPABILITIES = [
@@ -130,4 +154,12 @@ export function permissionOverrides(profile: string | null | undefined, chosen: 
     if (value !== profileDefault(profile, key)) result[key] = value;
   }
   return result;
+}
+
+export const staffAble = (member: MembershipLike, { key, also }: (typeof STAFF_ABILITIES)[number]) => storeCan(member, key) && (!also || storeCan(member, also));
+
+/** True when the form repeats the access the person already has, so saving it must not rewrite anything. */
+export function sameStaffAccess(member: MembershipLike, profile: string, chosen: Partial<Record<StoreCapability, boolean>>) {
+  return (member.staff_profile ?? "gerente") === profile
+    && STORE_CAPABILITIES.every(({ key }) => storeCan(member, key) === (chosen[key] === true));
 }
