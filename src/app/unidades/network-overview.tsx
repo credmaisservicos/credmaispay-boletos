@@ -41,7 +41,7 @@ export function NetworkNavigation({ current, filters }: { current?: Scope; filte
     {link("financeiro", period ? networkHref("financeiro", period) : "/unidades/financeiro", "Financeiro")}
     {link("resumo", filters ? summaryHref(filters) : "/unidades/resumo", "Comparar lojas")}
   </nav>
-  <details className="unit-nav-more" open={tools.some(([scope]) => scope === current) || undefined}><summary className="unit-period">Mais</summary>
+  <details className="unit-nav-more" open={tools.some(([scope]) => scope === current) || undefined}><summary className="unit-period">Mais ferramentas</summary>
     <nav className="inline-actions" aria-label="Outras ferramentas das lojas">{tools.map(([scope, href, label]) => link(scope, href, label))}</nav></details></div>;
 }
 
