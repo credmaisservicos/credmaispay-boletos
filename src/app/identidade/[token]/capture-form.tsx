@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Camera } from "lucide-react";
 import { compressImage } from "@/lib/ui/image";
 import "./capture.css";
 
@@ -165,19 +166,25 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
   if (step === "closed") return <p className="form-error" role="alert">{message}</p>;
   const currentStep = step === "idle" || step === "opening" ? 1 : step === "camera" ? 2 : 3;
   const busy = step === "opening" || step === "capturing" || step === "sending";
-  const stepLabels = ["Autorizar", "Posicionar rosto", "Tirar e enviar fotos"];
-  return <div className="boleto-form">
-    {contract && <fieldset className="boleto-form" disabled={busy}>
-      <legend>Documento de identidade</legend>
-      <p className="status-explainer">Fotografe o documento original com boa luz. Deixe a foto, o nome e o CPF legíveis. Envie o verso quando houver dados no outro lado.</p>
-      <label className="form-field"><span>Tipo de documento</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="rg">RG</option><option value="cnh">CNH</option></select></label>
-      <label className="form-field"><span>Frente do documento</span><input type="file" accept="image/jpeg,image/png" onChange={(event) => setDocumentFront(event.target.files?.[0] ?? null)} required /></label>
-      <label className="form-field"><span>Verso do documento, se houver</span><input type="file" accept="image/jpeg,image/png" onChange={(event) => setDocumentBack(event.target.files?.[0] ?? null)} /></label>
-    </fieldset>}
-    <ol className="bureau-steps identity-capture-steps" aria-label="Etapas da conferência de identidade">
+  const stepLabels = [contract ? "Documento e autorização" : "Autorizar", "Posicionar rosto", "Tirar e enviar fotos"];
+  const missing = [...(contract && !documentFront ? ["a foto da frente do documento"] : []), ...(!consent ? ["a autorização"] : [])];
+  const photo = (label: string, file: File | null, pick: (file: File | null) => void) => <div className="identity-photo">
+    <span>{label}<small role="status">{file ? "Foto escolhida" : "Nenhuma foto"}</small></span>
+    <label className="button-secondary file-pick"><Camera size={16} aria-hidden /> {file ? "Trocar foto" : "Tirar ou escolher foto"}
+      <input type="file" accept="image/jpeg,image/png" aria-label={label} onChange={(event) => pick(event.target.files?.[0] ?? null)} /></label>
+  </div>;
+  return <div className="boleto-form identity-capture">
+    <ol className="identity-capture-steps" aria-label="Etapas da conferência de identidade">
       {stepLabels.map((label, index) => <li key={label} className={index + 1 < currentStep ? "is-done" : undefined} aria-current={index + 1 === currentStep ? "step" : undefined}><span aria-hidden>{index + 1}</span>{label}</li>)}
     </ol>
-    <label className="form-field" style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+    {contract && <fieldset className="identity-document" disabled={busy}>
+      <legend>Foto do seu documento</legend>
+      <p className="status-explainer">Use o documento original, com boa luz. A foto, o nome e o CPF precisam estar legíveis.</p>
+      <label className="form-field"><span>Tipo de documento</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="rg">RG</option><option value="cnh">CNH</option></select></label>
+      {photo("Frente do documento", documentFront, setDocumentFront)}
+      {photo("Verso do documento, se houver", documentBack, setDocumentBack)}
+    </fieldset>}
+    <label className="identity-consent">
       <input type="checkbox" checked={consent} disabled={busy} onChange={(event) => {
         setConsent(event.target.checked);
         if (!event.target.checked) { stop(); setStep("idle"); }
@@ -186,13 +193,15 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
         ? "Autorizo a CredMaisPay a conferir minha identidade para esta assinatura, comparando automaticamente meu rosto com a foto do documento. Se a conferência automática não confirmar, um analista autorizado revisa as imagens por até 72 horas. Depois da decisão as imagens são removidas e o registro da conferência fica vinculado ao contrato."
         : "Autorizo a CredMaisPay a comparar meu rosto, capturado agora pela câmera, com a foto do meu documento, apenas para conferir a identidade desta proposta. As imagens da câmera não ficam guardadas; só o resultado da comparação."}</span>
     </label>
-    {contract?.documentOcr && <label className="cancel-confirm">
+    {contract?.documentOcr && <p className="form-microcopy !m-0">A próxima autorização é opcional e pode aprovar a conferência na hora.</p>}
+    {contract?.documentOcr && <label className="identity-consent">
       <input type="checkbox" checked={documentOcrConsent} disabled={busy} onChange={(event) => setDocumentOcrConsent(event.target.checked)} />
       <span>Autorizo a leitura do CPF do documento pela OpenAI, para confirmar que o documento é meu. Só as imagens do documento são enviadas; as selfies ficam na CredMaisPay. Com esta opção a conferência pode ser aprovada na hora. Sem ela, um analista confere.</span>
     </label>}
     {message && <p className="form-error" role="alert">{message}</p>}
     {(step === "camera" || step === "capturing") && <div className="identity-camera"><video ref={video} playsInline muted aria-label="Prévia da câmera" /><span className="identity-face-guide" aria-hidden="true" /></div>}
     {step === "idle" && <button className="button-primary" type="button" disabled={!consent || (Boolean(contract) && !documentFront)} onClick={openCamera}>Abrir a câmera</button>}
+    {step === "idle" && missing.length > 0 && <p className="form-microcopy !m-0" role="status">Para continuar, falta {missing.join(" e ")}.</p>}
     {step === "camera" && <>
       <p id="identity-camera-instructions">Alinhe o rosto na moldura oval e olhe para a câmera. Vamos tirar três fotos, uma de cada vez.</p>
       <label className="cancel-confirm"><input type="checkbox" checked={audio} onChange={(event) => setAudio(event.target.checked)} /> Ouvir as instruções da câmera</label>

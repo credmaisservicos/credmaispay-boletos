@@ -16,7 +16,7 @@ export function operatorHomeHref(role: string | null | undefined, searchParams?:
 }
 
 type Tab = { href: string; label: string; admin?: boolean; contextual?: boolean; description?: string };
-type NavGroup = { label: string; items: { href: string; label: string; icon: LucideIcon; tabs: Tab[] }[]; tools?: true };
+type NavGroup = { label: string; items: { href: string; label: string; icon: LucideIcon; tabs: Tab[] }[]; tools?: true; collapsible?: true };
 
 const descriptions: Record<string, string> = {
   "/operador/caixa": "Priorize o que pede ação hoje, entre crédito, atendimento, cobrança e antecipações.",
@@ -93,18 +93,10 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
     return tabs.length ? [{ href: tabs[0].href, label, icon, tabs }] : [];
   };
   const page = (href: string, label: string, icon: LucideIcon, admin = false) => mod(label, icon, { href, label, admin });
-  const groups: NavGroup[] = [
-      { label: "Hoje", items: [
+  // The daily work stays in sight. Settings and occasional tools wait closed below it; every route and permission is the same.
+  const daily: NavGroup["items"] = [
         ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/pendencias", label: "Fila de pendências" }, { href: "/operador/tarefas", label: "Lembretes" }),
-        ...mod("Atendimento e suporte", Headset, { href: "/operador/atendimentos", label: "Atendimento ao cliente" }, { href: "/operador/suporte", label: "Suporte às lojas" }),
-      ] },
-      { label: "Crédito", items: [
         ...mod("Crédito", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/solicitacoes", label: "Todas as solicitações" }, { href: "/operador/analise", label: "Analisar em sequência", contextual: true }),
-        ...(canManageCredit ? page("/operador/restricoes", "Restrições de CPF", ShieldAlert) : []),
-        ...page("/operador/consultas", "Consultas de crédito", SearchCheck),
-        ...(canManageCredit ? page("/operador/pre-aprovados", "Crédito pré-aprovado", Sparkles) : []),
-      ] },
-      { label: "Cobrança", items: [
         ...mod("Cobrança", PhoneCall,
           { href: "/operador/cobranca-hoje", label: "Hoje" },
           { href: "/operador/vencidas", label: "Em atraso e acordos" },
@@ -112,8 +104,6 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
           { href: "/operador/entregas", label: "Envios" },
           { href: "/operador/cobrancas/lote", label: "Em lote", contextual: true },
           { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos", contextual: true }),
-      ] },
-      { label: "Financeiro", items: [
         ...mod("Financeiro", Wallet,
           { href: "/operador/conciliacao", label: "Conciliação" },
           { href: "/operador/financeiro", label: "Visão geral" },
@@ -122,33 +112,36 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
           { href: "/operador/fechamento", label: "Fechamento" },
           { href: "/operador/mensalidades", label: "Mensalidades" },
           ...(canManageFinance ? [{ href: "/operador/custos", label: "Custos e resultado", contextual: true }, { href: "/operador/tesouraria", label: "Tesouraria Asaas", contextual: true }] : [])),
-      ] },
-      { label: "Rede e vendas", items: [
+        ...mod("Atendimento", Headset, { href: "/operador/atendimentos", label: "Atendimento ao cliente" }, { href: "/operador/suporte", label: "Suporte às lojas" }),
         ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/lojas/cadastros", label: "Cadastros de lojas", admin: true }),
         ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }, { href: "/operador/cancelamentos", label: "Cancelamentos" }, { href: "/operador/pos-venda", label: "Pós-venda" }),
         ...mod("Clientes", UserRound, { href: "/operador/clientes", label: "Clientes" }, { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }, { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos" }),
-        ...mod("Comunicados", Megaphone, { href: "/operador/comunicados", label: "Para as lojas" }, { href: "/operador/avisos-clientes", label: "No app do cliente" }),
-        ...mod("Equipe de rua e prospecção", Users,
-          { href: "/operador/rua", label: "Equipe de rua" },
-          { href: "/operador/prospeccao", label: "Prospecção", admin: true },
-          ...(canManageFinance ? [{ href: "/operador/funil-comercial", label: "Funil comercial" }] : [])),
-      ] },
-      { label: "Resultados", items: [
         ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/relatorios", label: "Resultados financeiros" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }, { href: "/operador/indicadores", label: "Indicadores" }, { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
-      ] },
-      { label: "Ajustes", items: [
+  ];
+  const first = operatorRole === "finance" ? ["Financeiro", "Cobrança"] : operatorRole === "analyst" ? ["Crédito"] : [];
+  const groups: NavGroup[] = [
+      { label: "Dia a dia", items: [...first.flatMap((label) => daily.filter((item) => item.label === label)), ...daily.filter((item) => !first.includes(item.label))] },
+      { label: "Ajustes", collapsible: true, items: [
         ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Visão geral", admin: true }, { href: "/operador/configuracoes/feriados", label: "Feriados" }),
         ...mod("Integrações", Mail,
           { href: "/operador/configuracoes/integracoes", label: "Integrações", admin: true },
           { href: "/operador/mensagens", label: "Mensagens automáticas", admin: true },
           { href: "/operador/whatsapp", label: "WhatsApp", admin: true }),
-        ...page("/operador/respostas", "Respostas prontas", Mail),
         ...page("/operador/equipe", "Equipe", Users, true),
         ...mod("Auditoria e segurança", ScrollText, { href: "/operador/auditoria", label: "Auditoria" }, { href: "/operador/seguranca", label: "Segurança" }, { href: "/operador/lgpd", label: "LGPD" }),
         ...page("/operador/saude", "Monitoramento do sistema", Monitor),
         ...page("/operador/ajuda", "Ajuda", CircleHelp),
       ] },
       { label: "Mais ferramentas", tools: true, items: [
+        ...(canManageCredit ? page("/operador/restricoes", "Restrições de CPF", ShieldAlert) : []),
+        ...page("/operador/consultas", "Consultas de crédito", SearchCheck),
+        ...(canManageCredit ? page("/operador/pre-aprovados", "Crédito pré-aprovado", Sparkles) : []),
+        ...mod("Comunicados", Megaphone, { href: "/operador/comunicados", label: "Para as lojas" }, { href: "/operador/avisos-clientes", label: "No app do cliente" }),
+        ...mod("Equipe de rua e prospecção", Users,
+          { href: "/operador/rua", label: "Equipe de rua" },
+          { href: "/operador/prospeccao", label: "Prospecção", admin: true },
+          ...(canManageFinance ? [{ href: "/operador/funil-comercial", label: "Funil comercial" }] : [])),
+        ...page("/operador/respostas", "Respostas prontas", Mail),
         ...page("/operador/indicacoes", "Indique e ganhe", Users),
         ...page("/operador/demonstracao", "Link de demonstração", Store),
         ...page("/operador/materiais", "Materiais", Megaphone),
@@ -156,6 +149,5 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
         ...page("/operador/tv", "Tela de acompanhamento", Monitor),
       ] },
     ];
-  const priority = operatorRole === "finance" ? ["Financeiro", "Cobrança"] : operatorRole === "analyst" ? ["Crédito"] : ["Hoje", "Crédito"];
-  return [...priority.flatMap((label) => groups.filter((group) => group.label === label)), ...groups.filter((group) => !priority.includes(group.label))];
+  return groups;
 }

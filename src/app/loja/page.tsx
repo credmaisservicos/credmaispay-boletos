@@ -138,13 +138,13 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     || approvalValidityError || (followSaleIds.length && saleContextError));
   // Header shortcuts this profile may open (same rules as the menu); the rest of the list never reaches the browser.
   const shortcutKeys = [
-    ...(storeCan(membership, "clientes_importar") ? ["importar_clientes"] : []),
-    ...(storeCan(membership, "produtos_importar") ? ["importar_produtos"] : []),
     ...(canCreate ? ["simulador"] : []),
     ...(storeCan(membership, "clientes_ler") ? [...(canCreate ? ["consulta"] : []), "clientes"] : []),
     ...(canRead ? ["fichas"] : []),
     ...(storeCan(membership, "produtos_ler") ? ["produtos"] : []),
     ...(storeCan(membership, "repasses_ler") ? ["recebimentos"] : []),
+    ...(storeCan(membership, "clientes_importar") ? ["importar_clientes"] : []),
+    ...(storeCan(membership, "produtos_importar") ? ["importar_produtos"] : []),
   ];
   const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
