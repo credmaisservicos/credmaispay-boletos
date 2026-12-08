@@ -34,6 +34,11 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 
 ## Produção e infraestrutura
 
+> **Mudança de servidor em 08/12/2026.** A produção está em `200.141.19.239` (alias SSH `anotacred-vps`), projeto **Crediario** do Coolify desse servidor: serviços **Banco e API** (`8hecdzp8gvo3zmkrjfkaxtqb`), **Site** (`x9b64rxmrc4pq6e6smuakwiv`) e **WhatsApp** (`trh9n9wqmt6gxhryunppchjx`). Dados, ambientes privados, `cron.sh` e `backup.sh` ficam em `/opt/crediario`. Este bloco prevalece sobre os itens abaixo que citam `credmais-vps`, e os scripts de `deploy/release/` ainda precisam ser adaptados ao servidor novo.
+> O servidor é dividido com AnotaCred, NexaProspect e outros: não toque neles. A entrada pública é `/data/coolify/proxy/dynamic/crediario.yaml`, com o `coolify-proxy` ligado à rede `crediario_edge`.
+> Na VPS antiga (`credmais-vps`) o Crediário está parado e só há uma ponte de rotas até o DNS mudar. Nunca religue o Supabase antigo: ele usa os segredos públicos de exemplo.
+
+
 - Repositório: `credmaisservicos/credmaispay-boletos` (conta GitHub `credmaisservicos`). Use `C:\Users\lopes\dev-tools\project-contexts\ghp.cmd -Account credmaisservicos` para o `gh`.
 - VPS pelo alias SSH `credmais-vps`. Os recursos de produção ficam no Coolify: projeto `Crediario`, app UUID `vdyr7lx96nydsyuou9mep4tl`, Supabase UUID `g4qjjcw8brfjf5sfinmjmzzq`; `CredMaisApp` usa o Supabase `whdupw3olnskc67lef4roqca`; `CredMaisPay` usa `p021zeuy6cqc1hksatpmau9x`. Os dados persistentes continuam nos bind mounts anteriores; não mova nem apague `/etc/easypanel/projects/{crediario,credmaisapp}/.../volumes` ou `/opt/credmaispay-supabase/volumes`. Compose e arquivos de ambiente privados ficam em `/opt/coolify-migration/`.
 - Homologação continua no Easypanel `crediario_staging` (app em `/opt/crediario-staging`, banco `crediario_staging-db-1`). O Easypanel Traefik continua como proxy de entrada compartilhado nas portas 80/443 para manter os demais domínios; não o pare nem troque a configuração global. A gestão dos quatro recursos de produção acima é pelo Coolify.
