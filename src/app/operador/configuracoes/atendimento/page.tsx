@@ -33,7 +33,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Set
       <section className="detail-card gate-card" aria-labelledby="mfa-title">
         <div className="gate-head"><h2 id="mfa-title">Verificação em duas etapas</h2><span className="gate-state">Obrigatória</span></div>
         <p className="form-microcopy">Todo operador entra com senha e código. A ativação é solicitada antes de abrir o painel.</p>
-        <ul className="mfa-methods">{["WhatsApp", "E-mail", "App autenticador"].map((method) => <li key={method}>{method}</li>)}</ul>
+        <ul className="mfa-methods">{["WhatsApp"].map((method) => <li key={method}>{method}</li>)}</ul>
       </section>
     </div>
     </div>

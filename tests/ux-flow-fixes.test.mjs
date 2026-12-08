@@ -77,14 +77,12 @@ test("customer code recovery links to the public partner-store locator", () => {
   expectMatch(source, /unavailable:/, "distinguish a temporary service failure from an invalid code");
 });
 
-test("two-step login offers available channels and safely explains their destinations", () => {
-  const page = read("src/app/entrar/verificar/page.tsx");
+test("two-step login sends the code only by WhatsApp and explains the destination", () => {
   const form = read("src/app/entrar/verificar/verify-form.tsx");
-  expectMatch(page, /emailHint|maskEmail/, "pass only a masked e-mail destination");
-  expectMatch(form, /emailHint/ , "offer email only when there is an email destination");
+  assert.doesNotMatch(form + read("src/components/message-factor-settings.tsx"), /e-mail/i, "the code never goes by e-mail");
   expectMatch(form, /Celular cadastrado para verificação/, "describe the WhatsApp destination without relying on the account phone");
   assert.doesNotMatch(form, /autoFocus/, "do not open the mobile keyboard on arrival");
-  expectMatch(form, /Sem acesso[\s\S]*?confirme sua identidade e redefina o 2FA/, "explain that recovery requires assisted identity verification");
+  expectMatch(form, /Trocou de celular[\s\S]*?confirme sua identidade e redefina o 2FA/, "explain that recovery requires assisted identity verification");
 });
 
 test("PC install is reachable from login and supports the store and operator manifests", () => {

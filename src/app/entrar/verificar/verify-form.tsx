@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, Mail, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, MessageCircle, ShieldCheck } from "lucide-react";
 import { sendMessageCode } from "@/lib/auth/mfa-channel";
 import { payoutNoticeLoginStepHref } from "@/lib/auth/payout-notice-target";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -10,7 +10,6 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 const METHODS = {
   app: { label: "Aplicativo autenticador", Icon: ShieldCheck },
   whatsapp: { label: "WhatsApp", Icon: MessageCircle },
-  email: { label: "E-mail", Icon: Mail },
 };
 type Method = keyof typeof METHODS;
 type Pending = "sending" | "verifying" | "leaving";
@@ -42,14 +41,14 @@ function verificationFeedback(error: { code?: string; status?: number }, method:
   return { text: ACCESS_UNAVAILABLE };
 }
 
-export function VerifyForm({ totpId, phoneId, emailHint, returnTo, unitNoticeId }: {
-  totpId: string | null; phoneId: string | null; emailHint?: string | null; returnTo?: string | null; unitNoticeId?: string | null;
+export function VerifyForm({ totpId, phoneId, returnTo, unitNoticeId }: {
+  totpId: string | null; phoneId: string | null; returnTo?: string | null; unitNoticeId?: string | null;
 }) {
   const router = useRouter();
+  // The app is no longer offered; it stays only for an account that already registered one.
   const methods: Method[] = [];
-  if (totpId) methods.push("app");
   if (phoneId) methods.push("whatsapp");
-  if (phoneId && emailHint) methods.push("email");
+  if (totpId) methods.push("app");
 
   const [method, setMethod] = useState<Method>(methods[0] ?? "app");
   const [challengeId, setChallengeId] = useState<string | null>(null);
@@ -63,8 +62,8 @@ export function VerifyForm({ totpId, phoneId, emailHint, returnTo, unitNoticeId 
   const busy = pending !== null;
   const askCode = method === "app" || challengeId !== null;
   const chooseMethod = methods.length > 1 && challengeId === null;
-  const destinations = { app: "Código que aparece no aplicativo", whatsapp: "Celular cadastrado para verificação", email: emailHint ?? "E-mail da conta" };
-  const channel = method === "email" ? "por e-mail" : "pelo WhatsApp";
+  const destinations = { app: "Código que aparece no aplicativo", whatsapp: "Celular cadastrado para verificação" };
+  const channel = "pelo WhatsApp";
 
   useEffect(() => {
     if (challengeId) codeRef.current?.focus();
@@ -115,13 +114,13 @@ export function VerifyForm({ totpId, phoneId, emailHint, returnTo, unitNoticeId 
     if (!client) { setFeedback({ text: ACCESS_UNAVAILABLE }); return; }
     start("sending");
     try {
-      const id = await sendMessageCode(client, phoneId, method);
+      const id = await sendMessageCode(client, phoneId);
       if (!id) throw new Error("send_failed");
       setChallengeId(id);
     } catch {
       setFeedback({ delivery: true, text: challengeId
         ? "Não foi possível reenviar o código " + channel + ". Se o código anterior ainda estiver válido, você pode usá-lo."
-        : "Não foi possível enviar o código " + channel + ". Aguarde um minuto para tentar novamente ou use outro método disponível." });
+        : "Não foi possível enviar o código " + channel + ". Aguarde um minuto e tente novamente." });
     } finally {
       finish();
     }
@@ -191,8 +190,8 @@ export function VerifyForm({ totpId, phoneId, emailHint, returnTo, unitNoticeId 
         {pending === "sending" ? "Enviando " + channel + "…"
           : method === "app" ? "Abra o aplicativo autenticador e use o código atual."
           : challengeId && feedback?.delivery ? "Use o código mais recente que recebeu " + channel + "."
-          : challengeId ? <><CheckCircle2 size={16} aria-hidden /> <span>Código enviado {channel}{method === "email" && emailHint && <> para <strong>{emailHint}</strong></>}.</span></>
-          : "Enviaremos o código " + channel + " para " + (method === "email" ? emailHint ?? "o e-mail da conta" : "o celular cadastrado") + "."}
+          : challengeId ? <><CheckCircle2 size={16} aria-hidden /> <span>Código enviado {channel}.</span></>
+          : "Enviaremos o código " + channel + " para o celular cadastrado."}
       </p>
 
       {askCode && <>
@@ -221,7 +220,7 @@ export function VerifyForm({ totpId, phoneId, emailHint, returnTo, unitNoticeId 
         : <button className="button-primary auth-submit" type="button" onClick={send} disabled={busy}>{pending === "sending" ? "Enviando…" : "Enviar código " + channel} <ArrowRight size={16} aria-hidden /></button>}
 
       {challengeId && <div className="verify-secondary">
-        <p>{method === "email" ? "Confira também a caixa de spam." : "Abra a conversa com a CredMaisPay."} Use o código da mensagem mais recente.</p>
+        <p>Abra a conversa com a CredMaisPay. Use o código da mensagem mais recente.</p>
         <div className="verify-actions">
           <button className="verify-link" type="button" onClick={send} disabled={busy}>{pending === "sending" ? "Reenviando…" : "Reenviar código"}</button>
           {methods.length > 1 && <button className="verify-link" type="button" onClick={changeMethod} disabled={busy}>Trocar método</button>}
@@ -233,7 +232,7 @@ export function VerifyForm({ totpId, phoneId, emailHint, returnTo, unitNoticeId 
       <button className="verify-link" type="button" onClick={cancel} disabled={busy}>{pending === "leaving" ? "Saindo…" : "Entrar com outra conta"}</button>
       <details>
         <summary>Preciso de ajuda</summary>
-        <p>Sem acesso ao aplicativo ou aos contatos cadastrados? Procure a equipe CredMaisPay para que ela confirme sua identidade e redefina o 2FA.</p>
+        <p>Trocou de celular ou não recebe o código? Procure a equipe CredMaisPay para que ela confirme sua identidade e redefina o 2FA.</p>
       </details>
     </div>
   </form>;

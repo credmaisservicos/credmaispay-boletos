@@ -5,7 +5,6 @@ import { verifiedFactor } from "@/components/account-panel";
 import { ConfirmAction } from "@/components/confirm-action";
 import { MessageFactorSettings } from "@/components/message-factor-settings";
 import { SetPasswordForm } from "@/components/set-password-form";
-import { TwoFactorSettings } from "@/components/two-factor-settings";
 import { requireRole } from "@/lib/auth/access";
 import { formatDateTime } from "@/lib/ui/labels";
 
@@ -43,7 +42,6 @@ export default async function FieldAccountPage({ searchParams }: { searchParams:
       <SetPasswordForm email={user.email ?? ""} account />
     </section>
 
-    <div id="conta-2fa"><TwoFactorSettings initialFactor={totp} /></div>
     <div id="conta-mensagem"><MessageFactorSettings initialFactor={phoneFactor} /></div>
 
     <section className="ob-card" id="aparelhos" aria-labelledby="rua-sessions-title">

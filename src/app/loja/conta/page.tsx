@@ -43,7 +43,7 @@ export default async function StoreAccountPage({ searchParams }: { searchParams:
         {unit.multi && <Link className="ob-chip" href="#unidades">Unidades</Link>}
       </nav>
     </div>
-    <AccountPanel email={user.email ?? "—"} role={membership.role} storeName={storeName} since={user.created_at ? formatDateTime(user.created_at) : undefined} factor={verifiedFactor(user.factors)} phoneFactor={verifiedFactor(user.factors, "phone")} guidedMessageFactor />
+    <AccountPanel email={user.email ?? "—"} role={membership.role} storeName={storeName} since={user.created_at ? formatDateTime(user.created_at) : undefined} phoneFactor={verifiedFactor(user.factors, "phone")} guidedMessageFactor />
     <div className="page-content pt-0">
       <StoreToast message={query.sessoes === "1" ? "Os outros aparelhos foram desconectados." : null} />
       {showOnboarding && <section className="detail-card mb-3" id="credenciamento">

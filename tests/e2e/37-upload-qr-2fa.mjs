@@ -106,14 +106,14 @@ try {
   await qa.cookies([[cookieName, cookieValue]]);
   await qa.open("/entrar/verificar");
   const channels = await qa.evaluate(`[...document.querySelectorAll(".verify-method strong")].map((b) => b.textContent.trim())`);
-  t.ok("2FA: page offers available channels", JSON.stringify(channels) === JSON.stringify(["Aplicativo autenticador", "WhatsApp", "E-mail"]), JSON.stringify(channels));
+  t.ok("2FA: page offers available channels", JSON.stringify(channels) === JSON.stringify(["WhatsApp", "Aplicativo autenticador"]), JSON.stringify(channels));
   await qa.clickText("WhatsApp", ".verify-method");
   t.ok("2FA: WhatsApp chosen", await qa.evaluate(`document.querySelector('.verify-method[aria-pressed=true] strong').textContent === "WhatsApp"`));
   mock.calls.length = 0;
   await qa.clickText("Enviar código", "form button.button-primary");
   await pause(300);
-  t.ok("2FA: while the code is requested every channel button is disabled", await qa.evaluate(`[...document.querySelectorAll(".verify-method")].filter((b) => b.disabled).length === 3`));
-  await qa.evaluate(`document.querySelectorAll(".verify-method")[2].click()`); await pause(200);
+  t.ok("2FA: while the code is requested every channel button is disabled", await qa.evaluate(`[...document.querySelectorAll(".verify-method")].filter((b) => b.disabled).length === 2`));
+  await qa.evaluate(`document.querySelectorAll(".verify-method")[1].click()`); await pause(200);
   t.ok("2FA: clicking another channel while waiting changes nothing", await qa.evaluate(`document.querySelector('.verify-method[aria-pressed=true] strong').textContent === "WhatsApp"`));
   t.ok("2FA: a single challenge was requested", mock.calls.filter((c) => c.url.includes("/challenge")).length === 1, JSON.stringify(mock.calls.map((c) => c.url)));
   t.ok("2FA: code field appears after the answer", await waitFor(`!!document.querySelector("#code")`, 5000));
@@ -127,9 +127,6 @@ try {
   })()`));
   await qa.clickText("Verificar e entrar");
   t.ok("2FA: wrong code shows the retry message and keeps the form", await waitFor(`(document.querySelector(".verify-feedback")?.innerText ?? "").includes("O código não confere")`) && (await qa.evaluate(`!!document.querySelector("#code")`)), await qa.text(".auth-card"));
-  await qa.clickText("Trocar método", ".verify-actions button");
-  await qa.clickText("E-mail", ".verify-method");
-  t.ok("2FA: after the failure the e-mail channel shows the masked address and asks for a new code", await qa.evaluate(`!document.querySelector("#code") && document.querySelector('.verify-method[aria-pressed=true] strong').textContent === "E-mail" && document.querySelector("form button.button-primary")?.textContent.includes("Enviar código") && document.querySelector("#verification-destination").textContent.includes("••••@example.invalid") && !document.querySelector("#verification-destination").textContent.includes("qa@example.invalid")`));
   for (const width of [320, 390, 768, 1440]) {
     await qa.viewport(width);
     await qa.open("/entrar/verificar");

@@ -446,11 +446,11 @@ test("sign-in from a collection notice resumes authenticated contact preferences
 test("two-step login: method buttons are disabled while busy and the challenge stays with its method", async () => {
   let finish;
   const challenge = new Promise((resolve) => { finish = resolve; });
-  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: null, phoneId: "phone", emailHint: "••••@example.com" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: () => challenge }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
+  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: "app", phoneId: "phone" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: () => challenge }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
   const pending = view.buttons().find((node) => view.label(node).startsWith("Enviar")).props.onClick();
-  const email = view.buttons().find((node) => view.label(node).startsWith("E-mail"));
-  assert.equal(email.props.disabled, true);
-  email.props.onClick();
+  const app = view.buttons().find((node) => view.label(node).startsWith("Aplicativo"));
+  assert.equal(app.props.disabled, true);
+  app.props.onClick();
   finish("challenge-whatsapp");
   await pending;
   view.render();
@@ -459,21 +459,21 @@ test("two-step login: method buttons are disabled while busy and the challenge s
   assert.ok(view.text().includes("enviado pelo WhatsApp"));
 });
 test("two-step login: a thrown send failure does not leave the form busy", async () => {
-  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: null, phoneId: "phone", emailHint: "••••@example.com" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: async () => { throw new Error("network"); } }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
+  const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", { totpId: "app", phoneId: "phone" }, { "next/navigation": { useRouter: () => ({}) }, "@/lib/auth/mfa-channel": { sendMessageCode: async () => { throw new Error("network"); } }, "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({}) } });
   await view.buttons().find((node) => view.label(node).startsWith("Enviar")).props.onClick();
   view.render();
   assert.match(view.text(), /Não foi possível enviar/);
-  assert.notEqual(view.buttons().find((node) => view.label(node).startsWith("E-mail")).props.disabled, true);
+  assert.notEqual(view.buttons().find((node) => view.label(node).startsWith("Aplicativo")).props.disabled, true);
 });
 
 test("two-step login: local validation and an expired challenge produce distinct recovery steps", async () => {
   let code = "123";
   const checks = [], sends = [];
   const view = mount("app/entrar/verificar/verify-form.tsx", "VerifyForm", {
-    totpId: null, phoneId: "phone", emailHint: "••••@example.com",
+    totpId: "app", phoneId: "phone",
   }, {
     "next/navigation": { useRouter: () => ({}) },
-    "@/lib/auth/mfa-channel": { sendMessageCode: async (_client, _id, method) => { sends.push(method); return method + "-" + sends.length; } },
+    "@/lib/auth/mfa-channel": { sendMessageCode: async (_client, id) => { sends.push(id); return "whatsapp-" + sends.length; } },
     "@/lib/supabase/client": { createSupabaseBrowserClient: () => ({
       auth: { mfa: { verify: async (request) => { checks.push(request); return { error: { code: "mfa_challenge_expired" } }; } } },
     }) },
@@ -495,12 +495,8 @@ test("two-step login: local validation and an expired challenge produce distinct
   await button("Reenviar código").props.onClick();
   view.render();
   assert.doesNotMatch(view.text(), /O código expirou/);
-  button("Trocar método").props.onClick();
-  button("E-mail").props.onClick();
-  await button("Enviar código").props.onClick();
-  view.render();
-  assert.match(view.text(), /Código enviado por e-mail/);
-  assert.deepEqual(sends, ["whatsapp", "whatsapp", "email"]);
+  assert.match(view.text(), /Código enviado pelo WhatsApp/);
+  assert.deepEqual(sends, ["phone", "phone"]);
 });
 
 test("staff login: a rejected auth request shows an error and unlocks the form", async () => {

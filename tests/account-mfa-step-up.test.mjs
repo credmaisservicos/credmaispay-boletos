@@ -103,14 +103,14 @@ test("removing a factor needs a fresh code and leaves mandatory accounts protect
 test("enrolling another factor checks a recent code before any Auth mutation", async () => {
   const existing = [{ id: first, status: "verified", factor_type: "totp" }];
   const stale = access({ factors: existing });
-  await assert.rejects(stale.load("account-security").beginAccountFactor("phone", "11999990000"), { message: /^\/entrar\/verificar\?/ });
+  await assert.rejects(stale.load("account-security").beginAccountFactor("11999990000"), { message: /^\/entrar\/verificar\?/ });
   assert.deepEqual(stale.writes, []);
   const fresh = access({ fresh: true, factors: [...existing,
     { id: "abandoned-phone", status: "unverified", factor_type: "phone" },
     { id: "other-setup", status: "unverified", factor_type: "totp" },
   ] });
-  const result = await fresh.load("account-security").beginAccountFactor("phone", "11999990000");
-  assert.deepEqual(result, { factorId: second, type: "phone" });
+  const result = await fresh.load("account-security").beginAccountFactor("11999990000");
+  assert.deepEqual(result, { factorId: second });
   assert.deepEqual(fresh.writes[0], { factorId: "abandoned-phone" });
   assert.equal(fresh.writes.length, 2);
   assert.equal(fresh.writes[1].phone, "+5511999990000");
@@ -118,15 +118,16 @@ test("enrolling another factor checks a recent code before any Auth mutation", a
 
 test("an eligible first activation works while inactive and invalid requests do not touch Auth", async () => {
   const firstActivation = access({ role: "operator_function", factors: [] });
-  const result = await firstActivation.load("account-security").beginAccountFactor("totp");
-  assert.deepEqual(result, { factorId: second, type: "totp", qrCode: "synthetic-qr", secret: "synthetic-secret" });
-  for (const [fixture, type, phone] of [
-    [access({ active: false, factors: [] }), "totp", undefined],
-    [access({ role: "unknown_role", factors: [] }), "totp", undefined],
-    [access({ factors: [] }), "phone", "123"],
-    [access({ fresh: true }), "totp", undefined],
+  const result = await firstActivation.load("account-security").beginAccountFactor("11999990000");
+  assert.deepEqual(result, { factorId: second });
+  for (const [fixture, phone] of [
+    [access({ active: false, factors: [] }), "11999990000"],
+    [access({ role: "unknown_role", factors: [] }), "11999990000"],
+    [access({ factors: [] }), "123"],
+    [access({ factors: [] }), "totp"],
+    [access({ fresh: true, factors: [{ id: first, status: "verified", factor_type: "phone" }] }), "11999990000"],
   ]) {
-    assert.equal(await fixture.load("account-security").beginAccountFactor(type, phone), null);
+    assert.equal(await fixture.load("account-security").beginAccountFactor(phone), null);
     assert.deepEqual(fixture.writes, []);
   }
 });
@@ -138,5 +139,5 @@ test("street team members manage their own password and factors with the same re
   const fresh = access({ role: "field_agent", fresh: true });
   assert.equal((await fresh.load("account-security").changeAccountPassword("synthetic-QA-password")).ok, true);
   const enrolling = access({ role: "field_agent", factors: [] });
-  assert.equal((await enrolling.load("account-security").beginAccountFactor("totp"))?.type, "totp");
+  assert.deepEqual(await enrolling.load("account-security").beginAccountFactor("11999990000"), { factorId: second });
 });

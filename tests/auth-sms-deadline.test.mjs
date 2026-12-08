@@ -16,11 +16,11 @@ test("a slow delivery is reported as pending and still finishes", async () => {
   assert.equal(await work, true);
 });
 
-test("the two-step hook answers before the 5 s limit of Supabase Auth and reuses one idempotency key", () => {
+test("the two-step hook answers before the 5 s limit of Supabase Auth and only uses WhatsApp", () => {
   const route = readFileSync(new URL("../src/app/api/webhooks/auth-sms/route.ts", import.meta.url), "utf8");
   const limit = Number(route.match(/HOOK_ANSWER_MS = ([\d_]+)/)?.[1].replaceAll("_", ""));
   assert.ok(limit > 0 && limit <= 3_000);
   assert.match(route, /after\(\(\) => delivery\)/);
-  assert.match(route, /"Idempotency-Key": `two-step\/\$\{request\.headers\.get\("webhook-id"\)\}`/);
+  assert.doesNotMatch(route, /resend|email/i);
   assert.ok(route.indexOf("validAuthHookSignature(") < route.indexOf("after(() => delivery)"));
 });

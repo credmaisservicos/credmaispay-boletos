@@ -2,14 +2,13 @@ import { AccessEmailForm } from "@/components/access-email-form";
 import { KeyRound, UserRound } from "lucide-react";
 import { SetPasswordForm } from "@/components/set-password-form";
 import { MessageFactorSettings } from "@/components/message-factor-settings";
-import { TwoFactorSettings } from "@/components/two-factor-settings";
 import { PushToggle } from "@/components/push-toggle";
 import { vapidPublicKey } from "@/lib/push/send";
 
 const ROLE_LABELS: Record<string, string> = { operator: "Operador CredMaisPay", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" };
 
 /** "Minha conta" content, shared by the store and operator panels (each has its own route). */
-export function AccountPanel({ email, role, storeName, since, factor = null, phoneFactor = null, guidedMessageFactor = false }: { email: string; role: string; storeName?: string; since?: string; factor?: { id: string; createdAt: string } | null; phoneFactor?: { id: string; createdAt: string; phone?: string } | null; guidedMessageFactor?: boolean }) {
+export function AccountPanel({ email, role, storeName, since, phoneFactor = null, guidedMessageFactor = false }: { email: string; role: string; storeName?: string; since?: string; phoneFactor?: { id: string; createdAt: string; phone?: string } | null; guidedMessageFactor?: boolean }) {
   const pushKey = vapidPublicKey();
   return <div className="page-content pt-0">
     <div className="detail-main">
@@ -27,7 +26,6 @@ export function AccountPanel({ email, role, storeName, since, factor = null, pho
         <div className="form-panel-heading"><span className="form-step"><KeyRound size={15} /></span><div><h2>Trocar senha</h2><p>Use pelo menos 12 caracteres.</p></div></div>
         <SetPasswordForm email={email} account />
       </section>
-      <TwoFactorSettings initialFactor={factor} />
       <MessageFactorSettings initialFactor={phoneFactor} guided={guidedMessageFactor} />
       {pushKey && <section className="detail-card"><PushToggle area={role === "operator" ? "operator" : "store"} publicKey={pushKey} /></section>}
     </div>
