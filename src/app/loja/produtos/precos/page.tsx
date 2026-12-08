@@ -27,7 +27,8 @@ export default async function BulkPriceAdjustmentPage({ searchParams }: { search
   const [{ client, storeId, storeName }, params, preview] = await Promise.all([requireStoreCan(["produtos_ler", "produtos_editar"]), searchParams, isPreviewMode()]);
   const search = queryText(params.q, 80);
   const page = storeListPage(typeof params.pagina === "string" ? params.pagina : undefined);
-  let query = client.from("store_products").select("id, name, price_cents, entry_cents, network_source_product_id, network_price_editable", { count: "exact" }).eq("store_id", storeId);
+  let query = client.from("store_products").select("id, name, price_cents, entry_cents, network_source_product_id, network_price_editable", { count: "exact" }).eq("store_id", storeId)
+    .gt("price_cents", 1); // One cent marks an item loaded without a price: a percentage makes no sense there.
   if (search) query = query.ilike("name", `%${search.replace(/[\\%_]/g, "\\$&")}%`);
   const { data, error, count } = await query.order("name").order("id").range((page - 1) * pageSize, page * pageSize - 1);
   const products: PriceAdjustmentProduct[] = ((data ?? []) as Row[]).map(row => ({

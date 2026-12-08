@@ -7278,6 +7278,44 @@ export type Database = {
           },
         ]
       }
+      store_incomplete_customers: {
+        Row: {
+          created_at: string
+          created_by: string
+          email: string | null
+          id: string
+          name: string
+          phone: string | null
+          store_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          email?: string | null
+          id?: string
+          name: string
+          phone?: string | null
+          store_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          email?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_incomplete_customers_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       webauthn_challenges: {
         Row: {
           challenge: string
@@ -10118,6 +10156,10 @@ export type Database = {
         Returns: undefined
       }
       save_contract_template: { Args: { p_body: string }; Returns: number }
+      complete_store_incomplete_customer: {
+        Args: { p_document: string; p_id: string; p_phone: string }
+        Returns: string
+      }
       save_customer_registration: {
         Args: { p_data: Json; p_id: string; p_store_id: string }
         Returns: string

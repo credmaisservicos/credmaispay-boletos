@@ -113,7 +113,8 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     {params.erro === "preco" && <ErrorNote>Preço inválido. Use só números, como 149,90.</ErrorNote>}
     {params.erro === "preco-entrada" && <ErrorNote>O preço precisa ser maior que a entrada do produto. Para mudar a entrada, abra Editar.</ErrorNote>}
     {params.erro === "preco-matriz" && <ErrorNote>A Matriz define o preço deste item.</ErrorNote>}
-    {params.erro && !["gestao", "preco", "preco-entrada", "preco-matriz"].includes(params.erro) && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
+    {params.erro === "sem-preco" && <ErrorNote>Informe o preço do produto antes de reativar.</ErrorNote>}
+    {params.erro && !["gestao", "sem-preco", "preco", "preco-entrada", "preco-matriz"].includes(params.erro) && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
     {!canEdit && !params.permissao && <Notice>Seu perfil pode consultar o catálogo.{canCreate ? " Você pode usar os produtos na nova solicitação." : ""}</Notice>}
 
     <section className="ob-card pk-filters" aria-label="Buscar no catálogo">
