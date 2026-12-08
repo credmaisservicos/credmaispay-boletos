@@ -699,6 +699,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     return { data: args.p_store ? units.filter((row) => row.store_id === args.p_store) : units };
   }
   if (name === "unit_team_candidates") return { data: [{ user_id: "00000000-0000-4000-8000-0000000000d1", email: "ana@exemplo.invalid", display_name: "Ana (exemplo)", units: "Loja Exemplo" }] };
+  if (name === "store_team_is_centralized" || name === "can_edit_delegated_branch_team") return { data: false };
   if (name === "unit_staff_scope") return { data: [{ user_id: "00000000-0000-4000-8000-0000000000d2", other_units: 1 }] };
   if (name === "unit_linked_access") return { data: [{ user_id: "00000000-0000-4000-8000-0000000000d2", email: "bruno@exemplo.invalid", role: "store_staff", staff_profile: "vendedor", staff_permissions: {}, display_name: "Bruno (exemplo)", active: true, linked_at: new Date(Date.now() - 5 * 86_400_000).toISOString(), last_sign_in_at: null }] };
 

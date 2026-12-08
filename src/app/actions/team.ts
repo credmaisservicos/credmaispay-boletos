@@ -7,7 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { STORE_CAPABILITIES, permissionOverrides } from "@/lib/store/permissions";
+import { STORE_CAPABILITIES, permissionOverrides, sameStaffAccess, type StaffProfile } from "@/lib/store/permissions";
 import { isPreviewMode } from "@/lib/preview/client";
 
 const field = (formData: FormData, key: string) => {
@@ -30,25 +30,49 @@ async function requireStoreAdmin() {
   return context;
 }
 
+type StoreClient = Awaited<ReturnType<typeof requireStoreAdmin>>["client"];
+
+function readAccess(formData: FormData) {
+  const profile = z.enum(["gerente", "vendedor", "caixa"]).safeParse(field(formData, "profile"));
+  const sent = new Set(formData.getAll("capability"));
+  return profile.success ? { profile: profile.data, chosen: Object.fromEntries(STORE_CAPABILITIES.map(({ key }) => [key, sent.has(key)])) } : null;
+}
+
+/**
+ * Saves profile and permissions. The database has one call for each, so a profile change first writes every
+ * permission explicitly: if a later call fails, the person has the chosen access and never the sum of both.
+ */
+async function applyStaffAccess(client: StoreClient, userId: string, profile: StaffProfile, chosen: Record<string, boolean>, profileChanged: boolean) {
+  if (profileChanged) {
+    const { error } = await client.rpc("set_store_staff_permissions", { p_user_id: userId, p_permissions: chosen });
+    if (error) return false;
+    const { error: profileError } = await client.rpc("set_store_staff_profile", { p_user_id: userId, p_profile: profile });
+    if (profileError) return false;
+  }
+  const { error } = await client.rpc("set_store_staff_permissions", { p_user_id: userId, p_permissions: permissionOverrides(profile, chosen) });
+  return !error;
+}
+
 /** Store admin invites a staff member to their own store. The database forces the staff role. */
 export async function inviteStaffMember(formData: FormData) {
   const context = await requireStoreAdmin();
   const email = z.email().safeParse(field(formData, "email").toLowerCase());
   if (!email.success) redirect("/loja/equipe?erro=email");
   if (email.data === context.user.email?.toLowerCase()) redirect("/loja/equipe?erro=propria");
+  // Checked before the invite goes out: a new member without a profile would have full staff access.
+  const access = readAccess(formData);
+  if (!access) redirect("/loja/equipe?erro=funcao");
   const admin = createSupabaseAdminClient();
   if (!admin) redirect("/loja/equipe?erro=configuracao");
   const invited = await findOrInviteUser(admin, email.data);
   if (!invited.ok) redirect(`/loja/equipe?erro=${invited.reason === "email" ? "envio" : "convite"}`);
   const { error } = await context.client.rpc("assign_store_staff", { p_user_id: invited.userId });
   if (error) redirect(`/loja/equipe?erro=${error.code === "23505" ? "outra-loja" : "convite"}`);
-  // Profile chosen in the invite (never default to full access) and the person's name.
-  const profile = z.enum(["gerente", "vendedor", "caixa"]).safeParse(field(formData, "profile"));
-  const { error: profileError } = await context.client.rpc("set_store_staff_profile", { p_user_id: invited.userId, p_profile: profile.success ? profile.data : "vendedor" });
+  const accessSaved = await applyStaffAccess(context.client, invited.userId, access.profile, access.chosen, true);
   const name = field(formData, "name");
   const { error: nameError } = name ? await context.client.rpc("set_member_display_name", { p_user_id: invited.userId, p_name: name }) : { error: null };
   revalidatePath("/loja/equipe");
-  redirect(profileError || nameError ? "/loja/equipe?convite=1&erro=perfil" : "/loja/equipe?convite=1");
+  redirect(!accessSaved || nameError ? "/loja/equipe?convite=1&erro=perfil" : "/loja/equipe?convite=1");
 }
 
 /** Store admin resends the invite e-mail to a staff member of their own store who never signed in. */
@@ -70,45 +94,27 @@ export async function resendStaffInvite(formData: FormData) {
   redirect("/loja/equipe?convite=1");
 }
 
-/** Store admin activates or deactivates a staff member of their own store (never an admin). */
-/** Store admin sets the staff profile (gerente, vendedor, caixa); the database enforces it. */
-export async function setStaffProfile(formData: FormData) {
-  const context = await requireStoreAdmin();
-  const userId = z.uuid().safeParse(field(formData, "user_id"));
-  const profile = field(formData, "profile");
-  if (!userId.success || !["gerente", "vendedor", "caixa"].includes(profile)) redirect("/loja/equipe?erro=usuario");
-  const { error } = await context.client.rpc("set_store_staff_profile", { p_user_id: userId.data, p_profile: profile });
-  if (error) redirect("/loja/equipe?erro=usuario");
-  revalidatePath("/loja/equipe");
-  redirect("/loja/equipe?atualizado=1");
-}
-
 /**
- * Store admin turns single permissions on or off for a staff member of their own store. Only the values that
- * differ from the profile are saved; the database checks the store, the role and that it is not the admin.
+ * Store admin saves name, profile and permissions of a staff member of their own store in one form. The database
+ * checks the store, the role and that it is not the admin. Access that did not change is not written again.
  */
-export async function setStaffPermissions(formData: FormData) {
+export async function saveStaffAccess(formData: FormData) {
   const context = await requireStoreAdmin();
   const userId = z.uuid().safeParse(field(formData, "user_id"));
   if (!userId.success || userId.data === context.user.id) redirect("/loja/equipe?erro=usuario");
-  const chosen = new Set(formData.getAll("capability").filter((item): item is string => typeof item === "string"));
-  // The profile comes from this store's row (session + RLS), never from the form.
-  const { data: member } = await context.client.from("user_memberships").select("role, staff_profile").eq("user_id", userId.data).eq("store_id", context.membership!.store_id!).maybeSingle();
+  const access = readAccess(formData), name = field(formData, "name");
+  if (!access) redirect("/loja/equipe?erro=funcao");
+  if (name && (name.length < 2 || name.length > 80)) redirect("/loja/equipe?erro=nome");
+  // The current access comes from this store's row (session + RLS), never from the form.
+  const { data: member } = await context.client.from("user_memberships").select("role, staff_profile, staff_permissions, display_name").eq("user_id", userId.data).eq("store_id", context.membership!.store_id!).maybeSingle();
   if (member?.role !== "store_staff") redirect("/loja/equipe?erro=usuario");
-  const overrides = permissionOverrides(member.staff_profile, Object.fromEntries(STORE_CAPABILITIES.map(({ key }) => [key, chosen.has(key)])));
-  const { error } = await context.client.rpc("set_store_staff_permissions", { p_user_id: userId.data, p_permissions: overrides });
-  if (error) redirect("/loja/equipe?erro=permissoes");
-  revalidatePath("/loja/equipe");
-  redirect("/loja/equipe?atualizado=1");
-}
-
-/** Store admin clears the adjustments of a staff member: back to the profile defaults. */
-export async function resetStaffPermissions(formData: FormData) {
-  const context = await requireStoreAdmin();
-  const userId = z.uuid().safeParse(field(formData, "user_id"));
-  if (!userId.success || userId.data === context.user.id) redirect("/loja/equipe?erro=usuario");
-  const { error } = await context.client.rpc("set_store_staff_permissions", { p_user_id: userId.data, p_permissions: {} });
-  if (error) redirect("/loja/equipe?erro=permissoes");
+  const current = { ...member, staff_permissions: member.staff_permissions as Record<string, unknown> | null };
+  if (!sameStaffAccess(current, access.profile, access.chosen)
+    && !await applyStaffAccess(context.client, userId.data, access.profile, access.chosen, (member.staff_profile ?? "gerente") !== access.profile)) redirect("/loja/equipe?erro=permissoes");
+  if (name && name !== member.display_name) {
+    const { error } = await context.client.rpc("set_member_display_name", { p_user_id: userId.data, p_name: name });
+    if (error) redirect("/loja/equipe?erro=nome");
+  }
   revalidatePath("/loja/equipe");
   redirect("/loja/equipe?atualizado=1");
 }
@@ -163,6 +169,7 @@ export async function endMemberSessions(formData: FormData) {
   redirect("/loja/equipe?sessoes=1");
 }
 
+/** Store admin activates or deactivates a staff member of their own store (never an admin). */
 export async function setStaffActive(formData: FormData) {
   const context = await requireStoreAdmin();
   const userId = z.uuid().safeParse(field(formData, "user_id"));

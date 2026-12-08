@@ -52,7 +52,7 @@ test("Adicionar unidade follows the same rule as its destination", () => {
 test("team of an extra unit lists linked people read only and the SQL is guarded", () => {
   const page = read("src/app/loja/equipe/page.tsx"), sql = read("supabase/migrations/202611130188_unit_linked_access.sql"), team = read("supabase/migrations/202611210226_primary_store_team_admin.sql");
   assert.match(page, /rpc\("unit_linked_access"/);
-  assert.match(page, /\{canManageTeam && !isLinked && <ModalAction label=\{<>Editar nome/);
+  assert.match(page, /\{canManageTeam && !isLinked && member\.role === "store_staff" && !self && <ModalAction label="Editar acesso"/);
   assert.match(page, /\{canManageTeam && !self && !isLinked && <ActionMenu/);
   assert.match(page, /eq\("store_id", storeId\).*eq\("role", "store_admin"\)/);
   assert.doesNotMatch(page, /Cada e-mail pode pertencer a uma única loja/);

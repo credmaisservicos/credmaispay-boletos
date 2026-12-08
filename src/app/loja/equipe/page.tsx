@@ -3,11 +3,11 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import { ActionMenu } from "@/components/action-menu";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { EyeOff, Send, UserPlus } from "lucide-react";
+import { Send, UserPlus } from "lucide-react";
 import { setStaffVisibility } from "@/app/actions/store-tools";
 import { saveBranchStaffPermissions } from "@/app/actions/branch-team";
-import { endMemberSessions, grantUnitStaff, inviteStaffMember, resendStaffInvite, resetStaffPermissions, revokeUnitStaff, setMemberName, setStaffActive, setStaffPermissions, setStaffProfile, setUnitStaffProfile } from "@/app/actions/team";
-import { STAFF_PROFILES, STORE_CAPABILITIES, profileDefault, storeCan, type StaffPermissions } from "@/lib/store/permissions";
+import { endMemberSessions, grantUnitStaff, inviteStaffMember, resendStaffInvite, revokeUnitStaff, saveStaffAccess, setMemberName, setStaffActive, setUnitStaffProfile } from "@/app/actions/team";
+import { STAFF_ABILITIES, STAFF_PROFILE_CARDS, storeCan, type StaffPermissions, type StaffProfile } from "@/lib/store/permissions";
 import { BRANCH_TEAM_CAPABILITIES } from "@/lib/store/branch-team-permissions";
 import { ConfirmAction } from "@/components/confirm-action";
 import { StoreToast } from "@/components/store/store-toast";
@@ -18,10 +18,10 @@ import { ListPagination } from "@/components/list-pagination";
 import { storeListPage } from "@/lib/store/list-filters";
 import "../loja-mais.css";
 import "./equipe.css";
-import { CountUp } from "@/components/operator/count-up";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { RetryButton } from "@/components/retry-button";
 import { AccessReviewCard } from "@/components/access-review-card";
+import { ProfileCards, StaffAccessFields } from "./staff-access-fields";
 
 const MESSAGES: Record<string, string> = {
   email: "Informe um e-mail válido.",
@@ -35,7 +35,8 @@ const MESSAGES: Record<string, string> = {
   sessoes: "Não foi possível encerrar as sessões desta pessoa.",
   nome: "Use um nome de 2 a 80 letras.",
   visibilidade: "Não foi possível alterar a visibilidade das solicitações. Tente novamente.",
-  perfil: "O convite foi enviado, mas não foi possível salvar o perfil ou o nome. Ajuste na lista abaixo.",
+  funcao: "Escolha a função da pessoa: Vendedor, Caixa ou Gerente.",
+  perfil: "O convite foi enviado, mas não foi possível salvar todo o acesso ou o nome. Abra Editar acesso e confira agora.",
   permissoes: "Não foi possível salvar as permissões desta pessoa. Tente novamente.",
   "gestao-local": "Não foi possível salvar as capacidades. Confira se a autorização e o vínculo da pessoa continuam ativos.",
   vinculo: "Não foi possível dar acesso a esta pessoa. Ela precisa ser funcionária ativa de outra unidade em que você é responsável.",
@@ -43,7 +44,7 @@ const MESSAGES: Record<string, string> = {
   unica: "Esta é a única unidade da pessoa. Para bloquear o acesso dela, use Desativar.",
 };
 
-export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; acesso?: string; visibilidade?: string; sessoes?: string; q?: string; filtro?: string; pagina?: string; revisao?: string }> }) {
+export default async function StoreTeamPage({ searchParams }: { searchParams: Promise<{ erro?: string; convite?: string; atualizado?: string; acesso?: string; visibilidade?: string; sessoes?: string; q?: string; filtro?: string; pagina?: string; revisao?: string; convidar?: string }> }) {
   const { client, storeId, membership, user } = await requireStore();
   // Only the store admin manages the team; staff are sent back to the overview.
   if (membership.role !== "store_admin") redirect("/loja");
@@ -84,7 +85,12 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   const unavailablePending = filter === "pendentes" && Boolean(accessError);
   const rows = (members ?? []).filter(member => (!term || `${member.display_name ?? ""} ${accessById.get(member.user_id)?.email ?? ""}`.toLocaleLowerCase("pt-BR").includes(term.toLocaleLowerCase("pt-BR"))) && (filter === "todos" || (filter === "ativos" && member.active) || (filter === "inativos" && !member.active) || (filter === "pendentes" && member.active && pendingInvite(member.user_id))));
   const pageSize = 20, page = Math.min(storeListPage(params.pagina), Math.max(1, Math.ceil(rows.length / pageSize)));
-  const matrixRows = (members ?? []).filter((member) => member.role === "store_staff" && member.active && member.user_id !== user.id && !linkedIds.has(member.user_id));
+  const filters = [
+    { key: "todos", label: "Todos", count: members.length },
+    { key: "ativos", label: "Ativos", count: members.filter((member) => member.active).length },
+    { key: "pendentes", label: "Convites pendentes", count: accessError ? null : members.filter((member) => member.active && pendingInvite(member.user_id)).length },
+    { key: "inativos", label: "Inativos", count: members.filter((member) => !member.active).length },
+  ];
   const href = (nextPage = 1, nextFilter = filter, query = term) => {
     const search = new URLSearchParams();
     if (query) search.set("q", query);
@@ -94,33 +100,32 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   };
 
   return <div className="page-content store-list-page store-team ob-page lm-page">
-    <header className="ob-hello om-rise"><div><p>Loja · Pessoas e acessos</p><h1>Equipe</h1><p>Quem trabalha na loja, o perfil de cada pessoa e o que ela pode fazer. Responsáveis são definidos pela CredMaisPay.</p></div>
-      {canManageTeam && <div className="ob-acts">{!error && matrixRows.length > 0 && <Link className="ob-btn" href="#matriz">Quadro de permissões</Link>}<Link className="ob-btn" href="#permissoes">Permissões</Link><Link className="ob-btn is-dark" href="#convidar"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden="true" /></span> Convidar funcionário</Link></div>}</header>
+    <header className="ob-hello om-rise"><div><p>Loja · Pessoas e acessos</p><h1>Equipe</h1><p>Convide quem trabalha na loja e escolha o que cada pessoa pode fazer.</p></div>
+      {canManageTeam && <div className="ob-acts"><ModalAction label={<><UserPlus size={16} aria-hidden="true" /> Convidar funcionário</>} title="Convidar funcionário" subtitle="A pessoa recebe um e-mail para criar a senha e entrar." triggerClassName="ob-btn is-dark" wide defaultOpen={params.convidar === "1"}>
+        <form action={inviteStaffMember} className="decision-form">
+          <div className="tm-pair">
+            <div className="form-field"><label htmlFor="staff-name">Nome</label><input id="staff-name" name="name" minLength={2} maxLength={80} autoComplete="off" placeholder="Ex.: Maria" /></div>
+            <div className="form-field"><label htmlFor="staff-email">E-mail da pessoa</label><input id="staff-email" name="email" type="email" inputMode="email" spellCheck={false} required autoComplete="off" placeholder="pessoa@sualoja.com.br" /></div>
+          </div>
+          <StaffAccessFields />
+          <PendingSubmit className="button-primary" pendingLabel="Enviando convite…">Enviar convite</PendingSubmit>
+        </form>
+      </ModalAction></div>}</header>
     <StoreToast message={params.visibilidade ? "Permissão de visualização atualizada." : params.convite ? "Convite enviado. A pessoa recebe um e-mail para definir a senha; se não aparecer em alguns minutos, peça para olhar o spam." : params.acesso ? ({ concedido: "Acesso concedido nesta unidade. A pessoa entra com o perfil escolhido e continua com as outras unidades.", ja: "Esta pessoa já tem acesso a esta unidade. Nada foi alterado.", removido: "Acesso removido só desta unidade. As outras unidades da pessoa continuam como estavam.", "ja-removido": "Esta pessoa já não tinha acesso a esta unidade." } as Record<string, string>)[params.acesso] ?? null : params.atualizado ? "Acesso atualizado." : params.sessoes ? "Sessões encerradas. A pessoa precisa entrar de novo." : null} />
-    <AccessReviewCard client={client} area="store" result={params.revisao} />
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
     {!canManageTeam && <p className="status-explainer" role={managementUnavailable || delegatedTeam.error ? "alert" : "status"}>{canEditOperational ? "Você pode ajustar as capacidades operacionais da equipe desta filial." : managementUnavailable || delegatedTeam.error ? "Não foi possível confirmar a permissão de edição. Tente atualizar." : centralized.data === true ? "A administradora da matriz gerencia a equipe desta unidade." : "Alterações de equipe são feitas pelo administrador principal da unidade ou pela CredMaisPay."} {canManageNetwork && <Link href="/unidades/equipe" className="table-link">Abrir Equipe e acessos da rede</Link>}</p>}
 
-    {!error && <ul className="tm-numbers om-stagger" aria-label="Resumo da equipe">
-      <li className="ob-card ob-dark"><span className="ob-label">Pessoas com acesso</span><strong className="ob-big"><CountUp value={(members ?? []).length} /></strong><small>{visibilityUnavailable ? "Visibilidade indisponível" : ownOnly ? "Funcionários veem só os próprios cadastros" : "Funcionários veem todos os cadastros"}</small></li>
-      <li className="ob-card"><span className="ob-label">Ativas</span><strong className="ob-big"><CountUp value={(members ?? []).filter(m => m.active).length} /></strong><small>Entram e trabalham hoje</small></li>
-      <li className="ob-card"><span className="ob-label">Convites pendentes</span><strong className="ob-big">{accessError ? "—" : <CountUp value={(members ?? []).filter(m => m.active && pendingInvite(m.user_id)).length} />}</strong><small>Ainda não entraram</small></li>
-      <li className="ob-card"><span className="ob-label">Inativas</span><strong className="ob-big"><CountUp value={(members ?? []).filter(m => !m.active).length} /></strong><small>Acesso bloqueado</small></li>
-    </ul>}
-
-    <div className="tm-layout">
-      <section className="ob-card tm-roster om-rise">
-        <div className="ob-head" id="pessoas"><div><h2>Pessoas com acesso</h2><p>{error ? "Equipe indisponível" : `${members?.length ?? 0} pessoa(s) · ${(members ?? []).filter(m => m.active).length} ativa(s) · ${(members ?? []).filter(m => !m.active).length} inativa(s) · ${accessError ? "convites indisponíveis" : `${(members ?? []).filter(m => m.active && pendingInvite(m.user_id)).length} convite(s) pendente(s)`}`}</p></div></div>
+    <section className="ob-card tm-roster om-rise">
+        <div className="ob-head" id="pessoas"><h2>Pessoas com acesso</h2></div>
         {error && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}
         {linkedError && <p className="panel-error" role="alert">Não foi possível carregar as pessoas com acesso por outra unidade; a lista e os totais estão incompletos. <RetryButton /></p>}
         {accessError && <p className="panel-error" role="alert">E-mails e últimos acessos indisponíveis. Os convites pendentes não puderam ser conferidos. <RetryButton /></p>}
         <form method="get" className="search-form" role="search"><input type="hidden" name="filtro" value={filter} /><label className="store-filter-field" htmlFor="team-search">Nome ou e-mail<input id="team-search" name="q" type="search" defaultValue={term} maxLength={100} placeholder="Buscar pessoa…" /></label><button className="button-secondary" type="submit">Buscar</button>{term && <Link className="button-secondary" href={href(1, filter, "")}>Limpar busca</Link>}</form>
-        <nav className="ob-chips lm-roles" aria-label="Situação da equipe">{[["todos", "Todos"], ["ativos", "Ativos"], ["inativos", "Inativos"], ["pendentes", "Convites pendentes"]].map(([key, label]) => <Link key={key} className="ob-chip" aria-current={filter === key ? "true" : undefined} href={href(1, key)}>{label}</Link>)}</nav>
-        {!error && !unavailablePending && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : "Nenhuma pessoa neste filtro."}{(term || filter !== "todos") && <> <Link className="button-secondary" href="/loja/equipe">Limpar filtros</Link></>}</p>}
+        <nav className="ob-chips lm-roles" aria-label="Situação da equipe">{filters.map(({ key, label, count }) => <Link key={key} className="ob-chip" aria-current={filter === key ? "true" : undefined} href={href(1, key)}>{label}{!error && count !== null && ` (${count})`}</Link>)}</nav>
+        {!error && !unavailablePending && (term || filter !== "todos" || rows.length > pageSize) && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : "Nenhuma pessoa neste filtro."}{(term || filter !== "todos") && <> <Link className="button-secondary" href="/loja/equipe">Limpar filtros</Link></>}</p>}
         {!error && (members ?? []).length <= 1 && !term && filter === "todos" && <EmptyGuide title="Monte a equipe da loja" text="Convide quem atende no balcão: cada pessoa entra com o próprio e-mail e só faz o que o perfil permite." guide="convidar-funcionario" steps={[
-          { label: "Convide o primeiro funcionário", hint: "Nome, e-mail e o perfil de acesso", href: "#convidar" },
-          { label: "Ajuste as permissões de cada pessoa", hint: "Ligue ou desligue ações além do perfil" },
-          { label: "Defina o que o funcionário vê", hint: "Todos os cadastros ou só os próprios", href: "#permissoes" },
+          { label: "Convide o primeiro funcionário", hint: "Nome, e-mail e a função na loja", href: "/loja/equipe?convidar=1" },
+          { label: "Escolha quais cadastros a equipe vê", hint: "Todos da loja ou só os próprios", href: "#permissoes" },
         ]} />}
         <ul className="action-list store-team-list om-stagger">
           {(!error && !unavailablePending ? rows.slice((page - 1) * pageSize, page * pageSize) : []).map((member) => {
@@ -129,12 +134,19 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
             const access = accessById.get(member.user_id);
             const pending = pendingInvite(member.user_id);
             const adjustments = (member.staff_permissions ?? {}) as StaffPermissions;
-            const adjusted = STORE_CAPABILITIES.filter(({ key }) => typeof adjustments[key] === "boolean").length;
-            const staffProfile = member.staff_profile ?? "gerente";
+            const staffProfile = (member.staff_profile ?? "gerente") as StaffProfile;
+            const profileCard = STAFF_PROFILE_CARDS.find(({ key }) => key === staffProfile) ?? STAFF_PROFILE_CARDS[2];
+            const abilities = STAFF_ABILITIES.filter(({ key }) => storeCan({ role: "store_staff", staff_profile: staffProfile, staff_permissions: adjustments }, key)).length;
+            const custom = Object.keys(adjustments).length > 0;
             const label = member.display_name ?? access?.email ?? "Usuário";
-            return <li key={member.user_id} className={`action-item tm-person ${member.active ? "is-approved" : "is-expired"}`}>
+            return <li key={member.user_id} className={`action-item tm-person${member.active ? "" : " is-expired"}`}>
               <span className={`tm-avatar${member.role === "store_admin" ? " is-admin" : ""}`} aria-hidden>{label.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}{pending && member.active && <i className="om-breathe" />}</span>
-              <div className="min-w-0"><strong>{member.display_name ?? access?.email ?? "Usuário"}{self ? " (você)" : ""}</strong>{!accessError && access && member.role === "store_staff" && <span className={`tm-invite${!member.active ? " is-off" : pending ? " is-wait" : " is-ok"}`}>{!member.active ? (pending ? "Convite cancelado" : "Acesso desativado") : pending ? `Convite enviado em ${formatDateTime(member.created_at)} · aguardando o primeiro acesso` : "Convite aceito"}</span>}{member.display_name && access?.email && <small>{access.email}</small>}<small>{member.role === "store_admin" ? "Responsável da loja" : `Funcionário · ${STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}${adjusted ? ` · ${adjusted} ajuste(s)` : ""}`} · {member.active ? "Ativo" : "Inativo"}</small>{isLinked && <small>{member.role === "store_staff" ? "Acesso por vínculo de unidade: o perfil vale só nesta unidade e as outras unidades da pessoa não mudam." : "Responsável por vínculo de unidade. Alterações são feitas pela CredMaisPay."}</small>}<small>{!access || accessError ? "Último acesso indisponível" : pending || !access.last_sign_in_at ? "Ainda não entrou" : `Último acesso ${formatDateTime(access.last_sign_in_at!)}`} · desde {formatDateTime(member.created_at)}</small>
+              <div className="min-w-0"><div className="tm-name"><strong>{label}{self ? " (você)" : ""}</strong><span className="tm-role">{member.role === "store_admin" ? "Responsável" : profileCard.label}</span>{custom && member.role === "store_staff" && <span className="tm-role">Personalizado</span>}{!member.active && <span className="tm-role is-off">{pending ? "Convite cancelado" : "Acesso desativado"}</span>}</div>
+                {member.display_name && access?.email && <small>{access.email}</small>}
+                <small>{member.role === "store_admin" ? "Pode fazer tudo. Responsáveis são definidos pela CredMaisPay." : custom ? `Pode fazer ${abilities} de ${STAFF_ABILITIES.length} ações principais.` : profileCard.hint}</small>
+                {isLinked && <small>{member.role === "store_staff" ? "Também trabalha em outra unidade. O que você muda aqui vale só nesta." : "Responsável por vínculo de unidade. Alterações são feitas pela CredMaisPay."}</small>}
+                <small>{!access || accessError ? "Último acesso indisponível" : pending ? (member.active ? `Convite enviado em ${formatDateTime(member.created_at)}. Ainda não entrou.` : "Nunca entrou") : access.last_sign_in_at ? `Último acesso ${formatDateTime(access.last_sign_in_at)}` : "Ainda não entrou"}</small>
+                <div className="tm-actions">
                 {canEditOperational && member.role === "store_staff" && member.active && !self && <ModalAction label="Capacidades desta filial" title={`Capacidades de ${label}`}>
                   <form action={saveBranchStaffPermissions} className="decision-form">
                     <input type="hidden" name="user_id" value={member.user_id} />
@@ -149,33 +161,24 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
                     <PendingSubmit className="button-primary">Salvar capacidades</PendingSubmit>
                   </form>
                 </ModalAction>}
-                {canManageTeam && !isLinked && <ModalAction label={<>Editar nome{member.role === "store_staff" && !self ? " e perfil" : ""}</>} title="Editar pessoa da equipe">
-                {member.role === "store_staff" && !self && <form action={setStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
-                  <label className="store-filter-field" htmlFor={`profile-${member.user_id}`}>Perfil de acesso<select id={`profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-                  <PendingSubmit className="button-secondary">Salvar perfil</PendingSubmit></form>}
-                <form action={setMemberName} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} /><label className="store-filter-field" htmlFor={`name-${member.user_id}`}>Nome da pessoa<input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" required /></label><PendingSubmit className="button-secondary">Salvar nome</PendingSubmit></form></ModalAction>}
-                {canManageTeam && isLinked && member.role === "store_staff" && !self && <ModalAction label="Perfil nesta unidade" title="Perfil de acesso nesta unidade">
-                  <form action={setUnitStaffProfile} className="mt-1 inline-actions"><input type="hidden" name="user_id" value={member.user_id} />
-                    <label className="store-filter-field" htmlFor={`unit-profile-${member.user_id}`}>Perfil de acesso nesta unidade<select id={`unit-profile-${member.user_id}`} name="profile" defaultValue={member.staff_profile ?? "gerente"}>{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-                    <PendingSubmit className="button-secondary" pendingLabel="Salvando…">Salvar perfil</PendingSubmit></form>
-                  <p className="status-explainer">Muda só o perfil desta unidade. Nas outras unidades a pessoa mantém o perfil que já tem.</p>
-                </ModalAction>}
-                {canManageTeam && !isLinked && member.role === "store_staff" && !self && <ModalAction label="Permissões" title={`Permissões de ${member.display_name ?? access?.email ?? "funcionário"}`}>
-                  <form action={setStaffPermissions} className="decision-form">
+                {canManageTeam && !isLinked && member.role === "store_staff" && !self && <ModalAction label="Editar acesso" title={`Acesso de ${label}`} triggerClassName="button-secondary" wide>
+                  <form action={saveStaffAccess} className="decision-form" key={`${member.display_name}:${staffProfile}:${JSON.stringify(adjustments)}`}>
                     <input type="hidden" name="user_id" value={member.user_id} />
-                    <fieldset className="grid gap-2">
-                      <legend className="text-muted">Ponto de partida: {STAFF_PROFILES[staffProfile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}. Marque o que a pessoa pode fazer.</legend>
-                      {STORE_CAPABILITIES.map(({ key, label, hint }) => {
-                        const id = `perm-${member.user_id}-${key}`;
-                        const isAdjusted = typeof adjustments[key] === "boolean" && adjustments[key] !== profileDefault(staffProfile, key);
-                        return <div key={key}><label className="cancel-confirm" htmlFor={id}><input id={id} type="checkbox" name="capability" value={key} aria-describedby={`${id}-hint`} defaultChecked={storeCan({ role: "store_staff", staff_profile: staffProfile, staff_permissions: adjustments }, key)} /> {label}{isAdjusted && <span className="priority-tag">Ajuste</span>}</label><small id={`${id}-hint`} className="text-muted">{hint}</small></div>;
-                      })}
-                    </fieldset>
-                    <PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar permissões</PendingSubmit>
+                    <div className="form-field"><label htmlFor={`name-${member.user_id}`}>Nome</label><input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" /></div>
+                    <StaffAccessFields profile={staffProfile} permissions={adjustments} />
+                    <PendingSubmit className="button-primary">Salvar acesso</PendingSubmit>
                   </form>
-                  {adjusted > 0 && <form action={resetStaffPermissions} className="mt-1"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Voltando…">Voltar ao padrão do perfil</PendingSubmit></form>}
                 </ModalAction>}
-                {canManageTeam && pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1 tm-resend"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…"><Send size={14} aria-hidden="true" /> Reenviar convite</PendingSubmit><small>Não chegou? Peça para olhar o spam e a aba Promoções do e-mail.</small></form>}</div>
+                {canManageTeam && !isLinked && (member.role !== "store_staff" || self) && <ModalAction label="Editar nome" title="Editar nome" triggerClassName="button-secondary">
+                  <form action={setMemberName} className="decision-form"><input type="hidden" name="user_id" value={member.user_id} /><div className="form-field"><label htmlFor={`name-${member.user_id}`}>Nome</label><input id={`name-${member.user_id}`} name="name" defaultValue={member.display_name ?? ""} minLength={2} maxLength={80} autoComplete="off" required /></div><PendingSubmit className="button-primary">Salvar nome</PendingSubmit></form>
+                </ModalAction>}
+                {canManageTeam && isLinked && member.role === "store_staff" && !self && <ModalAction label="Editar função" title={`Função de ${label} nesta unidade`} triggerClassName="button-secondary">
+                  <form action={setUnitStaffProfile} className="decision-form" key={staffProfile}><input type="hidden" name="user_id" value={member.user_id} />
+                    <ProfileCards legend="Qual é a função nesta unidade?" defaultValue={staffProfile} />
+                    <p className="status-explainer">Nas outras unidades a pessoa mantém a função que já tem.</p>
+                    <PendingSubmit className="button-primary">Salvar função</PendingSubmit></form>
+                </ModalAction>}
+                {canManageTeam && pending && member.active && member.role === "store_staff" && <form action={resendStaffInvite} className="mt-1 tm-resend"><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Reenviando…"><Send size={14} aria-hidden="true" /> Reenviar convite</PendingSubmit><small>Não chegou? Peça para olhar o spam.</small></form>}</div></div>
               {canManageTeam && !self && isLinked && member.role === "store_staff" && <ActionMenu title={member.display_name ?? access?.email ?? "Pessoa"}>
                 <ConfirmAction action={revokeUnitStaff} hidden={{ user_id: member.user_id }} label="Remover desta unidade" warning="A pessoa perde o acesso só a esta unidade, na hora. As outras unidades dela continuam como estão e a conta não é desativada. Você pode dar o acesso de novo depois." confirmLabel="Confirmo remover o acesso desta unidade" />
               </ActionMenu>}
@@ -190,60 +193,28 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         {!error && !unavailablePending && <ListPagination page={page} count={rows.length} pageSize={pageSize} href={href} label="Páginas da equipe" />}
       </section>
 
-      <aside className="tm-side">
-      {canManageTeam ? <>
-      <section className="detail-card om-rise" id="convidar">
-        <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar funcionário</h2><p>Use um e-mail que ainda não tem acesso. Quem já trabalha em outra unidade sua aparece em “Dar acesso a quem já é de outra unidade”.</p></div></div>
-        <form action={inviteStaffMember} className="decision-form">
-          <div className="form-field"><label htmlFor="staff-name">Nome</label><input id="staff-name" name="name" minLength={2} maxLength={80} autoComplete="off" placeholder="Ex.: Maria" /></div>
-          <div className="form-field"><label htmlFor="staff-email">E-mail do funcionário</label><input id="staff-email" name="email" type="email" inputMode="email" spellCheck={false} required autoComplete="off" placeholder="pessoa@sualoja.com.br" /></div>
-          <div className="form-field"><label htmlFor="staff-profile">O que a pessoa pode fazer</label><select id="staff-profile" name="profile" defaultValue="vendedor">{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-          <div className="st-sticky-submit"><PendingSubmit className="button-primary" pendingLabel="Enviando convite…">Enviar convite</PendingSubmit></div>
-        </form>
-        <p className="status-explainer">Ao desativar, o acesso é bloqueado na hora. O histórico de propostas da pessoa continua na loja. Perfis: o vendedor não vê antecipações nem recebíveis; o caixa não abre novas solicitações. Depois do convite, use Permissões em cada pessoa para ligar ou desligar ações. A regra vale no banco de dados.</p>
-        <Link className="button-secondary mobile-only" href="#pessoas">Voltar à equipe</Link>
-      </section>
+    <AccessReviewCard client={client} area="store" result={params.revisao} />
 
-      {canManageTeam && (candidates.length > 0 || candidatesError) && <section className="detail-card om-rise" id="vincular">
-        <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Dar acesso a quem já é de outra unidade</h2><p>Só aparecem funcionários das unidades em que você é responsável.</p></div></div>
-        {candidatesError ? <p className="panel-error" role="alert">Não foi possível carregar essas pessoas. <RetryButton /></p> : <ConfirmAction action={grantUnitStaff} hidden={{}} label="Dar acesso a uma pessoa" warning="A pessoa passa a entrar nesta unidade, na hora, só com o perfil escolhido. Ela continua com as outras unidades como estão, e você pode remover este acesso quando quiser. Cada mudança fica registrada." confirmLabel="Confirmo dar acesso a esta unidade">
-          <div className="form-field"><label htmlFor="grant-user">Pessoa</label><select id="grant-user" name="user_id" required defaultValue=""><option value="" disabled>Escolha uma pessoa</option>{candidates.map((person) => <option key={person.user_id} value={person.user_id}>{person.display_name ?? person.email} · {person.units}</option>)}</select></div>
-          <div className="form-field"><label htmlFor="grant-profile">Perfil nesta unidade</label><select id="grant-profile" name="profile" defaultValue="vendedor">{Object.entries(STAFF_PROFILES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-        </ConfirmAction>}
-        <p className="status-explainer">O acesso vale só aqui. Para quem você já vinculou, use Perfil nesta unidade e Remover desta unidade na lista.</p>
-      </section>}
-
-      <section className="detail-card om-rise" id="permissoes">
-        <div className="form-panel-heading"><span className="form-step"><EyeOff size={15} /></span><div><h2>O que os funcionários veem</h2><p>{visibilityUnavailable ? "Não foi possível consultar a configuração atual. Tente novamente antes de alterar." : ownOnly ? "Cada funcionário vê só as solicitações, clientes e vendas que ele mesmo cadastrou." : "Todos os funcionários veem todas as solicitações, clientes e vendas da loja."}</p></div></div>
-        {visibilityUnavailable ? <RetryButton /> : <form action={setStaffVisibility} className="decision-form">
-          <input type="hidden" name="own_only" value={ownOnly ? "false" : "true"} />
-          <PendingSubmit className="button-secondary">{ownOnly ? "Mostrar todos os cadastros" : "Limitar aos próprios cadastros"}</PendingSubmit>
+    {canManageTeam ? <div className="tm-more">
+      <section className="detail-card om-rise" id="permissoes"><h2>Quais cadastros a equipe vê</h2>
+        {visibilityUnavailable ? <p className="panel-error" role="alert">Não foi possível consultar a configuração atual. <RetryButton /></p> : <form action={setStaffVisibility} className="decision-form" key={String(ownOnly)}>
+          <fieldset className="tm-profiles"><legend className="screen-reader-only">Cadastros visíveis para os funcionários</legend>
+            <label className="tm-choice"><input type="radio" name="own_only" value="false" defaultChecked={!ownOnly} /><span><strong>Todos da loja</strong><small>Cada funcionário vê as solicitações, clientes e vendas de todos.</small></span></label>
+            <label className="tm-choice"><input type="radio" name="own_only" value="true" defaultChecked={ownOnly} /><span><strong>Só os próprios</strong><small>Cada funcionário vê só o que ele mesmo cadastrou.</small></span></label>
+          </fieldset>
+          <PendingSubmit className="button-secondary">Salvar</PendingSubmit>
         </form>}
-        <p className="status-explainer">Você, como responsável, sempre vê tudo. A regra vale no banco de dados, não só na tela.</p>
+        <p className="status-explainer">Vale para todos os funcionários. Você sempre vê tudo.</p>
         <Link className="ob-chip" href="/loja/tutorial/perfis-de-acesso">Guia: perfis de acesso</Link>
       </section>
-      </> : <section className="detail-card"><h2>Equipe em modo de leitura</h2><p>Esta conta tem acesso vinculado à unidade. A administração da equipe fica com o responsável principal ou com a CredMaisPay.</p></section>}
-      </aside>
-    </div>
 
-    {canManageTeam && !error && matrixRows.length > 0 && <section className="ob-card tm-matrix om-rise" id="matriz" aria-labelledby="tm-matrix-title">
-      <div className="ob-head"><div><h2 id="tm-matrix-title">Quadro de permissões</h2><p>Cada linha é um funcionário ativo. Marque o que a pessoa pode fazer e salve a linha. Responsáveis podem tudo e não aparecem aqui.</p></div></div>
-      <div className="overflow-x-auto"><table className="tm-matrix-table">
-        <caption className="screen-reader-only">Permissões por pessoa. Cada linha tem o próprio botão Salvar.</caption>
-        <thead><tr><th scope="col">Pessoa</th>{STORE_CAPABILITIES.map(({ key, label, hint }) => <th key={key} scope="col" title={hint}>{label}</th>)}<th scope="col"><span className="screen-reader-only">Salvar</span></th></tr></thead>
-        <tbody>{matrixRows.map((member) => {
-          const profile = member.staff_profile ?? "gerente", adjustments = (member.staff_permissions ?? {}) as StaffPermissions;
-          const name = member.display_name ?? accessById.get(member.user_id)?.email ?? "Funcionário", formId = `matrix-${member.user_id}`;
-          return <tr key={member.user_id}>
-            <th scope="row"><strong>{name}</strong><small>{STAFF_PROFILES[profile as keyof typeof STAFF_PROFILES] ?? STAFF_PROFILES.gerente}</small></th>
-            {STORE_CAPABILITIES.map(({ key, label }) => { const isAdjusted = typeof adjustments[key] === "boolean" && adjustments[key] !== profileDefault(profile, key); return <td key={key} className={isAdjusted ? "is-adjusted" : undefined}>
-              <input form={formId} type="checkbox" name="capability" value={key} aria-label={`${label}: ${name}`} defaultChecked={storeCan({ role: "store_staff", staff_profile: profile, staff_permissions: adjustments }, key)} />{isAdjusted && <span className="screen-reader-only"> (ajuste)</span>}
-            </td>; })}
-            <td><form id={formId} action={setStaffPermissions}><input type="hidden" name="user_id" value={member.user_id} /><PendingSubmit className="button-secondary" pendingLabel="Salvando…">Salvar</PendingSubmit></form></td>
-          </tr>;
-        })}</tbody>
-      </table></div>
-      <p className="status-explainer">Contorno na célula: diferente do padrão do perfil. Algumas ações exigem duas permissões (por exemplo, Clientes também exige Vender). A regra vale no banco de dados.</p>
-    </section>}
+      {(candidates.length > 0 || candidatesError) && <section className="detail-card om-rise" id="vincular"><h2>Já trabalha em outra unidade sua?</h2>
+        <p className="status-explainer">Dê acesso a esta unidade sem mandar convite novo. O acesso nas outras unidades não muda.</p>
+        {candidatesError ? <p className="panel-error" role="alert">Não foi possível carregar essas pessoas. <RetryButton /></p> : <ConfirmAction action={grantUnitStaff} hidden={{}} label="Dar acesso a uma pessoa" warning="A pessoa passa a entrar nesta unidade, na hora, só com a função escolhida. Ela continua com as outras unidades como estão, e você pode remover este acesso quando quiser. Cada mudança fica registrada." confirmLabel="Confirmo dar acesso a esta unidade">
+          <div className="form-field"><label htmlFor="grant-user">Pessoa</label><select id="grant-user" name="user_id" required defaultValue=""><option value="" disabled>Escolha uma pessoa</option>{candidates.map((person) => <option key={person.user_id} value={person.user_id}>{person.display_name ?? person.email} · {person.units}</option>)}</select></div>
+          <ProfileCards legend="Qual é a função nesta unidade?" defaultValue="vendedor" />
+        </ConfirmAction>}
+      </section>}
+    </div> : <section className="detail-card"><h2>Equipe em modo de leitura</h2><p>Esta conta tem acesso vinculado à unidade. A administração da equipe fica com o responsável principal ou com a CredMaisPay.</p></section>}
   </div>;
 }
