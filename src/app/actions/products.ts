@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { storeCan } from "@/lib/store/permissions";
@@ -110,6 +111,7 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
   }
   const result = saved as { id: string; created_variants: { index: number; id: string }[] };
   const productId = result.id;
+  if (!isNew && !await releasePricedProduct(context.client, productId, storeId)) return { error: "O preço foi salvo, mas o produto continua inativo. Reative na lista de produtos." };
   const stockQueue: { variantId: string | null; qty: number }[] = [];
   for (const created of result.created_variants) {
     const variant = variants[created.index];
@@ -185,6 +187,13 @@ export async function adjustStockFromForm(_previous: StockFormState, formData: F
   redirect(`/loja/produtos/estoque?${filters}`);
 }
 
+/** Items loaded without a price wait at one cent, inactive, in this category; the first real price puts them on sale. */
+async function releasePricedProduct(client: SupabaseClient, id: string, storeId: string) {
+  const { error } = await client.from("store_products").update({ category: null, active: true })
+    .eq("id", id).eq("store_id", storeId).eq("category", "Falta preço").gt("price_cents", 1);
+  return !error;
+}
+
 /** Quick price change from the catalog card (store admin only, own store; RLS and the entry < price check also apply). */
 export async function updateProductPrice(formData: FormData) {
   const context = await getAccessContext();
@@ -200,7 +209,7 @@ export async function updateProductPrice(formData: FormData) {
   const { data, error } = await context.client.from("store_products").update({ price_cents: cents, updated_at: new Date().toISOString() })
     .eq("id", id.data).eq("store_id", context.membership.store_id).select("id").maybeSingle();
   if (error?.code === "P0D04") redirect(`${back}${join}erro=preco-matriz`);
-  if (error || !data) redirect(`${back}${join}erro=1`);
+  if (error || !data || !await releasePricedProduct(context.client, id.data, context.membership.store_id)) redirect(`${back}${join}erro=1`);
   revalidatePath("/loja/produtos");
   redirect(`${back}${join}salvo=preco`);
 }

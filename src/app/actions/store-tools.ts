@@ -72,8 +72,12 @@ export async function toggleProduct(formData: FormData) {
   if (!storeCan(context.membership!, "produtos_editar")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(field(formData, "id"));
   if (!id.success) redirect("/loja/produtos?erro=1");
-  const { error } = await context.client.from("store_products").update({ active: field(formData, "active") === "true", updated_at: new Date().toISOString() }).eq("id", id.data);
+  const active = field(formData, "active") === "true";
+  // One cent marks an item loaded without a price: it cannot go on sale before the store sets one.
+  const { data, error } = await context.client.from("store_products").update({ active, updated_at: new Date().toISOString() }).eq("id", id.data)
+    .gt("price_cents", active ? 1 : 0).select("id").maybeSingle();
   if (error) redirect("/loja/produtos?erro=1");
+  if (!data) redirect(`/loja/produtos?erro=${active ? "sem-preco" : "1"}`);
   revalidatePath("/loja/produtos");
   redirect("/loja/produtos");
 }

@@ -501,6 +501,21 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         related: ["lista-de-clientes", "cadastrar-cliente"],
       },
       {
+        slug: "cadastros-a-completar",
+        title: "Completar cadastros do sistema antigo",
+        summary: "Informe o CPF ou CNPJ dos nomes que vieram sem documento.",
+        access: "todos",
+        keywords: "completar cadastro incompleto sem CPF CNPJ sistema antigo",
+        steps: [
+          "Abra Clientes › Cadastros a completar e busque o nome.",
+          "Informe o CPF e o telefone com DDD, ou o CNPJ da empresa, e toque em Completar.",
+          "O CPF passa para Clientes e o CNPJ passa para Empresas (PJ). Use Remover para tirar um nome que a loja não atende mais.",
+        ],
+        notes: ["Um nome desta lista só serve para proposta depois de completar o CPF."],
+        links: [{ href: "/loja/clientes/incompletos", label: "Cadastros a completar" }],
+        related: ["lista-de-clientes", "cadastrar-cliente"],
+      },
+      {
         slug: "cadastrar-cliente",
         title: "Cadastrar ou importar clientes",
         summary: "Compartilhe o cadastro da unidade, cadastre no balcão ou importe a carteira de uma planilha.",

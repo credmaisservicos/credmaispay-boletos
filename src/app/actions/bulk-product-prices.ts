@@ -9,7 +9,7 @@ import { MAX_BULK_PRICE_ITEMS, MAX_PRODUCT_CENTS } from "@/lib/store/product-pri
 
 const path = "/loja/produtos/precos";
 const cents = z.number().int().min(1).max(MAX_PRODUCT_CENTS);
-const selection = z.array(z.object({ id: z.uuid(), expected_cents: cents })).min(1).max(MAX_BULK_PRICE_ITEMS)
+const selection = z.array(z.object({ id: z.uuid(), expected_cents: cents.min(2) })).min(1).max(MAX_BULK_PRICE_ITEMS)
   .refine(items => new Set(items.map(item => item.id)).size === items.length);
 
 export async function applyBulkProductPrices(formData: FormData) {
