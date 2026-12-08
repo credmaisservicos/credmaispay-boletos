@@ -203,7 +203,7 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
   const listing = selectedUnit ? tab === "funcionarios" : Boolean(search || selectedStatus);
   const today = todayInBrazil();
   const [{ data: rows, error: teamError }, managers, counts, month, stuck] = networkError ? [{ data: null, error: null }, null, null, null, null] : await Promise.all([
-    !listing && !(selectedUnit && tab === "atividades" && queryText(params.pessoa)) ? { data: [], error: null } : client.rpc("network_staff", { p_search: search || null, p_store_id: selectedUnit || null, p_status: selectedStatus || null, p_offset: listing ? (page - 1) * pageSize : 0 }),
+    !listing ? { data: [], error: null } : client.rpc("network_staff", { p_search: search || null, p_store_id: selectedUnit || null, p_status: selectedStatus || null, p_offset: (page - 1) * pageSize }),
     preview ? null : client.rpc("network_branch_team_managers", selectedUnit ? { p_store_id: selectedUnit } : {}),
     client.rpc("network_team_counts"),
     selectedUnit && tab !== "resumo" ? null : client.rpc("owner_units_summary", { p_from: `${today.slice(0, 8)}01`, p_to: today }),
@@ -231,9 +231,8 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
     for (const [key, value] of Object.entries(values)) if (value) filters.set(key, value);
     return filters.size ? `/unidades/equipe?${filters}` : "/unidades/equipe";
   };
-  // The database limits the activity to this store whatever the id; the name is only a label.
+  // The database limits the activity to this store whatever the id.
   const personId = tab === "atividades" && UUID.test(queryText(params.pessoa)) ? queryText(params.pessoa) : "";
-  const person = personId ? team.find(({ user_id }) => user_id === personId) : undefined;
   const activityHref = (next: { page?: number; person?: string }) => {
     const who = next.person ?? personId;
     return `/unidades/equipe?unidade=${selectedUnit}&aba=atividades${who ? `&pessoa=${who}` : ""}${(next.page ?? 1) > 1 ? `&pagina=${next.page}` : ""}`;
@@ -250,6 +249,7 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
     {network.some(({ is_head_office }) => is_head_office) && <NetworkNavigation current="equipe" />}
     {message && <p className="info-banner" role="status">{message}</p>}
     {error && <p className="panel-error" role="alert">{error}</p>}
+    {localResult === "erro" && <p className="panel-error" role="alert">Não foi possível atualizar a autorização. Confira se o responsável ainda tem acesso à filial.</p>}
     {failed && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}
     {!failed && <div className="nt-main">
       <form action="/unidades/equipe" className="nt-picker">
@@ -280,13 +280,12 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
           <StoreActivity client={client} storeId={selectedUnit} page={1} limit={6} href={activityHref} />
         </div>
       </>}
-      {current?.active && tab === "atividades" && <StoreActivity client={client} storeId={selectedUnit} page={page} href={activityHref}
-        person={personId ? { id: personId, name: person?.display_name ?? person?.email ?? "a pessoa escolhida" } : null} />}
+      {current?.active && tab === "atividades" && <StoreActivity client={client} storeId={selectedUnit} page={page} href={activityHref} person={personId} />}
 
       {current && tab === "funcionarios" && managers && (managers.error || localManagers.length > 0 || localResult) && <section className="units-panel" id="gestao-local" aria-labelledby="managers-title">
         <h2 id="managers-title">Responsável pela loja</h2>
         <p>A loja não tem senha própria: cada pessoa entra com o próprio e-mail. Para trocar a senha de um responsável, envie o link para ele.</p>
-        {localResult === "erro" && <p className="panel-error" role="alert">Não foi possível atualizar a autorização. Confira se o responsável ainda tem acesso à filial.</p>}
+        
         {(localResult === "autorizada" || localResult === "retirada") && <p className="info-banner" role="status">{localResult === "autorizada" ? "Gestão local autorizada." : "Autorização retirada."}</p>}
         {managers.error ? <p className="panel-error" role="alert">Não foi possível consultar os responsáveis das filiais. <RetryButton /></p> : <ul className="units-list">
           {localManagers.map((manager) => <li key={`${manager.store_id}:${manager.user_id}`}>
@@ -305,7 +304,7 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
       {!current && <ListToolbar action="/unidades/equipe" label="Procurar funcionário em todas as lojas"
         search={{ name: "busca", value: search, maxLength: 254, placeholder: "Procurar uma pessoa em todas as lojas" }}
         clearHref={listing ? "/unidades/equipe" : undefined} />}
-      {!current && !listing && (month?.error || stuck?.error) && <p className="panel-error" role="alert">Parte dos números não pôde ser carregada. <RetryButton /></p>}
+      {!current && !listing && (month?.error || stuck?.error || managers?.error) && <p className="panel-error" role="alert">Parte dos números não pôde ser carregada. <RetryButton /></p>}
       {!current && !listing && <ul className="nt-cards" aria-label="Lojas da rede">{network.map((unit) => {
         const responsible = localManagers.filter(({ store_id }) => store_id === unit.store_id).map(({ name }) => name);
         return <li key={unit.store_id} className="units-panel">
@@ -325,7 +324,7 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
           {!preview && current?.active && <ModalAction label="Novo funcionário" title="Novo funcionário" subtitle={unitLabel(current)} triggerClassName="button-primary" wide key={selectedUnit}>
             <InviteForm units={[{ id: current.store_id, label: unitLabel(current) }]} openUnit={selectedUnit} />
           </ModalAction>}</div>
-        {current && <ListToolbar action="/unidades/equipe" label="Buscar funcionário desta loja" hidden={{ unidade: selectedUnit, estado: selectedStatus }} tabsLabel="Situação"
+        {current && <ListToolbar action="/unidades/equipe" label="Buscar funcionário desta loja" hidden={{ unidade: selectedUnit, aba: "funcionarios", estado: selectedStatus }} tabsLabel="Situação"
           tabs={[["", "Todos"], ["active", "Ativos"], ["pending", "Pendentes"], ["inactive", "Inativos"]].map(([status, label]) => ({ label, href: href({ status }), current: selectedStatus === status }))}
           search={{ name: "busca", value: search, maxLength: 254, placeholder: "Nome ou e-mail" }}
           clearHref={search ? href({ search: "" }) : undefined} />}

@@ -9,6 +9,7 @@ insert into public.audit_events (store_id, actor_id, event_type, details, create
   (current_setting('qa.net.branch')::uuid, current_setting('qa.net.local')::uuid, 'qa.branch_action', '{"cpf": "secret"}', now() + interval '1 minute'),
   (current_setting('qa.net.branch')::uuid, current_setting('qa.net.operator')::uuid, 'qa.operator_action', '{}', now() + interval '2 minutes'),
   (current_setting('qa.net.branch')::uuid, current_setting('qa.net.local')::uuid, 'document.accessed', '{}', now() + interval '3 minutes'),
+  (current_setting('qa.net.branch')::uuid, current_setting('qa.net.operator')::uuid, 'contract.identity_evidence_opened', '{}', now() + interval '3 minutes'),
   (current_setting('qa.net.branch')::uuid, null, 'qa.system_action', '{}', now() + interval '4 minutes'),
   (current_setting('qa.net.other')::uuid, current_setting('qa.net.local')::uuid, 'qa.other_store', '{}', now() + interval '5 minutes');
 
@@ -18,7 +19,7 @@ do $$
 declare branch uuid := current_setting('qa.net.branch')::uuid; denied uuid; seen text[];
 begin
   select array_agg(a.event_type || ':' || coalesce(a.actor_name, '-') order by a.created_at desc) into seen
-  from public.network_activity(branch) a where a.event_type like 'qa.%' or a.event_type = 'document.accessed';
+  from public.network_activity(branch) a where a.event_type like 'qa.%' or a.event_type in ('document.accessed', 'contract.identity_evidence_opened');
   if seen is distinct from array['qa.system_action:-', 'qa.operator_action:CredMaisPay', 'qa.branch_action:' || current_setting('qa.net.local') || '@example.invalid'] then
     raise exception 'wrong activity: %', seen;
   end if;

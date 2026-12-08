@@ -326,7 +326,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   }
   if (name === "network_activity") return { data: !scope || !networkAdmin ? [] : [
     ["application.submitted", "Carla (exemplo)", "CMP-2026-01048", 0.05], ["sale.completed", "Ana (exemplo)", "CMP-2026-01045", 0.2], ["store.member_assigned", "Ana (exemplo)", null, 1.1], ["application.approved", "CredMaisPay", "CMP-2026-01045", 1.4],
-  ].map(([event_type, actor_name, protocol, days], index) => ({ id: `activity-${index}`, store_id: args.p_store, event_type, created_at: daysAgoIso(Number(days)), actor_id: null, actor_name, protocol })) };
+  ].map(([event_type, actor_name, protocol, days], index) => ({ id: `activity-${index}`, event_type, created_at: daysAgoIso(Number(days)), actor_name, protocol })) };
   if (name === "network_team_counts") return { data: !scope || !networkAdmin ? [] : [
     { store_id: scope, active: 2, pending: 0, inactive: 0 }, { store_id: exampleBranch, active: 1, pending: 1, inactive: 0 },
   ] };

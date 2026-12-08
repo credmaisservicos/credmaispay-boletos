@@ -28,8 +28,8 @@ dialog.unit-return { width: 100%; max-width: none; height: 100%; max-height: non
 .unit-nav-wrap { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-width: 0; }
 .unit-nav-wrap > nav { max-width: 100%; }
 .unit-nav-more[open] { flex-basis: 100%; }
-/* On a computer the sidebar already lists these screens; only the extra tools stay here. */
-@media (min-width: 851px) { .units-in-store .unit-nav-wrap > nav { display: none; } }
+/* On a computer the sidebar lists these screens, except for a blocked store or one outside the network. */
+@media (min-width: 851px) { body:has(.sidebar-nav[data-network]) .units-in-store .unit-nav-wrap > nav { display: none; } }
 .unit-nav-more > summary { width: fit-content; cursor: pointer; }
 .unit-nav-more > nav { margin-top: 8px; }
 /* Network month at a glance and the numbers of each unit card. */

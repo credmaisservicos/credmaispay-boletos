@@ -184,7 +184,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
           <span className="workspace-avatar">{area === "operator" ? "CP" : (storeName ?? "L").slice(0, 1).toUpperCase()}</span>
           <span className="workspace-copy"><strong>{area === "operator" ? "CredMaisPay" : storeName ?? "Loja"}</strong><small>{area === "operator" ? "Painel de opera\u00e7\u00e3o" : "Unidade cadastrada"}</small></span>
         </div>
-        <nav className="sidebar-nav" aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
+        <nav className="sidebar-nav" data-network={groups.some((group) => group.focus) || undefined} aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
           {pinnedEntries.length > 0 && <div className="grid gap-px"><span className="sidebar-group-label">Fixados</span>{pinnedEntries.map((item) => <div key={item.href} className="sidebar-tool-row">
             <Link href={item.href} className="rail-button" aria-current={pathname === item.href ? "page" : undefined}><Pin size={16} aria-hidden /><span>{item.label}</span></Link>
             <button type="button" className="sidebar-tool-pin" aria-label={`Desafixar ${item.label}`} onClick={() => togglePin(item.href)}><X size={14} aria-hidden /></button>

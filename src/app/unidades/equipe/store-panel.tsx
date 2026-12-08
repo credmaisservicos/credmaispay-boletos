@@ -8,7 +8,7 @@ import { AUDIT_EVENT_LABELS, formatCents, formatDateTime } from "@/lib/ui/labels
 export type MonthRow = { store_id: string; sales_cents: number; sales_count: number; applications_waiting: number; advances_open_cents: number };
 type PendingItem = { store_id: string; kind: string; id: string; detail_id: string; reference: string | null; since: string | null; amount_cents: string | null; extra: number | null };
 export type Pending = { today: string; counts: { store_id: string; kind: string; count: number; cents: string }[]; items: PendingItem[] };
-type Activity = { id: string; event_type: string; created_at: string; actor_id: string | null; actor_name: string | null; protocol: string | null };
+type Activity = { id: string; event_type: string; created_at: string; actor_name: string | null; protocol: string | null };
 
 export function StoreNumbers({ month, pending }: { month: MonthRow | undefined; pending: number | null }) {
   return <dl className="nt-numbers">
@@ -39,13 +39,13 @@ export function StorePending({ pending, failed, storeId }: { pending: Pending | 
 
 /** Who did what in the chosen store. The database hides details and the opening of private documents. */
 export async function StoreActivity({ client, storeId, person, page, href, limit = 30 }: {
-  client: SupabaseClient; storeId: string; person?: { id: string; name: string } | null; page: number; href: (next: { page?: number; person?: string }) => string; limit?: number;
+  client: SupabaseClient; storeId: string; person?: string; page: number; href: (next: { page?: number; person?: string }) => string; limit?: number;
 }) {
-  const { data, error } = await client.rpc("network_activity", { p_store: storeId, p_user: person?.id ?? null, p_offset: (page - 1) * limit });
+  const { data, error } = await client.rpc("network_activity", { p_store: storeId, p_user: person || null, p_offset: (page - 1) * limit });
   const rows = (data ?? []) as Activity[], short = limit < 30;
   return <section className="units-panel" aria-labelledby="activity-title"><h2 id="activity-title">{short ? "Últimas atividades" : "Atividades desta loja"}</h2>
     {!short && <p>Quem fez o quê, do mais recente para o mais antigo.</p>}
-    {person && <p>Mostrando só <strong>{person.name}</strong>. <Link className="table-link" href={href({ person: "" })}>Ver todas as pessoas</Link></p>}
+    {person && <p>Mostrando só <strong>{rows[0]?.actor_name ?? "a pessoa escolhida"}</strong>. <Link className="table-link" href={href({ person: "" })}>Ver todas as pessoas</Link></p>}
     {error ? <p className="panel-error" role="alert">Não foi possível carregar as atividades. <RetryButton /></p>
       : rows.length === 0 ? <p>Nenhuma atividade {page > 1 ? "nesta página" : "registrada"}.</p>
       : <ul className="units-list">{rows.slice(0, limit).map((row) => <li key={row.id}>
