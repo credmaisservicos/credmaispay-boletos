@@ -8,7 +8,8 @@ import { storeCan, type StaffPermissions } from "./permissions";
 type StoreMember = { role: string; staff_profile?: string | null; staff_permissions?: StaffPermissions | Record<string, unknown> | null };
 export type StoreDestination = { href: string; label: string; description: string };
 export type StoreModule = { href: string; label: string; icon: LucideIcon; tabs: StoreDestination[] };
-export type StoreNavGroup = { label: string; items: StoreModule[]; tools?: true };
+/** `focus`: while one of its screens is open, the sidebar shows only this group. */
+export type StoreNavGroup = { label: string; items: StoreModule[]; tools?: true; focus?: true };
 
 const destination = (path: string, label: string, description: string): StoreDestination => ({ href: `/loja${path}`, label, description });
 const navModule = (label: string, icon: LucideIcon, ...tabs: StoreDestination[]): StoreModule => ({ href: tabs[0].href, label, icon, tabs });
@@ -54,7 +55,16 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
       destination("/cobrancas", "Clientes em atraso", "Acompanhe parcelas em atraso. A cobrança é da CredMaisPay.")] : []),
   ];
 
+  const network = (icon: LucideIcon, path: string, label: string, description: string) => navModule(label, icon, { href: `/unidades${path}`, label, description });
   const groups: StoreNavGroup[] = [
+    ...(admin && networkAdmin ? [{ label: "Administração", focus: true as const, items: [
+      network(Building2, "/equipe", "Administração das lojas", "Acompanhe cada loja, resolva pendências e cuide das equipes."),
+      network(Inbox, "/pendencias", "Pendências das lojas", "Veja o que está parado hoje em cada loja."),
+      network(FileText, "/solicitacoes", "Vendas das lojas", "Consulte solicitações e vendas de todas as lojas."),
+      network(Wallet, "/financeiro", "Financeiro das lojas", "Acompanhe recebimentos e mensalidades de todas as lojas."),
+      network(LineChart, "/resumo", "Comparar lojas", "Compare vendas, aprovações e antecipações."),
+      network(Home, "", "Abrir o Balcão de uma loja", "Entre em uma loja para atender e vender."),
+    ] }] : []),
     { label: "Balcão", items: [
       page(Home, "", "Início", "Veja o que precisa de atenção no balcão desta unidade."),
       ...(sell ? [page(Inbox, "/fichas", "Fichas online", "Confira o que chegou pelo link da loja.")] : []),
@@ -93,8 +103,7 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
       ...(can("clientes_importar") ? [page(FileUp, "/clientes/importar", "Importar clientes", "Importe cadastros em lote e confira as linhas antes de aplicar.")] : []),
       ...(can("produtos_importar") ? [page(FileUp, "/produtos/importar", "Importar produtos", "Importe produtos em lote e confira nomes e preços antes de aplicar.")] : []),
       page(Megaphone, "/divulgacao", "Link e cartaz", "Compartilhe o link da loja para receber fichas online."),
-      ...(admin && networkAdmin ? [navModule("Matriz e filiais", Building2, { href: "/unidades", label: "Matriz e filiais", description: "Acompanhe a rede, escolha uma unidade ou gerencie as equipes." })]
-        : admin && multiUnit ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),
+      ...(admin && multiUnit && !networkAdmin ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),
       navModule("Avisos", Bell,
         destination("/notificacoes", "Notificações", "Abra avisos de propostas, vendas e atendimentos."),
         destination("/comunicados", "Comunicados", "Leia os avisos enviados pela CredMaisPay.")),

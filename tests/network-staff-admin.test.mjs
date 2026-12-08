@@ -37,7 +37,7 @@ test("every account action needs a recent second factor and a valid person befor
 
 test("blocking and unblocking return to the unit that was open and explain each refusal", async () => {
   const flow = team();
-  await assert.rejects(flow.run("setNetworkStaffActive", { active: "false", unidade: unit }), { message: `/unidades/equipe?unidade=${unit}&salvo=inativado` });
+  await assert.rejects(flow.run("setNetworkStaffActive", { active: "false", unidade: unit }), { message: `/unidades/equipe?unidade=${unit}&aba=funcionarios&salvo=inativado` });
   await assert.rejects(flow.run("setNetworkStaffActive", { active: "true", unidade: "//evil.example" }), { message: "/unidades/equipe?salvo=reativado" });
   assert.deepEqual(flow.calls.map(([name, args]) => [name, args.p_active]), [["set_network_staff_active", false], ["set_network_staff_active", true]]);
   for (const [data, reason] of [["outside", /erro=outra-rede/], ["unavailable", /erro=situacao/]]) {

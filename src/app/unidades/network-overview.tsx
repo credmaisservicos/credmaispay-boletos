@@ -31,20 +31,18 @@ type Scope = "unidades" | "pendencias" | "resumo" | "estoque" | "recados" | "pad
 
 export function NetworkNavigation({ current, filters }: { current?: Scope; filters?: Filters }) {
   const period = filters ? { ...filters, category: undefined, status: undefined, page: undefined } : undefined;
-  return <nav className="inline-actions unit-nav" aria-label="Rede de unidades">
-    <Link className="unit-period" aria-current={current === "unidades" ? "true" : undefined} href="/unidades">Visão geral</Link>
-    <Link className="unit-period" aria-current={current === "pendencias" ? "true" : undefined} href="/unidades/pendencias">Pendências</Link>
-    <Link className="unit-period" aria-current={current === "resumo" ? "true" : undefined} href={filters ? summaryHref(filters) : "/unidades/resumo"}>Resumo da rede</Link>
-    <Link className="unit-period" aria-current={current === "solicitacoes" ? "true" : undefined} href={period ? networkHref("solicitacoes", period) : "/unidades/solicitacoes"}>Solicitações e vendas</Link>
-    <Link className="unit-period" aria-current={current === "financeiro" ? "true" : undefined} href={period ? networkHref("financeiro", period) : "/unidades/financeiro"}>Financeiro</Link>
-    <Link className="unit-period" aria-current={current === "equipe" ? "true" : undefined} href="/unidades/equipe">Filiais e funcionários</Link>
-    <Link className="unit-period" aria-current={current === "dados" ? "true" : undefined} href="/unidades/dados">Dados das filiais</Link>
-    <Link className="unit-period" aria-current={current === "catalogo" ? "true" : undefined} href="/unidades/catalogo">Catálogo</Link>
-    <Link className="unit-period" aria-current={current === "estoque" ? "true" : undefined} href="/unidades/estoque">Estoque da rede</Link>
-    <Link className="unit-period" aria-current={current === "recados" ? "true" : undefined} href="/unidades/recados">Recados</Link>
-    <Link className="unit-period" aria-current={current === "metas" ? "true" : undefined} href="/unidades/metas">Metas</Link>
-    <Link className="unit-period" aria-current={current === "padroes" ? "true" : undefined} href="/unidades/padroes">Padrões</Link>
-  </nav>;
+  const link = (scope: Scope, href: string, label: string) => <Link key={scope} className="unit-period" aria-current={current === scope ? "true" : undefined} href={href}>{label}</Link>;
+  const tools: [Scope, string, string][] = [["unidades", "/unidades", "Abrir o Balcão de uma loja"], ["dados", "/unidades/dados", "Dados das filiais"], ["catalogo", "/unidades/catalogo", "Catálogo"],
+    ["estoque", "/unidades/estoque", "Estoque da rede"], ["recados", "/unidades/recados", "Recados"], ["metas", "/unidades/metas", "Metas"], ["padroes", "/unidades/padroes", "Padrões"]];
+  return <div className="unit-nav-wrap"><nav className="inline-actions unit-nav" aria-label="Administração das lojas">
+    {link("equipe", "/unidades/equipe", "Administração das lojas")}
+    {link("pendencias", "/unidades/pendencias", "Pendências")}
+    {link("solicitacoes", period ? networkHref("solicitacoes", period) : "/unidades/solicitacoes", "Solicitações e vendas")}
+    {link("financeiro", period ? networkHref("financeiro", period) : "/unidades/financeiro", "Financeiro")}
+    {link("resumo", filters ? summaryHref(filters) : "/unidades/resumo", "Comparar lojas")}
+  </nav>
+  <details className="unit-nav-more" open={tools.some(([scope]) => scope === current) || undefined}><summary className="unit-period">Mais</summary>
+    <nav className="inline-actions" aria-label="Outras ferramentas das lojas">{tools.map(([scope, href, label]) => link(scope, href, label))}</nav></details></div>;
 }
 
 export function networkUnitLabel(unit: NetworkUnit) {

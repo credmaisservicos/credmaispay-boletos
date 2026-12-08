@@ -22,7 +22,7 @@ function BrandMark() {
 
 const NAVIGATION_CHANGED = "cmp-navigation-changed";
 type NavTab = { href: string; label: string; contextual?: boolean; description?: string };
-export type ShellNavGroup = { label: string; tools?: true; items: { href: string; label: string; icon: ReactNode; mobileIcon?: ReactNode; tabs: NavTab[] }[] };
+export type ShellNavGroup = { label: string; tools?: true; focus?: true; items: { href: string; label: string; icon: ReactNode; mobileIcon?: ReactNode; tabs: NavTab[] }[] };
 const subscribeNavigation = (change: () => void) => {
   window.addEventListener("storage", change);
   window.addEventListener(NAVIGATION_CHANGED, change);
@@ -191,7 +191,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
           </div>)}</div>}
           {canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={18} /><span>Nova solicitação</span></Link>}
           {area === "store" && !blocked && <Link href="/loja/modulos" className="rail-button" aria-current={pathname === "/loja/modulos" ? "page" : undefined}><LayoutGrid size={16} aria-hidden /><span>Todos os módulos</span></Link>}
-          {groups.map((group) => {
+          {(pathname.startsWith("/unidades") && groups.some((group) => group.focus) ? groups.filter((group) => group.focus) : groups).map((group) => {
             const items = group.items.map((item) => {
               const { href, label, icon, tabs: itemTabs } = item;
               const active = current?.item === item;
