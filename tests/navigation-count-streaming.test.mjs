@@ -265,10 +265,14 @@ test("o último relatório do operador aparece diretamente na barra de abas", ()
   assert.doesNotMatch(tabs, /<details|<summary/);
 });
 
-test("Matriz e filiais fica em Minha loja para responsáveis com a rede confirmada", () => {
+test("a administração das lojas abre o menu só para responsáveis com a rede confirmada", () => {
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const nav = (role, options) => storeNavigation({ role }, options).find((group) => group.label === "Minha loja").items;
-  assert.ok(nav("store_admin", { networkAdmin: true }).some((item) => item.href === "/unidades" && item.label === "Matriz e filiais"));
+  const first = (role) => storeNavigation({ role }, { multiUnit: true, networkAdmin: true })[0];
+  assert.equal(first("store_admin").focus, true);
+  assert.equal(first("store_admin").items[0].href, "/unidades/equipe");
+  assert.ok(first("store_admin").items.every((item) => item.href.startsWith("/unidades")));
+  assert.equal(first("store_staff").focus, undefined);
   assert.ok(nav("store_admin", { multiUnit: true }).some((item) => item.href === "/unidades/resumo" && item.label === "Unidades"));
   assert.ok(!nav("store_staff", { multiUnit: true, networkAdmin: true }).some((item) => item.href.startsWith("/unidades")));
 });

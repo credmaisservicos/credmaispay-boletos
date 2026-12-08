@@ -22,7 +22,7 @@ function BrandMark() {
 
 const NAVIGATION_CHANGED = "cmp-navigation-changed";
 type NavTab = { href: string; label: string; contextual?: boolean; description?: string };
-export type ShellNavGroup = { label: string; tools?: true; items: { href: string; label: string; icon: ReactNode; mobileIcon?: ReactNode; tabs: NavTab[] }[] };
+export type ShellNavGroup = { label: string; tools?: true; focus?: true; items: { href: string; label: string; icon: ReactNode; mobileIcon?: ReactNode; tabs: NavTab[] }[] };
 const subscribeNavigation = (change: () => void) => {
   window.addEventListener("storage", change);
   window.addEventListener(NAVIGATION_CHANGED, change);
@@ -184,14 +184,14 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
           <span className="workspace-avatar">{area === "operator" ? "CP" : (storeName ?? "L").slice(0, 1).toUpperCase()}</span>
           <span className="workspace-copy"><strong>{area === "operator" ? "CredMaisPay" : storeName ?? "Loja"}</strong><small>{area === "operator" ? "Painel de opera\u00e7\u00e3o" : "Unidade cadastrada"}</small></span>
         </div>
-        <nav className="sidebar-nav" aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
+        <nav className="sidebar-nav" data-network={groups.some((group) => group.focus) || undefined} aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
           {pinnedEntries.length > 0 && <div className="grid gap-px"><span className="sidebar-group-label">Fixados</span>{pinnedEntries.map((item) => <div key={item.href} className="sidebar-tool-row">
             <Link href={item.href} className="rail-button" aria-current={pathname === item.href ? "page" : undefined}><Pin size={16} aria-hidden /><span>{item.label}</span></Link>
             <button type="button" className="sidebar-tool-pin" aria-label={`Desafixar ${item.label}`} onClick={() => togglePin(item.href)}><X size={14} aria-hidden /></button>
           </div>)}</div>}
           {canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={18} /><span>Nova solicitação</span></Link>}
           {area === "store" && !blocked && <Link href="/loja/modulos" className="rail-button" aria-current={pathname === "/loja/modulos" ? "page" : undefined}><LayoutGrid size={16} aria-hidden /><span>Todos os módulos</span></Link>}
-          {groups.map((group) => {
+          {(pathname.startsWith("/unidades") && groups.some((group) => group.focus) ? groups.filter((group) => group.focus) : groups).map((group) => {
             const items = group.items.map((item) => {
               const { href, label, icon, tabs: itemTabs } = item;
               const active = current?.item === item;

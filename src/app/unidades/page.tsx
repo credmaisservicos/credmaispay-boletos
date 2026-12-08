@@ -96,7 +96,7 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
               })()}</div>
             <div className="grid gap-2">
               <UnitSelectButton unitId={item.store_id} className="button-primary" disabled={!item.active}>{affiliated?.is_head_office ? "Abrir Balcão da matriz" : current ? "Voltar ao Balcão" : "Abrir Balcão desta unidade"}</UnitSelectButton>
-              {affiliated?.active && item.active && <Link className="button-secondary" href={`/unidades/equipe?unidade=${item.store_id}`}>Gerenciar funcionários</Link>}
+              {affiliated?.active && item.active && <Link className="button-secondary" href={`/unidades/equipe?unidade=${item.store_id}`}>Administrar esta loja</Link>}
             </div>
           </li>;
         })}</ul>

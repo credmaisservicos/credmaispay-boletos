@@ -25,6 +25,13 @@ dialog.unit-return { width: 100%; max-width: none; height: 100%; max-height: non
 /* Network navigation: one row that scrolls sideways instead of wrapping into two. */
 .unit-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
 .unit-nav > * { flex: none; }
+.unit-nav-wrap { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-width: 0; }
+.unit-nav-wrap > nav { max-width: 100%; }
+.unit-nav-more[open] { flex-basis: 100%; }
+/* On a computer the sidebar lists these screens, except for a blocked store or one outside the network. */
+@media (min-width: 851px) { body:has(.sidebar-nav[data-network]) .units-in-store .unit-nav-wrap > nav { display: none; } }
+.unit-nav-more > summary { width: fit-content; cursor: pointer; }
+.unit-nav-more > nav { margin-top: 8px; }
 /* Network month at a glance and the numbers of each unit card. */
 .units-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .units-kpis > * { display: grid; gap: 4px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--ink); text-decoration: none; }

@@ -22,6 +22,11 @@ export default async function StartPage({ searchParams }: PageProps<"/inicio">) 
       if (!error && offer && typeof offer === "object" && !Array.isArray(offer)
         && typeof offer.id === "string" && offer.accepted === false) redirect("/loja/contratos");
     }
+    // The administrator of a network starts in the administration of the stores, not at the counter of one of them.
+    if (context.unit.multi) {
+      const { data: network } = await context.client.rpc("my_store_network");
+      if (Array.isArray(network) && (network as { is_head_office: boolean }[]).some((unit) => unit.is_head_office)) redirect("/unidades/equipe");
+    }
     redirect("/loja");
   }
   if (context.membership.role === "store_staff") redirect(context.unit.needsChoice ? "/unidades" : "/loja");

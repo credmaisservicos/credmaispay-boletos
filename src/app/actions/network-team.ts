@@ -18,7 +18,7 @@ const uuid = z.uuid();
 /** List of the unit the form was opened from; the page ignores a unit outside the network. */
 function returnPath(formData: FormData) {
   const from = uuid.safeParse(formData.get("unidade"));
-  return from.success ? `${page}?unidade=${from.data}` : page;
+  return from.success ? `${page}?unidade=${from.data}&aba=funcionarios` : page;
 }
 
 async function networkTeamClient(formData: FormData) {

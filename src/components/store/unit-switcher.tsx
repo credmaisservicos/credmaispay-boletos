@@ -24,7 +24,7 @@ export function UnitSwitcher({ units, currentId, networkAdmin = false }: { units
       {units.map((unit) => unit.id === currentId
         ? <p key={unit.id} className="unit-option is-current" aria-current="true"><Check size={14} aria-hidden /><span><strong>{unit.name}</strong><small>{unit.place}</small></span></p>
         : <UnitSelectButton key={unit.id} unitId={unit.id} className="unit-option" disabled={!unit.active}><span><strong>{unit.name}</strong><small>{unit.active ? unit.place : "Unidade inativa"}</small></span></UnitSelectButton>)}
-      <Link href="/unidades" className="unit-all">{networkAdmin ? "Matriz e filiais" : "Minhas unidades"}</Link>
+      <Link href={networkAdmin ? "/unidades/equipe" : "/unidades"} className="unit-all">{networkAdmin ? "Administração das lojas" : "Minhas unidades"}</Link>
     </div>
   </details>;
 }

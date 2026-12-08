@@ -86,12 +86,12 @@ try {
   ok("keyboard reaches the page controls with a visible focus", await b.evaluate(`(() => { const el = document.activeElement; return el && el !== document.body && getComputedStyle(el).outlineStyle !== "none" || el?.matches("a,button,input,select"); })()`));
 
   // 4. Team: network members, unit filter and an invitation pending acceptance.
-  await b.viewport(1440); await b.open("/unidades/equipe"); await theme("light"); await pause(1500);
+  await b.viewport(1440); await b.open("/unidades/equipe?busca=exemplo"); await theme("light"); await pause(1500);
   const team = await b.text("main");
   ok("team displays active and pending status", /Ativo/.test(team) && /Pendente/.test(team));
   ok("read-only team preview hides mutation controls", !/Reenviar convite|Novo funcionário/.test(team));
   await b.open("/unidades/equipe?unidade=00000000-0000-4000-8000-0000000000b2");
-  ok("team restores branch filter", await b.evaluate(`document.querySelector('input[name=unidade]')?.value`) === "00000000-0000-4000-8000-0000000000b2");
+  ok("team restores branch filter", await b.evaluate(`document.querySelector('select[name=unidade]')?.value`) === "00000000-0000-4000-8000-0000000000b2");
   for (const mode of ["light", "dark"]) for (const width of SIZES) {
     await front(); await b.viewport(width); await b.open("/unidades/equipe"); await theme(mode); await pause(700);
     ok(`team ${mode} ${width}: no horizontal scroll`, !(await overflow()));
