@@ -297,7 +297,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     <FinanceTools title="Ferramentas relacionadas" items={[
       { label: "Conciliação", description: "Investigue transferências, pagamentos e registros divergentes.", href: "/operador/conciliacao" },
       { label: "Auditoria de antecipações", description: "Veja aprovações, falhas e solicitações de reenvio registradas.", href: "/operador/auditoria?grupo=dinheiro&foco=antecipacoes" },
-      { label: "Tesouraria", description: "Consulte o saldo informado pelo Asaas antes de liberar pagamentos.", href: "/operador/tesouraria" },
+      { label: "Tesouraria", description: "Veja o que entrou e saiu pelo crediário no mês.", href: "/operador/tesouraria" },
       { label: "Lojas", description: "Confira a forma de recebimento cadastrada para a unidade.", href: "/operador/lojas" },
     ]} />
   </div>;

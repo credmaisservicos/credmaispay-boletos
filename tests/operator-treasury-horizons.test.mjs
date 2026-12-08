@@ -27,7 +27,6 @@ const projection = {
   ],
 };
 const response = data => ({ rpc: async name => { assert.equal(name, "operator_treasury_horizons"); return { data }; } });
-const production = { status: "available", environment: "production", cents: -1000 };
 
 test("forecast reads both rolling dates and rejects unsafe, invented or partial data", async () => {
   assert.deepEqual(await library.loadTreasuryHorizons(response(projection)), projection);
@@ -38,18 +37,20 @@ test("forecast reads both rolling dates and rejects unsafe, invented or partial 
   assert.equal(await library.loadTreasuryHorizons({ rpc: async () => ({ error: { message: "synthetic failure" } }) }), null);
 });
 
-test("headroom subtracts dated and undated commitments and requires exact production evidence", () => {
+test("the projection subtracts dated and undated commitments and never uses the account balance", () => {
   const [nextWeek, nextMonth] = projection.horizons;
-  assert.equal(library.projectedHeadroom(production, nextWeek), -400);
-  assert.equal(library.projectedHeadroom(production, nextMonth), null);
-  assert.equal(library.projectedHeadroom({ ...production, environment: "sandbox" }, nextWeek), null);
-  assert.equal(library.projectedHeadroom({ status: "unavailable" }, nextWeek), null);
-  assert.equal(library.projectedHeadroom({ ...production, cents: Number.MAX_SAFE_INTEGER }, nextWeek), null);
+  assert.equal(library.projectedResult(nextWeek), 600);
+  assert.equal(library.projectedResult(nextMonth), null);
 });
 
-test("Treasury uses the same authorized balance read for both horizons and keeps demo numbers out", async () => {
-  let preview = false, balanceReads = 0;
-  const calls = [];
+test("Treasury shows only the money of the app and keeps demo numbers out", async () => {
+  let preview = false;
+  const calls = [], filters = [];
+  const payouts = new Proxy({}, { get: (_target, method) => (...args) => {
+    if (method === "range") return Promise.resolve({ data: [{ amount_cents: 3000 }, { amount_cents: 1000 }], error: null });
+    filters.push([method, ...args]);
+    return payouts;
+  } });
   const { default: Page } = loadTs("src/app/operador/tesouraria/page.tsx", {
     "react/jsx-runtime": jsxRuntime, "next/link": { __esModule: true, default: "a" }, "lucide-react": { ChevronLeft: "i", ChevronRight: "i" },
     "@/components/operator/related-nav": { OperatorRelatedNav: () => null }, "@/components/operator/count-up": { CountUp: () => null },
@@ -59,26 +60,27 @@ test("Treasury uses the same authorized balance read for both horizons and keeps
       assert.equal(scope, "finance");
       return { membership: { operator_role: "finance" }, client: { rpc: async name => {
         calls.push(name);
-        return { data: name === "operator_treasury_horizons" ? projection : null };
-      } } };
+        return { data: { operator_treasury_horizons: projection, operator_treasury_summary: { net_cents: 9000, transfer_fees_cents: 100 } }[name] ?? null };
+      }, from: table => { assert.equal(table, "store_payouts"); return payouts; } } };
     } },
-    "@/lib/operator/treasury-horizons": library, "@/lib/operator/finance-view": { shiftMonth: () => "2026-12" },
-    "@/lib/operator-modules-balance": { readOperatorBalance: async () => { balanceReads++; return preview ? { status: "unconfigured" } : production; } },
-    "@/lib/operator-modules": { operatorMonthRange: () => null }, "@/lib/preview/client": { isPreviewMode: async () => preview },
+    "@/lib/queries/batch": loadTs("src/lib/queries/batch.ts"), "@/lib/operator/treasury-horizons": library, "@/lib/operator/finance-view": { shiftMonth: () => "2026-12" },
+    "@/lib/operator-modules": { operatorMonthRange: month => month ? { from: "2026-11-01", to: "2026-11-30" } : null }, "@/lib/preview/client": { isPreviewMode: async () => preview },
     "@/lib/ui/labels": labels, "./treasury-horizons": component,
   });
   const render = async () => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
   const page = await render();
   assert.match(page, /D\+7/);
   assert.match(page, /D\+30/);
-  assert.match(page, /-400 c/);
+  assert.match(page, /<strong>600 c/);
+  assert.match(page, /4900 c/);
+  assert.deepEqual(filters.find(([method]) => method === "eq"), ["eq", "status", "completed"]);
+  assert.doesNotMatch(page, /Disponível no Asaas/);
   assert.match(page, /Sem histórico comparável/);
   assert.match(page, /Calendário de vencimentos futuros/);
-  assert.equal(balanceReads, 1);
   assert.equal(calls.filter(name => name === "operator_treasury_horizons").length, 1);
   preview = true;
   const demo = await render();
   assert.match(demo, /A projeção usa registros da operação em produção/);
-  assert.doesNotMatch(demo, /D\+7|-400 c/);
+  assert.doesNotMatch(demo, /D\+7|<strong>600 c/);
   assert.equal(calls.filter(name => name === "operator_treasury_horizons").length, 1);
 });

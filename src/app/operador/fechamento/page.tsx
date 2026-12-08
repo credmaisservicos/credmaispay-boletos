@@ -116,7 +116,7 @@ export default async function MonthlyClosingPage({ searchParams }: { searchParam
     <FinanceTools title="Ferramentas do fechamento" items={[
       ...(canFinance ? [
         { label: "Custos operacionais", description: "Confira o efeito de despesas e tarifas na competência.", href: `/operador/custos?mes=${month}` },
-        { label: "Tesouraria", description: "Veja saldo no Asaas e compromissos atuais.", href: `/operador/tesouraria?mes=${month}` },
+        { label: "Tesouraria", description: "Veja o que entrou e saiu pelo crediário e os compromissos atuais.", href: `/operador/tesouraria?mes=${month}` },
       ] : []),
       { label: "Vencidas", description: "Consulte parcelas em atraso e baixas como perda.", href: "/operador/vencidas" },
     ]} />

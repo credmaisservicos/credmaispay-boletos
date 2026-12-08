@@ -26,30 +26,6 @@ test('commercial returns reject impossible dates rather than normalizing them', 
   assert.equal(operatorValidDate('2024-02-29'), true);
   assert.equal(operatorValidDate('2026-11-09'), true);
 });
-function balanceModule({ authorized = true, configured = true, preview = false, payload = { balance: '12.34' }, fail = false } = {}) {
-  const file = new URL('../src/lib/operator-modules-balance.ts', import.meta.url);
-  assert.ok(existsSync(file), 'protected balance reader exists');
-  const js = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  let calls = 0;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', js)(name => {
-    if (name === 'server-only') return {};
-    if (name.includes('/preview/')) return { isPreviewMode: async () => preview };
-    if (name.includes('/context')) return { requireOperatorPermission: async permission => { assert.equal(permission, 'finance'); if (!authorized) throw Error('denied'); } };
-    return { getBankConfig: () => configured ? { environment: 'production' } : null, asaasRequest: async (_config, path, method) => { calls++; assert.equal(path, '/finance/balance'); assert.equal(method, 'GET'); if (fail) throw Error('secret'); return payload; } };
-  }, module, module.exports);
-  return { read: module.exports.readOperatorBalance, calls: () => calls };
-}
-test('balance reader authenticates before GET and never invents a zero balance', async () => {
-  const denied = balanceModule({ authorized: false }); await assert.rejects(denied.read()); assert.equal(denied.calls(), 0);
-  const disabled = balanceModule({ configured: false }); assert.deepEqual(await disabled.read(), { status: 'unconfigured' }); assert.equal(disabled.calls(), 0);
-  const preview = balanceModule({ preview: true }); assert.deepEqual(await preview.read(), { status: 'unconfigured' }); assert.equal(preview.calls(), 0);
-  assert.deepEqual(await balanceModule().read(), { status: 'available', cents: 1234, environment: 'production' });
-  assert.deepEqual(await balanceModule({ payload: { balance: '-1.07' } }).read(), { status: 'available', cents: -107, environment: 'production' });
-  assert.deepEqual(await balanceModule({ payload: { balance: '-0.00' } }).read(), { status: 'available', cents: 0, environment: 'production' });
-  for (const options of [{ fail: true }, { payload: {} }, { payload: { balance: 1.234 } }, { payload: { balance: '-1.234' } }]) assert.deepEqual(await balanceModule(options).read(), { status: 'unavailable' });
-});
-
 test('prospect board moves one stage at a time and stops at the ends', () => {
   const { prospectStep } = load();
   assert.equal(prospectStep('new', 1), 'contacted');

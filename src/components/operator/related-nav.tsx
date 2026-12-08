@@ -23,7 +23,7 @@ const groups = [
     label: "Visões financeiras",
     views: [
       { key: "financeiro", href: "/operador/financeiro", label: "Financeiro de hoje", description: "Veja os pagamentos e as antecipações que pedem atenção." },
-      { key: "tesouraria", href: "/operador/tesouraria", label: "Tesouraria", description: "Confira o saldo Asaas e os compromissos já registrados.", permission: "finance" },
+      { key: "tesouraria", href: "/operador/tesouraria", label: "Tesouraria", description: "Confira entradas, saídas e compromissos do crediário.", permission: "finance" },
       { key: "fechamento", href: "/operador/fechamento", label: "Fechamento", description: "Concilie os registros do mês e exporte o demonstrativo." },
     ],
   },

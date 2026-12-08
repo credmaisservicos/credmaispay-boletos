@@ -206,7 +206,7 @@ export default async function OperatorReportsPage({ searchParams }: { searchPara
       { label: "Fechamento mensal", description: "Confira o demonstrativo mensal e os Pix efetivamente enviados.", href: "/operador/fechamento" },
       ...(operatorCan(membership.operator_role, "finance") ? [{ label: "Composição dos recebimentos", description: "Veja principal, acréscimo, mora, estornos e custo registrado de bureau.",
         href: `/operador/relatorios/recebimentos?${new URLSearchParams({ de: from, ate: to, ...(filters.store ? { loja: filters.store } : {}), ...(filters.segment ? { segmento: filters.segment } : {}) })}` }] : []),
-      { label: "Tesouraria", description: "Consulte saldo no Asaas, compromissos e projeções.", href: "/operador/tesouraria" },
+      { label: "Tesouraria", description: "Consulte entradas, saídas, compromissos e projeções do crediário.", href: "/operador/tesouraria" },
       { label: "Parcelas vencidas", description: "Localize a parcela e confira encargos e registro de pagamento.", href: "/operador/vencidas" },
     ]} />
   </div>;

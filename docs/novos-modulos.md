@@ -3,7 +3,7 @@
 ## Operador
 
 - **Custos e resultado**: despesas por competência, categoria e situação. As despesas são registros de gestão; marcar como paga não envia dinheiro. As tarifas registradas do Asaas pertencem à CredMaisPay e aparecem separadamente, sem descontar repasses.
-- **Tesouraria Asaas**: consulta de saldo do provedor e compromissos internos. Saldo indisponível/configuração pendente nunca significa zero. Valores projetados não são saldo garantido; a página não realiza transferências.
+- **Tesouraria**: o que entrou e saiu pelo crediário no mês e os compromissos internos. O saldo da conta Asaas não aparece, porque a conta também movimenta valores de fora do app (decisão do usuário em 2026-12-08). Valores projetados não são saldo garantido; a página não realiza transferências.
 - **Prospecção**: possíveis lojas, responsável, etapa e próximo retorno. A conversão comercial encaminha ao cadastro normal; não ativa uma loja nem concede acesso automaticamente.
 
 Custos/tesouraria exigem financeiro ou administrador. Prospecção exige administrador.
