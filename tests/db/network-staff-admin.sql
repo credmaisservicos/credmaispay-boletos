@@ -104,6 +104,9 @@ reset role;
 do $$
 declare seller uuid := current_setting('qa.na.seller')::uuid;
 begin
+  if exists (select 1 from public.security_events where event_type = 'password.reset_requested' and store_id is distinct from current_setting('qa.net.root')::uuid) then
+    raise exception 'password request recorded outside the head office';
+  end if;
   if exists (select 1 from auth.sessions where user_id in (seller, current_setting('qa.net.local')::uuid)) then raise exception 'sessions survived'; end if;
   if not exists (select 1 from auth.sessions where user_id = current_setting('qa.na.mixed')::uuid) then raise exception 'outside sessions ended'; end if;
   if (select (active, staff_profile, staff_permissions) from public.user_memberships where user_id = seller) is distinct from (false, 'vendedor'::text, '{"clientes_exportar": false}'::jsonb) then

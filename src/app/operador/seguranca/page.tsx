@@ -11,7 +11,7 @@ import { describeSettingsChange } from "@/lib/operator/setting-labels";
 import { OPERATOR_ROLE_LABELS, operatorCan, type OperatorRole } from "@/lib/operator/permissions";
 import "./seguranca.css";
 
-const SECURITY_TYPES: Record<string, string> = { "settings.changed": "Configuração alterada", "sessions.ended": "Sessões encerradas", "lgpd.anonymized": "Dados anonimizados (LGPD)" };
+const SECURITY_TYPES: Record<string, string> = { "settings.changed": "Configuração alterada", "sessions.ended": "Sessões encerradas", "password.reset_requested": "Link de nova senha enviado pela matriz", "lgpd.anonymized": "Dados anonimizados (LGPD)" };
 const AUDIT_TYPES: Record<string, string> = { "installment.paid_manual": "Baixa manual", "installment.cancelled": "Parcela cancelada", "installment.written_off": "Baixa como perda", "store.fees_changed": "Condições da loja alteradas" };
 const TYPES = { ...SECURITY_TYPES, ...AUDIT_TYPES };
 const LIMIT = 200;
@@ -28,6 +28,7 @@ function describe(row: Row, who: (id: string | null | undefined) => string) {
   switch (row.event_type) {
     case "settings.changed": return describeSettingsChange(details);
     case "sessions.ended": return `De ${who(row.target_user_id)} · ${Number(details.sessions ?? 0)} sessão(ões)`;
+    case "password.reset_requested": return `Para ${who(row.target_user_id)}`;
     case "lgpd.anonymized": return `${Number(details.records ?? 0)} cadastro(s) anonimizado(s)`;
     case "store.fees_changed": return `Comissão ${bps(details.commission_from)} → ${bps(details.commission_to)} · mensalidade ${cents(details.monthly_fee_from)} → ${cents(details.monthly_fee_to)}`;
     default: return [...part("Parcela", "installment_number"), ...part("Valor", "amount_cents", (input) => formatCents(Number(input))), ...part("Recebido", "received_cents", (input) => formatCents(Number(input))), ...part("Pago em", "paid_on"), ...part("Motivo", "reason"), ...part("Observação", "note")].join(" · ");

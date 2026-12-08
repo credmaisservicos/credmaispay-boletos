@@ -273,7 +273,7 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
           {controls?.error && <p className="panel-error" role="alert">Não foi possível conferir a situação das contas. Inativar e encerrar sessões ficam indisponíveis. <RetryButton /></p>}
           {team.length > 0
             ? <ul className="m-0 grid list-none gap-3 p-0">{team.slice(0, pageSize).map((member) =>
-              <MemberCard key={member.user_id} member={member} control={controlBy.get(member.user_id)} units={units} readOnly={preview} openUnit={selectedUnit} />)}</ul>
+              <MemberCard key={`${selectedUnit}:${member.user_id}`} member={member} control={controlBy.get(member.user_id)} units={units} readOnly={preview} openUnit={selectedUnit} />)}</ul>
             : <p className="units-panel">{search || selectedStatus ? "Nenhum funcionário neste filtro." : "Nenhum funcionário nesta unidade. Use Novo funcionário para convidar o primeiro."}</p>}
           {(page > 1 || team.length > pageSize) && <nav className="audit-pager" aria-label="Páginas da equipe">
             <div>{page > 1 && <Link className="button-secondary" href={href({ page: page - 1 })}>Anterior</Link>}</div>

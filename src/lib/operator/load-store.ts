@@ -27,7 +27,7 @@ export async function loadOperatorStore(
   const today = todayInBrazil();
   const [{ data: storeRow }, { data: memberships }, { data: activity }, query, { data: fees }, { data: billing }, { data: blocked }, { data: openFee, error: openFeeError }, { data: payoutAccount, error: payoutAccountError }] = await Promise.all([
     client.from("stores").select("id, name, slug, active, created_at, segment, payout_method, commission_rate_bps, monthly_fee_cents, monthly_fee_since, setup_fee_cents, parent_store_id").eq("id", id).maybeSingle(),
-    client.from("user_memberships").select("user_id, role, active, created_at").eq("store_id", id).order("created_at", { ascending: true }),
+    client.from("user_memberships").select("user_id, role, active, created_at, network_blocked_at").eq("store_id", id).order("created_at", { ascending: true }),
     client.from("audit_events").select("event_type, details, created_at").eq("store_id", id).order("created_at", { ascending: false }).limit(60),
     searchParams,
     client.from("store_fees").select("id, kind, reference_month, amount_cents, due_on, status, charge_id, pix_copy_paste, charge_expires_at").eq("store_id", id).order("due_on", { ascending: false }).limit(24),

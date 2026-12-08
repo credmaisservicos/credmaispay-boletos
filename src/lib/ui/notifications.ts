@@ -30,6 +30,7 @@ const LGPD_KINDS: Record<string, string> = { acesso: "acesso", correcao: "corre�
 const SENSITIVE_ACTIONS: Record<string, string> = {
   "installment.paid_manual": "baixa manual de parcela", "installment.cancelled": "parcela cancelada", "installment.written_off": "baixa como perda",
   "store.fees_changed": "condições da loja alteradas", "settings.changed": "configurações alteradas", "sessions.ended": "sessões encerradas",
+  "password.reset_requested": "link de nova senha pedido pela matriz",
   "lgpd.anonymized": "dados de cliente anonimizados",
 };
 
