@@ -5,7 +5,7 @@ export const API_COLLECTION_PATH = `${API_DOCS_PATH}/colecao.json`;
 
 export const apiGuideSections = [
   { title: "Autenticação e ambiente", paragraphs: [
-    "Em Minha loja › Integrações, o responsável da unidade confirma o código de segurança e cria uma chave com os escopos necessários. O segredo aparece uma vez. Guarde em um cofre e envie Authorization: Bearer seguido da chave.",
+    "Em Configurações › Integrações, o responsável da unidade confirma o código de segurança e cria uma chave com os escopos necessários. O segredo aparece uma vez. Guarde em um cofre e envie Authorization: Bearer seguido da chave.",
     "Endereço: https://crediario.sejacredmais.com/api/v1. Teste a chave com GET /api/v1/catalogo?desde=2020-01-01T00:00:00-03:00. Uma chave revogada deixa de funcionar na hora.",
   ] },
   { title: "Limites, datas e valores", paragraphs: [
@@ -25,7 +25,7 @@ export const apiGuideSections = [
 
 export const webhookGuide = {
   paragraphs: [
-    "Em Minha loja › Integrações, confirme o endereço HTTPS público na porta 443 com a verificação em duas etapas. Guarde o segredo de assinatura em um cofre. O painel o mostra uma vez. Clientes e documentos não entram no corpo do webhook.",
+    "Em Configurações › Integrações, confirme o endereço HTTPS público na porta 443 com a verificação em duas etapas. Guarde o segredo de assinatura em um cofre. O painel o mostra uma vez. Clientes e documentos não entram no corpo do webhook.",
     "Leia X-CredMaisPay-Signature no formato t=<segundos Unix>,v1=<hexadecimal>. Calcule HMAC-SHA256 de t + '.' + corpo UTF-8 original. Use o segredo como texto UTF-8 e compare em tempo constante. Rejeite assinaturas antigas ou inválidas antes de usar o JSON.",
     "Use o id do evento para ignorar duplicatas. Responda com HTTP 2xx após gravar o recebimento. As tentativas automáticas usam espera crescente por até 24 horas. O histórico permite reenviar falhas com o mesmo id.",
     "Sincronização: chame a listagem com alterados_desde e repita com next_cursor enquanto has_more for verdadeiro. Guarde o último next_cursor e use-o na próxima rodada com a mesma data. Alterações aparecem após 1 minuto. Cadastros arquivados vêm com archived verdadeiro e produtos desativados com active falso.",

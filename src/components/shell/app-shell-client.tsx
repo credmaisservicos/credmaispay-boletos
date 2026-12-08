@@ -22,7 +22,7 @@ function BrandMark() {
 
 const NAVIGATION_CHANGED = "cmp-navigation-changed";
 type NavTab = { href: string; label: string; contextual?: boolean; description?: string };
-export type ShellNavGroup = { label: string; tools?: true; focus?: true; items: { href: string; label: string; icon: ReactNode; mobileIcon?: ReactNode; tabs: NavTab[] }[] };
+export type ShellNavGroup = { label: string; tools?: true; focus?: true; collapsible?: true; items: { href: string; label: string; icon: ReactNode; mobileIcon?: ReactNode; tabs: NavTab[] }[] };
 const subscribeNavigation = (change: () => void) => {
   window.addEventListener("storage", change);
   window.addEventListener(NAVIGATION_CHANGED, change);
@@ -160,8 +160,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
     .sort((x, y) => y.tab.href.length - x.tab.href.length)[0];
   const currentGroup = routeGroups.find((group) => current && group.items.some((item) => item === current.item));
   const tabs = mobileHrefs.flatMap((href) => groups.flatMap((group) => group.items.filter((item) => item.href === href)));
-  const storeShortcutCurrent = area === "store" && !blocked && tabs.some((item) => currentGroup?.items.includes(item));
-  const moreIsCurrent = current && !tabs.includes(current.item) && !storeShortcutCurrent;
+  const moreIsCurrent = current && !tabs.includes(current.item);
   const visibleTabs = current?.item.tabs.filter((tab) => !tab.contextual || tab === current.tab) ?? [];
 
   // Store module pages carry their title in the top bar (one bar, as in the approved mockup); detail pages keep their own heading.
@@ -190,8 +189,9 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
             <button type="button" className="sidebar-tool-pin" aria-label={`Desafixar ${item.label}`} onClick={() => togglePin(item.href)}><X size={14} aria-hidden /></button>
           </div>)}</div>}
           {canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={18} /><span>Nova solicitação</span></Link>}
-          {area === "store" && !blocked && <Link href="/loja/modulos" className="rail-button" aria-current={pathname === "/loja/modulos" ? "page" : undefined}><LayoutGrid size={16} aria-hidden /><span>Todos os módulos</span></Link>}
-          {(pathname.startsWith("/unidades") && groups.some((group) => group.focus) ? groups.filter((group) => group.focus) : groups).map((group) => {
+          {(pathname.startsWith("/unidades") && groups.some((group) => group.focus) ? groups.filter((group) => group.focus)
+            // Inside a store, the network administrator needs only the way back to the administration.
+            : groups.map((group) => group.focus ? { ...group, items: group.items.slice(0, 1) } : group)).map((group) => {
             const items = group.items.map((item) => {
               const { href, label, icon, tabs: itemTabs } = item;
               const active = current?.item === item;
@@ -200,7 +200,13 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
               const pinned = preferences.pinned.includes(href);
               return group.tools && key ? <div key={href} className="sidebar-tool-row">{link}<button type="button" className="sidebar-tool-pin" aria-label={`${pinned ? "Desafixar" : "Fixar"} ${label}`} aria-pressed={pinned} onClick={() => togglePin(href)}><Pin size={14} aria-hidden /></button></div> : link;
             });
-            return <div key={group.label} className="grid gap-px"><span className="sidebar-group-label">{group.label}</span>{items}</div>;
+            if (!group.tools && !group.collapsible) return <div key={group.label} className="grid gap-px"><span className="sidebar-group-label">{group.label}</span>{items}</div>;
+            const open = group.label === currentGroup?.label || (group.tools && pathname === "/loja/modulos");
+            return <details key={`${group.label}:${open}`} className="sidebar-fold" open={open}>
+              <summary className="sidebar-group-label"><span>{group.label}</span>{badge(...group.items.flatMap((item) => item.tabs.map((tab) => tab.href)))}</summary>
+              <div className="grid gap-px">{items}
+                {area === "store" && group.tools && <Link href="/loja/modulos" className="rail-button" aria-current={pathname === "/loja/modulos" ? "page" : undefined}><LayoutGrid size={16} aria-hidden /><span>Todos os módulos</span></Link>}</div>
+            </details>;
           })}
           <span className="rail-spacer" />
         </nav>
@@ -232,9 +238,8 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
         {tabs.map((item) => {
           const { href, label, mobileIcon, tabs: moduleTabs } = item;
-          const group = area === "store" && !blocked ? groups.find((entry) => entry.items.includes(item)) : undefined;
-          const active = moduleTabs.some((tab) => tab === current?.tab) ? "page" : group && group === currentGroup ? "location" : undefined;
-          return <Link key={href} href={href} aria-current={active}><i className="tab-icon" aria-hidden="true">{mobileIcon}</i><span>{group?.label ?? label}</span>{area === "store" && badge(href)}</Link>;
+          const active = moduleTabs.some((tab) => tab === current?.tab) ? "page" : undefined;
+          return <Link key={href} href={href} aria-current={active}><i className="tab-icon" aria-hidden="true">{mobileIcon}</i><span>{label}</span>{area === "store" && badge(href)}</Link>;
         })}
         <button type="button" onClick={openMenu} aria-controls="app-navigation" aria-expanded={menuOpen} aria-current={moreIsCurrent ? "location" : undefined}><i className="tab-icon" aria-hidden="true"><Menu size={20} /></i><span>Mais</span></button>
       </nav>}

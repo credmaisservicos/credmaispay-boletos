@@ -25,7 +25,7 @@ export default async function StoreLateCustomersPage({ searchParams }: { searchP
   const pageHref = (n: number) => `/loja/cobrancas?${new URLSearchParams([...filters.query, ["pagina", String(n)]])}`;
   const exportHref = `/loja/cobrancas/exportar${filters.query.size ? `?${filters.query}` : ""}`;
   return <div className="page-content store-list-page ob-page cb-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Dinheiro" href="/loja/modulos#dinheiro">Em atraso</StoreCrumb><h1>Clientes em atraso</h1></div>
+    <header className="ob-hello"><div><StoreCrumb parent="Financeiro" href="/loja/financeiro">Em atraso</StoreCrumb><h1>Clientes em atraso</h1></div>
       <div className="ob-acts"><Link className="ob-btn" href="/loja/clientes?filtro=atraso">Buscar em Clientes</Link>
         {canExport && data && <Link className="ob-btn" href={exportHref} prefetch={false}><Download size={16} aria-hidden />Exportar CSV</Link>}
       </div>

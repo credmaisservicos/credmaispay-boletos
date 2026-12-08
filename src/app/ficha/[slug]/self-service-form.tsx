@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Camera, CheckCircle2, LoaderCircle } from "lucide-react";
 import { fillAddressFromCep, UFS } from "@/lib/ui/cep";
 import { customerFieldError } from "@/lib/ui/field-checks";
@@ -30,6 +31,8 @@ LABELS.buyer_cnpj = "CNPJ da empresa";
 LABELS.buyer_legal_name = "razão social";
 LABELS.buyer_address = "endereço da empresa";
 
+const OPTIONAL_FIELDS = new Set(["email", "postal_code", "state", "monthly_income"]);
+
 /** Customer self-service credit form: data first, then the document photos (phone camera). */
 export function SelfServiceForm({ slug, storeName, source = "", referral = "", allowCompanyBuyer = false, turnstileSiteKey }: { slug: string; storeName: string; source?: string; referral?: string; allowCompanyBuyer?: boolean; turnstileSiteKey?: string }) {
   const [buyerType, setBuyerType] = useState(allowCompanyBuyer ? "company" : "individual");
@@ -39,6 +42,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
   const [message, setMessage] = useState("");
   const [invalidFields, setInvalidFields] = useState<string[]>([]);
   const [cpfError, setCpfError] = useState("");
+  const [optionalOpen, setOptionalOpen] = useState(false);
   const [uploadUrl, setUploadUrl] = useState<string | null>(null);
   const [challenge, setChallenge] = useState("");
   const [challengeAttempt, setChallengeAttempt] = useState(0);
@@ -84,6 +88,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
       setInvalidFields(invalid);
       const fields = invalid.map((key) => LABELS[key] ?? key).join(", ");
       setMessage(`${ERRORS[result.error ?? ""] ?? "Não foi possível enviar agora. Confira a internet e tente de novo, ou fale com a loja no WhatsApp abaixo."}${fields ? ` (${fields})` : ""}`);
+      if (invalid.some((key) => OPTIONAL_FIELDS.has(key))) flushSync(() => setOptionalOpen(true));
       const firstField = formElement.elements.namedItem(invalid[0] ?? "");
       if (firstField instanceof HTMLElement) firstField.focus();
       return;
@@ -97,7 +102,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
     <h2 ref={confirmation} tabIndex={-1}>Ficha enviada para a {storeName}!</h2>
     <p className="capp-muted">{company ? "Envie o RG ou a CNH do representante, o comprovante de endereço, os extratos dos últimos três meses e o documento que comprova os poderes de representação." : "Agora as fotos dos documentos: RG ou CNH, comprovante de endereço e comprovante de renda (holerite ou extratos dos últimos 3 meses). Assim a análise fica mais rápida."}</p>
     <a className="capp-button" href={uploadUrl}><Camera size={18} /> Enviar fotos dos documentos</a>
-    <p className="capp-muted">O link das fotos vale por 3 dias. A loja entra em contato com você.</p>
+    <p className="capp-muted">O link das fotos vale por 3 dias. Ele também pode chegar no seu WhatsApp. Se não chegar, envie as fotos agora por aqui.</p>
   </section>;
 
   return <form onSubmit={submit} className="capp-card capp-form" aria-busy={busy}>
@@ -109,7 +114,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
       {company && <BuyerCompanyFields prefix="f-company" />}
     </>}
     <h2 className="capp-form-title">{company ? "Dados do representante" : "Seus dados"}</h2>
-    <p className="capp-muted">{company ? "Informe o CPF e o contato de quem representa a empresa. A proposta de compra será feita no CNPJ informado." : "Tenha em mãos seu CPF e número de celular. Prepare também os documentos de identidade, endereço e renda para enviar após a ficha."}</p>
+    <p className="capp-muted">{company ? "Informe o CPF e o contato de quem representa a empresa. A proposta de compra será feita no CNPJ informado." : "Leva cerca de um minuto. Depois você envia as fotos dos documentos."}</p>
     <label htmlFor="f-name">{company ? "Nome completo do representante" : "Nome completo"}</label>
     <input id="f-name" name="full_name" autoComplete="name" required minLength={5} maxLength={180} aria-invalid={invalidFields.includes("full_name") || undefined} />
     <label htmlFor="f-cpf">{company ? "CPF do representante" : "CPF"}</label>
@@ -118,13 +123,21 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
       placeholder="000.000.000-00" required minLength={14} maxLength={14} aria-invalid={Boolean(cpfError) || invalidFields.includes("cpf") || undefined} aria-describedby={cpfError ? "public-cpf-error" : undefined} />
     {cpfError && <p id="public-cpf-error" className="field-error" role="alert">{cpfError}</p>}
     <div className="capp-form-row">
-      <div><label htmlFor="f-birth">Nascimento (opcional)</label><input id="f-birth" name="birth_date" type="date" autoComplete="bday" aria-invalid={invalidFields.includes("birth_date") || undefined} /></div>
+      <div><label htmlFor="f-birth">Nascimento</label><input id="f-birth" name="birth_date" type="date" autoComplete="bday" aria-invalid={invalidFields.includes("birth_date") || undefined} /></div>
       <div><label htmlFor="f-phone">Celular (WhatsApp)</label><input id="f-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(11) 99999-9999" required aria-invalid={invalidFields.includes("phone") || undefined} onChange={(event) => { event.currentTarget.value = maskPhone(event.currentTarget.value); }} /></div>
     </div>
-    <label htmlFor="f-email">E-mail (opcional)</label>
-    <input id="f-email" name="email" type="email" autoComplete="email" aria-invalid={invalidFields.includes("email") || undefined} />
+    <div className="capp-form-row">
+      <div><label htmlFor="f-product">O que quer comprar</label><input id="f-product" name="product" maxLength={200} placeholder={allowCompanyBuyer ? "Ex.: 4 pneus 205/55 R16" : "Ex.: óculos de grau"} /></div>
+      <div><label htmlFor="f-amount">Valor aproximado (R$)</label><input id="f-amount" name="amount" inputMode="decimal" placeholder="1.200,00" aria-invalid={invalidFields.includes("amount") || undefined} /></div>
+    </div>
 
-    <h2 className="capp-form-title">{company ? "Endereço do representante (opcional)" : "Endereço (opcional)"}</h2>
+    {/* Everything optional waits here; the store completes it with the customer when needed. A rejected field opens it. */}
+    <details className="capp-form-more" open={optionalOpen} onToggle={(event) => setOptionalOpen(event.currentTarget.open)}>
+    <summary className="disclosure-button">Adiantar endereço e renda (opcional)</summary>
+    <label htmlFor="f-email">E-mail</label>
+    <input id="f-email" name="email" type="email" autoComplete="email" onInvalid={() => flushSync(() => setOptionalOpen(true))} aria-invalid={invalidFields.includes("email") || undefined} />
+
+    <h2 className="capp-form-title">{company ? "Endereço do representante" : "Endereço"}</h2>
     <div className="capp-form-row">
       <div><label htmlFor="f-cep">CEP</label><input id="f-cep" name="postal_code" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" aria-invalid={invalidFields.includes("postal_code") || undefined} onChange={(event) => { event.currentTarget.value = maskCep(event.currentTarget.value); void fillAddressFromCep(event.currentTarget, { street: "address_line", neighborhood: "neighborhood", city: "city", state: "state" }); }} /></div>
       <div><label htmlFor="f-number">Número</label><input id="f-number" name="address_number" maxLength={30} /></div>
@@ -140,18 +153,14 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
       <div><label htmlFor="f-state">UF</label><select id="f-state" name="state" autoComplete="address-level1" defaultValue="" aria-invalid={invalidFields.includes("state") || undefined}><option value="">Selecione</option>{UFS.map((uf) => <option key={uf}>{uf}</option>)}</select></div>
     </div>
 
-    <h2 className="capp-form-title">{company ? "Compra (opcional)" : "Renda e compra (opcional)"}</h2>
+    {!company && <h2 className="capp-form-title">Renda</h2>}
     {!company && <div className="capp-form-row">
       <div><label htmlFor="f-job">Profissão</label><input id="f-job" name="occupation" maxLength={120} /></div>
-      <div><label htmlFor="f-income">Renda mensal (R$)</label><input id="f-income" name="monthly_income" inputMode="decimal" placeholder="2.500,00" /></div>
+      <div><label htmlFor="f-income">Renda mensal (R$)</label><input id="f-income" name="monthly_income" inputMode="decimal" placeholder="2.500,00" aria-invalid={invalidFields.includes("monthly_income") || undefined} /></div>
     </div>}
-    <div className="capp-form-row">
-      <div><label htmlFor="f-product">O que quer comprar</label><input id="f-product" name="product" maxLength={200} placeholder={allowCompanyBuyer ? "Ex.: 4 pneus 205/55 R16" : "Ex.: óculos de grau"} /></div>
-      <div><label htmlFor="f-amount">Valor aproximado (R$)</label><input id="f-amount" name="amount" inputMode="decimal" placeholder="1.200,00" /></div>
-    </div>
-
-    <label htmlFor="f-visit">Quando prefere ir à loja? (opcional)</label>
+    <label htmlFor="f-visit">Quando prefere ir à loja?</label>
     <select id="f-visit" name="preferred_visit" defaultValue=""><option value="">Tanto faz</option><option>Hoje</option><option>Amanhã</option><option>Esta semana, de manhã</option><option>Esta semana, à tarde</option><option>No fim de semana</option><option>Prefiro que a loja me chame</option></select>
+    </details>
     <label className="capp-check"><input type="checkbox" name="consent" value="yes" required /> {company ? `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar a proposta de crédito da empresa que represento.` : `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar meu crédito.`}</label>
     {turnstileSiteKey && <TurnstileChallenge key={challengeAttempt} siteKey={turnstileSiteKey} action="ficha" onToken={setChallenge} />}
     {message && <p className="capp-toast is-bad" role="alert">{message}</p>}

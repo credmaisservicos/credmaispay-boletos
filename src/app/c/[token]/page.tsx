@@ -122,6 +122,9 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
   // eslint-disable-next-line react-hooks/purity -- This dynamic portal must compare Pix expiry using the current request time.
   const readAt = Date.now();
   const expiredPix = Boolean(!cardLink && data.entry_pix && data.entry_pix_expires_at && Date.parse(data.entry_pix_expires_at) <= readAt);
+  // No installment can be paid yet: one notice instead of the same sentence on every row.
+  const waitingCharges = canPay && !paymentsPaused && data.installments.some((item) => item.status !== "paid" && item.status !== "cancelled")
+    && data.installments.every((item) => item.status === "paid" || item.status === "cancelled" || (!item.boleto_url?.startsWith("https://") && !item.digitable_line && (!pix || item.has_boleto_charge)));
   const dueDates = data.installments.map((item) => item.due_on).sort();
   const contractPending = contract?.status === "pending" && data.sale_status === "active";
   const identity = contractPending && contract?.identity_required ? await identityStep(token) : null;
@@ -136,7 +139,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       {paymentReviewPending && <p className="status-explainer" role="status">Comprovante em verificação. Os pagamentos estão pausados até a loja concluir a conferência.</p>}
       {paymentUpdatePending && <p className="status-explainer" role="status">Estamos atualizando suas cobranças. Aguarde alguns minutos antes de tentar pagar novamente.</p>}
       {contractPending && <>
-        <p className="status-explainer">Confira os dados da compra e revise o contrato. Após confirmar o aceite, acompanhe as parcelas e a entrada, se houver, por este link.</p>
+        <p className="status-explainer">{contract?.identity_required ? "São dois passos: confirmar sua identidade e aceitar o contrato." : "Confira os valores, leia o termo e aceite o contrato."} Depois, este mesmo link mostra as parcelas.</p>
         <div className="inline-actions"><a href="#contrato" className="button-primary">{identity === "collect" || identity === "retry" ? "Confirmar identidade" : identity === null || identity === "ready" ? "Revisar e aceitar contrato" : "Revisar contrato"}</a></div>
       </>}
       {!canPay && data.sale_status === "active" && !contractPending && <p className="status-explainer" role="status">Aguarde a confirmação do contrato para liberar os pagamentos desta compra.</p>}
@@ -175,12 +178,12 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         firstDue: dueDates[0] ?? null, lastDue: dueDates.at(-1) ?? null, frequency: isPaymentFrequency(data.payment_frequency) ? PAYMENT_FREQUENCY_LABELS[data.payment_frequency] : null,
         feeBps: data.late_fee_bps, interestBps: data.late_interest_monthly_bps,
       }} />}
+      <ContractDocument body={contract.body} pdfHref={`/c/${token}/contrato`} accepted={contract.status === "accepted"} />
       {identity === "collect" || identity === "retry" ? <>
         <h3>Confirme sua identidade</h3>
         {identity === "retry" && <p className="info-banner" role="status">Precisamos de novas fotos do documento e do rosto. Envie a captura para continuar.</p>}
         <CaptureForm token={token} contract={{ sha256: contract.sha256, documentOcr: contractDocumentOcrEnabled() }} />
       </> : <>
-        <ContractDocument body={contract.body} pdfHref={`/c/${token}/contrato`} accepted={contract.status === "accepted"} />
         {identity === "pending_review" && <>
           <p className="info-banner" role="status">Recebemos seu documento e suas selfies. Estamos conferindo, normalmente em menos de um minuto, e a assinatura aparece aqui sozinha. Se for preciso um analista, volte a este link neste navegador em até 72 horas.</p>
           {/* The automatic check usually finishes within a minute: refresh for a few minutes, then stop. */}
@@ -192,7 +195,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       </>}
     </section>}
 
-    {data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && !(justAccepted && entryPending && !paymentsPaused && !expiredPix) && <section className="portal-card" id="entrada">
+    {!contractPending && data.entry_cents > 0 && data.entry_status !== "not_required" && data.entry_status !== "cancelled" && !(justAccepted && entryPending && !paymentsPaused && !expiredPix) && <section className="portal-card" id="entrada">
       <h2>Entrada · {formatCents(data.entry_cents)}</h2>
       {data.entry_status === "paid"
         ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Paga{data.entry_paid_at ? ` em ${formatDay(data.entry_paid_at.slice(0, 10))}` : ""}.</p>
@@ -208,8 +211,10 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         </div> : <p className="status-explainer !m-0">Pendente. Peça à loja a forma de pagamento da entrada.</p>}
     </section>}
 
-    <section className="portal-card" id="parcelas">
+    {/* Before the acceptance the summary and the term already show the values and dates: the page keeps one task. */}
+    {!contractPending && <section className="portal-card" id="parcelas">
       <h2>Parcelas</h2>
+      {waitingCharges && <p className="status-explainer">O boleto e o Pix das parcelas ainda não estão disponíveis. Volte a este link mais tarde ou fale com a CredMaisPay antes do vencimento.</p>}
       <ul className="portal-installments">{data.installments.map((item) => {
         const payable = item.status !== "paid" && item.status !== "cancelled";
         const late = payable && item.due_on < data.today;
@@ -223,10 +228,10 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
           {payable && canPay && !paymentsPaused && pix && !item.has_boleto_charge && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} primary={!boleto && !item.digitable_line} item={`Parcela ${item.number}/${data.installment_count} · ${data.protocol}`} poll={false} />}
           {payable && paymentsPaused ? <p className="status-explainer !m-0">{paymentReviewPending ? "Pagamento pausado durante a conferência do comprovante." : "Pagamento pausado enquanto atualizamos as cobranças."}</p> : payable && canPay && (boleto || item.digitable_line
             ? <PayOptions title={`Parcela ${item.number}/${data.installment_count}`} amount={late && item.updated_cents ? item.updated_cents : item.amount_cents} boleto={boleto} line={item.digitable_line} late={late} />
-            : pix && !item.has_boleto_charge ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredMaisPay.</p>)}
+            : (pix && !item.has_boleto_charge) || waitingCharges ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredMaisPay.</p>)}
         </li>;
       })}</ul>
-    </section>
+    </section>}
 
     {data.agreement && <section className="portal-card" id="acordo">
       <h2>Acordo de renegociação · {formatCents(data.agreement.total_cents)}</h2>
@@ -253,7 +258,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       <ul className="portal-installments">{[...paid].sort((a, b) => (b.paid_at ?? "").localeCompare(a.paid_at ?? "")).map((item) => <li key={item.number} className="is-paid"><div className="portal-installment-head"><strong>Parcela {item.number}</strong><span className="status-pill status-approved">Paga{item.paid_at ? ` em ${formatDay(item.paid_at.slice(0, 10))}` : ""}</span></div><p>{formatCents(item.paid_amount_cents ?? item.amount_cents)}</p></li>)}</ul>
     </section>}
 
-    {!justAccepted && <section className="portal-card">
+    {!justAccepted && !contractPending && <section className="portal-card">
       <h2>App do cliente</h2>
       <p>Veja todas as suas compras, pagamentos e peça renegociação ou segunda via no app CredMaisPay. Entre com o seu CPF e um código enviado ao seu WhatsApp ou e-mail.</p>
       <div className="inline-actions"><a className="button-primary" href="/cliente">Abrir o app do cliente</a></div>

@@ -181,7 +181,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "vender",
         keywords: "simulador simulação parcelas valor entrada frequência orçamento",
         steps: [
-          "Abra Simular parcelas no menu Vendas.",
+          "Abra Simular parcelas em Mais ferramentas.",
           "Escolha o Produto (opcional) ou informe o Valor da venda, a Entrada e a Frequência.",
           "Veja Condições e Parcelas possíveis.",
           "Toque em Usar para abrir uma solicitação já preenchida, ou em Enviar ao cliente pelo WhatsApp para mandar a opção escolhida.",
@@ -263,7 +263,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "ficha online link cliente preencheu descartar whatsapp origem",
         steps: [
-          "Abra Balcão › Fichas online.",
+          "Abra Fichas online no menu.",
           "Para cuidar de várias fichas abertas, marque as da mesma página e escolha Atribuir responsável ou Descartar da fila, conforme seu acesso.",
           "Filtre por Para atender, Somente novas, Em atendimento, Todas ou Descartadas.",
           "Toque em Conferir e criar solicitação: a ficha abre em Nova solicitação para você revisar e enviar.",
@@ -507,7 +507,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "completar cadastro incompleto sem CPF CNPJ sistema antigo",
         steps: [
-          "Abra Clientes › Cadastros a completar e busque o nome.",
+          "Abra Clientes › A completar e busque o nome.",
           "Informe o CPF e o telefone com DDD, ou o CNPJ da empresa, e toque em Completar.",
           "O CPF passa para Clientes e o CNPJ passa para Empresas (PJ). Use Remover para tirar um nome que a loja não atende mais.",
         ],
@@ -780,7 +780,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "financeiro",
         keywords: "caixa fechamento dia imprimir csv vendas por vendedor",
         steps: [
-          "No menu, abra Dinheiro › Financeiro e escolha Movimento do dia.",
+          "No menu, abra Financeiro e escolha Movimento do dia.",
           "Escolha o dia com Dia anterior, Próximo dia, Ontem, Hoje ou a data e Consultar (datas futuras não valem).",
           "Leia Pago pelos clientes à CredMaisPay, Caixa do crediário, Recebimentos por forma, Antecipações para a loja e Vendas por vendedor.",
           "Em Exportar ou imprimir, use Baixar CSV deste dia ou Imprimir caixa.",
@@ -814,7 +814,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "financeiro",
         keywords: "relatório relatorios inadimplência atraso aprovação conversão segmento",
         steps: [
-          "No menu, abra Dinheiro › Financeiro e escolha Saúde da carteira.",
+          "No menu, abra Financeiro e escolha Saúde da carteira.",
           "Escolha um atalho ou informe as datas inicial e final do relatório.",
           "Compare as vendas e a aprovação com o período anterior. Em Detalhes das vendas, veja os recortes de segmento, produto e vendedor que seu acesso permite.",
           "Em Carteira hoje, toque em Ver clientes em atraso para abrir a lista de clientes filtrada.",
@@ -835,7 +835,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "financeiro",
         keywords: "mensalidade adesão taxa bloqueio bloqueada pix boleto plano",
         steps: [
-          "Em Dinheiro, abra Mensalidade. Se você tiver acesso ao Financeiro, Mensalidade fica entre as abas dessa área.",
+          "No Financeiro, abra Mensalidade. Se você tiver acesso ao Financeiro, Mensalidade fica entre as abas dessa área.",
           "Confira o período grátis e as cobranças: Taxa de adesão e Mensalidade de cada mês.",
           "Toque em Pagar com Pix (ou Gerar novo Pix) e pague pelo QR ou por Copiar código Pix. Se houver boleto, use Abrir boleto.",
           "Depois da confirmação do pagamento a cobrança passa para Paga.",
@@ -925,7 +925,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "responsavel",
         keywords: "api integração chave token revogar homologação",
         steps: [
-          "Abra Minha loja, Integrações, e confirme o código da verificação em duas etapas.",
+          "Abra Configurações › Integrações e confirme o código da verificação em duas etapas.",
           "Em Nova chave, informe o nome do sistema e selecione o ambiente e as permissões que ele precisa.",
           "Copie o valor completo assim que a chave for criada. Guarde no cofre da sua integração. Depois, a lista mostra só o prefixo.",
           "Use Revogar chave e confirme se a integração deixar de usar a chave ou perder acesso ao segredo.",
@@ -1026,7 +1026,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "notificação aviso sino lida arquivar",
         steps: [
-          "Abra Avisos no menu Minha loja e escolha Notificações.",
+          "Abra Avisos em Mais ferramentas e escolha Notificações.",
           "Alterne entre Ativas, Não lidas e Arquivadas e filtre por Tipo de aviso.",
           "Use Marcar como lida ou Arquivar notificação; selecione várias para Marcar seleção como lida ou Arquivar seleção.",
           "Em Preferências de avisos, escolha os canais disponíveis para esta unidade e salve. Os avisos continuam no painel.",
@@ -1042,7 +1042,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "comunicado novidades o que mudou recursos aviso",
         steps: [
-          "Abra Avisos no menu Minha loja e escolha Comunicados. Os comunicados ainda não lidos têm a marca Novo.",
+          "Abra Avisos em Mais ferramentas e escolha Comunicados. Os comunicados ainda não lidos têm a marca Novo.",
           "Use Marcar como lido ou Marcar todos como lidos.",
           "Use o botão Recursos do painel deste guia para encontrar os guias de uso.",
         ],

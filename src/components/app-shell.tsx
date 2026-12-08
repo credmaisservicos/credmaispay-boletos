@@ -40,7 +40,7 @@ export function AppShell({ children, area, storeName, storeId, role, staffProfil
   const canFinance = operatorCan(operatorRole, "finance");
   const canReview = operatorCan(operatorRole, "credit");
   const mobileHrefs = blocked ? ["/loja/mensalidade", "/loja/suporte"]
-    : isStore ? ["Balcão", "Vendas", "Clientes"].flatMap(label => groups.find(group => group.label === label)?.items[0]?.href ?? [])
+    : isStore ? ["/loja", "/loja/solicitacoes", "/loja/clientes"].filter(href => groups.some(group => group.items.some(item => item.href === href)))
     : canFinance && !canReview ? ["/operador/conciliacao", "/operador/cobranca-hoje", "/operador/caixa"]
     : canFinance ? ["/operador/caixa", "/operador/fila", "/operador/conciliacao"]
     : ["/operador/fila", "/operador/caixa", "/operador/cobranca-hoje"];

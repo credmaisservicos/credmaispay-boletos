@@ -15,7 +15,7 @@ const MAX_BODY_BYTES = 64 * 1024;
 
 const optional = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 const schema = z.object({
-  full_name: z.string().trim().min(5).max(180).refine((value) => value.includes(" ")),
+  full_name: z.string().trim().min(5).max(180).refine((value) => value.includes(" ") && !/[:/@]|www\./i.test(value)),
   cpf: z.string().regex(/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/),
   birth_date: calendarBirthDate.or(z.literal("")).optional(),
   phone: z.string().transform((value) => value.replace(/\D/g, "")).refine((value) => value.length >= 10 && value.length <= 11),
@@ -90,10 +90,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (outcome.id && /^[A-Za-z2-9]{8}$/.test(data.referral ?? "")) await admin.rpc("record_referral", { p_pre_application_id: outcome.id, p_code: data.referral! });
   // Automatic confirmation to the customer (WhatsApp when connected, e-mail when given).
   const first = data.full_name.split(" ")[0];
-  const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. Se ainda não mandou, envie as fotos dos documentos pelo link que apareceu na tela. CredMaisPay`;
+  const uploadUrl = `${publicOrigin(request)}/enviar/${token}${company.value ? "?empresa=1" : ""}`;
+  const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. Se ainda não mandou, envie as fotos dos documentos por aqui (o link vale 3 dias): ${uploadUrl} A loja vai entrar em contato. Se não foi você, ignore e não envie documentos. CredMaisPay`;
   // Automated tests use names ending in "QA": never message them.
   if (!/\bQA$/.test(data.full_name) && await checkFichaConfirmationPhone(admin, data.phone) === "ok") {
     await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);
   }
-  return NextResponse.json({ ok: true, upload_url: `${publicOrigin(request)}/enviar/${token}${company.value ? "?empresa=1" : ""}` }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ok: true, upload_url: uploadUrl }, { headers: { "Cache-Control": "no-store" } });
 }

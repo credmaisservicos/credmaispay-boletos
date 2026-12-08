@@ -190,6 +190,13 @@ html:root .portal-progress > i {
   border-radius: inherit;
   background: var(--ink);
 }
+/* The hero is dark: its tiles, progress and action use the light side of the palette. */
+html:root .portal-hero .portal-summary > div { background: rgba(255, 255, 255, .12); color: var(--on-brand); }
+html:root .portal-hero .portal-summary small { color: inherit; opacity: .8; }
+html:root .portal-hero .portal-progress { background: rgba(255, 255, 255, .18); }
+html:root .portal-hero .portal-progress > i { background: var(--on-brand); }
+html:root body .portal-page .portal-card.portal-hero .button-primary { background: var(--on-brand); color: var(--ink); }
+html:root body .portal-page .portal-card.portal-hero .button-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--on-brand) 88%, var(--ink)); }
 
 @media (prefers-reduced-motion: reduce) {
   html:root :is(.button-primary, .button-secondary, .ob-btn, .qb-btn, .filter-chip, .ob-chip, a.ob-card, a.metric-card) {
@@ -230,3 +237,7 @@ html:root .portal-progress > i {
   .dashboard-shell .palette-trigger kbd { display: none; }
 }
 @media print { .dashboard-shell .palette-trigger { display: none; } }
+
+/* Paying is the one highlighted action of the dark card; the others are outlined. */
+html:root body .capp .customer-dashboard .capp-home-hero .capp-home-hero-cta { border-color: #fff; background: #fff; color: #000; }
+html:root body .capp .customer-dashboard .capp-home-hero .capp-button.is-secondary { border: 1px solid rgb(255 255 255 / .5); background: transparent; color: #fff; }

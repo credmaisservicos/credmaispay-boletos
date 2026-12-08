@@ -42,6 +42,11 @@ html:root body :is(button, a, input, select, textarea, summary, [tabindex]):focu
 }
 html:root body .app-sidebar { background: var(--sh-sidebar); }
 html:root body .sidebar-group-label { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+/* Closed groups of the menu ("Ajustes", "Mais ferramentas"). */
+html:root body .sidebar-fold > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 8px; padding: 0 8px; border-radius: 6px; font-size: 14px; cursor: pointer; list-style: none; }
+html:root body .sidebar-fold > summary::-webkit-details-marker { display: none; }
+html:root body .sidebar-fold > summary:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+html:root body .sidebar-fold > summary > span:first-child { margin-right: auto; }
 html:root body :is(.store-shell, .operator-shell, .dashboard-shell) .rail-button {
   min-height: 32px; padding-inline: 8px; gap: 8px; border-radius: 6px; color: var(--ink); font-size: 14px; font-weight: 400;
 }
