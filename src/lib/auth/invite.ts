@@ -27,11 +27,21 @@ export async function findOrInviteUser(admin: SupabaseClient, email: string, pan
   return { ok: true, userId: sent.userId, existing: false };
 }
 
-export async function sendUserInvite(admin: SupabaseClient, email: string, panel: "store" | "operator") {
-  // The invite link opens on the panel of the invited person (each host has its own session).
+/** The link opens on the panel of the person who receives it (each host has its own session). */
+function confirmUrl(panel: "store" | "operator") {
   const host = panel === "operator" ? process.env.ADMIN_HOST : process.env.STORE_HOST;
   const appUrl = (host ? `https://${host}` : process.env.APP_URL)?.replace(/\/+$/, "") || "https://crediario.sejacredmais.com";
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: `${appUrl}/auth/confirm` });
+  return `${appUrl}/auth/confirm`;
+}
+
+/** Same recovery e-mail as "Esqueci minha senha". Callers must have authorized the target with the session first. */
+export async function sendPasswordLink(admin: SupabaseClient, email: string) {
+  const { error } = await admin.auth.resetPasswordForEmail(email, { redirectTo: confirmUrl("store") });
+  return { ok: !error };
+}
+
+export async function sendUserInvite(admin: SupabaseClient, email: string, panel: "store" | "operator") {
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: confirmUrl(panel) });
   if (error || !data.user) return { ok: false as const, reason: "email" as const };
   return { ok: true as const, userId: data.user.id };
 }

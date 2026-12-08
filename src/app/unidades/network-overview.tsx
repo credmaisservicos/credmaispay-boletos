@@ -37,7 +37,7 @@ export function NetworkNavigation({ current, filters }: { current?: Scope; filte
     <Link className="unit-period" aria-current={current === "resumo" ? "true" : undefined} href={filters ? summaryHref(filters) : "/unidades/resumo"}>Resumo da rede</Link>
     <Link className="unit-period" aria-current={current === "solicitacoes" ? "true" : undefined} href={period ? networkHref("solicitacoes", period) : "/unidades/solicitacoes"}>Solicitações e vendas</Link>
     <Link className="unit-period" aria-current={current === "financeiro" ? "true" : undefined} href={period ? networkHref("financeiro", period) : "/unidades/financeiro"}>Financeiro</Link>
-    <Link className="unit-period" aria-current={current === "equipe" ? "true" : undefined} href="/unidades/equipe">Equipe e acessos</Link>
+    <Link className="unit-period" aria-current={current === "equipe" ? "true" : undefined} href="/unidades/equipe">Filiais e funcionários</Link>
     <Link className="unit-period" aria-current={current === "dados" ? "true" : undefined} href="/unidades/dados">Dados das filiais</Link>
     <Link className="unit-period" aria-current={current === "catalogo" ? "true" : undefined} href="/unidades/catalogo">Catálogo</Link>
     <Link className="unit-period" aria-current={current === "estoque" ? "true" : undefined} href="/unidades/estoque">Estoque da rede</Link>

@@ -1,0 +1,24 @@
+/* Network panel: units on the left, the chosen unit and its people on the right. */
+.nt-layout { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.nt-units { display: grid; gap: 6px; }
+.nt-units a { display: grid; gap: 2px; min-height: 44px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.nt-units a:hover { background: var(--surface-soft); }
+.nt-units a[aria-current="true"] { border-color: var(--ink); background: var(--surface-soft); }
+.nt-units small { color: var(--muted); font-size: 13px; }
+.nt-main { display: grid; gap: 12px; min-width: 0; }
+.nt-main h2 { margin: 0; }
+.nt-unit, .nt-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 20px; align-items: start; }
+.nt-person { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; }
+.nt-who { min-width: 0; overflow-wrap: anywhere; }
+.nt-who h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.nt-who p { font-size: 13px; }
+.nt-grants { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.nt-grants strong { font-weight: 500; overflow-wrap: anywhere; }
+.nt-grants summary { width: fit-content; padding: 4px 0; color: var(--muted); font-size: 13px; cursor: pointer; }
+.nt-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.units-panel .nt-actions .button-primary { width: auto; margin: 0; }
+@media (max-width: 1100px) {
+  .nt-layout, .nt-unit, .nt-person { grid-template-columns: minmax(0, 1fr); }
+  .nt-units { grid-auto-flow: column; grid-auto-columns: minmax(200px, 70%); overflow-x: auto; padding-bottom: 4px; }
+  .nt-actions { justify-content: flex-start; }
+}
