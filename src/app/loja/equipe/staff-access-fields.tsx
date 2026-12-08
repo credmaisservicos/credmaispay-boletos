@@ -16,10 +16,10 @@ function dependencyNote(key: keyof Chosen, chosen: Chosen) {
   return null;
 }
 
-export function ProfileCards({ value, defaultValue, onChange, legend }: { value?: StaffProfile; defaultValue?: StaffProfile; onChange?: (profile: StaffProfile) => void; legend: string }) {
+export function ProfileCards({ name = "profile", value, defaultValue, onChange, legend }: { name?: string; value?: StaffProfile; defaultValue?: StaffProfile; onChange?: (profile: StaffProfile) => void; legend: string }) {
   return <fieldset className="tm-profiles"><legend>{legend}</legend>
     {STAFF_PROFILE_CARDS.map(({ key, label, hint }) => <label key={key} className="tm-choice">
-      <input type="radio" name="profile" value={key} required {...(onChange ? { checked: value === key, onChange: () => onChange(key) } : { defaultChecked: defaultValue === key })} />
+      <input type="radio" name={name} value={key} required {...(onChange ? { checked: value === key, onChange: () => onChange(key) } : { defaultChecked: defaultValue === key })} />
       <span><strong>{label}</strong><small>{hint}</small></span>
     </label>)}
   </fieldset>;
