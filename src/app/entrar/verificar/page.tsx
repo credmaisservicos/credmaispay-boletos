@@ -16,16 +16,10 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
   const verified = (data.user.factors ?? []).filter((factor) => factor.status === "verified");
   const totpId = verified.find((factor) => factor.factor_type === "totp")?.id ?? null;
   const phoneId = verified.find((factor) => factor.factor_type === "phone")?.id ?? null;
-  const emailHint = maskEmail(data.user.email);
   const returnTo = passwordSetup ? "/definir-senha" : params.confirmar === "1" ? stepUpReturnPath(params.voltar) : null;
   if (!totpId && !phoneId && passwordSetup) redirect(verified.length ? "/entrar?erro=configuracao" : "/definir-senha");
   if (!totpId && !phoneId) redirect(returnTo?.startsWith("/loja/") ? "/loja/conta#codigo-mensagem" : payoutNoticeLoginStepHref("/inicio", unitNoticeId));
   return <AuthCard title={returnTo ? "Confirme sua identidade" : "Verificação em duas etapas"} description={returnTo ? "Confirme o código de segurança para continuar." : "Confirme o código de segurança para entrar."}>
-    <VerifyForm totpId={totpId} phoneId={phoneId} emailHint={emailHint} returnTo={returnTo} unitNoticeId={unitNoticeId} />
+    <VerifyForm totpId={totpId} phoneId={phoneId} returnTo={returnTo} unitNoticeId={unitNoticeId} />
   </AuthCard>;
-}
-
-function maskEmail(email?: string) {
-  const domain = email?.split("@").at(-1);
-  return domain ? `••••@${domain}` : null;
 }

@@ -1113,13 +1113,12 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       {
         slug: "verificacao-duas-etapas",
         title: "Ativar a verificação em duas etapas",
-        summary: "Proteja seu acesso com um código do aplicativo autenticador, do WhatsApp ou do e-mail.",
+        summary: "Proteja seu acesso com um código enviado ao seu WhatsApp.",
         access: "todos",
-        keywords: "2fa duas etapas segurança código autenticador whatsapp e-mail mfa",
+        keywords: "2fa duas etapas segurança código whatsapp mfa",
         steps: [
           "Abra Minha conta: toque no seu nome no menu lateral.",
-          "Para usar um aplicativo (Google Authenticator, Microsoft Authenticator ou Authy), toque em Ativar verificação em 2 etapas, leia o QR no aplicativo, digite o Código de 6 dígitos e toque em Confirmar e ativar.",
-          "Para receber por mensagem, em Código por WhatsApp ou e-mail use Ativar código por mensagem, informe o Celular com DDD, escolha o canal e toque em Enviar código; digite o código recebido.",
+          "Toque em Ativar código por WhatsApp, informe o celular com DDD e toque em Enviar código; digite o código recebido.",
           "Nos próximos acessos, depois da senha, digite o código e toque em Verificar e entrar.",
         ],
         notes: [

@@ -6,8 +6,8 @@ import { requireFreshMfa } from "@/lib/auth/step-up";
 import { isPreviewMode } from "@/lib/preview/client";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export async function beginAccountFactor(factorType: "totp" | "phone", phone?: string) {
-  if (factorType !== "totp" && (factorType !== "phone" || typeof phone !== "string" || !/^\d{11}$/.test(phone))) return null;
+export async function beginAccountFactor(phone: string) {
+  if (typeof phone !== "string" || !/^\d{11}$/.test(phone)) return null;
   if (await isPreviewMode()) return null;
   // First activation happens before the account passes the panel's second-factor gate.
   const client = await createSupabaseServerClient({ unit: null });
@@ -19,24 +19,20 @@ export async function beginAccountFactor(factorType: "totp" | "phone", phone?: s
   if (membershipError || !membership?.active || !["operator", "operator_function", "store_admin", "store_staff", "field_agent"].includes(membership.role)) return null;
 
   const factors = user.factors ?? [];
-  if (factors.some(factor => factor.status === "verified" && factor.factor_type === factorType)) return null;
+  if (factors.some(factor => factor.status === "verified" && factor.factor_type === "phone")) return null;
   if (factors.some(factor => factor.status === "verified")) {
     const path = membership.role === "operator" ? "/operador/conta" : membership.role === "operator_function" ? "/inicio" : membership.role === "field_agent" ? "/rua/conta" : "/loja/conta";
     await requireFreshMfa(client, path);
   }
   for (const factor of factors) {
-    if (factor.status === "unverified" && factor.factor_type === factorType) {
+    if (factor.status === "unverified" && factor.factor_type === "phone") {
       await client.auth.mfa.unenroll({ factorId: factor.id });
     }
   }
 
   const today = new Date().toISOString().slice(0, 10);
-  if (factorType === "phone") {
-    const { data, error } = await client.auth.mfa.enroll({ factorType, phone: `+55${phone}`, friendlyName: `Mensagem ${today}` });
-    return error || !data ? null : { factorId: data.id, type: factorType };
-  }
-  const { data, error } = await client.auth.mfa.enroll({ factorType, friendlyName: `App autenticador ${today}` });
-  return error || !data?.totp ? null : { factorId: data.id, type: factorType, qrCode: data.totp.qr_code, secret: data.totp.secret };
+  const { data, error } = await client.auth.mfa.enroll({ factorType: "phone", phone: `+55${phone}`, friendlyName: `Mensagem ${today}` });
+  return error || !data ? null : { factorId: data.id };
 }
 
 async function account() {
@@ -74,10 +70,10 @@ export async function removeAccountFactor(value: string) {
   const verified = (context.user.factors ?? []).filter(item => item.status === "verified");
   if (!verified.some(item => item.id === factor.data)) return { ok: false, message: "O método de verificação mudou. Atualize a página." };
   if (verified.length === 1) {
-    if (context.role === "operator") return { ok: false, message: "Ative outro método de verificação antes de remover este." };
+    if (context.role === "operator") return { ok: false, message: "A verificação é obrigatória nesta conta. Para trocar o celular, fale com a CredMaisPay." };
     const { data: required, error } = await context.client.rpc("store_owner_mfa_required");
     if (error || typeof required !== "boolean") return { ok: false, message: "Não foi possível conferir a regra da conta. Atualize a página." };
-    if (required) return { ok: false, message: "Ative outro método de verificação antes de remover este." };
+    if (required) return { ok: false, message: "A verificação é obrigatória nesta conta. Para trocar o celular, fale com a CredMaisPay." };
   }
   await requireFreshMfa(context.client, context.path);
   const { error } = await context.client.auth.mfa.unenroll({ factorId: factor.data });

@@ -4,18 +4,17 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { beginAccountFactor, removeAccountFactor } from "@/app/actions/account-security";
-import { sendMessageCode, type MessageChannel } from "@/lib/auth/mfa-channel";
+import { sendMessageCode } from "@/lib/auth/mfa-channel";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { maskPhone } from "@/lib/ui/masks";
 
-type Pending = { factorId: string; challengeId: string; channel: MessageChannel };
+type Pending = { factorId: string; challengeId: string };
 
-/** Two-step code by message: a phone factor whose code arrives by WhatsApp or e-mail, chosen at each sign-in. */
+/** Two-step code by message: a phone factor whose code arrives by WhatsApp. */
 export function MessageFactorSettings({ initialFactor, guided = false }: { initialFactor: { id: string; createdAt: string; phone?: string } | null; guided?: boolean }) {
   const router = useRouter();
   const [verified, setVerified] = useState(initialFactor);
   const [open, setOpen] = useState(false);
-  const [channel, setChannel] = useState<MessageChannel>("whatsapp");
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
@@ -29,9 +28,9 @@ export function MessageFactorSettings({ initialFactor, guided = false }: { initi
     if (!client) return;
     setBusy(true);
     try {
-      const result = await beginAccountFactor("phone", digits);
-      const challengeId = result?.type === "phone" ? await sendMessageCode(client, result.factorId, channel) : null;
-      if (result && challengeId) setPending({ factorId: result.factorId, challengeId, channel });
+      const result = await beginAccountFactor(digits);
+      const challengeId = result ? await sendMessageCode(client, result.factorId) : null;
+      if (result && challengeId) setPending({ factorId: result.factorId, challengeId });
       else setMessage({ tone: "error", text: "Não foi possível enviar o código. Confira o número e tente novamente." });
     } finally {
       setBusy(false);
@@ -50,12 +49,12 @@ export function MessageFactorSettings({ initialFactor, guided = false }: { initi
     if (error) { setMessage({ tone: "error", text: "Código inválido ou expirado. Peça um novo código." }); return; }
     setPending(null); setOpen(false);
     setVerified({ id: pending.factorId, createdAt: new Date().toISOString() });
-    setMessage({ tone: "ok", text: "Código por mensagem ativado. Na entrada, escolha receber por WhatsApp ou e-mail." });
+    setMessage({ tone: "ok", text: "Verificação ativada. Na entrada, o código chega pelo WhatsApp." });
     router.refresh();
   }
 
   async function remove() {
-    if (!verified || !window.confirm("Desativar o código por WhatsApp ou e-mail?")) return;
+    if (!verified || !window.confirm("Desativar o código por WhatsApp?")) return;
     const client = createSupabaseBrowserClient();
     if (!client) return;
     setBusy(true);
@@ -64,21 +63,16 @@ export function MessageFactorSettings({ initialFactor, guided = false }: { initi
     if (!result?.ok) { setMessage({ tone: "error", text: result?.message ?? "Não foi possível remover este método agora." }); return; }
     await client.auth.refreshSession();
     setVerified(null);
-    setMessage({ tone: "ok", text: "Código por mensagem desativado." });
+    setMessage({ tone: "ok", text: "Código por WhatsApp desativado." });
     router.refresh();
   }
 
-  const channelPicker = <div className="chip-row !px-0" role="group" aria-label="Receber o código por">
-    {(["whatsapp", "email"] as const).map((value) => <button key={value} type="button" className="filter-chip" aria-pressed={channel === value} onClick={() => setChannel(value)}>{value === "whatsapp" ? "WhatsApp" : "E-mail"}</button>)}
-  </div>;
-
-  const channelField = <div className="form-field"><span className="form-microcopy">Receber o primeiro código por</span>{channelPicker}</div>;
-  // Guided setup (store account page): 1 choose WhatsApp or e-mail, 2 receive the code, 3 confirm. Same flow, only the steps are shown.
+  // Guided setup (store account page): 1 inform the phone, 2 receive the code, 3 confirm. Same flow, only the steps are shown.
   const step = pending ? 3 : open ? 1 : 0;
-  const steps = ["Escolha WhatsApp ou e-mail e informe o celular", "Receba o código de 6 dígitos", "Digite o código para confirmar"];
+  const steps = ["Informe o celular com WhatsApp", "Receba o código de 6 dígitos", "Digite o código para confirmar"];
 
   return <section className="detail-card" id="codigo-mensagem">
-    <div className="form-panel-heading"><span className="form-step"><MessageCircle size={15} /></span><div><h2>Código por WhatsApp ou e-mail</h2><p>Outra forma de verificação em duas etapas: na entrada, você escolhe receber o código de 6 dígitos no WhatsApp ou no e-mail da conta.</p></div></div>
+    <div className="form-panel-heading"><span className="form-step"><MessageCircle size={15} /></span><div><h2>Verificação em duas etapas por WhatsApp</h2><p>Além da senha, a entrada pede um código de 6 dígitos enviado ao seu WhatsApp.</p></div></div>
     {guided && !verified && <ol className="mf-steps" aria-label="Passos para ativar">{steps.map((label, index) => {
       const number = index + 1;
       const state = step > number ? "done" : step === number ? "current" : "todo";
@@ -90,16 +84,14 @@ export function MessageFactorSettings({ initialFactor, guided = false }: { initi
         <button className="button-secondary button-danger" type="button" onClick={remove} disabled={busy}>Desativar</button>
       </div>
       : pending ? <form className="decision-form" onSubmit={confirm}>
-        <p className="form-microcopy !m-0">Enviamos um código para o seu {pending.channel === "whatsapp" ? "WhatsApp" : "e-mail"}. Ele vale 5 minutos.</p>
+        <p className="form-microcopy !m-0">Enviamos um código para o seu WhatsApp. Ele vale 5 minutos.</p>
         <div className="form-field"><label htmlFor="message-code">Código de 6 dígitos</label><input id="message-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus /></div>
         <div className="inline-actions"><button className="button-primary" type="submit" disabled={busy}>{busy ? "Confirmando…" : "Confirmar e ativar"}</button><button className="button-secondary" type="button" onClick={() => setPending(null)} disabled={busy}>Cancelar</button></div>
       </form>
       : open ? <form className="decision-form" onSubmit={start}>
-        {guided && channelField}
-        <div className="form-field"><label htmlFor="message-phone">Celular com DDD</label><input id="message-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="(11) 90000-0000" onChange={(event) => { event.currentTarget.value = maskPhone(event.currentTarget.value); }} /></div>
-        {!guided && channelField}
+        <div className="form-field"><label htmlFor="message-phone">Celular com WhatsApp e DDD</label><input id="message-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="(11) 90000-0000" onChange={(event) => { event.currentTarget.value = maskPhone(event.currentTarget.value); }} /></div>
         <div className="inline-actions"><button className="button-primary" type="submit" disabled={busy}>{busy ? "Enviando…" : "Enviar código"}</button><button className="button-secondary" type="button" onClick={() => setOpen(false)} disabled={busy}>Cancelar</button></div>
       </form>
-      : <div className="decision-form"><p className="status-explainer !m-0">Desativado.</p><button className="button-primary" type="button" onClick={() => setOpen(true)}>Ativar código por mensagem</button></div>}
+      : <div className="decision-form"><p className="status-explainer !m-0">Desativado.</p><button className="button-primary" type="button" onClick={() => setOpen(true)}>Ativar código por WhatsApp</button></div>}
   </section>;
 }

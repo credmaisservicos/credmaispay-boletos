@@ -21,7 +21,7 @@
 .ls-account .detail-card { padding: 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
 .ls-account .detail-card h2 { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
 .ls-account :is(button, input, select) { min-height: 44px; }
-/* Guided activation of the code by WhatsApp or e-mail (MessageFactorSettings guided). */
+/* Guided activation of the code by WhatsApp (MessageFactorSettings guided). */
 .ls-account .mf-steps { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 14px; }
 .ls-account .mf-steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .ls-account .mf-steps b { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--line); border-radius: 50%; font-size: 12px; }

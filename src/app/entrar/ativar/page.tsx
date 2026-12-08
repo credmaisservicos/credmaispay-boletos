@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { MessageFactorSettings } from "@/components/message-factor-settings";
-import { TwoFactorSettings } from "@/components/two-factor-settings";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AuthCard } from "../auth-card";
 
@@ -22,12 +21,11 @@ export default async function EnrollRequiredSecondFactor({ searchParams }: { sea
     if (!required) redirect(continuation);
   }
 
-  const description = params.senha === "1" ? "Confirme um método para continuar e definir sua senha."
-    : operator ? "Confirme um método para abrir seu painel de operador."
-    : "Confirme um método para acessar o painel da loja como responsável.";
+  const description = params.senha === "1" ? "Confirme seu WhatsApp para continuar e definir sua senha."
+    : operator ? "Confirme seu WhatsApp para abrir seu painel de operador."
+    : "Confirme seu WhatsApp para acessar o painel da loja como responsável.";
   return <AuthCard title="Ative a verificação em duas etapas" description={description}>
     <div className="grid gap-3">
-      <TwoFactorSettings initialFactor={null} />
       <MessageFactorSettings initialFactor={null} />
       <form action={signOut}><button type="submit" className="button-secondary">Sair</button></form>
     </div>
