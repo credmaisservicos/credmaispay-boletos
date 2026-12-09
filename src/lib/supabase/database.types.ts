@@ -7239,6 +7239,8 @@ export type Database = {
           email: string | null
           id: string
           name: string
+          preapproval_cents: number | null
+          preapproval_valid_until: string | null
           phone: string | null
           store_id: string
           updated_at: string
@@ -7251,6 +7253,8 @@ export type Database = {
           email?: string | null
           id?: string
           name: string
+          preapproval_cents?: number | null
+          preapproval_valid_until?: string | null
           phone?: string | null
           store_id: string
           updated_at?: string
@@ -7263,6 +7267,8 @@ export type Database = {
           email?: string | null
           id?: string
           name?: string
+          preapproval_cents?: number | null
+          preapproval_valid_until?: string | null
           phone?: string | null
           store_id?: string
           updated_at?: string
@@ -10629,6 +10635,17 @@ export type Database = {
         Args: { p_store_id: string }
         Returns: {
           neighborhood: string
+        }[]
+      }
+      store_company_preapproval_list: {
+        Args: never
+        Returns: {
+          amount_cents: number
+          cnpj: string
+          id: string
+          name: string
+          phone: string | null
+          valid_until: string
         }[]
       }
       store_preapproval_list: {
