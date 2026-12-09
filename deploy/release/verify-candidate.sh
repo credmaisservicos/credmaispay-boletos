@@ -124,7 +124,7 @@ wait_for_http() {
   return 1
 }
 
-wait_for_http "$candidate" /api/ready
+wait_for_http "$candidate" /entrar
 test "$(docker exec "$candidate" cat /app/.next/BUILD_ID)" = "$build_id"
 check_internal_login "$candidate" adminboletos.sejacredmais.com crediario.sejacredmais.com
 docker exec "$candidate" node -e '
