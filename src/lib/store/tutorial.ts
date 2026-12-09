@@ -486,6 +486,21 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         related: ["ficha-do-cliente", "cadastrar-cliente"],
       },
       {
+        slug: "credito-pre-aprovado",
+        title: "Clientes com crédito pré-aprovado",
+        summary: "Veja quem tem oferta de crédito e abra a solicitação.",
+        access: "todos",
+        keywords: "pré-aprovado crédito oferta limite cliente",
+        steps: [
+          "Abra Crédito pré-aprovado no menu.",
+          "Confira o valor máximo e a validade da oferta de cada cliente.",
+          "Toque em Nova solicitação para preencher a venda com os dados do cliente, ou em WhatsApp para falar com ele.",
+        ],
+        notes: ["A oferta não aprova a venda: a CredMaisPay analisa cada solicitação."],
+        links: [{ href: "/loja/pre-aprovados", label: "Crédito pré-aprovado" }],
+        related: ["lista-de-clientes", "nova-solicitacao"],
+      },
+      {
         slug: "empresas-pj",
         title: "Cadastrar e importar empresas",
         summary: "Mantenha contatos empresariais separados das pessoas físicas.",

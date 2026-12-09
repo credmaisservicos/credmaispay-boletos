@@ -1,5 +1,5 @@
 import {
-  Bell, Building2, Calculator, CalendarClock, FileText, FileUp, History, Home, Inbox, LifeBuoy,
+  BadgeCheck, Bell, Building2, Calculator, CalendarClock, FileText, FileUp, History, Home, Inbox, LifeBuoy,
   LineChart, Megaphone, Monitor, Package, Receipt, Search, SearchCheck, Settings, ShoppingBag, UserRound, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -65,7 +65,7 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
       network(LineChart, "/resumo", "Comparar lojas", "Compare vendas, aprovações e antecipações."),
       network(Home, "", "Abrir o Balcão de uma loja", "Entre em uma loja para atender e vender."),
     ] }] : []),
-    // The daily work in seven entries. Everything else keeps its route and waits closed in "Mais ferramentas", where it can be pinned.
+    // The daily work in eight entries. Everything else keeps its route and waits closed in "Mais ferramentas", where it can be pinned.
     { label: "Dia a dia", items: [
       page(Home, "", "Início", "Veja o que precisa de atenção no balcão desta unidade."),
       ...(sell ? [page(FileText, "/solicitacoes", "Solicitações", "Acompanhe propostas e vendas."),
@@ -74,7 +74,8 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
         destination("/clientes", "Clientes", "Encontre o cadastro, o histórico da compra e as formas de contato."),
         destination("/clientes/incompletos", "A completar", "Informe o CPF ou CNPJ dos nomes trazidos do sistema antigo."),
         destination("/clientes/empresas", "Empresas (PJ)", "Consulte e cadastre contatos empresariais separados."),
-        ...(sell ? [destination("/recompra", "Prontos para nova compra", "Veja clientes com histórico para oferecer uma nova compra.")] : []))] : []),
+        ...(sell ? [destination("/recompra", "Prontos para nova compra", "Veja clientes com histórico para oferecer uma nova compra.")] : [])),
+        page(BadgeCheck, "/pre-aprovados", "Crédito pré-aprovado", "Veja quais clientes têm oferta de crédito e abra a solicitação.")] : []),
       ...(products.length ? [navModule("Produtos", Package, ...products)] : []),
       ...(money.length ? [navModule(finance ? "Financeiro" : monthly.label, Wallet, ...money)] : []),
       // One settings area: each page keeps its route and its own access check; the module shows them as tabs.
