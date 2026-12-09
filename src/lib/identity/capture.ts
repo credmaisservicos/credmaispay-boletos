@@ -16,6 +16,12 @@ export function isCaptureImage(bytes: Uint8Array) {
   return (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) || (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47);
 }
 
+export function captureImageMime(bytes: Uint8Array) {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg" as const;
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png" as const;
+  return null;
+}
+
 /** What the customer sees after sending: never the verdict (it would only teach how to beat the check). */
 export const CAPTURE_REASON_TEXT: Record<string, string> = {
   closed: "Este link já foi usado, venceu ou não é válido. Peça outro à loja.",

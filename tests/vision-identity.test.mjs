@@ -17,7 +17,7 @@ const verdict = (overall, extra = {}) => ({
   value: { overall, match: { state: overall === "verified" ? "compatible" : "inconclusive", cosine: 0.5 }, quality: { state: "ok", usable_frames: 3, document: { state: "ok", reasons: [] }, frames: [] }, antispoof: { state: "no_signal", scores: [0.9], note: "x" }, engine: "yunet/sface/minifasnet", ms: 5, ...extra },
 });
 
-function setup({ claim, claimError = null, info = { state: "open" }, originLimit = "ok", compare = verdict("verified"), auditError = null, finishError = null, finishThrows = false, releaseError = null, leaseError = null, leaseGranted = true, download = new Uint8Array([1, 2, 3]) } = {}) {
+function setup({ claim, claimError = null, info = { state: "open" }, originLimit = "ok", compare = verdict("verified"), auditError = null, finishError = null, finishThrows = false, releaseError = null, leaseError = null, leaseGranted = true, download = JPEG } = {}) {
   const calls = [];
   const warnings = [];
   const admin = {
@@ -33,8 +33,12 @@ function setup({ claim, claimError = null, info = { state: "open" }, originLimit
       if (name === "release_identity_capture") return { data: null, error: releaseError };
       return { data: null, error: null };
     },
-    from: (table) => ({ insert: async (row) => { calls.push({ insert: table, row }); return { error: auditError }; } }),
-    storage: { from: () => ({ download: async (path) => { calls.push({ download: path }); return { data: download && { arrayBuffer: async () => download.buffer }, error: null }; } }) },
+    from: (table) => ({ insert: async (row) => { calls.push({ insert: table, row }); return { error: table === "audit_events" ? auditError : null }; } }),
+    storage: { from: () => ({
+      download: async (path) => { calls.push({ download: path }); return { data: download && { arrayBuffer: async () => download.buffer }, error: null }; },
+      upload: async (path) => { calls.push({ upload: path }); return { error: null }; },
+      remove: async (paths) => { calls.push({ remove: paths }); return { error: null }; },
+    }) },
   };
   const route = loadTs("src/app/api/identidade/[token]/route.ts", {
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
@@ -55,7 +59,7 @@ function setup({ claim, claimError = null, info = { state: "open" }, originLimit
 }
 const frame = (bytes = JPEG) => ["frame", new File([bytes], "f.jpg", { type: "image/jpeg" })];
 const good = [["consent", "yes"], frame(), frame(), frame()];
-const names = (calls) => calls.map((c) => c.rpc ?? (c.insert && `insert:${c.insert}`) ?? (c.download && "download") ?? (c.compare && "compare") ?? (c.origin && `origin:${c.origin}`) ?? (c.bodyRead && "body"));
+const names = (calls) => calls.map((c) => c.rpc ?? (c.insert && `insert:${c.insert}`) ?? (c.upload && "upload") ?? (c.download && "download") ?? (c.compare && "compare") ?? (c.origin && `origin:${c.origin}`) ?? (c.bodyRead && "body"));
 
 async function renderCapturePage(info) {
   const source = readFileSync(new URL("../src/app/identidade/[token]/page.tsx", import.meta.url), "utf8");
@@ -287,7 +291,7 @@ test("caminho feliz: veredito vem do worker, gravado pelo servidor; o cliente n�
   const r = await s.post(good);
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { ok: true });
-  assert.deepEqual(names(s.calls), ["origin:identity_capture", "identity_capture_info", "body", "claim_identity_capture", "insert:audit_events", "download", "renew_identity_capture_lease", "compare", "finish_identity_capture"]);
+  assert.deepEqual(names(s.calls), ["origin:identity_capture", "identity_capture_info", "body", "claim_identity_capture", "insert:audit_events", "download", "upload", "upload", "upload", "upload", "insert:application_identity_artifacts", "renew_identity_capture_lease", "compare", "finish_identity_capture"]);
   const finish = s.calls.at(-1).args;
   assert.equal(finish.p_status, "verified");
   assert.deepEqual(Object.keys(finish.p_result).sort(), ["antispoof", "capture_source", "engine", "frames", "match", "ms", "quality"]);
@@ -421,12 +425,12 @@ test("cliente: o worker não pode declarar 'verified' fora do vocabulário nem e
 });
 
 test("versão dos limiares recebida do worker fica gravada no resultado", async () => {
-  const compare = verdict("verified", { thresholds_version: "sface-minifasnet-v1" });
+  const compare = verdict("verified", { thresholds_version: "uniface-auraface-minifasnet-v1" });
   const client = clientWith(ENV, async () => Response.json(compare.value));
   const s = setup({ compare: () => client.visionCompare(JPEG, [JPEG, JPEG]) });
   assert.equal((await s.post(good)).status, 200);
   const finish = s.calls.find(({ rpc }) => rpc === "finish_identity_capture");
-  assert.equal(finish.args.p_result.thresholds_version, "sface-minifasnet-v1");
+  assert.equal(finish.args.p_result.thresholds_version, "uniface-auraface-minifasnet-v1");
 });
 
 test("histórico do analista mantém a divergência anterior após um resultado compatível", () => {

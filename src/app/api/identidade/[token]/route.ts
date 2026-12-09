@@ -1,21 +1,23 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
 import { logger } from "@/lib/logger";
-import { CAPTURE_LIMITS, CAPTURE_TOKEN_PATTERN, hashCaptureToken, isCaptureImage } from "@/lib/identity/capture";
+import { CAPTURE_LIMITS, CAPTURE_TOKEN_PATTERN, captureImageMime, hashCaptureToken, isCaptureImage } from "@/lib/identity/capture";
 import { identityContractHref } from "@/lib/identity/continuation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { checkCustomerRequestOrigin } from "@/lib/customer/request-origin";
 import { VISION_COMPARE_TIMEOUT_MS, visionCompare } from "@/lib/vision/client";
 
 const BUCKET = "application-documents";
+const EVIDENCE_BUCKET = "identity-evidence";
 const CAPTURE_LEASE_MS = VISION_COMPARE_TIMEOUT_MS + 30_000;
 const noStore = { "Cache-Control": "no-store" };
 const reply = (status: number, code: string) => NextResponse.json({ error: code }, { status, headers: noStore });
 
 /**
  * The customer's own capture, bound to one proposal by a single-use token. The frames are compared with the identity
- * document by the local worker and discarded: only numbers are stored. The verdict is computed and written here, on the
- * server; nothing the browser sends can approve, and the customer is never told the result.
+ * document by the local worker. A private evidence copy is stored before processing so the attempt remains auditable
+ * even when the worker is unavailable; nothing the browser sends can approve, and the customer is never told the result.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -103,6 +105,42 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   if (auditError) return release(503, "unavailable");
   const { data: blob } = await admin.storage.from(BUCKET).download(claimed.document_path);
   if (!blob) return release(503, "unavailable");
+  const documentBytes = new Uint8Array(await blob.arrayBuffer());
+  const documentMime = captureImageMime(documentBytes);
+  if (!documentMime) return release(503, "unavailable");
+
+  const evidenceItems = [
+    { artifact: "document", bytes: documentBytes, mimeType: documentMime },
+    ...blobs.map((bytes, index) => ({ artifact: `frame-${index}`, bytes, mimeType: captureImageMime(bytes) })),
+  ];
+  if (evidenceItems.some((item) => !item.mimeType)) return release(503, "unavailable");
+  const evidencePrefix = `${claimed.store_id}/${claimed.application_id}/${id}/${attempt}`;
+  const evidenceFiles = evidenceItems.map((item) => ({
+    ...item,
+    path: `${evidencePrefix}/${item.artifact}`,
+    sha256: createHash("sha256").update(item.bytes).digest("hex"),
+  }));
+  const evidenceBucket = admin.storage.from(EVIDENCE_BUCKET);
+  const uploadedPaths: string[] = [];
+  try {
+    for (const file of evidenceFiles) {
+      const { error } = await evidenceBucket.upload(file.path, file.bytes, {
+        contentType: file.mimeType!, upsert: false, metadata: { sha256: file.sha256 },
+      });
+      if (error) throw error;
+      uploadedPaths.push(file.path);
+    }
+    const { error } = await admin.from("application_identity_artifacts").insert(evidenceFiles.map((file) => ({
+      check_id: id, application_id: claimed.application_id, store_id: claimed.store_id, document_id: claimed.document_id,
+      attempt, artifact: file.artifact, object_path: file.path, mime_type: file.mimeType!, file_size_bytes: file.bytes.byteLength,
+      sha256: file.sha256,
+    })));
+    if (error) throw error;
+  } catch (error) {
+    if (uploadedPaths.length) await evidenceBucket.remove(uploadedPaths).catch(() => null);
+    logger.warn({ check: id, code: typeof error === "object" && error && "code" in error ? String(error.code) : "unknown" }, "identity evidence persistence failed");
+    return release(503, "unavailable");
+  }
 
   let leaseResult;
   try {
@@ -118,7 +156,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   }
   if (renewed !== true) return release(503, "unavailable");
 
-  const result = await visionCompare(new Uint8Array(await blob.arrayBuffer()), blobs);
+  const result = await visionCompare(documentBytes, blobs);
   if (!result.ok) {
     logger.warn({ check: id, reason: result.reason }, "identity comparison failed");
     if (result.reason === "ocupado") return release(503, "busy");

@@ -13,8 +13,10 @@ const SOURCE = { camera: "Câmera informada pelo navegador", upload: "Foto envia
 
 type IdentityResult = { match?: { state: string; cosine: number | null }; quality?: { state: string; document?: { reasons: string[] }; frames?: { reasons: string[] }[] }; antispoof?: { state: string }; reason?: string; capture_source?: keyof typeof SOURCE; thresholds_version?: string };
 type Check = { id: string; status: string; created_at: string; finished_at: string | null; attempts: number; unavailable_attempts: number; result: IdentityResult | null };
+type Artifact = { id: string; check_id: string; attempt: number; artifact: string };
+const ARTIFACT_LABEL: Record<string, string> = { document: "documento", "frame-0": "rosto 1", "frame-1": "rosto 2", "frame-2": "rosto 3", "frame-3": "rosto 4" };
 
-export function IdentityHistory({ checks, unavailable, reviewEnabled }: { checks: Check[]; unavailable?: boolean; reviewEnabled?: boolean }) {
+export function IdentityHistory({ checks, artifacts = [], unavailable, reviewEnabled }: { checks: Check[]; artifacts?: Artifact[]; unavailable?: boolean; reviewEnabled?: boolean }) {
   return <>
     <h3 className="insights-title"><ScanFace size={14} className="mr-1 inline" aria-hidden="true" />Identidade (comparação facial 1:1)</h3>
     {reviewEnabled && <p><Link className="disclosure-button" href="/operador/identidade">Abrir fila de identidade no aceite</Link></p>}
@@ -35,9 +37,10 @@ export function IdentityHistory({ checks, unavailable, reviewEnabled }: { checks
             {antispoof && <li>Sinal auxiliar: {SPOOF[antispoof.state] ?? antispoof.state}</li>}
             {thresholds_version && <li>Versão dos limiares: {thresholds_version}</li>}
           </ul>}
+          {artifacts.filter((artifact) => artifact.check_id === check.id).length > 0 && <p className="status-explainer">Evidências preservadas: {artifacts.filter((artifact) => artifact.check_id === check.id).map((artifact) => <span key={artifact.id} className="mr-2"><a className="table-link" href={`/api/operador/identidade-aplicacao/${artifact.id}`} target="_blank" rel="noreferrer">{ARTIFACT_LABEL[artifact.artifact] ?? artifact.artifact} · tentativa {artifact.attempt}</a></span>)}</p>}
           {!quality && reasons.length > 0 && <p className="status-explainer">Motivo: {reasons.join(", ")}.</p>}
         </details></li>;
       })}</ul>}
-    <p className="status-explainer">Comparação 1:1 com YuNet e SFace e sinal auxiliar MiniFASNet contra foto ou tela. A captura não é prova de vida homologada. A decisão de crédito é humana.</p>
+    <p className="status-explainer">Comparação 1:1 com YuNet e UniFace/AuraFace e sinal auxiliar MiniFASNet contra foto ou tela. A captura não é prova de vida homologada. A decisão de crédito é humana.</p>
   </>;
 }

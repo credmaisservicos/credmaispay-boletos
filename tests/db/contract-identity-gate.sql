@@ -315,8 +315,8 @@ begin
           reset role;
           perform set_config('request.jwt.claims','{"role":"service_role"}',true);
           set local role service_role;
-          if (select count(*) from public.contract_identity_artifacts_for_cleanup(200) where contract_identity_artifacts_for_cleanup like v_proof || '/%') <> 5 then
-            raise exception 'reviewed artifacts were not scheduled for storage deletion';
+          if (select count(*) from public.contract_identity_artifacts_for_cleanup(200) where contract_identity_artifacts_for_cleanup like v_proof || '/%') <> 0 then
+            raise exception 'reviewed artifacts must remain retained';
           end if;
           reset role;
           update public.sale_contracts set created_at = now() - interval '4 days' where id = v_contract.id;

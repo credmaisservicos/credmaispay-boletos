@@ -1,14 +1,15 @@
 """Regras puras de decisão do 1:1 facial. Sem modelos aqui: recebe números e devolve estados separados.
 
-Os limiares são padrões documentados (SFace: cosseno 0,363 da própria OpenCV), NÃO calibrados com a população real:
+O limiar do AuraFace é um ponto inicial documentado, NÃO calibrado com a população real:
 a homologação física (fotos impressas, telas, câmeras) continua pendente e o resultado nunca decide crédito.
 """
 from statistics import median
 
 # Increment when any decision threshold or aggregation rule changes.
-THRESHOLDS_VERSION = "sface-minifasnet-v1"
-MATCH_OK = 0.363          # cosseno SFace >= isto: compatível
-MATCH_DIFFERENT = 0.25    # abaixo disto: divergente; entre os dois: inconclusivo
+THRESHOLDS_VERSION = "uniface-auraface-minifasnet-v1"
+# Ponto inicial recomendado pela documentação do UniFace; nunca decide crédito.
+MATCH_OK = 0.30
+MATCH_DIFFERENT = 0.20
 SPOOF_REAL_MIN = 0.70     # probabilidade média de "real" para não haver sinal de apresentação
 SPOOF_SUSPECT_MAX = 0.30  # abaixo disto: sinal de foto/tela
 MIN_FACE_SIDE = 90        # px do lado menor da caixa do rosto (selfie)

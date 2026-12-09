@@ -5,8 +5,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 
-UNIFACE_VERSION = "4.3.0"
-AURAFACE_SHA256 = "a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60"
+UNIFACE_VERSION = "4.4.1"
+AURAFACE_SHA256 = "291665ffcaed5c78bd55c6c20bdf506c1232206a7f59ca145db3cd986fd1b77a"
 
 
 def probe(weight: Path) -> None:
@@ -35,6 +35,6 @@ def probe(weight: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("weight", type=Path, help="arquivo local glintr100.onnx")
+    parser.add_argument("weight", type=Path, help="arquivo local auraface_r100.onnx")
     probe(parser.parse_args().weight)
     print("AuraFace em CPU retornou um embedding finito de 512 dimensões para a entrada sintética.")
