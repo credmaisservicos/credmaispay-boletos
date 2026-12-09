@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
 test("evidência da identidade da proposta fica privada, vinculada à tentativa e com RLS de crédito", () => {
-  const migration = read("supabase/migrations/202612090001_identity_evidence_retention.sql");
+  const migration = read("supabase/migrations/202612090543_identity_evidence_retention.sql");
   assert.match(migration, /identity-evidence/);
   assert.match(migration, /application_identity_artifacts/);
   assert.match(migration, /identity_artifacts_check_scope/);
@@ -16,7 +16,7 @@ test("evidência da identidade da proposta fica privada, vinculada à tentativa 
 });
 
 test("limpeza não remove evidência de contrato e a revisão automática não chama remove", () => {
-  const migration = read("supabase/migrations/202612090001_identity_evidence_retention.sql");
+  const migration = read("supabase/migrations/202612090543_identity_evidence_retention.sql");
   const autoReview = read("src/lib/identity/contract-auto-review.ts");
   assert.match(migration, /return query select o\.name from storage\.objects o where false/);
   assert.doesNotMatch(autoReview, /\.remove\(/);
