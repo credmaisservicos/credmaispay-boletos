@@ -178,13 +178,13 @@ test("Cobrança concentra os envios e Financeiro mantém abas compatíveis com c
   assert.match(render("/operador/cobrancas/lembretes", "admin").tabs, /<a(?=[^>]*href="\/operador\/cobrancas\/lembretes")(?=[^>]*aria-current="page")/);
 });
 
-test("a loja tem sete entradas no dia a dia e o resto fechado em Mais ferramentas", () => {
+test("a loja tem oito entradas no dia a dia e o resto fechado em Mais ferramentas", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/fichas");
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const member = { role: "store_admin" };
   const groups = storeNavigation(member);
   assert.deepEqual(groups.map(({ label }) => label), ["Dia a dia", "Mais ferramentas"]);
-  assert.deepEqual(groups[0].items.map(({ href }) => href), ["/loja", "/loja/solicitacoes", "/loja/fichas", "/loja/clientes", "/loja/produtos", "/loja/financeiro", "/loja/perfil"]);
+  assert.deepEqual(groups[0].items.map(({ href }) => href), ["/loja", "/loja/solicitacoes", "/loja/fichas", "/loja/clientes", "/loja/pre-aprovados", "/loja/produtos", "/loja/financeiro", "/loja/perfil"]);
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", ...member }));
   const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   const mobile = html.match(/<nav class="mobile-tabbar"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";

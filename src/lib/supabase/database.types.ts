@@ -10631,6 +10631,17 @@ export type Database = {
           neighborhood: string
         }[]
       }
+      store_preapproval_list: {
+        Args: never
+        Returns: {
+          amount_cents: number
+          customer_id: string
+          full_name: string
+          max_installments: number
+          phone: string
+          valid_until: string
+        }[]
+      }
       store_customer_preapprovals: {
         Args: { p_customer_ids: string[] }
         Returns: {
