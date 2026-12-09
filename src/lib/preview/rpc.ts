@@ -718,7 +718,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   if (name === "store_commission_in_price_available") return { data: true };
   if (name === "store_commission_in_price_enabled") return { data: true };
   // This fictitious dataset has no credit offers. Never call the real service in preview.
-  if ((name === "store_customer_preapprovals" || name === "store_preapproval_list") && scope) return { data: [] };
+  if ((name === "store_customer_preapprovals" || name === "store_preapproval_list" || name === "store_company_preapproval_list") && scope) return { data: [] };
   if (name === "my_max_installments" && scope) {
     const settings = table("platform_settings")[0];
     const segment = String(table("stores").find(row => row.id === scope)?.segment ?? "");
