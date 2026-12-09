@@ -4,7 +4,7 @@
 read_release() {
   local path expected_name
   path=$(realpath -e -- "$1")
-  [[ "$path" =~ ^/opt/crediario-boletos/releases/[a-f0-9]{12}$ ]]
+  [[ "$path" =~ ^/opt/crediario/releases/[a-f0-9]{12}$ ]]
   cd "$path"
   local -a fields
   mapfile -t fields < <(python3 -I - <<'PY'

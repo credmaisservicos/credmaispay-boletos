@@ -15,7 +15,7 @@ Navegador / app Android (TWA) / sistema da loja (API v1)
 Cloudflare (DNS, TLS, WAF, Turnstile)  ── só aceita tráfego vindo dele ──►  Traefik (VPS, middleware cloudflare-only)
         │
         ▼
-Contêiner do app Next.js 16 (recurso `vdyr7lx96nydsyuou9mep4tl` no Coolify)
+Contêiner do app Next.js 16 (Coolify, projeto Crediario, app service x9b64rxmrc4pq6e6smuakwiv)
   ├─ src/proxy.ts ............ host → painel, Origin nas escritas, CSP com nonce, unidade ativa (x-active-store)
   ├─ Server Components ....... leitura com a sessão do usuário (RLS)
   ├─ Server Actions .......... escrita dos painéis (zod + papel + RPC)
@@ -52,7 +52,7 @@ backup diário (deploy/backup.sh) ──► cópia externa (deploy/backup-offsit
 
 ### 1.3 Padrão de rotina (cron)
 
-1. `deploy/cron.sh` chama cada rotina a cada minuto, com **uma trava por rotina** (`flock` em `/opt/crediario-boletos/cron-locks`) e limite de 210 s por chamada. Rotinas lentas não atrasam as críticas.
+1. `deploy/cron.sh` chama cada rotina a cada minuto, com **uma trava por rotina** (`flock` em `/opt/crediario/cron-locks`) e limite de 210 s por chamada. Rotinas lentas não atrasam as críticas.
 2. A rota confere `CRON_SECRET` em tempo constante.
 3. A rotina **reserva** itens com `for update skip locked` (ou RPC `claim_*`) em lote pequeno e fixo.
 4. Cada item é processado de forma idempotente; falha de um item não interrompe os outros.
@@ -84,12 +84,12 @@ Rotinas atuais: `notificacoes`, `resumos`, `importacoes`, `webhooks-lojas`, `ana
 | --- | --- | --- | --- | --- |
 | Local | Computador do desenvolvedor | Código, lint, tipos, testes Node, prévia sem Supabase | Fictícios (modo prévia) | Nenhum |
 | Testes SQL | Postgres descartável local (`scripts/run-sql-tests-local.mjs`) | Migrations e RLS | Sintéticos, apagados ao fim | Nenhum |
-| Homologação | VPS, projeto `crediario_staging`, host `staging.sejacredmais.com` (`docs/release/homologacao.md`) | Validar o release completo antes da produção | Sintéticos | Asaas **sandbox**; e-mail, WhatsApp e push só para destinos de teste |
+| Homologação | Imagem candidata isolada na VPS (deploy/release/verify-candidate.sh) | Conferir BUILD_ID, prontidão e prévias antes da produção | Sem gravação de negócio | Sem chamadas a provedores |
 | Produção | VPS, projeto `crediario`, hosts `adminboletos`, `crediario` e `api.sejacredmais.com` | Operação real | Reais | Asaas produção e demais |
 
-Produção: o Coolify gerencia o app `vdyr7lx96nydsyuou9mep4tl` e o Supabase `g4qjjcw8brfjf5sfinmjmzzq` no projeto Crediario. Os Supabases CredMaisApp (`whdupw3olnskc67lef4roqca`) e CredMaisPay (`p021zeuy6cqc1hksatpmau9x`) também são recursos Coolify, cada um em seu projeto. Os dados continuam nos bind mounts originais; os arquivos Compose e ambientes privados ficam em `/opt/coolify-migration/`. Homologação permanece no Easypanel `crediario_staging`. O Traefik do Easypanel continua como entrada pública compartilhada nas portas 80/443; não interrompa o proxy global nem os serviços auxiliares usados por outros projetos.
+Produção fica no Hostinger VPS srv2076854, pelo alias credmais-vps. No Coolify 4.7.10, projeto Crediario, app service UUID x9b64rxmrc4pq6e6smuakwiv, app sub UUID ibyhnmltvsnzewjrbxvyzyqf, Supabase service UUID 8hecdzp8gvo3zmkrjfkaxtqb. O Compose do app fica em /data/coolify/services/x9b64rxmrc4pq6e6smuakwiv, na rede crediario_internal. Outros projetos no mesmo VPS ficam fora do escopo. Não há staging separado; valide a candidata isoladamente e registre o digest autorizado em production-approved.txt antes das migrations e ativação.
 
-Cron, backup, migrations e ativação de releases identificam os recursos de produção pelos UUIDs e labels do Coolify. A ativação agenda o deploy do app pelo serviço do Coolify. O registro e o backup do Supabase incluem tanto as configurações originais quanto o Compose e arquivos de ambiente Coolify, necessários para recuperação.
+Cron, backup, migrations e ativação de releases identificam os recursos de produção pelos UUIDs e labels do Coolify. O app é atualizado pelo Compose do próprio recurso. O registro e o backup do Supabase incluem tanto as configurações originais quanto o Compose e arquivos de ambiente Coolify, necessários para recuperação.
 
 ---
 
@@ -150,10 +150,10 @@ Quem executa: a pessoa responsável ou um agente com a autorização do `AGENTS.
 
 **Homologação**
 
-6. Enviar artefato, manifesto, `Dockerfile.copy` e migrations à pasta do release na VPS (`/opt/crediario-boletos/releases/<sha>/`); `sha256sum -c app.sha256`.
+6. Enviar artefato, manifesto, `Dockerfile.copy` e migrations à pasta do release na VPS (`/opt/crediario/releases/<sha>/`); `sha256sum -c app.sha256`.
 7. Montar a imagem por cópia e validar em contêiner isolado (`deploy/release/verify-candidate.sh`, F17-02): sobe sem rede de produção, confere `/api/ready`, páginas de entrada dos três hosts e o `BUILD_ID`.
-8. Homologação: backup do banco de homologação; pausar as rotinas com `cron-pause.sh staging pause` e depois retomá-las com `cron-pause.sh staging resume`; aplicar migrations pelo script; ativar a imagem (`activate.sh`); retomar as rotinas; rodar `deploy/run-tests.sh` (smoke e jornadas) e, se o release toca dinheiro, a rodada no Asaas sandbox do `docs/qa/homologacao-asaas.md`.
-9. Só seguir se tudo passou. Falha → corrigir em `main` e recomeçar com nova tag.
+8. Homologação: se houver staging separado, siga docs/release/homologacao.md. Na VPS srv2076854, staging não está provisionado: valide a candidata isoladamente e prossiga somente com autorização explícita de produção, registrada em production-approved.txt.
+9. Só seguir se os checks e a autorização passaram. Falha → corrigir em main e recomeçar com nova tag.
 
 **Produção**
 
@@ -205,10 +205,10 @@ Critério para voltar atrás sem discussão: erro 5xx acima do normal por 5 minu
 | ID | Tarefa | Pronto quando |
 | --- | --- | --- |
 | F17-01 | **Colocar `main` em dia**: integrar `fullfocussdev/implementacao-auditoria-20261125` e os ramos `ao/*` ainda abertos em `main`, resolvendo conflitos sem perder funcionalidade; conferir que o commit em produção está contido em `main`; criar a tag do release atual | `git merge-base --is-ancestor <sha em produção> origin/main` verdadeiro; portão local passa em `main` |
-| F17-02 | **Versionar `verify-candidate.sh` e `activate.sh`** em `deploy/release/`, a partir do modelo em `/opt/crediario-boletos/releases/35b74bf/` (copiar o conteúdo pelo responsável; sem segredos), parametrizados por tag e SHA, com conferência de variáveis obrigatórias | Scripts no Git, revisados, usados no próximo release |
+| F17-02 | **Versionar `verify-candidate.sh` e `activate.sh`** em `deploy/release/`, parametrizados por tag e SHA, com conferência de variáveis obrigatórias | Scripts no Git, revisados, usados no release |
 | F17-03 | **Registro de migrations no banco**: migration que cria o esquema `ops` (sem acesso para `anon` e `authenticated`) e a tabela `ops.applied_migrations`; preenchimento inicial a partir do inventário conferido de cada ambiente (`docs/release/migrations-pendentes.md`) | Tabela existe nos dois ambientes com o histórico conferido |
 | F17-04 | **Script de aplicação** `deploy/release/apply-migrations.sh`: recebe a pasta do release, compara com `ops.applied_migrations`, confere checksum dos já aplicados, aplica os novos em ordem com `ON_ERROR_STOP` e transação única, registra cada um, para no primeiro erro; modo `--plan` só lista | Testado na homologação; recusa arquivo alterado |
-| F17-05 | **Pausa das rotinas**: `deploy/cron.sh` não chama nada quando existir `/opt/crediario-boletos/cron-paused`; o monitor mostra "rotinas pausadas" em vez de alerta de atraso | Teste do script; monitor reconhece a pausa |
+| F17-05 | **Pausa das rotinas**: `deploy/cron.sh` não chama nada quando existir `/opt/crediario/cron-paused`; o monitor mostra "rotinas pausadas" em vez de alerta de atraso | Teste do script; monitor reconhece a pausa |
 | F17-06 | **Registro de releases** em `docs/release/registro/<tag>.md` com modelo (tag, SHA, imagem, migrations, portão local, homologação, produção, observação, rollback) | Modelo criado e usado no próximo release |
 | F17-07 | **Decisão D23** (build com lockfile alterado) e implementação do caminho escolhido | Um release com lockfile alterado passa pelo fluxo |
 | F17-08 | **Atualizar `AGENTS.md`**: remover a autorização de contingência que fala em GitHub Actions; trocar "sincronize com `origin/main`" pela regra de §2.1; autorizar `crediario_staging` junto com `crediario`; apontar para este documento | `AGENTS.md` sem contradições com este documento |

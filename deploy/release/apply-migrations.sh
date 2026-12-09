@@ -10,7 +10,7 @@ target=$1
 read_release "$2"
 case "$target" in
   staging) db=crediario_staging-db-1; compose=/opt/crediario-staging; backup_dir=$compose/backups ;;
-  production) db_service_uuid=g4qjjcw8brfjf5sfinmjmzzq; compose=/opt/crediario-boletos; backup_dir=$compose/backups ;;
+  production) db_service_uuid=8hecdzp8gvo3zmkrjfkaxtqb; compose=/opt/crediario; backup_dir=$compose/backups ;;
   *) exit 2 ;;
 esac
 
@@ -27,8 +27,7 @@ sql() {
 if ! "$plan_only"; then
   grep -Fxq "$digest" candidate-verified.txt
   if [ "$target" = production ]; then
-    grep -Fxq "$digest" activated-staging.txt
-    grep -Fxq "$digest" staging-smoke-verified.txt
+    grep -Fxq "$digest" production-approved.txt
   fi
   exec 8>"../.db-$target.lock"
   flock -n 8

@@ -2,10 +2,10 @@
 # Calls the app cron endpoints from inside its container (every minute). Logs only failures.
 set -u
 umask 077
-ENVF=/opt/crediario-boletos/app.env
-LOCK_DIR=/opt/crediario-boletos/cron-locks
-PAUSE=/opt/crediario-boletos/cron-paused
-mapfile -t app_containers < <(docker ps --filter 'label=coolify.serviceUuid=vdyr7lx96nydsyuou9mep4tl' --filter 'label=coolify.service.subName=app' --format '{{.Names}}')
+ENVF=/opt/crediario/app/app.live.env
+LOCK_DIR=/opt/crediario/cron-locks
+PAUSE=/opt/crediario/cron-paused
+mapfile -t app_containers < <(docker ps --filter 'label=coolify.serviceUuid=x9b64rxmrc4pq6e6smuakwiv' --filter 'label=coolify.service.subName=app' --format '{{.Names}}')
 healthy_containers=()
 for container in "${app_containers[@]}"; do
   [ "$(docker inspect --format '{{.State.Health.Status}}' "$container" 2>/dev/null)" = healthy ] && healthy_containers+=("$container")
@@ -56,6 +56,6 @@ grep -qx "ASAAS_ENABLED=true" "$ENVF" && call /api/cron/asaas-webhooks &
 # Health check every 10 minutes, carrying the status line of the daily backup.
 if [ "$(date +%M | cut -c2)" = "0" ]; then
   call /api/cron/retencao &
-  call /api/cron/saude "$(head -c 200 /opt/crediario-boletos/backup-status 2>/dev/null || true)" &
+  call /api/cron/saude "$(head -c 200 /opt/crediario/backup-status 2>/dev/null || true)" &
 fi
 wait

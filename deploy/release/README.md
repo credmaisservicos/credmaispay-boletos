@@ -14,12 +14,12 @@ O modo a seco produz o manifesto e o Dockerfile sem executar build, Docker ou SS
 
 Num release autorizado, compare o inventário do banco com as migrations do manifesto. Envie o artefato, manifesto, Dockerfile e migrations conferidas ao diretório do release na VPS. Confira `sha256sum -c app.sha256`, extraia `app.tar.gz` e monte a imagem de cópia com a tag do manifesto e o rótulo `org.opencontainers.image.revision` apontando para o mesmo commit.
 
-Envie também `common.sh`, `verify-candidate.sh`, `apply-migrations.sh`, `activate.sh`, `rollback_oci.py` e `cron-pause.sh` do mesmo commit para `/opt/crediario-boletos/releases/<sha de 12 caracteres>`. Em produção, esses comandos encontram app e banco pelo UUID/labels do Coolify e ativam a imagem pelo serviço de deploy do Coolify; staging continua usando o Compose do Easypanel. Como parte da atualização dos scripts de operação, instale `deploy/cron.sh`, `deploy/backup.sh` e `deploy/backup-verify.py` em `/opt/crediario-boletos/` com permissões de root (scripts `0700`, verificador `0600`). Os scripts recebem o diretório do pacote. O verificador confere o manifesto, o hash, a imagem e o BUILD_ID. Também confere a revisão e a arquitetura da imagem de runtime e a sequência de camadas herdadas pelo candidato. Com uma base de runtime anterior, compara os módulos Linux e os documentos incluídos no runtime com a versão publicada. Ele valida autenticação, assets e prévias em contêineres temporários.
+Envie também `common.sh`, `verify-candidate.sh`, `apply-migrations.sh`, `activate.sh`, `rollback_oci.py` e `cron-pause.sh` do mesmo commit para `/opt/crediario/releases/<sha de 12 caracteres>`. Em produção, esses comandos encontram app e banco pelos UUIDs/labels do Coolify e ativam a imagem pelo Compose do recurso Crediario. A VPS atual não tem staging separado. O cron e os backups já estão instalados em `/opt/crediario`; não substitua esses scripts sem conferir os caminhos e serviços da topologia atual. O verificador confere o manifesto, o hash, a imagem e o BUILD_ID. Também confere a revisão e a arquitetura da imagem de runtime e a sequência de camadas herdadas pelo candidato. Com uma base de runtime anterior, compara os módulos Linux e os documentos incluídos no runtime com a versão publicada. Ele valida autenticação, assets e prévias em contêineres temporários.
 
 ```bash
 bash "$release/verify-candidate.sh" "$release"
-bash "$release/activate.sh" --check staging "$release"
-bash "$release/activate.sh" staging "$release"
+bash "$release/activate.sh" --check production "$release"
+bash "$release/activate.sh" production "$release"
 ```
 
 ## Pacote incremental
@@ -36,20 +36,22 @@ O verificador confere o digest e as camadas da base publicada, a configuração 
 
 ## Validação e ativação
 
-Para releases com migration, confira o plano e aplique antes de ativar cada ambiente. Repita em produção depois da aprovação de staging.
+Para releases com migration, confira o plano e aplique antes da ativação. Onde houver staging separado, homologue primeiro. Na VPS Hostinger srv2076854, sem staging provisionado, exija validação isolada do candidato e autorização explícita de produção registrada em `production-approved.txt` (digest SHA-256 da imagem candidata).
 
 ```bash
-bash "$release/apply-migrations.sh" --plan staging "$release"
-bash "$release/cron-pause.sh" staging pause
-bash "$release/apply-migrations.sh" staging "$release"
-bash "$release/activate.sh" --check staging "$release"
-bash "$release/activate.sh" staging "$release"
-bash "$release/cron-pause.sh" staging resume
+bash "$release/apply-migrations.sh" --plan production "$release"
+bash "$release/cron-pause.sh" production pause
+# Registre o digest após validar o candidato isoladamente e autorizar a produção.
+printf "%s\n" "$digest" > "$release/production-approved.txt"
+bash "$release/apply-migrations.sh" production "$release"
+bash "$release/activate.sh" --check production "$release"
+bash "$release/activate.sh" production "$release"
+bash "$release/cron-pause.sh" production resume
 ```
 
 O aplicador confere os hashes do manifesto e do registro no banco. Ele cria e verifica o backup, aplica cada arquivo e grava seu registro na mesma transação. A primeira falha interrompe a rodada. A lista final fica em `db-applied-<ambiente>.sha256`. Para retomar a execução após uma falha, confira o log indicado. A execução seguinte pula arquivos já registrados com o mesmo hash. Aplique a mesma sequência com `production` quando o release incluir migrations. Sem migrations, basta verificar e ativar conforme o exemplo anterior.
 
-Execute a homologação do release em staging. Após aprovação, grave o digest de `activated-staging.txt` em `staging-smoke-verified.txt`. Só então execute:
+Na VPS sem staging, depois de validar o candidato e receber autorização explícita para produção, grave o digest em `production-approved.txt`. O aplicador e a ativação exigem que o arquivo corresponda ao candidato validado. Em ambientes com staging, mantenha o fluxo de homologação e aprovação.
 
 ```bash
 bash "$release/activate.sh" --check production "$release"
@@ -58,7 +60,7 @@ bash "$release/activate.sh" production "$release"
 
 `--check` consulta a imagem, os registros e os endpoints antes de ativar. A ativação guarda a imagem anterior em um arquivo com SHA-256 dentro do release. Staging e produção reutilizam o arquivo quando o digest anterior coincide. Se as verificações falharem depois da troca, a ativação recupera a imagem anterior e confere o app.
 
-Para usar o rollback compacto no Docker com armazenamento OCI, crie `rollback-basis.txt` na raiz `/opt/crediario-boletos/releases`. A única linha contém o caminho relativo de um arquivo de reversão completo, no formato `<sha-do-release>/rollback-image-<digest>.tar.gz`. Confira o `.sha256` antes de selecionar a base e retenha o arquivo e o checksum enquanto qualquer cópia compacta depender deles. Cada cópia fixa o caminho e o hash da base utilizados. Os arquivos completos existentes continuam aceitos, e releases sem essa configuração usam o formato completo.
+Para usar o rollback compacto no Docker com armazenamento OCI, crie `rollback-basis.txt` na raiz `/opt/crediario/releases`. A única linha contém o caminho relativo de um arquivo de reversão completo, no formato `<sha-do-release>/rollback-image-<digest>.tar.gz`. Confira o `.sha256` antes de selecionar a base e retenha o arquivo e o checksum enquanto qualquer cópia compacta depender deles. Cada cópia fixa o caminho e o hash da base utilizados. Os arquivos completos existentes continuam aceitos, e releases sem essa configuração usam o formato completo.
 
 A ativação confere a reconstrução antes de substituir o contêiner. A cópia compacta fica em `rollback-image-<digest>.oci/`. Para repetir a verificação, use `python3 -I "$release/rollback_oci.py" restore "$release" sha256:<digest> >/dev/null`. A rotação de `rollback-basis.txt` afeta apenas novas cópias.
 
@@ -66,4 +68,4 @@ Para recriar a tag de rollback a partir do arquivo, execute `bash "$release/acti
 
 Para preparar uma recuperação em host isolado, use o [roteiro de recuperação](../../docs/runbooks/recuperacao-desastre.md) com o snapshot completo e a exportação da imagem validada.
 
-Depois de cada ativação em produção, `activate.sh` mantém em `/opt/crediario-boletos/releases` só as 15 pastas mais recentes, a atual e a apontada por `rollback-basis.txt` (os pacotes antigos chegaram a ocupar 48 GB do disco compartilhado).
+Depois de cada ativação em produção, `activate.sh` mantém em `/opt/crediario/releases` só as 15 pastas mais recentes, a atual e a apontada por `rollback-basis.txt`.
