@@ -5,7 +5,7 @@ umask 077
 if [ "$#" -ne 2 ]; then echo "Usage: cron-pause.sh staging|production pause|resume" >&2; exit 2; fi
 case "$1" in
   staging) root=/opt/crediario-staging; app=crediario-staging-app ;;
-  production) root=/opt/crediario-boletos; app_service_uuid=vdyr7lx96nydsyuou9mep4tl ;;
+  production) root=/opt/crediario; app_service_uuid=x9b64rxmrc4pq6e6smuakwiv ;;
   *) exit 2 ;;
 esac
 case "$2" in pause|resume) mode=$2 ;; *) exit 2 ;; esac

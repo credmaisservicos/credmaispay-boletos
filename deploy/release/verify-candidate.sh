@@ -80,7 +80,6 @@ JS
   fi
 fi
 
-compose=/opt/crediario-boletos
 candidate=crediario-boletos-check-$short
 preview=crediario-boletos-demo-$short
 docker container inspect "$candidate" >/dev/null 2>&1 && exit 3
@@ -94,10 +93,11 @@ cleanup() {
   if "$preview_started"; then docker rm -f "$preview" >/dev/null 2>&1 || true; fi
 }
 trap cleanup EXIT
-docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" config --format json |
+app=$(coolify_container x9b64rxmrc4pq6e6smuakwiv app)
+docker inspect "$app" --format '{{json .Config.Env}}' |
   python3 -I -c '
 import json, sys
-env = json.load(sys.stdin)["services"]["app"]["environment"]
+env = dict(item.split("=", 1) for item in json.load(sys.stdin) if "=" in item)
 required = ("ADMIN_HOST", "STORE_HOST", "APP_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY")
 optional = ("SUPABASE_INTERNAL_URL", "SUPABASE_REST_INTERNAL_URL", "SUPABASE_AUTH_INTERNAL_URL")
 assert all(env.get(key) for key in required), "candidate configuration is incomplete"
@@ -109,7 +109,7 @@ for key in (*required, *optional):
 print("ENABLE_PRODUCTION_DEMO_PREVIEW=false")
 ' > "$envfile"
 
-docker run --pull never --network crediario_supabase_default --env-file "$envfile" \
+docker run --pull never --network none --env-file "$envfile" \
   --memory 512m --name "$candidate" --detach "$digest" >/dev/null
 candidate_started=true
 rm -f -- "$envfile"

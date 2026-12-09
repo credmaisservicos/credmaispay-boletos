@@ -22,12 +22,12 @@ case "$target" in
     hosts=(staging.sejacredmais.com)
     ;;
   production)
-    compose=/data/coolify/services/vdyr7lx96nydsyuou9mep4tl
-    compose_project=vdyr7lx96nydsyuou9mep4tl
-    coolify_app_service_uuid=vdyr7lx96nydsyuou9mep4tl
-    coolify_app_application_uuid=wl9c1rybpkmfyubvt176kcvt
-    coolify_db_service_uuid=g4qjjcw8brfjf5sfinmjmzzq
-    backup_dir=/opt/crediario-boletos/backups
+    compose=/data/coolify/services/x9b64rxmrc4pq6e6smuakwiv
+    compose_project=x9b64rxmrc4pq6e6smuakwiv
+    coolify_app_service_uuid=x9b64rxmrc4pq6e6smuakwiv
+    coolify_app_application_uuid=ibyhnmltvsnzewjrbxvyzyqf
+    coolify_db_service_uuid=8hecdzp8gvo3zmkrjfkaxtqb
+    backup_dir=/opt/crediario/backups
     tag=crediario-boletos:latest
     rollback=crediario-boletos:rollback-pre-$short
     app_lock=.app-deploy.lock
@@ -42,7 +42,7 @@ legacy_name() {
 }
 
 verify_legacy_manifest() {
-  local path=/opt/crediario-boletos/releases/${legacy_production_revision:0:12}/manifest.json
+  local path=/opt/crediario/releases/${legacy_production_revision:0:12}/manifest.json
   [ -n "$legacy_production_manifest_sha" ] && [ -s "$path" ] &&
     printf '%s  %s\n' "$legacy_production_manifest_sha" "$path" | sha256sum --status --check --strict -
 }
@@ -131,8 +131,7 @@ fi
 check_artifact
 grep -Fxq "$digest" candidate-verified.txt
 if [ "$target" = production ]; then
-  grep -Fxq "$digest" activated-staging.txt
-  grep -Fxq "$digest" staging-smoke-verified.txt
+  grep -Fxq "$digest" production-approved.txt
 fi
 
 if [ "${#migrations[@]}" -gt 0 ]; then
@@ -150,7 +149,7 @@ read_live() {
   fi
   current=$(docker inspect --format '{{.Image}}' "$app")
   test "$(inspect_image '{{.Id}}' "$tag")" = "$current"
-  test "$(docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" config --images)" = "$tag"
+  test "$(docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["app"]["image"])')" = "$tag"
   if [ "$current" != "$digest" ]; then
     live_revision=$(image_revision "$current")
     if [ "$live_revision" = "$base_revision" ]; then
@@ -221,13 +220,10 @@ save_rollback_archive
 apply_image() {
   local expected=$1
   if [ "$target" = production ]; then
-    coolify_deploy_application "$coolify_app_application_uuid"
-    for _ in {1..60}; do
-      app=$(coolify_container "$coolify_app_service_uuid" app 2>/dev/null) || app=
-      if [ -n "$app" ] && ready "$app" "$expected"; then return 0; fi
-      sleep 2
-    done
-    return 1
+    docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" up -d --no-build --pull never --no-deps --wait --wait-timeout 120 app
+    app=$(coolify_container "$coolify_app_service_uuid" app)
+    ready "$app" "$expected"
+    return
   fi
   docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" up -d --no-build --pull never --no-deps --wait --wait-timeout 120 app
 }
