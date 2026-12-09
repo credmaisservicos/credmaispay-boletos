@@ -1,4 +1,4 @@
-"""Motores: OCR (RapidOCR/PP-OCR em ONNX) e rosto (YuNet, SFace, MiniFASNet). Tudo em memória, nada vai a disco."""
+"""Motores: OCR (RapidOCR/PP-OCR em ONNX) e rosto (YuNet, UniFace/AuraFace, MiniFASNet)."""
 import os
 import pathlib
 import time
@@ -134,8 +134,18 @@ def ocr(data: bytes, deadline: float) -> dict:
 class Faces:
     def __init__(self, models: pathlib.Path = MODELS):
         import onnxruntime as ort
+        from uniface.recognition.base import BaseRecognizer, PreprocessConfig
+
+        class LocalAuraFace(BaseRecognizer):
+            def __init__(self):
+                super().__init__(
+                    model_path=str(models / "auraface_r100.onnx"),
+                    preprocessing=PreprocessConfig(input_mean=127.5, input_std=127.5, input_size=(112, 112)),
+                    providers=["CPUExecutionProvider"],
+                )
+
         self.detector = cv2.FaceDetectorYN.create(str(models / "yunet.onnx"), "", (320, 320), 0.6, 0.3, 10)
-        self.recognizer = cv2.FaceRecognizerSF.create(str(models / "sface.onnx"), "")
+        self.recognizer = LocalAuraFace()
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
         options.inter_op_num_threads = 1
@@ -158,7 +168,8 @@ class Faces:
         if crop.size == 0:
             return None
         limits.check_deadline(deadline)
-        embedding = self.recognizer.feature(self.recognizer.alignCrop(image, row))
+        landmarks = np.asarray(row[4:14], dtype=np.float32).reshape(5, 2)
+        embedding = self.recognizer.get_normalized_embedding(image, landmarks)
         limits.check_deadline(deadline)
         out = {"count": int(len(found)), "detection": float(row[14]), "width": w, "height": h,
                "sharpness": float(cv2.Laplacian(crop, cv2.CV_64F).var()), "brightness": float(crop.mean()),
@@ -187,7 +198,10 @@ class Faces:
         return sum(scores) / len(scores)
 
     def cosine(self, a, b) -> float:
-        return float(self.recognizer.match(a, b, cv2.FaceRecognizerSF_FR_COSINE))
+        left = np.asarray(a, dtype=np.float32).ravel()
+        right = np.asarray(b, dtype=np.float32).ravel()
+        denominator = float(np.linalg.norm(left) * np.linalg.norm(right))
+        return float(np.dot(left, right) / denominator) if denominator else 0.0
 
 
 def compare(faces: Faces, document: bytes, frames: list[bytes], deadline: float) -> dict:
@@ -210,5 +224,5 @@ def compare(faces: Faces, document: bytes, frames: list[bytes], deadline: float)
         results.append({"face": face, "cosine": cosine, "spoof": face["spoof"] if face is not None else None})
     out = decision.decide({"face": doc_face} if doc_face else None, results)
     limits.check_deadline(deadline)
-    out["engine"] = "yunet-2023mar/sface-2021dec/minifasnet-v2+v1se"
+    out["engine"] = "yunet-2023mar/uniface-auraface-r100-4.4.1/minifasnet-v2+v1se"
     return out

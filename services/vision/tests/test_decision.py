@@ -13,14 +13,14 @@ class Decision(unittest.TestCase):
     def test_mesmo_rosto_com_qualidade_e_sem_sinal_de_spoof_e_verificado(self):
         r = d.decide({"face": GOOD}, [frame(0.6), frame(0.55), frame(0.58)])
         self.assertEqual(r["overall"], "verified")
-        self.assertEqual(r["thresholds_version"], "sface-minifasnet-v1")
+        self.assertEqual(r["thresholds_version"], "uniface-auraface-minifasnet-v1")
         self.assertEqual((r["match"]["state"], r["quality"]["state"], r["antispoof"]["state"]), ("compatible", "ok", "no_signal"))
 
     def test_rosto_diferente_falha_so_com_qualidade_boa(self):
         self.assertEqual(d.decide({"face": GOOD}, [frame(0.05), frame(0.1)])["overall"], "failed")
 
     def test_faixa_intermediaria_e_inconclusiva(self):
-        r = d.decide({"face": GOOD}, [frame(0.3), frame(0.3)])
+        r = d.decide({"face": GOOD}, [frame(0.25), frame(0.25)])
         self.assertEqual((r["overall"], r["match"]["state"]), ("inconclusive", "inconclusive"))
 
     def test_sem_rosto_no_documento_ou_na_selfie_e_inconclusivo(self):

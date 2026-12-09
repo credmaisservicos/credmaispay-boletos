@@ -22,14 +22,14 @@ function setup({ input = { cpf: "19100000191", front_sha256: "a".repeat(64), bac
   return { run: () => module.autoReviewContractIdentity(admin, id), calls };
 }
 
-test("a matching capture is sent for approval and its images are removed", async () => {
+test("a matching capture is sent for approval and its images remain available for audit", async () => {
   const s = setup();
   assert.equal(await s.run(), "approved");
   const record = s.calls.find((item) => item.name === "record_contract_identity_auto_review");
   assert.deepEqual(record.args, { p_id: id, p_face: "verified", p_spoof: "no_signal", p_cpf: "cpf_found",
     p_evidence: { match: "compatible", cosine: 0.82, quality: "ok", thresholds: null, engine: "qa" } });
   assert.ok(s.calls.some((item) => item.frames === 3) && s.calls.some((item) => item.ocr === "19100000191"));
-  assert.equal(s.calls.find((item) => item.removed).removed.length, 5);
+  assert.ok(!s.calls.some((item) => item.removed));
 });
 
 test("an unavailable vision worker is recorded as unavailable and keeps the images for the analyst", async () => {

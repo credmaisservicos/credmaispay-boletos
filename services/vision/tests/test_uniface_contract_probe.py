@@ -12,14 +12,14 @@ import qa_uniface_contract
 class UniFaceContractProbe(unittest.TestCase):
     def setUp(self):
         directory = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.weights = directory / "glintr100.onnx"
+        self.weights = directory / "auraface_r100.onnx"
         contents = b"synthetic weights"
         self.weights.write_bytes(contents)
         self.enterContext(mock.patch.object(
             qa_uniface_contract, "AURAFACE_SHA256", hashlib.sha256(contents).hexdigest(),
         ))
         self.version = self.enterContext(mock.patch.object(
-            qa_uniface_contract, "version", return_value="4.3.0",
+            qa_uniface_contract, "version", return_value="4.4.1",
         ))
 
         self.start = mock.Mock()
@@ -67,7 +67,7 @@ class UniFaceContractProbe(unittest.TestCase):
 
     def test_unverified_library_version_is_rejected_before_model_start(self):
         self.version.return_value = "4.0.0"
-        with self.assertRaisesRegex(ValueError, "4.3.0"):
+        with self.assertRaisesRegex(ValueError, "4.4.1"):
             qa_uniface_contract.probe(self.weights)
         self.start.assert_not_called()
 

@@ -45,10 +45,11 @@ function AdjustForm({ applicationId, back, target, group, children, button }: { 
 export async function CapacityCard({ client, applicationId, back, canCredit, notice }: { client: SupabaseClient; applicationId: string; back: "analise" | "detalhe"; canCredit: boolean; notice?: string }) {
   // Preview (sample data) has no statements or budget records to analyse.
   if (await isPreviewMode()) return null;
-  const [loaded, { data: spend }, { data: identity, error: identityError }] = await Promise.all([
+  const [loaded, { data: spend }, { data: identity, error: identityError }, { data: identityArtifacts, error: identityArtifactsError }] = await Promise.all([
     loadCapacity(client, applicationId),
     client.rpc("application_external_spend", { p_application_id: applicationId }),
     canCredit ? client.from("application_identity_checks").select("id, status, created_at, finished_at, attempts, unavailable_attempts, result").eq("application_id", applicationId).order("created_at", { ascending: false }).order("id", { ascending: false }) : { data: null, error: null },
+    canCredit ? client.from("application_identity_artifacts").select("id, check_id, attempt, artifact").eq("application_id", applicationId).order("created_at", { ascending: false }) : { data: null, error: null },
   ]);
   if (!loaded) return null;
   const result = analyzeCapacity(loaded.input);
@@ -130,7 +131,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
     <details className="cancel-details"><summary className="disclosure-button">Como o teto é calculado</summary>
       <ul className="insight-list">{CAPACITY_POLICY_TEXT.map((line) => <li key={line}>{line}</li>)}</ul></details>
 
-    {canCredit && <IdentityHistory checks={identity ?? []} unavailable={Boolean(identityError)} reviewEnabled={contractIdentityCaptureEnabled()} />}
+    {canCredit && <IdentityHistory checks={identity ?? []} artifacts={identityArtifacts ?? []} unavailable={Boolean(identityError || identityArtifactsError)} reviewEnabled={contractIdentityCaptureEnabled()} />}
     <p className="status-explainer">Serviços externos desta proposta (consulta de crédito + biometria): {formatCents(spendTotal)} de {formatCents(limit)}. {spend ? SPEND_LABELS.map(([key, label]) => `${formatCents(Number((spend as Record<string, number>)[key] ?? 0))} ${label}`).join(" · ") : ""}. A IA é contabilizada à parte.</p>
   </section>;
 }

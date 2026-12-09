@@ -33,7 +33,7 @@ export default async function ContractIdentityReviewsPage({ searchParams }: { se
       : <div className="detail-grid">{reviews.map((review) => <section className="detail-card" key={review.id}>
         <h2>{review.signer_name}</h2>
         <p>{formatCpf(review.signer_cpf)} · {review.store_name} · {review.document_type.toUpperCase()}</p>
-        <p className="status-explainer">Captura de {formatDateTime(review.consented_at)}. Disponível por até 72 horas.</p>
+        <p className="status-explainer">Captura de {formatDateTime(review.consented_at)}. O link do cliente é válido por até 72 horas; a evidência permanece no armazenamento privado para auditoria.</p>
         <ul className="insight-list">{Object.entries(ARTIFACT_LABELS).filter(([file]) => file !== "document-back" || review.has_back).map(([file, label]) =>
           <li key={file}><a href={`/api/operador/identidade/${review.id}/${file}`} target="_blank" rel="noreferrer">{label}</a></li>,
         )}</ul>

@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CONTRACT_IDENTITY_ARTIFACTS, CONTRACT_IDENTITY_BUCKET } from "@/lib/identity/contract-capture";
+import { CONTRACT_IDENTITY_BUCKET } from "@/lib/identity/contract-capture";
 import { readDocumentCpf } from "@/lib/identity/contract-document-ocr";
 import { visionCompare } from "@/lib/vision/client";
 
@@ -40,7 +40,5 @@ export async function autoReviewContractIdentity(admin: SupabaseClient, id: stri
     p_cpf: cpf.status, p_evidence: evidence,
   });
   if (recordError) return "skipped";
-  // Same retention as a manual approval: the images are removed once the decision is recorded.
-  if (result === "approved") await bucket.remove(CONTRACT_IDENTITY_ARTIFACTS.map((file) => `${id}/${file}`)).catch(() => null);
   return result === "approved" || result === "pending" || result === "closed" ? result : "skipped";
 }

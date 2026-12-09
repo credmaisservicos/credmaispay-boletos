@@ -190,8 +190,8 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
         if (!event.target.checked) { stop(); setStep("idle"); }
       }} />
       <span>{contract
-        ? "Autorizo a CredMaisPay a conferir minha identidade para esta assinatura, comparando automaticamente meu rosto com a foto do documento. Se a conferência automática não confirmar, um analista autorizado revisa as imagens por até 72 horas. Depois da decisão as imagens são removidas e o registro da conferência fica vinculado ao contrato."
-        : "Autorizo a CredMaisPay a comparar meu rosto, capturado agora pela câmera, com a foto do meu documento, apenas para conferir a identidade desta proposta. As imagens da câmera não ficam guardadas; só o resultado da comparação."}</span>
+        ? "Autorizo a CredMaisPay a conferir minha identidade para esta assinatura, comparando automaticamente meu rosto com a foto do documento. Se a conferência automática não confirmar, um analista autorizado revisa as imagens por até 72 horas. As imagens ficam no armazenamento privado, vinculadas ao contrato e protegidas por acesso auditado; não são apagadas automaticamente após a decisão."
+        : "Autorizo a CredMaisPay a comparar meu rosto, capturado agora pela câmera, com a foto do meu documento, apenas para conferir a identidade desta proposta. As imagens ficam no armazenamento privado, vinculadas à proposta e protegidas por acesso auditado; não são apagadas automaticamente."}</span>
     </label>
     {contract?.documentOcr && <p className="form-microcopy !m-0">A próxima autorização é opcional e pode aprovar a conferência na hora.</p>}
     {contract?.documentOcr && <label className="identity-consent">
