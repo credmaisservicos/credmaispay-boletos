@@ -41,7 +41,7 @@ test("automotive stores can be registered by the operator and have matching cata
     assert.equal(NICHES[segment].kind, kind);
     assert.ok(NICHES[segment].categories.includes(category));
   }
-  assert.ok(validateRegistration(commerce, true).errors.segment);
+  assert.equal(validateRegistration(commerce, true).ok, true);
 });
 
 test("cellular stores can be created by the operator or onboarded through a signup invitation", () => {
