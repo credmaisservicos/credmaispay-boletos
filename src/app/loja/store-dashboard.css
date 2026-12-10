@@ -9,27 +9,45 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .bento-attention .terms-card { display: grid; gap: 10px; }
 .store-shell .bento-attention .terms-card .button-primary { justify-self: start; }
 
-/* A clear daily sequence: attention first, four compact indicators, then history and support tools. */
+/* Adapted Chronicle overview composition: one daily-work widget beside the sales overview,
+   followed by compact indicators, recent requests and supporting modules. */
 .store-shell .bento-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none;
   grid-template-areas:
-  "focus focus focus focus"
-  "m1 m2 m3 money"
+  "focus focus m1 m1"
+  "m2 m3 money money"
   "recent recent recent recent"
-  "tools tools chart chart"
-  "extras extras extras extras"; }
+  "tools tools extras extras"; }
 .store-shell .bento-m1 { grid-area: m1; } .store-shell .bento-m2 { grid-area: m2; } .store-shell .bento-m3 { grid-area: m3; }
-.store-shell .bento-focus { grid-area: focus; } .store-shell .bento-chart { grid-area: chart; } .store-shell .bento-money { grid-area: money; }
+.store-shell .bento-focus { grid-area: focus; } .store-shell .bento-money { grid-area: money; }
 .store-shell .bento-recent { grid-area: recent; } .store-shell .bento-tools { grid-area: tools; }
 .store-shell .bento-extras { grid-area: extras; }
 .store-shell .bento-grid > * { min-width: 0; }
 
+/* Chronicle's Widget / WidgetHeader / WidgetValue adapted to the existing store tokens. */
+.store-shell .store-dashboard-widget { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.store-shell .store-dashboard-widget-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+.store-shell .store-dashboard-widget-header h2 { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.store-shell .store-dashboard-widget-header h2 > svg { flex: none; color: var(--muted); }
+.store-shell .store-dashboard-widget-header h2 > :not(svg) { min-width: 0; }
+.store-shell .store-dashboard-widget-header h2 > span { display: grid; gap: 2px; }
+.store-shell .store-dashboard-widget-header h2 small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.store-shell .store-dashboard-widget-action { display: flex; align-items: center; gap: 8px; }
+.store-shell .store-dashboard-widget-value { display: grid; gap: 4px; min-width: 0; }
+.store-shell .store-dashboard-widget-value strong { color: var(--ink); font-size: clamp(24px, 2.3vw, 32px); font-weight: 650; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.store-shell .store-dashboard-widget-value strong[data-size="xl"] { font-size: clamp(30px, 3vw, 42px); }
+.store-shell .store-dashboard-widget-value small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.store-shell .store-sales-widget { gap: 12px; }
+.store-shell .store-sales-widget .store-dashboard-widget-value strong[data-size="xl"] { font-size: clamp(32px, 3.5vw, 46px); }
+.store-shell .store-sales-chart-wrap { min-width: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.store-shell .store-sales-chart-wrap .bento-hist { height: 170px; gap: 6px; margin: 0; }
+.store-shell .store-sales-chart-wrap > .ob-quiet { margin: 10px 0 0; font-size: 12px; }
+.store-shell .bento-m2, .store-shell .bento-m3, .store-shell .bento-money { align-content: start; }
+
 
 /* Metric tiles: number and small trend line share the bottom row. */
 .store-shell .bento-grid > .ob-card { min-height: 132px; }
-.store-shell .bento-grid > .bento-chart:not([open]) { min-height: 0; }
-.store-shell .bento-spark { flex: none; width: 76px; height: 30px; overflow: visible; }
 /* Money keeps whole on one line inside a quarter-width card. */
-.store-shell .bento-m1 .ob-big { font-size: clamp(22px, 2vw, 30px); }
+.store-shell .bento-m1 .store-dashboard-widget-value { margin-bottom: 2px; }
 
 /* Focus card: highlight card (4px ink bar) with the customer at the counter, then the next actions. */
 .store-shell .store-counter-focus { display: grid; gap: 10px; }
@@ -129,11 +147,11 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 @media (max-width: 1179px) {
   .store-shell .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-template-areas:
     "focus focus"
-    "m1 m2"
-    "m3 money"
+    "m1 m1"
+    "m2 m3"
+    "money money"
     "recent recent"
     "tools tools"
-    "chart chart"
     "extras extras"; }
 }
 @media (max-width: 760px) {
@@ -148,7 +166,6 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
     "money money"
     "recent recent"
     "tools tools"
-    "chart chart"
     "extras extras"; }
   /* Phones: only the current month keeps its value above the bar (the others stay in the bar title). */
   .store-shell .bento-hist li:not(.is-on) b { visibility: hidden; }

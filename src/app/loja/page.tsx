@@ -1,4 +1,5 @@
 import { StoreCommercialAlerts, loadStoreCommercialAlerts } from "@/components/commercial-alerts";
+import { DashboardWidget, DashboardWidgetHeader, DashboardWidgetValue } from "@/components/store/dashboard-widgets";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
 import { ArrowRight, BookOpen, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
@@ -177,9 +178,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const foldPreference = `cmp-store-home:${user.id}:${storeId}`;
   const counterName = counterRequest && !recent.error ? recent.customers.get(counterRequest.customer_id) ?? "Cliente" : null;
 
-  // Sparkline (month sales) and month bars, both in ink: the current month is the solid one.
+  // Monthly bar chart: the current month is highlighted in the adapted overview widget.
   const monthMax = Math.max(1, ...soldByMonth.map((row) => row.value));
-  const sparkPoints = soldByMonth.map((row, index) => `${index * 20},${38 - Math.round(row.value / monthMax * 32)}`).join(" ");
   const inReviewCount = Number(inReview.count ?? 0);
   const dayLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date(consultedAt));
 
@@ -243,34 +243,41 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         {notices.filter((notice) => notice && notice.key === "forms")}
       </section>
 
-      <section className="ob-card bento-m1" aria-labelledby="store-month-title">
-        <div className="ob-head"><div className="st-hint-row"><h2 id="store-month-title">Vendas no mês</h2><MoneyHint term="Vendas no mês">Soma do valor dos produtos vendidos neste mês (horário de Brasília), sem as vendas canceladas. É o valor da venda, não o que a loja recebe.</MoneyHint></div>{summaryUnavailable ? <ShoppingBag size={17} aria-hidden /> : <svg className="bento-spark" viewBox="0 0 100 40" aria-hidden="true"><polyline className="om-draw" pathLength={1000} points={sparkPoints} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}</div>
-        <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : formatCents(monthSoldCents)}</strong><small>{summaryUnavailable ? "Valor indisponível" : <>Hoje: <CountUp value={todaySalesCount} /> venda(s), {formatCents(todaySoldCents)}</>}</small></div></div>
-      </section>
+      <DashboardWidget className="bento-m1 store-sales-widget" ariaLabel="Vendas no mês">
+        <DashboardWidgetHeader title="Vendas no mês" icon={ShoppingBag} action={<MoneyHint term="Vendas no mês">Soma do valor dos produtos vendidos neste mês (horário de Brasília), sem as vendas canceladas. É o valor da venda, não o que a loja recebe.</MoneyHint>} />
+        <DashboardWidgetValue value={summaryUnavailable ? "—" : formatCents(monthSoldCents)} size="xl"
+          caption={summaryUnavailable ? "Valor indisponível" : <>Hoje: <CountUp value={todaySalesCount} /> venda(s), {formatCents(todaySoldCents)}</>} />
+        <div className="store-sales-chart-wrap">
+          {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${row.label}: ${formatCents(row.value)}`} data-tip={`${row.label}\n${formatCents(row.value)}`}>
+            <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
+          {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Últimos 90 dias: {approvalRate !== null ? `${approvalRate}% das análises aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
+        </div>
+      </DashboardWidget>
       <Link className="ob-card om-lift bento-m2" href="/loja/solicitacoes?filtro=andamento">
-        <div className="ob-head"><h2>Em análise</h2><span className="ob-arrow"><Clock3 size={15} aria-hidden /></span></div>
-        <div className="ob-kpi"><div><strong className="ob-big">{inReview.error ? "—" : <CountUp value={inReviewCount} />}</strong><small>Na fila da CredMaisPay</small></div><span className="ob-ticks" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} className={index < inReviewCount ? "is-on" : undefined} />)}</span></div>
+        <DashboardWidgetHeader title="Em análise" icon={Clock3} action={<span className="ob-arrow"><ArrowRight size={15} aria-hidden /></span>} />
+        <DashboardWidgetValue value={inReview.error ? "—" : <CountUp value={inReviewCount} />} size="xl" caption="Na fila da CredMaisPay" />
+        <span className="ob-ticks" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} className={index < inReviewCount ? "is-on" : undefined} />)}</span>
       </Link>
       <Link className="ob-card om-lift bento-m3" href={"/loja/solicitacoes?filtro=andamento&loja=1"}>
-        <div className="ob-head"><h2>Esperando na loja</h2>{!summaryUnavailable && waitingNow > 0 ? <span className="om-live" aria-label="Ao vivo" /> : <span className="ob-arrow"><Hourglass size={15} aria-hidden /></span>}</div>
-        <div className="ob-kpi"><div><strong className="ob-big">{summaryUnavailable ? "—" : <CountUp value={waitingNow} />}</strong><small>{waitingNow > 0 ? "Cliente(s) aguardando a análise agora" : "Ninguém aguardando a análise agora"}</small></div></div>
+        <DashboardWidgetHeader title="Esperando na loja" icon={Hourglass} action={!summaryUnavailable && waitingNow > 0 ? <span className="om-live" aria-label="Ao vivo" /> : <span className="ob-arrow"><ArrowRight size={15} aria-hidden /></span>} />
+        <DashboardWidgetValue value={summaryUnavailable ? "—" : <CountUp value={waitingNow} />} size="xl" caption={waitingNow > 0 ? "Cliente(s) aguardando a análise agora" : "Ninguém aguardando a análise agora"} />
       </Link>
 
-      {seesMoney ? <section className="ob-card bento-money" aria-labelledby="store-payout-overview-title">
-        <div className="ob-head"><div className="st-hint-row"><h2 id="store-payout-overview-title">A receber</h2><MoneyHint term="A receber">Soma das antecipações em aprovação, liberadas ou em envio. Os envios que precisam de conferência aparecem em Em revisão.</MoneyHint></div><Link href="/loja/repasses" className="ob-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></div>
+      {seesMoney ? <DashboardWidget className="bento-money" ariaLabel="A receber">
+        <DashboardWidgetHeader title="A receber" icon={Receipt} action={<><MoneyHint term="A receber">Soma das antecipações em aprovação, liberadas ou em envio. Os envios que precisam de conferência aparecem em Em revisão.</MoneyHint><Link href="/loja/repasses" className="ob-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></>} />
         {payoutUnavailable ? <ErrorNote retry>Não foi possível consultar os valores das antecipações.</ErrorNote> : <>
-          <strong className="ob-big">{formatCents(toReceive)}</strong>
+          <DashboardWidgetValue value={formatCents(toReceive)} size="lg" />
           <div className="bento-split om-grow" aria-hidden="true">{toReceive > 0 && payoutParts.filter((part) => part.cents > 0).map((part) => <i key={part.label} className={part.tone} style={{ width: `${part.cents / toReceive * 100}%` }} />)}</div>
           <dl className="bento-legend">{payoutParts.map((part) => <div key={part.label}><dt><i className={part.tone} aria-hidden />{part.label}</dt><dd>{formatCents(part.cents)}</dd></div>)}</dl>
           {payoutRows.some((row) => row.status === "failed" && Number(row.payout_count) > 0) && <Link className="row-subtle-link" href="/loja/repasses?filtro=revisao#extrato">Em revisão · {formatCents(payoutInReview)}</Link>}
         </>}
-      </section> : <Link className="ob-card om-lift bento-money" href="/loja/solicitacoes?filtro=acao">
-        <div className="ob-head"><h2>Aprovadas hoje</h2><span className="ob-arrow"><CheckCircle2 size={15} aria-hidden /></span></div>
-        <div className="ob-kpi"><div><strong className="ob-big">{todayApprovals.error ? "—" : <CountUp value={Number(todayApprovals.count ?? 0)} />}</strong><small>Consulte a validade para concluir a venda</small></div></div>
+      </DashboardWidget> : <Link className="ob-card om-lift bento-money" href="/loja/solicitacoes?filtro=acao">
+        <DashboardWidgetHeader title="Aprovadas hoje" icon={CheckCircle2} action={<span className="ob-arrow"><ArrowRight size={15} aria-hidden /></span>} />
+        <DashboardWidgetValue value={todayApprovals.error ? "—" : <CountUp value={Number(todayApprovals.count ?? 0)} />} size="xl" caption="Consulte a validade para concluir a venda" />
       </Link>}
 
-      <section className="ob-card bento-recent" aria-labelledby="store-recent-applications">
-        <div className="ob-head"><div><h2 id="store-recent-applications">Solicitações recentes</h2><p>As 8 últimas, da mais nova para a mais antiga</p></div><Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={16} aria-hidden /></Link></div>
+      <DashboardWidget className="bento-recent" labelledBy="store-recent-applications">
+        <DashboardWidgetHeader title={<><span id="store-recent-applications">Solicitações recentes</span><small>As 8 últimas, da mais nova para a mais antiga</small></>} icon={FilePlus2} action={<Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={16} aria-hidden /></Link>} />
         {recent.error && <ErrorNote retry>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
         {!recent.error && recent.rows.length === 0 && <div className="bento-empty"><div className="ob-ghost">Cada solicitação enviada aparece aqui com o cliente, o produto, a situação e o valor.</div>{canCreate && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Criar primeira solicitação</Link>}</div>}
         {recentRequests.length > 0 && <>
@@ -292,7 +299,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
             </li>)}
           </ol>
         </>}
-      </section>
+      </DashboardWidget>
 
       <aside className="ob-card bento-tools" aria-label="Ferramentas de atendimento">
         {canSell ? <CpfLookup compact allowPaidConsultation={storeCan(membership, "consultas")} /> : <><div className="ob-head"><h2>Hoje na loja</h2></div><dl className="bento-legend">
@@ -300,16 +307,6 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
           <div><dt>Vendas concluídas · total</dt><dd>{completed.error ? "—" : completed.count ?? 0}</dd></div>
         </dl></>}
       </aside>
-
-      <StoreHomeFold id="resultados" className="ob-card ob-fold bento-chart" preference={`${foldPreference}:historico`}>
-        <summary className="disclosure-button">Vendas por mês</summary>
-        <div className="ob-fold-content">
-          {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${row.label}: ${formatCents(row.value)}`} data-tip={`${row.label}
-${formatCents(row.value)}`}>
-            <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
-          {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Análises dos últimos 90 dias: {approvalRate !== null ? `${approvalRate}% aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
-        </div>
-      </StoreHomeFold>
 
       <section className="ob-card bento-extras" aria-labelledby="store-extras-title">
         <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2><Link href="/loja/modulos" className="ob-chip">Todos os módulos <ArrowRight size={16} aria-hidden /></Link></div>
