@@ -14,7 +14,7 @@ import { logger } from "@/lib/logger";
 import { storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
-import { AUTOMOTIVE_STORE_SEGMENTS, REGISTRATION_KEYS, STORE_SEGMENTS, signupPayoutMatchesDocument, signupPayoutOwnerDocuments, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
+import { REGISTRATION_KEYS, STORE_SEGMENTS, STORE_SIGNUP_TARGETED_SEGMENTS, signupPayoutMatchesDocument, signupPayoutOwnerDocuments, validatePayoutPix, validateRegistration, type RegistrationState, type RegistrationValues } from "@/lib/store/registration";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getServerSupabaseConfig } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -131,7 +131,7 @@ export type InviteState = { link?: string; label?: string; targetEmail?: string;
 /** Admin creates a single-use signup link; the token is shown once and only its hash is stored. */
 export async function createStoreSignupInvite(_previous: InviteState, formData: FormData): Promise<InviteState> {
   const context = await requireAdmin();
-  const kind = z.enum(["standard", "branch", "commerce", "celulares", ...AUTOMOTIVE_STORE_SEGMENTS]).safeParse(formData.get("kind"));
+  const kind = z.enum(["standard", "branch", "commerce", ...STORE_SIGNUP_TARGETED_SEGMENTS]).safeParse(formData.get("kind"));
   const label = String(formData.get("label") ?? "").trim().slice(0, 120);
   const rawEmail = String(formData.get("target_email") ?? "").trim().toLowerCase();
   const email = rawEmail ? z.email().safeParse(rawEmail) : null;

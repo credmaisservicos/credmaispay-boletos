@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { Link2, MessageCircle } from "lucide-react";
 import { createStoreSignupInvite, type InviteState } from "@/app/actions/store-signup";
 import { CopyButton } from "@/components/copy-button";
-import { AUTOMOTIVE_STORE_SEGMENTS, STORE_SEGMENTS } from "@/lib/store/registration";
+import { STORE_SEGMENTS, STORE_SIGNUP_TARGETED_SEGMENTS } from "@/lib/store/registration";
 
 /** Generates a single-use signup link; the link is shown only here, right after it is created. */
 export function SignupInviteForm({ stores, matrix }: { stores: { id: string; name: string }[]; matrix?: { id: string; name: string } }) {
@@ -21,8 +21,7 @@ export function SignupInviteForm({ stores, matrix }: { stores: { id: string; nam
       </> : <div className="form-field"><label htmlFor="invite-kind">Tipo de convite</label>
         <select id="invite-kind" name="kind" value={kind} onChange={(event) => setKind(event.target.value)}>
           <option value="standard">Cadastro de ótica</option>
-          <option value="celulares">{STORE_SEGMENTS.celulares}</option>
-          {AUTOMOTIVE_STORE_SEGMENTS.map(segment => <option key={segment} value={segment}>{STORE_SEGMENTS[segment]}</option>)}
+          {STORE_SIGNUP_TARGETED_SEGMENTS.map(segment => <option key={segment} value={segment}>{STORE_SEGMENTS[segment]}</option>)}
           <option value="branch">Filial de uma ótica</option><option value="commerce">Comércio variado · sem taxas da loja</option>
         </select></div>}
       <div className="rates-grid">
