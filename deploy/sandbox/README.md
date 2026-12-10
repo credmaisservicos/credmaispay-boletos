@@ -38,13 +38,10 @@ Depois de novas mudanças no código, atualize a prévia pública:
 
 ```bash
 cd /opt/credmais-sandbox/current
-sudo systemctl stop credmais-sandbox-app
-pnpm build
-sudo systemctl restart credmais-sandbox-public-preview
-sudo systemctl start credmais-sandbox-app
+bash deploy/sandbox/refresh-public-preview.sh
 ```
 
-Faça um build por vez; se o build falhar, inicie novamente o serviço de desenvolvimento.
+O script para os dois servidores durante o build, sobe primeiro a prévia pública e só então restaura o servidor de desenvolvimento. Se o build falhar, inicia novamente o serviço de desenvolvimento; a prévia pública permanece parada até um build válido.
 
 ## Contas de teste
 
