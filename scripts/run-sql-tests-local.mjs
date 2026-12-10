@@ -43,7 +43,7 @@ let failed = 0;
 const started = Date.now();
 try {
   execFileSync(exe("initdb"), ["-D", data, "-U", "postgres", "--auth=trust", "-E", "UTF8", "--locale=C"], { stdio: "ignore" });
-  execFileSync(exe("pg_ctl"), ["-D", data, "-l", join(data, "server.log"), "-o", `-p ${port} -c listen_addresses=127.0.0.1 -c fsync=off`, "-w", "start"], { stdio: "ignore" });
+  execFileSync(exe("pg_ctl"), ["-D", data, "-l", join(data, "server.log"), "-o", `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c fsync=off`, "-w", "start"], { stdio: "ignore" });
   const admin = await connect();
   await admin.query(readFileSync(join(root, "tests/db/_supabase-shim/bootstrap.sql"), "utf8"));
   const migrations = readdirSync(join(root, "supabase/migrations")).filter((name) => name.endsWith(".sql")).sort();

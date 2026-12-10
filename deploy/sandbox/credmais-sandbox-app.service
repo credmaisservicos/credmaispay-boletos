@@ -1,0 +1,23 @@
+[Unit]
+Description=CredMais development sandbox (loopback only)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sandbox
+Group=sandbox
+WorkingDirectory=/opt/credmais-sandbox/current
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=NODE_OPTIONS=--max-old-space-size=2560
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/local/bin/pnpm dev --hostname 127.0.0.1 --port 3100
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=30
+MemoryMax=3G
+CPUQuota=150%
+
+[Install]
+WantedBy=multi-user.target

@@ -8,6 +8,10 @@ O código está em `main` no commit `42931a6e` (`feat(celulares): controla IMEI 
 
 Validações locais da mesma árvore: lint, typecheck e build passaram; o build gerou 327 páginas. A suíte Node foi executada sem falhas observáveis. Os testes SQL locais continuam pendentes neste Windows por ausência de `PG_BIN` e `PG_MODULES`; não iniciar WSL/Docker para substituí-los. Não há alteração local de código aguardando commit nesta retomada.
 
+### Ambiente remoto de trabalho
+
+Sandbox provisionado em `srv2261658` (`179.197.233.78`), separado da VPS de produção. A limitação de testes SQL locais foi resolvida com execução remota: 529 migrations aplicadas, 285/285 arquivos SQL no banco descartável e lint/tipos/testes Node/build aprovados no Linux. Login e MFA nativo foram conferidos no navegador nos dois painéis. As instruções de acesso, seleção do worktree exibido, credenciais privadas, comandos e limites estão em [`deploy/sandbox/README.md`](../../deploy/sandbox/README.md). Nenhum serviço de produção foi alterado nesta preparação.
+
 ## Dependências para concluir a homologação
 
 - O Asaas de produção mantém os dados bancários pendentes. O estorno real depende da autorização de ação crítica no provedor. O teste da cobrança conjunta depende da liberação do QR Pix no sandbox. [Provas e estado da conta](../qa/homologacao-asaas.md)

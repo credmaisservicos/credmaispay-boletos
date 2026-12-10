@@ -1,0 +1,10 @@
+scripts:
+  setup: node deploy/sandbox/setup-worktree.mjs
+
+environmentRecipes:
+  - id: credmais-sandbox
+    name: CredMais Sandbox (VPS)
+    create: .\scripts\orca-vm\connect-sandbox.cmd
+    destroy: none
+    timeoutSeconds: 60
+    passEnv: []
