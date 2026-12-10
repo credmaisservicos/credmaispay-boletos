@@ -12,6 +12,10 @@ Objetivo: telas organizadas e previsíveis, com o mesmo rigor do banco (regra nu
 
 `src/styles/shadcn.css` aplica o visual dos templates square-ui (dashboard-1) e shadcn-dashboard-landing-template: fundo branco, paleta neutra, menu lateral fixo com borda, cabeçalho com borda inferior, cartões `rounded-xl` com borda de 1 px e sombra leve, controles `rounded-md` e abas no estilo Tabs. É importado por último no layout raiz e nos layouts de área (`loja`, `operador`, `unidades`, `rua`, `cliente`), mapeia os tokens existentes e não adiciona dependência (o release por cópia exige o mesmo lockfile). Ajuste visual geral entra nesse arquivo; no celular os alvos de toque continuam com 44 px.
 
+## Redesign por etapas (10/12/2026)
+
+O redesign parte dessa base visual já instalada; não troca o Next.js nem substitui os dados e fluxos do produto pelos exemplos do template. A primeira tela piloto é o início da loja: atendimento do balcão, indicadores, solicitações recentes e ferramentas, nesta ordem. A implementação reorganiza apenas o grid da página; componentes, permissões e consultas continuam os atuais. Depois da revisão no sandbox, as próximas áreas seguem por fluxo diário da loja e, em seguida, pelo painel do operador.
+
 ## Regras para código novo
 
 1. **Tokens** (`src/styles/tokens.css`): cores, espaços, raios, tipografia e larguras. Página não define cor nem tamanho fixo; usa `var(--...)`.
