@@ -19,6 +19,8 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 - Build: `pnpm.cmd build`
 - Tudo: `pnpm.cmd check` (lint, tipos e build)
 
+Antes de iniciar uma nova feature, consulte [`docs/SAUDE-PLATAFORMA.md`](docs/SAUDE-PLATAFORMA.md) e atualize o baseline quando uma validação, pendência ou decisão de produto mudar.
+
 ## Regras do projeto
 
 - Isolamento multi-loja no Postgres via RLS. Toda tabela nova precisa de política de acesso. Várias unidades por dono: a unidade ativa vem do cabeçalho `x-active-store` por requisição (nunca de estado da conta); nova consulta ao banco deve usar `private.current_store_id()` e nunca o `store_id` do vínculo (`docs/multiple-units.md`).
