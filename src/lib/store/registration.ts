@@ -29,7 +29,8 @@ export const STORE_SEGMENTS: Record<string, string> = {
 };
 
 export const AUTOMOTIVE_STORE_SEGMENTS = ["oficina", "pneus"] as const;
-export const OPERATOR_CREATE_STORE_SEGMENTS = ["otica", ...AUTOMOTIVE_STORE_SEGMENTS] as const;
+export const STORE_SIGNUP_TARGETED_SEGMENTS = ["celulares", ...AUTOMOTIVE_STORE_SEGMENTS] as const;
+export const OPERATOR_CREATE_STORE_SEGMENTS = ["otica", ...STORE_SIGNUP_TARGETED_SEGMENTS] as const;
 
 export const REGISTRATION_KEYS = [
   "name", "slug", "person_type", "cnpj", "owner_cpf", "legal_name", "segment", "segment_other", "state_registration",
