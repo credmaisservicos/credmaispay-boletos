@@ -7,7 +7,7 @@
 | `src/app` | Next.js 16.4.6 e React 19.3. Layouts, páginas, APIs, ações, preview | Proxy separa hosts. Páginas e actions validam papéis e contexto. Sessão do app do cliente é distinta |
 | `src/components`, `src/styles` | Shell, formulários, componentes de operação e temas | Manrope, tokens CSS e kits por perfil. Navegação loja reaproveitada no diretório e na busca |
 | `src/lib` | Acesso, unidade, consultas, regras, contratos, mensageria e integrações | Cliente sessão, service role isolada no servidor, cache por requisição e conexões limitadas pelos serviços |
-| `supabase/migrations` | Modelo relacional, RLS, RPCs, Storage e retentativas | 249 migrations no disco, 197 rastreadas. Ordem aplicada e grants efetivos dependem do ambiente |
+| `supabase/migrations` | Modelo relacional, RLS, RPCs, Storage e retentativas | 528 migrations versionadas neste checkout. A ordem aplicada e os grants efetivos dependem do ambiente |
 | `services/vision` | Python, OCR e comparação facial como evidência auxiliar | Worker isolado, autenticação interna, limites de fila, tamanho e tempo. Recebe documentos dentro do fluxo de identidade/IA |
 | `tests`, `.github/workflows`, `deploy` | Testes Node, E2E CDP, SQL, CI/CD e configuração do projeto | SQL CI usa Postgres isolado via psql com serviços excluídos, incluindo PostgREST. Testes HTTP e políticas de objetos pelo Storage pedem ambiente próprio |
 
@@ -158,3 +158,13 @@ Inventário mecânico de páginas, handlers e actions atuais no diretório de tr
 - `wave3.ts` · `wave5.ts` · `wave6.ts` · `whatsapp.ts`
 
 A configuração também publica metadados e arquivos estáticos. A página comercial `/crediario-digital` tem rewrite antes do roteamento de arquivos. [Configuração](../../next.config.ts#L42).
+
+## Verificação de produção (2026-12-09)
+
+- VPS `srv2076854`, projeto Crediario no Coolify. A aplicação Next.js e o worker Python de visão estão ativos; Postgres, Auth e Storage do Supabase estão saudáveis. A aplicação e o worker usam redes privadas do projeto. O worker está limitado a 1 CPU e 1 GiB, com filesystem somente leitura, sem capabilities e sem porta pública.
+- `https://crediario.sejacredmais.com/entrar` e `https://adminboletos.sejacredmais.com/entrar` retornaram HTTP 200. `/api/ready` retornou `{"ready":true}`. `api.sejacredmais.com` atende pelo proxy Cloudflare. O healthcheck autenticado do worker está saudável e inicializa os modelos antes de aceitar requisições.
+- O ledger real do Postgres confirma `202612090543` como migration mais recente, incluindo `identity_evidence_retention`.
+- `pnpm install --frozen-lockfile`, `pnpm test` (1.840/1.840), `pnpm check` (lint, tipos e build) passaram neste checkout. A máquina não tem Python 3.12; no Python 3.14, 21 testes do worker passaram e um não carregou porque falta `cv2`. O healthcheck do worker de produção está saudável, mas a validação local Python 3.12 completa continua pendente.
+- O host tem 193 GiB de disco, 147 GiB livres e cerca de 7 GiB de memória disponível na coleta. Os backups locais registram `restore=ok` e `storage=ok`; **não há cópia externa configurada** (`offsite=not_configured`).
+- **Ação operacional pendente:** `http://200.141.19.239:8000` redireciona para o login do Coolify e entrega cookies de sessão sem TLS. Não use o painel por esse endereço para autenticar. A correção precisa preservar o acesso administrativo e os outros projetos do host compartilhado; configure um domínio HTTPS para o painel e restrinja o acesso à porta 8000 numa mudança de rede avaliada para o servidor inteiro.
+- Não foram feitos logins reais nos painéis, pagamentos Asaas, envio de WhatsApp, captura biométrica com documento real nem restauração de backup nesta auditoria. A API e esses fluxos precisam de credenciais e cenários controlados; endpoints públicos ou healthchecks não comprovam homologação funcional ponta a ponta.

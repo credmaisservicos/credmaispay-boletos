@@ -151,7 +151,7 @@ Quem executa: a pessoa responsável ou um agente com a autorização do `AGENTS.
 **Homologação**
 
 6. Enviar artefato, manifesto, `Dockerfile.copy` e migrations à pasta do release na VPS (`/opt/crediario/releases/<sha>/`); `sha256sum -c app.sha256`.
-7. Montar a imagem por cópia e validar em contêiner isolado (`deploy/release/verify-candidate.sh`, F17-02): sobe sem rede de produção, confere `/api/ready`, páginas de entrada dos três hosts e o `BUILD_ID`.
+7. Montar a imagem por cópia e validar em contêiner isolado (`deploy/release/verify-candidate.sh`, F17-02): sobe sem rede de produção, confere páginas de entrada e autorização dos painéis e o `BUILD_ID`. `/api/ready` depende dos serviços de produção e é conferido depois da ativação.
 8. Homologação: se houver staging separado, siga docs/release/homologacao.md. Na VPS srv2076854, staging não está provisionado: valide a candidata isoladamente e prossiga somente com autorização explícita de produção, registrada em production-approved.txt.
 9. Só seguir se os checks e a autorização passaram. Falha → corrigir em main e recomeçar com nova tag.
 
