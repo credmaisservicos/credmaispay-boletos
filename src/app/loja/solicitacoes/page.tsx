@@ -202,7 +202,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
       {invalidAuthor && <ErrorNote retry={membersUnavailable}>{membersUnavailable ? "Não foi possível verificar o vendedor. Tente novamente ou remova o filtro." : "Vendedor indisponível nesta unidade. Selecione outro ou remova o filtro."}</ErrorNote>}
       {result?.error && <ErrorNote retry>Falha ao carregar solicitações. Tente novamente.</ErrorNote>}
       {listAvailable && rows.length === 0 && (activeFilters.length === 0 && count === 0
-        ? <div className="lv-empty-start"><div><h2>Nenhuma solicitação ainda</h2><p className="ob-quiet">As solicitações aparecem aqui com a situação e o próximo passo.{canSell ? " Simule as parcelas ou abra uma solicitação para começar." : ""}</p></div></div>
+        ? <div className="lv-empty-start"><div><h2>Nenhuma solicitação ainda</h2><p className="ob-quiet">As solicitações que você iniciar serão listadas aqui com a situação e o próximo passo.</p></div></div>
         : <div className="empty-state"><p>{rawQuery ? "Nenhuma solicitação corresponde à busca. Confira o número ou procure pelo nome." : atStore ? "Nenhum cliente esperando na loja agora." : "Nenhuma solicitação neste filtro."} Ajuste ou limpe os filtros acima.</p></div>)}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3">
         {listAvailable && rows.length > 0 && <StoreResultSummary page={page} count={rows.length} total={count} />}

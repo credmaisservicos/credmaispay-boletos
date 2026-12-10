@@ -116,6 +116,7 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 /* First steps of a new store: progress bar and one row per step with its guide. */
 .store-shell .bento-start { border-top: 4px solid var(--ink); }
 .store-shell .bento-start .ob-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.store-shell .bento-start .count-pill { flex: none; white-space: nowrap; }
 .store-shell .bento-start-bar { display: block; height: 6px; border-radius: 99px; background: var(--surface-soft); overflow: hidden; }
 .store-shell .bento-start-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
 .store-shell .bento-start-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
