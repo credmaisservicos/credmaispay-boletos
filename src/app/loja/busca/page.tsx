@@ -4,11 +4,12 @@ import { Search } from "lucide-react";
 import { SearchForm } from "@/components/search-form";
 import { SearchResults } from "@/components/search-results";
 import { requireStore } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 import { TUTORIAL_GUIDES, guideMatches } from "@/lib/store/tutorial";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 
 export default async function StoreSearchPage({ searchParams }: { searchParams: Promise<{ q?: string; ref?: string }> }) {
-  const { client } = await requireStore();
+  const { client, membership } = await requireStore();
   const allowed = { sales: storeCan(membership, "propostas_ler"), payouts: storeCan(membership, "repasses_ler"), customers: storeCan(membership, "clientes_ler") };
   const { term: query, ref } = searchTerm(await searchParams);
   const term = query.slice(0, 80);

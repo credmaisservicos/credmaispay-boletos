@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { ArrowRight, BookOpen, CheckCircle2, Circle, Clock3, Hourglass, Receipt, ShoppingBag } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
