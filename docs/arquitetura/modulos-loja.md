@@ -8,6 +8,7 @@ Cada operação tem uma tela dona. A Início pode resumir pendências e resultad
 | Simular parcelas e comparar condições | Simulador |
 | Verificar elegibilidade e convidar para nova compra | Recompra |
 | Cadastrar e editar clientes; busca interna por CPF | Clientes |
+| Consultar notas e comentários dos clientes | Avaliações |
 | Cadastrar e editar produtos | Produtos |
 | Registrar entradas, saídas e ajustes de quantidade | Produtos › Estoque |
 | Consultar birô, saldo, preços e histórico de consultas | Consultas de crédito |
