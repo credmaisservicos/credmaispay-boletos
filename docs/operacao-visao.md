@@ -12,7 +12,7 @@ Serviço próprio do projeto `crediario`, em contêiner isolado, 100% open sourc
 Modelos (fixados por commit/hash em `models.json`, dependências com hash em `requirements.txt`, licenças em `LICENSES.md`): RapidOCR + PP-OCRv4 (ONNX, Apache-2.0), YuNet (MIT), UniFace/AuraFace R100 (Apache-2.0), MiniFASNetV2 + V1SE (Apache-2.0).
 
 ## Limites e segurança
-Autenticação por `VISION_TOKEN` (Bearer, comparação em tempo constante), rede Docker **interna** (sem internet), usuário sem privilégios, sistema de arquivos somente para leitura, `cap_drop ALL`, 0,75 vCPU, 768 MB de RAM sem swap e `pids_limit`. A concorrência padrão é 1. Uma segunda requisição que não conseguir vaga recebe 429 `ocupado`.
+Autenticação por `VISION_TOKEN` (Bearer, comparação em tempo constante), rede Docker interna sem saída para a internet, usuário sem privilégios, sistema de arquivos somente para leitura, `cap_drop ALL` e `pids_limit`. CPU e memória são limitados pelo Compose; na VPS atual são 1 vCPU e 1 GiB. A concorrência padrão é 1. Uma segunda requisição que não conseguir vaga recebe 429 `ocupado`.
 
 O tipo do arquivo vem dos primeiros bytes. O OCR aceita até 22.000.000 bytes e lê até 12 páginas. Mais páginas acionam `truncated`. Na comparação facial, cada imagem decodificada aceita até 15 MiB e o corpo JSON aceita até 45 MiB. Os limites são os padrões do worker. Uma imagem acima de 25 megapixels recebe 413 antes da decodificação. O prazo padrão de processamento é 90 s. A API descarta resultados parciais após o prazo e responde 504. O cliente também descarta respostas de versões anteriores com `timed_out` verdadeiro. Os arquivos ficam em memória durante a requisição e o PDFium rasteriza os PDFs.
 
@@ -54,15 +54,17 @@ python -B -m unittest discover -s services/vision/tests -p test_uniface_contract
 python -B services/vision/tests/qa_uniface_contract.py /caminho/local/auraface_r100.onnx
 ```
 
-Antes da publicação, valide Linux/Python 3.12 com dependências e pesos fixados por hash. O UniFace declara `opencv-python`, `scikit-image`, `scipy` e `requests`; o worker mantém apenas OpenCV headless. Confirme a compatibilidade sem instalar duas distribuições de `cv2` e meça inicialização, memória e latência com o limite de 768 MB e 0,75 vCPU. [Dependências do UniFace 4.4.1](https://github.com/yakhyo/uniface/blob/main/pyproject.toml) · [Limites do worker](../deploy/vision/docker-compose.yml)
+Antes de publicar mudanças no worker, valide Linux/Python 3.12 com dependências e pesos fixados por hash. O UniFace declara `opencv-python`, `scikit-image`, `scipy` e `requests`; o worker mantém apenas OpenCV headless. Confirme a compatibilidade sem instalar duas distribuições de `cv2` e meça inicialização, memória e latência. [Dependências do UniFace 4.4.1](https://github.com/yakhyo/uniface/blob/main/pyproject.toml) · [Configuração do worker](../services/vision/Dockerfile)
 
 Use o mesmo comparador em propostas e aceite, sempre como auxílio à revisão humana. Calibre os limiares com RG/CNH, câmeras e iluminação reais e confira acessibilidade e sinal auxiliar em testes controlados de foto impressa, tela e replay. A indisponibilidade e a evidência insuficiente seguem para revisão humana. A prova local usa stubs; a inferência real e a homologação física continuam sendo gate de publicação.
 
 ## Configuração
-`vision.env` (0600, em `/opt/crediario-vision`): `VISION_TOKEN=<segredo longo>`. No `app.env` do app: `VISION_URL=http://crediario-vision:8080` e o mesmo `VISION_TOKEN`; o app entra também na rede `crediario_vision`. Subir: `VISION_TAG=<sha> docker compose up -d --no-build --pull never` com a imagem carregada do artefato validado. Sem `VISION_URL`/`VISION_TOKEN` o OCR fica “não configurado” (leitura por imagem como antes) e a captura devolve indisponível: nada é simulado.
+Na VPS atual, `app` e `vision` são serviços do Compose Coolify do próprio Crediário e compartilham a rede privada `crediario_vision`. O worker está fixado na imagem `crediario-vision:<commit>`, com 1 CPU, 1 GiB de memória, filesystem somente leitura, capabilities removidas e limite de processos; o endpoint não é publicado na internet. A aplicação mantém `VISION_URL` e `VISION_TOKEN` apenas no ambiente privado do servidor. A prontidão autenticada do worker inicializa os modelos; o healthcheck Docker atual confirmou esse estado. Atualize o serviço pelo fluxo de release do Crediário, validando a imagem antes da ativação. Não use o Compose antigo em `/opt/crediario-vision`.
+
+Sem `VISION_URL`/`VISION_TOKEN`, o OCR fica “não configurado” (leitura por imagem como antes) e a captura devolve indisponível: nada é simulado. O resultado facial continua sendo evidência auxiliar; não decide crédito nem substitui revisão humana onde ela é exigida.
 
 ## Reverter
-`docker compose down` em `/opt/crediario-vision` e remover `VISION_*` do `app.env`: o sistema volta ao comportamento anterior (nenhuma migration é destrutiva).
+Reverta a release pelo procedimento de rollback do Crediário. Não remova variáveis nem derrube o Compose compartilhado para desligar o worker; isso também afetaria a aplicação em produção.
 
 ## Medições e homologação
 Ver `docs/qa/2026-11-14-capacidade-pagamento.md` (tabela implementado/configurado/testado/homologado e métricas).
