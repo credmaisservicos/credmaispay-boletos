@@ -70,10 +70,7 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
     {offersError && <ErrorNote retry>Não foi possível conferir o crédito pré-aprovado. Atualize antes de informar uma oferta de crédito.</ErrorNote>}
     {!error && !rows.length && <section className="ob-card">{q || status || contact
       ? <EmptyGuide title="Nenhum cliente neste filtro" text="Tente outro nome ou telefone, ou limpe os filtros acima." guide="nova-compra" />
-      : <EmptyGuide title="Nenhum cliente elegível agora" text="A lista é atualizada conforme os clientes pagam as parcelas." guide="nova-compra">
-        <Link className="ob-btn" href="/loja/clientes?filtro=recorrentes">Ver clientes recorrentes</Link>
-        <Link className="ob-btn" href="/loja/pos-venda">Abrir pós-venda</Link>
-      </EmptyGuide>}</section>}
+      : <EmptyGuide title="Nenhum cliente elegível agora" text="A lista é atualizada conforme os clientes pagam as parcelas." guide="nova-compra" />}</section>}
     {!error && rows.length > 0 && <ul className="rc-grid om-stagger">{rows.map(row => {
       const phone = storeContactPhone(row.phone ?? ""), done = row.paid >= row.total, percentage = Math.min(100, Math.max(0, Math.round(row.paid / Math.max(1, row.total) * 100)));
       return <li key={row.customer_id} className="ob-card rc-coupon om-lift">
