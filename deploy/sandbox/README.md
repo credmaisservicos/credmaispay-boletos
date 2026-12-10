@@ -32,7 +32,19 @@ Depois que os três nomes resolverem para a VPS, rode como root no sandbox:
 bash /opt/credmais-sandbox/current/deploy/sandbox/enable-domain.sh
 ```
 
-O script valida DNS e o marcador do sandbox, instala o Caddy oficial se necessário, publica somente os três hosts via HTTPS, abre no UFW apenas 80/443, ajusta as URLs privadas do app e reinicia Auth/API e o app. Next.js e Supabase continuam ligados a loopback; Postgres e Mailpit não são publicados. Certificados TLS são emitidos e renovados pelo Caddy.
+O script valida DNS e o marcador do sandbox, instala o Caddy oficial se necessário, publica somente os três hosts via HTTPS e abre no UFW apenas 80/443. Ele ajusta URLs privadas, reinicia Auth/API e cria uma build de produção para o domínio. O servidor `next dev` da porta 3100 continua só em loopback para desenvolvimento; a prévia pública roda em modo de produção na porta 3200, também em loopback. Postgres e Mailpit não são publicados. Certificados TLS são emitidos e renovados pelo Caddy.
+
+Depois de novas mudanças no código, atualize a prévia pública:
+
+```bash
+cd /opt/credmais-sandbox/current
+sudo systemctl stop credmais-sandbox-app
+pnpm build
+sudo systemctl restart credmais-sandbox-public-preview
+sudo systemctl start credmais-sandbox-app
+```
+
+Faça um build por vez; se o build falhar, inicie novamente o serviço de desenvolvimento.
 
 ## Contas de teste
 

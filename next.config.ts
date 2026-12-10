@@ -3,8 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Self-contained server for the Docker image (see Dockerfile).
   output: "standalone",
-  // Public sandbox preview uses the same app on the store and operator hosts.
-  allowedDevOrigins: ["credcompras.com", "admin.credcompras.com"],
   outputFileTracingIncludes: {
     "/operador/configuracoes/contratos-loja": ["./docs/contratos/lojas/*.md"],
     "/operador/configuracoes/contratos-loja/minutas": ["./docs/contratos/minutas/*.pdf"],
