@@ -11,7 +11,7 @@ const source = readFileSync(new URL("../src/lib/store/registration.ts", import.m
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const registration = { exports: {} };
 vm.runInNewContext(output, { module: registration, exports: registration.exports, require: name => ({ "@/lib/validation/cpf": { validCpf }, "@/lib/validation/cnpj": { isValidCnpj, normalizeCnpj } })[name] });
-const { validateRegistration, STORE_SEGMENTS } = registration.exports;
+const { validateRegistration, STORE_SEGMENTS, OPERATOR_CREATE_STORE_SEGMENTS } = registration.exports;
 
 const commerce = {
   name: "Comércio Eduardo", person_type: "pj", cnpj: "11444777000161", legal_name: "Comércio Eduardo Ltda",
@@ -42,4 +42,12 @@ test("automotive stores can be registered by the operator and have matching cata
     assert.ok(NICHES[segment].categories.includes(category));
   }
   assert.ok(validateRegistration(commerce, true).errors.segment);
+});
+
+test("cellular stores can be created by the operator or onboarded through a signup invitation", () => {
+  const values = { ...commerce, segment: "celulares", segment_other: "" };
+  assert.equal(STORE_SEGMENTS.celulares, "Celulares e acessórios");
+  assert.ok(OPERATOR_CREATE_STORE_SEGMENTS.includes("celulares"));
+  assert.equal(validateRegistration(values, true).ok, true);
+  assert.equal(validateRegistration(values, false, false).ok, true);
 });

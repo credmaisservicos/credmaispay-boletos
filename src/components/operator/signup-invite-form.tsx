@@ -21,6 +21,7 @@ export function SignupInviteForm({ stores, matrix }: { stores: { id: string; nam
       </> : <div className="form-field"><label htmlFor="invite-kind">Tipo de convite</label>
         <select id="invite-kind" name="kind" value={kind} onChange={(event) => setKind(event.target.value)}>
           <option value="standard">Cadastro de ótica</option>
+          <option value="celulares">{STORE_SEGMENTS.celulares}</option>
           {AUTOMOTIVE_STORE_SEGMENTS.map(segment => <option key={segment} value={segment}>{STORE_SEGMENTS[segment]}</option>)}
           <option value="branch">Filial de uma ótica</option><option value="commerce">Comércio variado · sem taxas da loja</option>
         </select></div>}

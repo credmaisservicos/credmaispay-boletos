@@ -131,7 +131,7 @@ export type InviteState = { link?: string; label?: string; targetEmail?: string;
 /** Admin creates a single-use signup link; the token is shown once and only its hash is stored. */
 export async function createStoreSignupInvite(_previous: InviteState, formData: FormData): Promise<InviteState> {
   const context = await requireAdmin();
-  const kind = z.enum(["standard", "branch", "commerce", ...AUTOMOTIVE_STORE_SEGMENTS]).safeParse(formData.get("kind"));
+  const kind = z.enum(["standard", "branch", "commerce", "celulares", ...AUTOMOTIVE_STORE_SEGMENTS]).safeParse(formData.get("kind"));
   const label = String(formData.get("label") ?? "").trim().slice(0, 120);
   const rawEmail = String(formData.get("target_email") ?? "").trim().toLowerCase();
   const email = rawEmail ? z.email().safeParse(rawEmail) : null;
