@@ -1,0 +1,24 @@
+[Unit]
+Description=CredMais sandbox public preview (production mode)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sandbox
+Group=sandbox
+WorkingDirectory=/opt/credmais-sandbox/current
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=1536
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/local/bin/pnpm start --hostname 127.0.0.1 --port 3200
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=30
+MemoryMax=2G
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

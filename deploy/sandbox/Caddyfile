@@ -1,0 +1,7 @@
+credcompras.com, admin.credcompras.com {
+	reverse_proxy 127.0.0.1:3200
+}
+
+api.credcompras.com {
+	reverse_proxy 127.0.0.1:54321
+}

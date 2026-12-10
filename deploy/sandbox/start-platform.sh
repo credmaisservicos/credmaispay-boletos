@@ -4,6 +4,11 @@ test "$(hostname)" = srv2261658
 test "$(id -un)" = sandbox
 root=/opt/credmais-sandbox
 umask 077
+if test -f "$root/private/platform.env"; then
+  set -a
+  . "$root/private/platform.env"
+  set +a
+fi
 if ! docker network inspect credmais_sandbox >/dev/null 2>&1; then
   docker network create --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 credmais_sandbox >/dev/null
 fi

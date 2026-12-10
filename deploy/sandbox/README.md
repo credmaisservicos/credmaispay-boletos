@@ -20,6 +20,29 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:3100:127.0.0.1:3100 -L 127.0.0.1
 
 O túnel da aplicação e o da API precisam estar ativos juntos. Não publique essas portas na Internet.
 
+## Domínio HTTPS do sandbox
+
+Os painéis de teste podem usar `credcompras.com` (loja), `admin.credcompras.com` (operador) e `api.credcompras.com` (Supabase). Esses nomes apontam somente para a VPS de sandbox `179.197.233.78`; não altere os hosts de produção.
+
+No DNS autoritativo do domínio, configure os três registros A para `179.197.233.78`: `@`, `admin` e `api`. Hoje os nameservers são `nebula.dns-parking.com` e `aurora.dns-parking.com` (Hostinger). Se a zona for migrada para Cloudflare, primeiro altere os nameservers no registrador e crie os mesmos registros A com o proxy desativado. Preserve registros MX e TXT. O A atual de `@` (estacionamento da Hostinger) deve ser substituído.
+
+Depois que os três nomes resolverem para a VPS, rode como root no sandbox:
+
+```bash
+bash /opt/credmais-sandbox/current/deploy/sandbox/enable-domain.sh
+```
+
+O script valida DNS e o marcador do sandbox, instala o Caddy oficial se necessário, publica somente os três hosts via HTTPS e abre no UFW apenas 80/443. Ele ajusta URLs privadas, reinicia Auth/API e cria uma build de produção para o domínio. O servidor `next dev` da porta 3100 continua só em loopback para desenvolvimento; a prévia pública roda em modo de produção na porta 3200, também em loopback. Postgres e Mailpit não são publicados. Certificados TLS são emitidos e renovados pelo Caddy.
+
+Depois de novas mudanças no código, atualize a prévia pública:
+
+```bash
+cd /opt/credmais-sandbox/current
+bash deploy/sandbox/refresh-public-preview.sh
+```
+
+O script para os dois servidores durante o build, sobe primeiro a prévia pública e só então restaura o servidor de desenvolvimento. Se o build falhar, inicia novamente o serviço de desenvolvimento; a prévia pública permanece parada até um build válido.
+
 ## Contas de teste
 
 `deploy/sandbox/seed.mjs` cria um operador administrador e um responsável de loja com senhas aleatórias, guardadas em `/opt/credmais-sandbox/private/accounts.json` (modo 600). Consulte as senhas no próprio terminal; não as coloque em commits ou conversas. Os e-mails são `qa-sandbox-admin@example.com` e `qa-sandbox-loja@example.com`.
