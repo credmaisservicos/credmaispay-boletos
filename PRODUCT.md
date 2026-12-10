@@ -4,9 +4,11 @@
 
 Lojas precisam vender a prazo (crediário) sem assumir o risco de crédito nem a cobrança. A CredMaisPay analisa o cliente enquanto ele está na loja, financia a venda, cobra as parcelas por boleto e Pix e antecipa à loja o valor da venda menos a comissão. O risco de inadimplência é da CredMaisPay.
 
-## Segmentos prioritários
+## Segmentos e universalidade
 
-O operador pode cadastrar ou convidar óticas, oficinas mecânicas e lojas de pneus. O cadastro público e a abertura de unidades pelo titular atendem óticas. Um convite específico do operador pode liberar comércio variado. Oficina mecânica e loja de pneus usam as condições padrão da plataforma e têm categorias próprias no catálogo de produtos e serviços. A ótica registra a composição comercial (por exemplo, armação e lentes), o valor e as condições da venda; grau, receita, medidas e imagens clínicas não fazem parte da proposta de crédito. Acompanhar laboratório, disponibilidade para retirada e retirada é informativo e não altera contrato, cobrança, estoque ou repasse. Recursos de equipe, ranking por vendedor e mural ficam fora da experiência inicial da loja; os painéis e tarefas do operador continuam separados.
+O núcleo do produto é universal: qualquer loja pode cadastrar clientes, produtos ou serviços, simular uma venda, enviar uma proposta, concluir a venda aprovada e acompanhar cobranças e antecipações. O segmento só acrescenta campos, categorias, limites ou controles físicos quando houver necessidade real; não cria um fluxo paralelo de crédito, contrato, cobrança ou repasse.
+
+O operador pode cadastrar ou convidar óticas, oficinas mecânicas, lojas de pneus e comércio variado. O cadastro público e a abertura de unidades pelo titular seguem as regras de credenciamento vigentes. Oficina mecânica e loja de pneus usam as condições padrão da plataforma e têm categorias próprias no catálogo de produtos e serviços. A ótica registra a composição comercial (por exemplo, armação e lentes), o valor e as condições da venda; grau, receita, medidas e imagens clínicas não fazem parte da proposta de crédito. Acompanhar laboratório, disponibilidade para retirada e retirada é informativo e não altera contrato, cobrança, estoque ou repasse. Recursos de equipe, ranking por vendedor e mural ficam fora da experiência inicial da loja; os painéis e tarefas do operador continuam separados.
 
 Para o segmento de pneus, o foco comercial é a venda para empresas compradoras (B2B). A CredMaisPay financia a compra no CNPJ da empresa, e o representante assina por ela. O operador confere os poderes do representante na análise e a cobrança usa os dados da compradora no contrato aceito. A venda usa a mesma antecipação das óticas, com um repasse do valor da venda menos a comissão, após o aceite e o pagamento da entrada, quando exigida. O financeiro autoriza o envio à loja.
 
@@ -15,7 +17,7 @@ Lojas de celulares vendem pelo crediário compartilhado da plataforma. Produtos 
 ## Papéis
 
 - **Operador CredMaisPay**: cadastra lojas e usuários, analisa e decide as propostas, define taxas, cobra, concilia e aprova as antecipações às lojas. Painel em `adminboletos.sejacredmais.com` (`/operador`).
-- **Loja**: a pessoa responsável cadastra propostas, acompanha clientes, vendas e antecipações e conclui vendas aprovadas. Não cobra o cliente. Painel em `crediario.sejacredmais.com` (`/loja`). No início, cada ótica é administrada pela pessoa dona, sem equipe de loja; o suporte a unidades e vínculos existentes permanece descrito em Regras decididas.
+- **Loja**: a pessoa responsável cadastra propostas, acompanha clientes, vendas e antecipações e conclui vendas aprovadas. Não cobra o cliente. Painel em `crediario.sejacredmais.com` (`/loja`). Cada loja pode ter equipe e várias unidades conforme o credenciamento; o suporte a vínculos e permissões permanece descrito em Regras decididas.
 - **Cliente final**: consulta compras, parcelas e paga por Pix no app (`/cliente`) ou pelo link do portal (`/c/[token]`, `/pagar/[token]`).
 - **Equipe de rua** (`/rua`): vendedores e coordenadores que preenchem fichas para lojas parceiras e recebem comissão.
 
