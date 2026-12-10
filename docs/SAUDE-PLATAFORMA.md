@@ -3,7 +3,7 @@
 ## Referência atual
 
 - Data: 2026-12-10
-- Commit validado: `42931a6e` (`main`)
+- Commit validado: `448cf367` (`main`, após ativar os domínios do sandbox)
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
 
@@ -56,6 +56,14 @@ Mural, avaliações, metas/ranking, materiais promocionais, funil comercial, equ
 - `pnpm.cmd test`: executado sem falhas observáveis na rodada de 10/12/2026.
 - Testes SQL no Windows: não executados por ausência de `PG_BIN`/`PG_MODULES`. A configuração do sandbox remoto abaixo resolve essa limitação sem WSL/Docker local.
 - Working tree: limpo antes desta atualização documental.
+
+## Estado operacional em 10/12/2026
+
+- Produção ativa no commit `73a833008b8faa80eefc739bdfef8050e6c4d821`. O nicho de celulares e o controle opcional de IMEI foram publicados; a migration `202612100544_cellular_imei_reservations.sql` consta no ledger do banco. Consulte o [registro do release](release/registro/release-73a833008b8f.md).
+- Saúde de produção após a ativação: container saudável; login de operador e loja HTTP 200; API responde HTTP 401 sem chave. O domínio de produção não foi alterado.
+- Sandbox ativo em `https://credcompras.com` (loja), `https://admin.credcompras.com` (operador) e `https://api.credcompras.com` (Supabase); os três responderam HTTP 200 com TLS válido.
+- No sandbox, Caddy atende 80/443. Next de desenvolvimento (3100), prévia pública (3200), API (54321), PostgreSQL (54322) e Mailpit (54324) escutam apenas em loopback. O UFW permite SSH, 80 e 443.
+- Build da prévia gerou 327 páginas e passou no TypeScript. As migrations e o teste SQL de celulares passaram no PostgreSQL 16 descartável. O baseline Node/lint anterior segue registrado acima.
 
 ## Sandbox remoto — 10/12/2026
 

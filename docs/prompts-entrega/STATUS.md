@@ -4,13 +4,19 @@ O inventário cobre os 278 itens do plano, dos prompts de entrega e da fase de i
 
 ## Baseline de saúde — 10/12/2026
 
-O código está em `main` no commit `42931a6e` (`feat(celulares): controla IMEI e reserva aparelhos`). A fotografia de foco do produto e o critério para novas features estão em [`docs/SAUDE-PLATAFORMA.md`](../SAUDE-PLATAFORMA.md).
+O baseline de foco foi criado em `42931a6e` (`feat(celulares): controla IMEI e reserva aparelhos`). Após as entregas de 10/12/2026, `main` está no commit `448cf367`; o estado atual de produção e do sandbox está resumido em [`docs/SAUDE-PLATAFORMA.md`](../SAUDE-PLATAFORMA.md).
 
-Validações locais da mesma árvore: lint, typecheck e build passaram; o build gerou 327 páginas. A suíte Node foi executada sem falhas observáveis. Os testes SQL locais continuam pendentes neste Windows por ausência de `PG_BIN` e `PG_MODULES`; não iniciar WSL/Docker para substituí-los. Não há alteração local de código aguardando commit nesta retomada.
+Validações do baseline original: lint, typecheck e build passaram; o build gerou 327 páginas. A suíte Node foi executada sem falhas observáveis. Os testes SQL locais continuam pendentes neste Windows por ausência de `PG_BIN` e `PG_MODULES`; foram executados no PostgreSQL descartável do sandbox.
 
 ### Ambiente remoto de trabalho
 
-Sandbox provisionado em `srv2261658` (`179.197.233.78`), separado da VPS de produção. A limitação de testes SQL locais foi resolvida com execução remota: 529 migrations aplicadas, 285/285 arquivos SQL no banco descartável e lint/tipos/testes Node/build aprovados no Linux. Login e MFA nativo foram conferidos no navegador nos dois painéis. As instruções de acesso, seleção do worktree exibido, credenciais privadas, comandos e limites estão em [`deploy/sandbox/README.md`](../../deploy/sandbox/README.md). Nenhum serviço de produção foi alterado nesta preparação.
+Sandbox provisionado em `srv2261658` (`179.197.233.78`), separado da VPS de produção. A limitação de testes SQL locais foi resolvida com execução remota: 529 migrations aplicadas, 285/285 arquivos SQL no banco descartável e lint/tipos/testes Node/build aprovados no Linux. Login e MFA nativo foram conferidos no navegador nos dois painéis. As instruções de acesso, seleção do worktree exibido, credenciais privadas, comandos e limites estão em [`deploy/sandbox/README.md`](../../deploy/sandbox/README.md). Na instalação inicial, nenhum serviço de produção foi alterado.
+
+### Produção e domínios de teste — 10/12/2026
+
+O release `73a833008b8f` está ativo na VPS de produção. A opção de cadastro de lojas de celulares e o fluxo relacionado de IMEI estão publicados; a migration foi aplicada com backup e conferida no ledger. O app está saudável, os logins de operador/loja respondem HTTP 200 e a API rejeita chamadas sem chave com HTTP 401. Os hosts de produção permanecem os mesmos.
+
+No sandbox, `credcompras.com`, `admin.credcompras.com` e `api.credcompras.com` estão servidos por HTTPS. Só Caddy escuta nas portas públicas 80/443; Next e Supabase permanecem em loopback. Consulte o [`runbook do sandbox`](../../deploy/sandbox/README.md).
 
 ## Dependências para concluir a homologação
 
