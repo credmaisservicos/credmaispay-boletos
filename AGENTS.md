@@ -21,6 +21,13 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 
 Antes de iniciar uma nova feature, consulte [`docs/SAUDE-PLATAFORMA.md`](docs/SAUDE-PLATAFORMA.md) e atualize o baseline quando uma validação, pendência ou decisão de produto mudar.
 
+## Sandbox de desenvolvimento
+
+- Ambiente remoto autorizado: `credmais-sandbox-dev` (usuário `sandbox`, VPS exclusiva `179.197.233.78`). Código, dependências, Docker, banco, builds e testes executam lá; no Windows mantenha Orca, navegador e túnel SSH. Guia: [`deploy/sandbox/README.md`](deploy/sandbox/README.md).
+- Checkout inicial: `/opt/credmais-sandbox/app`; prévia ativa: `/opt/credmais-sandbox/current`. Selecione o worktree da prévia pelo script documentado antes de validar mudanças. Uma aplicação/build pesado por vez na KVM 2.
+- Banco persistente e credenciais são exclusivos de teste; SQL automatizado usa banco descartável. Não copiar dados/chaves de produção. Asaas real, bureau, mensagens externas e IA paga permanecem sem configuração até tarefa específica.
+- Esta VPS pode compilar o Next.js e executar containers. A proibição de build e o fluxo de publicação abaixo continuam valendo para a VPS de produção. Instalar/configurar o sandbox não publica nem ativa mudanças em produção.
+
 ## Regras do projeto
 
 - Isolamento multi-loja no Postgres via RLS. Toda tabela nova precisa de política de acesso. Várias unidades por dono: a unidade ativa vem do cabeçalho `x-active-store` por requisição (nunca de estado da conta); nova consulta ao banco deve usar `private.current_store_id()` e nunca o `store_id` do vínculo (`docs/multiple-units.md`).

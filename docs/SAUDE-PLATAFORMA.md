@@ -52,10 +52,20 @@ Mural, avaliações, metas/ranking, materiais promocionais, funil comercial, equ
 
 - `pnpm.cmd lint`: passou.
 - `pnpm.cmd typecheck`: passou.
-- `pnpm.cmd build`: passou; 327 páginas estáticas geradas.
+- `pnpm.cmd build`: passou; etapa de geração concluída em 327/327.
 - `pnpm.cmd test`: executado sem falhas observáveis na rodada de 10/12/2026.
-- Testes SQL locais: não executados; faltam `PG_BIN` e `PG_MODULES` neste ambiente. Não iniciar WSL/Docker para contornar isso.
+- Testes SQL no Windows: não executados por ausência de `PG_BIN`/`PG_MODULES`. A configuração do sandbox remoto abaixo resolve essa limitação sem WSL/Docker local.
 - Working tree: limpo antes desta atualização documental.
+
+## Sandbox remoto — 10/12/2026
+
+VPS exclusiva `srv2261658` (`179.197.233.78`), usuário `sandbox`, 2 vCPU, 8 GB RAM e 2 GB swap. O código e as ferramentas ficam em `/opt/credmais-sandbox`; os serviços são acessíveis pelo túnel SSH. Consulte [`deploy/sandbox/README.md`](../deploy/sandbox/README.md).
+
+Nesta entrega, lint, tipos, testes Node e build passaram no Linux. Todas as 529 migrations foram aplicadas em uma instalação nova do Supabase. Os 285 arquivos SQL passaram no PostgreSQL descartável com o shim do projeto. No navegador, os painéis do operador e da loja abriram após login e MFA nativo com códigos capturados pelo hook privado de teste. A receita SSH do Orca passou no doctor com provisionamento; `destroy: none` é intencional para preservar a VPS persistente.
+
+Na rodada adicional sobre os serviços reais do Supabase, 284 arquivos passaram inicialmente. `monthly-report-batches.sql` contou a loja demonstrativa que ainda não usava o prefixo de QA; a identificação foi corrigida no seed, e o reteste transacional desse arquivo passou. Nenhuma regra de relatório foi alterada. A distinção entre essa rodada e os 285/285 do banco descartável deve ser mantida nos relatos de validação.
+
+A aplicação principal pode ser usada com o Codex já autenticado no Orca local, executando comandos via SSH. Executar o próprio agente na VPS requer autenticação separada naquele host. Serviços financeiros reais, bureau, envio externo de mensagens e IA paga continuam sem configuração no sandbox. Esses serviços não estão homologados por esta instalação.
 
 ## Definition of done antes de outra feature
 
