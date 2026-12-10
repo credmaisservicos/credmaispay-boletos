@@ -62,7 +62,7 @@ PY
 printf '%s\n' 'API_EXTERNAL_URL=https://api.credcompras.com/auth/v1' > "$root/private/platform.env"
 chown sandbox:sandbox "$root/private/platform.env"
 chmod 0600 "$root/private/platform.env"
-install -m 0600 "$repo/deploy/sandbox/supabase.toml" "$root/platform/supabase/config.toml"
+install -o root -g sandbox -m 0640 "$repo/deploy/sandbox/supabase.toml" "$root/platform/supabase/config.toml"
 sudo -u sandbox bash "$repo/deploy/sandbox/start-platform.sh"
 install -m 0644 "$repo/deploy/sandbox/credmais-sandbox-public-preview.service" /etc/systemd/system/credmais-sandbox-public-preview.service
 systemctl daemon-reload
