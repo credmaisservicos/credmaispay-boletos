@@ -14,7 +14,9 @@ Objetivo: telas organizadas e previsíveis, com o mesmo rigor do banco (regra nu
 
 ## Redesign por etapas (10/12/2026)
 
-O redesign parte dessa base visual já instalada; não troca o Next.js nem substitui os dados e fluxos do produto pelos exemplos do template. A primeira tela piloto é o início da loja: atendimento do balcão, indicadores, solicitações recentes e ferramentas, nesta ordem. A implementação reorganiza apenas o grid da página; componentes, permissões e consultas continuam os atuais. Depois da revisão no sandbox, as próximas áreas seguem por fluxo diário da loja e, em seguida, pelo painel do operador.
+O redesign substitui progressivamente a apresentação e a organização dos módulos atuais pelos padrões dos dois templates indicados pelo usuário, mantendo consultas, dados, regras de negócio, permissões, destinos e integrações do CredMaisPay. O Square UI serve como referência visual e estrutural; não copiar nem redistribuir seu código ou template. O Shadcn Dashboard Landing Template (Chronicle, MIT) pode fornecer padrões ou código selecionado adaptado; ao copiar código, preservar o aviso de licença MIT nos arquivos ou em `licenses/`.
+
+A base visual shadcn e o dashboard inicial da loja já existem. A etapa atual começa pelo catálogo `src/app/loja/modulos`: módulos organizados em cartões por área, responsivos e com acessos filtrados pela navegação autorizada existente. A sequência é revisar o dashboard e o shell da loja, migrar os módulos do fluxo diário da loja por grupos e depois adaptar o painel do operador. Cada etapa deve ser conferida no sandbox antes de avançar; não usar dados fictícios dos templates nas telas conectadas ao produto.
 
 ## Regras para código novo
 
