@@ -115,6 +115,9 @@ create trigger store_retail_sales_block_cellular before insert on public.store_r
 revoke all on function private.block_cellular_retail_sale() from public,anon,authenticated;
 
 -- Keep the existing catalog RPC and add the niche-scoped setting.
+-- This RPC is owned by supabase_admin in Supabase; the release runner may have
+-- switched to postgres, so restore the migration session role for replacement.
+reset role;
 create or replace function public.save_store_product(p_product_id uuid, p_values jsonb, p_variants jsonb)
 returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare
@@ -173,6 +176,7 @@ begin
   end loop;
   return jsonb_build_object('id', v_id, 'created_variants', v_created);
 end $$;
+set local role postgres;
 
 create or replace function public.register_store_phone_unit(p_product_id uuid, p_variant_id uuid, p_imei_primary text, p_imei_secondary text default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
