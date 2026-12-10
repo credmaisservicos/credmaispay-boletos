@@ -5,6 +5,7 @@ test "$(hostname)" = srv2261658 || { echo 'Wrong sandbox host' >&2; exit 1; }
 root=/opt/credmais-sandbox
 test -f "$root/SANDBOX"
 repo="$root/current"
+repo=$(realpath -- "$repo")
 test "$(git -C "$repo" rev-parse --show-toplevel)" = "$repo"
 cd "$repo"
 
