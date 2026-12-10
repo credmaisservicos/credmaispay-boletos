@@ -25,6 +25,7 @@ import { formatDateTime } from "@/lib/ui/labels";
 const REASONS: Record<string, string> = { entrada: "Entrada", venda: "Venda", cancelamento: "Venda cancelada", ajuste: "Ajuste", perda: "Perda", devolucao: "Devolução", transferencia_saida: "Transferência enviada", transferencia_entrada: "Transferência recebida ou devolvida" };
 const ERRORS: Record<string, string> = {
   estorno: "Não foi possível estornar. Informe o motivo; a movimentação precisa ser manual, ainda não estornada, e o saldo resultante não pode ser negativo.",
+  imei: "Este produto tem controle por IMEI. Cadastre cada aparelho na página do produto; ajustes de quantidade não são permitidos.",
   dados: "Escolha o produto, o motivo e uma quantidade de 1 a 100.000.", permissao: "Seu perfil não movimenta estoque.",
   transferencia: "Não foi possível concluir a transferência. Ela pode já ter sido recebida ou cancelada.",
   variacao: "Este produto tem variações: escolha a variação (tamanho, cor...).", "sem-controle": "Este produto está sem controle de estoque. Ligue o controle na edição do produto.",

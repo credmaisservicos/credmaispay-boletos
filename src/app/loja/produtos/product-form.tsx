@@ -18,6 +18,7 @@ export type EditableProduct = {
   id: string; kind: ProductKind; niche: string | null; category: string | null; name: string; brand: string | null; sku: string | null;
   barcode: string | null; unit: string; description: string | null; price_cents: number; cost_cents: number | null; entry_cents: number;
   installment_count: number; payment_frequency: string; attributes: AttributeValues; track_stock: boolean; stock_qty: number; min_stock: number; photo_paths: string[];
+  imei_tracked?: boolean;
 };
 export type EditableVariant = { id: string; attributes: Record<string, string>; sku: string | null; price_cents: number | null; stock_qty: number };
 type VariantRow = { key: string; id?: string; attributes: Record<string, string>; sku: string; price: string; stock: string; current?: number };
@@ -27,7 +28,7 @@ const MAX_PHOTO = 5 * 1024 * 1024;
 const money = (cents?: number | null) => cents === undefined || cents === null ? "" : (cents / 100).toFixed(2).replace(".", ",");
 
 /** Full product or service form: fields change with the niche and the kind. Errors keep everything typed. */
-export function ProductForm({ storeId, product, variants = [], defaultNiche, niches, maxInstallments = 12, networkPriceLocked = false }: {
+export function ProductForm({ storeId, product, variants = [], defaultNiche, niches, maxInstallments = 12, networkPriceLocked = false, storeSegment }: {
   storeId: string;
   product?: EditableProduct;
   variants?: EditableVariant[];
@@ -35,6 +36,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
   niches: Partial<Record<NicheKey, Niche>>;
   maxInstallments?: number;
   networkPriceLocked?: boolean;
+  storeSegment?: string | null;
 }) {
   const [state, action, pending] = useActionState<ProductFormState, FormData>(saveCatalogProduct, {});
   const opticalStore = defaultNiche === "otica";
@@ -48,6 +50,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
   const [unit, setUnit] = useState(product?.unit ?? initialDefinition?.unit ?? "un");
   const [attributes, setAttributes] = useState<AttributeValues>(product?.attributes ?? {});
   const [trackStock, setTrackStock] = useState(product?.track_stock ?? (initialKind === "product"));
+  const [trackImei, setTrackImei] = useState(product?.imei_tracked ?? false);
   const [rows, setRows] = useState<VariantRow[]>(variants.map((variant) => ({ key: variant.id, id: variant.id, attributes: variant.attributes, sku: variant.sku ?? "", price: money(variant.price_cents), stock: "0", current: variant.stock_qty })));
   const [photos, setPhotos] = useState<string[]>(product?.photo_paths ?? []);
   const [uploading, setUploading] = useState(false);
@@ -79,7 +82,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
     setRows((current) => current.map((row) => ({ ...row, attributes: Object.fromEntries(Object.entries(row.attributes).filter(([key, item]) => nextDefinition.variantAxes.find((axis) => axis.key === key)?.options.includes(item))) })));
     if (!product) { setKind(nextDefinition.kind); setUnit(nextDefinition.unit); setTrackStock(nextDefinition.kind === "product"); }
   }
-  function changeKind(value: ProductKind) { setKind(value); setTrackStock(value === "product"); }
+  function changeKind(value: ProductKind) { setKind(value); setTrackStock(value === "product"); if (value === "service") setTrackImei(false); }
   const setAttribute = (key: string, value: string | number | string[] | undefined) => setAttributes((current) => {
     const next = { ...current };
     if (value === undefined || value === "" || (Array.isArray(value) && !value.length)) delete next[key]; else next[key] = value;
@@ -121,7 +124,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
     startTransition(() => action(data));
   }
 
-  const variantPayload = axes.length ? rows.map((row) => ({ ...(row.id ? { id: row.id } : {}), attributes: row.attributes, sku: row.sku, price: row.price, stock: row.id ? 0 : Math.max(0, Math.trunc(Number(row.stock) || 0)) })) : [];
+  const variantPayload = axes.length ? rows.map((row) => ({ ...(row.id ? { id: row.id } : {}), attributes: row.attributes, sku: row.sku, price: row.price, stock: row.id || trackImei ? 0 : Math.max(0, Math.trunc(Number(row.stock) || 0)) })) : [];
   const priceCents = parseMoneyCents(priceValue), entryCents = Math.max(0, parseMoneyCents(entryValue) || 0);
   const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
   const missing = [...(nameValue.trim().length < 2 ? ["nome"] : []), ...(!(priceCents > 0) ? ["preço"] : [])];
@@ -199,9 +202,11 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
 
     {!isService && <section className="ob-card">
       <h2>Estoque e variações</h2>
-      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="track_stock" value="yes" checked={trackStock} onChange={(event) => setTrackStock(event.target.checked)} /> Controlar estoque deste produto</label>
+      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="track_stock" value="yes" checked={trackStock} onChange={(event) => { setTrackStock(event.target.checked); if (!event.target.checked) setTrackImei(false); }} /> Controlar estoque deste produto</label>
+      {storeSegment === "celulares" && <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="imei_tracked" value="yes" checked={trackImei} disabled={!trackStock || isService} onChange={(event) => setTrackImei(event.target.checked)} /> Controlar cada aparelho por IMEI</label>}
       {trackStock && <div className="form-grid">
-        {!product && !rows.length && <div className="form-field"><label htmlFor="p-initial">Estoque inicial</label><input id="p-initial" name="initial_stock" type="number" min={0} max={100000} defaultValue="0" inputMode="numeric" /></div>}
+        {!product && !rows.length && (trackImei ? <input type="hidden" name="initial_stock" value="0" /> : <div className="form-field"><label htmlFor="p-initial">Estoque inicial</label><input id="p-initial" name="initial_stock" type="number" min={0} max={100000} defaultValue="0" inputMode="numeric" /></div>)}
+        {trackImei && <p className="form-field-wide text-muted">O saldo começa em zero. Cadastre cada aparelho pelo IMEI para registrar e movimentar o estoque com segurança.</p>}
         <div className="form-field"><label htmlFor="p-min">Estoque mínimo</label><input id="p-min" name="min_stock" type="number" min={0} max={1000000} defaultValue={String(product?.min_stock ?? 0)} inputMode="numeric" /></div>
         {product && !rows.some((row) => row.id) && <p className="form-field text-muted">Estoque atual: {product.stock_qty}. Para mudar, use Movimentar estoque.</p>}
       </div>}
@@ -217,7 +222,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
           <Field htmlFor={`v-${row.key}-price`} label="Preço próprio (R$)"><MoneyInput id={`v-${row.key}-price`} placeholder="mesmo do produto" value={row.price} readOnly={networkPriceLocked} onChange={(event) => updateRow(row.key, { price: event.target.value })} /></Field>
           {trackStock && (row.id
             ? <p className="form-field text-muted">Estoque: {row.current ?? 0}</p>
-            : <div className="form-field"><label htmlFor={`v-${row.key}-stock`}>Estoque inicial</label><input id={`v-${row.key}-stock`} type="number" min={0} max={100000} inputMode="numeric" value={row.stock} onChange={(event) => updateRow(row.key, { stock: event.target.value })} /></div>)}
+            : <div className="form-field"><label htmlFor={`v-${row.key}-stock`}>Estoque inicial</label><input id={`v-${row.key}-stock`} type="number" min={0} max={100000} inputMode="numeric" value={trackImei ? "0" : row.stock} disabled={trackImei} onChange={(event) => updateRow(row.key, { stock: event.target.value })} /></div>)}
           </div>
           <button type="button" className="button-secondary" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))} aria-label={`Remover variação ${index + 1}`}><Trash2 size={16} aria-hidden /> Remover</button>
         </fieldset>)}

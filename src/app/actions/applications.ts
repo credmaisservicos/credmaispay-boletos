@@ -117,7 +117,7 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
   });
   if (!company.ok) return { ok: false, message: company.message };
   const { data: previous, error: previousError } = await client.from("applications")
-    .select("id, status, buyer_company, proposed_cash_price_cents, proposed_commission_rate_bps")
+    .select("id, status, buyer_company, phone_unit_id, proposed_cash_price_cents, proposed_commission_rate_bps")
     .eq("store_id", storeId)
     .eq("request_key", fields.request_key)
     .maybeSingle();
@@ -181,6 +181,9 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
 
   const expenses = parseDeclaredExpenses(company.value ? null : formData);
   if (!expenses) return { ok: false, message: "Confira os valores das despesas mensais." };
+  const phoneUnitRaw = value(formData, "phone_unit_id");
+  const phoneUnitId = phoneUnitRaw ? z.uuid().safeParse(phoneUnitRaw) : null;
+  if (phoneUnitRaw && !phoneUnitId?.success) return { ok: false, message: "Escolha novamente o aparelho com IMEI." };
 
   const customerValues = {
     full_name: fields.full_name,
@@ -224,7 +227,17 @@ export async function createDraftApplication(formData: FormData): Promise<DraftA
     p_expenses: expenses,
     ...(previous ? { p_existing_application_id: previous.id, p_expected_status: previous.status } : {}),
   });
-  if (!error && applicationId) return { ok: true, applicationId, storeId };
+  if (!error && applicationId) {
+    if (phoneUnitId?.success || previous?.phone_unit_id) {
+      const { error: unitError } = await client.rpc("set_application_phone_unit" as never, {
+        p_application_id: applicationId, p_phone_unit_id: phoneUnitId?.success ? phoneUnitId.data : null,
+      } as never);
+      if (unitError) return { ok: false, message: unitError.code === "P0I01" ? "Escolha o aparelho com IMEI antes de enviar a proposta."
+        : unitError.code === "P0I02" ? "Este aparelho acabou de ser reservado. Escolha outro aparelho disponível."
+          : "Não foi possível vincular o IMEI à proposta. Confira o aparelho selecionado e tente novamente." };
+    }
+    return { ok: true, applicationId, storeId };
+  }
 
   switch (error?.code) {
     case "P0C01": return { ok: false, message: "O preço ou a comissão mudou. Atualize a página e confira os valores." };
@@ -332,6 +345,8 @@ export async function submitDraftApplication(applicationId: string, documents: u
     if (error.code === "55000" && error.message === "store terms acceptance required") {
       return { ok: false, message: "O responsável da unidade precisa aceitar o contrato vigente em Minha conta › Contratos da loja." };
     }
+    if (error.code === "P0I01") return { ok: false, message: "Escolha um aparelho com IMEI disponível para enviar esta proposta." };
+    if (error.code === "P0I02") return { ok: false, message: "O aparelho foi reservado por outra solicitação. Atualize a tela e escolha outro IMEI." };
     const { data: refreshed } = await context.client.from("applications")
       .select("status").eq("id", applicationId).maybeSingle();
     if (refreshed?.status === "submitted") return { ok: true };

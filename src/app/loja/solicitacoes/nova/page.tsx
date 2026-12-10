@@ -21,9 +21,10 @@ import { withWantedProduct } from "@/lib/store/wanted-product";
 import { buyerCompanyInitialValues } from "@/lib/billing/buyer-company";
 import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery, fichasReturnParam } from "@/lib/store/application-list-return";
 
-const PRODUCT_COLUMNS = "id, name, price_cents, entry_cents, installment_count, payment_frequency";
+const PRODUCT_COLUMNS = "id, name, price_cents, entry_cents, installment_count, payment_frequency, imei_tracked";
 const VARIANT_PRODUCT_BATCH_SIZE = 100;
 type ProposalVariant = { id: string; label: string; price_cents: number | null };
+type AvailablePhoneUnit = { id: string; product_id: string; variant_id: string | null; imei_suffix: string; reserved_by_application: boolean };
 
 export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; refazer?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string; voltar?: string; voltarFichas?: string; origem?: string }> }) {
   const { client, storeId, storeSegment, user, membership } = await requireStoreCan("propostas_criar");
@@ -65,7 +66,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
 
   if (retomar && /^[0-9a-f-]{36}$/i.test(retomar)) {
     const { data: application, error: applicationError } = await client.from("applications")
-      .select("id, request_key, customer_id, status, customer_waiting, proposed_cash_price_cents, proposed_commission_rate_bps, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, product_id, variant_id, buyer_company")
+      .select("id, request_key, customer_id, status, customer_waiting, proposed_cash_price_cents, proposed_commission_rate_bps, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, sale_description, product_id, variant_id, phone_unit_id, buyer_company")
       .eq("id", retomar).eq("store_id", storeId).is("discarded_at",null)
       .maybeSingle();
     if (applicationError || !application || !["draft", "needs_information"].includes(application.status)) prefillUnavailable = true;
@@ -124,6 +125,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
           customer_waiting: application.customer_waiting ? "yes" : "no",
           product_id: application.product_id ?? "",
           variant_id: application.variant_id ?? "",
+          phone_unit_id: application.phone_unit_id ?? "",
         };
       }
     }
@@ -232,6 +234,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   }
   const products = (productsError || variantsError ? [] : listedRows).map((row) => ({
     ...row, price_cents: Number(row.price_cents), entry_cents: Number(row.entry_cents), payment_frequency: row.payment_frequency as PaymentFrequency,
+    imei_tracked: row.imei_tracked === true,
     variants: variantsByProduct.get(row.id) ?? [],
   }));
   if (initialValues?.product_id || initialValues?.variant_id) {
@@ -250,6 +253,18 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       ...(variant?.price_cents ? { proposed_sale_amount: (variant.price_cents / 100).toFixed(2) } : {}),
     };
   }
+  const trackedProductIds = products.filter((item) => item.imei_tracked).map((item) => item.id);
+  let phoneUnits: AvailablePhoneUnit[] = [];
+  let phoneUnitsError = false;
+  if (storeSegment === "celulares" && trackedProductIds.length) {
+    const { data, error } = await client.rpc("available_phone_units" as never, {
+      p_product_ids: trackedProductIds, p_application_id: retomar && /^[0-9a-f-]{36}$/i.test(retomar) ? retomar : null,
+    } as never);
+    if (error) phoneUnitsError = true;
+    else phoneUnits = (data ?? []) as AvailablePhoneUnit[];
+  }
+  if (phoneUnitsError) prefillUnavailable = true;
+  if (initialValues?.phone_unit_id && !phoneUnits.some((unit) => unit.id === initialValues?.phone_unit_id)) prefillUnavailable = true;
   // Installment limit of the store segment (ótica 6, others 12); the database enforces it too.
   const maxInstallments = Number(maxInstallmentsData);
   const defaultPaymentRatesBps: Record<PaymentFrequency, number> | null = settings ? {
@@ -295,6 +310,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredMaisPay para este CPF. A proposta passa pela análise normal.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
       {(productsError || variantsError) && <ErrorNote retry>O catálogo de produtos não pôde ser carregado. Preencha a descrição e os valores manualmente ou tente novamente.</ErrorNote>}
-      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} returnParam={submissionReturnParam} cancelHref={back.href} requestReason={complementing && requestedDocuments?.length ? requestReason ?? undefined : undefined} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} canIncludeCommission={commissionAvailable === true} savedCommission={savedCommission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} initialPhoneFiles={initialPhoneFiles} storeSegment={storeSegment} allowCompanyBuyer={storeSegment === "pneus" || initialValues?.buyer_type === "company"} />
+      {phoneUnitsError && <ErrorNote retry>Não foi possível carregar os aparelhos disponíveis. Atualize a tela antes de enviar a proposta.</ErrorNote>}
+      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} returnParam={submissionReturnParam} cancelHref={back.href} requestReason={complementing && requestedDocuments?.length ? requestReason ?? undefined : undefined} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} canIncludeCommission={commissionAvailable === true} savedCommission={savedCommission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} phoneUnits={phoneUnits} initialPhoneFiles={initialPhoneFiles} storeSegment={storeSegment} allowCompanyBuyer={storeSegment === "pneus" || initialValues?.buyer_type === "company"} />
     </div>;
 }
