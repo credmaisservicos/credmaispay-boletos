@@ -5,6 +5,7 @@ import { StoreResultSummary } from "@/components/store/list-controls";
 import { storeListPage } from "@/lib/store/list-filters";
 import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
+import { PendingSubmit } from "@/components/pending-submit";
 import { manageCatalogProduct } from "@/app/actions/catalog-management";
 import Link from "next/link";
 import { ListToolbar } from "@/components/ui/list-toolbar";

@@ -21,11 +21,10 @@ import "./store-dashboard.css";
 
 export default async function StoreHomePage({ searchParams }: { searchParams: Promise<{ permissao?: string }> }) {
   const context = await requireStore();
-  const { client, storeId, storeName, user, membership, mfaEnabled } = context;
+  const { client, storeName, membership, mfaEnabled } = context;
   const seesMoney = storeCan(membership, "financeiro");
   const noPermission = Boolean((await searchParams).permissao);
   const today = todayInBrazil();
-  const isAdmin = membership.role === "store_admin";
   const canComplete = storeCan(membership, "vendas_concluir");
   const canAccept = storeCan(membership, "propostas_aceite") && storeCan(membership, "documentos_ler");
   const canComplement = storeCan(membership, "propostas_complementar");
