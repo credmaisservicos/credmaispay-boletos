@@ -494,7 +494,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         steps: [
           "Abra Crédito pré-aprovado no menu.",
           "Confira o valor máximo e a validade da oferta de cada cliente.",
-          "Toque em Nova solicitação para preencher a venda com os dados do cliente, ou em WhatsApp para falar com ele.",
+          "Para registrar uma venda, abra Solicitações. Use WhatsApp para falar com o cliente.",
         ],
         notes: ["A oferta não aprova a venda: a CredMaisPay analisa cada solicitação."],
         links: [{ href: "/loja/pre-aprovados", label: "Crédito pré-aprovado" }],
@@ -559,7 +559,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Em Notas e contatos, escreva uma nota ou lembrete, escolha o tipo e, se quiser, a data em Lembrar em.",
           "Em Etiquetas, use Editar etiquetas ou marque Cliente favorito.",
           "Em Contatos de referência, toque em Adicionar (até 5).",
-          "Use Oferecer nova compra, Simular ou Nova solicitação. Para corrigir dados, use Editar cadastro no menu Ações.",
+          "Para iniciar uma proposta, use Solicitações. Convites de nova compra ficam em Recompra e os cálculos ficam em Simulador. Para corrigir dados, use Editar cadastro no menu Ações.",
         ],
         notes: [
           "Peça autorização ao cliente antes de anotar contatos de referência.",
@@ -576,12 +576,12 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "vender",
         keywords: "recompra nova compra oferta fidelização",
         steps: [
-          "Abra Clientes › Prontos para nova compra.",
+          "Abra Recompra no menu Mais ferramentas.",
           "Filtre por Quitaram tudo ou Ainda pagando e escolha a ordenação.",
-          "Toque em Enviar oferta (WhatsApp) ou em Nova solicitação.",
+          "Envie a oferta pelo WhatsApp. Para registrar uma venda, abra Solicitações.",
         ],
         notes: ["O convite é comercial. A nova solicitação passa pela análise normal."],
-        links: [{ href: "/loja/recompra", label: "Prontos para nova compra" }],
+        links: [{ href: "/loja/recompra", label: "Recompra" }],
         related: ["ficha-do-cliente", "nova-solicitacao"],
       },
     ],

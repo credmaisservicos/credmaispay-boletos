@@ -7,7 +7,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { storeCan } from "@/lib/store/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Contact, MessageCircle, NotebookPen, Phone, Sparkles, Star, UserRound, X } from "lucide-react";
+import { Contact, MessageCircle, NotebookPen, Phone, Star, UserRound, X } from "lucide-react";
 import "./ficha.css";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
 import { deleteStoreCustomerNote, setStoreCustomerNoteDone, undoStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
@@ -25,7 +25,6 @@ import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
-import { openRepurchaseInvitation } from "@/app/loja/recompra/actions";
 
 const RELATIONS: Record<string, string> = { familiar: "Familiar", conjuge: "Cônjuge", amigo: "Amigo(a)", trabalho: "Trabalho", vizinho: "Vizinho(a)", outro: "Outro" };
 const TABS = [["resumo", "Resumo"], ["compras", "Compras"], ["contatos", "Contatos"], ["historico", "Histórico"]] as const;
@@ -36,7 +35,7 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { returnHref, returnLabel, detailHref, detailParams } = customerFileNavigation(id, query);
+  const { returnHref, returnLabel, detailHref } = customerFileNavigation(id, query);
   const { client, storeId, storeName, user, membership } = await requireStoreCan("clientes_ler");
   const { data: customer, error: customerError } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at, archived_at")
     .eq("id", id).eq("store_id", storeId).maybeSingle();
@@ -52,12 +51,10 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const hasPhone = phone.length >= 10;
   const canSell = storeCan(membership, "propostas_criar");
   const canManage = storeCan(membership, "clientes_editar");
-  const [{ data: notes, error: notesError }, { data: tagRow, error: tagsError }, { data: references, error: referencesError }, invitation] = await Promise.all([
+  const [{ data: notes, error: notesError }, { data: tagRow, error: tagsError }, { data: references, error: referencesError }] = await Promise.all([
     client.from("store_customer_notes").select("id, kind, body, remind_on, done, created_by, created_at, done_changed_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(100),
     client.from("store_customer_tags").select("tags, favorite").eq("customer_id", id).maybeSingle(),
     client.from("customer_references").select("id, name, phone, relation").eq("customer_id", id).order("created_at"),
-    showContact && canSell && hasPhone && !customer.archived_at
-      ? client.rpc("store_repurchase_invitation_available", { p_customer_id: customer.id }) : { data: false, error: null },
   ]);
   const undoNote = query.nota === "feito" ? notes?.find((note) => note.id === query.desfazer && note.done && note.done_changed_at === query.versao
     && (note.created_by === user.id || membership.role === "store_admin")) : null;
@@ -93,13 +90,6 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
       {hasPhone && <div className="cf-contact-acts">
         <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(greeting)}`} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${customer.full_name} com a mensagem pronta`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>
         <a className="ob-btn" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}, ${maskPhone(phone)}`}><Phone size={16} aria-hidden /> Ligar</a>
-        {!invitation.error && invitation.data === true && <form action={openRepurchaseInvitation}>
-          <input type="hidden" name="customer_id" value={customer.id} />
-          <input type="hidden" name="unidade" value={storeId} />
-          <input type="hidden" name="origem_convite" value="ficha" />
-          {Array.from(detailParams(tab)).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
-          <PendingSubmit className="ob-btn" pendingLabel="Conferindo autorização…"><Sparkles size={16} aria-hidden /> Convidar para recomprar</PendingSubmit>
-        </form>}
       </div>}
     </section>}
     {tab === "resumo" && <>

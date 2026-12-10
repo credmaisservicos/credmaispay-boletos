@@ -73,11 +73,7 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
         <label className="form-field">Prazo do último evento em aberto<select name="pv_prazo" defaultValue={deadline}><option value="">Todos</option>{Object.entries(AFTERSALE_DEADLINES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       </>} />
     </section>
-    {!error && !sales.length && <section className="ob-card"><EmptyGuide title="Nenhuma venda neste filtro" text="Ajuste os filtros para encontrar uma venda ou conclua uma venda aprovada em Solicitações." guide="pos-venda" steps={[
-      { label: "Conclua uma venda aprovada", hint: "A venda aparece em Ativas", href: "/loja/solicitacoes" },
-      { label: "Registre a entrega do produto", hint: "Fica no histórico da compra" },
-      { label: "Chame quem quitou para uma nova compra", href: "/loja/recompra" },
-    ]} /></section>}
+    {!error && !sales.length && <section className="ob-card"><EmptyGuide title="Nenhuma venda neste filtro" text="As vendas concluídas aparecem aqui para registrar entregas e acompanhar o pós-venda." guide="pos-venda" /></section>}
     {!error && sales.length > 0 && <div className="grid min-w-0 gap-3">{stages.map((stage) => { const list = sales.filter((sale) => sale.status === stage.key); return list.length > 0 && <section key={stage.key} className="ob-col" aria-label={stage.label}>
       <header><span>{stage.label}</span><b className="pv-count">{list.length}</b></header>
       <ul className="ob-list">{list.map(sale => <li key={sale.id}>

@@ -94,7 +94,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   return <div className="page-content store-list-page ob-page cl-page">
     <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : null} />
     <header className="ob-hello om-rise cl-heading">
-      <div><span className="cl-eyebrow">Relacionamento</span><h1>Clientes</h1><p>Encontre um cadastro para consultar compras, falar com o cliente ou abrir uma solicitação.</p></div>
+      <div><span className="cl-eyebrow">Relacionamento</span><h1>Clientes</h1><p>Encontre cadastros, histórico de compras e contatos dos clientes.</p></div>
       <div className="ob-acts">
         {storeCan(membership, "propostas_unidade") && <Link className="ob-btn" href="/loja/clientes/cadastros">Cadastro de clientes</Link>}
         {canManage && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}
