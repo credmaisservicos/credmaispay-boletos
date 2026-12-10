@@ -52,3 +52,14 @@ test("cellular stores can be created by the operator or onboarded through a sign
   assert.equal(validateRegistration(values, true).ok, true);
   assert.equal(validateRegistration(values, false, false).ok, true);
 });
+
+test("every supported store segment is available to operator creation and targeted invitations", () => {
+  const inviteSegments = Object.keys(STORE_SEGMENTS).filter(segment => segment !== "otica" && segment !== "outro");
+  assert.deepEqual([...OPERATOR_CREATE_STORE_SEGMENTS], Object.keys(STORE_SEGMENTS));
+  assert.deepEqual([...STORE_SIGNUP_TARGETED_SEGMENTS], inviteSegments);
+  for (const segment of Object.keys(STORE_SEGMENTS)) {
+    const values = { ...commerce, segment, segment_other: segment === "outro" ? "Loja especializada" : "" };
+    assert.equal(validateRegistration(values, true).ok, true, `operator creation: ${segment}`);
+  }
+  assert.equal(validateRegistration({ ...commerce, segment: "colchoes", segment_other: "" }, false, true).ok, false);
+});

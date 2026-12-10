@@ -43,6 +43,7 @@ Mural, avaliações, metas/ranking, materiais promocionais, funil comercial, equ
 ## Regras de universalidade
 
 - O fluxo de crédito é comum a todos os segmentos.
+- O cadastro manual do operador e os convites atendem todos os segmentos do catálogo. O cadastro público permanece exclusivo para óticas; o convite de comércio variado mantém a isenção já definida.
 - O segmento muda apenas catálogo, campos, limites e regras realmente necessárias.
 - Nichos não devem criar cópias do fluxo de proposta, contrato, cobrança ou repasse.
 - Recursos específicos, como IMEI em celulares, devem ser opcionais por produto e protegidos no banco.

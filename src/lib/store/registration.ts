@@ -29,8 +29,11 @@ export const STORE_SEGMENTS: Record<string, string> = {
 };
 
 export const AUTOMOTIVE_STORE_SEGMENTS = ["oficina", "pneus"] as const;
-export const STORE_SIGNUP_TARGETED_SEGMENTS = ["celulares", ...AUTOMOTIVE_STORE_SEGMENTS] as const;
-export const OPERATOR_CREATE_STORE_SEGMENTS = ["otica", ...STORE_SIGNUP_TARGETED_SEGMENTS] as const;
+type StoreSegment = keyof typeof STORE_SEGMENTS;
+export const STORE_SIGNUP_TARGETED_SEGMENTS = Object.keys(STORE_SEGMENTS).filter(
+  (segment): segment is Exclude<StoreSegment, "otica" | "outro"> => segment !== "otica" && segment !== "outro",
+);
+export const OPERATOR_CREATE_STORE_SEGMENTS = Object.keys(STORE_SEGMENTS) as StoreSegment[];
 
 export const REGISTRATION_KEYS = [
   "name", "slug", "person_type", "cnpj", "owner_cpf", "legal_name", "segment", "segment_other", "state_registration",
