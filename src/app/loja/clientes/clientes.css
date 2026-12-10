@@ -1,5 +1,7 @@
 /* Customers: dense rows with the contact actions always one tap away (counter and phone use). */
 .cl-page { gap: 14px; }
+.cl-heading h1 { margin-top: 4px; }
+.cl-eyebrow { color: var(--muted); font-size: 12px; font-weight: 600; }
 .cl-bad { color: var(--bad); }
 .cl-page .ob-chip b { font-variant-numeric: tabular-nums; }
 .cl-page .ob-chip { min-height: 44px; white-space: normal; }
@@ -11,9 +13,10 @@
 .cl-more > summary { display: list-item; list-style: revert; align-content: center; width: fit-content; }
 .cl-more .store-filter-grid { margin-top: 12px; }
 .cl-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.cl-row { transition: background-color .15s ease; }
-.cl-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--surface-soft) 60%, transparent); }
-.cl-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.cl-row { transition: background-color .15s ease, border-color .15s ease; }
+.cl-row:is(:hover, :focus-within) { border-color: var(--line-strong); background: color-mix(in srgb, var(--surface-soft) 55%, var(--surface)); }
+.cl-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card, 12px); background: var(--surface); }
+.cl-list { gap: 8px; }
 .cl-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-soft); font-size: 13px; font-weight: 800; }
 .cl-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
 .cl-open { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 44px; overflow-wrap: anywhere; }
@@ -37,4 +40,8 @@
 @media (max-width: 480px) {
   .cl-row { grid-template-columns: 44px minmax(0, 1fr); }
   .cl-row > .cl-spent { grid-column: 2; justify-items: start; text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-row { transition: none; }
 }

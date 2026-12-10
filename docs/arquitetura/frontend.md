@@ -16,7 +16,7 @@ Objetivo: telas organizadas e previsíveis, com o mesmo rigor do banco (regra nu
 
 O redesign substitui progressivamente a apresentação e a organização dos módulos atuais pelos padrões dos dois templates indicados pelo usuário, mantendo consultas, dados, regras de negócio, permissões, destinos e integrações do CredMaisPay. O Square UI serve como referência visual e estrutural; não copiar nem redistribuir seu código ou template. O Shadcn Dashboard Landing Template (Chronicle, MIT) pode fornecer padrões ou código selecionado adaptado; ao copiar código, preservar o aviso de licença MIT nos arquivos ou em `licenses/`.
 
-A base visual shadcn e o dashboard inicial da loja já existem. A etapa atual começa pelo catálogo `src/app/loja/modulos`: módulos organizados em cartões por área, responsivos e com acessos filtrados pela navegação autorizada existente. A sequência é revisar o dashboard e o shell da loja, migrar os módulos do fluxo diário da loja por grupos e depois adaptar o painel do operador. Cada etapa deve ser conferida no sandbox antes de avançar; não usar dados fictícios dos templates nas telas conectadas ao produto.
+A base visual shadcn e o dashboard inicial da loja já existem. A primeira entrega adapta o catálogo `src/app/loja/modulos` com cartões responsivos por área e a lista `src/app/loja/clientes` com linhas em cartões; ambos mantêm as rotas, filtros e acessos autorizados atuais. A sequência é revisar o dashboard e o shell da loja, migrar os módulos do fluxo diário da loja por grupos e depois adaptar o painel do operador. Cada etapa deve ser conferida no sandbox antes de avançar; não usar dados fictícios dos templates nas telas conectadas ao produto.
 
 ## Regras para código novo
 

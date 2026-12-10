@@ -94,8 +94,8 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <div className="page-content store-list-page ob-page cl-page">
     <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : null} />
-    <header className="ob-hello om-rise">
-      <div><h1>Clientes</h1><p>Encontre um cadastro para consultar compras, falar com o cliente ou abrir uma solicitação.</p></div>
+    <header className="ob-hello om-rise cl-heading">
+      <div><span className="cl-eyebrow">Relacionamento</span><h1>Clientes</h1><p>Encontre um cadastro para consultar compras, falar com o cliente ou abrir uma solicitação.</p></div>
       <div className="ob-acts">
         {storeCan(membership, "propostas_unidade") && <Link className="ob-btn" href="/loja/clientes/cadastros">Cadastro de clientes</Link>}
         {canManage && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}
