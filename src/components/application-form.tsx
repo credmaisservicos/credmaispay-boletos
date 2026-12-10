@@ -18,7 +18,7 @@ import type { PhoneFile } from "@/components/phone-upload-panel";
 import { useConfirmation } from "@/components/confirmation-dialog";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 import { ApplicationCustomer } from "./application-customer";
-import { ApplicationProposal, type ApplicationProduct } from "./application-proposal";
+import { ApplicationProposal, type ApplicationProduct, type PhoneUnitOption } from "./application-proposal";
 import { ApplicationReview } from "./application-review";
 import { allowedTypes, COMPANY_REPRESENTATION, maxFileSize, maxIdentityFileSize, monthLabel, STATEMENT_LAYOUTS, statementSlot, type SendState, type StatementLayout } from "./application-document-rules";
 
@@ -30,7 +30,7 @@ type InitialValues = Partial<Record<
   "full_name" | "cpf" | "birth_date" | "phone" | "email" | "postal_code" | "address_line" |
   "address_number" | "address_complement" | "neighborhood" | "city" | "state" | "occupation" |
   "monthly_income" | "buyer_type" | "buyer_cnpj" | "buyer_legal_name" | "buyer_address" | "proposed_sale_amount" | "proposed_entry" | "proposed_installment_count" |
-  "proposed_payment_frequency" | "proposed_first_due_on" | "sale_description" | "customer_waiting" | "product_id" | "variant_id" | `exp_${string}`, string
+  "proposed_payment_frequency" | "proposed_first_due_on" | "sale_description" | "customer_waiting" | "product_id" | "variant_id" | "phone_unit_id" | `exp_${string}`, string
 >>;
 
 /** `today` is the current date in Brazil, computed on the server so SSR and hydration agree. */
@@ -56,6 +56,7 @@ type Props = {
   existingDocuments?: { label: string; detail?: string }[];
   /** Products and plans saved by the store (fill the proposal in one click). */
   products?: ApplicationProduct[];
+  phoneUnits?: PhoneUnitOption[];
   /** Photos already sent by the customer (self-service form), by slot. */
   initialPhoneFiles?: Record<string, PhoneFile>;
   allowCompanyBuyer?: boolean;
@@ -105,10 +106,10 @@ function fileExtension(mime: string) {
 }
 
 /** Fields kept in the on-device draft: the sale only, no customer data. */
-const DRAFT_FIELDS = new Set(["product_id", "variant_id", "sale_description", "customer_waiting", "proposed_sale_amount", "include_commission", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
+const DRAFT_FIELDS = new Set(["product_id", "variant_id", "phone_unit_id", "sale_description", "customer_waiting", "proposed_sale_amount", "include_commission", "proposed_entry", "proposed_installment_count", "proposed_payment_frequency", "proposed_first_due_on"]);
 const draftOnly = (values: Record<string, string>) => Object.fromEntries(Object.entries(values).filter(([name]) => DRAFT_FIELDS.has(name)));
 
-export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref = "/loja/solicitacoes", requestReason, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, canIncludeCommission = false, savedCommission, existingDocuments, requestedDocuments = [], products = [], initialPhoneFiles, allowCompanyBuyer = false, storeSegment }: Props) {
+export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref = "/loja/solicitacoes", requestReason, maxInstallments = 12, initialRequestKey, initialValues = {}, defaultPaymentRatesBps, today, commissionRateBps = 0, canIncludeCommission = false, savedCommission, existingDocuments, requestedDocuments = [], products = [], phoneUnits = [], initialPhoneFiles, allowCompanyBuyer = false, storeSegment }: Props) {
   const resubmission = Boolean(existingDocuments);
   const startsWithDocuments = resubmission && requestedDocuments.length > 0;
   const initialBuyerType = initialValues.buyer_type ?? "individual";
@@ -233,6 +234,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   // Product sold (stock goes down when the sale is completed); only products of the store are listed.
   const [productId, setProductId] = useState(products.some((item) => item.id === initialValues.product_id) ? initialValues.product_id! : "");
   const [variantId, setVariantId] = useState(initialValues.variant_id ?? "");
+  const [phoneUnitId, setPhoneUnitId] = useState(initialValues.phone_unit_id ?? "");
   const productVariants = products.find((item) => item.id === productId)?.variants ?? [];
   const [paymentFrequency, setPaymentFrequency] = useState<PaymentFrequency>(
     PAYMENT_FREQUENCIES.find((frequency) => frequency === initialValues.proposed_payment_frequency) ?? "monthly",
@@ -240,6 +242,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   function selectProduct(id: string) {
     setProductId(id);
     setVariantId("");
+    setPhoneUnitId("");
     const product = products.find((item) => item.id === id);
     if (!product) return;
     const description = formRef.current?.elements.namedItem("sale_description");
@@ -251,6 +254,7 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
   }
   function selectVariant(id: string) {
     setVariantId(id);
+    setPhoneUnitId("");
     const variant = productVariants.find((item) => item.id === id);
     const product = products.find((item) => item.id === productId);
     if (product && !priceLocked) setSaleAmount(((variant?.price_cents ?? product.price_cents) / 100).toFixed(2));
@@ -659,13 +663,13 @@ export function ApplicationForm({ draftStorageKey, returnParam = "", cancelHref 
       <details id="application-step-1" data-form-step="1" open={activeStep === 1} className="application-stage" tabIndex={-1} aria-label={FORM_STEPS[1]}>
       <summary onClick={(event) => { event.preventDefault(); openStep(1); }}><span>2. Proposta</span><small>{completedSteps[1] ? `${count} parcelas · ${PAYMENT_FREQUENCY_LABELS[paymentFrequency]} · editar` : "Valores e condições da compra"}</small></summary>
       <ApplicationProposal initialValues={initialValues} today={today} storeSegment={storeSegment}
-        products={products} productId={productId} productVariants={productVariants} variantId={variantId}
+        products={products} phoneUnits={phoneUnits} productId={productId} productVariants={productVariants} variantId={variantId} phoneUnitId={phoneUnitId}
         saleAmount={saleAmount} priceLocked={priceLocked} hasEntry={hasEntry} entryAmount={entryAmount}
         entryTooHigh={entryTooHigh} installmentCount={installmentCount} maxInstallments={maxInstallments}
         paymentFrequency={paymentFrequency} canChooseCommission={canChooseCommission}
         includeCommission={includeCommission} quotedCommissionBps={quotedCommissionBps}
         estimate={{ quote, commission, commissionError, count, rateBps, saleAmountCents, entryAmountCents, cashPriceCents, entryForIncome }}
-        onProductChange={selectProduct} onVariantChange={selectVariant} onSaleAmountChange={setSaleAmount}
+        onProductChange={selectProduct} onVariantChange={selectVariant} onPhoneUnitChange={setPhoneUnitId} onSaleAmountChange={setSaleAmount}
         onEntryChoice={chooseEntry} onEntryChange={setEntryAmount} onInstallmentCountChange={setInstallmentCount}
         onChooseInstallmentOption={(option) => { setInstallmentCount(String(option)); markChanged(); }}
         onPaymentFrequencyChange={setPaymentFrequency} onCommissionChange={setIncludeCommission} />

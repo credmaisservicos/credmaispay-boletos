@@ -11,16 +11,20 @@ export type ApplicationProduct = {
   installment_count: number;
   payment_frequency: PaymentFrequency;
   variants?: { id: string; label: string; price_cents: number | null }[];
+  imei_tracked?: boolean;
 };
+export type PhoneUnitOption = { id: string; product_id: string; variant_id: string | null; imei_suffix: string; reserved_by_application: boolean };
 
 type Props = {
   initialValues: { sale_description?: string; proposed_first_due_on?: string; customer_waiting?: string };
   today: string;
   storeSegment?: string | null;
   products: ApplicationProduct[];
+  phoneUnits: PhoneUnitOption[];
   productId: string;
   productVariants: NonNullable<ApplicationProduct["variants"]>;
   variantId: string;
+  phoneUnitId: string;
   saleAmount: string;
   priceLocked: boolean;
   hasEntry: boolean;
@@ -45,6 +49,7 @@ type Props = {
   };
   onProductChange: (id: string) => void;
   onVariantChange: (id: string) => void;
+  onPhoneUnitChange: (id: string) => void;
   onSaleAmountChange: (amount: string) => void;
   onEntryChoice: (hasEntry: boolean) => void;
   onEntryChange: (amount: string) => void;
@@ -55,14 +60,17 @@ type Props = {
 };
 
 export function ApplicationProposal({
-  initialValues, today, storeSegment, products, productId, productVariants, variantId,
+  initialValues, today, storeSegment, products, phoneUnits, productId, productVariants, variantId, phoneUnitId,
   saleAmount, priceLocked, hasEntry, entryAmount, entryTooHigh, installmentCount, maxInstallments,
   paymentFrequency, canChooseCommission, includeCommission, quotedCommissionBps, estimate,
-  onProductChange, onVariantChange, onSaleAmountChange, onEntryChoice, onEntryChange,
+  onProductChange, onVariantChange, onPhoneUnitChange, onSaleAmountChange, onEntryChoice, onEntryChange,
   onInstallmentCountChange, onChooseInstallmentOption, onPaymentFrequencyChange, onCommissionChange,
 }: Props) {
   const { quote, commission, commissionError, count, rateBps, saleAmountCents, entryAmountCents, cashPriceCents, entryForIncome } = estimate;
   const v = (key: keyof Props["initialValues"], fallback = "") => initialValues[key] ?? fallback;
+  const product = products.find((item) => item.id === productId);
+  const availablePhoneUnits = phoneUnits.filter((unit) => unit.product_id === productId
+    && unit.variant_id === (variantId || null));
   const saleExample = storeSegment === "otica" ? "Ex.: armação + lentes multifocais com antirreflexo"
     : storeSegment === "pneus" ? "Ex.: 4 pneus 205/55 R16 91V + montagem"
       : "Ex.: produto, quantidade e serviço incluído";
@@ -72,6 +80,8 @@ export function ApplicationProposal({
       <div className="form-grid">
         {products.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_product">Produto salvo (opcional)</label><select id="saved_product" name="product_id" value={productId} onChange={(event) => onProductChange(event.target.value)}><option value="">Escolha para preencher a proposta</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {formatCents(product.price_cents)}</option>)}</select></div>}
         {productVariants.length > 0 && <div className="form-field form-field-wide"><label htmlFor="saved_variant">Variação (tamanho, cor...)</label><select id="saved_variant" name="variant_id" value={variantId} onChange={(event) => onVariantChange(event.target.value)}><option value="">Sem variação</option>{productVariants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}{variant.price_cents ? ` · ${formatCents(variant.price_cents)}` : ""}</option>)}</select></div>}
+        {product?.imei_tracked && <div className="form-field form-field-wide"><label htmlFor="phone_unit_id">Aparelho (IMEI)</label><select id="phone_unit_id" name="phone_unit_id" required value={phoneUnitId} onChange={(event) => onPhoneUnitChange(event.target.value)}><option value="">Selecione um aparelho disponível</option>{availablePhoneUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.imei_suffix ? `IMEI final ${unit.imei_suffix}` : "Aparelho"}{unit.reserved_by_application ? " · reservado para esta solicitação" : ""}</option>)}</select><small>{availablePhoneUnits.length ? "A unidade escolhida fica reservada quando a proposta é enviada." : "Não há aparelhos disponíveis para esta variação. Cadastre um IMEI ou libere uma reserva anterior."}</small></div>}
+        {(!product?.imei_tracked) && <input type="hidden" name="phone_unit_id" value="" />}
         <div className="form-field"><label htmlFor="sale_description">Produto ou composição da venda</label><input id="sale_description" name="sale_description" defaultValue={v("sale_description")} maxLength={240} placeholder={saleExample}
           aria-describedby={storeSegment === "otica" || storeSegment === "pneus" ? "sale_description-hint" : undefined} />
           {storeSegment === "otica" && <small id="sale_description-hint">Descreva a armação, o tipo de lente e os tratamentos vendidos. Mantenha a receita, o grau e as medidas do cliente fora da proposta.</small>}

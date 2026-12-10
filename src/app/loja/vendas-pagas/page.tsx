@@ -18,8 +18,8 @@ const paymentLabels: Record<string, string> = { cash: "Dinheiro", pix: "Pix", de
 type SaleRow = { id: string; paid_at: string; payment_method: string; total_cents: number | string; customer_name: string | null; customer_phone: string | null };
 
 export default async function RetailSalesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { client, storeId, membership } = await requireStoreAny(["propostas_ler", "vendas_concluir", "caixa_lancar"]);
-  const canRegister = storeCan(membership, "vendas_concluir") || storeCan(membership, "caixa_lancar");
+  const { client, storeId, storeSegment, membership } = await requireStoreAny(["propostas_ler", "vendas_concluir", "caixa_lancar"]);
+  const canRegister = storeSegment !== "celulares" && (storeCan(membership, "vendas_concluir") || storeCan(membership, "caixa_lancar"));
   const canExport = storeCan(membership, "financeiro_exportar");
   const params = await searchParams;
   const filters = normalizeRetailSalesFilters(params);

@@ -10,6 +10,8 @@ O operador pode cadastrar ou convidar óticas, oficinas mecânicas e lojas de pn
 
 Para o segmento de pneus, o foco comercial é a venda para empresas compradoras (B2B). A CredMaisPay financia a compra no CNPJ da empresa, e o representante assina por ela. O operador confere os poderes do representante na análise e a cobrança usa os dados da compradora no contrato aceito. A venda usa a mesma antecipação das óticas, com um repasse do valor da venda menos a comissão, após o aceite e o pagamento da entrada, quando exigida. O financeiro autoriza o envio à loja.
 
+Lojas de celulares vendem pelo crediário compartilhado da plataforma. Produtos habilitados para IMEI controlam cada aparelho físico, aceitam IMEI 1 e IMEI 2, e exigem a seleção de uma unidade disponível ao enviar a proposta. O envio reserva o aparelho; recusa, cancelamento ou expiração da aprovação libera a reserva. A conclusão da venda vincula o aparelho à venda e baixa uma unidade do estoque; cancelamento permitido devolve a unidade. Esse controle vale apenas para produtos habilitados em lojas do segmento de celulares; a ativação exige saldo sem identificação igual a zero e o estoque passa a ser movimentado pelo cadastro dos IMEIs.
+
 ## Papéis
 
 - **Operador CredMaisPay**: cadastra lojas e usuários, analisa e decide as propostas, define taxas, cobra, concilia e aprova as antecipações às lojas. Painel em `adminboletos.sejacredmais.com` (`/operador`).

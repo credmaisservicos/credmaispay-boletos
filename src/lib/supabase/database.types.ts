@@ -678,6 +678,7 @@ export type Database = {
           field_agent_id: string | null
           id: string
           operator_priority: boolean
+          phone_unit_id: string | null
           product_id: string | null
           proposed_entry_cents: number
           proposed_first_due_on: string
@@ -708,6 +709,7 @@ export type Database = {
           field_agent_id?: string | null
           id?: string
           operator_priority?: boolean
+          phone_unit_id?: string | null
           product_id?: string | null
           proposed_entry_cents?: number
           proposed_first_due_on: string
@@ -738,6 +740,7 @@ export type Database = {
           field_agent_id?: string | null
           id?: string
           operator_priority?: boolean
+          phone_unit_id?: string | null
           product_id?: string | null
           proposed_entry_cents?: number
           proposed_first_due_on?: string
@@ -780,6 +783,12 @@ export type Database = {
             foreignKeyName: "applications_store_id_fkey"
             columns: ["store_id"]
             referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "applications_phone_unit_id_fkey"
+            columns: ["phone_unit_id"]
+            referencedRelation: "store_phone_units"
             referencedColumns: ["id"]
           },
           {
@@ -6340,6 +6349,76 @@ export type Database = {
           },
         ]
       }
+      store_phone_units: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          imei_primary: string
+          imei_secondary: string | null
+          product_id: string
+          reserved_application_id: string | null
+          sale_id: string | null
+          store_id: string
+          variant_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          imei_primary: string
+          imei_secondary?: string | null
+          product_id: string
+          reserved_application_id?: string | null
+          sale_id?: string | null
+          store_id: string
+          variant_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          imei_primary?: string
+          imei_secondary?: string | null
+          product_id?: string
+          reserved_application_id?: string | null
+          sale_id?: string | null
+          store_id?: string
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_phone_units_product_fk"
+            columns: ["product_id", "store_id"]
+            referencedRelation: "store_products"
+            referencedColumns: ["id", "store_id"]
+          },
+          {
+            foreignKeyName: "store_phone_units_reserved_application_id_fkey"
+            columns: ["reserved_application_id"]
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_phone_units_sale_id_fkey"
+            columns: ["sale_id"]
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_phone_units_variant_fk"
+            columns: ["variant_id", "product_id"]
+            referencedRelation: "product_variants"
+            referencedColumns: ["id", "product_id"]
+          },
+          {
+            foreignKeyName: "store_phone_units_store_id_fkey"
+            columns: ["store_id"]
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_products: {
         Row: {
           active: boolean
@@ -6353,6 +6432,7 @@ export type Database = {
           description: string | null
           entry_cents: number
           id: string
+          imei_tracked: boolean
           installment_count: number
           kind: string
           min_stock: number
@@ -6383,6 +6463,7 @@ export type Database = {
           description?: string | null
           entry_cents?: number
           id?: string
+          imei_tracked?: boolean
           installment_count?: number
           kind?: string
           min_stock?: number
@@ -6413,6 +6494,7 @@ export type Database = {
           description?: string | null
           entry_cents?: number
           id?: string
+          imei_tracked?: boolean
           installment_count?: number
           kind?: string
           min_stock?: number
@@ -7397,6 +7479,16 @@ export type Database = {
           p_variant_id: string
         }
         Returns: number
+      }
+      available_phone_units: {
+        Args: { p_application_id?: string | null; p_product_ids: string[] }
+        Returns: {
+          id: string
+          imei_suffix: string
+          product_id: string
+          reserved_by_application: boolean
+          variant_id: string | null
+        }[]
       }
       adjust_store_credit: {
         Args: { p_amount_cents: number; p_reason: string; p_store_id: string }
@@ -10122,6 +10214,14 @@ export type Database = {
       save_store_product: {
         Args: { p_product_id: string; p_values: Json; p_variants: Json }
         Returns: Json
+      }
+      register_store_phone_unit: {
+        Args: { p_imei_primary: string; p_imei_secondary?: string | null; p_product_id: string; p_variant_id: string | null }
+        Returns: string
+      }
+      set_application_phone_unit: {
+        Args: { p_application_id: string; p_phone_unit_id: string | null }
+        Returns: undefined
       }
       revoke_store_signup_invite: {
         Args: { p_invite_id: string }

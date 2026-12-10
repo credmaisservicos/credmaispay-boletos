@@ -39,6 +39,7 @@ const productSchema = z.object({
   installment_count: z.number().int().min(1).max(48),
   payment_frequency: z.enum(["monthly", "weekly", "fortnightly"]),
   track_stock: z.boolean(),
+  imei_tracked: z.boolean(),
   initial_stock: z.number("Confira o estoque inicial.").int("Confira o estoque inicial.").min(0, "Estoque inicial não pode ser negativo.").max(100_000),
   min_stock: z.number("Confira o estoque mínimo.").int("Confira o estoque mínimo.").min(0).max(1_000_000),
   photos: z.array(z.string()).max(6, "Até 6 fotos."),
@@ -62,6 +63,7 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
     description: field(formData, "description"), price_cents: money("price") ?? Number.NaN, cost_cents: money("cost"),
     entry_cents: money("entry") ?? 0, installment_count: Number(field(formData, "installment_count")),
     payment_frequency: field(formData, "payment_frequency"), track_stock: field(formData, "track_stock") === "yes",
+    imei_tracked: field(formData, "imei_tracked") === "yes",
     initial_stock: Number(field(formData, "initial_stock") || "0"), min_stock: Number(field(formData, "min_stock") || "0"),
     photos: json(formData, "photos") ?? [], variants: json(formData, "variants") ?? [],
   });
@@ -69,6 +71,9 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
   const data = parsed.data;
   const niche = isNicheKey(data.niche) ? data.niche : null;
   if (store?.segment === "otica" && niche !== "otica") return { error: "O catálogo desta loja aceita somente produtos e serviços de ótica." };
+  if (data.imei_tracked && (store.segment !== "celulares" || data.kind !== "product" || !data.track_stock)) {
+    return { error: "O controle de IMEI exige produto com estoque em uma loja de celulares." };
+  }
   if (niche && data.category && !NICHES[niche].categories.includes(data.category)) return { error: "Escolha uma categoria da lista do nicho." };
   const attributes = cleanAttributes(niche, json(formData, "attributes") ?? {});
   if (!attributes) return { error: "Confira as características: use as opções da lista." };
@@ -91,7 +96,8 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
     kind: data.kind, niche, category: optional(data.category), name: data.name, brand: optional(data.brand), sku: optional(data.sku),
     barcode: optional(data.barcode), unit: data.unit, description: optional(data.description), price_cents: data.price_cents,
     cost_cents: data.cost_cents, entry_cents: data.entry_cents, installment_count: data.installment_count,
-    payment_frequency: data.payment_frequency, attributes, track_stock: trackStock, min_stock: trackStock ? data.min_stock : 0,
+    payment_frequency: data.payment_frequency, attributes, track_stock: trackStock,
+    imei_tracked: store.segment === "celulares" && !isService && data.imei_tracked, min_stock: trackStock ? data.min_stock : 0,
     photo_paths: data.photos,
   };
   const idValue = z.uuid().safeParse(field(formData, "id"));
@@ -105,6 +111,8 @@ export async function saveCatalogProduct(_previous: ProductFormState, formData: 
   });
   if (saveError || !saved) {
     if (saveError?.code === "P0D04") return { error: "A Matriz define o preço e a entrada deste item. Atualize a ficha antes de salvar." };
+    if (saveError?.code === "55000" && saveError.message.includes("stock to zero")) return { error: "Antes de ativar IMEI, zere o estoque sem identificação deste produto e de suas variações. Depois, cadastre cada aparelho pelo IMEI." };
+    if (saveError?.code === "55000") return { error: "Não é possível desativar o controle de IMEI depois de cadastrar aparelhos ou propostas vinculadas." };
     if (saveError?.code === "23505") return { error: "Este SKU já está em outro produto da loja." };
     if (saveError?.code === "22023" && /variant/.test(saveError.message)) return { error: "Uma variação não pertence a este produto. Recarregue a página." };
     return { error: "Não foi possível salvar. Confira os dados e tente de novo." };
@@ -148,6 +156,7 @@ async function recordStockMovement(formData: FormData): Promise<string | null> {
   if (error) {
     if (!error.code || status === 502 || status === 503 || status === 504) return "conexao";
     if (error.code === "42501") return "permissao";
+    if (error.code === "55000" && /IMEI/.test(error.message)) return "imei";
     if (/variant required/.test(error.message)) return "variacao";
     return /not tracked/.test(error.message) ? "sem-controle" : "1";
   }
