@@ -78,7 +78,6 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
       ...(canReadPayouts || storeCan(membership, "mensalidade_ler") || storeCan(membership, "consultas_recarregar") ? [{ label: "Projeção de caixa", description: "Planeje antecipações e cobranças da unidade por dia ou semana.", href: "/loja/financeiro/projecao" }] : []),
       ...(canReadPayouts ? [{ label: "Calendário de antecipações", description: "Confira valores em aprovação, liberados e confirmados.", href: `/loja/repasses?mes=${day.slice(0, 7)}#calendario` }] : []),
       ...(storeCan(membership, "propostas_ler") ? [{ label: "Conferir minhas vendas", description: "Abra uma venda concluída para conferir o valor, a comissão e a antecipação.", href: "/loja/solicitacoes?filtro=vendidas" }] : []),
-      ...(storeCan(membership, "propostas_criar") ? [{ label: "Simular margem e pagamentos", description: "Confira condições de crediário, Pix e cartão para uma venda.", href: "/loja/simulador#comparar-recebimentos" }] : []),
       ...(storeCan(membership, "mensalidade_ler") ? [{ label: "Consultar mensalidade e adesão", description: "Veja cobranças e o histórico de pagamentos.", href: "/loja/mensalidade" }] : []),
       ...(canReadReports ? [{ label: "Desempenho da loja", description: "Compare vendas, conversão e ticket médio por período.", href: "/loja/relatorios#resultados" },
         { label: "Metas da unidade", description: "Acompanhe as metas de vendas e aprovação por competência.", href: "/loja/financeiro/metas" },

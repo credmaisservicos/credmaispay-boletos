@@ -24,7 +24,6 @@ export default async function StoreCashForecastPage({ searchParams }: { searchPa
     <FinanceHeading title="Projeção de caixa" description={storeName} backHref={canGoToFinance ? "/loja/financeiro" : undefined}>
       {data?.can_advances && <Link className="button-secondary" href="/loja/repasses">Ver antecipações</Link>}
       {data?.can_fees && <Link className="button-secondary" href="/loja/mensalidade">Ver mensalidade</Link>}
-      {data?.can_topups && <Link className="button-secondary" href="/loja/consultas/recarga#pix-ativos">Ver recargas</Link>}
     </FinanceHeading>
     <section className="ob-card" aria-labelledby="cash-forecast-title">
       <div className="ob-head"><h2 id="cash-forecast-title">Entradas e pagamentos previstos</h2></div>

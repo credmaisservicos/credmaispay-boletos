@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { calculateInstallmentTerms, formatInstallmentBreakdown, PAYMENT_FREQUENCIES, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { StoreCommissionPreview, StoreSaleComparison } from "./store-sale-comparison";
@@ -19,16 +19,14 @@ const COUNTS: Record<PaymentFrequency, number[]> = {
 export type SimProduct = { id: string; name: string; price_cents: number; entry_cents: number; payment_frequency: string };
 
 /** Quick simulation with the current default rates (the analyst may approve different terms). */
-export function Simulator({ rates, commissionRateBps, storeName, products, initial, maxInstallments = 12, customerId, customerPhone }: {
-  rates: Record<PaymentFrequency, number>; commissionRateBps: number; storeName: string; products: SimProduct[]; maxInstallments?: number; customerId?: string; customerPhone?: string;
-  initial: { amount?: string; entry?: string; frequency?: string; count?: number; product?: string };
+export function Simulator({ rates, commissionRateBps, storeName, products, maxInstallments = 12 }: {
+  rates: Record<PaymentFrequency, number>; commissionRateBps: number; storeName: string; products: SimProduct[]; maxInstallments?: number;
 }) {
-  const startFrequency = PAYMENT_FREQUENCIES.includes(initial.frequency as PaymentFrequency) ? initial.frequency as PaymentFrequency : "monthly";
-  const [amount, setAmount] = useState(initial.amount || "1.000,00");
-  const [entry, setEntry] = useState(initial.entry || "0");
-  const [frequency, setFrequency] = useState<PaymentFrequency>(startFrequency);
-  const [product, setProduct] = useState(() => products.find((item) => item.id === initial.product)?.id ?? "");
-  const [pick, setPick] = useState<number | null>(initial.count ?? null);
+  const [amount, setAmount] = useState("1.000,00");
+  const [entry, setEntry] = useState("0");
+  const [frequency, setFrequency] = useState<PaymentFrequency>("monthly");
+  const [product, setProduct] = useState("");
+  const [pick, setPick] = useState<number | null>(null);
   const [pairA, setPairA] = useState<number | null>(null);
   const [pairB, setPairB] = useState<number | null>(null);
   const saleCents = parseMoneyCents(amount), entryCents = entry.trim() ? parseMoneyCents(entry) : 0;
@@ -39,7 +37,6 @@ export function Simulator({ rates, commissionRateBps, storeName, products, initi
   const table = useMemo(() => valid ? COUNTS[frequency].filter((count) => count <= maxInstallments).map((count) => ({ count, ...calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count, rateBps: rates[frequency] }) })) : [],
     [valid, saleCents, entryCents, frequency, rates, maxInstallments]);
   const storeReceives = valid ? saleCents - Math.round(saleCents * commissionRateBps / 10000) : 0;
-  const prefill = (count: number) => `/loja/solicitacoes/nova?valor=${(saleCents / 100).toFixed(2)}&entrada=${(entryCents / 100).toFixed(2)}&parcelas=${count}&frequencia=${frequency}${customerId ? `&cliente=${customerId}` : ""}${product ? `&produto=${product}` : ""}&origem=simulador`;
   const unit = frequency === "monthly" ? "por mês" : frequency === "weekly" ? "por semana" : "a cada 15 dias";
   // Sliders in whole reais (R$ 10 steps), synced with the typed fields; the entry stays below the sale.
   const saleMax = Math.max(20_000, Math.ceil((saleOk ? saleCents / 100 : 0) / 1000) * 1000);
@@ -114,12 +111,9 @@ Opção escolhida: ${describe(shown)} ${unit}, total a prazo ${money.format((sho
             </label>)}
           </div>
         </fieldset>
-        <p className="ob-quiet">A solicitação leva o valor da venda, a entrada, a frequência e o número de parcelas escolhidos.</p>
-        <div className="ob-acts mt-3">
-          <Link className="ob-btn is-dark !whitespace-normal" href={prefill(shown.count)}><ArrowRight size={16} className="shrink-0" aria-hidden /> Nova solicitação em {shown.count}x</Link>
-          <a className="ob-btn !whitespace-normal" href={`https://wa.me/${customerPhone && customerPhone.length >= 10 ? `55${customerPhone}` : ""}?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} className="shrink-0" aria-hidden /> Enviar ao cliente pelo WhatsApp</a>
-        </div>
-      </> : <Link className="ob-btn mt-3" href="/loja/solicitacoes/nova?origem=simulador">Nova solicitação</Link>}
+        <p className="ob-quiet">As condições apresentadas são uma estimativa. A proposta passa por análise antes da aprovação.</p>
+        <div className="ob-acts mt-3"><a className="ob-btn !whitespace-normal" href={`https://wa.me/?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} className="shrink-0" aria-hidden /> Enviar ao cliente pelo WhatsApp</a></div>
+      </> : null}
     </section>
     </div>
     <StoreCommissionPreview saleCents={saleOk ? saleCents : null} commissionRateBps={commissionRateBps} />

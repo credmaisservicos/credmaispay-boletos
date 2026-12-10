@@ -58,7 +58,6 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
 
   return <div className="page-content store-list-page store-bureau ob-page lv-page">
     <header className="ob-hello task-workspace"><div><StoreCrumb parent="Loja" href="/loja">Consulta de crédito (bureau)</StoreCrumb><h1>Consulta de crédito (bureau)</h1><p>Serviço pago para consultar dados externos de CPF ou CNPJ. Confira os itens e o custo antes de usar o saldo da loja.</p></div>
-      {/* History, prices and top-up are the module tabs above; only the CPF search lives here. */}<div className="ob-acts">{storeCan(membership, "clientes_ler") && storeCan(membership, "propostas_criar") && <Link className="ob-btn" href="/loja/consulta">Buscar cliente pelo CPF</Link>}</div>
     </header>
     <StoreToast message={params.alerta ? "Alerta de saldo baixo salvo." : null} />
     <section className={`ob-card task-workspace ${styles.balance}`} aria-labelledby="saldo-consultas"><div className="flex flex-wrap items-center justify-between gap-3">

@@ -38,7 +38,7 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
   const href = (next: number) => `/loja/recompra?${query}&pagina=${next}`;
   const paidOff = all.filter((row) => row.paid >= row.total).length;
   return <div className="page-content store-list-page ob-page rc-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Recompra</StoreCrumb><h1>Recompra</h1><p>Convide clientes sem atraso e com pelo menos metade das parcelas pagas para voltar à loja.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link>
+    <header className="ob-hello om-rise"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Recompra</StoreCrumb><h1>Recompra</h1><p>Convide clientes sem atraso e com pelo menos metade das parcelas pagas para voltar à loja.</p></div><div className="ob-acts">
       {canExport && !error && <a className="ob-btn" href={`/loja/recompra/exportar?${query}&unidade=${encodeURIComponent(storeId)}`}>Exportar resultados (CSV)</a>}</div></header>
     {params.salvo === "contato" && <p className="info-banner" role="status">Contato registrado.</p>}
     {params.erro === "contato" && <ErrorNote>Não foi possível registrar o contato. Confira os dados e sua permissão.</ErrorNote>}
@@ -88,7 +88,6 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
             <input type="hidden" name="customer_id" value={row.customer_id} /><input type="hidden" name="unidade" value={storeId} />{returnFields}
             <PendingSubmit className="ob-btn is-dark" pendingLabel="Conferindo autorização…" aria-label={`Abrir convite para ${row.full_name} no WhatsApp`}><MessageCircle size={16} aria-hidden /> Abrir convite no WhatsApp</PendingSubmit>
           </form> : <a className="ob-btn" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" aria-label={`Abrir conversa com ${row.full_name} no WhatsApp`}><MessageCircle size={16} aria-hidden /> Abrir conversa no WhatsApp</a>)}
-          <Link className={`ob-btn${row.whatsapp_invite_available === true ? "" : " is-dark"}`} href={`/loja/solicitacoes/nova?cliente=${row.customer_id}`}>Nova solicitação</Link>
         </div>
         {canMark && !row.contacted_at && <form action={markRepurchaseContacted} className="rc-actions">
           <input type="hidden" name="customer_id" value={row.customer_id} />{returnFields}

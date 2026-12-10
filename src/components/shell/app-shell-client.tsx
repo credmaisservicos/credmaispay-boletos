@@ -5,7 +5,7 @@ import Link from "next/link";
 import { SearchForm } from "@/components/search-form";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
-import { CircleHelp, FilePlus2, LogOut, Menu, Pin, Search, X, UserRound, LayoutGrid } from "lucide-react";
+import { CircleHelp, LogOut, Menu, Pin, Search, X, UserRound, LayoutGrid } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
@@ -33,7 +33,7 @@ const saveNavigation = (key: string, value: ReturnType<typeof readNavigationPref
   try { window.localStorage.setItem(key, JSON.stringify(value)); window.dispatchEvent(new Event(NAVIGATION_CHANGED)); } catch { /* Storage blocked. */ }
 };
 
-export function AppShellClient({ children, area, storeName, roleLabel, blocked, notice, counts, topbarTools, storeTour, homeHref, groups, helpGroup, mobileHrefs, canSell, realtimeStoreId, navigationKey: key }: {
+export function AppShellClient({ children, area, storeName, roleLabel, blocked, notice, counts, topbarTools, storeTour, homeHref, groups, helpGroup, mobileHrefs, realtimeStoreId, navigationKey: key }: {
   children: ReactNode;
   area: "operator" | "store";
   storeName?: string;
@@ -47,7 +47,6 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
   groups: ShellNavGroup[];
   helpGroup: ShellNavGroup | null;
   mobileHrefs: string[];
-  canSell: boolean;
   realtimeStoreId?: string;
   navigationKey: string;
 }) {
@@ -121,8 +120,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
   const routeGroups = helpGroup ? [...groups, helpGroup] : groups;
   const storeHelpHref = `/loja/ajuda?tela=${encodeURIComponent(pathname)}`;
   const paletteEntries: PaletteEntry[] = !blocked
-    ? [...(canSell ? [{ href: "/loja/solicitacoes/nova", label: "Nova solicitação", group: "Balcão", description: "Inicie uma proposta de crediário para um cliente." }] : []),
-      ...routeGroups.flatMap((group) => group.items.flatMap((item) => item.tabs.map((tab) => ({ href: tab.href, label: tab.label, group: group.label, moduleLabel: item.label, description: tab.description })))),
+    ? [...routeGroups.flatMap((group) => group.items.flatMap((item) => item.tabs.map((tab) => ({ href: tab.href, label: tab.label, group: group.label, moduleLabel: item.label, description: tab.description })))),
       ...(area === "store" ? [{ href: "/loja/modulos", label: "Todos os módulos", group: "Minha loja", description: "Veja as ferramentas disponíveis para esta unidade." }]
         : [{ href: "/operador/conta", label: "Minha conta", group: "Ajustes", description: "Configure a senha, os acessos e a verificação em duas etapas." }])]
       .filter((entry, index, entries) => entries.findIndex(({ href }) => href === entry.href) === index)
@@ -188,7 +186,6 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
             <Link href={item.href} className="rail-button" aria-current={pathname === item.href ? "page" : undefined}><Pin size={16} aria-hidden /><span>{item.label}</span></Link>
             <button type="button" className="sidebar-tool-pin" aria-label={`Desafixar ${item.label}`} onClick={() => togglePin(item.href)}><X size={14} aria-hidden /></button>
           </div>)}</div>}
-          {canSell && !blocked && <Link href="/loja/solicitacoes/nova" className="sidebar-cta" aria-current={pathname === "/loja/solicitacoes/nova" ? "page" : undefined}><FilePlus2 size={18} /><span>Nova solicitação</span></Link>}
           {(pathname.startsWith("/unidades") && groups.some((group) => group.focus) ? groups.filter((group) => group.focus)
             // Inside a store, the network administrator needs only the way back to the administration.
             : groups.map((group) => group.focus ? { ...group, items: group.items.slice(0, 1) } : group)).map((group) => {
@@ -220,7 +217,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
           {area === "operator" && <Link href={homeHref} className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
           <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && storeName && <span className="topbar-context" title={storeName}>{storeName}</span>}</div>
           <div className="topbar-actions">{topbarTools}
-            {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, protocolo ou venda</label><input ref={storeSearchRef} id="store-search" name="q" type="search" placeholder="Cliente, protocolo ou venda" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} pinned={pinnedEntries} recent={recentEntries} onTogglePin={key ? togglePin : undefined} area={area} />}<RealtimeRefresh area={area} storeId={realtimeStoreId} />{area === "store" && canSell && !blocked && !["/loja", "/loja/solicitacoes", "/loja/solicitacoes/nova"].includes(pathname) && <Link href="/loja/solicitacoes/nova" className="button-primary store-topbar-cta"><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
+            {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, protocolo ou venda</label><input ref={storeSearchRef} id="store-search" name="q" type="search" placeholder="Cliente, protocolo ou venda" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} pinned={pinnedEntries} recent={recentEntries} onTogglePin={key ? togglePin : undefined} area={area} />}<RealtimeRefresh area={area} storeId={realtimeStoreId} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>

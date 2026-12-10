@@ -26,7 +26,6 @@
 .store-shell .rail-button:hover:not([aria-current="page"]) { background: var(--brand-soft); color: var(--ink); }
 .store-shell .rail-button[aria-current="page"] { background: var(--brand); color: var(--on-brand); }
 .store-shell .rail-button[aria-current="page"] > svg { color: var(--on-brand); }
-.store-shell .sidebar-cta { min-height: 48px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: 14px; }
 .store-shell .sidebar-nav { overflow-x: hidden; }
 .store-shell .sidebar-nav > div { min-width: 0; }
 .store-shell .store-nav-pages { display: grid; gap: 3px; margin: 2px 0 8px 20px; padding-left: 12px; border-left: 1px solid var(--line); }
@@ -275,7 +274,7 @@ html[data-theme="dark"] .store-shell {
   --ink: #f2f2f0; --muted: #a3a3a0; --line: #2a2a2a;
   --brand: #f2f2f0; --brand-soft: #1f1f1f; --store-glass: rgb(17 17 17);
 }
-html[data-theme="dark"] .store-shell :is(.button-primary, .sidebar-cta, .nav-count) { background: var(--brand); color: var(--on-brand); }
+html[data-theme="dark"] .store-shell :is(.button-primary, .nav-count) { background: var(--brand); color: var(--on-brand); }
 html[data-theme="dark"] .store-shell :is(.store-home-glance a, .action-item, .store-home-insights) { background: var(--surface); }
 html[data-theme="contrast"] .store-shell {
   --canvas: #fff; --surface: #fff; --surface-soft: #fff; --ink: #000; --muted: #1f1f1f;
@@ -355,5 +354,5 @@ html[data-theme="dark"]:root body .store-shell :is(.promo-poster, .qr-fullscreen
 }
 html[data-theme="dark"]:root body .store-shell .promo-poster img[src*="credmaispay.png"] { filter: none; }
 /* Floating layers: shadows vanish on a dark canvas, so a hairline outlines them. */
-html[data-theme="dark"]:root body .store-shell :is(.command-palette, .st-tour-card, .st-scan, .lv-drawer, .preview-chip-panel, .home-shortcuts-edit fieldset, .pr-hint) { outline: 1px solid var(--line); outline-offset: -1px; }
+html[data-theme="dark"]:root body .store-shell :is(.command-palette, .st-tour-card, .st-scan, .lv-drawer, .preview-chip-panel, .pr-hint) { outline: 1px solid var(--line); outline-offset: -1px; }
 html[data-theme="dark"]:root body .store-shell .mobile-tabbar { border-color: color-mix(in srgb, var(--ink) 16%, var(--surface)); }

@@ -1,5 +1,4 @@
 import { searchTerm } from "@/lib/security/document-ref.mjs";
-import { ActionMenu } from "@/components/action-menu";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { StoreResultSummary } from "@/components/store/list-controls";
 import { StoreCrumb } from "@/components/store/store-crumb";
@@ -9,7 +8,7 @@ import { STORE_APPLICATION_GROUPS as GROUPS, storeApplicationAuthor, storeApplic
 import { ApplicationManagementMenu } from "@/components/application-management-menu";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { Calculator, Download, Eye, FilePlus2 } from "lucide-react";
+import { Download, Eye, FilePlus2 } from "lucide-react";
 import { PreviewDrawer, PreviewRows } from "@/components/store/preview-drawer";
 import { ErrorNote } from "@/components/ui";
 import { applicationTone, StoreApplicationStatus } from "@/components/store/store-status";
@@ -175,7 +174,7 @@ export default async function StoreApplicationsPage({ searchParams }: { searchPa
     {params.lote === "vazio" && <ErrorNote>Selecione pelo menos um rascunho para descartar.</ErrorNote>}
     <header className="ob-hello">
       <div><StoreCrumb parent="Loja" href="/loja">Solicitações</StoreCrumb><h1>{group.key === "vendidas" ? "Minhas vendas no crediário" : "Solicitações"}</h1>{group.key === "vendidas" && <p>O período filtra a criação das solicitações. Abra uma venda para conferir os detalhes.</p>}</div>
-      {canSell && <div className="ob-acts"><Link href={returnParam ? `/loja/solicitacoes/nova?${returnParam}` : "/loja/solicitacoes/nova"} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link><ActionMenu label="Mais opções" title="Solicitações"><Link className="button-secondary" href="/loja/simulador"><Calculator size={16} aria-hidden /> Simular parcelas</Link></ActionMenu></div>}
+      {canSell && <div className="ob-acts"><Link href={returnParam ? `/loja/solicitacoes/nova?${returnParam}` : "/loja/solicitacoes/nova"} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Nova solicitação</Link></div>}
     </header>
     <section className="panel">
       <ListToolbar key={hrefFor(group.key)} action="/loja/solicitacoes" label="Filtrar solicitações" sealedSearch

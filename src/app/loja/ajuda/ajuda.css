@@ -59,9 +59,6 @@
 .hc-steps strong { display: block; font-size: 14px; }
 .hc-steps small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .hc-step-number { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; background: var(--surface-soft); font-size: 13px; font-weight: 700; }
-.hc-shortcuts { display: grid; gap: 6px; }
-.hc-shortcuts a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--surface-soft); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }
-.hc-shortcuts a:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .hc-contact p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 14px; }
 .hc-contact a:not(.ob-btn) { color: var(--ink); font-weight: 600; }
 .hc-contact .ob-btn { justify-content: center; }

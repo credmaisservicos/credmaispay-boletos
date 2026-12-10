@@ -1,5 +1,4 @@
-/* Store home as a bento grid: white cards on the grey canvas, each in a named area per breakpoint,
-   so every row closes without gaps. Route styles stay scoped to .store-bento. */
+/* Store home: daily work first, then a compact set of indicators and recent requests. */
 html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .store-bento > * { min-width: 0; margin: 0; }
 .store-shell .store-bento [id] { scroll-margin-top: 96px; }
@@ -9,18 +8,15 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .bento-attention .terms-card { display: grid; gap: 10px; }
 .store-shell .bento-attention .terms-card .button-primary { justify-self: start; }
 
-/* Adapted Chronicle overview composition: one daily-work widget beside the sales overview,
-   followed by compact indicators, recent requests and supporting modules. */
+/* Daily work first, then today's indicators and the recent requests. */
 .store-shell .bento-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none;
   grid-template-areas:
-  "focus focus m1 m1"
-  "m2 m3 money money"
-  "recent recent recent recent"
-  "tools tools extras extras"; }
-.store-shell .bento-m1 { grid-area: m1; } .store-shell .bento-m2 { grid-area: m2; } .store-shell .bento-m3 { grid-area: m3; }
-.store-shell .bento-focus { grid-area: focus; } .store-shell .bento-money { grid-area: money; }
-.store-shell .bento-recent { grid-area: recent; } .store-shell .bento-tools { grid-area: tools; }
-.store-shell .bento-extras { grid-area: extras; }
+  "focus focus focus focus"
+  "m1 m2 m3 money"
+  "recent recent recent recent"; }
+.store-shell .bento-focus { grid-area: focus; } .store-shell .bento-m1 { grid-area: m1; }
+.store-shell .bento-m2 { grid-area: m2; } .store-shell .bento-m3 { grid-area: m3; }
+.store-shell .bento-money { grid-area: money; } .store-shell .bento-recent { grid-area: recent; }
 .store-shell .bento-grid > * { min-width: 0; }
 
 /* Chronicle's Widget / WidgetHeader / WidgetValue adapted to the existing store tokens. */
@@ -36,18 +32,8 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .store-dashboard-widget-value strong { color: var(--ink); font-size: clamp(24px, 2.3vw, 32px); font-weight: 650; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .store-shell .store-dashboard-widget-value strong[data-size="xl"] { font-size: clamp(30px, 3vw, 42px); }
 .store-shell .store-dashboard-widget-value small { color: var(--muted); font-size: 12px; line-height: 1.45; }
-.store-shell .store-sales-widget { gap: 12px; }
-.store-shell .store-sales-widget .store-dashboard-widget-value strong[data-size="xl"] { font-size: clamp(32px, 3.5vw, 46px); }
-.store-shell .store-sales-chart-wrap { min-width: 0; padding-top: 10px; border-top: 1px solid var(--line); }
-.store-shell .store-sales-chart-wrap .bento-hist { height: 170px; gap: 6px; margin: 0; }
-.store-shell .store-sales-chart-wrap > .ob-quiet { margin: 10px 0 0; font-size: 12px; }
 .store-shell .bento-m2, .store-shell .bento-m3, .store-shell .bento-money { align-content: start; }
-
-
-/* Metric tiles: number and small trend line share the bottom row. */
 .store-shell .bento-grid > .ob-card { min-height: 132px; }
-/* Money keeps whole on one line inside a quarter-width card. */
-.store-shell .bento-m1 .store-dashboard-widget-value { margin-bottom: 2px; }
 
 /* Focus card: highlight card (4px ink bar) with the customer at the counter, then the next actions. */
 .store-shell .store-counter-focus { display: grid; gap: 10px; }
@@ -56,45 +42,24 @@ html:root .store-shell .store-bento { display: grid; gap: 14px; min-width: 0; }
 .store-shell .bento-counter-title { display: grid; gap: 2px; color: inherit; text-decoration: none; }
 .store-shell .bento-counter-title small { color: var(--muted); font-size: 12px; }
 .store-shell .bento-next { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.store-shell .store-next-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.store-shell .store-next-heading h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.store-shell .store-next-heading > span { color: var(--muted); font-size: 12px; }
 
 /* Compact attention strips (overdue fee, online forms waiting): icon or avatars, one line of text, one button. */
 .store-shell .store-strip { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
 .store-shell .store-strip.is-bad { box-shadow: inset 4px 0 0 var(--bad); }
-.store-shell .store-inline-forms { border-top: 1px solid var(--line); margin-top: 12px; padding-inline: 0; }
 .store-shell .store-strip-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-soft); color: var(--bad); }
 .store-shell .store-strip-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .store-shell .store-strip-text strong { font-size: 14px; font-weight: 700; }
 .store-shell .store-strip-text small { overflow: hidden; color: var(--muted); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.store-shell .store-strip-avatars { display: flex; flex: none; }
-.store-shell .store-strip-avatars > i { display: grid; place-items: center; width: 36px; height: 36px; margin-left: -8px; border: 2px solid var(--surface); border-radius: 50%; background: var(--surface-soft); color: var(--ink); font-size: 12px; font-style: normal; font-weight: 800; }
-.store-shell .store-strip-avatars > i:first-child { margin-left: 0; }
 @media (max-width: 520px) {
   .store-shell .store-strip { flex-wrap: wrap; }
   .store-shell .store-strip > .ob-btn { flex: 1 1 100%; justify-content: center; }
 }
 
-/* Chart: month bars in ink; the current month is solid, the others soft. */
-.store-shell .bento-hist { height: 170px; gap: 10px; }
-.store-shell .bento-hist li { font-size: 12px; }
-.store-shell .bento-hist li b { color: var(--muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.store-shell .bento-hist li.is-on b { color: var(--ink); }
-.store-shell .bento-hist li i { width: min(26px, 70%); border-radius: 8px 8px 4px 4px; background: color-mix(in srgb, var(--ink) 12%, var(--surface)); }
-.store-shell .bento-hist li.is-on i { background: var(--ink); }
-.store-shell .bento-hist li b { font-size: 12px; font-weight: 600; }
-
-/* Money card: the split bar and legend use ink shades only. */
-.store-shell .bento-split { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
-.store-shell :is(.bento-split i, .bento-legend dt i) { display: block; background: var(--ink); }
-.store-shell :is(.bento-split, .bento-legend) .is-soft { background: color-mix(in srgb, var(--ink) 25%, var(--surface)); }
-.store-shell :is(.bento-split, .bento-legend) .is-mid { background: color-mix(in srgb, var(--ink) 55%, var(--surface)); }
-.store-shell :is(.bento-split, .bento-legend) .is-hatch { background: repeating-linear-gradient(135deg, var(--ink) 0 3px, color-mix(in srgb, var(--ink) 30%, var(--surface)) 3px 6px); }
 .store-shell .bento-empty { display: grid; justify-items: start; gap: 12px; }
 .store-shell .bento-empty .ob-ghost { justify-self: stretch; min-height: 120px; }
-.store-shell .bento-legend { display: grid; gap: 8px; margin: 0; font-size: 12px; }
-.store-shell .bento-legend > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.store-shell .bento-legend dt { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-.store-shell .bento-legend dt i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.store-shell .bento-legend dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* Recent requests. */
 html:root body .store-shell .page-content .data-table.bento-table th { padding: 8px 8px 10px; color: var(--muted); font-size: 12px; font-weight: 600; }
@@ -108,51 +73,17 @@ html:root body .store-shell .page-content .data-table.bento-table :is(th, td):la
 .store-shell .bento-who > span:first-child { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface-soft); color: var(--ink); font-size: 12px; font-weight: 800; }
 html:root body .store-shell .page-content .data-table.bento-table a.table-link { display: inline; height: auto; min-height: 0; padding: 0; font-weight: 700; }
 
-/* Tools, lists and folded extras. */
-.store-shell .bento-tools .cpf-lookup { margin: 0; padding: 0; border: 0; background: transparent; }
-.store-shell .bento-tools .cpf-lookup h2 { font-size: 16px; }
-.store-shell .bento-tools .cpf-lookup-form { display: grid; gap: 8px; }
-.store-shell .bento-tools .cpf-lookup-form input { min-height: 46px; font-size: 16px; }
+/* Actionable work list. */
 .store-shell .bento-todos .action-list { padding: 0; }
 .store-shell .bento-todos .action-item { gap: 12px; padding: 12px 0; }
 .store-shell .bento-todos .action-item strong { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
-.store-shell .bento-todos .store-priority-filter { display: grid; gap: 6px; padding-bottom: 12px; }
-.store-shell .bento-todos .store-priority-filter label { font-size: 12px; font-weight: 600; }
-.store-shell .bento-todos .store-priority-filter select { width: 100%; min-height: 44px; font-size: 14px; }
-.store-shell .bento-todos .next-step-card { margin: 0; padding: 0; border: 0; box-shadow: none; }
-.store-shell .bento-row { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 10px 14px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); font-size: 14px; font-weight: 650; text-decoration: none; }
-.store-shell .bento-row > span:first-child { display: grid; margin-right: auto; }
-.store-shell .bento-row small { color: var(--muted); font-size: 12px; font-weight: 400; }
-.store-shell .bento-row .progress-line { display: block; width: min(160px, 30vw); height: 6px; border-radius: 99px; background: var(--surface); }
-.store-shell .bento-row .progress-line > span { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
-.store-shell .bento-fold { border-top: 1px solid var(--line); }
-.store-shell .bento-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; padding: 10px 0; font-size: 14px; font-weight: 700; cursor: pointer; list-style: none; }
-.store-shell .bento-fold > summary::-webkit-details-marker { display: none; }
-.store-shell .bento-fold > summary::after { content: "+"; margin-left: auto; color: var(--muted); font-size: 20px; line-height: 1; }
-.store-shell .bento-fold[open] > summary::after { content: "−"; }
-.store-shell .bento-fold > summary > span { color: var(--muted); font-size: 12px; font-weight: 400; }
-.store-shell .bento-fold > :not(summary) { margin-bottom: 14px; }
-.store-shell .bento-fold-inner > summary { min-height: 44px; padding: 10px 0; color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; }
-.store-shell .bento-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.store-shell .bento-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); font-size: 12px; }
-.store-shell .bento-list li > span { display: grid; gap: 4px; min-width: 0; }
-.store-shell .bento-list li > span:last-child { justify-items: end; text-align: right; }
-.store-shell .bento-list small { color: var(--muted); font-size: 12px; }
-.store-shell .bento-notices { display: grid; gap: 8px; }
-.store-shell .bento-extras .nps-card { display: grid; gap: 12px; }
-.store-shell .bento-extras .nps-scale { display: flex; flex-wrap: wrap; gap: 8px; }
-.store-shell .bento-extras .nps-scale span { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
-.store-shell .bento-extras .nps-card > input { min-height: 44px; width: 100%; font-size: 16px; }
 
 @media (max-width: 1179px) {
   .store-shell .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-template-areas:
     "focus focus"
-    "m1 m1"
-    "m2 m3"
-    "money money"
-    "recent recent"
-    "tools tools"
-    "extras extras"; }
+    "m1 m2"
+    "m3 money"
+    "recent recent"; }
 }
 @media (max-width: 760px) {
   .store-shell .store-bento .ob-hello .ob-acts { width: 100%; }
@@ -164,11 +95,7 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
     "m1 m1"
     "m2 m3"
     "money money"
-    "recent recent"
-    "tools tools"
-    "extras extras"; }
-  /* Phones: only the current month keeps its value above the bar (the others stay in the bar title). */
-  .store-shell .bento-hist li:not(.is-on) b { visibility: hidden; }
+    "recent recent"; }
   .store-shell .bento-recent-table { display: none; }
   .store-shell .bento-recent-cards { display: grid; }
   .store-shell .bento-recent-cards li { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -200,30 +127,7 @@ html:root body .store-shell .page-content .data-table.bento-table a.table-link {
 .store-shell .bento-start-list li.is-next > svg { color: var(--accent); }
 .store-shell .bento-start-list .ob-chip { min-height: 44px; }
 
-/* Header shortcuts: the gear opens the choice list under it. */
-.store-shell .home-shortcuts-edit { position: relative; }
-.store-shell .home-shortcuts-edit > summary { list-style: none; min-width: 44px; min-height: 44px; justify-content: center; cursor: pointer; }
-.store-shell .home-shortcuts-edit > summary::-webkit-details-marker { display: none; }
-.store-shell .home-shortcuts-edit fieldset { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; display: grid; gap: 2px; width: 250px; margin: 0; padding: 12px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: 0 14px 40px rgb(0 0 0 / 14%); }
-.store-shell .home-shortcuts-edit legend { float: left; width: 100%; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
-.store-shell .home-shortcuts-edit label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
-.store-shell .home-shortcuts-edit small { color: var(--muted); font-size: 12px; }
-.store-shell .bento-shortcuts .home-shortcuts { justify-content: flex-start; flex-wrap: wrap; }
-.store-shell .bento-shortcuts .ob-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.store-shell .bento-shortcuts .home-shortcuts-edit[open] { flex-basis: 100%; }
-.store-shell .bento-shortcuts .home-shortcuts-edit fieldset { position: static; width: min(100%, 320px); margin-top: 8px; border: 1px solid var(--line); box-shadow: none; }
-@media (max-width: 760px) {
-  .store-shell .store-bento .ob-hello .home-shortcuts-edit > summary { flex: none; }
-}
 @media (max-width: 520px) {
   .store-shell .bento-attention .store-strip { flex-wrap: wrap; }
   .store-shell .bento-attention .store-strip > .ob-btn { flex: 1 1 100%; margin-left: 0; }
-}
-
-/* Focus card lives in the narrowest column: title and timer wrap instead of overflowing, steps keep one line, actions wrap under the text. */
-.store-shell .bento-focus .ob-head { flex-wrap: wrap; row-gap: 4px; }
-.store-shell .bento-focus .ob-head h2 { white-space: nowrap; }
-
-/* Very narrow phones (320 px): the gauge shrinks and the amount wraps inside the card instead of running past its edge. */
-@media (max-width: 380px) {
 }

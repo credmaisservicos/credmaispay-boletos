@@ -1,84 +1,56 @@
-import { StoreCommercialAlerts, loadStoreCommercialAlerts } from "@/components/commercial-alerts";
-import { DashboardWidget, DashboardWidgetHeader, DashboardWidgetValue } from "@/components/store/dashboard-widgets";
 import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
-import { ArrowRight, BookOpen, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Circle, Clock3, Hourglass, Receipt, ShoppingBag } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/data-table";
 import { WaitTimer } from "@/components/wait-timer";
 import { CountUp } from "@/components/operator/count-up";
 import { StorePriorityList, type StorePriorityItem } from "@/components/store/priority-list";
-import { CpfLookup } from "@/components/store/cpf-lookup";
-import { HomeShortcuts } from "@/components/store/home-shortcuts";
 import { QueuePauseNotice, loadQueuePause } from "@/components/store/queue-pause-notice";
-import { StoreHomeFold } from "@/components/store/home-fold";
-import { StoreHomeInsights } from "@/components/store/home-insights";
-import { acceptStaffTerms, sendStoreNps } from "@/app/actions/wave3";
-import { LineChart } from "@/components/charts";
+import { DashboardWidget, DashboardWidgetHeader, DashboardWidgetValue } from "@/components/store/dashboard-widgets";
+import { acceptStaffTerms } from "@/app/actions/wave3";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { requireStore } from "@/lib/store/context";
 import { loadStoreHome } from "@/lib/store/load-home";
 import { MoneyHint } from "@/components/store/money-hint";
 import { storeCan } from "@/lib/store/permissions";
 import { storeSetupProgress } from "@/lib/store/setup-progress.mjs";
-import { STORE_PAYOUT_STATUS, formatCents, formatDateTime, formatDay, todayInBrazil, payoutSourceLabel } from "@/lib/ui/labels";
+import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import "./store-dashboard.css";
-
-/** True when the instant is older than `days` days. */
-const olderThanDays = (iso: string, days: number) => Date.parse(iso) < Date.now() - days * 86_400_000;
 
 export default async function StoreHomePage({ searchParams }: { searchParams: Promise<{ permissao?: string }> }) {
   const context = await requireStore();
   const { client, storeId, storeName, user, membership, mfaEnabled } = context;
-  // Money (payouts) only for who has the financial profile; sellers see sales and pending actions.
   const seesMoney = storeCan(membership, "financeiro");
   const noPermission = Boolean((await searchParams).permissao);
   const today = todayInBrazil();
   const isAdmin = membership.role === "store_admin";
-  const canSell = storeCan(membership, "vender");
-  const canCreate = storeCan(membership, "propostas_criar");
   const canComplete = storeCan(membership, "vendas_concluir");
   const canAccept = storeCan(membership, "propostas_aceite") && storeCan(membership, "documentos_ler");
   const canComplement = storeCan(membership, "propostas_complementar");
   const canRead = storeCan(membership, "propostas_ler");
-  // The pause notice and the commercial alerts render below; start their reads now instead of after this wave.
   void loadQueuePause(client);
-  if (canSell) void loadStoreCommercialAlerts();
-  const { announcements, announcementReads, terms, lastNps, newFormRows, newForms,
-    recent, actionable, inReview, completed, payoutSummary, recentPayouts, lateFees, summaryData, summaryError, todayApps, todayApprovals,
+
+  const {
+    terms, newForms, recent, actionable, inReview, completed, payoutSummary, lateFees, summaryData, summaryError,
     reminders, remindersError, entryPending, entryPendingError, contractPending, contractPendingError,
-    setup, firstName, payouts, followSaleIds, validUntil, approvalValidityError, saleContexts, saleContextError } = await loadStoreHome(context, today);
-  const unread = (announcements ?? []).filter((item) => !(announcementReads ?? []).some((row) => row.announcement_id === item.id));
-  const askNps = isAdmin && (!lastNps || olderThanDays(lastNps.created_at, 90));
+    setup, firstName, followSaleIds, validUntil, approvalValidityError, saleContexts, saleContextError,
+  } = await loadStoreHome(context, today);
 
-  const monthKeys = Array.from({ length: 6 }, (_, index) => { const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() - (5 - index)); return date.toISOString().slice(0, 7); });
-  const monthLabel = (key: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${key}-15T12:00:00Z`)).replace(". de ", "/").replace(" de ", "/");
-  const chartPeriod = `${monthLabel(monthKeys[0])} a ${monthLabel(monthKeys[5])}`;
-  type MonthTotal = { month: string; cents: number };
-  const summary = summaryData as { sold_by_month: MonthTotal[]; paid_by_month: MonthTotal[]; today_sales: { count: number; cents: number }; today_payouts: { count: number; cents: number };
-    late_sales: number; decisions_final: number; decisions_approved: number; avg_wait_minutes: number | null; waiting_now: number } | null;
-  const byMonth = (rows: MonthTotal[] | undefined) => monthKeys.map((key) => ({ key, label: monthLabel(key), value: Number(rows?.find((row) => row.month === key)?.cents ?? 0) }));
-  const soldByMonth = byMonth(summary?.sold_by_month);
-  const paidByMonth = byMonth(summary?.paid_by_month);
-
-  const finals = Number(summary?.decisions_final ?? 0);
-  const approvalRate = finals ? Math.round(Number(summary?.decisions_approved ?? 0) / finals * 100) : null;
-  const avgWait = summary?.avg_wait_minutes == null ? null : Number(summary.avg_wait_minutes);
+  const summary = summaryData as { today_sales: { count: number; cents: number }; late_sales: number; waiting_now: number } | null;
+  const summaryUnavailable = Boolean(summaryError || !summary);
+  const todaySalesCount = Number(summary?.today_sales.count ?? 0);
+  const todaySoldCents = Number(summary?.today_sales.cents ?? 0);
   const lateSales = Number(summary?.late_sales ?? 0);
   const waitingNow = Number(summary?.waiting_now ?? 0);
-  const todaySalesCount = Number(summary?.today_sales.count ?? 0), todaySoldCents = Number(summary?.today_sales.cents ?? 0);
-  const todayPayoutCount = Number(summary?.today_payouts.count ?? 0), todayPaidCents = Number(summary?.today_payouts.cents ?? 0);
-
   const dueFees = lateFees.data ?? [];
   const dueSetup = dueFees.find((fee) => fee.kind === "setup");
-  const payoutRows = (payoutSummary.data ?? []) as { status: string; payout_count: number; amount_cents: number }[];
-  const payoutTotal = (statuses: string[]) => payoutRows.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  const toReceive = payoutTotal(["awaiting_approval", "pending", "processing"]);
-  const payoutInReview = payoutTotal(["failed"]);
+  const payoutRows = (payoutSummary.data ?? []) as { status: string; amount_cents: number }[];
+  const toReceive = payoutRows.filter((row) => ["awaiting_approval", "pending", "processing"].includes(row.status))
+    .reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const payoutUnavailable = seesMoney && (Boolean(payoutSummary.error) || !Array.isArray(payoutSummary.data));
 
-  // Expired approvals keep status "approved" forever; they are not actionable and stay out of this list.
   type ActionItem = { row: (typeof actionable.rows)[number]; name: string; tone: "info" | "approved"; title: string; href: string; cta: string };
   const actions = actionable.rows.flatMap((row): ActionItem[] => {
     const name = actionable.customers.get(row.customer_id) ?? "Cliente";
@@ -90,26 +62,27 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     const left = Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
     return [{ row, name, tone: "approved", title: `Aprovada até ${formatDay(until)}${left === 0 ? " · vence hoje" : ""}`, ...(canComplete ? { href: `/loja/solicitacoes/${row.id}/venda#confirmar-venda`, cta: "Concluir venda" } : { href: `/loja/solicitacoes/${row.id}`, cta: "Ver pedido" }) }];
   });
-  // One list for the panel: requests first, then sales waiting for the entry or the contract, then reminders.
-  // Sales the user may not see (staff limited to their own) have no context and stay out.
+
   const localDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
-  type TodoItem = StorePriorityItem;
-  const followUp = (saleId: string, kind: "entradas" | "contratos", title: string, suffix: string, cta: string, owner: TodoItem["owner"]): TodoItem[] => {
+  const followUp = (saleId: string, kind: "entradas" | "contratos", title: string, suffix: string, cta: string, owner: StorePriorityItem["owner"]): StorePriorityItem[] => {
     const sale = saleContexts.get(saleId);
     return sale ? [{ key: `${kind}-${saleId}`, kind, name: sale.customerName, tone: "info", title, owner, detail: sale.protocol, href: `/loja/solicitacoes/${sale.applicationId}${suffix}`, cta }] : [];
   };
-  const todos: TodoItem[] = [
+  const todos: StorePriorityItem[] = [
     ...actions.sort((a, b) => {
       const deadline = (item: ActionItem) => item.tone === "approved" ? validUntil.get(item.row.id)! : "9999-12-31";
       return deadline(a).localeCompare(deadline(b));
-    }).map(({ row, name, tone, title, href, cta }): TodoItem => ({ key: row.id, kind: tone === "approved" ? "aprovadas" : "documentos", name, tone, title, owner: "Loja", detail: `${row.protocol} · ${formatCents(row.proposed_sale_amount_cents)}`, href, cta })),
+    }).map(({ row, name, tone, title, href, cta }): StorePriorityItem => ({ key: row.id, kind: tone === "approved" ? "aprovadas" : "documentos", name, tone, title, owner: "Loja", detail: `${row.protocol} · ${formatCents(row.proposed_sale_amount_cents)}`, href, cta })),
     ...(contractPending ?? []).flatMap((row) => followUp(row.sale_id, "contratos", `Contrato aguardando aceite desde ${formatDay(localDay(row.created_at))}`, canAccept ? "/venda#contrato" : "#contrato-status", canAccept ? "Enviar link de aceite" : "Ver contrato", "Cliente e loja")),
     ...(entryPending ?? []).flatMap((row) => followUp(row.id, "entradas", `${row.entry_charge_method === "store_pix" ? "Envio da entrada pendente" : "Entrada não paga"} desde ${formatDay(localDay(row.created_at))}`, "#entrada", row.entry_charge_method === "store_pix" ? "Enviar entrada" : "Ver entrada", row.entry_charge_method === "store_pix" ? "Loja" : "Cliente")),
-    ...(reminders ?? []).map((note): TodoItem => {
+    ...(reminders ?? []).map((note): StorePriorityItem => {
       const customer = note.customers as unknown as { full_name: string } | null;
       return { key: note.id, kind: "lembretes", name: customer?.full_name ?? "Cliente", tone: "info", title: note.remind_on! < today ? `Lembrete de ${formatDay(note.remind_on!)}` : "Lembrete para hoje", owner: "Loja", detail: note.body.length > 100 ? `${note.body.slice(0, 100)}…` : note.body, href: `/loja/clientes/${note.customer_id}`, cta: "Abrir cliente" };
     }),
   ];
+  const todosUnavailable = Boolean(actionable.error || remindersError || entryPendingError || contractPendingError || approvalValidityError || (followSaleIds.length && saleContextError));
+  const approvedToComplete = actions.filter((item) => item.tone === "approved").length;
+
   const progress = setup ? storeSetupProgress({ addressLine: setup[0].data?.address_line, phone: setup[0].data?.phone, whatsapp: setup[0].data?.whatsapp,
     productCount: setup[1].count ?? 0, submittedApplicationsCount: setup[2].count ?? 0 }) : null;
   const receivingAccount = setup?.[3];
@@ -117,39 +90,17 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     { key: "recebimento", label: "Conferir a conta de recebimento", done: receivingAccount?.verified === true, href: receivingAccount?.href ?? "/loja/conta#credenciamento", guide: "recebimentos", hint: receivingAccount?.error ? "Abra o credenciamento para consultar de novo." : "Confira a conta cadastrada para receber antecipações." },
     { key: "seguranca", label: "Ativar a verificação em duas etapas", done: Boolean(mfaEnabled), href: "/loja/conta", guide: "verificacao-duas-etapas", hint: "Proteja o acesso às vendas e aos documentos dos clientes." },
     { key: "dados", label: "Completar os dados da loja", done: progress.storeData, href: "/loja/perfil", guide: "dados-da-loja", hint: "Endereço e WhatsApp aparecem no carnê e no link da ficha online." },
-    { key: "produto", label: "Cadastrar um produto", done: progress.product, href: "/loja/produtos/novo", guide: "cadastrar-produto", hint: "Com o preço cadastrado, a simulação e a solicitação já vêm preenchidas." },
-    { key: "simulacao", label: "Fazer a primeira simulação", done: progress.simulation, href: "/loja/simulador", guide: "simular-parcelas", hint: "Mostre ao cliente a entrada e as parcelas antes de pedir os documentos." },
-    { key: "solicitacao", label: "Enviar a primeira solicitação", done: progress.request, href: "/loja/solicitacoes/nova", guide: "nova-solicitacao", hint: "Preencha a ficha com o cliente e anexe os documentos." },
   ] : [];
-  // New store (no sale yet): the checklist leads the page until every step is done.
   const setupDone = setupSteps.filter((step) => step.done).length;
   const showSetup = !completed.error && (completed.count ?? 0) === 0 && setupDone < setupSteps.length;
   const nextSetup = setupSteps.find((step) => !step.done);
   const consultedAt = new Date().toISOString();
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date(consultedAt)));
   const greeting = `${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${firstName ? `, ${firstName}` : ""}`;
-  const monthSoldCents = soldByMonth[soldByMonth.length - 1].value;
-  const payoutParts = [
-    { label: "Aguardando aprovação", cents: payoutTotal(["awaiting_approval"]), tone: " is-soft" },
-    { label: "Aguardando envio", cents: payoutTotal(["pending"]), tone: "" },
-    { label: "Em processamento", cents: payoutTotal(["processing"]), tone: " is-mid" },
-  ];
-  const summaryUnavailable = Boolean(summaryError || !summary);
-  const todosUnavailable = Boolean(actionable.error || remindersError || entryPendingError || contractPendingError
-    || approvalValidityError || (followSaleIds.length && saleContextError));
-  // Header shortcuts this profile may open (same rules as the menu); the rest of the list never reaches the browser.
-  const shortcutKeys = [
-    ...(canCreate ? ["simulador"] : []),
-    ...(storeCan(membership, "clientes_ler") ? [...(canCreate ? ["consulta"] : []), "clientes"] : []),
-    ...(canRead ? ["fichas"] : []),
-    ...(storeCan(membership, "produtos_ler") ? ["produtos"] : []),
-    ...(storeCan(membership, "repasses_ler") ? ["recebimentos"] : []),
-    ...(storeCan(membership, "clientes_importar") ? ["importar_clientes"] : []),
-    ...(storeCan(membership, "produtos_importar") ? ["importar_produtos"] : []),
-  ];
-  const counterRequest = recent.rows.find(row => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
+  const dayLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date(consultedAt));
+  const counterRequest = recent.rows.find((row) => row.customer_waiting && ["submitted", "in_review"].includes(row.status));
+  const counterName = counterRequest && !recent.error ? recent.customers.get(counterRequest.customer_id) ?? "Cliente" : null;
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-  const formNames = (newFormRows ?? []).slice(0, 3).map((row) => row.full_name.trim().split(/\s+/)[0]).filter(Boolean);
   const recentRequests = recent.rows.map((row) => {
     const readyToComplete = canComplete && row.status === "approved" && (validUntil.get(row.id) ?? "") >= today;
     const name = recent.customers.get(row.customer_id) ?? "Cliente";
@@ -165,37 +116,22 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     };
   });
 
-  // Notices in priority order (the approvals about to expire are already in "Próximas ações").
   const notices = [
-    dueSetup && <div key="setup" className="form-error mb-3" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline action-control">Pagar agora</Link></div>,
+    dueSetup && <div key="setup" className="form-error" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline action-control">Pagar agora</Link></div>,
     !dueSetup && dueFees.length > 0 && <div key="fees" className="ob-card store-strip is-bad" role="alert"><span className="store-strip-icon" aria-hidden><Receipt size={18} /></span><span className="store-strip-text"><strong>{dueFees.length === 1 ? "Mensalidade do sistema vencida" : `${dueFees.length} mensalidades do sistema vencidas`}</strong><small>Total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}</small></span><Link href="/loja/mensalidade" className="ob-btn is-dark">Pagar com Pix</Link></div>,
-    canRead && Boolean(newForms) && <section key="forms" className="store-strip store-inline-forms" aria-labelledby="store-forms-title"><span className="store-strip-avatars" aria-hidden>{(newFormRows ?? []).slice(0, 3).map((row) => <i key={row.id}>{initials(row.full_name)}</i>)}{(newForms ?? 0) > 3 && <i>+{(newForms ?? 0) - 3}</i>}</span><span className="store-strip-text"><strong id="store-forms-title">{newForms === 1 ? "1 ficha online nova" : `${newForms} fichas online novas`}</strong><small>{formNames.length ? `${formNames.join(", ")}${(newForms ?? 0) > formNames.length ? " e outros" : ""} esperando atendimento` : "Clientes esperando atendimento"}</small></span><Link href="/loja/fichas" className="button-secondary">Abrir fichas</Link></section>,
-    unread.length > 0 && <Link key="news" href="/loja/comunicados" className="info-banner home-forms-banner">Comunicado da CredMaisPay: {unread[0].title}{unread.length > 1 ? ` (+${unread.length - 1})` : ""}. <strong>Ler</strong></Link>,
-    lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner home-forms-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay já está cobrando; se o cliente aparecer na loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
-  ].filter(Boolean);
+    canRead && Boolean(newForms) && <Link key="forms" href="/loja/fichas" className="info-banner home-forms-banner">{newForms === 1 ? "1 ficha online nova" : `${newForms} fichas online novas`} aguardando atendimento. <strong>Abrir fichas</strong></Link>,
+    !summaryUnavailable && lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner home-forms-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay está cobrando; se o cliente procurar a loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
+  ];
 
-  const extraNotices = notices.filter((notice) => notice && !["setup", "fees", "forms"].includes(String(notice.key)));
-  const foldPreference = `cmp-store-home:${user.id}:${storeId}`;
-  const counterName = counterRequest && !recent.error ? recent.customers.get(counterRequest.customer_id) ?? "Cliente" : null;
-
-  // Monthly bar chart: the current month is highlighted in the adapted overview widget.
-  const monthMax = Math.max(1, ...soldByMonth.map((row) => row.value));
-  const inReviewCount = Number(inReview.count ?? 0);
-  const dayLabel = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date(consultedAt));
-
-  // Bento grid: every card has a fixed area per breakpoint (store-dashboard.css), so rows close without gaps.
   return <div className="page-content store-home store-bento ob-page">
-    <PageHeader title={greeting} lead={<p>{dayLabel} · {storeName} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></p>}
-      actions={<>
-        {canCreate ? <>
-          <Link className="ob-btn is-dark" href="/loja/solicitacoes/nova">Nova solicitação <ArrowRight size={16} aria-hidden /></Link>
-        </> : <Link className="ob-btn is-dark" href={seesMoney ? "/loja/financeiro" : canRead ? "/loja/solicitacoes" : "/loja/conta"}>{seesMoney ? "Visão financeira" : canRead ? "Ver solicitações" : "Minha conta"} <ArrowRight size={16} aria-hidden /></Link>}
-      </>} />
+    <PageHeader title={greeting} description={<>{storeName} · {dayLabel} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></>} />
 
-    <section className="ob-card bento-shortcuts" aria-labelledby="store-shortcuts-title">
-      <div className="ob-head"><div><h2 id="store-shortcuts-title">Ações rápidas</h2><p>Abra direto as tarefas que você mais usa.</p></div></div>
-      <HomeShortcuts allowed={shortcutKeys} defaults={shortcutKeys.slice(0, 2)} />
-    </section>
+    <div className="bento-attention">
+      {(summaryUnavailable || inReview.error || payoutUnavailable) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
+      {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
+      {!terms && <form action={acceptStaffTerms} className="detail-card terms-card"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
+      {notices}
+    </div>
 
     {showSetup && <section className="ob-card bento-start" aria-labelledby="store-start-title">
       <div className="ob-head"><div><h2 id="store-start-title">Primeiros passos</h2>{nextSetup && <p>Próximo: {nextSetup.label}. {nextSetup.hint}</p>}</div><span className="count-pill">{setupDone} de {setupSteps.length}</span></div>
@@ -205,132 +141,60 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <span>{step.done ? step.label : <Link href={step.href}>{step.label}</Link>}<span className="screen-reader-only">{step.done ? ", feito" : ", pendente"}</span></span>
         <Link className="ob-chip" href={`/loja/tutorial/${step.guide}`} aria-label={`Guia: ${step.label}`}><BookOpen size={16} aria-hidden /> Guia</Link>
       </li>)}</ol>
-      <div className="inline-actions mt-3" aria-label="Ações opcionais da loja">
-        <Link className="button-secondary" href="/loja/divulgacao">Copiar link da ficha online</Link>
-        <Link className="button-secondary" href="/loja/equipe">Configurar equipe (opcional)</Link>
-      </div>
     </section>}
 
-    <div className="bento-attention">
-      {(summaryUnavailable || inReview.error || payoutUnavailable || (!seesMoney && todayApprovals.error)) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
-      {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
-      {!terms && <form action={acceptStaffTerms} className="detail-card terms-card"><strong>Termo de responsabilidade</strong><p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p><button className="button-primary" type="submit">Li e aceito</button></form>}
-    </div>
-
-    <div className={`bento-grid${seesMoney ? " has-money" : ""}`}>
-      <h2 className="screen-reader-only">O movimento da loja hoje, {formatDay(today)}</h2>
-      <section className="ob-card ob-dark bento-focus" aria-labelledby="store-counter-title">
-        <div className="ob-head"><h2 id="store-counter-title">Agora no balcão</h2>{recent.error ? <span className="ob-quiet">Atualização indisponível</span> : counterRequest ? <WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /> : <span className="ob-quiet"><span className="om-live" aria-hidden="true" /> ao vivo</span>}</div>
-        <div className="bento-attention">
-          <QueuePauseNotice client={client} />
-          {notices.filter((notice) => notice && ["setup", "fees"].includes(String(notice.key)))}
-        </div>
+    <div className="bento-grid">
+      <h2 className="screen-reader-only">Atendimento e movimento de hoje, {formatDay(today)}</h2>
+      <DashboardWidget className="bento-focus" ariaLabel="Atendimento e pendências">
+        <DashboardWidgetHeader title="Acompanhar hoje" icon={Clock3} action={canRead && <Link className="ob-chip" href="/loja/solicitacoes">Ver solicitações <ArrowRight size={16} aria-hidden /></Link>} />
+        <QueuePauseNotice client={client} />
         {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="store-counter-focus">
-          <div className="bento-counter-title"><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong className="ob-dark-title">{counterName}</strong></div>
+          <div className="bento-counter-title"><small>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</small><strong>{counterName}</strong></div>
           <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
-          <p>Quem precisa agir: <strong>CredMaisPay</strong></p>
-          <Link className="ob-white-btn" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar análise <ArrowRight size={16} aria-hidden /></Link>
-        </div> : <div className="store-counter-focus is-empty">
-          <p className="ob-quiet">Ninguém esperando análise na loja.</p>
-        </div>}
+          <p>Próxima ação: <strong>CredMaisPay</strong></p>
+          <div className="inline-actions"><Link className="button-primary" href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar solicitação</Link><WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /></div>
+        </div> : <p className="ob-quiet">Nenhum cliente aguardando análise agora.</p>}
         <section id="pendencias" className="bento-next bento-todos" aria-labelledby="store-next-actions">
-          <div className="ob-head"><h3 id="store-next-actions">Próximas ações</h3></div>
-          {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as próximas ações.</ErrorNote>}
-          {todos.length === 0 && !todosUnavailable && <p className="ob-quiet">Nenhuma ação pendente.</p>}
-          {todos.length > 0 && <StorePriorityList items={todos} />}
-          {canRead && <Link href="/loja/solicitacoes?filtro=acao" className="table-link action-control">Ver solicitações que precisam de ação <ArrowRight size={14} aria-hidden /></Link>}
+          <div className="store-next-heading"><h3 id="store-next-actions">Pendências para resolver</h3><span>{todos.length}</span></div>
+          {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as pendências.</ErrorNote>}
+          {!todosUnavailable && <StorePriorityList items={todos} />}
         </section>
-        {notices.filter((notice) => notice && notice.key === "forms")}
-      </section>
-
-      <DashboardWidget className="bento-m1 store-sales-widget" ariaLabel="Vendas no mês">
-        <DashboardWidgetHeader title="Vendas no mês" icon={ShoppingBag} action={<MoneyHint term="Vendas no mês">Soma do valor dos produtos vendidos neste mês (horário de Brasília), sem as vendas canceladas. É o valor da venda, não o que a loja recebe.</MoneyHint>} />
-        <DashboardWidgetValue value={summaryUnavailable ? "—" : formatCents(monthSoldCents)} size="xl"
-          caption={summaryUnavailable ? "Valor indisponível" : <>Hoje: <CountUp value={todaySalesCount} /> venda(s), {formatCents(todaySoldCents)}</>} />
-        <div className="store-sales-chart-wrap">
-          {summaryUnavailable ? <ErrorNote retry>Não foi possível carregar o histórico mensal.</ErrorNote> : <ol className="ob-hist bento-hist" aria-label={`Valor vendido por mês, ${chartPeriod}`}>{soldByMonth.map((row, index) => <li key={row.key} className={index === soldByMonth.length - 1 ? "is-on" : undefined} tabIndex={0} aria-label={`${row.label}: ${formatCents(row.value)}`} data-tip={`${row.label}\n${formatCents(row.value)}`}>
-            <b>{row.value ? formatCents(row.value).replace(/,\d{2}$/, "") : "—"}</b><i className="om-grow-y" style={{ height: Math.max(4, Math.round(row.value / monthMax * 120)), animationDelay: `${index * 0.06}s` }} />{row.label}</li>)}</ol>}
-          {!summaryUnavailable && (approvalRate !== null || avgWait !== null) && <p className="ob-quiet">Últimos 90 dias: {approvalRate !== null ? `${approvalRate}% das análises aprovadas` : "sem decisões"}{avgWait !== null ? ` · primeira resposta em ${avgWait < 60 ? `${avgWait} min` : `${Math.round(avgWait / 6) / 10} h`.replace(".", ",")} em média` : ""}.</p>}
-        </div>
       </DashboardWidget>
-      <Link className="ob-card om-lift bento-m2" href="/loja/solicitacoes?filtro=andamento">
-        <DashboardWidgetHeader title="Em análise" icon={Clock3} action={<span className="ob-arrow"><ArrowRight size={15} aria-hidden /></span>} />
-        <DashboardWidgetValue value={inReview.error ? "—" : <CountUp value={inReviewCount} />} size="xl" caption="Na fila da CredMaisPay" />
-        <span className="ob-ticks" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} className={index < inReviewCount ? "is-on" : undefined} />)}</span>
-      </Link>
-      <Link className="ob-card om-lift bento-m3" href={"/loja/solicitacoes?filtro=andamento&loja=1"}>
-        <DashboardWidgetHeader title="Esperando na loja" icon={Hourglass} action={!summaryUnavailable && waitingNow > 0 ? <span className="om-live" aria-label="Ao vivo" /> : <span className="ob-arrow"><ArrowRight size={15} aria-hidden /></span>} />
-        <DashboardWidgetValue value={summaryUnavailable ? "—" : <CountUp value={waitingNow} />} size="xl" caption={waitingNow > 0 ? "Cliente(s) aguardando a análise agora" : "Ninguém aguardando a análise agora"} />
-      </Link>
 
-      {seesMoney ? <DashboardWidget className="bento-money" ariaLabel="A receber">
-        <DashboardWidgetHeader title="A receber" icon={Receipt} action={<><MoneyHint term="A receber">Soma das antecipações em aprovação, liberadas ou em envio. Os envios que precisam de conferência aparecem em Em revisão.</MoneyHint><Link href="/loja/repasses" className="ob-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></>} />
-        {payoutUnavailable ? <ErrorNote retry>Não foi possível consultar os valores das antecipações.</ErrorNote> : <>
-          <DashboardWidgetValue value={formatCents(toReceive)} size="lg" />
-          <div className="bento-split om-grow" aria-hidden="true">{toReceive > 0 && payoutParts.filter((part) => part.cents > 0).map((part) => <i key={part.label} className={part.tone} style={{ width: `${part.cents / toReceive * 100}%` }} />)}</div>
-          <dl className="bento-legend">{payoutParts.map((part) => <div key={part.label}><dt><i className={part.tone} aria-hidden />{part.label}</dt><dd>{formatCents(part.cents)}</dd></div>)}</dl>
-          {payoutRows.some((row) => row.status === "failed" && Number(row.payout_count) > 0) && <Link className="row-subtle-link" href="/loja/repasses?filtro=revisao#extrato">Em revisão · {formatCents(payoutInReview)}</Link>}
-        </>}
-      </DashboardWidget> : <Link className="ob-card om-lift bento-money" href="/loja/solicitacoes?filtro=acao">
-        <DashboardWidgetHeader title="Aprovadas hoje" icon={CheckCircle2} action={<span className="ob-arrow"><ArrowRight size={15} aria-hidden /></span>} />
-        <DashboardWidgetValue value={todayApprovals.error ? "—" : <CountUp value={Number(todayApprovals.count ?? 0)} />} size="xl" caption="Consulte a validade para concluir a venda" />
+      <DashboardWidget className="bento-m1" ariaLabel="Vendas de hoje">
+        <DashboardWidgetHeader title="Vendas hoje" icon={ShoppingBag} />
+        <DashboardWidgetValue value={summaryUnavailable ? "—" : <CountUp value={todaySalesCount} />} size="xl" caption={summaryUnavailable ? "Resumo indisponível" : formatCents(todaySoldCents)} />
+      </DashboardWidget>
+      <Link className="ob-card om-lift bento-m2" href="/loja/solicitacoes?filtro=andamento" aria-label={`Em análise: ${inReview.error ? "indisponível" : inReview.count ?? 0}`}>
+        <DashboardWidgetHeader title="Em análise" icon={Clock3} action={<span className="ob-arrow"><ArrowRight size={15} aria-hidden /></span>} />
+        <DashboardWidgetValue value={inReview.error ? "—" : <CountUp value={Number(inReview.count ?? 0)} />} size="xl" caption="Com a CredMaisPay" />
+      </Link>
+      <Link className="ob-card om-lift bento-m3" href="/loja/solicitacoes?filtro=andamento&loja=1" aria-label={`Aguardando na loja: ${summaryUnavailable ? "indisponível" : waitingNow}`}>
+        <DashboardWidgetHeader title="Aguardando na loja" icon={Hourglass} action={!summaryUnavailable && waitingNow > 0 ? <span className="om-live" aria-label="Ao vivo" /> : <span className="ob-arrow"><ArrowRight size={15} aria-hidden /></span>} />
+        <DashboardWidgetValue value={summaryUnavailable ? "—" : <CountUp value={waitingNow} />} size="xl" caption="Clientes aguardando análise" />
+      </Link>
+      {seesMoney ? <DashboardWidget className="bento-money" ariaLabel="Valor a receber">
+        <DashboardWidgetHeader title="A receber" icon={Receipt} action={<><MoneyHint term="A receber">Antecipações em aprovação ou envio. Consulte recebimentos para ver cada repasse.</MoneyHint><Link href="/loja/repasses" className="ob-arrow" aria-label="Abrir recebimentos"><ArrowRight size={16} aria-hidden /></Link></>} />
+        <DashboardWidgetValue value={payoutUnavailable ? "—" : formatCents(toReceive)} size="lg" caption={payoutUnavailable ? "Valor indisponível" : "Antecipações em andamento"} />
+      </DashboardWidget> : <Link className="ob-card om-lift bento-money" href="/loja/solicitacoes?filtro=acao" aria-label={`Prontas para concluir: ${approvedToComplete}`}>
+        <DashboardWidgetHeader title="Prontas para concluir" icon={CheckCircle2} action={<span className="ob-arrow"><ArrowRight size={15} aria-hidden /></span>} />
+        <DashboardWidgetValue value={<CountUp value={approvedToComplete} />} size="xl" caption="Análises aprovadas dentro do prazo" />
       </Link>}
 
       <DashboardWidget className="bento-recent" labelledBy="store-recent-applications">
-        <DashboardWidgetHeader title={<><span id="store-recent-applications">Solicitações recentes</span><small>As 8 últimas, da mais nova para a mais antiga</small></>} icon={FilePlus2} action={<Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={16} aria-hidden /></Link>} />
+        <DashboardWidgetHeader title={<><span id="store-recent-applications">Solicitações recentes</span><small>Últimas 5</small></>} icon={FilePlus2} action={<Link href="/loja/solicitacoes" className="ob-chip">Ver todas <ArrowRight size={16} aria-hidden /></Link>} />
         {recent.error && <ErrorNote retry>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
-        {!recent.error && recent.rows.length === 0 && <div className="bento-empty"><div className="ob-ghost">Cada solicitação enviada aparece aqui com o cliente, o produto, a situação e o valor.</div>{canCreate && <Link href="/loja/solicitacoes/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={16} aria-hidden /></span> Criar primeira solicitação</Link>}</div>}
+        {!recent.error && recent.rows.length === 0 && <div className="bento-empty"><div className="ob-ghost">As solicitações da loja aparecerão aqui.</div></div>}
         {recentRequests.length > 0 && <>
-          <DataTable caption="Até 8 solicitações mais recentes, conforme seu perfil" className="data-table bento-table min-w-[560px]" scrollClassName="bento-recent-table">
+          <DataTable caption="As 5 solicitações mais recentes, conforme seu perfil" className="data-table bento-table min-w-[560px]" scrollClassName="bento-recent-table">
             <thead><tr><th scope="col">Cliente</th><th scope="col">Produto</th><th scope="col">Situação</th><th scope="col" className="is-money">Valor</th><th scope="col"><span className="screen-reader-only">Ação</span></th></tr></thead>
-            <tbody className="om-stagger">{recentRequests.map(({ id, customer, product, status, amount, action }) => <tr key={id}>
-              <td>{customer}</td><td>{product}</td><td>{status}</td><td className="is-money">{amount}</td><td>{action}</td>
-            </tr>)}</tbody>
+            <tbody className="om-stagger">{recentRequests.map(({ id, customer, product, status, amount, action }) => <tr key={id}><td>{customer}</td><td>{product}</td><td>{status}</td><td className="is-money">{amount}</td><td>{action}</td></tr>)}</tbody>
           </DataTable>
-          <ol className="bento-recent-cards" role="list" aria-labelledby="store-recent-applications">
-            {recentRequests.map(({ id, customer, product, status, amount, action }) => <li key={id}>
-              {customer}
-              <dl>
-                <div><dt className="screen-reader-only">Situação</dt><dd>{status}</dd></div>
-                <div><dt className="screen-reader-only">Produto</dt><dd>{product}</dd></div>
-                <div><dt className="screen-reader-only">Valor</dt><dd>{amount}</dd></div>
-              </dl>
-              {action}
-            </li>)}
-          </ol>
+          <ol className="bento-recent-cards" role="list" aria-labelledby="store-recent-applications">{recentRequests.map(({ id, customer, product, status, amount, action }) => <li key={id}>
+            {customer}<dl><div><dt className="screen-reader-only">Situação</dt><dd>{status}</dd></div><div><dt className="screen-reader-only">Produto</dt><dd>{product}</dd></div><div><dt className="screen-reader-only">Valor</dt><dd>{amount}</dd></div></dl>{action}
+          </li>)}</ol>
         </>}
       </DashboardWidget>
-
-      <aside className="ob-card bento-tools" aria-label="Ferramentas de atendimento">
-        {canSell ? <CpfLookup compact allowPaidConsultation={storeCan(membership, "consultas")} /> : <><div className="ob-head"><h2>Hoje na loja</h2></div><dl className="bento-legend">
-          <div><dt>Solicitações enviadas</dt><dd>{todayApps.error ? "—" : todayApps.count ?? 0}</dd></div>
-          <div><dt>Vendas concluídas · total</dt><dd>{completed.error ? "—" : completed.count ?? 0}</dd></div>
-        </dl></>}
-      </aside>
-
-      <section className="ob-card bento-extras" aria-labelledby="store-extras-title">
-        <div className="ob-head"><h2 id="store-extras-title">Mais da loja</h2><Link href="/loja/modulos" className="ob-chip">Todos os módulos <ArrowRight size={16} aria-hidden /></Link></div>
-        <StoreHomeInsights />
-        <StoreHomeFold preference={`${foldPreference}:dia`}><summary>Resultados do dia <span>Atividade e totais</span></summary><dl className="bento-legend">
-          <div><dt>Solicitações enviadas hoje</dt><dd>{todayApps.error ? "Indisponível" : todayApps.count ?? 0}</dd></div>
-          {seesMoney && <div><dt>Solicitações aprovadas hoje</dt><dd>{todayApprovals.error ? "Indisponível" : todayApprovals.count ?? 0}</dd></div>}
-          <div><dt>Vendas concluídas · todo o histórico</dt><dd><Link href="/loja/solicitacoes?filtro=vendidas">{completed.error ? "Indisponível" : completed.count ?? 0}</Link></dd></div>
-          {seesMoney && <><div><dt>Antecipações geradas hoje</dt><dd>{summaryUnavailable ? "Indisponível" : `${formatCents(todayPaidCents)} · ${todayPayoutCount}`}</dd></div><div><dt>Antecipações concluídas · total</dt><dd><Link href="/loja/repasses">{payoutUnavailable ? "Indisponível" : formatCents(payoutTotal(["completed"]))}</Link></dd></div></>}
-        </dl></StoreHomeFold>
-        {seesMoney && <StoreHomeFold preference={`${foldPreference}:antecipacoes`} forceOpen={Boolean(recentPayouts.error)}><summary>Antecipações recentes <span>Últimos 6 registros</span></summary><section aria-labelledby="store-recent-payouts"><h3 id="store-recent-payouts" className="screen-reader-only">Antecipações recentes</h3>
-          {recentPayouts.error && <ErrorNote retry>Não foi possível carregar as antecipações.</ErrorNote>}
-          {!recentPayouts.error && payouts.length === 0 && <p className="ob-quiet">Nenhuma antecipação ainda. Ela aparece quando a venda é concluída (contrato aceito e entrada paga).</p>}
-          {payouts.length > 0 && <ul className="bento-list">{payouts.map((payout) => {
-            const sale = saleContexts.get(payout.sale_id);
-            const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
-            return <li key={payout.id}><span><strong>{sale?.customerName ?? "Cliente"}</strong><small>{payoutSourceLabel(payout.source)}{sale?.protocol ? ` · ${sale.protocol}` : ""} · {formatDateTime(payout.created_at)}</small></span><span><strong>{formatCents(payout.amount_cents)}</strong><span className={`status-pill ${status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span></span></li>;
-          })}</ul>}
-          </section><StoreHomeFold className="bento-fold-inner" preference={`${foldPreference}:evolucao`}><summary>Evolução das antecipações</summary><LineChart title="Antecipações geradas" caption={`Valores gerados, exceto cancelados · ${chartPeriod}`} points={paidByMonth.map((row) => ({ ...row, display: formatCents(row.value) }))} /></StoreHomeFold>
-        </StoreHomeFold>}
-        {canSell && <StoreHomeFold preference={`${foldPreference}:contatos`}><summary>Contatos para acompanhar <span>Orçamentos, retornos e interesses</span></summary><StoreCommercialAlerts /></StoreHomeFold>}
-        {extraNotices.length > 0 && <StoreHomeFold preference={`${foldPreference}:novidades`}><summary>Novidades e oportunidades <span>Comunicados e oportunidades</span></summary><div className="bento-notices">{extraNotices}</div></StoreHomeFold>}
-        {askNps && terms && <StoreHomeFold preference={`${foldPreference}:avaliacao`}><summary>Como está sua experiência? <span>Avalie o crediário CredMaisPay</span></summary><form action={sendStoreNps} className="nps-card"><fieldset><legend>De 0 a 10, quanto você recomendaria o crediário CredMaisPay para outra loja?</legend><div className="nps-scale">{Array.from({ length: 11 }, (_, value) => <label key={value}><input type="radio" name="score" value={value} required /><span>{value}</span></label>)}</div></fieldset><label htmlFor="store-nps-comment">Comentário (opcional)</label><input id="store-nps-comment" name="comment" maxLength={1000} /><button className="button-secondary" type="submit">Enviar avaliação</button></form></StoreHomeFold>}
-      </section>
     </div>
   </div>;
 }

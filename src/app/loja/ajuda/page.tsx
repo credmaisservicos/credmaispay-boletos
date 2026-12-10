@@ -1,6 +1,6 @@
 import "./ajuda.css";
 import Link from "next/link";
-import { BookOpen, Calculator, Clock, FileText, GraduationCap, LifeBuoy, Mail, Megaphone, MessageCircle, Phone, ScanSearch, Sparkles } from "lucide-react";
+import { BookOpen, Clock, GraduationCap, LifeBuoy, Mail, MessageCircle, Phone, Sparkles } from "lucide-react";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents } from "@/lib/ui/labels";
@@ -71,12 +71,6 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
       || (adminRoutes.some(route => item.href!.startsWith(route)) && membership.role !== "store_admin"));
     return forbidden ? { ...item, href: undefined, link: undefined } : item;
   }) }));
-  const desk = [
-    { href: "/loja/consulta", label: "Buscar cliente pelo CPF", Icon: ScanSearch, visible: storeCan(membership, "clientes_ler") && storeCan(membership, "propostas_criar") },
-    { href: "/loja/solicitacoes/nova", label: "Nova solicitação", Icon: FileText, visible: storeCan(membership, "propostas_criar") },
-    { href: "/loja/simulador", label: "Simular parcelas", Icon: Calculator, visible: storeCan(membership, "propostas_criar") },
-    { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, visible: true },
-  ].filter(item => item.visible);
   const startGuides = START_HERE.slice(0, 5).flatMap(slug => { const item = findGuide(slug); return item ? [item] : []; });
 
   return <div className="page-content ob-page hc">
@@ -110,10 +104,6 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
             <Link href={`/loja/tutorial/${item.slug}`}><span className="hc-step-number" aria-hidden="true">{index + 1}</span><span><strong>{item.title}</strong><small>{item.summary}</small></span></Link>
           </li>)}</ol>
           <div className="hc-row"><Link className="hc-link" href="/loja/tutorial">Ver todos os guias</Link><RestartTourButton /></div>
-        </section>}
-        {desk.length > 0 && <section className="hc-card">
-          <h2>Atalhos do balcão</h2>
-          <div className="hc-shortcuts">{desk.map(({ href, label, Icon }) => <Link key={href} href={href}><Icon size={17} aria-hidden="true" />{label}</Link>)}</div>
         </section>}
         <section className="hc-card hc-contact">
           <h2><LifeBuoy size={18} aria-hidden="true" /> Fale com a gente</h2>

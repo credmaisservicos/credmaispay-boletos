@@ -51,14 +51,6 @@ html:root .page-content.pk-page .pk-filters > .form-field > :is(input[type="sear
 .pk-price-form input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--ink); font-size: 14px; }
 .pk-actions { display: flex; grid-column: 2 / -1; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-/* Quick stock edit: require the direction button and use the number field only for quantity. */
-.pk-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; }
-.pk-stepper button:not([hidden]) { display: grid; place-items: center; width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer; }
-.pk-stepper button:disabled { color: var(--muted); cursor: not-allowed; }
-.pk-stepper button:hover:not(:disabled) { background: var(--surface-soft); }
-.pk-stepper .pk-qty { width: 52px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; text-align: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.pk-page :is(.pk-qty, .pk-stepper button, .pk-body a):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-
 @media (max-width: 720px) {
   html:root .page-content.pk-page .pk-filters > .form-field { flex-basis: calc(50% - 6px); }
   html:root .page-content.pk-page .pk-filters > .pk-search { flex-basis: 100%; }

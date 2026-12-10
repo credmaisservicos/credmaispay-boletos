@@ -7,7 +7,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { storeCan } from "@/lib/store/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Sparkles, Star, UserRound, X } from "lucide-react";
+import { Contact, MessageCircle, NotebookPen, Phone, Sparkles, Star, UserRound, X } from "lucide-react";
 import "./ficha.css";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
 import { deleteStoreCustomerNote, setStoreCustomerNoteDone, undoStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
@@ -75,8 +75,6 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         </div>
       </div>
       <div className="ob-acts">
-        {canSell && !customer.archived_at && <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={14} aria-hidden /></span> Nova solicitação</Link>}
-        {canSell && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="ob-btn"><Calculator size={16} aria-hidden /> Simular parcelas</Link>}
         {canManage && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
         {DUPLICATE_REVIEW_CAPABILITIES.every(capability => storeCan(membership, capability)) && <Link className="ob-btn" href={`/loja/clientes/${customer.id}/duplicados`}>Pedir revisão de duplicados</Link>}
       </div></header>

@@ -5,7 +5,7 @@ import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import Link from "next/link";
-import { Cake, ChevronRight, Download, FilePlus2, FileUp, MessageCircle, Phone, UserPlus } from "lucide-react";
+import { Cake, ChevronRight, Download, FileUp, MessageCircle, Phone, UserPlus } from "lucide-react";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import "./clientes.css";
 import { LiveSearchInput } from "./live-search";
@@ -26,7 +26,6 @@ import { StoreToast } from "@/components/store/store-toast";
 
 export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string; etiqueta?: string; visao?: string; ref?: string }> }) {
   const { client, storeId, storeName, membership, user } = await requireStoreCan("clientes_ler");
-  const canSell = storeCan(membership, "propostas_criar");
   const canManage = storeCan(membership, "clientes_editar");
   const canExport = storeCan(membership, "clientes_exportar");
   const params = await searchParams;
@@ -103,7 +102,6 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
           {canManage && <Link className="button-secondary" href="/loja/clientes/importar"><FileUp size={16} aria-hidden /> Importar planilha</Link>}
           {canExport && <><a className="button-secondary" href={exportHref}><Download size={16} aria-hidden /> Exportar CSV com os filtros aplicados</a><a className="button-secondary" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></>}
           {canManage && <a className="button-secondary" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={16} aria-hidden /> Baixar modelo de importação</a>}
-          {canSell && <Link className="button-secondary" href="/loja/recompra">Ver oportunidades de recompra</Link>}
         </ActionMenu>
       </div>
     </header>
@@ -136,13 +134,11 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
       {!error && rows.length === 0 && (filtered
         ? <EmptyGuide title="Nenhum cliente encontrado" text="Confira o nome ou CPF. Para voltar à lista completa, limpe os filtros acima." guide="lista-de-clientes" />
         : <EmptyGuide title="A loja ainda não tem clientes" text={canManage ? "Cadastre um cliente ou use Mais opções para importar vários de uma planilha." : "Os cadastros feitos pela equipe da loja aparecem aqui."} guide="cadastrar-cliente">
-          {canSell && <Link className="ob-btn" href="/loja/solicitacoes/nova">Abrir nova solicitação</Link>}
         </EmptyGuide>)}
       {rows.length > 0 && <ul className="cl-list om-stagger">{rows.map((customer) => {
         const phone = storeContactPhone(customer.phone);
         const info = customer.last_status ? { status: customer.last_status, created_at: customer.last_at!, count: customer.application_count } : null;
         const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Venha conhecer as novidades da loja.` : `Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Podemos ajudar?`)}` : null;
-        const canRequest = canSell && !actionStatesError && archivedById.get(customer.id) === false;
         const state = situation(customer);
         return <li key={customer.id} className={`cl-row${birthday ? " is-birthday" : ""}`}>
           <span className={`cl-avatar is-${state.key}`} title={`Situação: ${state.label}`} aria-hidden>{initials(customer.full_name)}</span>
@@ -158,7 +154,6 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
           <strong className="cl-spent">{Number(customer.spent_cents) ? formatCents(Number(customer.spent_cents)) : "—"}<small>comprou</small></strong>
           <div className="cl-actions">
             {wa && <>{birthday ? <a href={wa} target="_blank" rel="noreferrer" className="ob-chip" aria-label={`Mandar mensagem de aniversário para ${customer.full_name} no WhatsApp`}><Cake size={14} aria-hidden /> Mandar mensagem</a> : <a href={wa} target="_blank" rel="noreferrer" className="icon-action" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}<a className="icon-action" href={`tel:+${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a></>}
-            {canRequest && <Link className="ob-chip" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={14} aria-hidden /> Nova solicitação</Link>}
             {canManage && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!} />}
           </div>
         </li>;

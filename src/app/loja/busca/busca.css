@@ -1,6 +1,5 @@
 /* Store search results: grouped cards by type, scoped to .ls-search. */
 .ls-search { display: grid; gap: 12px; min-width: 0; }
-.ls-search-quick { padding: 0 2px 4px; }
 .ls-search .ob-chip { min-height: 44px; padding: 0 16px; font-size: 14px; white-space: normal; }
 .ls-search-entry { display: grid; gap: 8px; }
 .ls-search-entry label { font-size: 14px; font-weight: 700; }

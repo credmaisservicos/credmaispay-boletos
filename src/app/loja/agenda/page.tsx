@@ -4,7 +4,6 @@ import { formatDateTime } from "@/lib/ui/labels";
 import Link from "next/link";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { requireStoreCan } from "@/lib/store/context";
-import { storeCan } from "@/lib/store/permissions";
 import { ListPagination } from "@/components/list-pagination";
 import { ErrorNote } from "@/components/ui";
 import { StoreCrumb } from "@/components/store/store-crumb";
@@ -22,7 +21,6 @@ const PERIODS = ["Atrasado", "Hoje", "Próximo", "Sem data"] as const;
 
 export default async function StoreAgendaPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { client, membership } = await requireStoreCan("agenda_ler");
-  const canRegisterCustomer = storeCan(membership, "clientes_editar");
   const params = await searchParams, filters = agendaFilters(params);
   const historyId=typeof params.historico==="string" && z.uuid().safeParse(params.historico).success ? params.historico : "";
   const historyKind=typeof params.historico_tipo==="string" && Object.hasOwn(AGENDA_KINDS,params.historico_tipo) ? params.historico_tipo : "";
@@ -68,7 +66,7 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
         clearHref={hasFilters ? "/loja/agenda#atendimentos" : undefined}
         tabs={Object.entries(AGENDA_PERIODS).map(([value, label]) => ({ label, href: agendaHref({ ...filters, period: value }, 1) + "#atendimentos", current: filters.period === value }))} tabsLabel="Prazo" />
       {error ? <ErrorNote retry>Não foi possível carregar a agenda. Tente novamente.</ErrorNote> : <>
-        {!result?.items.length && <div className="empty-state"><p>{hasFilters ? "Nenhum atendimento corresponde a estes filtros. Ajuste a busca para ver outros compromissos." : "Marque um retorno em Orçamentos ou acompanhe uma entrega em Pós-venda para ver os compromissos aqui."}</p>{!hasFilters && <div className="inline-actions mt-3"><Link className="button-secondary" href="/loja/orcamentos">Abrir orçamentos</Link><Link className="button-secondary" href="/loja/pos-venda">Abrir pós-venda</Link></div>}</div>}
+        {!result?.items.length && <div className="empty-state"><p>{hasFilters ? "Nenhum atendimento corresponde a estes filtros. Ajuste a busca para ver outros compromissos." : "Os retornos registrados em Orçamentos e as entregas acompanhadas em Pós-venda aparecerão aqui."}</p></div>}
         <div className="grid gap-4">{groups.map(({ label, items }) => items.length > 0 && <section key={label} className="lv-agenda-group">
           <h3 className="mb-2">{label} <small className="text-muted">({items.length})</small></h3>
           <ul className="grid list-none gap-2 p-0">{items.map(item => {
@@ -83,7 +81,7 @@ export default async function StoreAgendaPage({ searchParams }: { searchParams: 
             {item.last_contact && <p className="text-muted [overflow-wrap:anywhere]">Último contato: {item.last_contact.result}<br/><small>{item.last_contact.responsible_name} · {formatDateTime(item.last_contact.created_at)}</small></p>}
             <AgendaContact item={item} today={today} filters={filters}>
               <Link className="button-secondary" aria-label={`Ver histórico de ${item.customer_name} · ${item.title}`} aria-current={historyId === item.source_id && historyKind === item.kind ? "true" : undefined} href={`${listHref}&historico=${item.source_id}&historico_tipo=${item.kind}#contatos`}>Ver histórico</Link>
-              {href && (href !== "/loja/clientes/novo" || canRegisterCustomer) && <Link className="button-secondary" href={href}>{href === "/loja/clientes/novo" ? "Conferir e cadastrar cliente" : `Abrir ${item.kind === "aftersale" ? "pós-venda" : item.kind === "interest" ? "interesse" : "orçamento"}`}</Link>}
+              {href === "/loja/clientes/novo" ? <p className="ob-quiet">Cadastre o cliente no módulo Clientes antes de continuar.</p> : href && <Link className="button-secondary" href={href}>{`Abrir ${item.kind === "aftersale" ? "pós-venda" : item.kind === "interest" ? "interesse" : "orçamento"}`}</Link>}
             </AgendaContact>
           </li>;
         })}</ul></section>)}</div>
