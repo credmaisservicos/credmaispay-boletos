@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 
 test("cron defers bearer expansion to the shell inside the app container", () => {
@@ -102,12 +105,48 @@ test("legacy Coolify baseline requires the exact production digest, BUILD_ID and
 
 test("candidate verification allows public host overrides while keeping secrets from the active app", () => {
   const script = readFileSync(new URL("../deploy/release/verify-candidate.sh", import.meta.url), "utf8");
-  const overrides = script.match(/overrides = \(([^\n]+)\)/)?.[1] ?? "";
-  assert.match(overrides, /PUBLIC_SITE_URL/);
-  assert.match(overrides, /PUBLIC_API_URL/);
-  assert.match(overrides, /CUSTOMER_HOST/);
-  assert.doesNotMatch(overrides, /SUPABASE_SECRET_KEY/);
-  assert.match(script, /for key in overrides:[\s\S]*env\[key\] = os\.environ\[key\]/);
+  const validator = script.slice(script.indexOf('docker inspect "$app"'));
+  const source = validator.match(/python3 -I -c '\r?\n([\s\S]*?)\r?\n' "\$hostfile" > "\$envfile"/)?.[1];
+  assert.ok(source, "candidate environment validator exists");
+  const dir = mkdtempSync(join(tmpdir(), "crediario-candidate-env-"));
+  try {
+    const hostFile = join(dir, "hosts.txt");
+    const active = Object.fromEntries([
+      ["ADMIN_HOST", "adminboletos.sejacredmais.com"], ["STORE_HOST", "crediario.sejacredmais.com"],
+      ["CUSTOMER_HOST", "cliente.sejacredmais.com"], ["APP_URL", "https://crediario.sejacredmais.com"],
+      ["PUBLIC_SITE_URL", "https://sejacredmais.com"], ["PUBLIC_API_URL", "https://api.sejacredmais.com"],
+      ["NEXT_PUBLIC_SUPABASE_URL", "https://api.sejacredmais.com"], ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "public-key"],
+      ["SUPABASE_SECRET_KEY", "secret-from-active"],
+    ]);
+    const overrides = {
+      ADMIN_HOST: "admin.credcompras.com", ADMIN_HOST_ALIASES: "adminboletos.sejacredmais.com",
+      STORE_HOST: "loja.credcompras.com", STORE_HOST_ALIASES: "crediario.sejacredmais.com",
+      CUSTOMER_HOST: "cliente.credcompras.com", APP_URL: "https://loja.credcompras.com",
+      PUBLIC_SITE_URL: "https://credcompras.com", PUBLIC_API_URL: "https://api.credcompras.com",
+      NEXT_PUBLIC_SUPABASE_URL: "https://api.credcompras.com", SUPABASE_SECRET_KEY: "must-not-override",
+    };
+    const [python, pythonArgs] = process.platform === "win32" ? ["py", ["-3"]] : ["python3", []];
+    const run = extra => spawnSync(python, [...pythonArgs, "-I", "-c", source, hostFile], {
+      input: JSON.stringify(Object.entries(active).map(([key, value]) => `${key}=${value}`)),
+      env: { ...process.env, ...overrides, ...extra }, encoding: "utf8",
+    });
+    const result = run({});
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /SUPABASE_SECRET_KEY=secret-from-active/);
+    assert.doesNotMatch(result.stdout, /must-not-override/);
+    assert.deepEqual(readFileSync(hostFile, "utf8").trim().split("\n").map(host => host.trim()), [
+      "credcompras.com", "cliente.credcompras.com", "admin.credcompras.com", "loja.credcompras.com",
+      "adminboletos.sejacredmais.com", "crediario.sejacredmais.com", "adminboletos.sejacredmais.com", "crediario.sejacredmais.com",
+    ]);
+    assert.notEqual(run({ PUBLIC_SITE_URL: "https://typo.credcompras.com/path" }).status, 0);
+    assert.notEqual(run({ STORE_HOST: "https://loja.credcompras.com" }).status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.match(script, /check_internal_login "\$candidate" "\$\{candidate_hosts\[@\]:2\}"/);
+  assert.match(script, /siteHost \+ " public root"/);
+  assert.match(script, /customerHost \+ " customer portal"/);
+  assert.match(script, /assert\.equal\(operator\.status, 307\)/);
 });
 
 test("QA runner pins the app's public and internal Supabase targets away from production", () => {
