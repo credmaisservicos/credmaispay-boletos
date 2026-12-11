@@ -224,6 +224,13 @@ html[data-theme="contrast"]:root :is(.store-shell) {
 .store-shell .module-tabs { border-color: var(--line); }
 .store-shell .module-tabs a[aria-current="page"] { border-color: var(--brand); color: var(--brand-deep); }
 .store-shell .store-help-fab { border-color: var(--line); border-radius: 8px; background: var(--surface); color: var(--brand-deep); box-shadow: var(--sh-shadow-sm); }
+.store-shell .lv-page { display: grid; gap: 18px; }
+.store-shell .lv-page > .panel { overflow: clip; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--sh-shadow-xs); }
+.store-shell .lv-page .lt-form { gap: 10px; }
+.store-shell .lv-page .lt-search input, .store-shell .lv-page .lt-form select { min-height: 40px; border-color: var(--line); border-radius: var(--radius-control); background: var(--surface); }
+.store-shell .lv-page .data-table tbody tr:hover { background: var(--surface-soft); }
+.store-shell .lv-page .lv-waiting { color: var(--muted); }
+.store-shell .bento-start-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 @media (max-width: 850px) {
   .store-shell .dashboard-frame { grid-template-columns: minmax(0, 1fr); }

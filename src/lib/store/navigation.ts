@@ -1,5 +1,5 @@
 import {
-  BadgeCheck, Bell, Building2, Calculator, CalendarClock, FileText, FileUp, History, Home, Inbox, LifeBuoy,
+  BadgeCheck, Bell, Building2, Calculator, CalendarClock, FileText, History, Home, Inbox, LifeBuoy,
   LineChart, Megaphone, Monitor, Package, Receipt, SearchCheck, Settings, ShoppingBag, UserRound, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -45,6 +45,7 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
   const products = [
     ...(can("produtos_ler") ? [destination("/produtos", "Catálogo", "Consulte produtos, preços e variações cadastradas.")] : []),
     ...(can("estoque_ler") ? [destination("/produtos/estoque", "Estoque", "Confira o saldo das variações e os movimentos.")] : []),
+    ...(can("produtos_importar") ? [destination("/produtos/importar", "Importar produtos", "Importe produtos em lote e confira nomes e preços antes de aplicar.")] : []),
   ];
   const money = [
     ...(finance ? [destination("/financeiro", "Visão geral", "Acompanhe os indicadores financeiros da unidade.")] : []),
@@ -74,6 +75,7 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
         destination("/clientes", "Clientes", "Encontre o cadastro, o histórico da compra e as formas de contato."),
         destination("/clientes/incompletos", "A completar", "Informe o CPF ou CNPJ dos nomes trazidos do sistema antigo."),
         destination("/clientes/empresas", "Empresas (PJ)", "Consulte e cadastre contatos empresariais separados."),
+        ...(can("clientes_importar") ? [destination("/clientes/importar", "Importar clientes", "Importe cadastros e confira os dados antes de salvar.")] : []),
         ...(sell ? [destination("/consulta", "Buscar cliente pelo CPF", "Consulte o histórico interno pelo CPF.")] : [])),
         page(BadgeCheck, "/pre-aprovados", "Crédito pré-aprovado", "Veja as ofertas e validades disponíveis para os clientes.")] : []),
       ...(products.length ? [navModule("Produtos", Package, ...products)] : []),
@@ -98,7 +100,6 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
         destination("/agenda", "Agenda da loja", "Veja os contatos e retornos que precisam de acompanhamento."))] : []),
       ...(sell || can("caixa_lancar") ? [page(ShoppingBag, "/vendas-pagas", "Vendas pagas", "Registre ou consulte vendas pagas na loja.")] : []),
       ...(can("pos_venda_ler") ? [page(ShoppingBag, "/pos-venda", "Pós-venda", "Acompanhe laboratório, retirada, entrega, troca ou devolução.")] : []),
-      ...(can("produtos_importar") ? [page(FileUp, "/produtos/importar", "Importar produtos", "Importe produtos em lote e confira nomes e preços antes de aplicar.")] : []),
       ...(admin && multiUnit && !networkAdmin ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),
       navModule("Avisos", Bell,
         destination("/notificacoes", "Notificações", "Abra avisos de propostas, vendas e atendimentos."),

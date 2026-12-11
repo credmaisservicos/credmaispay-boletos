@@ -32,7 +32,7 @@ export async function loadStoreHome({ client, storeId, user, membership }: Await
       client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).in("status", ["submitted", "in_review"]),
       client.from("applications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "sale_completed"),
       seesMoney ? client.rpc("payout_summary", { p_store_id: storeId }) : { data: null, error: null },
-      client.from("store_fees").select("id, kind, amount_cents, due_on").eq("store_id", storeId).eq("status", "open").lte("due_on", today),
+      seesMoney ? client.from("store_fees").select("id, kind, amount_cents, due_on").eq("store_id", storeId).eq("status", "open").lte("due_on", today) : { data: null, error: null },
     ]),
     // Database aggregation keeps the daily indicators independent of the number of historic sales.
     client.rpc("store_home_summary", { p_store_id: storeId }),

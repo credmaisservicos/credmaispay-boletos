@@ -48,6 +48,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const payoutRows = (payoutSummary.data ?? []) as { status: string; amount_cents: number }[];
   const toReceive = payoutRows.filter((row) => ["awaiting_approval", "pending", "processing"].includes(row.status))
     .reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const payoutInReview = payoutRows.filter((row) => row.status === "failed")
+    .reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const payoutUnavailable = seesMoney && (Boolean(payoutSummary.error) || !Array.isArray(payoutSummary.data));
 
   type ActionItem = { row: (typeof actionable.rows)[number]; name: string; tone: "info" | "approved"; title: string; href: string; cta: string };
@@ -118,6 +120,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const notices = [
     dueSetup && <div key="setup" className="form-error" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline action-control">Pagar agora</Link></div>,
     !dueSetup && dueFees.length > 0 && <div key="fees" className="ob-card store-strip is-bad" role="alert"><span className="store-strip-icon" aria-hidden><Receipt size={18} /></span><span className="store-strip-text"><strong>{dueFees.length === 1 ? "Mensalidade do sistema vencida" : `${dueFees.length} mensalidades do sistema vencidas`}</strong><small>Total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}</small></span><Link href="/loja/mensalidade" className="ob-btn is-dark">Pagar com Pix</Link></div>,
+    seesMoney && payoutInReview > 0 && <Link key="payout-review" href="/loja/repasses?filtro=revisao" className="info-banner home-forms-banner">{formatCents(payoutInReview)} em recebimentos precisam de revisão. <strong>Abrir recebimentos</strong></Link>,
     canRead && Boolean(newForms) && <Link key="forms" href="/loja/fichas" className="info-banner home-forms-banner">{newForms === 1 ? "1 ficha online nova" : `${newForms} fichas online novas`} aguardando atendimento. <strong>Abrir fichas</strong></Link>,
     !summaryUnavailable && lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner home-forms-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay está cobrando; se o cliente procurar a loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
   ];
@@ -140,6 +143,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <span>{step.done ? step.label : <Link href={step.href}>{step.label}</Link>}<span className="screen-reader-only">{step.done ? ", feito" : ", pendente"}</span></span>
         <Link className="ob-chip" href={`/loja/tutorial/${step.guide}`} aria-label={`Guia: ${step.label}`}><BookOpen size={16} aria-hidden /> Guia</Link>
       </li>)}</ol>
+      {membership.role === "store_admin" && <div className="bento-start-links"><Link className="ob-chip" href="/loja/equipe">Convidar equipe</Link><Link className="ob-chip" href="/loja/divulgacao">Divulgar ficha online</Link></div>}
     </section>}
 
     <div className="bento-grid">

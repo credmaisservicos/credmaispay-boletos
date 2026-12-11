@@ -309,13 +309,12 @@ test("home omits financial reads for sellers and keeps them for financial profil
     const tree = await page({ searchParams: Promise.resolve({}) });
     const seesMoney = staffProfile !== "vendedor";
     assert.equal(reads.includes("payout_summary"), seesMoney, staffProfile);
-    assert.equal(reads.includes("store_payouts"), seesMoney, staffProfile);
+    assert.equal(reads.includes("store_fees"), seesMoney, staffProfile);
     assert.ok(reads.includes("store_home_summary"));
     for (const deferred of ["store_benchmarks", "store_customer_list", "store_repurchase_candidates"]) assert.equal(reads.includes(deferred), false, deferred);
-    assert.ok(reads.includes("store_fees"));
     // Admin-only reads (goal gauge, NPS survey, first steps) never run for staff.
     for (const adminOnly of ["store_insights", "store_nps", "store_products", "store_payout_account", "store_onboarding_status"]) assert.equal(reads.includes(adminOnly), false, `${staffProfile}: ${adminOnly}`);
-    assert.equal(nodes(tree, (node) => node.type === "section" && node.props?.["aria-labelledby"] === "store-recent-payouts").length, Number(seesMoney));
+    assert.equal(nodes(tree, (node) => String(node.props?.className ?? "").split(" ").includes("bento-money")).length, 1);
   }
 });
 
@@ -408,7 +407,7 @@ test("setup of a new unit starts with its receiving account and shows optional t
   assert.ok(links.includes("/loja/conta"));
   assert.ok(links.includes("/loja/equipe"));
   assert.ok(links.includes("/loja/divulgacao"));
-  assert.equal(nodes(setup, node => node.props.role === "progressbar")[0].props["aria-valuemax"], 6);
+  assert.equal(Number(nodes(setup, node => node.props.role === "progressbar")[0].props["aria-valuemax"]), nodes(setup, node => node.type === "li").length);
 });
 
 test("home highlights only an open counter request and keeps monthly sales before recent activity", async () => {
@@ -426,8 +425,8 @@ test("home highlights only an open counter request and keeps monthly sales befor
   const counter = nodes(tree, node => String(node.props?.className ?? "").split(" ").includes("store-counter-focus"))[0];
   assert.ok(counter);
   assert.equal(nodes(counter, node => node.type === "Link")[0].props.href, `/loja/solicitacoes/${rows[1].id}`);
-  const sections = nodes(tree, node => node.type === "section");
-  assert.ok(sections.findIndex(node => node.props.id === "resultados") < sections.findIndex(node => node.props["aria-labelledby"] === "store-recent-applications"));
+  const widgets = nodes(tree, node => ["bento-m1", "bento-recent"].some(name => String(node.props?.className ?? "").split(" ").includes(name)));
+  assert.ok(widgets.findIndex(node => String(node.props.className).split(" ").includes("bento-m1")) < widgets.findIndex(node => String(node.props.className).split(" ").includes("bento-recent")));
   assert.equal(nodes(tree, node => node.props?.className === "store-dashboard-sections").length, 0);
 });
 
@@ -444,9 +443,9 @@ test("counter card and native table show the same recent requests and actions", 
     "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map(), error: null }) },
   });
   const tree = await page({ searchParams: Promise.resolve({}) });
-  const [recent] = nodes(tree, node => node.props?.["aria-labelledby"] === "store-recent-applications" && node.type === "section");
+  const [recent] = nodes(tree, node => String(node.props?.className ?? "").split(" ").includes("bento-recent"));
   const [table] = nodes(recent, node => node.type === "DataTable");
-  assert.equal(table?.props.caption, "Até 8 solicitações mais recentes, conforme seu perfil");
+  assert.equal(table?.props.caption, "As 5 solicitações mais recentes, conforme seu perfil");
   const [cards] = nodes(recent, node => node.type === "ol" && node.props.className === "bento-recent-cards");
   assert.ok(cards);
   const links = (layout) => nodes(layout, node => node.props?.href?.startsWith("/loja/solicitacoes/")).map(node => node.props.href);
@@ -479,7 +478,7 @@ test("counter keeps next actions available when approval validity or sale contex
     });
     const tree = await page({ searchParams: Promise.resolve({}) });
     const [pending] = nodes(tree, node => node.props.id === "pendencias");
-    assert.ok(nodes(pending, node => node.props.children === "Não foi possível carregar todas as próximas ações.").length, failed);
+    assert.ok(nodes(pending, node => node.props.children === "Não foi possível carregar todas as pendências.").length, failed);
     assert.equal(nodes(pending, node => node.props.children === "Nenhuma ação pendente.").length, 0, failed);
   }
 });

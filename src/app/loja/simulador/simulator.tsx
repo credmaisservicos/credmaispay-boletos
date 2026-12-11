@@ -53,6 +53,7 @@ export function Simulator({ rates, commissionRateBps, storeName, products, maxIn
   }
 
   const shown = table.find((row) => row.count === pick) ?? table[Math.min(table.length - 1, 2)];
+  const prefill = shown ? `/loja/solicitacoes/nova?${new URLSearchParams({ valor: (saleCents / 100).toFixed(2), entrada: (entryCents / 100).toFixed(2), parcelas: String(shown.count), frequencia: frequency, origem: "simulador" })}` : null;
   // WhatsApp summary of the option on screen (wa.me without a number lets the store pick the contact).
   const describe = (option: { count: number; totalCents: number }) => formatInstallmentBreakdown(option.count, option.totalCents, cents => money.format(cents / 100));
   const whatsapp = valid && shown ? `Olá! Simulação do crediário na ${storeName}${product ? ` para ${products.find((item) => item.id === product)?.name}` : ""}:
@@ -112,7 +113,7 @@ Opção escolhida: ${describe(shown)} ${unit}, total a prazo ${money.format((sho
           </div>
         </fieldset>
         <p className="ob-quiet">As condições apresentadas são uma estimativa. A proposta passa por análise antes da aprovação.</p>
-        <div className="ob-acts mt-3"><a className="ob-btn !whitespace-normal" href={`https://wa.me/?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} className="shrink-0" aria-hidden /> Enviar ao cliente pelo WhatsApp</a></div>
+        <div className="ob-acts mt-3">{prefill && <Link className="ob-btn is-dark !whitespace-normal" href={prefill}>Criar solicitação com esta simulação</Link>}<a className="ob-btn !whitespace-normal" href={`https://wa.me/?text=${encodeURIComponent(whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} className="shrink-0" aria-hidden /> Enviar ao cliente pelo WhatsApp</a></div>
       </> : null}
     </section>
     </div>

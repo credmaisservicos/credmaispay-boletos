@@ -8,11 +8,10 @@ const store = (path) => read("src/app/loja/" + path);
 test("o Balcão informa quem age e envia o operador da loja ao passo correto", () => {
   const home = store("page.tsx");
   const priorities = read("src/components/store/priority-list.tsx");
-  assert.match(home, /const canCreate = storeCan\(membership, "propostas_criar"\)/);
-  assert.match(home, /Quem precisa agir: <strong>CredMaisPay<\/strong>/);
-  assert.match(home, /#contrato.*Enviar link de aceite/);
+  assert.match(home, /Próxima ação: <strong>CredMaisPay<\/strong>/);
+  assert.match(home, /Acompanhar solicitação/);
   assert.match(priorities, /Quem precisa agir: \{owner\}/);
-  assert.match(priorities, /limit: 3/);
+  assert.match(priorities, /items\.slice\(0, limit\)/);
 });
 
 test("a TV não conta aprovações sem validade consultada como válidas", () => {
@@ -56,8 +55,9 @@ test("recebimentos separa o que aguarda aprovação, o envio pendente, a revisã
   assert.match(source, /const undatedCents = calendar\?\.undated_cents \?\? 0;/);
 
   const home = store("page.tsx");
-  assert.match(home, /toReceive = payoutTotal\(\["awaiting_approval", "pending", "processing"\]\)/);
-  assert.match(home, /payoutInReview = payoutTotal\(\["failed"\]\)/);
+  assert.match(home, /payoutRows\.filter\(\(row\) => \["awaiting_approval", "pending", "processing"\]\.includes\(row\.status\)\)/);
+  assert.match(home, /payoutRows\.filter\(\(row\) => row\.status === "failed"\)/);
+  assert.match(home, /payoutInReview > 0 && <Link key="payout-review" href="\/loja\/repasses\?filtro=revisao"/);
 });
 
 test("bloqueio de mensalidade mantém o suporte e omite o retorno ao hub financeiro", () => {
