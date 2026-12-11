@@ -185,6 +185,10 @@ html[data-theme="contrast"]:root :is(.store-shell) {
 .store-shell .ob-hello h1 { margin: 0; color: var(--ink); font-size: clamp(24px, 2.2vw, 32px); font-weight: 650; letter-spacing: -0.04em; line-height: 1.15; }
 .store-shell .ob-hello p { max-width: 68ch; margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .store-shell .ob-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.store-shell .ob-acts .ob-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 550; text-decoration: none; box-shadow: var(--sh-shadow-xs); }
+.store-shell .ob-acts .ob-btn:hover { border-color: var(--line-strong); background: var(--surface-soft); }
+.store-shell .ob-acts .ob-btn.is-dark { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.store-shell .ob-acts .ob-btn.is-dark:hover { background: var(--brand-deep); }
 .store-shell .list-toolbar { display: grid; gap: 10px; margin: 0 0 14px; }
 .store-shell .lt-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--sh-shadow-xs); }
 .store-shell .lt-search { display: flex; align-items: center; gap: 8px; min-width: min(260px, 100%); min-height: 38px; flex: 1 1 240px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); }
@@ -229,6 +233,7 @@ html[data-theme="contrast"]:root :is(.store-shell) {
   .store-shell .ob-hello { align-items: flex-start; flex-direction: column; }
   .store-shell .ob-acts { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; }
   .store-shell .ob-acts > * { width: 100%; min-width: 0; min-height: 42px; padding-inline: 7px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+  .store-shell .ob-acts .ob-btn { min-height: 42px; padding-inline: 7px; font-size: 12px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
   .store-shell .ob-acts > :last-child { grid-column: 1 / -1; }
   .store-shell .lt-form { align-items: stretch; }
   .store-shell .lt-search { flex-basis: 100%; }
