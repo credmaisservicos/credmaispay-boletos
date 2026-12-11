@@ -1,14 +1,14 @@
 {
   "packageId": "com.sejacredmais.loja",
-  "name": "Crediário CredMaisPay",
-  "launcherName": "Crediário",
+  "name": "CredCompras Loja",
+  "launcherName": "CredCompras",
   "startUrl": "/loja",
   "themeColor": "#15171B",
   "backgroundColor": "#F3F5F8",
-  "fullScopeUrl": "https://crediario.sejacredmais.com/",
-  "webManifestUrl": "https://crediario.sejacredmais.com/manifest.webmanifest",
-  "iconUrl": "https://crediario.sejacredmais.com/brand/credmaispay-icon.png",
-  "host": "crediario.sejacredmais.com",
+  "fullScopeUrl": "https://credcompras.com/",
+  "webManifestUrl": "https://credcompras.com/manifest.webmanifest",
+  "iconUrl": "https://credcompras.com/brand/credcompras-512.png",
+  "host": "credcompras.com",
   "display": "standalone",
   "themeColorDark": "#000000",
   "navigationColor": "#000000",
@@ -26,5 +26,6 @@
     "alias": "android"
   },
   "additionalTrustedOrigins": [],
-  "features": {}
+  "features": {},
+  "maskableIconUrl": "https://credcompras.com/brand/credcompras-maskable.png"
 }

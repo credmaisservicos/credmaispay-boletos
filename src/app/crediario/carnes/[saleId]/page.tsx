@@ -67,7 +67,7 @@ export default async function SaleCarnetPage({ params, searchParams }: { params:
     operatorRole={membership.operator_role}
     staffProfile={"staff_profile" in membership ? membership.staff_profile : null}
     staffPermissions={"staff_permissions" in membership ? membership.staff_permissions : null}
-    operatorTools={area === "operator" && <><InstallApp variant="compact" /><TopbarTools /></>}>
+    operatorTools={area === "operator" && <><InstallApp variant="compact" operator /><TopbarTools /></>}>
     <PreviewStrip area={area} />
     <div className="page-content">
       <nav className="chip-row no-print !px-0" aria-label="Formato de impressão">

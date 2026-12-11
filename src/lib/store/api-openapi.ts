@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { publicSite } from "../public-site.ts";
 import { apiProblems, cursorParam, idempotencyParam, importBody, importResult, instant, legalBasisParam, limitParam,
   lookup, modeParam, paginated, problemDetails, product, sku } from "./api-contract.ts";
 
@@ -132,7 +133,7 @@ export function buildApiOpenApi() {
     } }];
   }));
   return { openapi: "3.1.0", info: { title: "API CredMaisPay", version: API_VERSION, description: "Integração por unidade: produtos, serviços, cadastros, parcelas e webhooks." },
-    servers: [{ url: "https://crediario.sejacredmais.com", description: "Produção (chaves cmp_live_)" }],
+    servers: [{ url: publicSite.origin, description: "Produção (chaves cmp_live_)" }],
     security: [{ storeBearer: [] }], components: { securitySchemes: { storeBearer: { type: "http", scheme: "bearer" },
       webhookSignature: { type: "apiKey", in: "header", name: "X-CredMaisPay-Signature", description: "HMAC-SHA256 sobre o carimbo de tempo em segundos, um ponto e o corpo UTF-8 original." } },
       schemas: { ProblemDetails: jsonSchema(problemDetails, "output") } }, paths, webhooks, "x-deprecation-policy": API_DEPRECATION };

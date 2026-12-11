@@ -6,20 +6,21 @@ import { AuthCard } from "../entrar/auth-card";
 import { panelForHost } from "./panel-host";
 
 export const metadata: Metadata = {
-  title: "Instalar CredMaisPay no computador",
-  description: "Abra o painel CredMaisPay como aplicativo no computador usando o Chrome ou o Microsoft Edge.",
+  title: "Instalar o aplicativo no computador",
+  description: "Abra o painel como aplicativo no computador usando o Chrome ou o Microsoft Edge.",
 };
 
 export default async function InstallPage() {
   const list = await headers();
-  const panel = panelForHost(list) === "operator" ? "painel do operador" : "painel da loja";
+  const operator = panelForHost(list) === "operator";
+  const panel = operator ? "painel do operador" : "painel da loja";
   const userAgent = list.get("user-agent") ?? "";
   const desktop = !/iphone|ipad|ipod|android/i.test(userAgent);
   const edge = desktop && /edg(?:e)?\//i.test(userAgent);
   const chrome = desktop && !edge && /chrome\//i.test(userAgent) && !/opr\//i.test(userAgent);
 
   return <AuthCard title={`Instalar o ${panel}`} description="Crie um atalho para abrir este painel em uma janela própria.">
-    <InstallApp variant="card" setupPage title="Instalar CredMaisPay" text="Usa o instalador do seu navegador." />
+    <InstallApp variant="card" setupPage operator={operator} title={operator ? "Instalar CredMaisPay" : "Instalar CredCompras"} text="Usa o instalador do seu navegador." />
     <Link href="/entrar" className="button-secondary mt-3 w-full" target="_blank" rel="noopener">Abrir no navegador</Link>
     <div className="mt-6 grid gap-3 border-t border-[var(--line)] pt-4 text-sm">
       <p className="text-muted">Se o botão Instalar não aparecer, adicione o painel pelo menu do navegador.</p>

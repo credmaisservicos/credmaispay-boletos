@@ -1,5 +1,6 @@
 import { OperatorDeadlineAlerts } from "@/components/operator/deadline-alerts";
 import Link from "next/link";
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
 import { InstallApp } from "@/app/cliente/install-app";
@@ -16,6 +17,12 @@ import "@/styles/operator-bento.css";
 import "@/styles/operator-motion.css";
 import "@/styles/shadcn.css";
 
+export const metadata: Metadata = {
+  title: "CredMaisPay Boletos",
+  applicationName: "CredMaisPay Boletos",
+  icons: { icon: "/favicon.ico" },
+};
+
 export default async function OperatorLayout({ children }: { children: ReactNode }) {
   const access = await loadOperatorAccess();
   if (access?.operatorFunction) return <>
@@ -29,7 +36,7 @@ export default async function OperatorLayout({ children }: { children: ReactNode
   const counts = loadOperatorCounts(context.client, context.user.id, operatorRole === "admin").catch(() => ({}));
   const notice = await loadPlatformNotice(context.client, context.membership);
   return <AppShell area="operator" navigationScope={context.user.id} role="operator" operatorRole={operatorRole} notice={notice} counts={counts}
-    operatorTools={<><InstallApp variant="compact" /><TopbarTools /></>}>
+    operatorTools={<><InstallApp variant="compact" operator /><TopbarTools /></>}>
     <RegisterServiceWorker area="panel" />
     <PreviewStrip area="operator" />
     <OperatorDeadlineAlerts />

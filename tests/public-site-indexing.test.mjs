@@ -29,3 +29,12 @@ test("public pages opt in to indexing while the root and demo opt out", () => {
     assert.equal(metadata.alternates.canonical, path);
   }
 });
+
+test("the production cutover can set a canonical origin for public pages", () => {
+  const site = loadTs("src/lib/public-site.ts", {}, { PUBLIC_SITE_URL: "https://credcompras.com" });
+  const imports = { "@/lib/public-site": site };
+  const sitemap = loadTs("src/app/sitemap.ts", imports).default();
+  const robots = loadTs("src/app/robots.ts", imports).default();
+  assert.deepEqual(sitemap.map(entry => entry.url), pages.map(path => `https://credcompras.com${path}`));
+  assert.equal(robots.sitemap, "https://credcompras.com/sitemap.xml");
+});

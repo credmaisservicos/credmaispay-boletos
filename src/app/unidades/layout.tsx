@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
 import StoreLayout from "@/app/loja/layout";
 import { getAccessContext } from "@/lib/auth/access";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import "@/styles/units.css";
 import "@/components/chronicle/theme.css";
@@ -17,7 +18,7 @@ export default async function UnitsLayout({ children }: { children: ReactNode })
   }
   return <div className="units-page">
     <RegisterServiceWorker area="panel" />
-    <header className="chronicle-page units-top"><strong>CredMaisPay</strong><form action={signOut}><button className="chronicle-button" type="submit">Sair</button></form></header>
+    <header className="chronicle-page units-top"><CredComprasIdentity /><form action={signOut}><button className="chronicle-button" type="submit">Sair</button></form></header>
     <main id="conteudo">{children}</main>
   </div>;
 }

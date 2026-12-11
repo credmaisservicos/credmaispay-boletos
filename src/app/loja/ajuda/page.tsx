@@ -106,7 +106,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
           {settings?.support_email && <p><Mail size={15} aria-hidden="true" /><a href={`mailto:${settings.support_email}`}>{settings.support_email}</a></p>}
           {canReadSupport && <Link className="chronicle-button" data-primary href="/loja/suporte">Meus chamados</Link>}
         </section>
-        <InstallApp title="Instale o painel da loja" text="Abra o CredMaisPay Loja direto da tela inicial do celular ou do computador." />
+        <InstallApp title="Instale o painel da loja" text="Abra o CredCompras direto da tela inicial do celular ou do computador." />
       </aside>
     </div>
   </div>;

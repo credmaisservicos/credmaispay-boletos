@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
 
+const brand = loadTs("src/lib/credcompras.ts");
+
 const host = { ADMIN_HOST: "operador.example.test", STORE_HOST: "loja.example.test" };
 const { panelForHost } = loadTs("src/app/instalar/panel-host.ts", {}, host);
 const origin = "https://loja.example.test";
@@ -11,11 +13,12 @@ async function panelManifest(domain) {
   const { default: manifest } = loadTs("src/app/manifest.ts", {
     "next/headers": { headers: async () => new Headers({ host: domain }) },
     "./instalar/panel-host": { panelForHost },
+    "@/lib/credcompras": brand,
   });
   return manifest();
 }
 
-const customerRoute = loadTs("src/app/cliente/manifest.webmanifest/route.ts");
+const customerRoute = loadTs("src/app/cliente/manifest.webmanifest/route.ts", { "@/lib/credcompras": brand });
 
 test("installed apps retain their IDs and launch the intended panel with an in-scope shortcut", async () => {
   const store = await panelManifest(host.STORE_HOST);
@@ -36,7 +39,10 @@ test("installed apps retain their IDs and launch the intended panel with an in-s
     assert.ok(destination.startsWith(`${scope}/`));
     assert.ok(existsSync(new URL(`../${page}`, import.meta.url)));
   }
+  assert.equal(store.name, "CredCompras Loja");
+  assert.equal(customer.name, "CredCompras Cliente");
   const operator = await panelManifest(host.ADMIN_HOST);
+  assert.equal(operator.name, "CredMaisPay Admin");
   assert.equal(operator.id, "/operador");
   assert.equal(operator.start_url, "/operador/fila");
   assert.equal(operator.scope, "/");
@@ -60,14 +66,30 @@ test("both install manifests reference real, labelled phone and desktop screensh
 
 test("the maskable icon is a separate square RGB asset used by both installed apps", async () => {
   const iconRoot = new URL("../public/brand/", import.meta.url);
-  const ordinary = readFileSync(new URL("app-icon-512.png", iconRoot));
-  const maskable = readFileSync(new URL("app-icon-maskable.png", iconRoot));
+  const ordinary = readFileSync(new URL("credcompras-512.png", iconRoot));
+  const maskable = readFileSync(new URL("credcompras-maskable.png", iconRoot));
   assert.ok(!ordinary.equals(maskable));
   assert.equal(maskable.toString("hex", 0, 8), "89504e470d0a1a0a");
   assert.deepEqual([maskable.readUInt32BE(16), maskable.readUInt32BE(20), maskable[25]], [512, 512, 2]);
   for (const manifest of [await panelManifest(host.STORE_HOST), await customerRoute.GET().json()]) {
     assert.deepEqual(manifest.icons.find(icon => icon.purpose === "maskable"), {
-      src: "/brand/app-icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable",
+      src: "/brand/credcompras-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable",
     });
+  }
+});
+
+test("Android packages use CredCompras and keep the installed package identities", () => {
+  for (const [area, scope, entry, manifest] of [
+    ["loja", "/", "/loja", "/manifest.webmanifest"],
+    ["cliente", "/cliente", "/cliente/inicio", "/cliente/manifest.webmanifest"],
+  ]) {
+    const config = JSON.parse(readFileSync(new URL(`../apps/android/${area}/twa-manifest.json`, import.meta.url), "utf8"));
+    assert.equal(config.packageId, `com.sejacredmais.${area}`);
+    assert.equal(config.host, "credcompras.com");
+    assert.equal(config.fullScopeUrl, `https://credcompras.com${scope}`);
+    assert.equal(config.startUrl, entry);
+    assert.equal(config.webManifestUrl, `https://credcompras.com${manifest}`);
+    assert.equal(config.iconUrl, "https://credcompras.com/brand/credcompras-512.png");
+    assert.equal(config.maskableIconUrl, "https://credcompras.com/brand/credcompras-maskable.png");
   }
 });

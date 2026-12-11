@@ -19,7 +19,7 @@ function runsAsInstalledApp() {
 /**
  * "Instalar app" button. Use the native browser prompt when available, with manual instructions as fallback.
  */
-export function InstallApp({ variant = "card", title = "Instale o app CredMaisPay", text = "Acesse suas parcelas e boletos direto da tela inicial do celular.", setupPage = false }: { variant?: "card" | "compact"; title?: string; text?: string; setupPage?: boolean }) {
+export function InstallApp({ variant = "card", title = "Instale o app CredCompras", text = "Acesse suas parcelas e boletos direto da tela inicial do celular.", setupPage = false, operator = false }: { variant?: "card" | "compact"; title?: string; text?: string; setupPage?: boolean; operator?: boolean }) {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [mode, setMode] = useState<"hidden" | "prompt" | "ios" | "desktop" | "installed">("hidden");
   const [help, setHelp] = useState(false);
@@ -77,7 +77,7 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
     {variant === "compact"
       ? <button type="button" className="capp-install-chip" onClick={install} aria-haspopup="dialog"><Download size={15} /> Instalar app</button>
       : <section className="capp-install">
-        <Image src="/brand/app-icon-192.png" alt="" width={48} height={48} />
+        <Image src={operator ? "/brand/app-icon-192.png" : "/brand/credcompras-192.png"} alt="" width={48} height={48} />
         <div><strong>{title}</strong><small>{text}</small></div>
         <button type="button" onClick={install} aria-haspopup="dialog"><Download size={16} /> Instalar</button>
       </section>}
@@ -89,7 +89,7 @@ export function InstallApp({ variant = "card", title = "Instale o app CredMaisPa
           <ol>
             <li><span><Share size={18} /></span>No Safari, toque em <strong>Compartilhar</strong> na barra de baixo.</li>
             <li><span><SquarePlus size={18} /></span>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
-            <li><span><Download size={18} /></span>Toque em <strong>Adicionar</strong>. O ícone da CredMaisPay aparece na sua tela.</li>
+            <li><span><Download size={18} /></span>Toque em <strong>Adicionar</strong>. O ícone do app aparece na sua tela.</li>
           </ol>
         </> : <>
           <h2>Instalar no computador</h2>

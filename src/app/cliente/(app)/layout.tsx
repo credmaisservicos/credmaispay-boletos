@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { cookies } from "next/headers";
@@ -25,8 +25,8 @@ import "./customer-finance.css";
 import "@/styles/shadcn.css";
 
 export const metadata: Metadata = {
-  title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "CredMaisPay", statusBarStyle: "default" }, icons: { apple: "/brand/apple-touch-icon.png" },
+  title: "Minha conta · CredCompras", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "CredCompras", statusBarStyle: "default" }, icons: { icon: "/brand/credcompras.ico", apple: "/brand/credcompras-192.png" },
 };
 export const viewport: Viewport = { themeColor: "#0a0a0a" };
 
@@ -42,7 +42,7 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
   const large = jar.get("cmp-font")?.value === "large";
   const notice = overview === "unavailable" ? null : <Suspense fallback={null}><NoticeIndicator /></Suspense>;
   const header = <header className="capp-top">
-    <Link href="/cliente/inicio" aria-label="CredMaisPay — início"><Image src="/brand/credmaispay.png" alt="" width={130} height={44} className="capp-logo-small" priority /></Link>
+    <Link href="/cliente/inicio" aria-label="CredCompras, início"><CredComprasIdentity /></Link>
     <div className="capp-top-actions"><HideValues initial={hidden} /><Link href="/cliente/avisos" className="capp-link-button" aria-label="Abrir avisos"><span className="capp-nav-icon"><Bell size={20} aria-hidden />{notice}</span></Link></div>
   </header>;
   // Database or network failure: keep the session and offer to try again (no redirect to the login).

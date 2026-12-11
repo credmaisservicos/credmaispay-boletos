@@ -3,9 +3,9 @@
 // Only immutable assets are cache-first: hashed build files (/_next/static), app icons and fonts.
 const OFFLINE = "/cliente-offline.html";
 // shortcut: old build files and replaced icons stay cached until STATIC is bumped; bump it when /brand changes.
-const STATIC = "cliente-static-v4";
+const STATIC = "cliente-static-v5";
 self.addEventListener("install", (event) => {
-  const assets = [OFFLINE, "/brand/app-icon-192.png"].map((path) =>
+  const assets = [OFFLINE, "/brand/credcompras-192.png"].map((path) =>
     new Request(new URL(path, self.location.origin), { credentials: "omit", cache: "reload" }));
   event.waitUntil(caches.open(STATIC).then((cache) => cache.addAll(assets)).then(() => self.skipWaiting()));
 });
@@ -33,8 +33,8 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* not JSON */ }
-  event.waitUntil(self.registration.showNotification(data.title || "CredMaisPay", {
-    body: data.body || "", icon: "/brand/app-icon-192.png", badge: "/brand/app-icon-192.png", data: { url: data.url || "/cliente/inicio" },
+  event.waitUntil(self.registration.showNotification(data.title || "CredCompras", {
+    body: data.body || "", icon: "/brand/credcompras-192.png", badge: "/brand/credcompras-192.png", data: { url: data.url || "/cliente/inicio" },
   }));
 });
 self.addEventListener("notificationclick", (event) => {

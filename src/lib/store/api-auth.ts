@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getServerSupabaseConfig } from "@/lib/supabase/env";
+import { CRED_COMPRAS_ORIGIN } from "@/lib/credcompras";
 import type { ApiKeyScope } from "@/lib/store/api-keys";
 
 const credential = /^Bearer (cmp_(live|test)_[A-Za-z0-9_-]{43})$/i;
@@ -26,7 +27,7 @@ export function apiEnvironment(supabaseUrl: string) {
     const productionDatabase = database.hostname === "api.sejacredmais.com";
     if (environment === "test") return !productionDatabase && (local || url.origin === "https://staging.sejacredmais.com") ? environment : null;
     return productionDatabase && database.protocol === "https:" && !database.port
-      && url.origin === "https://crediario.sejacredmais.com" ? environment : null;
+      && (url.origin === "https://crediario.sejacredmais.com" || url.origin === CRED_COMPRAS_ORIGIN) ? environment : null;
   } catch {
     return null;
   }

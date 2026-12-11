@@ -11,8 +11,8 @@ import "./login.css";
 import { AuthCard } from "../entrar/auth-card";
 
 export const metadata: Metadata = {
-  title: "Minha conta · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "CredMaisPay", statusBarStyle: "default" }, icons: { apple: "/brand/apple-touch-icon.png" },
+  title: "Minha conta · CredCompras", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "CredCompras", statusBarStyle: "default" }, icons: { icon: "/brand/credcompras.ico", apple: "/brand/credcompras-192.png" },
 };
 export const viewport: Viewport = { themeColor: "#ffffff" };
 

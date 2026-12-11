@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const storeDemoHref = demoEntryHref(productionHosts ? process.env.STORE_HOST : undefined, "loja");
   const operatorDemoHref = demoEntryHref(productionHosts ? process.env.ADMIN_HOST : undefined, "operador");
 
-  return <AuthCard title="Entrar na CredMaisPay" description="Acesso para lojas e operadores.">
+  return <AuthCard title="Entrar" description="Acesso para lojas e operadores.">
     <LoginForm key={notice} previewOnly={preview} notice={notice} noticeIsError={Boolean(loginError)} unitNoticeId={payoutNoticeUnit(unidade_aviso)} />
     <div className="auth-links">
       {!preview && <Link href="/recuperar-senha" className="auth-forgot-link">Esqueci minha senha</Link>}

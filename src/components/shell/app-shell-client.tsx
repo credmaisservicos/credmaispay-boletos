@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { CircleHelp, LogOut, Menu, Pin, Search, X, UserRound, LayoutGrid } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { PendingFeedback } from "@/components/pending-feedback";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -181,8 +182,8 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
       {menuOpen && <button type="button" className="sidebar-overlay" aria-label="Fechar menu" onClick={closeMenu} />}
       <aside id="app-navigation" ref={sidebarRef} className={`app-sidebar${menuOpen ? " is-open" : ""}`} inert={mobileViewport && !menuOpen} role={mobileViewport && menuOpen ? "dialog" : undefined} aria-modal={mobileViewport && menuOpen ? true : undefined} aria-label={mobileViewport && menuOpen ? "Menu de navegação" : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) closeMenu(); }}>
         <button type="button" className="sidebar-close" aria-label="Fechar menu" onClick={closeMenu}><X size={20} /></button>
-        <Link href={homeHref} className="sidebar-brand" aria-label={"CredMaisPay, in\u00edcio"}>
-          <BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span>
+        <Link href={homeHref} className="sidebar-brand" aria-label={area === "store" ? "CredCompras, início" : "CredMaisPay, início"}>
+          {area === "store" ? <CredComprasIdentity /> : <><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></>}
         </Link>
         <div className="sidebar-workspace">
           <span className="workspace-avatar">{area === "operator" ? "CP" : (storeName ?? "L").slice(0, 1).toUpperCase()}</span>
@@ -222,7 +223,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
         <header className="topbar">
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
           {area === "operator" && <Link href={homeHref} className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
-          <div className="topbar-brand"><span className="topbar-caption">CredMaisPay</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && storeName && <span className="topbar-context" title={storeName}>{storeName}</span>}</div>
+          <div className="topbar-brand"><span className="topbar-caption">{area === "store" ? "CredCompras" : "CredMaisPay"}</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && storeName && <span className="topbar-context" title={storeName}>{storeName}</span>}</div>
           <div className="topbar-actions">{topbarTools}
             {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, protocolo ou venda</label><input ref={storeSearchRef} id="store-search" name="q" type="search" placeholder="Cliente, protocolo ou venda" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} pinned={pinnedEntries} recent={recentEntries} onTogglePin={key ? togglePin : undefined} area={area} />}<RealtimeRefresh area={area} storeId={realtimeStoreId} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>

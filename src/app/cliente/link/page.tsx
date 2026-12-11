@@ -8,7 +8,7 @@ import { AuthCard } from "../../entrar/auth-card";
 import { CONTACT_PREFERENCES_PATH } from "@/lib/customer/contact-preferences";
 
 export const metadata: Metadata = {
-  title: "Entrar · CredMaisPay", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false }, referrer: "no-referrer",
+  title: "Entrar · CredCompras", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false }, referrer: "no-referrer",
 };
 export const viewport: Viewport = { themeColor: "#ffffff" };
 
