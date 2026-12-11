@@ -14,6 +14,10 @@
 
 /* Form: one checkbox, the name (already filled in the app), one big button. */
 .acc-form { display: grid; gap: 12px; }
+.acc-identity { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--acc-line); border-radius: 14px; background: var(--acc-soft); }
+.acc-identity h4, .acc-identity p { margin: 0; }
+.acc-identity h4 { font-size: 15px; line-height: 1.4; }
+.acc-identity > p { color: var(--acc-muted); font-size: 13px; line-height: 1.5; }
 .acc-form-heading { padding-top: 16px; border-top: 1px solid var(--acc-line); }
 .acc-form-heading h3 { margin: 0 0 6px; font-size: 18px; line-height: 1.4; }
 .acc-form-heading p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--acc-muted); }

@@ -8501,6 +8501,18 @@ export type Database = {
         Args: { p_sale_id: string; p_token: string }
         Returns: Json
       }
+      customer_contract_face_capture_info: {
+        Args: { p_sale_id: string; p_token: string }
+        Returns: Json
+      }
+      submit_customer_contract_face_capture: {
+        Args: { p_consent: boolean; p_document_sha256: string; p_frame_sha256: string[]; p_id: string; p_sale_id: string; p_token: string }
+        Returns: string
+      }
+      record_customer_contract_face_result: {
+        Args: { p_evidence: Json; p_face: string; p_id: string; p_spoof: string }
+        Returns: string
+      }
       customer_create_request: {
         Args: {
           p_kind: string

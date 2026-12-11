@@ -12,7 +12,7 @@ type Step = "idle" | "opening" | "camera" | "capturing" | "sending" | "done" | "
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Camera capture on the customer's own device. It only sends images: the verdict is computed and kept on the server. */
-export function CaptureForm({ token, contract }: { token: string; contract?: { sha256: string; documentOcr?: boolean } }) {
+export function CaptureForm({ token, contract, sessionContract, onSessionStatus }: { token: string; contract?: { sha256: string; documentOcr?: boolean }; sessionContract?: { saleId: string }; onSessionStatus?: (status: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const mounted = useRef(false);
@@ -105,6 +105,7 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
       const form = new FormData();
       form.set("consent", "yes");
       form.set("capture_source", "camera");
+      if (sessionContract) form.set("sale_id", sessionContract.saleId);
       if (contract && documentFront) {
         form.set("body_sha256", contract.sha256);
         if (contract.documentOcr && documentOcrConsent) form.set("document_ocr_consent", "yes");
@@ -127,13 +128,22 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
       stop();
       setStep("sending");
       announce("Enviando as fotos.");
-      const response = await fetch(contract ? `/api/identidade/contrato/${token}` : `/api/identidade/${token}`, { method: "POST", body: form });
+      const endpoint = sessionContract ? "/api/cliente/aceite/identidade" : contract ? `/api/identidade/contrato/${token}` : `/api/identidade/${token}`;
+      const response = await fetch(endpoint, { method: "POST", body: form });
       const payload = await response.json().catch(() => null);
       if (!mounted.current) return;
       if (response.ok && payload?.ok === true) {
         if (contract) {
           window.history.replaceState(null, "", "#contrato");
           window.location.reload();
+          return;
+        }
+        if (sessionContract) {
+          const status = payload.state === "ready" ? "ready" : "pending_review";
+          onSessionStatus?.(status);
+          setMessage(status === "ready" ? "Rosto confirmado. Agora aceite o contrato." : "Facial recebida; a conferência está em análise.");
+          setStep("done");
+          announce("Fotos recebidas para conferência.");
           return;
         }
         if (typeof payload.continueTo === "string" && /^\/cliente\/compras\/[0-9a-f-]{36}#contrato$/i.test(payload.continueTo)) setContinueTo(payload.continueTo);
@@ -160,8 +170,9 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
   }
 
   if (step === "done") return <div className="boleto-form">
-    <p className="info-banner" role="status">Recebemos suas fotos para conferência.</p>
-    {continueTo ? <><p>Agora você pode abrir o contrato da compra. A assinatura ainda depende das confirmações exigidas para ela.</p><div><Link className="button-primary" href={continueTo}>Ver contrato da compra</Link></div></> : <p>A loja segue com a proposta e envia o link do contrato quando ele estiver disponível.</p>}
+    {sessionContract && <p className="info-banner" role="status">{message || "A conferência facial foi recebida. Quando aprovada, você poderá aceitar o contrato aqui."}</p>}
+    {!sessionContract && <p className="info-banner" role="status">Recebemos suas fotos para conferência.</p>}
+    {sessionContract ? null : continueTo ? <><p>Agora você pode abrir o contrato da compra. A assinatura ainda depende das confirmações exigidas para ela.</p><div><Link className="button-primary" href={continueTo}>Ver contrato da compra</Link></div></> : <p>A loja segue com a proposta e envia o link do contrato quando ele estiver disponível.</p>}
   </div>;
   if (step === "closed") return <p className="form-error" role="alert">{message}</p>;
   const currentStep = step === "idle" || step === "opening" ? 1 : step === "camera" ? 2 : 3;
@@ -189,7 +200,9 @@ export function CaptureForm({ token, contract }: { token: string; contract?: { s
         setConsent(event.target.checked);
         if (!event.target.checked) { stop(); setStep("idle"); }
       }} />
-      <span>{contract
+      <span>{sessionContract
+        ? "Autorizo a CredMaisPay a capturar três imagens do meu rosto e compará-las com o documento de identidade já enviado na ficha para confirmar minha identidade neste contrato. As imagens ficam em armazenamento privado, vinculadas ao contrato e com acesso auditado, e não são apagadas automaticamente após a decisão. Se a conferência automática não for conclusiva, um analista autorizado poderá revisar as imagens em até 72 horas."
+        : contract
         ? "Autorizo a CredMaisPay a conferir minha identidade para esta assinatura, comparando automaticamente meu rosto com a foto do documento. Se a conferência automática não confirmar, um analista autorizado revisa as imagens por até 72 horas. As imagens ficam no armazenamento privado, vinculadas ao contrato e protegidas por acesso auditado; não são apagadas automaticamente após a decisão."
         : "Autorizo a CredMaisPay a comparar meu rosto, capturado agora pela câmera, com a foto do meu documento, apenas para conferir a identidade desta proposta. As imagens ficam no armazenamento privado, vinculadas à proposta e protegidas por acesso auditado; não são apagadas automaticamente."}</span>
     </label>
