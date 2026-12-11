@@ -3,7 +3,7 @@
 ## Referência atual
 
 - Data: 2026-12-11
-- Commit publicado e validado no sandbox: `82bdbaed` (Chronicle, marca CredCompras e revisão de segurança).
+- Commit publicado e validado no sandbox: `fdbb9c3b` (Chronicle, CredCompras, revisão de segurança e app do cliente).
 - Prévia do painel em `https://credcompras.com/loja`. A publicação em produção está pendente de acesso.
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
@@ -293,6 +293,14 @@ O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcomp
 | Solicitações e Fichas online | Solicitações manteve uma barra após seis trocas de aba, uso do histórico e aplicação de filtro. Fichas passou na fila, abas, filtros, seleção e menus em 320 a 1440 px. |
 | Configurações, busca e temas | Sete rotas de Configurações passaram em seis larguras de 320 a 1920 px. A busca conferiu 27 endereços e 85 campos visíveis. O seletor mostrou os quatro modos de aparência em 320 px. |
 | Financeiro | Detalhes de antecipação, QR de mensalidade de teste, metas, integrações e contratos foram conferidos em 390 e 1440 px. Os dois registros financeiros sintéticos criados para o teste foram removidos. |
+
+### App do cliente em celular
+
+- O build `fdbb9c3b` está publicado no sandbox. Corrige o acento do título padrão da compra no app e identifica o arquivo de calendário como CredCompras. Os identificadores dos eventos do calendário e o texto dos contratos são preservados.
+- O navegador móvel conferiu compras com e sem entrada. A abertura do termo em 320 px, o consentimento obrigatório e o PDF antes da assinatura passaram. A sessão antiga exigiu novo código, o servidor recusou o código e o nome incorretos, e o aceite foi registrado com nome, data e evidência. A entrega do código foi simulada com dados de QA. A verificação e o aceite usaram as rotas reais do sandbox.
+- O PDF assinado correspondeu ao hash do registro e exigiu sessão. O caminho para as parcelas, Pagamentos, Atendimento, Documentos, calendário, funcionamento offline e retorno à sessão passaram em navegador móvel. O estado de provedor indisponível exibiu a entrada pendente. As compras, sessões e PDFs sintéticos foram removidos.
+- Lint, TypeScript, build, 1.852 testes Node e 63 endereços autenticados passaram no candidato final. O lockfile e as migrations permanecem iguais aos da validação de segurança. A auditoria final de dependências retornou zero avisos.
+- O teste móvel foi executado em navegador. A instalação assinada em aparelho real, a associação Android no domínio de produção e os envios e pagamentos com provedores reais aguardam homologação. [Validação Android](../apps/android/README.md#roteiro-de-homologação-em-aparelho-real)
 
 ### Publicação e homologação
 

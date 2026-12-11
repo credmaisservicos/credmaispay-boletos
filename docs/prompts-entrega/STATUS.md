@@ -74,6 +74,8 @@ A marca CredCompras foi publicada e validada no sandbox no build `d7c0673c`. Os 
 
 A revisão final publicou `82bdbaed` no sandbox com as correções da auditoria de dependências e do empacotamento do ExcelJS. A auditoria final retornou zero avisos e as verificações autenticadas passaram. [Relatório de validação](../SAUDE-PLATAFORMA.md#relatório-de-validação-final-do-credcompras--11122026).
 
+O build `fdbb9c3b` inclui a validação do app do cliente no navegador móvel. Passaram o aceite com e sem entrada, o PDF protegido e os próximos passos da compra. O calendário usa a marca CredCompras e o título padrão da compra foi corrigido. [Validação do app do cliente](../SAUDE-PLATAFORMA.md#app-do-cliente-em-celular).
+
 ## Dependências para concluir a homologação
 
 - O Asaas de produção mantém os dados bancários pendentes. O estorno real depende da autorização de ação crítica no provedor. O teste da cobrança conjunta depende da liberação do QR Pix no sandbox. [Provas e estado da conta](../qa/homologacao-asaas.md)
