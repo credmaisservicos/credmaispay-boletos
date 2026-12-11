@@ -30,6 +30,7 @@ test("the root sends only an unconfigured local sandbox to the interactive demo"
     "next/navigation": { redirect },
     "next/headers": { headers: async () => new Headers() },
     "@/lib/supabase/env": { getPublicSupabaseConfig: () => configured ? {} : null },
+    "@/components/public-home": { PublicHome: "public-site" },
     "./instalar/panel-host": { panelForHost: () => panel },
     "next/link": { default: "link" },
     "react/jsx-runtime": { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },

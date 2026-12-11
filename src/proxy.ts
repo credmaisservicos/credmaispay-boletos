@@ -27,11 +27,6 @@ export async function proxy(request: NextRequest) {
   };
   const config = getPublicSupabaseConfig();
   const localSandbox = process.env.NODE_ENV === "development" && !config;
-  const requestHost = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().split(":")[0].toLowerCase();
-  const publicSiteHost = URL.parse(process.env.PUBLIC_SITE_URL ?? "")?.hostname.toLowerCase();
-  if (isSafeMethod(request.method) && request.nextUrl.pathname === "/" && publicSiteHost && requestHost === publicSiteHost) {
-    return NextResponse.rewrite(new URL("/public-home", request.url));
-  }
   const role = request.cookies.get(PREVIEW_ROLE_COOKIE)?.value ?? null;
   // A signed demo link (operator > Link de demonstração) turns the store preview on for this browser only.
   const demoPass = role !== "operator" && demoTokenSecondsLeft(request.cookies.get(DEMO_PASS_COOKIE)?.value) > 0;
