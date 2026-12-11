@@ -22,6 +22,8 @@ bash "$release/activate.sh" --check production "$release"
 bash "$release/activate.sh" production "$release"
 ```
 
+Se os hosts públicos do candidato forem diferentes dos que estão ativos, passe `ADMIN_HOST`, `ADMIN_HOST_ALIASES`, `STORE_HOST`, `STORE_HOST_ALIASES`, `CUSTOMER_HOST`, `APP_URL`, `PUBLIC_SITE_URL`, `PUBLIC_API_URL` e `NEXT_PUBLIC_SUPABASE_URL` no ambiente do comando `verify-candidate.sh`. O verificador usa esses valores somente no contêiner isolado; as chaves continuam sendo copiadas do app ativo.
+
 ## Pacote incremental
 
 Quando a imagem publicada veio deste fluxo local e o pacote completo daquela versão está disponível, use a imagem publicada como base da montagem incremental. Informe o diretório local com o manifesto e o `app.tar.gz` anteriores, e o digest da imagem publicada no Docker. O modo incremental herda a versão publicada em `--base`. As dependências e os arquivos rastreados devem continuar compatíveis com essa versão.
