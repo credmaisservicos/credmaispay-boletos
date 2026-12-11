@@ -29,6 +29,15 @@ As páginas de demonstração e dados de exemplo do Chronicle não são produto 
 4. Portar todos os módulos CredMais da loja por grupos, removendo o skin antigo de cada grupo e mantendo os fluxos funcionais.
 5. Validar navegação e fluxos de negócio, checks do projeto e capturas visuais no sandbox antes de avançar.
 
+## Andamento em 10/12/2026
+
+- Cópia integral do Chronicle v3.0.0 e referência MIT preservadas no sandbox.
+- Primeira camada visual aplicada ao shell, cabeçalhos, ações de módulo, filtros, tabelas e estados compartilhados da loja.
+- Prévia pública do sandbox atualizada até o commit `a9922596`; operador e produção não foram alterados.
+- Navegador autenticado conferido em Início e Produtos, nas larguras 1440 px e 390 px. A largura do documento ficou dentro da viewport nas duas telas.
+- A migração das telas CredMais ainda está em andamento; o critério de conclusão deste documento não foi atingido.
+- Lint, typecheck e build passaram. A suíte Node falhou em 14 testes da branch, incluindo expectativas de telas da loja e fluxos do simulador; resolver ou reconciliar esses contratos antes de declarar a branch saudável.
+
 ## Critérios de conclusão
 
 - As rotas CredMais existentes da loja usam o sistema visual Chronicle, sem a camada visual antiga.
