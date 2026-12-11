@@ -3,7 +3,7 @@
 ## Referência atual
 
 - Data: 2026-12-11
-- Commit validado no sandbox: `a98afa1d` (painel da loja Chronicle).
+- Commit publicado e validado no sandbox: `d7c0673c` (Chronicle e marca CredCompras).
 - Prévia do painel em `https://credcompras.com/loja`. A publicação em produção está pendente de acesso.
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
@@ -265,6 +265,12 @@ A correção `0ce99a39` deu chaves distintas à barra de filtros, à seleção e
 - Lint, TypeScript, 1.847 testes Node e o build com 327/327 rotas passaram no commit do candidato. Em PostgreSQL 16 descartável, 529 migrations foram aplicadas e os 285 arquivos SQL passaram. O candidato mantém os mesmos arquivos de banco e testes SQL dessa rodada.
 - A versão publicada abriu 63 endereços autenticados sem falha. Em 390 e 1920 px, Solicitações manteve uma única barra após seis trocas de aba, navegação pelo histórico e aplicação de filtro.
 - O plano local a seco encontrou zero migrations em relação ao último release de produção registrado, `73a833008b8f`. Produção respondeu à prontidão e os dois painéis retornaram HTTP 200 no login. O push ao GitHub foi recusado porque a chave do sandbox é somente leitura, e o computador Windows com os acessos configurados estava offline no Desktop Commander.
+
+## CredCompras no sandbox — 11/12/2026
+
+- O build `d7c0673c` aplica a marca fornecida no login, no painel da loja e no app do cliente. Inclui ícones de instalação, favicons e as quatro capturas dos manifestos web. O painel do operador preserva a identificação CredMaisPay.
+- Passaram lint, TypeScript, build e 1.850 testes Node. A prévia autenticada abriu 63 endereços sem falha. O navegador confirmou a marca, os manifestos e os ícones em 390 e 1440 px, incluindo Claro, Escuro e Alto contraste na navegação da loja.
+- O domínio `credcompras.com` segue no sandbox. A publicação está pendente de acesso de escrita ao GitHub, acesso SSH à VPS e transferência coordenada do DNS. O plano de release a seco tem zero migrations sobre o último release registrado. [Migração de domínio](../deploy/release/README.md#domínio-do-app-credcompras)
 
 ## Definition of done antes de outra feature
 
