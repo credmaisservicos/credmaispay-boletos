@@ -22,17 +22,17 @@ O túnel da aplicação e o da API precisam estar ativos juntos. Não publique e
 
 ## Domínio HTTPS do sandbox
 
-Os painéis de teste podem usar `credcompras.com` (loja), `admin.credcompras.com` (operador) e `api.credcompras.com` (Supabase). Esses nomes apontam somente para a VPS de sandbox `179.197.233.78`; não altere os hosts de produção.
+A prévia de QA usa `qa.credcompras.com` (site), `qa-admin.credcompras.com` (operador), `qa-loja.credcompras.com` (loja), `qa-cliente.credcompras.com` (cliente) e `qa-api.credcompras.com` (Supabase e API de parceiros). Todos apontam somente para a VPS sandbox `179.197.233.78`; os hosts de produção nunca são usados em QA.
 
-No DNS autoritativo do domínio, configure os três registros A para `179.197.233.78`: `@`, `admin` e `api`. Hoje os nameservers são `nebula.dns-parking.com` e `aurora.dns-parking.com` (Hostinger). Se a zona for migrada para Cloudflare, primeiro altere os nameservers no registrador e crie os mesmos registros A com o proxy desativado. Preserve registros MX e TXT. O A atual de `@` (estacionamento da Hostinger) deve ser substituído.
+Na zona DNS do Cloudflare, crie registros A para `qa`, `qa-admin`, `qa-loja`, `qa-cliente` e `qa-api`, todos para `179.197.233.78`, com proxy desativado para validação e emissão TLS do Caddy. Ao migrar os nameservers no registrador, preserve os registros MX e TXT e configure os hosts de produção em separado, com proxy Cloudflare ativo. Não direcione `credcompras.com`, `admin.credcompras.com`, `loja.credcompras.com`, `cliente.credcompras.com` ou `api.credcompras.com` ao sandbox.
 
-Depois que os três nomes resolverem para a VPS, rode como root no sandbox:
+Depois que os cinco nomes QA resolverem para a VPS, rode como root no sandbox:
 
 ```bash
 bash /opt/credmais-sandbox/current/deploy/sandbox/enable-domain.sh
 ```
 
-O script valida DNS e o marcador do sandbox, instala o Caddy oficial se necessário, publica somente os três hosts via HTTPS e abre no UFW apenas 80/443. Ele ajusta URLs privadas, reinicia Auth/API e cria uma build de produção para o domínio. O servidor `next dev` da porta 3100 continua só em loopback para desenvolvimento; a prévia pública roda em modo de produção na porta 3200, também em loopback. Postgres e Mailpit não são publicados. Certificados TLS são emitidos e renovados pelo Caddy.
+O script valida DNS e o marcador do sandbox, instala Caddy se necessário, publica os hosts QA por HTTPS e abre no UFW apenas 80/443. O app Next recebe site, loja, operador e cliente pela porta 3200; no host `qa-api`, `/api/v1/*` vai para Next e os caminhos Supabase continuam no gateway da porta 54321. O script ajusta URLs privadas e públicas, reinicia Auth/API e cria a prévia pública. O `r`next dev` na porta 3100 continua só em loopback. Postgres e Mailpit não são publicados. Caddy emite e renova os certificados TLS.
 
 Depois de novas mudanças no código, atualize a prévia pública:
 
@@ -92,7 +92,7 @@ Para selecionar qual branch aparece na porta 3100, execute no worktree remoto `b
 
 ## Ordem da instalação inicial
 
-Em uma reinstalação autorizada desta VPS: execute `bootstrap-host.sh` e `install-tools.sh` como root, cadastre no GitHub a chave pública de deploy gerada e execute `prepare-repository.sh` como `sandbox`. A preparação cria o link inicial `current` e instala a configuração com o hook SMS temporariamente desligado na primeira inicialização. Execute `start-platform.sh`, crie o marcador `SANDBOX`, execute `migrate.py`, `install-auth-hook.sh` e `configure-env.py`, reinicie a plataforma com a mesma rede/exclusões documentadas em `start-platform.sh`, instale a unidade systemd e rode `seed.mjs` com `node --env-file=/opt/credmais-sandbox/private/app.env`. O hook SMS precisa existir antes de tentar gerar códigos MFA. Nunca execute esses scripts na VPS de produção.
+Em uma reinstalação autorizada desta VPS: execute `bootstrap-host.sh` e `install-tools.sh` como root, cadastre no GitHub a chave pública de deploy gerada e execute `prepare-repository.sh` como `sandbox`. A preparação cria o link inicial `current` e instala a configuração com o hook SMS temporariamente desligado na primeira inicialização. Execute `start-platform.sh`, crie o marcador `SANDBOX`, execute `migrate.py`, `install-auth-hook.sh` e `configure-env.py`, reinicie a plataforma com a mesma rede/exclusões documentadas em `start-platform.sh`, instale a unidade systemd e rode `seed.mjs` com `r`node --env-file=/opt/credmais-sandbox/private/app.env`. O hook SMS precisa existir antes de tentar gerar códigos MFA. Nunca execute esses scripts na VPS de produção.
 
 O diretório privado e os dados persistentes não devem ser substituídos ao atualizar o código. A chave GitHub instalada permite clone/fetch; o push continua pelo contexto autenticado do coordenador local até configurar uma credencial remota com esse escopo.
 

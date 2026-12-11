@@ -10,7 +10,7 @@ py deploy/release/prepare.py --dry-run --base c0418e0 --output (Join-Path $env:T
 
 Uma imagem Linux mais antiga pode fornecer o runtime quando os arquivos de dependências, o Dockerfile, o rastreamento do Next.js e os documentos de contrato forem os mesmos do candidato. Informe o commit da imagem em `--runtime-base`. Ele precisa ser ancestral de `--base` e estar disponível na VPS com o rótulo de revisão correspondente. Reutilizar uma imagem mais antiga compatível evita acumular as camadas das publicações intermediárias. Se a configuração ou as dependências do runtime mudarem, prepare uma imagem Linux compatível na máquina de build adequada.
 
-O modo a seco produz o manifesto e o Dockerfile sem executar build, Docker ou SSH. Execute sem `--dry-run`, com `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` já configurados, para compilar, empacotar e gerar o SHA-256 do arquivo. Use um novo diretório a cada tentativa.
+O modo a seco produz o manifesto e o Dockerfile sem executar build, Docker ou SSH. Execute sem `--dry-run`, com `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_SITE_URL` e `PUBLIC_API_URL` configurados para produção, para compilar, empacotar e gerar o SHA-256 do arquivo. Use um novo diretório a cada tentativa.
 
 Num release autorizado, compare o inventário do banco com as migrations do manifesto. Envie o artefato, manifesto, Dockerfile e migrations conferidas ao diretório do release na VPS. Confira `sha256sum -c app.sha256`, extraia `app.tar.gz` e monte a imagem de cópia com a tag do manifesto e o rótulo `org.opencontainers.image.revision` apontando para o mesmo commit.
 
@@ -69,3 +69,20 @@ Para recriar a tag de rollback a partir do arquivo, execute `bash "$release/acti
 Para preparar uma recuperação em host isolado, use o [roteiro de recuperação](../../docs/runbooks/recuperacao-desastre.md) com o snapshot completo e a exportação da imagem validada.
 
 Depois de cada ativação em produção, `activate.sh` mantém em `/opt/crediario/releases` só as 15 pastas mais recentes, a atual e a apontada por `rollback-basis.txt`.
+
+## Domínios CredCompras
+
+A página institucional e as áreas do produto compartilham o app Next.js. O domínio raiz `credcompras.com` serve o site institucional; a aplicação redireciona os caminhos de operador, loja e cliente para seus hosts próprios. O host `api.credcompras.com` atende o Supabase no gateway existente e encaminha `/api/v1/*` para a API de parceiros no app.
+
+Configuração de produção no app:
+
+- `PUBLIC_SITE_URL=https://credcompras.com`
+- `PUBLIC_API_URL=https://api.credcompras.com`
+- `APP_URL=https://loja.credcompras.com`
+- `ADMIN_HOST=admin.credcompras.com`, `STORE_HOST=loja.credcompras.com`, `CUSTOMER_HOST=cliente.credcompras.com`
+- `ADMIN_HOST_ALIASES=adminboletos.sejacredmais.com`, `STORE_HOST_ALIASES=crediario.sejacredmais.com`
+- `NEXT_PUBLIC_SUPABASE_URL=https://api.credcompras.com`
+
+Antes de trocar o tráfego, mova os hosts de QA para `qa.credcompras.com`, `qa-admin.credcompras.com`, `qa-loja.credcompras.com`, `qa-cliente.credcompras.com` e `qa-api.credcompras.com`. Configure a zona no Cloudflare, replique os registros existentes e só então altere os nameservers no registrador. Os hosts de produção precisam ficar proxied pela Cloudflare, conforme `cloudflare-only` no Traefik. Em `api.credcompras.com`, crie um router de prioridade maior para `Host(...) && PathPrefix('/api/v1')` apontando ao app; o router geral do host continua apontando ao Kong. Mantenha as rotas antigas no mesmo serviço.
+
+Inclua os quatro hosts web novos e os aliases antigos nos redirecionamentos permitidos do Supabase Auth. O widget Turnstile deve aceitar os hosts de operador, loja e cliente novos e os antigos enquanto permanecerem ativos. Depois da mudança, confira login, MFA, recuperação de senha, passkeys novas, API OpenAPI, `/rest/v1/` anônimo (401), site, sitemap e aliases antigos antes de liberar o tráfego. Passkeys já cadastradas continuam associadas ao host antigo; no novo host o cliente entra por código e cadastra uma nova.

@@ -4,7 +4,9 @@ import { apiProblems, cursorParam, idempotencyParam, importBody, importResult, i
 
 export const API_VERSION = "1.1.0";
 export const API_DOCS_PATH = "/desenvolvedores";
-export const API_CONTRACT_PATH = "/api/v1/openapi.json";
+export const API_ORIGIN = new URL(process.env.PUBLIC_API_URL || "https://api.credcompras.com").origin;
+export const API_BASE_URL = `${API_ORIGIN.replace(/\/+$/, "")}/api/v1`;
+export const API_CONTRACT_PATH = `${API_BASE_URL}/openapi.json`;
 export const API_DEPRECATION = "Mudanças incompatíveis usam uma nova versão na URL. Um aviso de descontinuação informa a data com pelo menos 90 dias de antecedência.";
 
 type Parameter = { name: string; in: "header" | "query" | "path"; required: boolean; schema: z.ZodType; example?: string; description?: string };
@@ -132,7 +134,7 @@ export function buildApiOpenApi() {
     } }];
   }));
   return { openapi: "3.1.0", info: { title: "API CredMaisPay", version: API_VERSION, description: "Integração por unidade: produtos, serviços, cadastros, parcelas e webhooks." },
-    servers: [{ url: "https://crediario.sejacredmais.com", description: "Produção (chaves cmp_live_)" }],
+    servers: [{ url: API_ORIGIN, description: "Produção (chaves cmp_live_)" }],
     security: [{ storeBearer: [] }], components: { securitySchemes: { storeBearer: { type: "http", scheme: "bearer" },
       webhookSignature: { type: "apiKey", in: "header", name: "X-CredMaisPay-Signature", description: "HMAC-SHA256 sobre o carimbo de tempo em segundos, um ponto e o corpo UTF-8 original." } },
       schemas: { ProblemDetails: jsonSchema(problemDetails, "output") } }, paths, webhooks, "x-deprecation-policy": API_DEPRECATION };

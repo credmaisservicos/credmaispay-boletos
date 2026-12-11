@@ -23,10 +23,13 @@ export function apiEnvironment(supabaseUrl: string) {
     const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
     const database = new URL(supabaseUrl);
     // Staging replaces the built public URL, so identify production by its hostname.
-    const productionDatabase = database.hostname === "api.sejacredmais.com";
-    if (environment === "test") return !productionDatabase && (local || url.origin === "https://staging.sejacredmais.com") ? environment : null;
+    const productionDatabase = ["api.sejacredmais.com", "api.credcompras.com"].includes(database.hostname);
+    const qaStore = url.hostname.startsWith("qa-") && url.hostname === process.env.STORE_HOST?.toLowerCase();
+    if (environment === "test") return !productionDatabase && (local || url.origin === "https://staging.sejacredmais.com" || qaStore) ? environment : null;
+    const productionStoreOrigins = [process.env.STORE_HOST, ...(process.env.STORE_HOST_ALIASES ?? "").split(",")]
+      .filter((host): host is string => Boolean(host?.trim())).map(host => `https://${host.trim().toLowerCase()}`);
     return productionDatabase && database.protocol === "https:" && !database.port
-      && url.origin === "https://crediario.sejacredmais.com" ? environment : null;
+      && productionStoreOrigins.includes(url.origin) ? environment : null;
   } catch {
     return null;
   }

@@ -8,6 +8,7 @@ import { recentMfa } from "@/lib/auth/step-up";
 import { stepUpHref } from "@/lib/auth/step-up-target";
 import { isPreviewMode } from "@/lib/preview/client";
 import { API_KEY_SCOPES, STORE_INTEGRATIONS_PATH, type ApiKeyScope } from "@/lib/store/api-keys";
+import { API_BASE_URL } from "@/lib/store/api-openapi";
 import { requireStore } from "@/lib/store/context";
 import { storeWebhookKey } from "@/lib/store/webhook-key";
 import type { Database } from "@/lib/supabase/database.types";
@@ -34,7 +35,7 @@ export default async function StoreIntegrationsPage({ searchParams }: {
   const hasFactor = Boolean(verifiedFactor(user.factors) || verifiedFactor(user.factors, "phone"));
   const environment = process.env.STORE_API_ENVIRONMENT;
   const apiEnvironment = environment === "test" || environment === "live" ? environment : null;
-  const baseUrl = (() => { try { return new URL(process.env.APP_URL ?? "").origin; } catch { return null; } })();
+  const baseUrl = API_BASE_URL;
   const webhookEnvironment = !demo && (environment === "test" || environment === "live") && storeWebhookKey() ? environment : null;
   const [result, usageResult, claims, webhookEndpoints, webhookDeliveries] = await Promise.all([
     demo ? null : client.rpc("list_store_api_keys", { p_store_id: storeId }),

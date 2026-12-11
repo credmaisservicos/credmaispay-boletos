@@ -2,11 +2,10 @@ import "server-only";
 import { publicOrigin } from "@/lib/public-origin";
 
 /**
- * Relying party of the customer app: the store host (crediário), where /cliente is served.
- * Without STORE_HOST (single-host staging) it falls back to the public origin, never request.url (container address).
+ * Use only a configured app origin so passkeys remain bound to the host where they were registered.
  */
 export function passkeyRp(request: Request) {
-  const origin = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : publicOrigin(request);
+  const origin = publicOrigin(request);
   return { rpID: new URL(origin).hostname, origin };
 }
 

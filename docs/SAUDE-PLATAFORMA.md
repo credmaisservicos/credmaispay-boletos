@@ -75,6 +75,13 @@ Na rodada adicional sobre os serviços reais do Supabase, 284 arquivos passaram 
 
 A aplicação principal pode ser usada com o Codex já autenticado no Orca local, executando comandos via SSH. Executar o próprio agente na VPS requer autenticação separada naquele host. Serviços financeiros reais, bureau, envio externo de mensagens e IA paga continuam sem configuração no sandbox. Esses serviços não estão homologados por esta instalação.
 
+## Plataforma pública CredCompras — 11/12/2026
+
+- O site institucional está integrado no checkout e configurado para a raiz de `credcompras.com`; loja, cliente e operador usam `loja.credcompras.com`, `cliente.credcompras.com` e `admin.credcompras.com`. A API de parceiros usa `api.credcompras.com`; termos, privacidade/LGPD e exclusão de conta existentes foram ligados ao site. A publicação ainda não foi feita.
+- Endereços legados `crediario.sejacredmais.com`, `adminboletos.sejacredmais.com` e `api.sejacredmais.com` permanecem previstos como aliases.
+- A configuração e o deploy de produção aguardam acesso à zona Cloudflare e roteamento dos novos hosts para a VPS de produção. Os registros DNS atuais do domínio CredCompras servem o sandbox; não apontar esses registros diretamente para a VPS compartilhada.
+- O site estático original foi copiado para `public/credcompras-site/`; a pasta de origem do usuário não foi alterada. Ainda faltam validação final de build/release e ativação depois de preparar DNS/proxy.
+
 ## Definition of done antes de outra feature
 
 1. O ciclo principal tem uma prova automatizada e uma prova de navegador quando a mudança for visual.

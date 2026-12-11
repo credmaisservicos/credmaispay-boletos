@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getPublicSupabaseConfig, serverFetch } from "@/lib/supabase/env";
+import { configuredHosts, publicAppHosts } from "@/lib/public-app-hosts";
 import { DEMO_PASS_COOKIE, demoTokenSecondsLeft } from "@/lib/preview/demo-link";
 import { isAllowedPreviewRequest, PREVIEW_BROWSER_COOKIE, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES, shouldUsePreview } from "@/lib/preview/policy.mjs";
 import { sealQuery } from "@/lib/security/document-ref.mjs";
@@ -26,6 +27,11 @@ export async function proxy(request: NextRequest) {
   };
   const config = getPublicSupabaseConfig();
   const localSandbox = process.env.NODE_ENV === "development" && !config;
+  const requestHost = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().split(":")[0].toLowerCase();
+  const publicSiteHost = URL.parse(process.env.PUBLIC_SITE_URL ?? "")?.hostname.toLowerCase();
+  if (isSafeMethod(request.method) && request.nextUrl.pathname === "/" && publicSiteHost && requestHost === publicSiteHost) {
+    return NextResponse.rewrite(new URL("/public-home", request.url));
+  }
   const role = request.cookies.get(PREVIEW_ROLE_COOKIE)?.value ?? null;
   // A signed demo link (operator > Link de demonstração) turns the store preview on for this browser only.
   const demoPass = role !== "operator" && demoTokenSecondsLeft(request.cookies.get(DEMO_PASS_COOKIE)?.value) > 0;
@@ -143,7 +149,7 @@ function allowsBrowserWrite(request: NextRequest) {
   if (!origin && (path === "/api/v1/produtos" || path === "/api/v1/clientes") && request.method === "POST" && !request.headers.has("cookie")
     && /^Bearer cmp_(live|test)_[A-Za-z0-9_-]{43}$/i.test(request.headers.get("authorization") ?? "")) return true;
   if (!origin) return false;
-  const panelHosts = [process.env.STORE_HOST, process.env.ADMIN_HOST].filter((host): host is string => Boolean(host));
+  const panelHosts = publicAppHosts();
   if (panelHosts.some(host => origin === `https://${host.toLowerCase()}`)) return true;
   if (!panelHosts.length && process.env.APP_URL) {
     try {
@@ -160,10 +166,10 @@ function isSafeMethod(method: string) {
   return ["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
 }
 
-/** Same rule as publicOrigin() (src/lib/public-origin.ts, server-only): configured panel host, else APP_URL. */
+/** Same rule as publicOrigin() (src/lib/public-origin.ts, server-only): configured app host, else APP_URL. */
 function proxyPublicOrigin(request: NextRequest) {
-  const allowed = [process.env.STORE_HOST, process.env.ADMIN_HOST].filter((host): host is string => Boolean(host));
-  const forwarded = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().toLowerCase();
+  const allowed = publicAppHosts();
+  const forwarded = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().split(":")[0].toLowerCase();
   if (allowed.includes(forwarded)) return `https://${forwarded}`;
   if (allowed.length) return `https://${allowed[0]}`;
   if (process.env.APP_URL) return new URL(process.env.APP_URL).origin;
@@ -198,25 +204,35 @@ function clearDemoCookies(response: NextResponse, shouldClear: boolean) {
 }
 
 /**
- * Production keeps the two panels on separate hosts (ADMIN_HOST for the operator, STORE_HOST for
- * stores). Each host has its own session cookie, and an area opened on the wrong host is redirected
- * to its own host. Without both variables (local development) nothing changes.
+ * Production separates operator, store and customer apps. Legacy hosts continue serving old links.
  */
 function panelHostRedirect(request: NextRequest, configured: boolean) {
   const adminHost = process.env.ADMIN_HOST?.toLowerCase();
   const storeHost = process.env.STORE_HOST?.toLowerCase();
+  const customerHost = process.env.CUSTOMER_HOST?.toLowerCase();
   if (!adminHost || !storeHost) return null;
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().split(":")[0].toLowerCase();
+  const storeAliases = configuredHosts("STORE_HOST_ALIASES");
+  const adminHosts = configuredHosts("ADMIN_HOST", "ADMIN_HOST_ALIASES");
+  const storeHosts = configuredHosts("STORE_HOST", "STORE_HOST_ALIASES");
   const { pathname, search } = request.nextUrl;
   if (pathname === "/" && !configured) return null;
   const to = (targetHost: string, path: string) => NextResponse.redirect(new URL(`https://${targetHost}${path}`), 308);
 
-  if (host === storeHost) {
+  if (customerHost && host === customerHost) {
+    if (pathname === "/") return to(customerHost, `/cliente${search}`);
     if (pathname === "/operador" || pathname.startsWith("/operador/")) return to(adminHost, `${pathname}${search}`);
-    if (pathname === "/") return to(storeHost, "/loja");
-  } else if (host === adminHost) {
     if (pathname === "/loja" || pathname.startsWith("/loja/") || pathname === "/rua" || pathname.startsWith("/rua/")) return to(storeHost, `${pathname}${search}`);
-    if (pathname === "/") return to(adminHost, `/operador${search}`);
+  } else if (storeHosts.includes(host)) {
+    if (pathname === "/operador" || pathname.startsWith("/operador/")) return to(adminHost, `${pathname}${search}`);
+    if (!storeAliases.includes(host) && customerHost && (pathname === "/cliente" || pathname.startsWith("/cliente/"))) return to(customerHost, `${pathname}${search}`);
+    if (pathname === "/") return to(host, "/loja");
+    if (storeAliases.includes(host) && (pathname === "/loja" || pathname.startsWith("/loja/") || pathname === "/rua" || pathname.startsWith("/rua/"))) return to(storeHost, `${pathname}${search}`);
+  } else if (adminHosts.includes(host)) {
+    if (pathname === "/loja" || pathname.startsWith("/loja/") || pathname === "/rua" || pathname.startsWith("/rua/")) return to(storeHost, `${pathname}${search}`);
+    if (customerHost && (pathname === "/cliente" || pathname.startsWith("/cliente/"))) return to(customerHost, `${pathname}${search}`);
+    if (pathname === "/") return to(host === adminHost ? adminHost : host, `/operador${search}`);
+    if (host !== adminHost && (pathname === "/operador" || pathname.startsWith("/operador/"))) return to(adminHost, `${pathname}${search}`);
   }
   return null;
 }
@@ -241,5 +257,5 @@ function previewAreaRole(request: NextRequest, next: () => NextResponse) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|brand/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|brand/|credcompras-site/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

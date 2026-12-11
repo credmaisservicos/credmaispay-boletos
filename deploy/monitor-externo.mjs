@@ -1,10 +1,17 @@
 import { pathToFileURL } from "node:url";
 
 const endpoints = [
+  { name: "site", url: "https://credcompras.com/", kind: "site" },
+  { name: "operador-novo", url: "https://admin.credcompras.com/entrar", kind: "login" },
+  { name: "loja-nova", url: "https://loja.credcompras.com/entrar", kind: "login" },
+  { name: "cliente-novo", url: "https://cliente.credcompras.com/cliente", kind: "login" },
+  { name: "api-parceiros", url: "https://api.credcompras.com/api/v1/openapi.json", kind: "openapi" },
+  { name: "supabase-novo", url: "https://api.credcompras.com/rest/v1/", kind: "api" },
   { name: "operador", url: "https://adminboletos.sejacredmais.com/entrar", kind: "login" },
   { name: "loja", url: "https://crediario.sejacredmais.com/entrar", kind: "login" },
+  { name: "cliente-alias", url: "https://crediario.sejacredmais.com/cliente", kind: "login" },
   { name: "api", url: "https://api.sejacredmais.com/rest/v1/", kind: "api" },
-  { name: "prontidao", url: "https://adminboletos.sejacredmais.com/api/ready", kind: "ready" },
+  { name: "prontidao", url: "https://admin.credcompras.com/api/ready", kind: "ready" },
 ];
 
 async function checkEndpoint({ name, url, kind }, mode, fetcher) {
@@ -21,7 +28,9 @@ async function checkEndpoint({ name, url, kind }, mode, fetcher) {
     }
     const available = response.status === 200 && (
       kind === "ready" ? /^\s*\{\s*"ready"\s*:\s*true\s*\}\s*$/.test(body)
-        : mode === "live" && body.includes('class="auth-page"')
+        : kind === "site" ? body.includes("<title>CredCompras | Crediário para sua loja</title>")
+          : kind === "openapi" ? /"openapi"\s*:\s*"3\.1\.0"/.test(body)
+            : mode === "live" && body.includes('class="auth-page"')
     );
     return { name, http: response.status, status: available ? "available" : "failed" };
   } catch {
