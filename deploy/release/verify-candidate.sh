@@ -85,10 +85,11 @@ preview=crediario-boletos-demo-$short
 docker container inspect "$candidate" >/dev/null 2>&1 && exit 3
 docker container inspect "$preview" >/dev/null 2>&1 && exit 3
 envfile=$(mktemp "$PWD/check-env.XXXXXXXX")
+hostfile=$(mktemp "$PWD/check-hosts.XXXXXXXX")
 candidate_started=false
 preview_started=false
 cleanup() {
-  rm -f -- "$envfile"
+  rm -f -- "$envfile" "$hostfile"
   if "$candidate_started"; then docker rm -f "$candidate" >/dev/null 2>&1 || true; fi
   if "$preview_started"; then docker rm -f "$preview" >/dev/null 2>&1 || true; fi
 }
@@ -96,8 +97,8 @@ trap cleanup EXIT
 app=$(coolify_container x9b64rxmrc4pq6e6smuakwiv app)
 docker inspect "$app" --format '{{json .Config.Env}}' |
   python3 -I -c '
-import json, sys
-import os
+import json, os, re, sys
+from urllib.parse import urlsplit
 env = dict(item.split("=", 1) for item in json.load(sys.stdin) if "=" in item)
 required = ("ADMIN_HOST", "STORE_HOST", "CUSTOMER_HOST", "APP_URL", "PUBLIC_SITE_URL", "PUBLIC_API_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY")
 optional = ("ADMIN_HOST_ALIASES", "STORE_HOST_ALIASES", "SUPABASE_INTERNAL_URL", "SUPABASE_REST_INTERNAL_URL", "SUPABASE_AUTH_INTERNAL_URL")
@@ -106,13 +107,33 @@ for key in overrides:
     if os.environ.get(key):
         env[key] = os.environ[key]
 assert all(env.get(key) for key in required), "candidate configuration is incomplete"
+hostname = re.compile(r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*\Z", re.IGNORECASE)
+for key in ("ADMIN_HOST", "STORE_HOST", "CUSTOMER_HOST", "ADMIN_HOST_ALIASES", "STORE_HOST_ALIASES"):
+    for value in env.get(key, "").split(","):
+        if value:
+            assert hostname.fullmatch(value.strip()), "invalid host: " + key
+for key in ("APP_URL", "PUBLIC_SITE_URL", "PUBLIC_API_URL", "NEXT_PUBLIC_SUPABASE_URL"):
+    parsed = urlsplit(env[key])
+    assert parsed.scheme == "https" and parsed.hostname and hostname.fullmatch(parsed.hostname), "invalid URL: " + key
+    assert parsed.path in ("", "/") and not parsed.query and not parsed.fragment and parsed.port is None, "URL must be an HTTPS origin: " + key
 for key in (*required, *optional):
     value = env.get(key)
     if value:
         assert isinstance(value, str) and "\r" not in value and "\n" not in value, key
         print(key + "=" + value)
+hosts = (
+    urlsplit(env["PUBLIC_SITE_URL"]).hostname,
+    env["CUSTOMER_HOST"],
+    env["ADMIN_HOST"],
+    env["STORE_HOST"],
+    *env.get("ADMIN_HOST_ALIASES", "").split(","),
+    *env.get("STORE_HOST_ALIASES", "").split(","),
+    "adminboletos.sejacredmais.com",
+    "crediario.sejacredmais.com",
+)
+open(sys.argv[1], "w", encoding="utf-8").write("\n".join(host for host in hosts if host) + "\n")
 print("ENABLE_PRODUCTION_DEMO_PREVIEW=false")
-' > "$envfile"
+' "$hostfile" > "$envfile"
 
 docker run --pull never --network none --env-file "$envfile" \
   --memory 512m --name "$candidate" --detach "$digest" >/dev/null
@@ -131,14 +152,29 @@ wait_for_http() {
 
 wait_for_http "$candidate" /entrar
 test "$(docker exec "$candidate" cat /app/.next/BUILD_ID)" = "$build_id"
-check_internal_login "$candidate" adminboletos.sejacredmais.com crediario.sejacredmais.com
-docker exec "$candidate" node -e '
+mapfile -t candidate_hosts < "$hostfile"
+site_host=${candidate_hosts[0]}
+customer_host=${candidate_hosts[1]}
+admin_host=${candidate_hosts[2]}
+check_internal_login "$candidate" "${candidate_hosts[@]:2}"
+docker exec "$candidate" node - "$site_host" "$customer_host" "$admin_host" <<'JS'
 const assert = require("node:assert/strict");
-const headers = { host: "adminboletos.sejacredmais.com" };
-fetch("http://127.0.0.1:3000/operador/saude", { headers, redirect: "manual", signal: AbortSignal.timeout(8_000) })
-  .then((reply) => { assert.equal(reply.status, 307); assert.match(reply.headers.get("location"), /\/entrar(?:$|\?)/); })
-  .catch((error) => { console.error(error.message); process.exitCode = 1; });
-'
+const [siteHost, customerHost, adminHost] = process.argv.slice(2);
+async function check() {
+  const site = await fetch("http://127.0.0.1:3000/", { headers: { host: siteHost }, signal: AbortSignal.timeout(8_000) });
+  assert.equal(site.status, 200, siteHost + " public root");
+  assert.match(await site.text(), /CredCompras/);
+  const customer = await fetch("http://127.0.0.1:3000/cliente", { headers: { host: customerHost }, signal: AbortSignal.timeout(8_000) });
+  assert.equal(customer.status, 200, customerHost + " customer portal");
+  const operator = await fetch("http://127.0.0.1:3000/operador/saude", { headers: { host: adminHost }, redirect: "manual", signal: AbortSignal.timeout(8_000) });
+  assert.equal(operator.status, 307);
+  assert.match(operator.headers.get("location"), /\/entrar(?:$|\?)/);
+  console.log(siteHost + " public root HTTP 200");
+  console.log(customerHost + " customer portal HTTP 200");
+  console.log(adminHost + " operator authorization redirect HTTP 307");
+}
+check().catch((error) => { console.error(error.message); process.exitCode = 1; });
+JS
 docker rm -f "$candidate" >/dev/null
 candidate_started=false
 

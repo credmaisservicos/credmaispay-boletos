@@ -22,7 +22,7 @@ bash "$release/activate.sh" --check production "$release"
 bash "$release/activate.sh" production "$release"
 ```
 
-Se os hosts públicos do candidato forem diferentes dos que estão ativos, passe `ADMIN_HOST`, `ADMIN_HOST_ALIASES`, `STORE_HOST`, `STORE_HOST_ALIASES`, `CUSTOMER_HOST`, `APP_URL`, `PUBLIC_SITE_URL`, `PUBLIC_API_URL` e `NEXT_PUBLIC_SUPABASE_URL` no ambiente do comando `verify-candidate.sh`. O verificador usa esses valores somente no contêiner isolado; as chaves continuam sendo copiadas do app ativo.
+Se os hosts públicos do candidato forem diferentes dos que estão ativos, passe `ADMIN_HOST`, `ADMIN_HOST_ALIASES`, `STORE_HOST`, `STORE_HOST_ALIASES`, `CUSTOMER_HOST`, `APP_URL`, `PUBLIC_SITE_URL`, `PUBLIC_API_URL` e `NEXT_PUBLIC_SUPABASE_URL` no ambiente do comando `verify-candidate.sh`. O verificador valida hosts e URLs, testa os logins novos e antigos, o site na raiz e o portal do cliente no contêiner isolado; as chaves continuam sendo copiadas do app ativo.
 
 ## Pacote incremental
 
