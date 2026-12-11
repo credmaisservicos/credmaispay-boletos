@@ -1,20 +1,15 @@
 /* Store help center: scoped to .hc. Hero, help channels, then questions with a sticky side column. */
 .hc { display: grid; gap: 18px; }
-.hc-hero { padding: 28px 28px 24px; border-radius: var(--radius-card, 20px); background: var(--ink); color: var(--surface); }
-.hc-hero h1 { margin: 2px 0 6px; font-size: clamp(26px, 3vw, 34px); letter-spacing: -.03em; }
-.hc-hero p { margin: 0; max-width: 60ch; opacity: .8; }
-.hc-hero .hc-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
-
-.hc-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
-.hc-action { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px;
-  background: var(--surface); color: var(--ink); text-align: left; text-decoration: none; font: inherit; cursor: pointer; }
-.hc-action:hover { border-color: var(--ink); }
-.hc-action:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* Chronicle help cards and related questions. */
+.hc-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.hc .hc-action { flex-direction: row; align-items: center; min-height: 72px; border: 1px solid var(--line); text-align: left; text-decoration: none; cursor: pointer; }
+.hc .hc-action:hover { border-color: var(--line-strong); background: var(--surface-soft); }
+.hc-action > svg { flex: none; color: var(--brand); }
 .hc-action span { display: grid; gap: 2px; }
-.hc-action strong { font-size: 15px; }
+.hc-action strong { font-size: 15px; font-weight: 600; }
 .hc-action small { color: var(--muted); font-size: 13px; }
-.hc-action.is-primary { border-color: var(--ink); background: var(--ink); color: var(--surface); }
-.hc-action.is-primary small { color: inherit; opacity: .75; }
+.hc .hc-action.is-primary { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.hc-action.is-primary :is(small, svg) { color: inherit; }
 
 .hc-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 18px; align-items: start; }
 .hc-aside { position: sticky; top: 92px; display: grid; gap: 12px; }
@@ -24,19 +19,21 @@
 .hc-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 .hc-faq { display: grid; gap: 14px; min-width: 0; }
-.hc-search { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); }
-.hc-search:focus-within { border-color: var(--ink); }
-.hc-search input { flex: 1; min-width: 0; height: 52px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 16px; }
-.hc-clear { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 999px; background: var(--surface-soft); color: var(--ink); cursor: pointer; }
+.hc-search { position: relative; min-width: 0; }
+.hc-search > svg { position: absolute; z-index: 1; top: 50%; left: 12px; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
+.hc-search input { width: 100%; min-width: 0; min-height: 44px; padding-inline: 38px 12px; font-size: 16px; }
+.hc-search:has(.hc-clear) input { padding-inline-end: 46px; }
+.hc-search input::-webkit-search-cancel-button { display: none; }
+.hc-clear { position: absolute; top: 50%; right: 5px; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 999px; background: var(--surface-soft); color: var(--ink); cursor: pointer; }
 .hc-topics { display: flex; flex-wrap: wrap; gap: 8px; }
-.hc-topics button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.hc-topics button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.hc-topics button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.hc-topics button[aria-pressed="true"] { border-color: var(--line-strong); background: var(--surface-soft); color: var(--brand); }
 .hc-section-title { margin: 6px 0 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 .hc-group { display: grid; gap: 8px; }
 .hc-group h3 { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-size: 15px; font-weight: 700; color: var(--muted); }
 .hc-group-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--surface); color: var(--ink); }
-.hc-accordion { display: grid; border-radius: 16px; background: var(--surface); overflow: hidden; }
+.hc-accordion { display: grid; border-block: 1px solid var(--line); background: var(--surface); }
 .hc-accordion details + details { border-top: 1px solid var(--line); }
 .hc-accordion summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 12px 18px;
   font-weight: 650; cursor: pointer; list-style: none; }
@@ -58,13 +55,8 @@
 .hc-steps a:hover { background: var(--surface-soft); }
 .hc-steps strong { display: block; font-size: 14px; }
 .hc-steps small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.hc-step-number { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; background: var(--surface-soft); font-size: 13px; font-weight: 700; }
-.hc-shortcuts { display: grid; gap: 6px; }
-.hc-shortcuts a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--surface-soft); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }
-.hc-shortcuts a:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .hc-contact p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 14px; }
 .hc-contact a:not(.ob-btn) { color: var(--ink); font-weight: 600; }
-.hc-contact .ob-btn { justify-content: center; }
 
 /* Install card (shared InstallApp): a white store card with an ink button. */
 .hc .capp-install { background: var(--surface); color: var(--ink); }
@@ -78,7 +70,6 @@
   .hc-aside { position: static; }
 }
 @media (max-width: 640px) {
-  .hc-hero { padding: 22px 18px; }
   .hc-action { min-height: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { .hc-accordion summary svg { transition: none; } }

@@ -1,27 +1,25 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { requireStore } from "@/lib/store/context";
+import { storeCan } from "@/lib/store/permissions";
 
 export default async function StoreResourcesPage() {
-  await requireStore();
-
-  return <div className="page-content ob-page">
-    <header className="ob-hello">
-      <div><h1>Recursos do painel</h1><p>Encontre uma ferramenta ou consulte o passo a passo das rotinas da loja.</p></div>
-      <div className="ob-acts"><Link className="ob-btn is-dark" href="/loja/modulos">Ver todos os módulos</Link></div>
-    </header>
-    <section className="ob-card">
-      <h2>Aprender a usar o painel</h2>
-      <div className="inline-actions">
-        <Link className="ob-btn" href="/loja/tutorial/visao-geral">Visão geral</Link>
-        <Link className="ob-btn" href="/loja/tutorial">Guias por tarefa</Link>
-        <Link className="ob-btn" href="/loja/ajuda">Central de ajuda</Link>
-        <Link className="ob-btn" href="/loja/suporte?novo=1#novo">Enviar sugestão</Link>
+  const { membership } = await requireStore();
+  return <div className="chronicle-page">
+    <PageHeader title="Recursos do painel" description="Encontre ferramentas, guias e comunicados para a loja."
+      actions={<Link className="chronicle-button" data-primary href="/loja/modulos">Ver todos os módulos</Link>} />
+    <section className="chronicle-widget" aria-labelledby="resource-guides">
+      <div className="chronicle-widget-header"><h2 id="resource-guides">Guias do painel</h2></div>
+      <div className="chronicle-header-actions">
+        <Link className="chronicle-button" href="/loja/tutorial/visao-geral">Visão geral</Link>
+        <Link className="chronicle-button" href="/loja/tutorial">Guias por tarefa</Link>
+        <Link className="chronicle-button" href="/loja/ajuda">Central de ajuda</Link>
+        {storeCan(membership, "suporte_editar") && <Link className="chronicle-button" href="/loja/suporte?novo=1#novo">Enviar sugestão</Link>}
       </div>
     </section>
-    <section className="ob-card">
-      <h2>Avisos da CredMaisPay</h2>
+    <section className="chronicle-widget" aria-labelledby="resource-updates">
+      <div className="chronicle-widget-header"><h2 id="resource-updates">Avisos da CredMaisPay</h2><Link className="chronicle-button" href="/loja/comunicados">Ler comunicados</Link></div>
       <p>Campanhas, horários e mudanças no crediário.</p>
-      <Link className="ob-btn" href="/loja/comunicados">Ler comunicados</Link>
     </section>
   </div>;
 }

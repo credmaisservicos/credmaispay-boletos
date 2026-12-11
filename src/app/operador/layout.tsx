@@ -1,5 +1,6 @@
 import { OperatorDeadlineAlerts } from "@/components/operator/deadline-alerts";
 import Link from "next/link";
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
 import { InstallApp } from "@/app/cliente/install-app";
@@ -15,6 +16,12 @@ import "@/styles/operador-wave.css";
 import "@/styles/operator-bento.css";
 import "@/styles/operator-motion.css";
 import "@/styles/shadcn.css";
+
+export const metadata: Metadata = {
+  title: "CredMaisPay Boletos",
+  applicationName: "CredMaisPay Boletos",
+  icons: { icon: "/favicon.ico" },
+};
 
 export default async function OperatorLayout({ children }: { children: ReactNode }) {
   const access = await loadOperatorAccess();

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/chronicle/page-header";
 import { storeCan } from "@/lib/store/permissions";
 import { redirect } from "next/navigation";
 import { ProductForm } from "@/app/loja/produtos/product-form";
@@ -17,8 +18,8 @@ export default async function NewProductPage() {
   ]);
   const limit = Number(maxInstallments);
   const ready = !storeError && store && !limitError && Number.isInteger(limit) && limit >= 1 && limit <= 48;
-  return <div className="page-content ob-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Cadastro</StoreCrumb><h1>Novo produto ou serviço</h1></div></header>
+  return <div className="chronicle-page product-module">
+    <PageHeader title="Novo produto ou serviço" lead={<StoreCrumb parent="Produtos" href="/loja/produtos">Cadastro</StoreCrumb>} />
     {ready ? <ProductForm maxInstallments={limit} storeId={storeId} storeSegment={store.segment} defaultNiche={isNicheKey(store.segment) ? store.segment : null} niches={productFormNiches(store.segment)} />
       : <ErrorNote retry>Não foi possível confirmar o segmento da loja ou o limite de parcelas. Atualize antes de cadastrar um item.</ErrorNote>}
   </div>;

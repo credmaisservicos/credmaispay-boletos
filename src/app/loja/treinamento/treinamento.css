@@ -1,22 +1,26 @@
-/* Training: a path with progress, then the lessons. */
-.ob-card.tr-track { border-top: 4px solid var(--ink); }
-/* Path on the side (ring + steps), modules in the main column. */
-.tr-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.tr-layout { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .tr-layout > .tr-track { position: sticky; top: 76px; }
-.tr-modules { display: grid; gap: 12px; min-width: 0; }
-/* The ring fills from zero: --tr-v is a registered number so the conic gradient can animate. */
-@property --tr-v { syntax: "<number>"; inherits: false; initial-value: 0; }
-.tr-ring { --v: var(--tr-v); animation: tr-fill 1.1s cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes tr-fill { from { --tr-v: 0; } to { --tr-v: var(--tr-goal); } }
-.tr-modules .complete-card.is-done { box-shadow: inset 4px 0 0 var(--ink); }
-@media (max-width: 1000px) { .tr-layout { grid-template-columns: minmax(0, 1fr); } .tr-layout > .tr-track { position: static; } }
-@media (prefers-reduced-motion: reduce) { .tr-ring { animation: none; } }
-.tr-count { font-size: 28px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.tr-bar { height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
-.tr-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
-.tr-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.tr-steps a { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); text-decoration: none; }
-.tr-steps a > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); font-size: 12px; font-weight: 800; }
-.tr-steps .is-done a > span { background: var(--ink); color: var(--surface); }
-.tr-steps small { color: var(--muted); font-size: 12px; }
-@media (max-width: 600px) { .tr-steps a { grid-template-columns: 28px minmax(0, 1fr); } .tr-steps small { grid-column: 2; } }
+.tr-modules, .tr-module-list { display: grid; gap: 1rem; min-width: 0; }
+.tr-page .chronicle-widget-header { justify-content: flex-start; }
+.tr-page .chronicle-widget-header p { margin: .125rem 0 0; color: var(--muted); font-size: .875rem; }
+.tr-lesson { scroll-margin-top: 84px; }
+.tr-bar { width: 100%; height: .375rem; border: 0; border-radius: 999px; overflow: hidden; accent-color: var(--brand); background: var(--surface-soft); color: var(--brand); }
+.tr-bar::-webkit-progress-bar { background: var(--surface-soft); }
+.tr-bar::-webkit-progress-value { background: var(--brand); }
+.tr-bar::-moz-progress-bar { background: var(--brand); }
+.tr-steps { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
+.tr-steps a { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: .125rem .5rem; min-height: 48px; padding: .5rem; border-radius: var(--radius-control); background: var(--surface-soft); color: var(--ink); text-decoration: none; }
+.tr-steps a:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.tr-steps a > span { display: grid; place-items: center; grid-row: span 2; height: 24px; border-radius: 50%; background: var(--surface); font-size: .75rem; font-weight: 600; }
+.tr-steps .is-done a > span { background: var(--brand); color: var(--on-brand); }
+.tr-steps small { grid-column: 2; color: var(--muted); font-size: .75rem; }
+.tr-lesson .quiz { display: grid; gap: .75rem; }
+.tr-lesson .quiz fieldset { min-width: 0; margin: 0; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-control); }
+.tr-lesson .quiz legend { padding-inline: .25rem; font-weight: 600; }
+.tr-lesson .quiz label { display: flex; align-items: flex-start; gap: .5rem; min-height: 44px; padding: .5rem .375rem; border-radius: var(--radius-control); }
+.tr-lesson .quiz label:has(:checked) { background: var(--surface-soft); }
+.tr-lesson .quiz label input { flex: none; margin-top: .25rem; }
+@media (max-width: 900px) {
+  .tr-layout { grid-template-columns: minmax(0, 1fr); }
+  .tr-layout > .tr-track { position: static; }
+}

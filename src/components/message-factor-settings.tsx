@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { beginAccountFactor, removeAccountFactor } from "@/app/actions/account-security";
@@ -71,8 +72,9 @@ export function MessageFactorSettings({ initialFactor, guided = false }: { initi
   const step = pending ? 3 : open ? 1 : 0;
   const steps = ["Informe o celular com WhatsApp", "Receba o código de 6 dígitos", "Digite o código para confirmar"];
 
-  return <section className="detail-card" id="codigo-mensagem">
+  return <section className={guided ? "settings-card" : "detail-card"} id="codigo-mensagem">
     <div className="form-panel-heading"><span className="form-step"><MessageCircle size={15} /></span><div><h2>Verificação em duas etapas por WhatsApp</h2><p>Além da senha, a entrada pede um código de 6 dígitos enviado ao seu WhatsApp.</p></div></div>
+    {guided && <p><Link className="row-subtle-link" href="/loja/tutorial/verificacao-duas-etapas">Guia da verificação em duas etapas</Link></p>}
     {guided && !verified && <ol className="mf-steps" aria-label="Passos para ativar">{steps.map((label, index) => {
       const number = index + 1;
       const state = step > number ? "done" : step === number ? "current" : "todo";

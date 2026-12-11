@@ -5,8 +5,9 @@ import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-
 import { storeContactPhone, storeListPage } from "@/lib/store/list-filters";
 import { CustomerManagementMenu } from "@/components/customer-management-menu";
 import Link from "next/link";
-import { Cake, ChevronRight, Download, FilePlus2, FileUp, MessageCircle, Phone, UserPlus } from "lucide-react";
+import { Cake, Download, FileUp, ListFilter, MessageCircle, Phone, UserPlus } from "lucide-react";
 import { EmptyGuide } from "@/components/store/empty-guide";
+import { PageHeader } from "@/components/chronicle/page-header";
 import "./clientes.css";
 import { LiveSearchInput } from "./live-search";
 import { ErrorNote } from "@/components/ui";
@@ -22,11 +23,11 @@ import { hideCpf, hidePhone } from "@/lib/ui/masks";
 import { normalizeCustomerTag } from "@/lib/store/customer-tags";
 import { StoreSavedFilters } from "@/components/store/saved-filters";
 import { StoreToast } from "@/components/store/store-toast";
+import { PreviewDrawer, PreviewRows } from "@/components/store/preview-drawer";
 
 
-export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string; etiqueta?: string; visao?: string; ref?: string }> }) {
+export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string; etiqueta?: string; visao?: string; ref?: string; ver?: string }> }) {
   const { client, storeId, storeName, membership, user } = await requireStoreCan("clientes_ler");
-  const canSell = storeCan(membership, "propostas_criar");
   const canManage = storeCan(membership, "clientes_editar");
   const canExport = storeCan(membership, "clientes_exportar");
   const params = await searchParams;
@@ -58,6 +59,8 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     list = first.data; error = first.error; actualPage = 1;
   }
   const rows = (list ?? []) as CustomerRow[];
+  const selectedCustomer = rows.find((row) => row.id === params.ver) ?? null;
+  const canCreateRequest = storeCan(membership, "propostas_criar");
   const { data: actionStates, error: actionStatesError } = rows.length && storeCan(membership, "propostas_criar")
     ? await client.from("customers").select("id, archived_at").in("id", rows.map((row) => row.id))
     : { data: [], error: null };
@@ -67,6 +70,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const neighborhoods = ((hoods ?? []) as { neighborhood: string }[]).map((row) => row.neighborhood);
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const page = Math.min(pages, actualPage);
+  const previewPage = page > 1 ? String(page) : "";
   const link = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (rawQuery) search.set("q", rawQuery); if (params.filtro) search.set("filtro", params.filtro); if (bairro) search.set("bairro", params.bairro!); if (minSpentCents !== null) search.set("valor", params.valor!); if (tag) search.set("etiqueta", tag); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const value = search.toString(); return value ? `/loja/clientes?${value}` : "/loja/clientes"; };
 
   const listQuery = link({ pagina: page > 1 ? String(page) : "" }).split("?")[1] ?? "";
@@ -92,28 +96,26 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   /** Avatar tone by situation: late (red), bought before (ink), no purchase yet (grey). */
   const situation = (customer: CustomerRow) => customer.is_late ? { key: "late", label: "parcela em atraso" } : Number(customer.purchase_count) > 0 ? { key: "ok", label: "em dia" } : { key: "new", label: "sem compras" };
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-  return <div className="page-content store-list-page ob-page cl-page">
+  return <div className="chronicle-page chronicle-queue customers-module store-list-page cl-page">
     <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : null} />
-    <header className="ob-hello om-rise">
-      <div><h1>Clientes</h1><p>Encontre um cadastro para consultar compras, falar com o cliente ou abrir uma solicitação.</p></div>
-      <div className="ob-acts">
-        {storeCan(membership, "propostas_unidade") && <Link className="ob-btn" href="/loja/clientes/cadastros">Cadastro de clientes</Link>}
-        {canManage && <Link className="ob-btn is-dark" href="/loja/clientes/novo"><span className="ob-btn-icon"><UserPlus size={14} aria-hidden /></span> Cadastrar cliente</Link>}
+    <PageHeader title="Clientes" actions={<>
+        {storeCan(membership, "propostas_unidade") && <Link className="chronicle-button" href="/loja/clientes/cadastros">Cadastros pelo link</Link>}
         <ActionMenu label="Mais opções" title="Clientes">
           {canManage && <Link className="button-secondary" href="/loja/clientes/importar"><FileUp size={16} aria-hidden /> Importar planilha</Link>}
           {canExport && <><a className="button-secondary" href={exportHref}><Download size={16} aria-hidden /> Exportar CSV com os filtros aplicados</a><a className="button-secondary" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></>}
           {canManage && <a className="button-secondary" href={CUSTOMER_TEMPLATE} download="modelo-clientes.csv"><Download size={16} aria-hidden /> Baixar modelo de importação</a>}
-          {canSell && <Link className="button-secondary" href="/loja/recompra">Ver oportunidades de recompra</Link>}
         </ActionMenu>
-      </div>
-    </header>
+        {canManage && <Link className="chronicle-button" data-primary href="/loja/clientes/novo"><UserPlus size={16} aria-hidden /> Cadastrar cliente</Link>}
+    </>} />
     <PullRefresh />
-    <section className="ob-card cl-panel om-rise" aria-label="Lista de clientes">
-      <SearchForm to="/loja/clientes" className="cl-search" role="search">
-        <label className="text-sm font-semibold" htmlFor="customer-search">Buscar cliente</label>
-        <LiveSearchInput id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular…" />
-        <details className="cl-more" open={Boolean(filter || tag || bairro || minSpentCents !== null)}><summary className="ob-chip">Filtros da lista</summary>
-          <div className="store-filter-grid">
+    <section className="cl-workspace" aria-label="Lista de clientes">
+      <nav className="cl-views" aria-label="Visões da carteira">
+        {segments.slice(0, 3).map(({ key, label }) => <Link key={key} href={link({ filtro: key })} aria-current={filter === key ? "page" : undefined}>{label}</Link>)}
+      </nav>
+      <SearchForm to="/loja/clientes" className="lt-form" role="search" aria-label="Buscar clientes">
+        <LiveSearchInput id="customer-search" name="q" type="search" autoComplete="off" maxLength={100} defaultValue={rawQuery} placeholder="Nome, CPF ou celular" />
+        <details className="lt-more"><summary><ListFilter size={16} aria-hidden /> Filtros</summary>
+          <div className="lt-panel">
           <label className="store-filter-field" htmlFor="store-customer-segment">Grupo
             <select key={filter} id="store-customer-segment" name="filtro" defaultValue={filter}>{segments.map((item) => <option key={item.key} value={item.key}>{item.label}{item.key === "atraso" && lateCount > 0 ? " (" + lateCount + ")" : ""}</option>)}</select>
           </label>
@@ -122,7 +124,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
           </label>}
           <label className="store-filter-field" htmlFor="customer-neighborhood">Bairro<select id="customer-neighborhood" name="bairro" defaultValue={neighborhoods.find((name) => neighborhoodKey(name) === bairro) ?? ""}><option value="">Todos os bairros</option>{neighborhoods.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
           <label className="store-filter-field" htmlFor="customer-spent">Comprou a partir de (R$)<input id="customer-spent" name="valor" inputMode="decimal" autoComplete="off" defaultValue={params.valor ?? ""} placeholder="Ex.: 500,00" /></label>
-          <button className="button-secondary" type="submit">Aplicar filtros</button>
+          <div className="lt-panel-actions"><button className="chronicle-button" data-primary type="submit">Aplicar filtros</button></div>
         </div></details>
       </SearchForm>
       <StoreActiveFilters items={activeFilters} clearHref="/loja/clientes" />
@@ -136,34 +138,56 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
       {!error && rows.length === 0 && (filtered
         ? <EmptyGuide title="Nenhum cliente encontrado" text="Confira o nome ou CPF. Para voltar à lista completa, limpe os filtros acima." guide="lista-de-clientes" />
         : <EmptyGuide title="A loja ainda não tem clientes" text={canManage ? "Cadastre um cliente ou use Mais opções para importar vários de uma planilha." : "Os cadastros feitos pela equipe da loja aparecem aqui."} guide="cadastrar-cliente">
-          {canSell && <Link className="ob-btn" href="/loja/solicitacoes/nova">Abrir nova solicitação</Link>}
         </EmptyGuide>)}
-      {rows.length > 0 && <ul className="cl-list om-stagger">{rows.map((customer) => {
+      {rows.length > 0 && <PreviewRows><div className="cl-table-wrap overflow-x-auto" role="region" aria-label="Tabela de clientes" tabIndex={0}><table className="cl-table data-table store-cards" role="table" aria-label="Clientes desta página"><caption className="screen-reader-only">Clientes desta página</caption><thead className="store-card-table-head" role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Cliente</th><th scope="col" role="columnheader">Última atividade</th><th scope="col" role="columnheader" className="cl-number-heading">Compras</th><th scope="col" role="columnheader"><span className="screen-reader-only">Ações</span></th></tr></thead><tbody role="rowgroup">{rows.map((customer) => {
         const phone = storeContactPhone(customer.phone);
         const info = customer.last_status ? { status: customer.last_status, created_at: customer.last_at!, count: customer.application_count } : null;
         const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Venha conhecer as novidades da loja.` : `Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Podemos ajudar?`)}` : null;
-        const canRequest = canSell && !actionStatesError && archivedById.get(customer.id) === false;
         const state = situation(customer);
-        return <li key={customer.id} className={`cl-row${birthday ? " is-birthday" : ""}`}>
-          <span className={`cl-avatar is-${state.key}`} title={`Situação: ${state.label}`} aria-hidden>{initials(customer.full_name)}</span>
+        return <tr key={customer.id} role="row" className={`cl-row${birthday ? " is-birthday" : ""}`} data-preview-row data-preview={link({ ver: customer.id, pagina: previewPage })}>
+          <td role="cell"><div className="cl-person"><span className={`cl-avatar is-${state.key}`} title={`Situação: ${state.label}`} aria-hidden>{initials(customer.full_name)}</span>
           <div className="cl-main">
-            <Link href={`/loja/clientes/${customer.id}${detailSuffix}`} className="row-title cl-open">{customer.full_name}<ChevronRight size={16} aria-hidden /></Link>
+            <Link href={link({ ver: customer.id, pagina: previewPage })} className="row-title cl-open" data-preview-id={customer.id}>{customer.full_name}</Link>
             <small>CPF {hideCpf(customer.cpf)} · {hidePhone(customer.phone)}{[customer.neighborhood, customer.city].filter(Boolean).length ? ` · ${[customer.neighborhood, customer.city].filter(Boolean).join(" · ")}` : ""}</small>
             <span className="cl-tags">
-              {customer.purchase_count >= 2 && <span className="priority-tag !bg-[var(--good-soft)] !text-[var(--good)]">Recorrente · {customer.purchase_count} compras</span>}
-              {customer.is_late && <span className="priority-tag !bg-[var(--bad-soft)] !text-[var(--bad)]">Parcela em atraso</span>}
-              {info ? <><StoreApplicationStatus status={info.status} /><small>{formatDateTime(info.created_at)} · {info.count} proposta(s)</small></> : <small>Sem proposta ainda</small>}
+              {customer.purchase_count >= 2 && <span className="cl-tag is-good">Recorrente · {customer.purchase_count} compras</span>}
+              {customer.is_late && <span className="cl-tag is-bad">Parcela em atraso</span>}
             </span>
-          </div>
-          <strong className="cl-spent">{Number(customer.spent_cents) ? formatCents(Number(customer.spent_cents)) : "—"}<small>comprou</small></strong>
-          <div className="cl-actions">
-            {wa && <>{birthday ? <a href={wa} target="_blank" rel="noreferrer" className="ob-chip" aria-label={`Mandar mensagem de aniversário para ${customer.full_name} no WhatsApp`}><Cake size={14} aria-hidden /> Mandar mensagem</a> : <a href={wa} target="_blank" rel="noreferrer" className="icon-action" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}<a className="icon-action" href={`tel:+${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a></>}
-            {canRequest && <Link className="ob-chip" href={`/loja/solicitacoes/nova?cliente=${customer.id}`}><FilePlus2 size={14} aria-hidden /> Nova solicitação</Link>}
+          </div></div></td>
+          <td role="cell" data-label="Última atividade"><div className="cl-activity">{info ? <><StoreApplicationStatus status={info.status} /><small>{formatDateTime(info.created_at)} · {info.count} proposta(s)</small></> : <small>Sem proposta ainda</small>}</div></td>
+          <td role="cell" data-label="Compras" className="cl-purchases"><strong>{Number(customer.spent_cents) ? formatCents(Number(customer.spent_cents)) : "—"}</strong><small>{Number(customer.purchase_count)} {Number(customer.purchase_count) === 1 ? "compra" : "compras"}</small></td>
+          <td role="cell"><div className="cl-actions">
+            {wa && <>{birthday ? <a href={wa} target="_blank" rel="noreferrer" className="chronicle-button" aria-label={`Mandar mensagem de aniversário para ${customer.full_name} no WhatsApp`}><Cake size={14} aria-hidden /> Mandar mensagem</a> : <a href={wa} target="_blank" rel="noreferrer" className="icon-action" aria-label={`WhatsApp de ${customer.full_name}`} title="WhatsApp"><MessageCircle size={17} aria-hidden /></a>}<a className="icon-action" href={`tel:+${phone}`} aria-label={`Ligar para ${customer.full_name}`} title="Ligar"><Phone size={17} aria-hidden /></a></>}
             {canManage && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!} />}
-          </div>
-        </li>;
-      })}</ul>}
+          </div></td>
+        </tr>;
+      })}</tbody></table></div></PreviewRows>}
       <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} />
     </section>
+    {selectedCustomer && <PreviewDrawer id={selectedCustomer.id} title={selectedCustomer.full_name} closeHref={link({ ver: "", pagina: previewPage })}>
+      <div className="cl-preview-person">
+        <span className={`cl-avatar is-${situation(selectedCustomer).key}`} aria-hidden>{initials(selectedCustomer.full_name)}</span>
+        <div><strong>{selectedCustomer.full_name}</strong><span className={`cl-preview-state${selectedCustomer.is_late ? " is-late" : ""}`}>{selectedCustomer.is_late ? "Parcela em atraso" : Number(selectedCustomer.purchase_count) ? "Cliente recorrente" : "Sem compras registradas"}</span></div>
+      </div>
+      <dl className="cl-preview-contact">
+        <div><dt>CPF</dt><dd>{hideCpf(selectedCustomer.cpf)}</dd></div>
+        <div><dt>Telefone</dt><dd>{hidePhone(selectedCustomer.phone) || "Não informado"}</dd></div>
+        {([selectedCustomer.neighborhood, selectedCustomer.city].filter(Boolean).length > 0) && <div><dt>Localidade</dt><dd>{[selectedCustomer.neighborhood, selectedCustomer.city].filter(Boolean).join(" · ")}</dd></div>}
+      </dl>
+      <section className="cl-preview-account" aria-label="Resumo de compras">
+        <div><span>Total comprado</span><strong>{Number(selectedCustomer.spent_cents) ? formatCents(Number(selectedCustomer.spent_cents)) : "—"}</strong></div>
+        <div><span>Compras</span><strong>{Number(selectedCustomer.purchase_count)}</strong></div>
+      </section>
+      <section className="cl-preview-activity" aria-label="Última atividade">
+        <h3>Relacionamento com a loja</h3>
+        {selectedCustomer.last_status && selectedCustomer.last_at ? <div><StoreApplicationStatus status={selectedCustomer.last_status} /><p>{formatDateTime(selectedCustomer.last_at)} · {selectedCustomer.application_count} proposta(s)</p></div>
+          : <p>Este cliente ainda não tem solicitações de crédito.</p>}
+      </section>
+      <div className="chronicle-header-actions cl-preview-actions">
+        <Link className="chronicle-button" href={`/loja/clientes/${selectedCustomer.id}${detailSuffix}`}>Abrir ficha completa</Link>
+        {canCreateRequest && <Link className="chronicle-button" data-primary href={`/loja/solicitacoes/nova?cliente=${encodeURIComponent(selectedCustomer.id)}`}>Nova solicitação</Link>}
+        {storeContactPhone(selectedCustomer.phone) && <a className="chronicle-button" href={`https://wa.me/${storeContactPhone(selectedCustomer.phone)}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+      </div>
+    </PreviewDrawer>}
   </div>;
 }

@@ -1,26 +1,52 @@
-/* Promotion: the QR and the share actions come first. */
-.ob-card.dv-hero { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: start; gap: 20px; border-top: 4px solid var(--ink); }
-.dv-qr { width: 220px; max-width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: #fff; }
-.dv-qr svg { display: block; width: 100%; height: auto; }
-.dv-body { display: grid; gap: 12px; min-width: 0; }
-.dv-title { display: flex; align-items: center; gap: 10px; }
-/* A thin ink line sweeps the QR once, as if a phone camera were reading it. */
-.dv-qr-wrap { position: relative; overflow: hidden; border-radius: 18px; }
-.dv-scan { position: absolute; left: 8%; right: 8%; top: 0; height: 2px; border-radius: 2px; background: var(--ink); opacity: 0; animation: dv-scan 1.8s cubic-bezier(.4, 0, .2, 1) .3s 2 both; }
-@keyframes dv-scan { 0% { top: 8%; opacity: 0; } 15% { opacity: .7; } 85% { opacity: .7; } 100% { top: 92%; opacity: 0; } }
-.dv-kit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.dv-kit > * { min-width: 0; margin: 0; }
-.dv-campaign > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
-.dv-campaign > summary::-webkit-details-marker { display: none; }
-.dv-campaign[open] > summary { margin-bottom: 12px; }
-.dv-campaign[open] > summary svg { transform: rotate(180deg); }
-.dv-campaign .inline-actions { margin-top: 12px; }
-@media (max-width: 1000px) { .dv-kit { grid-template-columns: minmax(0, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .dv-scan { display: none; } }
-.dv-page .inline-actions > * { min-height: 44px; }
-.dv-body .row-subtle-link { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }
-@media (max-width: 700px) {
-  .ob-card.dv-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-  .dv-body { width: 100%; }
-  .dv-qr { width: 176px; }
+.dv-page :is(.promotion-workspace, .promotion-controls, .dv-kit, .dv-body) { display: grid; min-width: 0; gap: 1rem; }
+.dv-page .promotion-workspace { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+.dv-page .promotion-controls > p { margin: 0; }
+.dv-page .promotion-primary { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.dv-page .promotion-primary:hover { background: var(--brand); color: var(--on-brand); }
+.dv-page .chronicle-widget.dv-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem); align-items: start; }
+.dv-page .dv-title { font-size: 1rem; font-weight: 600; }
+.dv-page .dv-qr { width: 100%; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--chronicle-card-radius); background: white; }
+.dv-page .dv-qr svg { display: block; width: 100%; height: auto; }
+.dv-page .inline-actions { flex-wrap: wrap; }
+.dv-page .inline-actions > * { min-height: 2.75rem; white-space: normal; }
+.dv-page .promo-poster { margin: 0; max-width: 100%; overflow-wrap: anywhere; border-radius: var(--chronicle-card-radius); }
+.dv-page .dv-kit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.dv-page .dv-kit > section { border: 1px solid var(--line); background: var(--surface-soft); }
+.dv-page .dv-kit h2 { font-size: 1rem; font-weight: 600; }
+.dv-page .dv-campaign > summary { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.25rem; cursor: pointer; }
+.dv-page .dv-campaign > summary::-webkit-details-marker { display: none; }
+.dv-page .dv-campaign[open] > summary svg { transform: rotate(180deg); }
+.dv-page .dv-campaign .inline-actions { margin-top: 0.5rem; }
+.dv-page .dv-body .row-subtle-link { justify-self: start; display: inline-flex; min-height: 2.75rem; align-items: center; }
+.dv-page :is(.form-field, .store-filter-field, .pix-box) :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+@container (width < 59rem) {
+  .dv-page .promotion-workspace { grid-template-columns: minmax(0, 1fr); }
+  .dv-page .promo-poster { width: min(100%, 35rem); margin-inline: auto; }
+}
+
+@container (width < 38rem) {
+  .dv-page .dv-kit, .dv-page .chronicle-widget.dv-hero { grid-template-columns: minmax(0, 1fr); }
+  .dv-page .dv-qr-wrap { width: min(100%, 10rem); }
+  .dv-page .promo-poster { padding: 1rem; }
+}
+
+@media print {
+  .dv-page .promotion-workspace { display: block; }
+  .dv-page .promo-poster { width: auto; max-width: none; margin: 0 auto; padding: 10mm 6mm; }
+}
+
+.dv-page .promo-poster { grid-template-columns: minmax(0, 1fr); }
+.dv-page .promo-poster :is(.promo-logo, .promo-qr, .promo-steps) { max-width: 100%; }
+
+@media print {
+  .dv-page .promo-poster h2 { font-size: clamp(1.5rem, 7vw, 34pt); }
 }

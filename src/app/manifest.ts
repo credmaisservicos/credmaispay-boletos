@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
+import { credComprasIcons } from "@/lib/credcompras";
 import { panelForHost } from "./instalar/panel-host";
 
 const ICONS: MetadataRoute.Manifest["icons"] = [
@@ -7,11 +8,6 @@ const ICONS: MetadataRoute.Manifest["icons"] = [
   { src: "/brand/app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
   { src: "/brand/app-icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
   { src: "/brand/credmaispay-icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
-];
-const STORE_ICONS: MetadataRoute.Manifest["icons"] = [
-  { src: "/brand/app-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-  { src: "/brand/app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-  { src: "/brand/app-icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
 
 /**
@@ -24,9 +20,9 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   return admin
     ? { ...common, id: "/operador", name: "CredMaisPay Admin", short_name: "CredMais Admin", description: "Análise de crédito, cobrança, repasses e lojas do crediário.", start_url: "/operador/fila", scope: "/" }
     : {
-      ...common, id: "/loja", name: "CredMaisPay Loja", short_name: "CredMais Loja",
+      ...common, id: "/loja", name: "CredCompras Loja", short_name: "CredCompras",
       description: "Solicitações de crédito, vendas, cobranças e antecipações da sua loja.",
-      start_url: "/loja", scope: "/loja", icons: STORE_ICONS, categories: ["finance", "business"],
+      start_url: "/loja", scope: "/loja", icons: credComprasIcons, categories: ["finance", "business"],
       shortcuts: [{ name: "Nova solicitação", url: "/loja/solicitacoes/nova" }],
       screenshots: [
         { src: "/pwa/loja-celular.png", sizes: "390x844", type: "image/png", form_factor: "narrow", label: "Balcão da loja no celular" },

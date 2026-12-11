@@ -50,7 +50,6 @@ export function AppShell({ children, area, storeName, storeId, role, staffProfil
     roleLabel={ROLE_LABELS[role ?? (isStore ? "store_staff" : "operator")]}
     homeHref={isStore ? "/loja" : operatorHomeHref(operatorRole)} groups={groups.map(group => renderGroup(group, mobileHrefs))}
     helpGroup={isStore && !blocked ? renderGroup(storeHelpNavigation(member), []) : null} mobileHrefs={mobileHrefs}
-    canSell={isStore && storeCan(member, "propostas_criar")}
     realtimeStoreId={isStore && !blocked && storeCan(member, "propostas_ler") ? storeId : undefined}
     navigationKey={navigationKey} topbarTools={isStore ? unitSwitcher : operatorTools} storeTour={isStore && !blocked ? storeTour : undefined}>
     {children}

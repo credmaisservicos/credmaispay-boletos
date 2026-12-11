@@ -20,7 +20,7 @@ export function BulkPriceAdjustmentForm({ products, preview }: { products: Price
   });
   const anyChange = chosen.some(product => projected.has(product.id) && projected.get(product.id) !== product.price_cents);
   const ready = bps !== null && changes.length > 0 && !outsideLimits && anyChange && !preview;
-  return <form action={applyBulkProductPrices} className="ob-card grid gap-3">
+  return <form action={applyBulkProductPrices} className="chronicle-widget grid gap-3">
     <input type="hidden" name="adjustment_bps" value={bps ?? ""} />
     <input type="hidden" name="selection" value={JSON.stringify(changes)} />
     <div className="form-field">

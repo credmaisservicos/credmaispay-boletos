@@ -69,6 +69,6 @@ export default async function CustomerMorePage({ searchParams }: { searchParams:
     </details>
     <InstallApp />
     <form action="/api/cliente/sair" method="post"><button type="submit" className="capp-button is-secondary capp-logout"><LogOut size={18} aria-hidden /> Sair da conta</button></form>
-    <p className="capp-muted capp-account-footer">CredMaisPay · <a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a></p>
+    <p className="capp-muted capp-account-footer">CredCompras · <a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a></p>
   </>;
 }

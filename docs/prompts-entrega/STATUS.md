@@ -22,6 +22,64 @@ O release `73a833008b8f` está ativo na VPS de produção. A opção de cadastro
 
 No sandbox, `credcompras.com`, `admin.credcompras.com` e `api.credcompras.com` estão servidos por HTTPS. Só Caddy escuta nas portas públicas 80/443; Next e Supabase permanecem em loopback. Consulte o [`runbook do sandbox`](../../deploy/sandbox/README.md).
 
+## Migração Chronicle no sandbox — 11/12/2026
+
+Início da Loja (`/loja`) e Carteira de Clientes (`/loja/clientes`) foram publicados em sequência no domínio de sandbox. O build ativo de `5c841908` passou pelo lint, pela suíte Node (1.843 testes), pela compilação TypeScript, pela geração de 327 rotas e pelo navegador autenticado em desktop e celular. Confira a evidência e o escopo pendente no [baseline da plataforma](../SAUDE-PLATAFORMA.md).
+
+Configurações da loja também está publicado no sandbox, no build de `0e1bcf3b`. As sete seções têm navegação Chronicle e foram conferidas com sessão autenticada em desktop e celular. O salvamento de preferências de aviso foi validado e revertido na conta de QA.
+
+Lint e suíte Node aprovados, com 1.844 testes passando.
+
+A organização de Configurações foi atualizada no sandbox pelo build de `8bc74ee9`. Logo e credenciamento ficam em Dados da loja, push fica em Notificações e Conta de recebimento mostra o destino mascarado. Lint, TypeScript, build e 1.845 testes Node passaram. Veja a [validação no baseline](../SAUDE-PLATAFORMA.md).
+
+Os atalhos de Configurações passaram para os cartões relacionados no build de sandbox `e727a98b`. As sete telas foram conferidas em desktop e celular e 1.845 testes Node passaram.
+
+O acabamento de Configurações foi publicado no sandbox com o build `de296fa2`. O campo e o botão da busca em Equipe têm a mesma altura. O seletor e a navegação lateral adaptam-se à largura disponível, com conferência visual das sete rotas.
+
+Solicitações foi publicado no sandbox com o build `1a9142a4`. Fila, prévia, ficha, nova solicitação, venda e resumo adotam a apresentação Chronicle. O navegador conferiu cinco larguras e exportou o rascunho selecionado na unidade de QA. Venda aprovada, resumo e impressão foram conferidos em prévia somente leitura. Lint, TypeScript, 1.845 testes Node e build de 327 rotas passaram.
+
+O build `0ce99a39` do sandbox corrigiu a duplicação dos filtros de Solicitações. A troca de abas, o histórico e a aplicação de filtros foram verificados em desktop e celular.
+
+Fichas Online foi publicado no sandbox no build `051a623e`. Filtros, seleção e menu foram conferidos em quatro larguras. A equipe de QA validou descarte, restauração e abertura do formulário preenchido.
+
+Produtos e Etiquetas foram publicados no sandbox no build `73f07355`. A validação cobriu as nove telas, os diálogos, a alteração e restauração de preço, a entrada e o estorno no estoque e as prévias de CSV e NF-e.
+
+Clientes foi concluído no sandbox no build `f6a2c576`, incluindo as abas da ficha, telas auxiliares e diálogos. O navegador autenticado conferiu a busca, a prévia, as notas e a consulta interna de CPF na unidade de QA.
+
+Financeiro foi publicado no sandbox no build `120b182d`, com dez rotas conferidas em quatro larguras. A unidade de QA validou os filtros, a exportação, a impressão e os diálogos de abertura, suprimento e fechamento do caixa.
+
+Crédito pré-aprovado e Recompra foram publicados no sandbox no build `645493e8`. Foram conferidos ofertas para pessoas e empresas, busca, filtros, menu de contato e exportação filtrada sem documentos ou telefone.
+
+Orçamentos e Agenda foram publicados no sandbox no build `9ccf6491`. A navegação incluiu listas, filtros, criação, edição, PDF e diálogos. A unidade de QA registrou um retorno e conferiu o histórico.
+
+Simular parcelas e Funil comercial foram publicados no sandbox no build `0e28dd45`. As verificações cobriram os comparadores, o preenchimento da nova solicitação e os filtros do funil.
+
+Vendas pagas e Pós-venda foram publicados no sandbox no build `30aed2bc`. A validação abrangeu catálogo, registro, comprovante, abertura e atualização de garantia e histórico da compra a prazo.
+
+Consulta de crédito foi publicada no sandbox no build `a002ae49`. As verificações cobriram saldo, alertas, histórico e extrato, catálogo de preços, recarga indisponível e laudo auditado. A seleção e a revisão do formulário foram conferidas em prévia local somente leitura.
+
+Divulgação, Materiais, Avaliações e a revisão da importação em lote foram publicados no sandbox no build `6b455f7f`. Passaram o cartaz A4, os arquivos para redes sociais, os filtros e a conferência de um lote de 501 linhas sem processamento.
+
+Avisos e equipe foi publicado no sandbox no build `668e1aba`. A validação incluiu notificações em lote, confirmação de comunicado, as janelas do Mural, a Tela do balcão e a edição de metas.
+
+Ajuda e Suporte foi publicado no sandbox no build `01811cb8`. Guias, treinamento, busca e o fluxo de atendimento foram conferidos no navegador com registros de teste.
+
+A migração visual Chronicle do painel da loja foi concluída no sandbox no build `fd23a3b7`, com Unidades e Administração da rede como última etapa. Foram verificados os caminhos de navegação e as operações de uma filial sintética, além de 63 endereços autenticados do painel.
+
+A busca do cabeçalho, as barras dos módulos, o atalho e a página de resultados foram corrigidos no build `0c7dada2`. A revisão cobriu tamanhos de celular e desktop e os três temas do painel. O build `9e416100` inclui a correção da busca de funcionários na administração da rede.
+
+No build `93d6e193`, o seletor de aparência e os estados Claro, Escuro, Alto contraste e Automático foram revisados no navegador. Os resultados estão no [baseline da plataforma](../SAUDE-PLATAFORMA.md#modos-de-cor-no-painel-da-loja--11122026).
+
+A revisão final das telas internas e dos modais foi publicada no build `4dd998d5`. A revisão cobriu Solicitações, Fichas online, Configurações, Financeiro, Clientes, Produtos e Etiquetas. As provas de cada grupo estão no [baseline](../SAUDE-PLATAFORMA.md#revisão-de-fluxos-internos-da-loja--11122026).
+
+O candidato Chronicle `a98afa1d` está publicado e validado no sandbox. Inclui o ajuste dos atalhos de consulta e importação para perfis personalizados. A publicação em produção aguarda os acessos de escrita no GitHub e de SSH à VPS. [Validação da publicação](../SAUDE-PLATAFORMA.md#validação-da-publicação-do-chronicle--11122026).
+
+A marca CredCompras foi publicada e validada no sandbox no build `d7c0673c`. Os manifestos Android já apontam para o destino da migração. A ativação de produção e os pacotes assinados dependem dos acessos, da transferência do domínio e das associações Android. [Validação da marca](../SAUDE-PLATAFORMA.md#credcompras-no-sandbox--11122026).
+
+A revisão final publicou `82bdbaed` no sandbox com as correções da auditoria de dependências e do empacotamento do ExcelJS. A auditoria final retornou zero avisos e as verificações autenticadas passaram. [Relatório de validação](../SAUDE-PLATAFORMA.md#relatório-de-validação-final-do-credcompras--11122026).
+
+O build `fdbb9c3b` inclui a validação do app do cliente no navegador móvel. Passaram o aceite com e sem entrada, o PDF protegido e os próximos passos da compra. O calendário usa a marca CredCompras e o título padrão da compra foi corrigido. [Validação do app do cliente](../SAUDE-PLATAFORMA.md#app-do-cliente-em-celular).
+
 ## Dependências para concluir a homologação
 
 - O Asaas de produção mantém os dados bancários pendentes. O estorno real depende da autorização de ação crítica no provedor. O teste da cobrança conjunta depende da liberação do QR Pix no sandbox. [Provas e estado da conta](../qa/homologacao-asaas.md)

@@ -87,12 +87,15 @@ test("only bearer-only API imports have a server-to-server exception to origin c
   class NextResponse extends Response {
     static next() { return new NextResponse(); }
   }
+  const env = { NODE_ENV: "production", STORE_HOST: "crediario.sejacredmais.com" };
+  const appHosts = loadTs("src/lib/public-app-hosts.ts", {}, env);
   const { proxy } = loadTs("src/proxy.ts", {
     "next/server": { NextResponse },
     "@/lib/supabase/env": { getPublicSupabaseConfig: () => null },
+    "@/lib/public-app-hosts": appHosts,
     "@/lib/preview/demo-link": { demoTokenSecondsLeft: () => 0 },
     "@/lib/preview/policy.mjs": { shouldUsePreview: () => false },
-  }, { NODE_ENV: "production", STORE_HOST: "crediario.sejacredmais.com" });
+  }, env);
   const send = (path, headers) => {
     const nextUrl = new URL(`https://crediario.sejacredmais.com${path}`);
     return proxy({ method: "POST", nextUrl, headers: new Headers(headers), cookies: { get: () => undefined, has: () => false } });

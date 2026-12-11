@@ -122,7 +122,14 @@ export const loadCustomerOverviewResult = cache(async (): Promise<CustomerOvervi
   const token = await customerToken();
   if (token) {
     const result = await customerRpcResult<CustomerOverview>("customer_overview", { p_token: token });
-    return result.ok ? result.data : "unavailable";
+    if (!result.ok) return "unavailable";
+    const overview = result.data;
+    if (!overview) return null;
+    // Older customer_overview definitions can return a misencoded default label.
+    const purchases = overview.purchases.map((purchase) => purchase.product === "Compra no credi\u00c3\u00a1rio"
+      ? { ...purchase, product: "Compra no crediário" }
+      : purchase);
+    return { ...overview, purchases };
   }
   const signup = await registrationToken();
   if (signup) {

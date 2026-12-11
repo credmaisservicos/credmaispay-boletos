@@ -1,4 +1,4 @@
-.lookup :global(.cpf-lookup) { margin: 0; border-top: 4px solid var(--ink); }
+.lookup :global(.cpf-lookup) { margin: 0; }
 .lookup :global(.cpf-lookup-form) > label {
   position: static;
   flex: 1 0 100%;
@@ -12,7 +12,3 @@
   font-weight: 700;
 }
 .lookup :is(a, button), .page :global(.st-crumb a) { min-height: 44px; }
-
-/* The result has a prefilled link. Keep a single entry to paid consultations per state. */
-.page:has(:global(.cpf-result)) .paidEntry,
-.withoutPaidLink :global(.cpf-result) a[href^="/loja/consultas?"] { display: none; }

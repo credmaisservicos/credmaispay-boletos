@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Self-contained server for the Docker image (see Dockerfile).
   output: "standalone",
+  // ExcelJS uses the native Node loader for optional integrations.
+  serverExternalPackages: ["exceljs"],
   outputFileTracingIncludes: {
     "/operador/configuracoes/contratos-loja": ["./docs/contratos/lojas/*.md"],
     "/operador/configuracoes/contratos-loja/minutas": ["./docs/contratos/minutas/*.pdf"],

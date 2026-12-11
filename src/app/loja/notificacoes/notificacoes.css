@@ -1,30 +1,25 @@
-/* Store inbox: grouped by day, scoped to .ls-notif. */
-.ls-notif .page-heading h1 { font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; letter-spacing: -.03em; }
-.ls-notif .ls-notif-help { padding-top: 0; }
-.ls-notif .page-heading .eyebrow { margin: 0; color: var(--muted); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-.ls-notif .page-heading { animation: om-rise .55s cubic-bezier(.2, .8, .2, 1) both; }
-.ls-notif .panel { animation: om-rise .55s cubic-bezier(.2, .8, .2, 1) .08s both; }
-.ls-notif .action-list > li { animation: om-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
-.ls-notif .action-list > li:nth-child(2) { animation-delay: .04s; } .ls-notif .action-list > li:nth-child(3) { animation-delay: .08s; }
-.ls-notif .action-list > li:nth-child(4) { animation-delay: .12s; } .ls-notif .action-list > li:nth-child(5) { animation-delay: .16s; }
-.ls-notif .action-list > li:nth-child(n + 6) { animation-delay: .2s; }
-.ls-notif .action-item.is-info { position: relative; box-shadow: inset 4px 0 0 var(--ink); }
-.ls-notif .action-item { transition: background-color .15s ease; }
-.ls-notif .action-item:hover { background: color-mix(in srgb, var(--surface-soft) 70%, transparent); }
-@media (prefers-reduced-motion: reduce) { .ls-notif :is(.page-heading, .panel, .action-list > li) { animation: none !important; } }
-.ls-notif .page-heading form .button-secondary { min-height: 44px; background: var(--ink); color: var(--surface); border-color: var(--ink); }
-.ls-notif .panel { border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
-.ls-notif .filter-chip { min-height: 44px; display: inline-flex; align-items: center; }
-.ls-notif .filter-chip[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
-.ls-notif .notification-day { list-style: none; padding: 14px 4px 4px; background: none; border: 0; }
-.ls-notif .notification-day h2 { margin: 0; color: var(--muted); font-size: 14px; font-weight: 700; text-transform: none; }
-.ls-notif .notification-day h2::first-letter { text-transform: uppercase; }
-.ls-notif .action-item.is-info .notification-title { font-weight: 700; }
-.ls-notif .action-item.is-expired { opacity: .92; }
-.ls-notif :is(button, summary, select) { min-height: 44px; }
-/* Quick "read" next to each unread notice; the menu keeps the other actions. */
-.ls-notif .notification-quick { flex: none; margin-left: auto; }
-.ls-notif .notification-quick .button-secondary { display: inline-flex; align-items: center; gap: 4px; padding-inline: 12px; }
+.ls-notif .ls-notif-help { margin-top: 1rem; }
+.store-notifications .notifications-mark-all { margin: 0; }
+.store-notifications .notifications-folders { display: flex; flex-wrap: wrap; gap: 0.1875rem; width: fit-content; max-width: 100%; padding: 0.1875rem; border-radius: var(--radius-control); background: var(--surface-soft); }
+.store-notifications .notifications-folders .filter-chip { min-height: 2.25rem; border: 0; background: transparent; color: var(--muted); }
+.store-notifications .notifications-folders .filter-chip:is([aria-current="true"], :hover) { box-shadow: var(--sh-shadow-xs); background: var(--surface); color: var(--ink); }
+.store-notifications .notifications-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; }
+.store-notifications .notifications-filter label { min-width: 0; }
+.store-notifications .notifications-filter select { width: 100%; min-height: 2.75rem; padding-inline: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
+.store-notifications .notifications-filter button { min-height: 2.75rem; }
+.store-notifications .notification-entries { display: grid; min-width: 0; gap: 0; margin: 0; padding: 0; list-style: none; }
+.store-notifications .notification-row { display: flex; align-items: center; min-width: 0; gap: 0.5rem 0.75rem; min-height: 3rem; padding-block: 0.625rem; border-top: 1px solid var(--line); }
+.store-notifications .notification-row.is-unread .notification-title { font-weight: 700; }
+.store-notifications .notification-copy { flex: 1; }
+.store-notifications .notification-copy small { display: block; color: var(--muted); }
+.store-notifications .notification-day h2 { margin: 0; padding: 0.375rem 0.625rem; border-radius: var(--radius-control); background: var(--surface-soft); color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+.store-notifications .notification-day h2::first-letter { text-transform: uppercase; }
+.store-notifications .notification-quick { margin: 0; }
+.store-notifications .notification-quick button { min-height: 2.25rem; }
+.store-notifications:not(:has(.notification-row input[name="ids"]:checked)) .notification-batch > .record-actions { display: none; }
 
-/* Timestamps keep 4.5:1 against the card (was 3.27:1). */
-.notifications-page .notification-copy small { color: var(--muted); opacity: 1; }
+@container (width < 28rem) {
+  .store-notifications .notification-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .store-notifications .notification-quick { grid-column: 2; grid-row: 2; justify-self: start; }
+  .store-notifications .notification-row > .record-actions { grid-column: 3; grid-row: 1; }
+}

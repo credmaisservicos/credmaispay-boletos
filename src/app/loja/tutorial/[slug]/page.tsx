@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/chronicle/page-header";
 import "../tutorial.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,30 +26,27 @@ export default async function StoreTutorialGuidePage({ params, searchParams }: {
   const can = (access: TutorialAccess) => access === "todos" || (access === "responsavel" ? membership.role === "store_admin" : storeCan(membership, access));
   const related = (guide.related ?? []).map(findGuide).filter(item => item !== undefined).filter(item => can(item.access));
   const links = guide.links.filter(link => can(link.access ?? guide.access));
-  return <div className="page-content store-list-page ob-page tu-page">
+  return <div className="chronicle-page chronicle-queue store-list-page tu-page">
     <div className="tu-layout">
       <TutorialIndex currentSlug={guide.slug} />
-      <article className="tu-main" aria-labelledby="tu-guia-titulo">
-        <header className="ob-card">
-          <ol className="tu-crumbs" aria-label="Você está em"><li><Link href={helpTerm ? `/loja/ajuda?q=${encodeURIComponent(helpTerm)}#ajuda-resultados` : indexHref}>{helpTerm ? "Voltar à busca da ajuda" : term ? "Voltar à busca no tutorial" : "Tutorial"}</Link></li>{section && <li><Link href={`${indexHref}#${section.id}`}>{section.title}</Link></li>}</ol>
-          <h1 id="tu-guia-titulo" className="ob-dark-title">{guide.title}</h1>
-          <p className="tu-lead">{guide.summary}</p>
-          <div className="ob-chips"><span className="ob-chip">Quem pode: {TUTORIAL_ACCESS[guide.access]}</span>{!can(guide.access) && <span className="ob-chip">Seu acesso não inclui esta tarefa</span>}<GuideReadButton slug={guide.slug} /></div>
-        </header>
+      <article className="tu-main" aria-label={guide.title}>
+        <PageHeader title={guide.title} description={guide.summary} lead={<ol className="tu-crumbs" aria-label="Você está em"><li><Link href={helpTerm ? `/loja/ajuda?q=${encodeURIComponent(helpTerm)}#ajuda-resultados` : indexHref}>{helpTerm ? "Voltar à busca da ajuda" : term ? "Voltar à busca no tutorial" : "Tutorial"}</Link></li>{section && <li><Link href={`${indexHref}#${section.id}`}>{section.title}</Link></li>}</ol>}
+          actions={<GuideReadButton slug={guide.slug} />} />
+        <div className="tu-access"><span>Quem pode: {TUTORIAL_ACCESS[guide.access]}</span>{!can(guide.access) && <span>Seu acesso não inclui esta tarefa.</span>}</div>
         <div className="tu-guide-grid">
-          <section className="ob-card" aria-labelledby="tu-passos"><h2 id="tu-passos">Passo a passo</h2>
+          <section className="chronicle-widget" aria-labelledby="tu-passos"><h2 id="tu-passos">Passo a passo</h2>
             <ol className="tu-steps">{guide.steps.map(step => <li key={step}><span>{step}</span></li>)}</ol>
           </section>
           <div className="tu-main">
-            <section className="ob-card tu-start" aria-labelledby="tu-abrir"><h2 id="tu-abrir">Abrir esta tela</h2>
+            <section className="chronicle-widget tu-start" aria-labelledby="tu-abrir"><h2 id="tu-abrir">Abrir esta tela</h2>
               {links.length
-                ? <div className="tu-open">{links.map((link, position) => <Link key={link.href} className={`ob-btn${position === 0 ? " is-dark" : " tu-btn-line"}`} href={link.href}>{link.label}<ArrowUpRight size={15} aria-hidden="true" /></Link>)}</div>
-                : <p className="ob-quiet">Seu acesso não abre esta tela. Peça ao responsável da loja.</p>}
+                ? <div className="tu-open">{links.map((link, position) => <Link key={link.href} className="chronicle-button" data-primary={position === 0 || undefined} href={link.href}>{link.label}<ArrowUpRight size={15} aria-hidden="true" /></Link>)}</div>
+                : <p className="form-microcopy">Seu acesso não abre esta tela. Peça ao responsável da loja.</p>}
             </section>
-            {guide.notes.length > 0 && <section className="ob-card" aria-labelledby="tu-atencao"><h2 id="tu-atencao">Atenção</h2>
+            {guide.notes.length > 0 && <section className="chronicle-widget" aria-labelledby="tu-atencao"><h2 id="tu-atencao">Atenção</h2>
               <ul className="tu-notes">{guide.notes.map(note => <li key={note}>{note}</li>)}</ul>
             </section>}
-            {related.length > 0 && <section className="ob-card" aria-labelledby="tu-relacionados"><h2 id="tu-relacionados">Guias relacionados</h2>
+            {related.length > 0 && <section className="chronicle-widget" aria-labelledby="tu-relacionados"><h2 id="tu-relacionados">Guias relacionados</h2>
               <ul className="tu-guides">{related.map(item => <li key={item.slug}><Link href={`/loja/tutorial/${item.slug}`}><strong>{item.title}</strong><small>{item.summary}</small></Link></li>)}</ul>
             </section>}
           </div>

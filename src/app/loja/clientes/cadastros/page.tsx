@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { StoreCrumb } from "@/components/store/store-crumb";
 import { MessageCircle, UserRound } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { ListPagination, positivePage } from "@/components/list-pagination";
@@ -32,30 +33,30 @@ export default async function StoreCustomerRegistrationsPage({ searchParams }: {
   const invite = `Cadastre-se na ${storeName} e acesse o app CredMaisPay antes de fazer uma compra: ${signupLink}`;
   const offer = `Olá! Aqui é da ${storeName}. Se quiser conhecer as condições de crédito, envie sua ficha para análise: ${creditLink}`;
 
-  return <div className="page-content store-list-page ob-page cl-page">
-    <header className="ob-hello om-rise"><div><Link className="row-subtle-link" href="/loja/clientes">Voltar para Clientes</Link>
-      <h1>Cadastro de clientes</h1><p>Cadastros confirmados pelo link da unidade {storeName}.</p></div></header>
-    {canShare && <section className="ob-card cl-panel" aria-labelledby="store-registration-share">
-      <div className="ob-head"><div><h2 id="store-registration-share">Link de cadastro da unidade</h2><p>O cliente informa os contatos, confirma o e-mail e já pode entrar no app.</p></div></div>
+  return <div className="chronicle-page customers-module store-list-page cl-page">
+    <PageHeader title="Cadastro de clientes pelo link" description={`Cadastros confirmados pela unidade ${storeName}.`}
+      lead={<StoreCrumb parent="Clientes" href="/loja/clientes">Cadastros pelo link</StoreCrumb>} />
+    {canShare && <section className="chronicle-widget cl-panel" aria-labelledby="store-registration-share">
+      <div className="chronicle-widget-header"><div><h2 id="store-registration-share">Link de cadastro da unidade</h2><p>O cliente informa os contatos, confirma o e-mail e já pode entrar no app.</p></div></div>
       {signupLink ? <>
         <label className="store-filter-field" htmlFor="registration-link">Endereço público<input id="registration-link" type="url" readOnly value={signupLink} /></label>
-        <div className="ob-acts"><CopyButton value={signupLink} label="Copiar link" className="ob-btn is-dark" />
-          <a className="ob-btn" href={`https://wa.me/?text=${encodeURIComponent(invite)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Compartilhar no WhatsApp</a></div>
+        <div className="chronicle-header-actions"><CopyButton value={signupLink} label="Copiar link" className="chronicle-button" />
+          <a className="chronicle-button" href={`https://wa.me/?text=${encodeURIComponent(invite)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Compartilhar no WhatsApp</a></div>
       </> : <ErrorNote retry>O endereço de cadastro desta unidade está indisponível.</ErrorNote>}
     </section>}
-    <section className="ob-card cl-panel" aria-labelledby="store-registration-list">
-      <div className="ob-head"><div><h2 id="store-registration-list">Clientes cadastrados pelo link</h2><p>Use o contato registrado para convidar o cliente a preencher uma ficha de crédito.</p></div></div>
+    <section className="chronicle-widget cl-panel" aria-labelledby="store-registration-list">
+      <div className="chronicle-widget-header"><div><h2 id="store-registration-list">Clientes cadastrados pelo link</h2><p>Use o contato registrado para convidar o cliente a preencher uma ficha de crédito.</p></div></div>
       {registrations.error ? <ErrorNote retry>Não foi possível carregar os cadastros desta unidade.</ErrorNote> : <>
         {!registrations.data?.length && <p className="ob-ghost">Nenhum cadastro confirmado nesta página.</p>}
-        <ul className="cl-list">{registrations.data?.map((row) => {
+        <ul className="customer-results">{registrations.data?.map((row) => {
           const phone = storeContactPhone(row.phone);
-          return <li className="cl-row" key={row.id}>
-            <span className="ob-btn-icon"><UserRound size={16} aria-hidden /></span>
+          return <li className="customer-result-row" key={row.id}>
+            <span className="customer-result-icon"><UserRound size={16} aria-hidden /></span>
             <div className="min-w-0 [overflow-wrap:anywhere]"><strong>{row.full_name}</strong>
               <div>{row.cnpj ? `Pessoa jurídica · CNPJ ${formatCnpj(row.cnpj)}` : row.cpf ? `Pessoa física · CPF ${hideCpf(row.cpf)}` : "Pessoa física"}</div>
               <div>{row.email} · {row.phone}</div>
               <small>E-mail confirmado em {formatDateTime(row.created_at)}</small></div>
-            {canOffer && creditLink && phone && <a className="ob-chip" href={`https://wa.me/${phone}?text=${encodeURIComponent(offer)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Convidar para análise</a>}
+            {canOffer && creditLink && phone && <a className="chronicle-button" href={`https://wa.me/${phone}?text=${encodeURIComponent(offer)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Convidar para análise</a>}
           </li>;
         })}</ul>
         <ListPagination page={page} count={registrations.count ?? 0} pageSize={pageSize} href={(n) => n > 1 ? `/loja/clientes/cadastros?pagina=${n}` : "/loja/clientes/cadastros"} />

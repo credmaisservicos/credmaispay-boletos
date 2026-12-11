@@ -5,6 +5,8 @@ import * as net from "node:net";
 import * as zod from "zod";
 import { loadTs } from "./_ts-module.mjs";
 
+const brand = loadTs("src/lib/credcompras.ts");
+
 const token = `cmp_test_${"A".repeat(43)}`;
 const store = "10000000-0000-4000-8000-000000000001";
 const key = "10000000-0000-4000-8000-000000000002";
@@ -16,6 +18,7 @@ function fixture(result, env = { STORE_API_ENVIRONMENT: "test", APP_URL: "http:/
   const calls = [];
   const { authorizeStoreApi } = loadTs("src/lib/store/api-auth.ts", {
     "server-only": {}, "node:crypto": crypto, "node:net": net, zod,
+    "@/lib/credcompras": brand,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (...args) => { calls.push(args); return result; } }) },
     "@/lib/supabase/env": { getServerSupabaseConfig: () => ({ url: supabaseUrl, secretKey: "fixture-server-key" }) },
   }, env);
@@ -48,7 +51,8 @@ test("malformed credentials, no trusted address, disabled environments and test 
 test("test keys reject every production hostname URL while live keys require the standard HTTPS origin", async () => {
   const ok = { data: { result: "ok", store_id: store, key_id: key } };
   const testEnv = { STORE_API_ENVIRONMENT: "test", APP_URL: "https://staging.sejacredmais.com" };
-  const liveEnv = { STORE_API_ENVIRONMENT: "live", APP_URL: "https://crediario.sejacredmais.com" };
+  const liveEnv = { STORE_API_ENVIRONMENT: "live", APP_URL: "https://crediario.sejacredmais.com",
+    STORE_HOST: "loja.credcompras.com", STORE_HOST_ALIASES: "crediario.sejacredmais.com" };
   const liveRequest = request(token.replace("cmp_test_", "cmp_live_"));
 
   const staging = fixture(ok, testEnv, "https://staging.sejacredmais.com");
@@ -62,6 +66,27 @@ test("test keys reject every production hostname URL while live keys require the
     assert.deepEqual(live.calls, []);
   }
   assert.equal((await fixture(ok, liveEnv, "https://api.sejacredmais.com").authorize(liveRequest)).kind, "ok");
+});
+
+test("the new app domain supports live API keys only with the production Supabase origin", async () => {
+  const ok = { data: { result: "ok", store_id: store, key_id: key } };
+  const liveEnv = { STORE_API_ENVIRONMENT: "live", APP_URL: "https://loja.credcompras.com",
+    STORE_HOST: "loja.credcompras.com", STORE_HOST_ALIASES: "crediario.sejacredmais.com" };
+  const liveRequest = request(token.replace("cmp_test_", "cmp_live_"));
+  const live = fixture(ok, liveEnv, "https://api.credcompras.com");
+  assert.equal((await live.authorize(liveRequest)).kind, "ok");
+  assert.equal((await live.authorize(request())).kind, "unauthorized");
+  const legacy = fixture(ok, liveEnv, "https://api.sejacredmais.com");
+  assert.equal((await legacy.authorize(liveRequest)).kind, "ok");
+
+  for (const storeHost of ["http://loja.credcompras.com", "loja.credcompras.com:8443", "loja.credcompras.com.example"]) {
+    const invalid = fixture(ok, { ...liveEnv, STORE_HOST: storeHost }, "https://api.credcompras.com");
+    assert.equal((await invalid.authorize(liveRequest)).kind, "unavailable");
+    assert.deepEqual(invalid.calls, []);
+  }
+  const apiSandboxOnStore = fixture(ok, { ...liveEnv, NEXT_PUBLIC_SUPABASE_URL: "https://qa-api.credcompras.com" }, "https://qa-api.credcompras.com");
+  assert.equal((await apiSandboxOnStore.authorize(liveRequest)).kind, "unavailable");
+  assert.deepEqual(apiSandboxOnStore.calls, []);
 });
 
 test("scope, limits and invalid database responses remain distinct", async () => {

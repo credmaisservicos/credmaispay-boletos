@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/chronicle/page-header";
 import { notFound } from "next/navigation";
 import { CustomerRegistrationForm, type CustomerRegistration } from "@/components/customer-registration-form";
 import { StoreCrumb } from "@/components/store/store-crumb";
@@ -13,9 +14,10 @@ export default async function EditCustomerPage({ params }: { params: Promise<{ i
     client.rpc("customer_contact_locked", { p_customer_id: id }),
   ]);
   if (!customer && !customerError) notFound();
-  return <div className="page-content ob-page lv-page">
-    <header className="ob-hello task-workspace is-compact om-rise"><div><StoreCrumb parent="Ficha do cliente" href={`/loja/clientes/${id}`}>Edição</StoreCrumb><h1>Editar cadastro</h1>{customer && <p>{customer.full_name}</p>}</div></header>
-    {customerError || !customer ? <ErrorNote retry>Não foi possível carregar o cadastro.</ErrorNote> : <section className="ob-card task-workspace is-compact">
+  return <div className="chronicle-page customers-module">
+    <PageHeader title="Editar cadastro" description={customer?.full_name}
+      lead={<StoreCrumb parent="Ficha do cliente" href={`/loja/clientes/${id}`}>Edição</StoreCrumb>} />
+    {customerError || !customer ? <ErrorNote retry>Não foi possível carregar o cadastro.</ErrorNote> : <section className="customer-editor">
       {lockError && <ErrorNote retry>Não foi possível conferir o bloqueio dos contatos. Telefone e e-mail ficam protegidos.</ErrorNote>}
       <CustomerRegistrationForm customer={customer as CustomerRegistration} contactsLocked={Boolean(lockError) || locked !== false} />
     </section>}

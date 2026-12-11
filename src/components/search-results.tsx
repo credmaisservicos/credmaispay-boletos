@@ -3,8 +3,10 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { SearchForm } from "@/components/search-form";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { Search } from "lucide-react";
 import { ApplicationStatus, ErrorNote } from "@/components/ui";
+import { DataTable } from "@/components/ui/data-table";
 import { selectByIds } from "@/lib/queries/batch";
 import { COMMERCE_LABELS, searchCommerce, type CommerceKind } from "@/lib/queries/search-commerce";
 import { CommerceSearchHits } from "@/components/commerce-search-hits";
@@ -43,8 +45,43 @@ export async function SearchResults({ client, area, query, allowed = { sales: tr
   const commerceKinds = Object.keys(COMMERCE_LABELS) as CommerceKind[];
   const total = customers.length + all.length + stores.length + commerceKinds.reduce((sum, kind) => sum + (financial?.[kind].length ?? 0), 0);
 
+
+  const title = q ? `Resultados para “${q}”` : "Buscar";
+  const description = "Use nome, CPF, telefone, protocolo ou referência do boleto.";
+  if (area === "store") {
+    return <>
+      <PageHeader title={title} description={description} />
+      <SearchForm role="search" className="ls-search-controls" to={`${prefix}/busca`}>
+        <label className="screen-reader-only" htmlFor="search-page">Buscar no painel</label>
+        <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} required />
+        <button className="chronicle-button" data-primary type="submit"><Search size={16} aria-hidden /> Buscar</button>
+      </SearchForm>
+      {lookupError && <ErrorNote retry>Alguns resultados não puderam ser carregados. Tente novamente.</ErrorNote>}
+      {!lookupError && total === 0 && <section className="chronicle-widget"><h2>Nenhum registro encontrado</h2><p>Confira a grafia ou busque por parte do nome, CPF ou protocolo.</p></section>}
+      <div className="ls-search-groups">
+        {all.length > 0 && <section className="chronicle-widget ls-search-applications">
+          <div className="chronicle-widget-header"><div><h2>Solicitações</h2><p>Pelo protocolo ou pelo cliente encontrado</p></div><span>{all.length}</span></div>
+          <DataTable caption="Solicitações encontradas" className="data-table" scrollClassName="ls-search-table"><thead><tr><th>Cliente e protocolo</th><th>Valor</th><th>Status</th><th>Criada em</th></tr></thead>
+            <tbody>{all.slice(0, 50).map(row => <tr key={row.id}>
+              <td><Link className="row-title" href={`${prefix}/solicitacoes/${row.id}`}>{customerName.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}</small></td>
+              <td>{formatCents(Number(row.proposed_sale_amount_cents))}</td><td><ApplicationStatus status={row.status} store /></td><td>{formatDateTime(row.created_at)}</td>
+            </tr>)}</tbody></DataTable>
+        </section>}
+        {customers.length > 0 && <section className="chronicle-widget ls-search-guides">
+          <div className="chronicle-widget-header"><h2>Clientes</h2><span>{customers.length}</span></div>
+          <ul>{customers.map(row => <li key={row.id}><Link href={`${prefix}/clientes/${row.id}`}>
+            <span><strong>{row.full_name}</strong><small>{formatCpf(row.cpf)} · {row.phone}</small></span><span>Abrir</span>
+          </Link></li>)}</ul>
+        </section>}
+      </div>
+      {financial && commerceKinds.some(kind => financial[kind].length > 0) && <div className="ls-search-financial">
+        {commerceKinds.filter(kind => financial[kind].length > 0).map(kind => <CommerceSearchHits key={kind} kind={kind} hits={financial[kind]} />)}
+      </div>}
+    </>;
+  }
+
   return <div className="page-content">
-    <div className="page-heading"><div><h1>{q ? `Resultados para “${q}”` : "Buscar"}</h1><p>Use nome, CPF, telefone, protocolo ou referência do boleto.</p></div></div>
+    <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div></div>
     <SearchForm role="search" className="search-form !px-0" to={`${prefix}/busca`}>
       <label className="screen-reader-only" htmlFor="search-page">Buscar</label>
       <input id="search-page" name="q" type="search" defaultValue={q} minLength={2} maxLength={100} />
@@ -62,7 +99,7 @@ export async function SearchResults({ client, area, query, allowed = { sales: tr
             <td><Link className="row-title" href={`${prefix}/solicitacoes/${row.id}`}>{customerName.get(row.customer_id) ?? "Cliente"}</Link><small>{row.protocol}</small></td>
             {area === "operator" && <td>{storeName.get(row.store_id) ?? "—"}</td>}
             <td>{formatCents(Number(row.proposed_sale_amount_cents))}</td>
-            <td><ApplicationStatus status={row.status} store={area === "store"} /></td>
+            <td><ApplicationStatus status={row.status} store={false} /></td>
             <td>{formatDateTime(row.created_at)}</td>
           </tr>)}</tbody>
         </table></div>}

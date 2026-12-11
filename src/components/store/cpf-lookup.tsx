@@ -3,14 +3,14 @@
 import { formatCents } from "@/lib/format";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { AlertTriangle, CheckCircle2, FilePlus2, Search, ShieldAlert, UserRound } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Search, ShieldAlert, UserRound } from "lucide-react";
 import { lookupCpf, type CpfLookupState } from "@/app/actions/store-tools";
 import { maskCpf } from "@/lib/ui/masks";
 import { PreapprovalBadge } from "@/components/store/preapproval-badge";
 
 
 /** Quick CPF check before filling the form. Information only: the credit decision stays with the analyst. */
-export function CpfLookup({ compact = false, allowPaidConsultation }: { compact?: boolean; allowPaidConsultation: boolean }) {
+export function CpfLookup({ compact = false }: { compact?: boolean }) {
   const [state, action, pending] = useActionState<CpfLookupState, FormData>(lookupCpf, {});
   const [cpf, setCpf] = useState("");
   const raw = cpf.replace(/\D/g, "");
@@ -50,10 +50,7 @@ export function CpfLookup({ compact = false, allowPaidConsultation }: { compact?
       </dl>}
       <div className="inline-actions">
         {hasPendingRequests && <Link className="button-primary" href={pendingHref}>Acompanhar solicitações em análise</Link>}
-        <Link className={hasPendingRequests ? "button-secondary" : "button-primary"} href={result.customer_id ? `/loja/solicitacoes/nova?cliente=${result.customer_id}` : `/loja/solicitacoes/nova?ref=${result.ref ?? ""}`}><FilePlus2 size={16} /> Nova solicitação</Link>
         {result.customer_id && <Link className="button-secondary" href={`/loja/clientes/${result.customer_id}`}>Ver cliente</Link>}
-        {!result.restricted && <Link className="button-secondary" href="/loja/simulador">Simular parcelas</Link>}
-        {allowPaidConsultation && <Link className="button-secondary" href={`/loja/consultas?ref=${result.ref ?? ""}`}>Consulta paga (SPC/Serasa)</Link>}
       </div>
       <small className="text-muted">Informação de apoio. A decisão de crédito é sempre do analista da CredMaisPay.</small>
     </div>}

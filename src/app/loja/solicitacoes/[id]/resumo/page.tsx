@@ -34,8 +34,8 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
     client.from("customers").select("full_name, cpf, phone").eq("id", application.customer_id).maybeSingle(),
     client.from("sales").select("id, created_at, cash_price_cents, sale_amount_cents, entry_cents, entry_status, entry_paid_at, installment_count, installment_cents, total_installments_cents, payment_frequency, status, addon_rate_bps, commission_cents, commission_rate_bps, payout_model").eq("application_id", id).eq("store_id", storeId).maybeSingle(),
   ]);
-  if (saleError) return <div className="page-content ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent={parentLabel} href={parentHref}>Resumo</StoreCrumb><h1>Resumo da compra</h1></div></header>
+  if (saleError) return <div className="chronicle-page request-flow lv-page">
+    <header className="chronicle-page-header request-heading"><div><StoreCrumb parent={parentLabel} href={parentHref}>Resumo</StoreCrumb><h1>Resumo da compra</h1></div></header>
     <ErrorNote retry>Não foi possível consultar a venda para gerar o resumo. Tente novamente.</ErrorNote>
   </div>;
   // Not sold yet: the summary only exists after the sale, so go back to the request.
@@ -60,11 +60,11 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
   const phone = customer.phone.replace(/\D/g, "");
   const share = sale.status !== "cancelled" && phone.length >= 10 ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Resumo da sua compra na ${storeName} (protocolo ${application.protocol}): ${sale.installment_count}x de ${formatCents(sale.installment_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}, total parcelado ${formatCents(sale.total_installments_cents)}. Após aceitar o contrato, confira os vencimentos e os meios de pagamento disponíveis no app da CredMaisPay.`)}` : null;
 
-  return <div className="page-content ob-page lv-page">
-    <header className="ob-hello task-workspace om-rise no-print"><div><StoreCrumb parent={parentLabel} href={parentHref}>Resumo</StoreCrumb><h1>{hasReceipt ? "Resumo e recibo" : "Resumo da compra"}</h1></div>
-      <div className="ob-acts">{!installmentsError && <PrintCarnetButton label="Imprimir ou salvar em PDF" />}{share && <a className="ob-btn" href={share} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></header>
+  return <div className="chronicle-page request-flow lv-page">
+    <header className="chronicle-page-header request-heading task-workspace no-print"><div><StoreCrumb parent={parentLabel} href={parentHref}>Resumo</StoreCrumb><h1>{hasReceipt ? "Resumo e recibo" : "Resumo da compra"}</h1></div>
+      <div className="ob-acts">{!installmentsError && <PrintCarnetButton label="Imprimir ou salvar em PDF" />}{share && <a className="chronicle-button" href={share} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></header>
     <div className="task-workspace">
-      <div className="task-split lv-print-block">
+      <div className="task-split request-summary-grid lv-print-block">
       <article className="sale-summary w-full min-w-0 break-words max-sm:!p-4 print:!p-0">
         <header className="flex-wrap"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="sale-summary-logo max-w-full" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
         <dl className="sale-summary-grid">
@@ -92,32 +92,32 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
         </section>}
       </article>
       <aside className="lv-sticky lv-stack no-print" aria-label="Resumo rápido">
-        <section className="ob-card" aria-labelledby="sale-pricing-title">
+        <section className="chronicle-widget request-card" aria-labelledby="sale-pricing-title">
           <h2 id="sale-pricing-title">Histórico das condições da venda</h2>
-          <ol className="ob-list">
+          <ol className="request-history-list">
             <li><strong>{formatDateTime(sale.created_at)} · Venda registrada</strong><p>Acréscimo do parcelamento registrado na venda: {percentage(sale.addon_rate_bps)}.</p>
               {canReviewCommission && <p>Comissão registrada na venda: {percentage(sale.commission_rate_bps)} · {formatCents(sale.commission_cents)}.</p>}</li>
             {acceptedContract?.accepted_at && <li><strong>{formatDateTime(acceptedContract.accepted_at)} · Contrato aceito</strong></li>}
           </ol>
           {contractError && <ErrorNote retry>Não foi possível consultar a data do aceite.</ErrorNote>}
         </section>
-        {!installmentsError && Boolean(installments?.length) && <section className="ob-card">
+        {!installmentsError && Boolean(installments?.length) && <section className="chronicle-widget request-card">
           <h2>Situação das parcelas</h2>
-          <dl className="lv-facts lv-facts-col">
+          <dl className="request-facts request-facts-column">
             <div><dt>Parcelas pagas</dt><dd>{paid} de {sale.installment_count}</dd></div>
             <div><dt>Próximo vencimento</dt><dd>{nextDue ? `${formatDay(nextDue.due_on)} · ${formatCents(nextDue.amount_cents)}` : "Nenhum em aberto"}</dd></div>
           </dl>
-          <span className="lv-meter" aria-hidden="true"><i style={{ width: `${sale.installment_count ? Math.round(paid / sale.installment_count * 100) : 0}%` }} /></span>
+          <progress className="request-progress" aria-label="Parcelas pagas" value={paid} max={Math.max(1, sale.installment_count)} />
         </section>}
-        <section className="ob-card">
+        <section className="chronicle-widget request-card">
           <h2>{sale.status === "cancelled" ? "Carnê da venda" : "Para entregar ao cliente"}</h2>
           <p className="ob-quiet">{sale.status === "cancelled" ? "Disponível para consulta do histórico da venda." : "Entregue o carnê ao cliente após o aceite do contrato."}</p>
-          <div className="lv-side-links"><Link className="ob-btn" href={`/crediario/carnes/${sale.id}`}><Printer size={16} aria-hidden /> Abrir carnê</Link><Link className="ob-chip" href="/loja/tutorial/resumo-e-carne" target="_blank" rel="noreferrer">Guia: resumo e carnê</Link></div>
+          <div className="lv-side-links"><Link className="chronicle-button" href={`/crediario/carnes/${sale.id}`}><Printer size={16} aria-hidden /> Abrir carnê</Link><Link className="ob-chip" href="/loja/tutorial/resumo-e-carne" target="_blank" rel="noreferrer">Guia: resumo e carnê</Link></div>
         </section>
         {sale.status === "active" && <div className="hidden has-[.carnet-preview-card]:block [&_.carnet-preview-card>a]:hidden">
           <Suspense fallback={null}><CarnetPreview client={client} saleId={sale.id} /></Suspense>
         </div>}
-        <details className="ob-card"><summary className="disclosure-button">Andamento da venda</summary><SaleProgress steps={steps} /></details>
+        <details className="chronicle-widget request-card"><summary className="disclosure-button">Andamento da venda</summary><SaleProgress steps={steps} /></details>
       </aside>
       </div>
     </div>

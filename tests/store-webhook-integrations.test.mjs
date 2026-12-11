@@ -150,6 +150,7 @@ function settingsPage({ preview = false, enabled = true, confirmed = true, block
   };
   const section = loadTs("src/app/loja/integracoes/webhooks-section.tsx", shared);
   const { default: Page } = loadTs("src/app/loja/integracoes/page.tsx", {
+    "@/components/chronicle/page-header": loadTs("src/components/chronicle/page-header.tsx", { "react/jsx-runtime": jsxRuntime }),
     ...shared,
     "next/navigation": { redirect },
     "@/components/account-panel": { verifiedFactor: () => true },
@@ -199,32 +200,45 @@ test("webhook management is conditional and the history shows readable errors wi
   assert.match(await settingsPage({ deliveryError: true }).render(), /Não foi possível consultar as entregas/);
 });
 
-test("the destination form confirms the HTTPS URL and removes the signing secret when closed", () => {
+test("the destination dialog confirms the HTTPS URL and removes the signing secret when closed", () => {
   let requestId = id;
   let state = {};
+  const react = {
+    useState: value => value === null ? [requestId, value => { requestId = value; }] : [value, noOp],
+    useActionState: () => [state, noOp, false],
+    useEffect: noOp,
+    useId: () => "dialog-test",
+    useRef: () => ({ current: null }),
+  };
+  const components = loadTs("src/app/loja/integracoes/integration-dialog.tsx", {
+    "react/jsx-runtime": jsxRuntime, react, "lucide-react": { X: noOp },
+  });
   const { WebhookInstallForm } = loadTs("src/app/loja/integracoes/webhook-install-form.tsx", {
-    "react/jsx-runtime": jsxRuntime,
-    react: {
-      useState: value => value === null ? [requestId, value => { requestId = value; }] : [value, noOp],
-      useActionState: () => [state, noOp, false],
-    },
+    "react/jsx-runtime": jsxRuntime, react,
+    "./integration-dialog": components,
+    "@/components/copy-button": { CopyButton: noOp },
     "./actions": { installStoreWebhook: noOp },
   });
-  const props = { unitId: store, replace: true };
-  const input = renderToStaticMarkup(WebhookInstallForm(props));
+  const render = () => WebhookInstallForm({ unitId: store, replace: true });
+  const input = renderToStaticMarkup(render());
+  assert.match(input, /<dialog[^>]*aria-labelledby=/);
   assert.match(input, /type="url"[^>]*name="url"/);
   assert.match(input, /name="confirmar"/);
   assert.match(input, /porta 443/);
   assert.match(input, /pendentes do destino atual/);
   assert.doesNotMatch(input, new RegExp(secret));
   state = { secret };
-  const active = WebhookInstallForm(props);
+  const active = components.IntegrationLauncher(render().props);
+  const fields = active.props.children.find(child => typeof child?.type === "function");
   const issued = renderToStaticMarkup(active);
   assert.match(issued, /Segredo de assinatura/);
   assert.match(issued, new RegExp(secret));
   assert.doesNotMatch(issued, /name="url"/);
-  active.props.close();
-  const closed = renderToStaticMarkup(WebhookInstallForm(props));
+  const signed = fields.type(fields.props);
+  const dialog = components.IntegrationDialog(signed.props);
+  dialog.props.onClose();
+  const closed = renderToStaticMarkup(render());
   assert.match(closed, />Substituir webhook<\/button>/);
+  assert.doesNotMatch(closed, /<dialog/);
   assert.doesNotMatch(closed, new RegExp(secret));
 });

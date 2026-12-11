@@ -110,6 +110,7 @@ test("the integrations page shows the active unit's totals and distinguishes a f
   let demo = false;
   let usage = { month_start: "2026-11-01", live_requests: 1200, test_requests: 0 };
   const { default: Page } = loadTs("src/app/loja/integracoes/page.tsx", {
+    "@/components/chronicle/page-header": loadTs("src/components/chronicle/page-header.tsx", { "react/jsx-runtime": jsxRuntime }),
     "react/jsx-runtime": jsxRuntime,
     "next/link": { default: props => createElement("a", props) },
     "@/components/account-panel": { verifiedFactor: () => false },

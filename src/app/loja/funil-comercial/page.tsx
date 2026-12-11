@@ -4,7 +4,7 @@ import { commercialParams, conversionPercent } from "@/lib/commercial-reporting"
 import { requireStoreCan } from "@/lib/store/context";
 import { commercialPeriod, type CommercialFunnel } from "@/components/commercial-reporting-funnel";
 import { ModuleExportLink } from "@/components/module-export-link";
-import { CountUp } from "@/components/operator/count-up";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { ErrorNote } from "@/components/ui";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import "./funil.css";
@@ -27,27 +27,39 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
   const today = todayInBrazil();
   const preset = (days: number) => `/loja/funil-comercial?${new URLSearchParams({ de: todayInBrazil(-days), ate: today, ...(period.seller ? { vendedor: period.seller } : {}), ...(period.store ? { loja: period.store } : {}) })}`;
   const top = Math.max(1, data?.interests ?? 0, data?.quotes ?? 0, data?.proposals ?? 0, data?.approved ?? 0, data?.sales ?? 0);
-  return <div className="page-content store-list-page ob-page lv-page fn-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Funil comercial</StoreCrumb><h1>Funil comercial</h1><p>Do interesse à venda, de {period.from.split("-").reverse().join("/")} a {period.until.split("-").reverse().join("/")} (datas de Brasília, inclusive).</p></div><div className="ob-acts"><ModuleExportLink area="loja" module="funil" params={params} /></div></header>
-    <section className="ob-card fn-filters om-rise"><nav className="ob-chips" aria-label="Períodos rápidos">{PRESETS.map(([days, label]) => <Link key={days} className="ob-chip" href={preset(days)} aria-current={period.until === today && period.from === todayInBrazil(-days) ? "true" : undefined}>{label}</Link>)}</nav>
-      <form method="get" className="fn-form">
+  const conversion = data ? conversionPercent(data.cohort.sales, data.cohort.interests) : null;
+  return <div className="chronicle-page chronicle-queue store-list-page funnel-module">
+    <PageHeader title="Funil comercial" lead={<StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Funil comercial</StoreCrumb>}
+      description={`Do interesse à venda, de ${period.from.split("-").reverse().join("/")} a ${period.until.split("-").reverse().join("/")} (horário de Brasília).`}
+      actions={<ModuleExportLink area="loja" module="funil" params={params} />} />
+    <section className="chronicle-widget funnel-filters" aria-label="Filtrar o funil comercial">
+      <nav className="funnel-periods" aria-label="Períodos rápidos">{PRESETS.map(([days, label]) => <Link key={days} href={preset(days)} aria-current={period.until === today && period.from === todayInBrazil(-days) ? "true" : undefined}>{label}</Link>)}</nav>
+      <form method="get" className="funnel-form">
         {period.store && <input type="hidden" name="loja" value={period.store} />}
         <label className="form-field">Desde<input type="date" name="de" required defaultValue={period.from} /></label>
         <label className="form-field">Até<input type="date" name="ate" required defaultValue={period.until} /></label>
-        <label className="form-field">Autoria da proposta / orçamento<select name="vendedor" defaultValue={period.seller ?? ""}><option value="">Todos autorizados</option>{sellers.map(seller => <option key={seller.user_id} value={seller.user_id}>{seller.name}</option>)}</select></label>
-        <button className="ob-btn is-dark" type="submit">Consultar período</button>
-      </form></section>
+        <label className="form-field">Autoria da proposta ou orçamento<select name="vendedor" defaultValue={period.seller ?? ""}><option value="">Todos autorizados</option>{sellers.map(seller => <option key={seller.user_id} value={seller.user_id}>{seller.name}</option>)}</select></label>
+        <button className="chronicle-button" data-primary type="submit">Consultar período</button>
+      </form>
+    </section>
     {failed || !data ? <ErrorNote retry>Não foi possível calcular o funil. Confira o período e sua permissão.</ErrorNote> : <>
-      <div className="ob-grid fn-kpis om-stagger">
-        <section className="ob-card ob-dark"><div className="ob-head"><h2>Vendas efetivadas</h2></div><div className="ob-kpi"><div><strong className="ob-big">{formatCents(Number(data.sales_cents))}</strong><small>{data.sales} venda(s) no período. Não representa recebimentos nem saldo de caixa.</small></div></div></section>
-        <section className="ob-card"><div className="ob-head"><h2>Conversão dos interesses</h2></div><div className="ob-kpi"><div><strong className="ob-big">{(() => { const rate = conversionPercent(data.cohort.sales, data.cohort.interests); return rate === null ? "—" : <CountUp value={rate} format="percent" />; })()}</strong><small>{data.cohort.interests} interesse(s) criados no período viraram {data.cohort.sales} venda(s)</small></div></div></section>
+      <dl className="chronicle-widget queue-summary funnel-summary" aria-label="Indicadores do período">
+        <div><dt>Vendas efetivadas</dt><dd>{formatCents(Number(data.sales_cents))}</dd><p>{data.sales} venda(s) no período, em valores contratados.</p></div>
+        <div><dt>Conversão dos interesses</dt><dd>{conversion === null ? "—" : `${conversion.toLocaleString("pt-BR")}%`}</dd><p>{data.cohort.interests} interesse(s) criados no período viraram {data.cohort.sales} venda(s).</p></div>
+      </dl>
+      <div className="funnel-workspace">
+        <section className="chronicle-widget" aria-labelledby="funnel-activity">
+          <div className="chronicle-widget-header"><div><h2 id="funnel-activity">Atividade no período</h2><p>Cada etapa conta seus próprios registros no período. Propostas incluem rascunhos. Aprovações contam a primeira aprovação. Vendas canceladas saem do total.</p></div></div>
+          <ol className="funnel-bars">{STAGES.map(([key, label]) => <li key={key}><span>{label}</span><span className="funnel-bar" aria-hidden="true"><i style={{ width: `${data[key] / top * 100}%` }} /></span><strong>{Number(data[key]).toLocaleString("pt-BR")}</strong></li>)}</ol>
+          {STAGES.every(([key]) => !data[key]) && <div className="queue-empty"><p>Nenhuma atividade neste período.</p><Link className="chronicle-button" href="/loja/orcamentos">Abrir orçamentos</Link></div>}
+        </section>
+        <section className="chronicle-widget" aria-labelledby="funnel-cohort">
+          <div className="chronicle-widget-header"><div><h2 id="funnel-cohort">Evolução dos interesses</h2><p>Cada interesse criado no período conta uma vez por etapa. A evolução inclui os desdobramentos depois do período.</p></div></div>
+          <DataTable caption="Evolução dos interesses criados no período" className="data-table funnel-cohort"><thead><tr><th scope="col">Etapa</th><th scope="col">Interesses</th><th scope="col">% da base</th></tr></thead><tbody>{STAGES.map(([key, label]) => { const rate = conversionPercent(data.cohort[key], data.cohort.interests); return <tr key={key}><th scope="row">{label}</th><td>{data.cohort[key]}</td><td>{rate === null ? "Sem base" : `${rate.toLocaleString("pt-BR")}%`}</td></tr>; })}</tbody></DataTable>
+          <p className="form-microcopy">A conversão considera vínculos registrados entre etapas. O filtro de autoria usa os orçamentos do autor selecionado.</p>
+        </section>
       </div>
-      <section className="ob-card"><div className="ob-head"><div><h2>Atividade no período</h2><p>Entidades distintas: não são o mesmo grupo de interesses. Propostas incluem rascunhos; aprovadas usam a primeira aprovação; vendas excluem canceladas.</p></div></div>
-        <ol className="fn-funnel">{STAGES.map(([key, label], index) => <li key={key}><span>{label}</span><span className="ob-track fn-shape" aria-hidden="true"><i className="om-grow" style={{ width: `${data[key] / top * 100}%`, animationDelay: `${index * 90}ms` }} /></span><b><CountUp value={Number(data[key])} /></b></li>)}</ol>
-        {STAGES.every(([key]) => !data[key]) && <div className="ob-ghost"><p>Nenhuma atividade neste período. Consulte outro intervalo ou acompanhe os orçamentos da loja.</p><div className="ob-acts"><Link className="ob-btn" href="/loja/orcamentos">Abrir orçamentos</Link><Link className="row-subtle-link inline-flex min-h-11 items-center" href="/loja/tutorial/funil-comercial">Ver guia do funil</Link></div></div>}</section>
-      <section className="ob-card"><div className="ob-head"><div><h2>Evolução dos interesses criados no período</h2><p>Cada interesse conta uma vez por etapa, mesmo com vários orçamentos. Sem vínculo explícito, a conversão não é atribuída. A evolução é acumulada até a consulta, inclusive depois do período.</p></div></div>
-        <DataTable caption="Evolução dos interesses criados no período" className="data-table fn-cohort"><thead><tr><th scope="col">Etapa</th><th scope="col">Interesses</th><th scope="col">% da base</th></tr></thead><tbody>{STAGES.map(([key, label]) => { const rate = conversionPercent(data.cohort[key], data.cohort.interests); return <tr key={key}><th scope="row">{label}</th><td>{data.cohort[key]}</td><td>{rate === null ? "Sem base" : `${rate.toLocaleString("pt-BR")}%`}</td></tr>; })}</tbody></DataTable>
-        <p className="ob-quiet">O filtro de autoria inclui interesses com orçamento do autor selecionado, conforme o acesso da loja.</p></section>
     </>}
+    <Link className="chronicle-button funnel-guide" href="/loja/tutorial/funil-comercial">Ver guia do funil</Link>
   </div>;
 }

@@ -1,4 +1,6 @@
 import { ActionMenu } from "@/components/action-menu";
+import { ModalAction } from "@/components/modal-action";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { ModuleExportLink } from "@/components/module-export-link";
 import { commercialFocusHref,commercialParams,commercialRange, commercialSearch, commercialUuid, commercialDate } from "@/lib/commercial-reporting";
 import { CommercialFilters, CommercialPagination } from "@/components/commercial-reporting-filters";
@@ -52,53 +54,52 @@ export default async function StoreAftersalesPage({ searchParams }: { searchPara
   const error = pageError || !result || eventsResult.error;
   const stages = [{ key: "active", label: "Ativas" }, { key: "paid", label: "Quitadas" }, { key: "cancelled", label: "Canceladas" }] as const;
   const registerForm = canEdit && !error && choices.length > 0 && <StoreAftersaleForm key={`${storeId}:${user.id}:${selected?.id ?? "new"}`} choices={choices.map(sale => ({ id: sale.id, label: `${sale.customer_name} · ${sale.protocol} · ${sale.description ?? "Compra"}` }))} selectedId={selected?.id} allowedOpticalKinds={allowedOpticalKinds} requestKey={randomUUID()} today={todayInBrazil()} returnQuery={new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString()} />;
-  return <div className="page-content store-list-page ob-page pv-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Mais ferramentas" href="/loja/modulos#mais-ferramentas">Pós-venda</StoreCrumb><h1>Pós-venda</h1><p>{optical ? "Acompanhe laboratório, retirada, entrega e trocas de produtos." : "Acompanhe entrega, troca ou devolução dos produtos e serviços."} Estes registros não alteram dívida, estoque nem repasse.</p></div>
-      {canExport && !pageError && <ActionMenu label="Mais opções" title="Pós-venda"><ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></ActionMenu>}</header>
+  return <div className="chronicle-page chronicle-queue store-list-page pv-page">
+    <PageHeader title="Pós-venda"
+      lead={<StoreCrumb parent="Mais ferramentas" href="/loja/modulos#mais-ferramentas">Pós-venda</StoreCrumb>}
+      description={optical ? "Acompanhe laboratório, retirada, entrega e trocas de produtos." : "Acompanhe entrega, troca ou devolução dos produtos e serviços."}
+      actions={<>
+        {canExport && !pageError && <ActionMenu label="Mais opções" title="Pós-venda"><ModuleExportLink area="loja" module="pos-venda" params={params} label="Exportar compras (CSV)" /></ActionMenu>}
+        {!selected && registerForm && <ModalAction label="Registrar evento" title="Selecionar venda e registrar evento"
+          triggerClassName="chronicle-button pv-primary" defaultOpen={Boolean(params.erro)}>{registerForm}</ModalAction>}
+      </>} />
     <StoreToast message={params.salvo ? "Evento registrado no histórico." : null} />
     {params.erro && <ErrorNote>Não foi possível registrar. Confira o evento, a data e a descrição e tente novamente.</ErrorNote>}
     {error && <ErrorNote retry>Não foi possível consultar as vendas ou o histórico.</ErrorNote>}
     {!error && params.venda && !selected && <ErrorNote>A venda escolhida não está disponível. Escolha outra na lista.</ErrorNote>}
-    {selected && <section className="ob-card scroll-mt-24" id="registrar" aria-labelledby="pv-selected-title">
-      <div className="ob-head flex-wrap"><div className="min-w-0 [overflow-wrap:anywhere]"><h2 id="pv-selected-title">{selected.customer_name} · {selected.protocol}</h2><p>{selected.description ?? "Compra"} · {formatCents(Number(selected.sale_amount_cents))}</p></div>
-        <div className="ob-acts"><a className="ob-btn" href="#historico">Ver histórico</a><a className="ob-btn" href="#vendas">Escolher outra venda</a><Link className="ob-btn" href={`/loja/solicitacoes/${selected.application_id}`}>Ver solicitação</Link></div></div>
-      <p className="ob-quiet">{latestKind ? `Último evento registrado · ${AFTERSALE_KINDS[latestKind] ?? "Etapa registrada"}` : "Nenhum evento registrado para esta venda."}</p>
-      {deadlineLabel(selected) && <p className="ob-quiet">{deadlineLabel(selected)}</p>}
-      {nextOptical && <p className="ob-quiet">Próxima etapa de ótica · {AFTERSALE_KINDS[nextOptical]}</p>}
-      {registerForm && <><h3>Registrar evento</h3>{registerForm}</>}
+    {selected && <section className="chronicle-widget scroll-mt-24" id="registrar" aria-labelledby="pv-selected-title">
+      <div className="chronicle-widget-header"><div className="min-w-0 [overflow-wrap:anywhere]"><h2 id="pv-selected-title">{selected.customer_name} · {selected.protocol}</h2><p>{selected.description ?? "Compra"} · {formatCents(Number(selected.sale_amount_cents))}</p></div>
+        <div className="pv-actions"><a className="chronicle-button" href="#historico">Ver histórico</a><a className="chronicle-button" href="#vendas">Escolher outra venda</a><Link className="chronicle-button" href={`/loja/solicitacoes/${selected.application_id}`}>Ver solicitação</Link></div></div>
+      <p className="form-microcopy">{latestKind ? `Último evento registrado · ${AFTERSALE_KINDS[latestKind] ?? "Etapa registrada"}` : "Nenhum evento registrado para esta venda."}</p>
+      {deadlineLabel(selected) && <p className="form-microcopy">{deadlineLabel(selected)}</p>}
+      {nextOptical && <p className="form-microcopy">Próxima etapa de ótica · {AFTERSALE_KINDS[nextOptical]}</p>}
+      {registerForm && <ModalAction key={events[0]?.id ?? selected.id} label="Registrar evento" subtitle={selected.customer_name} triggerClassName="chronicle-button pv-primary">{registerForm}</ModalAction>}
     </section>}
-    <section className="ob-card pv-filters om-rise scroll-mt-24" id="vendas"><div className="ob-head"><div><h2>Vendas da loja</h2><p>{pageError ? "Consulta indisponível." : `${salesResult.count} vendas no filtro. Abra uma venda para registrar um evento ou consultar o histórico.`}</p></div></div>
+    <section className="chronicle-widget pv-filters scroll-mt-24" id="vendas"><div className="chronicle-widget-header"><div><h2>Vendas da loja</h2><p>{pageError ? "Consulta indisponível." : `${salesResult.count} vendas no filtro. Abra uma venda para registrar um evento ou consultar o histórico.`}</p></div></div>
       <CommercialFilters params={params} stages={{active:"Ativa",paid:"Quitada",cancelled:"Cancelada"}} extraKeys={["pv_etapa", "pv_prazo"]} extra={<>
         <label className="form-field">Situação do pós-venda<select name="pv_etapa" defaultValue={aftersale}><option value="">Todas</option><option value="no_event">Sem evento</option>{Object.entries(AFTERSALE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label className="form-field">Prazo do último evento em aberto<select name="pv_prazo" defaultValue={deadline}><option value="">Todos</option>{Object.entries(AFTERSALE_DEADLINES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       </>} />
     </section>
-    {!error && !sales.length && <section className="ob-card"><EmptyGuide title="Nenhuma venda neste filtro" text="Ajuste os filtros para encontrar uma venda ou conclua uma venda aprovada em Solicitações." guide="pos-venda" steps={[
-      { label: "Conclua uma venda aprovada", hint: "A venda aparece em Ativas", href: "/loja/solicitacoes" },
-      { label: "Registre a entrega do produto", hint: "Fica no histórico da compra" },
-      { label: "Chame quem quitou para uma nova compra", href: "/loja/recompra" },
-    ]} /></section>}
-    {!error && sales.length > 0 && <div className="grid min-w-0 gap-3">{stages.map((stage) => { const list = sales.filter((sale) => sale.status === stage.key); return list.length > 0 && <section key={stage.key} className="ob-col" aria-label={stage.label}>
-      <header><span>{stage.label}</span><b className="pv-count">{list.length}</b></header>
-      <ul className="ob-list">{list.map(sale => <li key={sale.id}>
+    {!error && !sales.length && <section className="queue-empty"><EmptyGuide title="Nenhuma venda neste filtro" text="As vendas concluídas aparecem aqui para registrar entregas e acompanhar o pós-venda." guide="pos-venda" /></section>}
+    {!error && sales.length > 0 && <div className="grid min-w-0 gap-3">{stages.map((stage) => { const list = sales.filter((sale) => sale.status === stage.key); return list.length > 0 && <section key={stage.key} className="chronicle-widget pv-stage" aria-label={stage.label}>
+      <div className="chronicle-widget-header"><h2>{stage.label}</h2><b className="pv-count">{list.length}</b></div>
+      <ul className="pv-sales">{list.map(sale => <li key={sale.id}>
         <Link className="pv-sale" aria-current={selected?.id === sale.id ? "true" : undefined} href={`${commercialFocusHref("/loja/pos-venda",params,"venda",sale.id)}#registrar`}>
-          <span className="ob-txt"><strong>{sale.customer_name} · {sale.protocol}</strong><small>{sale.description ?? "Compra"}</small>
+          <span className="pv-sale-details"><strong>{sale.customer_name} · {sale.protocol}</strong><small>{sale.description ?? "Compra"}</small>
             <small>{sale.aftersale_kind ? AFTERSALE_KINDS[sale.aftersale_kind] : "Sem evento"}{deadlineLabel(sale) && ` · ${deadlineLabel(sale)}`}</small></span>
           <strong>{formatCents(Number(sale.sale_amount_cents))}</strong><ChevronRight size={16} aria-hidden />
         </Link>
       </li>)}</ul>
     </section>; })}</div>}
     <CommercialPagination path="/loja/pos-venda" params={params} page={range.page} count={salesResult.count??0}/>
-    {!selected && registerForm && <details className="ob-card scroll-mt-24" id="registrar" open={Boolean(params.erro)}>
-      <summary className="cursor-pointer disclosure-button"><h2>Selecionar venda para registrar evento</h2></summary>
-      {registerForm}
-    </details>}
-    {selected && <section className="ob-card scroll-mt-24" id="historico">
-      <div className="ob-head flex-wrap"><div><h2>Histórico de {selected.protocol}</h2><p>{eventsResult.error ? "Histórico indisponível." : `${eventsResult.count ?? 0} evento(s) no filtro.`}</p></div><a className="ob-btn" href="#registrar">Voltar à venda</a></div>
+    {selected && <section className="chronicle-widget scroll-mt-24" id="historico">
+      <div className="chronicle-widget-header"><div><h2>Histórico de {selected.protocol}</h2><p>{eventsResult.error ? "Histórico indisponível." : `${eventsResult.count ?? 0} evento(s) no filtro.`}</p></div><a className="chronicle-button" href="#registrar">Voltar à venda</a></div>
       <CommercialFilters params={params} prefix="h_" stages={AFTERSALE_KINDS}/>
-      {!events.length && !error && <p className="ob-ghost">Nenhum evento neste filtro. Ajuste os filtros ou volte à venda para registrar um evento.</p>}
-      <ol className="timeline">{events.map(event => <li key={event.id}><strong>{AFTERSALE_KINDS[event.kind] ?? event.kind}</strong><small>{formatDateTime(event.created_at)}{event.scheduled_on ? ` · agendado para ${event.scheduled_on.split("-").reverse().join("/")}` : ""}</small><span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{event.notes}</span></li>)}</ol>
+      {!events.length && !error && <p className="queue-empty">Nenhum evento neste filtro. Ajuste os filtros ou volte à venda para registrar um evento.</p>}
+      <ol className="pv-history">{events.map(event => <li key={event.id}><strong>{AFTERSALE_KINDS[event.kind] ?? event.kind}</strong><small>{formatDateTime(event.created_at)}{event.scheduled_on ? ` · agendado para ${event.scheduled_on.split("-").reverse().join("/")}` : ""}</small><span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{event.notes}</span></li>)}</ol>
       <CommercialPagination path="/loja/pos-venda" params={params} page={historyRange.page} count={eventsResult.count ?? 0} name="h_pagina"/>
     </section>}
+    <p className="form-microcopy">Os eventos registram o atendimento. Dívida, estoque e repasse seguem os fluxos de origem.</p>
   </div>;
 }

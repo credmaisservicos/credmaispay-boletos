@@ -1,18 +1,11 @@
-/* Activity log: one card per day, newest first. */
-.hs-page { gap: 14px; }
-.hs-filters { gap: 12px; }
-.hs-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.hs-day .ob-head h2 { text-transform: none; }
-.hs-day .ob-head h2::first-letter { text-transform: uppercase; }
-.hs-day .timeline { margin: 0; }
-/* Day cards: the day label sits in a sticky left column on wide screens, the events run beside it. */
-.hs-days { display: grid; gap: 12px; }
-@media (min-width: 1000px) {
-  .hs-day { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 18px; }
-  .hs-day-head { position: sticky; top: 84px; display: grid; justify-content: start; gap: 4px; }
-}
-.hs-events > li { animation: om-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
-.hs-events > li:nth-child(2) { animation-delay: .04s; } .hs-events > li:nth-child(3) { animation-delay: .08s; } .hs-events > li:nth-child(n + 4) { animation-delay: .12s; }
-@media (prefers-reduced-motion: reduce) { .hs-events > li { animation: none !important; } }
-/* The shared complete-list rule zeroes the inline padding; the text must clear the timeline line and dot. */
-.store-shell .hs-day .complete-timeline.hs-events > li { padding-inline-start: 22px; }
+.hs-page .activity-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.hs-page .activity-tabs a[aria-current] { border-color: var(--brand); color: var(--brand); }
+.hs-page .hs-days, .hs-page .hs-events { display: grid; min-width: 0; gap: 0.75rem; }
+.hs-page .hs-events { margin: 0; padding: 0; list-style: none; }
+.hs-page .hs-day-head { flex-wrap: wrap; }
+.hs-page .hs-day-head h2::first-letter { text-transform: uppercase; }
+.hs-page .hs-events li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.625rem 0.75rem; border-inline-start: 2px solid var(--line); }
+.hs-page .hs-events li:hover { background: var(--surface-soft); }
+.hs-page .hs-events li time { color: var(--muted); font-family: var(--chronicle-mono); font-size: 0.8125rem; }
+.hs-page .hs-events li :is(small, a) { grid-column: 1 / -1; }
+.hs-page .hs-events li small { color: var(--muted); }

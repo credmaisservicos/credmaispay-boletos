@@ -1,0 +1,30 @@
+.credit-offers :is(.offer-caption, .offer-list-heading > span) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.credit-offers .offer-amount {
+  font-family: var(--chronicle-mono);
+  font-weight: 600;
+}
+
+.credit-offers .offer-list {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.credit-offers .offer-list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.credit-offers .offer-list-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}

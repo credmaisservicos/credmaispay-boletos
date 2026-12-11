@@ -1,3 +1,4 @@
+import { SettingsHeading } from "@/components/chronicle/page-header";
 import { ModalAction } from "@/components/modal-action";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { ActionMenu } from "@/components/action-menu";
@@ -102,9 +103,9 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     return `/loja/equipe${search.size ? `?${search}` : ""}`;
   };
 
-  return <div className="page-content store-list-page store-team ob-page lm-page">
-    <header className="ob-hello om-rise"><div><p>Loja · Pessoas e acessos</p><h1>Equipe</h1><p>Convide quem trabalha na loja e escolha o que cada pessoa pode fazer.</p></div>
-      {canManageTeam && <div className="ob-acts"><ModalAction label={<><UserPlus size={16} aria-hidden="true" /> Convidar funcionário</>} title="Convidar funcionário" subtitle="A pessoa recebe um e-mail para criar a senha e entrar." triggerClassName="ob-btn is-dark" wide defaultOpen={params.convidar === "1"}>
+  return <div className="settings-stack store-team">
+    <SettingsHeading title="Equipe e acessos" description="Convide sua equipe e escolha o que cada pessoa pode fazer."
+      actions={canManageTeam && <ModalAction label={<><UserPlus size={16} aria-hidden="true" /> Convidar funcionário</>} title="Convidar funcionário" subtitle="A pessoa recebe um e-mail para criar a senha e entrar." triggerClassName="chronicle-button settings-primary-action" wide defaultOpen={params.convidar === "1"}>
         <form action={inviteStaffMember} className="decision-form">
           <div className="tm-pair">
             <div className="form-field"><label htmlFor="staff-name">Nome</label><input id="staff-name" name="name" minLength={2} maxLength={80} autoComplete="off" placeholder="Ex.: Maria" /></div>
@@ -113,17 +114,17 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
           <StaffAccessFields />
           <PendingSubmit className="button-primary" pendingLabel="Enviando convite…">Enviar convite</PendingSubmit>
         </form>
-      </ModalAction></div>}</header>
+      </ModalAction>} />
     <StoreToast message={params.visibilidade ? "Permissão de visualização atualizada." : params.convite ? "Convite enviado. A pessoa recebe um e-mail para definir a senha; se não aparecer em alguns minutos, peça para olhar o spam." : params.acesso ? ({ concedido: "Acesso concedido nesta unidade. A pessoa entra com o perfil escolhido e continua com as outras unidades.", ja: "Esta pessoa já tem acesso a esta unidade. Nada foi alterado.", removido: "Acesso removido só desta unidade. As outras unidades da pessoa continuam como estavam.", "ja-removido": "Esta pessoa já não tinha acesso a esta unidade." } as Record<string, string>)[params.acesso] ?? null : params.atualizado ? "Acesso atualizado." : params.sessoes ? "Sessões encerradas. A pessoa precisa entrar de novo." : null} />
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
     {!canManageTeam && <p className="status-explainer" role={managementUnavailable || delegatedTeam.error ? "alert" : "status"}>{canEditOperational ? "Você pode ajustar as capacidades operacionais da equipe desta filial." : managementUnavailable || delegatedTeam.error ? "Não foi possível confirmar a permissão de edição. Tente atualizar." : centralized.data === true ? "A administradora da matriz gerencia a equipe desta unidade." : "Alterações de equipe são feitas pelo administrador principal da unidade ou pela CredMaisPay."} {canManageNetwork && <Link href="/unidades/equipe" className="table-link">Abrir Administração das lojas</Link>}</p>}
 
-    <section className="ob-card tm-roster om-rise">
+    <section className="settings-card tm-roster">
         <div className="ob-head" id="pessoas"><h2>Pessoas com acesso</h2></div>
         {error && <p className="panel-error" role="alert">Não foi possível carregar a equipe. <RetryButton /></p>}
         {linkedError && <p className="panel-error" role="alert">Não foi possível carregar as pessoas com acesso por outra unidade; a lista e os totais estão incompletos. <RetryButton /></p>}
         {accessError && <p className="panel-error" role="alert">E-mails e últimos acessos indisponíveis. Os convites pendentes não puderam ser conferidos. <RetryButton /></p>}
-        <form method="get" className="search-form" role="search"><input type="hidden" name="filtro" value={filter} /><label className="store-filter-field" htmlFor="team-search">Nome ou e-mail<input id="team-search" name="q" type="search" defaultValue={term} maxLength={100} placeholder="Buscar pessoa…" /></label><button className="button-secondary" type="submit">Buscar</button>{term && <Link className="button-secondary" href={href(1, filter, "")}>Limpar busca</Link>}</form>
+        <form method="get" className="settings-team-search" role="search"><input type="hidden" name="filtro" value={filter} /><label className="store-filter-field" htmlFor="team-search">Nome ou e-mail<input id="team-search" name="q" type="search" defaultValue={term} maxLength={100} placeholder="Buscar pessoa…" /></label><button className="chronicle-button" type="submit">Buscar</button>{term && <Link className="row-subtle-link" href={href(1, filter, "")}>Limpar busca</Link>}</form>
         <nav className="ob-chips lm-roles" aria-label="Situação da equipe">{filters.map(({ key, label, count }) => <Link key={key} className="ob-chip" aria-current={filter === key ? "true" : undefined} href={href(1, key)}>{label}{!error && count !== null && ` (${count})`}</Link>)}</nav>
         {!error && !unavailablePending && (term || filter !== "todos" || rows.length > pageSize) && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : "Nenhuma pessoa neste filtro."}{(term || filter !== "todos") && <> <Link className="button-secondary" href="/loja/equipe">Limpar filtros</Link></>}</p>}
         {!error && (members ?? []).length <= 1 && !term && filter === "todos" && <EmptyGuide title="Monte a equipe da loja" text="Convide quem atende no balcão: cada pessoa entra com o próprio e-mail e só faz o que o perfil permite." guide="convidar-funcionario" steps={[
@@ -199,7 +200,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     <AccessReviewCard client={client} area="store" result={params.revisao} />
 
     {canManageTeam ? <div className="tm-more">
-      <section className="detail-card om-rise" id="permissoes"><h2>Quais cadastros a equipe vê</h2>
+      <section className="settings-card" id="permissoes"><h2>Quais cadastros a equipe vê</h2>
         {visibilityUnavailable ? <p className="panel-error" role="alert">Não foi possível consultar a configuração atual. <RetryButton /></p> : <form action={setStaffVisibility} className="decision-form" key={String(ownOnly)}>
           <fieldset className="tm-profiles"><legend className="screen-reader-only">Cadastros visíveis para os funcionários</legend>
             <label className="tm-choice"><input type="radio" name="own_only" value="false" defaultChecked={!ownOnly} /><span><strong>Todos da loja</strong><small>Cada funcionário vê as solicitações, clientes e vendas de todos.</small></span></label>
@@ -211,13 +212,13 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         <Link className="ob-chip" href="/loja/tutorial/perfis-de-acesso">Guia: perfis de acesso</Link>
       </section>
 
-      {(candidates.length > 0 || candidatesError) && <section className="detail-card om-rise" id="vincular"><h2>Já trabalha em outra unidade sua?</h2>
+      {(candidates.length > 0 || candidatesError) && <section className="settings-card" id="vincular"><h2>Já trabalha em outra unidade sua?</h2>
         <p className="status-explainer">Dê acesso a esta unidade sem mandar convite novo. O acesso nas outras unidades não muda.</p>
         {candidatesError ? <p className="panel-error" role="alert">Não foi possível carregar essas pessoas. <RetryButton /></p> : <ConfirmAction action={grantUnitStaff} hidden={{}} label="Dar acesso a uma pessoa" warning="A pessoa passa a entrar nesta unidade, na hora, só com a função escolhida. Ela continua com as outras unidades como estão, e você pode remover este acesso quando quiser. Cada mudança fica registrada." confirmLabel="Confirmo dar acesso a esta unidade">
           <div className="form-field"><label htmlFor="grant-user">Pessoa</label><select id="grant-user" name="user_id" required defaultValue=""><option value="" disabled>Escolha uma pessoa</option>{candidates.map((person) => <option key={person.user_id} value={person.user_id}>{person.display_name ?? person.email} · {person.units}</option>)}</select></div>
           <ProfileCards legend="Qual é a função nesta unidade?" defaultValue="vendedor" />
         </ConfirmAction>}
       </section>}
-    </div> : <section className="detail-card"><h2>Equipe em modo de leitura</h2><p>Esta conta tem acesso vinculado à unidade. A administração da equipe fica com o responsável principal ou com a CredMaisPay.</p></section>}
+    </div> : <section className="settings-card"><h2>Equipe em modo de leitura</h2><p>Esta conta tem acesso vinculado à unidade. A administração da equipe fica com o responsável principal ou com a CredMaisPay.</p></section>}
   </div>;
 }

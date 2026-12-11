@@ -19,10 +19,10 @@ test("header search reserves a token-sized input and places the focus ring aroun
 
 test("responsive store dashboard has native desktop headers and labelled mobile card values", () => {
   const page = read("src/app/loja/page.tsx");
-  assert.match(page, /<DataTable[^>]*scrollClassName="bento-recent-table"/);
+  assert.match(page, /<table className="overview-table"/);
   assert.match(page, /<th scope="col">Cliente<\/th>/);
   assert.match(page, /<th scope="col"><span className="screen-reader-only">Ação<\/span><\/th>/);
-  assert.match(page, /<ol className="bento-recent-cards" role="list" aria-labelledby="store-recent-applications">/);
+  assert.match(page, /<ol className="overview-recent-list" role="list" aria-labelledby="store-recent-applications">/);
   assert.match(page, /aria-label=\{`Abrir solicitação \$\{row.protocol\} de \$\{name\}`\}/);
   for (const label of ["Produto", "Situação", "Valor"]) {
     assert.ok(page.includes(`<dt className="screen-reader-only">${label}</dt>`), `missing accessible mobile ${label} label`);

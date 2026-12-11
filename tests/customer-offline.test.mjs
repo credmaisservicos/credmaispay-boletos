@@ -52,13 +52,13 @@ test("customer app updates the offline notice and icon together and removes only
   await app.lifecycle("install");
   await app.lifecycle("activate");
   const [open, [event, ...assets], ...rest] = app.calls;
-  assert.deepEqual(open, ["open", "cliente-static-v4"]);
+  assert.deepEqual(open, ["open", "cliente-static-v5"]);
   assert.equal(event, "precache");
-  assert.deepEqual(assets.map((request) => new URL(request.url).pathname), ["/cliente-offline.html", "/brand/app-icon-192.png"]);
+  assert.deepEqual(assets.map((request) => new URL(request.url).pathname), ["/cliente-offline.html", "/brand/credcompras-192.png"]);
   assert.ok(assets.every((request) => request.credentials === "omit" && request.cache === "reload"));
-  assert.deepEqual(rest, [["skipWaiting"], ["delete", "cliente-v1"], ["delete", "cliente-static-v2"], ["delete", "cliente-static-v3"], ["claim"]]);
+  assert.deepEqual(rest, [["skipWaiting"], ["delete", "cliente-v1"], ["delete", "cliente-static-v2"], ["delete", "cliente-static-v3"], ["delete", "cliente-static-v4"], ["claim"]]);
   assert.equal(await app.request("/cliente/parcelas"), offline);
-  assert.deepEqual(app.calls.at(-1), ["fallback", "/cliente-offline.html", "cliente-static-v4"]);
+  assert.deepEqual(app.calls.at(-1), ["fallback", "/cliente-offline.html", "cliente-static-v5"]);
 });
 
 test("customer offline distinguishes network failure from HTTP errors and keeps payment requests out of the cache", async () => {

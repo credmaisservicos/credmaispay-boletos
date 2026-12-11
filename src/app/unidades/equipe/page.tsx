@@ -7,7 +7,7 @@ import { endNetworkSessions, inviteNetworkStaff, removeNetworkStaff, resendNetwo
 import { changeBranchTeamDelegation } from "@/app/actions/branch-team";
 import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
-import { FinanceHeading } from "@/components/finance-workspace";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { positivePage } from "@/components/list-pagination";
 import { ModalAction } from "@/components/modal-action";
 import { PendingSubmit } from "@/components/pending-submit";
@@ -242,10 +242,9 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
     return row ? `${Number(row.active)} funcionário(s) ativo(s)${Number(row.pending) ? ` · ${Number(row.pending)} pendente(s)` : ""}${Number(row.inactive) ? ` · ${Number(row.inactive)} inativo(s)` : ""}` : "Total indisponível";
   };
 
-  return <div className="units-main">
-    <FinanceHeading title="Administração das lojas" description="Escolha a loja para acompanhar as vendas, resolver pendências e cuidar da equipe dela.">
-      {!preview && <Link className="button-secondary" href={canRequestBranch ? "/unidades/nova?tipo=filial" : "/unidades#add-title"}>Cadastrar filial</Link>}
-    </FinanceHeading>
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Administração das lojas" description="Escolha a loja para acompanhar as vendas, resolver pendências e cuidar da equipe dela."
+      actions={!preview && <Link className="chronicle-button" href={canRequestBranch ? "/unidades/nova?tipo=filial" : "/unidades#add-title"}>Cadastrar filial</Link>} />
     {network.some(({ is_head_office }) => is_head_office) && <NetworkNavigation current="equipe" />}
     {message && <p className="info-banner" role="status">{message}</p>}
     {error && <p className="panel-error" role="alert">{error}</p>}

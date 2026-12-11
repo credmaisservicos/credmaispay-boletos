@@ -1,3 +1,4 @@
+import { DataTable } from "@/components/ui/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
@@ -5,7 +6,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { BulkImportRecent } from "@/components/store/bulk-import-recent";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
-import { PageHeader } from "@/components/ui/page-header";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
 import { isEnabled } from "@/lib/store/feature-flags";
@@ -49,11 +50,14 @@ function ProductImportRow({ row }: { row: Row }) {
   return <li className="break-words border-t border-[var(--line)] py-2">
     <span className="font-medium">Linha {row.source_line ?? row.row_number}{typeof name === "string" ? ` · ${name.slice(0, 120)}` : ""}</span>
     <span className="block text-sm">{row.proposed_action ? lookup(actions, row.proposed_action) : row.error_codes.map(describeImportError).join(" ")}</span>
-    {changes.length > 0 && <details className="mt-1 text-sm">
+    {changes.length > 0 && <details className="product-import-changes">
       <summary>Ver campos</summary>
-      <dl className="space-y-1 pt-1">{changes.map(([key, label]) => <div key={key} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
-        <dt>{label}</dt><dd>{Object.hasOwn(before, key) && <><span className="sr-only">Anterior </span>{display(before[key])} → <span className="sr-only">Novo </span></>}{display(after[key])}</dd>
-      </div>)}</dl>
+      <DataTable caption={`Campos alterados na linha ${row.source_line ?? row.row_number}`} className="data-table">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Antes</th><th scope="col">Na planilha</th></tr></thead>
+        <tbody>{changes.map(([key, label]) => <tr key={key}>
+          <th scope="row">{label}</th><td>{display(before[key])}</td><td>{display(after[key])}</td>
+        </tr>)}</tbody>
+      </DataTable>
     </details>}
   </li>;
 }
@@ -76,18 +80,13 @@ export default async function ProductImportPage({ searchParams }: { searchParams
   const expired = job?.status === "staged" && !rowResult?.error && rows.length !== job.total_rows;
   const canApply = job?.status === "staged" && !expired && !rowResult?.error && rows.some(row => row.proposed_action !== null) && params.erro !== "desatualizado";
 
-  return <div className="page-content ob-page store-list-page">
+  return <div className="chronicle-page product-module store-list-page">
     <PageHeader title="Importar produtos" description={storeName} lead={<StoreCrumb parent="Produtos" href="/loja/produtos">Importar</StoreCrumb>}
-      actions={<>
-        <a className="button-secondary" href={IMPORT_TEMPLATES.products.csv} download>Baixar modelo CSV</a>
-        <a className="button-secondary" href={IMPORT_TEMPLATES.products.xlsx} download>Baixar modelo Excel</a>
-        <Link className="button-secondary" href={IMPORT_GUIDE_PATH}>Guia de importação</Link>
-        {!preview && <Link className="button-secondary" href={NFE_IMPORT_PATH}>Importar NF-e</Link>}
-      </>} />
+      actions={!preview && <Link className="chronicle-button" href={NFE_IMPORT_PATH}>Importar NF-e</Link>} />
     {metricsEnabled && <p className="status-explainer">Esta unidade mede as etapas da importação para melhorar o serviço. <Link className="table-link" href="/privacidade">Política de privacidade</Link></p>}
     {message && <ErrorNote>{message}</ErrorNote>}
     {jobResult?.error ? <ErrorNote retry>Não foi possível consultar o lote.</ErrorNote> : params.lote && !job && <ErrorNote>{errors.lote}</ErrorNote>}
-    {job ? <section className="ob-card grid gap-4" aria-labelledby="product-import-status">
+    {job ? <section className="chronicle-widget" aria-labelledby="product-import-status">
       <h2 id="product-import-status">{job.status === "completed" ? "Resultado do lote" : "Prévia do lote"}</h2>
       <p>{job.total_rows} {job.total_rows === 1 ? "linha" : "linhas"} · {job.mode === "overwrite" ? "Sobrescrever os campos informados" : "Cadastrar e completar campos vazios"}</p>
       {job.status === "completed" && <p role="status">{job.created_rows} cadastradas · {job.updated_rows} atualizadas · {job.skipped_rows} sem alteração · {job.rejected_rows} rejeitadas</p>}
@@ -102,13 +101,24 @@ export default async function ProductImportPage({ searchParams }: { searchParams
         </form>}
         <Link className="button-secondary" href={PRODUCT_IMPORT_PATH}>Novo lote</Link>
       </div>
-    </section> : !preview ? <form className="ob-card grid gap-4" action={previewProductImport}>
+    </section> : !preview ? <div className="product-split">
+    <form className="chronicle-widget" action={previewProductImport}>
+      <h2>Enviar planilha</h2>
       <input type="hidden" name="unidade" value={storeId} />
       <label className="form-field">Modo de importação
         <select name="modo" defaultValue="fill_missing"><option value="fill_missing">Cadastrar e completar campos vazios</option><option value="overwrite">Sobrescrever os campos informados</option></select>
       </label>
       <ProductImportInput unitId={storeId} />
-    </form> : <p className="ob-card">{errors.demonstracao}</p>}
+    </form>
+    <aside className="chronicle-widget" aria-label="Modelos e guia">
+      <h2>Modelos e guia</h2>
+      <div className="chronicle-header-actions">
+        <a className="chronicle-button" href={IMPORT_TEMPLATES.products.csv} download>Baixar modelo CSV</a>
+        <a className="chronicle-button" href={IMPORT_TEMPLATES.products.xlsx} download>Baixar modelo Excel</a>
+        <Link className="chronicle-button" href={IMPORT_GUIDE_PATH}>Guia de importação</Link>
+      </div>
+    </aside>
+    </div> : <p className="chronicle-widget">{errors.demonstracao}</p>}
     {!preview && !job && <BulkImportRecent context={context} kind="products" />}
   </div>;
 }

@@ -54,7 +54,7 @@ export function WebhooksSection({ unitId, environment, hasFactor, confirmed, bil
   const active = endpoints?.data?.find(endpoint => endpoint.enabled);
   const settingsError = typeof errorCode === "string" && Object.hasOwn(settingsErrors, errorCode) ? settingsErrors[errorCode] : null;
   const history = deliveries?.data ?? [];
-  return <section id="webhooks" className="ob-card grid gap-4" aria-labelledby="webhooks-title">
+  return <section id="webhooks" className="settings-card" aria-labelledby="webhooks-title">
     <div>
       <h2 id="webhooks-title">Webhooks</h2>
       <p className="text-sm text-muted">Envie eventos desta unidade a um sistema externo. Ambiente {environment === "live" ? "Produção" : "Homologação"}.</p>
@@ -77,8 +77,8 @@ export function WebhooksSection({ unitId, environment, hasFactor, confirmed, bil
               confirmationName="confirmar" confirmLabel="Confirmo a desativação do destino." /></div>}
           </>}
     </>}
-    <div className="grid gap-3">
-      <h3>Histórico de entregas</h3>
+    <details open={Boolean(deliveries?.error)}>
+      <summary>Histórico de entregas</summary>
       {deliveries?.error ? <ErrorNote retry>Não foi possível consultar as entregas.</ErrorNote>
         : history.length === 0 ? <p className="text-sm text-muted">Nenhuma entrega registrada nesta unidade.</p>
           : <div className="overflow-x-auto">
@@ -102,6 +102,6 @@ export function WebhooksSection({ unitId, environment, hasFactor, confirmed, bil
               })}</tbody>
             </table>
           </div>}
-    </div>
+    </details>
   </section>;
 }

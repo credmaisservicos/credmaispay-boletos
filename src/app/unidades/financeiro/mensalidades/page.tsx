@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CopyButton } from "@/components/copy-button";
-import { FinanceHeading } from "@/components/finance-workspace";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
 import { requireRole } from "@/lib/auth/access";
@@ -33,9 +33,9 @@ export default async function NetworkMonthlyFeesPage({ searchParams }: PageProps
   const result = data as FeePage | null;
   const feedback = typeof params.resultado === "string" && Object.hasOwn(MESSAGES, params.resultado) ? MESSAGES[params.resultado] : null;
 
-  return <div className="units-main">
-    <FinanceHeading title="Mensalidades da rede" />
-    <Link className="button-secondary" href={BACK}>Voltar ao financeiro da rede</Link>
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Mensalidades da rede" description="Acompanhe as cobranças das unidades e selecione as mensalidades para pagar juntas."
+      actions={<Link className="chronicle-button" href={BACK}>Financeiro da rede</Link>} />
     {!result && (error?.code === "42501"
       ? <p className="info-banner">O Pix conjunto está indisponível para esta rede.</p>
       : <p className="panel-error" role="alert">Não foi possível carregar as mensalidades. <RetryButton /></p>)}
@@ -56,7 +56,7 @@ export default async function NetworkMonthlyFeesPage({ searchParams }: PageProps
         </form>
       </li>)}</ul>
     </section>}
-    {result?.enabled && <section className="units-panel" aria-labelledby="available-fees">
+    {result?.enabled && <section className="units-panel network-fee-selection" aria-labelledby="available-fees">
       <h2 id="available-fees">Mensalidades disponíveis</h2>
       <p>{result.fee_count} em aberto · {networkCents(result.fee_total_cents)}</p>
       {result.fees.length > 0 && <form action={updateGroupedFeePayment}>

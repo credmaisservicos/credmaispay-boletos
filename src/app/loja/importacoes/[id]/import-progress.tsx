@@ -17,12 +17,12 @@ export function ImportProgress({ unitId, kind, jobId, canQueue, running }: {
     return () => window.clearInterval(timer);
   }, [router, running]);
 
-  if (running) return <button className="button-secondary" type="button" disabled={pending} onClick={() => start(() => router.refresh())}>
+  if (running) return <button className="chronicle-button" type="button" disabled={pending} onClick={() => start(() => router.refresh())}>
     {pending ? "Atualizando…" : "Atualizar progresso"}
   </button>;
   if (!canQueue) return null;
   return <div className="grid gap-2">
-    <div><button className="button-primary" type="button" disabled={pending} onClick={() => start(async () => {
+    <div><button className="chronicle-button" data-primary type="button" disabled={pending} onClick={() => start(async () => {
       setError("");
       try {
         const result = await queueBulkImport({ unitId, kind, jobId });

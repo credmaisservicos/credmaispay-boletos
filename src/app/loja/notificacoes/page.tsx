@@ -8,6 +8,6 @@ export default async function StoreNotificationsPage({ searchParams }: { searchP
   const params = await searchParams;
   return <div className="ls-notif">
     <NotificationList client={client} area="store" onlyUnread={params.filtro === "nao-lidas"} archived={params.filtro === "arquivadas"} updated={params.atualizadas === "1"} failed={Boolean(params.erro)} page={params.pagina} type={params.tipo} groupByDay />
-    <footer className="page-content ls-notif-help"><Link className="ob-chip" href="/loja/tutorial/notificacoes">Como funcionam os avisos</Link></footer>
+    <footer className="chronicle-page ls-notif-help"><Link className="chronicle-button" href="/loja/tutorial/notificacoes">Como funcionam os avisos</Link></footer>
   </div>;
 }

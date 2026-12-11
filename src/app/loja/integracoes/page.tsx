@@ -1,3 +1,4 @@
+import { SettingsHeading } from "@/components/chronicle/page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -49,24 +50,12 @@ export default async function StoreIntegrationsPage({ searchParams }: {
   const usage = usageResult?.data?.[0];
   const error = typeof params.erro === "string" && Object.hasOwn(errors, params.erro) ? errors[params.erro] : null;
 
-  return <div className="page-content ob-page">
-    <header className="ob-hello"><div><p>{storeName} · Minha loja</p><h1>Integrações</h1>
-      <p>Conecte o sistema da loja (ERP, PDV ou CRM): crie uma chave, guarde-a em local seguro e siga a documentação.</p></div>
-      <Link className="button-secondary" href="/desenvolvedores">Documentação da API</Link></header>
-    {demo ? <p className="ob-card">Entre na sua loja para gerenciar chaves de API.</p> : <>
+  return <div className="settings-stack">
+    <SettingsHeading title="Integrações" description={`${storeName} · Conecte o ERP, PDV ou CRM da unidade.`} />
+    {demo ? <p className="settings-card">Entre na sua loja para gerenciar chaves de API.</p> : <>
       {error && <ErrorNote>{error}</ErrorNote>}
       {params.chave === "revogada" && <p role="status">Chave revogada.</p>}
-      <section className="ob-card grid gap-3" aria-labelledby="api-monthly-usage">
-        <h2 id="api-monthly-usage">Uso mensal da API</h2>
-        {usage ? <>
-          <p className="text-sm text-muted">Chamadas contabilizadas para o limite em {formatMonth(usage.month_start)}.</p>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div><dt>Produção</dt><dd className="text-xl font-semibold tabular-nums">{usage.live_requests.toLocaleString("pt-BR")}</dd></div>
-            <div><dt>Homologação</dt><dd className="text-xl font-semibold tabular-nums">{usage.test_requests.toLocaleString("pt-BR")}</dd></div>
-          </dl>
-        </> : <ErrorNote retry>Não foi possível consultar o uso da API.</ErrorNote>}
-      </section>
-      <section className="ob-card grid gap-3">
+      <section className="settings-card">
         <h2>Chaves de API</h2>
         {!hasFactor ? <p>Ative a verificação em duas etapas em <Link className="row-subtle-link" href="/loja/conta">Minha conta</Link> para criar ou revogar chaves.</p>
           : !confirmed ? <div><Link className="button-primary" href={stepUpHref(STORE_INTEGRATIONS_PATH)}>Confirmar código para gerenciar chaves</Link></div>
@@ -85,7 +74,18 @@ export default async function StoreIntegrationsPage({ searchParams }: {
                   label="Revogar chave" warning={`A revogação da chave de ${key.name} é definitiva.`}
                   confirmationName="confirmar" confirmLabel="Confirmo a revogação desta chave." /></div>}
             </li>)}</ul>}
+        <p><Link className="row-subtle-link" href="/desenvolvedores">Documentação da API</Link></p>
       </section>
+      <details className="settings-card" open={Boolean(usageResult?.error)}>
+        <summary>Uso mensal da API</summary>
+        {usage ? <>
+          <p className="text-sm text-muted">Chamadas contabilizadas para o limite em {formatMonth(usage.month_start)}.</p>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div><dt>Produção</dt><dd className="text-xl font-semibold tabular-nums">{usage.live_requests.toLocaleString("pt-BR")}</dd></div>
+            <div><dt>Homologação</dt><dd className="text-xl font-semibold tabular-nums">{usage.test_requests.toLocaleString("pt-BR")}</dd></div>
+          </dl>
+        </> : <ErrorNote retry>Não foi possível consultar o uso da API.</ErrorNote>}
+      </details>
       {webhookEnvironment && <WebhooksSection unitId={storeId} environment={webhookEnvironment} hasFactor={hasFactor} confirmed={confirmed}
         billingAvailable={!blocked && !billingCheckError} endpoints={webhookEndpoints} deliveries={webhookDeliveries}
         notice={params.webhook} errorCode={params.webhook_erro} />}

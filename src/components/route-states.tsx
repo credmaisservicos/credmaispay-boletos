@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect } from "react";
-import { RotateCcw } from "lucide-react";
+import { CircleAlert, RotateCcw } from "lucide-react";
 
 /** Route loading screen: the logo mark breathing over a soft ring, shown only when loading takes a moment. */
 export function PageLoading() {
@@ -23,7 +23,7 @@ export function PublicRouteError({ retry }: { retry: () => void }) {
   </main>;
 }
 
-export function RouteError({ error, retry, homeHref, homeLabel, variant = "panel" }: { error: unknown; retry: () => void; homeHref: string; homeLabel: string; variant?: "panel" | "customer" }) {
+export function RouteError({ error, retry, homeHref, homeLabel, variant = "panel" }: { error: unknown; retry: () => void; homeHref: string; homeLabel: string; variant?: "panel" | "customer" | "store" }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -34,6 +34,17 @@ export function RouteError({ error, retry, homeHref, homeLabel, variant = "panel
     <button type="button" className="capp-button" onClick={() => retry()}><RotateCcw size={16} aria-hidden /> Tentar de novo</button>
     <Link href={homeHref} className="capp-button is-secondary">{homeLabel}</Link>
   </section>;
+  if (variant === "store") return <div className="chronicle-page store-route-state">
+    <section className="chronicle-widget" role="alert">
+      <CircleAlert size={24} aria-hidden />
+      <h1>Não foi possível carregar esta tela</h1>
+      <p>Confira a conexão e tente novamente.</p>
+      <div className="chronicle-header-actions">
+        <button type="button" className="chronicle-button" data-primary onClick={retry}><RotateCcw size={16} aria-hidden /> Tentar novamente</button>
+        <Link href={homeHref} className="chronicle-button">{homeLabel}</Link>
+      </div>
+    </section>
+  </div>;
   return <div className="page-content">
     <section className="panel mx-auto max-w-lg p-6 text-center">
       <h1 className="m-0 text-lg font-bold">Não foi possível carregar esta tela</h1>

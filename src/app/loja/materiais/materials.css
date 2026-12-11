@@ -1,0 +1,8 @@
+.materials-module .materials-group { display: grid; gap: 0.75rem; }
+.materials-module .materials-group h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.materials-module .materials-library { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; align-items: stretch; }
+.materials-module .material-card { gap: 0; padding: 0; overflow: hidden; }
+.materials-module .material-thumb { width: 100%; background: var(--surface-soft); }
+.materials-module .material-body { flex: 1; padding: var(--chronicle-card-spacing); }
+.materials-module .material-body > p { color: var(--muted); }
+.materials-module .material-body .inline-actions { margin-top: auto; }

@@ -1,3 +1,6 @@
+import { ConfirmAction } from "@/components/confirm-action";
+import { ModalAction } from "@/components/modal-action";
+import { PageHeader } from "@/components/chronicle/page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
@@ -64,16 +67,16 @@ export default async function ImportNfePage({ searchParams }: { searchParams: Pr
   const canApply = job?.status === "staged" && !expired && !rowsResult?.error && rows.some(row => row.proposed_action !== null) && params.erro !== "desatualizado";
   const message = typeof params.erro === "string" && Object.hasOwn(errors, params.erro) ? errors[params.erro] : null;
 
-  return <div className="page-content ob-page store-list-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Importação de produtos" href="/loja/produtos/importar">NF-e</StoreCrumb><h1>Importar produtos de NF-e</h1><p>{storeName}</p></div>
-      <Link className="button-secondary" href={`${IMPORT_GUIDE_PATH}#nf-e`}>Guia de NF-e</Link>
-    </header>
+  return <div className="chronicle-page product-module store-list-page">
+    <PageHeader title="Importar produtos de NF-e" description={storeName}
+      lead={<StoreCrumb parent="Importação de produtos" href="/loja/produtos/importar">NF-e</StoreCrumb>}
+      actions={<Link className="chronicle-button" href={`${IMPORT_GUIDE_PATH}#nf-e`}>Guia de NF-e</Link>} />
     {message && <ErrorNote>{message}</ErrorNote>}
     {params.margem === "salva" && <p role="status">Margem padrão salva nesta unidade.</p>}
     {params.margem === "removida" && <p role="status">Margem padrão removida desta unidade.</p>}
     {jobResult?.error && <ErrorNote retry>Não foi possível consultar o lote.</ErrorNote>}
     {params.lote && !job && !jobResult?.error && <ErrorNote>{errors.lote}</ErrorNote>}
-    {job ? <section className="ob-card grid gap-4">
+    {job ? <section className="chronicle-widget">
       <h2>{job.status === "completed" ? "Resultado do lote" : "Prévia dos itens da NF-e"}</h2>
       <p>{job.total_rows} {job.total_rows === 1 ? "linha" : "linhas"} · {job.rejected_rows} rejeitadas · Margem {number((job.nfe_margin_bps ?? 0) / 100)}%</p>
       {job.status === "completed" && <p role="status">{job.created_rows} produtos cadastrados · {job.updated_rows} cadastros completados · {job.nfe_classified_rows} NCM registrados · {job.nfe_stock_entries} entradas de estoque</p>}
@@ -87,30 +90,35 @@ export default async function ImportNfePage({ searchParams }: { searchParams: Pr
         {!expired && job.rejected_rows > 0 && rows.length > 0 && <a className="button-secondary" href={importErrorsHref(job.id, storeId)}>Baixar erros (CSV)</a>}
         <Link className="button-secondary" href={NFE_IMPORT_PATH}>Novo lote</Link>
       </div>
-    </section> : demo ? <p className="ob-card">{errors.demo}</p> : <>
+    </section> : demo ? <p className="chronicle-widget">{errors.demo}</p> : <>
       {marginResult?.error && <ErrorNote retry>Não foi possível consultar a margem padrão. Você ainda pode informar a margem deste lote.</ErrorNote>}
+      <div className="product-split">
       <NfeUploadForm key={`${storeId}:${defaultMargin ?? ""}`} unitId={storeId}
         canMoveStock={storeCan(membership, "estoque_movimentar")} defaultMarginBps={defaultMargin} />
-      {membership.role === "store_admin" && !marginResult?.error && <section className="ob-card grid gap-3">
+      {membership.role === "store_admin" && !marginResult?.error && <section className="chronicle-widget">
         <h2>Margem padrão da unidade</h2>
         <p className="text-sm text-muted">Salve a margem que deve vir preenchida nos próximos lotes desta unidade. Cada lote pode usar outro valor.</p>
-        <div className="inline-actions">
-          <form className="inline-actions" action={changeNfeMarginDefault}>
-            <input type="hidden" name="unidade" value={storeId} />
-            <input type="hidden" name="ajuste" value="salvar" />
-            <label className="form-field">Margem padrão (%)
-              <input name="margem" defaultValue={formatNfeMarginInput(defaultMargin)} required inputMode="decimal"
-                pattern="[0-9]{1,2}([.,][0-9]{1,2})?" maxLength={5} />
-            </label>
-            <PendingSubmit className="button-secondary" pendingLabel="Salvando…">Salvar margem padrão</PendingSubmit>
-          </form>
-          {defaultMargin !== null && <form action={changeNfeMarginDefault}>
-            <input type="hidden" name="unidade" value={storeId} />
-            <input type="hidden" name="ajuste" value="remover" />
-            <PendingSubmit className="button-secondary" pendingLabel="Removendo…">Remover margem padrão</PendingSubmit>
-          </form>}
+        <p className="chronicle-widget-value"><strong>{defaultMargin === null ? "Sem margem padrão" : `${formatNfeMarginInput(defaultMargin)}%`}</strong></p>
+        <div className="chronicle-header-actions">
+          <ModalAction key={defaultMargin ?? "sem-margem"} label={defaultMargin === null ? "Definir margem padrão" : "Editar margem padrão"}
+            triggerClassName="chronicle-button">
+            <form className="grid gap-3" action={changeNfeMarginDefault}>
+              <input type="hidden" name="unidade" value={storeId} />
+              <input type="hidden" name="ajuste" value="salvar" />
+              <label className="form-field">Margem padrão (%)
+                <input name="margem" defaultValue={formatNfeMarginInput(defaultMargin)} required inputMode="decimal"
+                  pattern="[0-9]{1,2}([.,][0-9]{1,2})?" maxLength={5} />
+              </label>
+              <div><PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar margem padrão</PendingSubmit></div>
+            </form>
+          </ModalAction>
+          {defaultMargin !== null && <ConfirmAction action={changeNfeMarginDefault}
+            hidden={{ unidade: storeId, ajuste: "remover" }} label="Remover margem padrão"
+            warning="Você poderá informar a margem ao preparar cada lote de NF-e."
+            confirmLabel="Confirmo a remoção da margem padrão" />}
         </div>
       </section>}
+      </div>
     </>}
   </div>;
 }

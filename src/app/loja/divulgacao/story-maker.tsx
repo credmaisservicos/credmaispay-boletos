@@ -49,8 +49,8 @@ export function StoryMaker({ storeName, link, qrLink }: { storeName: string; lin
     finally { setBusy(false); }
   }
 
-  return <section className="detail-card no-print decision-form">
-    <h2>Story, post e links com origem</h2>
+  return <section className="chronicle-widget no-print">
+    <h2>Story e post</h2>
     <p>Gere uma imagem com o QR da sua ficha para postar no Instagram ou no Status do WhatsApp. Use uma origem (ex.: nome do vendedor ou “vitrine”) para saber de onde vieram as fichas.</p>
     <div className="form-grid">
       <div className="form-field"><label htmlFor="story-headline">Frase de destaque</label><input id="story-headline" value={headline} maxLength={70} disabled={busy} onChange={(event) => setHeadline(event.target.value)} /></div>
@@ -61,8 +61,8 @@ export function StoryMaker({ storeName, link, qrLink }: { storeName: string; lin
     {busy && <p role="status">Gerando imagem…</p>}
     <div className="inline-actions">
       <CopyButton value={tracked} label="Copiar link" />
-      <button className="button-primary" type="button" disabled={busy || !headline.trim()} aria-busy={busy} onClick={() => void render("story")}><Download size={14} aria-hidden /> Baixar story (1080×1920)</button>
-      <button className="button-secondary" type="button" disabled={busy || !headline.trim()} aria-busy={busy} onClick={() => void render("post")}><Download size={14} aria-hidden /> Baixar post (1080×1080)</button>
+      <button className="chronicle-button promotion-primary" type="button" disabled={busy || !headline.trim()} aria-busy={busy} onClick={() => void render("story")}><Download size={14} aria-hidden /> Baixar story (1080×1920)</button>
+      <button className="chronicle-button" type="button" disabled={busy || !headline.trim()} aria-busy={busy} onClick={() => void render("post")}><Download size={14} aria-hidden /> Baixar post (1080×1080)</button>
       <CopyButton value={embed} label="Copiar botão para o site da loja" />
     </div>
   </section>;

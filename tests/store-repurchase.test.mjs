@@ -122,7 +122,9 @@ test('lista mantém a conversa individual sem texto quando não há convite auto
   const empty = () => null;
   const { default: Page } = loadTs('src/app/loja/recompra/page.tsx', {
     'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, 'lucide-react': { MessageCircle: empty, Search: empty },
-    '@/components/operator/count-up': { CountUp: empty }, '@/components/ui/list-toolbar': { ListToolbar: empty }, '@/components/list-pagination': { ListPagination: empty },
+    '@/components/chronicle/page-header': loadTs('src/components/chronicle/page-header.tsx', { 'react/jsx-runtime': jsxRuntime }),
+    '@/components/action-menu': { ActionMenu: ({ children }) => jsxRuntime.jsx('dialog', { children }) }, '@/components/ui/list-toolbar': { ListToolbar: empty },
+    '@/components/ui/data-table': loadTs('src/components/ui/data-table.tsx', { 'react/jsx-runtime': jsxRuntime }), '@/components/list-pagination': { ListPagination: empty },
     '@/components/store/preapproval-badge': { PreapprovalBadge: empty }, '@/components/store/store-crumb': { StoreCrumb: empty },
     '@/components/pending-submit': { PendingSubmit: ({ children }) => jsxRuntime.jsx('button', { children }) },
     '@/lib/ui/labels': { formatCents: String, formatDateTime: String },
@@ -146,9 +148,8 @@ function fileNavigation() {
   return loadTs('src/lib/store/customer-file-navigation.ts', { '@/lib/security/document-ref.mjs': documentRef });
 }
 
-test('ficha só mostra a opção comercial após consulta booleana e mantém o contato neutro', async () => {
+test('a ficha do cliente mantém contato neutro e deixa convites de recompra no módulo Recompra', async () => {
   const calls = [];
-  let allowed = false;
   const customer = {
     id: customerId, full_name: 'Pessoa QA', phone: '11900009999', cpf: '11144477735', email: '', archived_at: null,
     created_at: '2026-09-03T10:00:00Z',
@@ -170,25 +171,19 @@ test('ficha só mostra a opção comercial após consulta booleana e mantém o c
     '@/lib/store/customer-duplicate-review': { DUPLICATE_REVIEW_CAPABILITIES: ['clientes_editar'] },
     '@/lib/customer/email': { isLegacyImportedCustomerEmail: () => false },
     '@/components/store/store-toast': { StoreToast: empty }, '@/components/store/store-crumb': { StoreCrumb: empty },
+    '@/components/chronicle/page-header': loadTs('src/components/chronicle/page-header.tsx', { 'react/jsx-runtime': jsxRuntime }),
     '@/components/customer-file': { CustomerFile: empty }, '@/components/pending-submit': { PendingSubmit: button },
     '@/app/loja/recompra/actions': { openRepurchaseInvitation() {} },
     '@/lib/store/context': { requireStoreCan: async () => ({
       storeId: customerUnit, storeName: 'Unidade QA', user: { id: 'user' }, membership: { role: 'store_staff' },
-      client: { from, async rpc(name, args) { calls.push({ name, args }); return { data: allowed }; } },
+      client: { from, async rpc(name, args) { calls.push({ name, args }); return { data: false }; } },
     }) },
   });
   const view = async () => renderToStaticMarkup(await Page({ params: Promise.resolve({ id: customerId }), searchParams: Promise.resolve({}) }));
-  const denied = await view();
-  assert.doesNotMatch(denied, /Convidar para recomprar|novidades na loja|comprar no carn/);
-  assert.match(denied, /href="https:\/\/wa\.me\/5511900009999\?text=Ol.*Tudo%20bem/);
-  assert.deepEqual(calls, [{ name: 'store_repurchase_invitation_available', args: { p_customer_id: customerId } }]);
-  allowed = true;
-  const eligible = await view();
-  assert.match(eligible, /<form[^>]*>.*name="customer_id".*Convidar para recomprar/);
-  assert.doesNotMatch(eligible, /novidades na loja|comprar no carn/);
-  customer.archived_at = '2026-11-27T10:00:00Z';
-  assert.doesNotMatch(await view(), /Convidar para recomprar/);
-  assert.equal(calls.length, 2);
+  const html = await view();
+  assert.doesNotMatch(html, /Convidar para recomprar|novidades na loja|comprar no carn/);
+  assert.match(html, /href="https:\/\/wa\.me\/5511900009999\?text=Ol.*Tudo%20bem/);
+  assert.deepEqual(calls, []);
 });
 
 test('retirada após abrir a ficha retorna à mesma aba e origem sem expor a mensagem', async () => {

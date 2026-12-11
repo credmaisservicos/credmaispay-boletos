@@ -41,12 +41,19 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
   const payoutHref = (status: string) => `/loja/repasses?${new URLSearchParams({ filtro: status, voltarDia: day })}#extrato`;
   const canCompareUnits = unit?.multi && membership.role === "store_admin";
 
-  return <div className="page-content ob-page">
-    <FinanceHeading title="Financeiro da unidade" description={storeName}>
+  return <div className="chronicle-page finance-module">
+    <FinanceHeading chronicle title="Financeiro da unidade" description={storeName}>
       {canCompareUnits && <Link className="button-secondary" href={`/unidades/resumo?${new URLSearchParams({ unidade: storeId, de: from, ate: day })}`}>Resumo das unidades no período</Link>}
     </FinanceHeading>
-    {canReadPayouts && <section className="store-report-section" aria-labelledby="finance-payout-title">
-      <div className="ob-head"><div><h2 id="finance-payout-title">Antecipações da unidade</h2><p>Posição atual dos envios e total creditado no histórico.</p></div></div>
+    {canReadCash && <section className="chronicle-widget" aria-label="Período do movimento">
+      <form className="finance-period" method="get" action="/loja/financeiro">
+        <label className="store-filter-field">Data inicial<input type="date" name="de" defaultValue={from} max={today} required /></label>
+        <label className="store-filter-field">Data final<input type="date" name="ate" defaultValue={day} max={today} required /></label>
+        <button className="chronicle-button" data-primary type="submit">Aplicar período</button>
+      </form>
+    </section>}
+    {canReadPayouts && <section className="chronicle-widget store-report-section" aria-labelledby="finance-payout-title">
+      <div className="chronicle-widget-header"><div><h2 id="finance-payout-title">Antecipações da unidade</h2><p>Posição atual dos envios e total creditado no histórico.</p></div></div>
       {!payoutRows && <ErrorNote retry>Não foi possível consultar as antecipações.</ErrorNote>}
       <FinanceSummary label="Antecipações da unidade" metrics={[
         { label: "Em aprovação", value: payoutAmount(amount("awaiting_approval")), detail: "A CredMaisPay está conferindo a venda.", href: payoutHref("aprovacao") },
@@ -55,15 +62,10 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
         { label: "Confirmados na conta", value: payoutAmount(amount("completed")), detail: "Total creditado em todo o histórico.", href: payoutHref("concluidos") },
       ]} />
     </section>}
-    {canReadCash && <section className="store-report-section" aria-labelledby="finance-cash-title">
-      <div className="ob-head"><div><h2 id="finance-cash-title">Movimento do período</h2>
+    {canReadCash && <section className="chronicle-widget store-report-section" aria-labelledby="finance-cash-title">
+      <div className="chronicle-widget-header"><div><h2 id="finance-cash-title">Movimento do período</h2>
         <p>{oneDay ? formatDay(day) : `${formatDay(from)} a ${formatDay(day)}`}{day === today && " · Hoje, valores parciais"}</p>
       </div><Link className="button-secondary" href={cashHref}>{oneDay ? "Conferir o caixa do dia" : "Conferir o caixa do último dia"}</Link></div>
-      <form className="inline-actions mb-3" action="/loja/financeiro">
-        <label>De <input type="date" name="de" defaultValue={from} max={today} required /></label>
-        <label>Até <input type="date" name="ate" defaultValue={day} max={today} required /></label>
-        <button className="button-secondary" type="submit">Aplicar período</button>
-      </form>
       {invalid && <p className="info-banner" role="status">Período inválido. Mostrando o mês atual.</p>}
       {previous && <p>Período anterior de {formatDay(previous.starts_on)} a {formatDay(previous.ends_on)}, no horário de Brasília.</p>}
       {(!cash || !previous || !known(cash.retail_cents) || !known(cash.sales_cents) || !known(cash.paid_cents) || (canReadPayouts && !known(cash.payout_cents))) && <ErrorNote retry>Parte dos valores do movimento está indisponível.</ErrorNote>}
@@ -78,7 +80,6 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
       ...(canReadPayouts || storeCan(membership, "mensalidade_ler") || storeCan(membership, "consultas_recarregar") ? [{ label: "Projeção de caixa", description: "Planeje antecipações e cobranças da unidade por dia ou semana.", href: "/loja/financeiro/projecao" }] : []),
       ...(canReadPayouts ? [{ label: "Calendário de antecipações", description: "Confira valores em aprovação, liberados e confirmados.", href: `/loja/repasses?mes=${day.slice(0, 7)}#calendario` }] : []),
       ...(storeCan(membership, "propostas_ler") ? [{ label: "Conferir minhas vendas", description: "Abra uma venda concluída para conferir o valor, a comissão e a antecipação.", href: "/loja/solicitacoes?filtro=vendidas" }] : []),
-      ...(storeCan(membership, "propostas_criar") ? [{ label: "Simular margem e pagamentos", description: "Confira condições de crediário, Pix e cartão para uma venda.", href: "/loja/simulador#comparar-recebimentos" }] : []),
       ...(storeCan(membership, "mensalidade_ler") ? [{ label: "Consultar mensalidade e adesão", description: "Veja cobranças e o histórico de pagamentos.", href: "/loja/mensalidade" }] : []),
       ...(canReadReports ? [{ label: "Desempenho da loja", description: "Compare vendas, conversão e ticket médio por período.", href: "/loja/relatorios#resultados" },
         { label: "Metas da unidade", description: "Acompanhe as metas de vendas e aprovação por competência.", href: "/loja/financeiro/metas" },

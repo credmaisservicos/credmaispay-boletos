@@ -76,7 +76,50 @@
 .support-activity { display: grid; gap: 7px; padding: 0 0 0 16px; margin: 0; }
 .support-activity li > * { display: block; }
 .support-activity time { color: var(--muted); font-size: 12px; }
+.store-shell .support-center.support-split { grid-template-columns: minmax(280px, .7fr) minmax(0, 1.7fr); gap: 14px; align-items: stretch; }
+.store-shell .support-split > aside > .support-inbox > .support-sheet { overflow: hidden; }
+.store-shell .support-split .support-ticket[aria-current="page"] { box-shadow: inset 3px 0 var(--brand); background: color-mix(in srgb, var(--brand-soft) 45%, var(--surface)); }
+.store-shell .support-center .support-message.is-mine { background: var(--brand); }
+.store-shell .support-split .support-messages { min-height: min(360px, 50dvh); border-radius: var(--radius-card); background: var(--surface); }
 @media (min-width: 1280px) {
   .support-conversation { grid-template-columns: minmax(0, 1fr) minmax(225px, 30%); align-items: start; }
   .support-conversation > :not(.support-messages, .support-thread-tools) { grid-column: 1 / -1; }
+}
+
+/* Chronicle inbox and chat layout for the store panel. */
+.store-support .support-inbox { display: grid; gap: .875rem; min-width: 0; }
+.store-support .support-inbox > .support-sheet, .store-support .support-conversation > .support-sheet { border-radius: var(--chronicle-card-radius); }
+.store-support .support-response-note { color: var(--muted); }
+.store-support .support-toolbar { gap: .75rem; }
+.store-support-tabs { display: flex; flex-wrap: wrap; gap: .25rem; width: fit-content; max-width: 100%; padding: .1875rem; border-radius: var(--radius-control); background: var(--surface-soft); }
+.store-support-tabs a { display: inline-flex; align-items: center; gap: .375rem; min-height: 36px; padding: .375rem .625rem; border: 1px solid transparent; border-radius: var(--radius-control); color: var(--muted); font-size: .875rem; text-decoration: none; }
+.store-support-tabs a[aria-current], .store-support-tabs a:hover { border-color: var(--line); background: var(--surface); color: var(--ink); }
+.store-support-tabs span { color: var(--muted); font: 500 .6875rem var(--chronicle-mono); }
+.store-support .support-new { max-width: 100%; margin: 0; padding: var(--chronicle-card-spacing); }
+.store-support .support-new > form { max-width: 720px; }
+.store-support .support-help { margin: 0; }
+.store-support .support-ticket { grid-template-columns: 36px minmax(0, 1fr) minmax(0, auto); align-items: start; }
+.store-support .store-support-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-control); color: var(--brand); background: var(--surface-soft); }
+.store-support.support-split .support-ticket { grid-template-columns: 32px minmax(0, 1fr); }
+.store-support.support-split .support-ticket-state { grid-column: 2; }
+.store-support.support-split .store-support-icon { width: 32px; height: 32px; }
+.store-support-folder { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding: .5rem; font-weight: 600; text-decoration: none; }
+.store-support-folder svg { color: var(--brand); }
+.store-support .support-thread-heading h1 { font-size: 1.5rem; font-weight: 600; }
+.store-support .support-messages { display: grid; gap: .75rem; align-content: start; }
+.store-support .store-support-chat-title { font-size: 1rem; font-weight: 600; }
+.store-support .support-message { border-radius: var(--radius-control); }
+.store-support .support-message p { margin-top: .25rem; }
+.store-support .support-messages > button { justify-self: start; }
+.store-support .support-messages .support-reply { margin-top: 0; }
+.store-support .support-thread-tools .support-activity { padding-left: 1.1875rem; }
+@media (max-width: 640px) {
+  .store-support-tabs a { min-height: 44px; }
+  .store-support .support-ticket { grid-template-columns: 32px minmax(0, 1fr); }
+  .store-support .support-ticket-state { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; grid-column: 2; }
+  .store-support .store-support-icon { width: 32px; height: 32px; }
+}
+
+@media (max-width: 900px) {
+  .store-shell .store-support.support-split { grid-template-columns: minmax(0, 1fr); }
 }

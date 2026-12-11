@@ -4,6 +4,7 @@ import { postApplicationMessage } from "@/app/actions/store-tools";
 import { formatDateTime } from "@/lib/ui/labels";
 import { QuickReplies, type ReplyVars } from "@/components/operator/quick-replies";
 import { PendingSubmit } from "@/components/pending-submit";
+import { ModalAction } from "@/components/modal-action";
 import { ApplicationChatNotice } from "@/components/application-chat-notice";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -43,8 +44,18 @@ export async function ApplicationChat({ applicationId, messages, side, back, err
       {pdf ? <FileText size={16} aria-hidden /> : <ImageIcon size={16} aria-hidden />}<span>{pdf ? "Abrir PDF" : "Abrir imagem"}</span><small>{fileSize(file.file_size_bytes)}</small>
     </a>;
   });
-  return <section className="detail-card app-chat" id="conversa">
-    <div className="form-panel-heading"><span className="form-step"><MessagesSquare size={15} /></span><div><h2>Conversa {side === "store" ? "com o analista" : "com a loja"}</h2><p>{side === "store" ? "Tire dúvidas sobre esta solicitação. O analista recebe na hora." : "A loja recebe na hora, com aviso no painel."}</p></div></div>
+  const store = side === "store";
+  const attachment = <form action={`/api/solicitacoes/anexo?${uploadQuery}`} method="post" encType="multipart/form-data" className={store ? "request-attachment-form" : "chat-attach"}>
+    <input type="hidden" name="application_id" value={applicationId} />
+    <label htmlFor={`chat-file-${applicationId}`}>{store ? "Arquivo" : <><Paperclip size={14} aria-hidden /> Anexar arquivo</>} <small>PDF, JPG ou PNG, até 10 MB</small></label>
+    <input id={`chat-file-${applicationId}`} name="file" type="file" required accept="application/pdf,image/png,image/jpeg" />
+    <PendingSubmit className={store ? "button-primary" : "button-secondary"} pendingLabel="Enviando…">Enviar arquivo</PendingSubmit>
+  </form>;
+  return <section className={store ? "chronicle-widget request-card request-chat app-chat" : "detail-card app-chat"} id="conversa">
+    {store ? <header className="chronicle-widget-header">
+      <div><h2><MessagesSquare size={16} aria-hidden /> Conversa com o analista</h2><p>Tire dúvidas sobre esta solicitação.</p></div>
+      {filesAllowed && <ModalAction label={<><Paperclip size={16} aria-hidden /> Anexar arquivo</>} title="Anexar arquivo à solicitação" triggerClassName="chronicle-button">{attachment}</ModalAction>}
+    </header> : <div className="form-panel-heading"><span className="form-step"><MessagesSquare size={15} /></span><div><h2>Conversa com a loja</h2><p>A loja recebe na hora, com aviso no painel.</p></div></div>}
     {messages.length === 0 ? <p className="text-[12px] text-muted">Nenhuma mensagem ainda.</p> : <ol className="chat-list">
       {messages.map((message) => <li key={message.id} className={message.author_side === side ? "is-mine" : "is-theirs"}>
         {/* Store panel: bubble with the sent time at its foot (the operator keeps author and time on top). */}
@@ -67,17 +78,11 @@ export async function ApplicationChat({ applicationId, messages, side, back, err
       <label className="screen-reader-only" htmlFor={`chat-${applicationId}`}>Mensagem</label>
       {side === "operator" && <QuickReplies target={`chat-${applicationId}`} replies={replies} vars={replyVars} />}
       <textarea id={`chat-${applicationId}`} name="body" rows={2} required maxLength={2000} placeholder="Escreva uma mensagem…" />
-      <PendingSubmit pendingLabel="Enviando?" className="button-primary">Enviar</PendingSubmit>
+      <PendingSubmit pendingLabel="Enviando…" className="button-primary">Enviar</PendingSubmit>
     </form>
     {filesAllowed && <>
       <Suspense><ApplicationChatNotice messages={UPLOAD_MESSAGES} /></Suspense>
-      {/* The id also goes in the URL so an oversized upload still returns to the same application. */}
-      <form action={`/api/solicitacoes/anexo?${uploadQuery}`} method="post" encType="multipart/form-data" className="chat-attach">
-        <input type="hidden" name="application_id" value={applicationId} />
-        <label htmlFor={`chat-file-${applicationId}`}><Paperclip size={14} aria-hidden /> Anexar arquivo <small>PDF, JPG ou PNG, até 10 MB</small></label>
-        <input id={`chat-file-${applicationId}`} name="file" type="file" required accept="application/pdf,image/png,image/jpeg" />
-        <PendingSubmit className="button-secondary" pendingLabel="Enviando…">Enviar arquivo</PendingSubmit>
-      </form>
+      {!store && attachment}
     </>}
   </section>;
 }

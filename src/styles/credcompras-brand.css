@@ -1,0 +1,29 @@
+.credcompras-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.credcompras-identity img.credcompras-mark {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.store-shell .sidebar-brand .credcompras-identity img.credcompras-mark {
+  padding: 0;
+  background: transparent;
+  filter: none;
+}
+
+.auth-logo.credcompras-auth-logo {
+  width: 216px;
+  max-width: 100%;
+  border-radius: 12px;
+  background: #061637;
+}

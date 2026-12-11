@@ -1,42 +1,15 @@
-/* Team goals: the store goal first, then podium and ranking. */
-.ob-card.dp-goal { border-top: 4px solid var(--ink); }
-.dp-goal .ob-head b { font-size: 28px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.dp-track { height: 12px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
-.dp-track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
-.dp-goal .ob-chip { align-self: flex-start; min-height: 44px; }
-/* Goal gauge: a half ring that draws itself to the month's progress. */
-.dp-goal-body { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); align-items: center; gap: 12px 24px; }
-.dp-gauge { width: 100%; height: auto; }
-.dp-gauge text { fill: var(--ink); font-size: 28px; font-weight: 700; letter-spacing: -.03em; }
-.dp-goal-text { display: grid; gap: 6px; min-width: 0; }
-.dp-goal-money { margin: 0; font-size: clamp(24px, 2.6vw, 32px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.dp-goal-money span { color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: 0; }
-.dp-podium > li:not(.is-empty) { transform-origin: bottom; animation: om-grow-y .8s cubic-bezier(.2, .8, .2, 1) both; }
-.dp-podium > li.is-first { animation-delay: .15s; }
-.dp-podium > li.is-third { animation-delay: .3s; }
-.dp-share { display: block; height: 4px; margin-top: 6px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
-.dp-share i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
-.dp-ranking .search-form { padding: 0; }
-@media (max-width: 640px) { .dp-goal-body { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .dp-goal-text { justify-items: center; } .dp-gauge { max-width: 240px; } }
-@media (prefers-reduced-motion: reduce) { .dp-podium > li { animation: none !important; } }
-
-/* Facts card stays white in the store panel (no big black blocks). */
-html:root .store-shell .dp-page .field-facts, html:root .store-shell .field-facts { background: var(--surface); color: var(--ink); border-top: 4px solid var(--ink); }
-html:root .store-shell .field-facts dt { color: var(--muted); }
-html:root .store-shell .field-facts .is-hot dd { color: var(--bad); }
-
-/* Ranking as cards: initials avatar, position and name, money with a share bar, then four small facts. */
-.dp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.dp-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-.dp-card.is-top { border-top: 4px solid var(--ink); }
-.dp-card-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-soft); color: var(--ink); font-size: 14px; font-weight: 800; }
-.dp-card.is-top .dp-card-avatar { background: var(--ink); color: var(--surface); }
-.dp-card-who { display: grid; gap: 2px; min-width: 0; }
-.dp-card-who strong { display: flex; align-items: center; gap: 6px; font-size: 15px; overflow-wrap: anywhere; }
-.dp-card-who small, .dp-card-money small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.dp-card-money { grid-column: 1 / -1; display: grid; gap: 2px; }
-.dp-card-money strong { font-size: 24px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.dp-card-facts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
-.dp-card-facts > div { display: grid; gap: 1px; padding: 6px 8px; border-radius: 10px; background: var(--surface-soft); }
-.dp-card-facts dt { color: var(--muted); font-size: 11px; }
-.dp-card-facts dd { margin: 0; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dp-page .chronicle-widget-header { flex-wrap: wrap; }
+.dp-page .chronicle-widget-header p, .dp-page .dp-goal p { margin: 0; color: var(--muted); }
+.dp-page .dp-goal-progress { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.375rem 0.75rem; }
+.dp-page .dp-goal-progress strong { font: 600 clamp(1.375rem, 3vw, 2rem)/1.2 var(--chronicle-mono); }
+.dp-page .dp-goal-progress span { color: var(--muted); }
+.dp-page progress { width: 100%; height: 0.625rem; accent-color: var(--brand); }
+.dp-page .dp-goal-list, .dp-page .dp-podium-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+.dp-page .dp-goal-entry, .dp-page .dp-podium-list li { display: grid; justify-items: start; gap: 0.375rem; min-width: 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--chronicle-card-radius); background: var(--surface-soft); }
+.dp-page .dp-goal-entry h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.dp-page .dp-goal-entry :is(span,p), .dp-page .dp-podium-list span { color: var(--muted); font-size: 0.8125rem; }
+.dp-page .dp-podium-list li:first-child { border-color: var(--brand); }
+.dp-page .queue-summary > div:last-child { grid-column: auto; }
+.dp-page .dp-share { display: block; width: min(100%, 7rem); height: 0.25rem; margin-top: 0.375rem; border-radius: 1rem; background: var(--surface-soft); }
+.dp-page .dp-share i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.dp-page .modal-action input:not([type="hidden"]) { width: 100%; min-width: 0; min-height: 2.75rem; padding-inline: 0.75rem; border-radius: var(--radius-control); border: 1px solid var(--line); background: var(--surface); }

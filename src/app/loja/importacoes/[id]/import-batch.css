@@ -1,0 +1,12 @@
+.import-batch .chronicle-widget-header { flex-wrap: wrap; }
+.import-batch .chronicle-widget > p { margin: 0; }
+.import-batch .queue-summary { border-block: 1px solid var(--line); }
+.import-batch .queue-summary > div:last-child { grid-column: auto; border-top: 0; }
+.import-batch .import-lines { display: grid; margin: 0; padding: 0; list-style: none; }
+.import-batch .import-lines > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding-block: 0.625rem; border-top: 1px solid var(--line); }
+.import-batch .import-line-label { display: grid; gap: 0.25rem; }
+.import-batch .import-line-label span, .import-batch .import-fields dt { color: var(--muted); }
+.import-batch .import-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 0.625rem; margin: 0; }
+.import-batch .import-fields > div { padding: 0.625rem; border-radius: var(--radius-control); background: var(--surface-soft); }
+.import-batch .import-fields dd { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
+.import-batch .chronicle-widget > button { width: fit-content; }

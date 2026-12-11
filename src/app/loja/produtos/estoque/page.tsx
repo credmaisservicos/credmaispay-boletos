@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/chronicle/page-header";
 import { StoreActiveFilters, StoreResultSummary } from "@/components/store/list-controls";
 import { storeListPage } from "@/lib/store/list-filters";
 import { ActionMenu } from "@/components/action-menu";
@@ -123,29 +124,39 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     ...(productFilter ? [{ label: productNames.get(productFilter) ?? "Produto selecionado", href: reasonFilter ? `/loja/produtos/estoque?motivo=${reasonFilter}` : "/loja/produtos/estoque" }] : []),
     ...(reasonFilter ? [{ label: REASONS[reasonFilter], href: href("") }] : []),
   ];
-  return <div className="page-content store-list-page ob-page sk-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Estoque</StoreCrumb><h1>Estoque</h1><p>Lance entradas, ajustes e perdas. Confira o saldo antes de movimentar um produto.</p></div>
-      <div className="ob-acts"><a className="ob-btn" href="#movimentar">Ir para lançamento</a><a className="ob-btn" href="#historico">Ver histórico</a></div></header>
+  return <div className="chronicle-page product-module store-list-page sk-page">
+    <PageHeader title="Estoque" description="Confira os saldos, registre entradas e acompanhe as movimentações."
+      lead={<StoreCrumb parent="Produtos" href="/loja/produtos">Estoque</StoreCrumb>} actions={<>
+        <a className="chronicle-button" href="#historico">Ver histórico</a>
+        {canMove && <a className="chronicle-button" data-primary href="#movimentar">Lançar movimento</a>}
+      </>} />
     <StoreToast message={params.movimentado ? "Estoque atualizado." : params.recebida ? "Recebimento confirmado. As peças entraram no estoque." : params.cancelada ? "Transferência cancelada. As peças voltaram ao estoque." : null} />
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Não foi possível movimentar o estoque. Tente de novo."}</ErrorNote>}
     {stockIncomplete && <ErrorNote>A consulta atingiu o limite de produtos ou variações. Os saldos e lançamentos desta tela estão indisponíveis. Fale com a CredMaisPay.</ErrorNote>}
     {(productsResult.error || variantsResult.error || movementError || reversalError || historicProducts.error || historicVariants.error) && <ErrorNote retry>Alguns dados de estoque não puderam ser consultados. Recarregue antes de movimentar ou estornar.</ErrorNote>}
 
-    <section className="ob-card ob-dark sk-health om-rise" aria-labelledby="sk-health-title">
-      <div className="ob-head"><div><h2 id="sk-health-title">Saúde do estoque</h2><p>{stockUnavailable ? "Saldo indisponível para conferência." : `${active.length} produtos ativos com controle de estoque`}</p></div></div>
-      <div className="sk-health-row">
-        <span className="sk-strip" aria-hidden="true">{!stockUnavailable && active.length > 0 && <>{active.length > low.length && <i className="om-grow" style={{ flexGrow: active.length - low.length }} />}{low.length > out && <b className="om-grow" style={{ flexGrow: low.length - out }} />}{out > 0 && <em className="om-grow" style={{ flexGrow: out }} />}</>}</span>
-        <dl className="sk-facts">
-          <div><dt>Em dia</dt><dd>{stockUnavailable ? "—" : <CountUp value={Math.max(0, active.length - low.length)} />}</dd></div>
-          <div><dt>Pedem reposição</dt><dd className={low.length - out > 0 ? "sk-bad" : undefined}>{stockUnavailable ? "—" : <CountUp value={Math.max(0, low.length - out)} />}</dd></div>
-          <div><dt>Sem estoque</dt><dd className={out > 0 ? "sk-bad" : undefined}>{stockUnavailable ? "—" : <CountUp value={out} />}</dd></div>
-        </dl>
-      </div>
+    <section className="stock-overview" aria-label="Saúde do estoque">
+    <p className="ob-quiet">{stockUnavailable ? "Saldo indisponível para conferência." : `${active.length} produtos ativos com controle de estoque`}</p>
+    <dl className="stock-metrics">
+      <div className="chronicle-widget"><dt>Em dia</dt><dd>{stockUnavailable ? "—" : <CountUp value={Math.max(0, active.length - low.length)} />}</dd></div>
+      <div className="chronicle-widget"><dt>Pedem reposição</dt><dd className={low.length - out > 0 ? "sk-bad" : undefined}>{stockUnavailable ? "—" : <CountUp value={Math.max(0, low.length - out)} />}</dd></div>
+      <div className="chronicle-widget"><dt>Sem estoque</dt><dd className={out > 0 ? "sk-bad" : undefined}>{stockUnavailable ? "—" : <CountUp value={out} />}</dd></div>
+    </dl>
     </section>
 
     <div className="sk-desk">
-    <section className="ob-card">
-      <div className="ob-head"><div><h2>Precisam de reposição</h2><p>Escolha um produto para lançar a entrada no formulário de estoque.</p></div></div>
+    <section id="movimentar" className="chronicle-widget scroll-mt-24">
+      <div className="chronicle-widget-header"><div><h2><Boxes size={16} aria-hidden /> Movimentar estoque</h2><p>As movimentações manuais ficam no histórico para conferência e estorno.</p></div></div>
+      {stockUnavailable ? <p className="ob-quiet">Atualize a página para confirmar o saldo e as variações antes de lançar.</p>
+        : active.length === 0 ? <EmptyGuide title="Nenhum produto com controle de estoque" text="Ative “Controlar estoque” no cadastro de um produto para registrar a primeira movimentação." guide="estoque"><Link className="ob-btn" href="/loja/produtos">Abrir catálogo</Link></EmptyGuide>
+        : !canMove ? <p className="ob-quiet">Seu perfil pode consultar o estoque.</p>
+        : <StockMovementForm key={`${storeId}:${productFilter}`} groups={movementGroups} preselected={preselected}
+          hint={focused && !preselected ? `Escolha a variação de ${focused.name} para lançar a movimentação.` : "Em produtos com variações, escolha qual deseja movimentar."}
+          filters={{ produto: productFilter, motivo: reasonFilter }} errors={ERRORS} />}
+    </section>
+
+    <section className="chronicle-widget">
+      <div className="chronicle-widget-header"><div><h2>Precisam de reposição</h2><p>Escolha um produto para lançar a entrada no formulário de estoque.</p></div></div>
       {stockUnavailable ? <p className="ob-quiet">Saldo indisponível para conferência.</p> : low.length === 0 ? <EmptyGuide title="Nada para repor agora" text="Quando um produto chegar ao estoque mínimo, ele aparece aqui para reposição." guide="estoque" steps={[
           { label: "Defina o estoque mínimo de cada produto", hint: "Na edição do produto, em Controlar estoque", href: "/loja/produtos" },
           { label: "Lance a entrada da mercadoria", hint: "Use o formulário ao receber do fornecedor", href: "#movimentar" },
@@ -158,19 +169,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           </div>
         </li>; })}</ul>}
     </section>
-
-    <section id="movimentar" className="ob-card scroll-mt-24">
-      <div className="ob-head"><div><h2><Boxes size={16} aria-hidden /> Movimentar estoque</h2><p>As movimentações manuais ficam no histórico para conferência e estorno.</p></div></div>
-      {stockUnavailable ? <p className="ob-quiet">Atualize a página para confirmar o saldo e as variações antes de lançar.</p>
-        : active.length === 0 ? <EmptyGuide title="Nenhum produto com controle de estoque" text="Ative “Controlar estoque” no cadastro de um produto para registrar a primeira movimentação." guide="estoque"><Link className="ob-btn" href="/loja/produtos">Abrir catálogo</Link></EmptyGuide>
-        : !canMove ? <p className="ob-quiet">Seu perfil pode consultar o estoque.</p>
-        : <StockMovementForm key={`${storeId}:${productFilter}`} groups={movementGroups} preselected={preselected}
-          hint={focused && !preselected ? `Escolha a variação de ${focused.name} para lançar a movimentação.` : "Em produtos com variações, escolha qual deseja movimentar."}
-          filters={{ produto: productFilter, motivo: reasonFilter }} errors={ERRORS} />}
-    </section>
     </div>
 
-    {(transferError || (transferRows ?? []).length > 0) && <section className="ob-card om-rise scroll-mt-24" id="transferencias" aria-labelledby="transfers-title">
+    {(transferError || (transferRows ?? []).length > 0) && <section className="chronicle-widget om-rise scroll-mt-24" id="transferencias" aria-labelledby="transfers-title">
       <h2 id="transfers-title">Transferências entre unidades</h2>
       {transferError ? <ErrorNote retry>Não foi possível carregar as transferências.</ErrorNote> : <ul className="store-result-list">{(transferRows ?? []).map((item) => {
         const incoming = item.to_store_id === storeId;
@@ -186,7 +187,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       })}</ul>}
     </section>}
 
-    <section className="ob-card om-rise scroll-mt-24" id="historico">
+    <section className="chronicle-widget chronicle-queue stock-history scroll-mt-24" id="historico">
       <h2>Movimentações{productFilter && productNames.has(productFilter) ? ` · ${productNames.get(productFilter)}` : ""}</h2>
       <ListToolbar action="/loja/produtos/estoque#historico" label="Filtrar histórico de estoque"
         filterCount={[productFilter, reasonFilter].filter(Boolean).length}
@@ -195,7 +196,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             && <option value={productFilter}>{productNames.get(productFilter)}</option>}{products.map((product) => <option key={product.id} value={product.id}>{product.name}{product.active ? "" : " (inativo)"}</option>)}</select></label>
           <label htmlFor="stock-filter-reason">Motivo<select id="stock-filter-reason" name="motivo" defaultValue={reasonFilter}><option value="">Todos os motivos</option>{Object.entries(REASONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         </>}
-        clearHref={productFilter || reasonFilter ? "/loja/produtos/estoque#historico" : undefined} />
+        />
       <StoreActiveFilters items={activeFilters} clearHref="/loja/produtos/estoque" />
       {!movementError && <StoreResultSummary page={page} count={movements?.length ?? 0} total={movementCount ?? 0} />}
       {movementError ? <ErrorNote retry>Histórico indisponível.</ErrorNote> : (movements ?? []).length === 0 ? <p className="ob-ghost">{productFilter || reasonFilter ? "Nenhuma movimentação com estes filtros." : "As entradas, vendas, ajustes e perdas aparecem aqui, da mais recente para a mais antiga."}</p>

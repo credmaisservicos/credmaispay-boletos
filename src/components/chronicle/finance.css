@@ -1,0 +1,123 @@
+.finance-module {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.finance-module .finance-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.625rem;
+}
+
+.finance-module .finance-period label {
+  flex: 0 1 11rem;
+  min-width: 0;
+}
+
+.finance-module :is(.finance-period, .store-filter-grid, .cash-day-bar, .rl-period) :is(input, select, button) {
+  min-width: 0;
+  min-height: 2.75rem;
+}
+
+.finance-module .chronicle-widget-header {
+  flex-wrap: wrap;
+}
+
+.finance-module .chronicle-widget-header > div:first-child p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
+.finance-module .record-actions-dialog {
+  border-color: var(--line);
+  border-radius: var(--chronicle-card-radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.finance-module .record-actions-surface {
+  padding: var(--chronicle-card-spacing);
+}
+
+.finance-module .record-actions-surface > header {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.finance-module .record-actions-body {
+  gap: 0.5rem;
+}
+
+.finance-module .rp-history {
+  display: grid;
+}
+
+@container (width < 42rem) {
+  .finance-module .finance-period label {
+    flex: 1 1 min(100%, 9rem);
+  }
+}
+
+@media print {
+  .finance-module {
+    display: block;
+  }
+}
+
+.finance-module .finance-sections {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0.25rem;
+  padding: 0.1875rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+
+.finance-module .finance-sections a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding-inline: 0.75rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.finance-module .finance-sections a[aria-current],
+.finance-module .finance-sections a:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.finance-module .finance-period-figures > article {
+  border: 1px solid var(--line);
+  border-radius: var(--chronicle-card-radius);
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.finance-module .finance-period-figures > article > strong {
+  font-family: var(--chronicle-mono);
+  overflow-wrap: anywhere;
+}
+
+.finance-module .modal-action-body :is(input, select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .finance-module .finance-sections a {
+    min-height: 2.75rem;
+  }
+}
+
+.finance-goal-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: .75rem; }
+.finance-goal-fields input { min-width: 0; min-height: 2.75rem; }

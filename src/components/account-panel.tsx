@@ -9,10 +9,11 @@ const ROLE_LABELS: Record<string, string> = { operator: "Operador CredMaisPay", 
 
 /** "Minha conta" content, shared by the store and operator panels (each has its own route). */
 export function AccountPanel({ email, role, storeName, since, phoneFactor = null, guidedMessageFactor = false }: { email: string; role: string; storeName?: string; since?: string; phoneFactor?: { id: string; createdAt: string; phone?: string } | null; guidedMessageFactor?: boolean }) {
-  const pushKey = vapidPublicKey();
-  return <div className="page-content pt-0">
-    <div className="detail-main">
-      <section className="detail-card" id="dados-de-acesso">
+  const pushKey = role === "operator" ? vapidPublicKey() : null;
+  const card = guidedMessageFactor ? "settings-card" : "detail-card";
+  return <div className={guidedMessageFactor ? "settings-stack" : "page-content pt-0"}>
+    <div className={guidedMessageFactor ? "settings-stack" : "detail-main"}>
+      <section className={card} id="dados-de-acesso">
         <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dados de acesso</h2><p>Solicite a troca do seu e-mail abaixo. Para alterar o perfil, fale com o responsável da loja ou com a CredMaisPay.</p></div></div>
         <div className="detail-data-grid">
           <div className="data-item"><small>E-mail</small><strong>{email}</strong></div>
@@ -22,12 +23,12 @@ export function AccountPanel({ email, role, storeName, since, phoneFactor = null
         </div>
         <AccessEmailForm />
       </section>
-      <section className="detail-card" id="trocar-senha">
+      <section className={card} id="trocar-senha">
         <div className="form-panel-heading"><span className="form-step"><KeyRound size={15} /></span><div><h2>Trocar senha</h2><p>Use pelo menos 12 caracteres.</p></div></div>
         <SetPasswordForm email={email} account />
       </section>
       <MessageFactorSettings initialFactor={phoneFactor} guided={guidedMessageFactor} />
-      {pushKey && <section className="detail-card"><PushToggle area={role === "operator" ? "operator" : "store"} publicKey={pushKey} /></section>}
+      {pushKey && <section className={card}><PushToggle area="operator" publicKey={pushKey} /></section>}
     </div>
   </div>;
 }

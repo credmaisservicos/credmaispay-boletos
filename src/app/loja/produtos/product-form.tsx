@@ -135,7 +135,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
     <input type="hidden" name="photos" value={JSON.stringify(photos)} />
     <div className="pf-main">
 
-    <section className="ob-card">
+    <section className="chronicle-widget">
       <h2>Dados do catálogo</h2>
       <fieldset className="pf-kind">
         <legend>Tipo de item</legend>
@@ -172,7 +172,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
       </div>
     </section>
 
-    <section className="ob-card">
+    <section className="chronicle-widget">
       <h2>Preço e parcelamento</h2>
       {networkPriceLocked && <p className="ob-quiet">A Matriz define o preço do produto, das variações e a entrada.</p>}
       <div className="form-grid">
@@ -186,7 +186,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
       </div>
     </section>
 
-    {definition && definition.fields.length > 0 && <details className="ob-card pf-specs" open={Boolean(product || category || opticalStore || niche === "pneus") || undefined}>
+    {definition && definition.fields.length > 0 && <details className="chronicle-widget product-disclosure pf-specs" open={Boolean(product || category || opticalStore || niche === "pneus") || undefined}>
       <summary className="disclosure-button">Características ({definition.label})</summary>
       <div className="form-grid">{definition.fields.map((item) => {
         const id = `p-attr-${item.key}`;
@@ -200,7 +200,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
       })}</div>
     </details>}
 
-    {!isService && <section className="ob-card">
+    {!isService && <section className="chronicle-widget">
       <h2>Estoque e variações</h2>
       <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="track_stock" value="yes" checked={trackStock} onChange={(event) => { setTrackStock(event.target.checked); if (!event.target.checked) setTrackImei(false); }} /> Controlar estoque deste produto</label>
       {storeSegment === "celulares" && <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="imei_tracked" value="yes" checked={trackImei} disabled={!trackStock || isService} onChange={(event) => setTrackImei(event.target.checked)} /> Controlar cada aparelho por IMEI</label>}
@@ -231,7 +231,7 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
       </div>}
     </section>}
 
-    <section className="ob-card">
+    <section className="chronicle-widget">
       <h2>Fotos ({photos.length}/6)</h2>
       <p className="text-muted text-xs">A primeira foto é a principal. JPG, PNG ou WebP até 5 MB (fotos grandes são reduzidas antes do envio).</p>
       {photos.length > 0 && <ul className="product-photo-grid">{photos.map((path, index) => <li key={path}>
@@ -254,14 +254,14 @@ export function ProductForm({ storeId, product, variants = [], defaultNiche, nic
     </section>
 
     </div>
-    <aside className="ob-card ob-dark pf-aside" aria-label="Resumo do cadastro">
+    <aside className="chronicle-widget pf-aside" aria-label="Resumo do cadastro">
       <h2>Resumo</h2>
       <strong className="pf-name">{nameValue.trim() || (isService ? "Nome do serviço" : "Nome do produto")}</strong>
       <span className="pf-price">{priceCents > 0 ? brl(priceCents) : "R$ 0,00"}</span>
       <small>{priceCents > 0 ? `Entrada ${brl(entryCents)} + ${countValue}x no carnê` : "Informe o preço para ver o plano."}</small>
       {missing.length > 0 && <p className="pf-missing" role="status">Falta: {missing.join(", ")}.</p>}
       {state.error && <p className="form-error" role="alert" ref={errorRef} tabIndex={-1}>{state.error}</p>}
-      <button className="ob-btn is-dark pf-save" type="submit" aria-busy={pending} disabled={pending || uploading}>{pending ? "Salvando…" : product ? "Salvar alterações" : isService ? "Cadastrar serviço" : "Cadastrar produto"}</button>
+      <button className="chronicle-button pf-save" data-primary type="submit" aria-busy={pending} disabled={pending || uploading}>{pending ? "Salvando…" : product ? "Salvar alterações" : isService ? "Cadastrar serviço" : "Cadastrar produto"}</button>
     </aside>
   </form>;
 }

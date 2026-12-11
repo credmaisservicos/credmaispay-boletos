@@ -1,40 +1,184 @@
-/* Customers: dense rows with the contact actions always one tap away (counter and phone use). */
-.cl-page { gap: 14px; }
-.cl-bad { color: var(--bad); }
-.cl-page .ob-chip b { font-variant-numeric: tabular-nums; }
-.cl-page .ob-chip { min-height: 44px; white-space: normal; }
-.cl-panel { gap: 10px; }
-.cl-search { display: grid; gap: 8px; }
-.cl-search-line { display: flex; flex-wrap: wrap; gap: 8px; }
-.cl-search-line .ob-search { flex: 1 1 min(200px, 100%); min-width: 0; }
-.cl-search-line .ob-search:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-.cl-more > summary { display: list-item; list-style: revert; align-content: center; width: fit-content; }
-.cl-more .store-filter-grid { margin-top: 12px; }
-.cl-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.cl-row { transition: background-color .15s ease; }
-.cl-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--surface-soft) 60%, transparent); }
-.cl-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
-.cl-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-soft); font-size: 13px; font-weight: 800; }
-.cl-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
-.cl-open { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 44px; overflow-wrap: anywhere; }
-.cl-open svg { flex: none; }
-.cl-main > small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.cl-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.cl-spent { display: grid; justify-items: end; font-size: 15px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.cl-spent small { color: var(--muted); font-size: 11px; font-weight: 500; }
-.cl-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
-.cl-actions :is(.icon-action, .ob-chip) { min-height: 44px; min-width: 44px; justify-content: center; }
-@media (max-width: 860px) {
-  .cl-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
-  .cl-actions { grid-column: 1 / -1; justify-content: flex-start; }
-}
-/* Avatar tone by situation: bought and up to date (ink), late (red edge and text), no purchase yet (grey). */
-.cl-avatar.is-ok { background: var(--ink); color: var(--surface); }
-.cl-avatar.is-new { background: var(--surface-soft); color: var(--muted); }
-.cl-avatar.is-late { background: var(--bad-soft); color: var(--bad); box-shadow: inset 0 0 0 1.5px var(--bad); }
+.cl-preview-person { display: flex; align-items: center; gap: 12px; padding: 8px 0 12px; }
+.cl-preview-person .cl-avatar { width: 52px; height: 52px; flex: none; }
+.cl-preview-person > div { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.cl-preview-state { color: var(--muted); font-size: 12px; }
+.cl-preview-state.is-late { color: var(--bad); font-weight: 650; }
+.cl-preview-contact { display: grid; gap: 0; margin: 0; border-top: 1px solid var(--line); }
+.cl-preview-contact > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.cl-preview-contact dt { color: var(--muted); }
+.cl-preview-contact dd { margin: 0; overflow-wrap: anywhere; }
+.cl-preview-account { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; border-radius: var(--radius-card); background: var(--surface-soft); }
+.cl-preview-account > div { display: grid; gap: 4px; }
+.cl-preview-account span, .cl-preview-activity p { color: var(--muted); font-size: 12px; }
+.cl-preview-account strong { font-variant-numeric: tabular-nums; }
+.cl-preview-activity { display: grid; gap: 8px; padding: 8px 0; }
+.cl-preview-activity h3 { margin: 0; font-size: 14px; }
+.cl-preview-activity p { margin: 0; }
+.cl-preview-actions { padding-top: 10px; }
 
-/* Phones: the amount drops under the name so the name keeps the full column (it broke into "Mende / s" at 320 px). */
-@media (max-width: 480px) {
-  .cl-row { grid-template-columns: 44px minmax(0, 1fr); }
-  .cl-row > .cl-spent { grid-column: 2; justify-items: start; text-align: left; }
+.cl-page .cl-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--chronicle-grid-gap);
+  min-width: 0;
+}
+
+.cl-page .cl-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.1875rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+
+.cl-page .cl-views a {
+  display: inline-flex;
+  min-height: 1.875rem;
+  align-items: center;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.cl-page .cl-views a:hover,
+.cl-page .cl-views a[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.cl-page .cl-views a[aria-current="page"] {
+  box-shadow: var(--sh-shadow-xs);
+}
+
+.cl-page .cl-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.cl-page .cl-table {
+  width: 100%;
+  min-width: 38rem;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.cl-page .cl-table :is(th, td) {
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+
+.cl-page .cl-table th {
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.cl-page .cl-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cl-page .cl-row[data-preview-row] {
+  cursor: pointer;
+}
+
+.cl-page .cl-row:is(:hover, :focus-within) {
+  background: var(--surface-soft);
+}
+
+.cl-page .cl-person,
+.cl-page .cl-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cl-page .cl-actions {
+  justify-content: flex-end;
+}
+
+.cl-page .cl-avatar {
+  display: grid;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.cl-page .cl-avatar.is-late {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.cl-page :is(.cl-main, .cl-activity, .cl-purchases) small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.cl-page .cl-purchases strong {
+  font-family: var(--chronicle-mono);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.cl-page .cl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.cl-page .cl-tag {
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-control);
+  font-size: 0.75rem;
+}
+
+.cl-page .cl-tag.is-good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.cl-page .cl-tag.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.cl-page .cl-preview-person .cl-avatar {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1rem;
+}
+
+@media (max-width: 640px) {
+  .cl-page .cl-table-wrap { border: 0; background: transparent; }
+  .cl-page .cl-table.store-cards { min-width: 0; }
+  .cl-page .cl-table.store-cards tr { background: var(--surface); }
+  .cl-page .cl-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .cl-page .cl-actions .icon-action { min-width: 2.75rem; min-height: 2.75rem; }
+
+  .cl-page .cl-views a {
+    min-height: 2.75rem;
+  }
+}
+
+.cl-page .lt-form > .field-error {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  order: 6;
 }

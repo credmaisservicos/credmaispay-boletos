@@ -26,13 +26,14 @@ const VARIANT_PRODUCT_BATCH_SIZE = 100;
 type ProposalVariant = { id: string; label: string; price_cents: number | null };
 type AvailablePhoneUnit = { id: string; product_id: string; variant_id: string | null; imei_suffix: string; reserved_by_application: boolean };
 
-export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; refazer?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string; voltar?: string; voltarFichas?: string; origem?: string }> }) {
+export default async function NewApplicationPage({ searchParams }: { searchParams: Promise<{ retomar?: string; refazer?: string; cliente?: string; valor?: string; entrada?: string; parcelas?: string; frequencia?: string; cpf?: string | string[]; ref?: string; ficha?: string; produto?: string; variacao?: string; voltar?: string; voltarFichas?: string }> }) {
   const { client, storeId, storeSegment, user, membership } = await requireStoreCan("propostas_criar");
   const [query, terms] = await Promise.all([searchParams, client.rpc("store_terms_required")]);
-  if (terms.data === true && !query.retomar) return <div className="page-content">
-    <div className="page-heading"><h1>Nova solicitação</h1></div>
+  if (terms.data === true && !query.retomar) return <div className="chronicle-page request-flow lv-page">
+    <header className="chronicle-page-header request-heading"><div><StoreCrumb parent="Solicitações" href="/loja/solicitacoes">Solicitação</StoreCrumb><h1>Nova solicitação</h1></div>
+      {membership.role === "store_admin" && <div className="ob-acts"><Link href="/loja/contratos" className="ob-btn">Conferir contrato</Link></div>}
+    </header>
     <ErrorNote>O responsável da unidade precisa aceitar o contrato vigente para enviar novas solicitações.</ErrorNote>
-    {membership.role === "store_admin" && <Link href="/loja/contratos" className="button-secondary">Conferir contrato</Link>}
   </div>;
   const listQuery = applicationListQuery(query.voltar);
   const returnParam = applicationReturnParam(listQuery);
@@ -191,7 +192,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
     else prefillUnavailable = true;
   }
 
-  // New proposals can start from the simulator or the original price of a past proposal.
+  // A repeated proposal starts with the original amount and terms from its previous record.
   if (!retomar && valor && /^\d{1,9}(\.\d{1,2})?$/.test(valor)) {
     initialValues = {
       ...(initialValues ?? {}),
@@ -279,19 +280,12 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   const fromFichasList = ficha && !retomar && !cliente;
   const fichasQuery = fromFichasList ? fichasListQuery(query.voltarFichas, sealQuery) : "";
   const submissionReturnParam = [returnParam, fichasReturnParam(fichasQuery)].filter(Boolean).join("&");
-  const simulatorQuery = new URLSearchParams();
-  if (query.origem === "simulador") {
-    for (const [key, value] of Object.entries({ valor, entrada, parcelas, frequencia, cliente, produto })) {
-      if (typeof value === "string") simulatorQuery.set(key, value);
-    }
-  }
   const back = initialRequestKey && retomar
     ? { label: "Ficha da solicitação", href: `/loja/solicitacoes/${retomar}${returnParam ? `?${returnParam}` : ""}${complementing ? "#pendencia" : ""}` }
     : fromFichasList ? { label: "Fichas online", href: fichasListHref(fichasQuery) }
-      : query.origem === "simulador" && !retomar ? { label: "Simulador", href: `/loja/simulador${simulatorQuery.size ? `?${simulatorQuery}` : ""}` }
-        : { label: "Solicitações", href: applicationListHref(listQuery) };
-  if (prefillUnavailable || !configReady) return <div className="page-content store-list-page ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent={back.label} href={back.href}>Solicitação</StoreCrumb><h1>Solicitação indisponível</h1></div>
+      : { label: "Solicitações", href: applicationListHref(listQuery) };
+  if (prefillUnavailable || !configReady) return <div className="chronicle-page request-flow lv-page">
+    <header className="chronicle-page-header request-heading"><div><StoreCrumb parent={back.label} href={back.href}>Solicitação</StoreCrumb><h1>Solicitação indisponível</h1></div>
       {prefillUnavailable && <div className="ob-acts"><Link className="ob-btn" href={returnParam ? `/loja/solicitacoes/nova?${returnParam}` : "/loja/solicitacoes/nova"}>Começar outra solicitação</Link></div>}
     </header>
     <ErrorNote retry>{prefillUnavailable ? "Não foi possível carregar os dados, documentos ou a situação deste cadastro. Tente novamente ou volte à origem para evitar uma solicitação em branco ou duplicada." : "Não foi possível carregar as taxas, a comissão ou o limite de parcelas. Tente novamente antes de preencher a proposta."}</ErrorNote>
@@ -299,8 +293,8 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
 
   const draftStorageKey = `credmaispay-ficha-rascunho:v2:${storeId}:${user.id}:${draftOrigin}`;
   const heading = complementing ? "Complementar solicitação" : resumeStatus === "draft" ? "Continuar rascunho" : initialValues?.full_name ? `Nova solicitação para ${initialValues.full_name}` : "Nova solicitação";
-  return <div className="page-content ob-page lv-page">
-      <header className="ob-hello om-rise">
+  return <div className="chronicle-page request-flow lv-page">
+      <header className="chronicle-page-header request-heading">
         <div><StoreCrumb parent={back.label} href={back.href}>Solicitação</StoreCrumb><h1 className="break-words">{heading}</h1>
           <p>{complementing ? "Confira o pedido e reenvie a solicitação para análise." : fromFicha ? "Confira os dados e as fotos da ficha online, complete o que faltar e envie para análise." : "Preencha os dados, anexe os documentos e confira a proposta antes de enviar para análise."}</p></div>
       </header>

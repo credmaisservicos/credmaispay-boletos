@@ -5,6 +5,38 @@
 .unit-switcher > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .unit-switcher > summary:focus-visible, .unit-option:focus-visible, .unit-all:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .unit-switcher-menu { position: absolute; z-index: 40; inset-inline-end: 0; top: calc(100% + 8px); display: grid; gap: 4px; width: min(320px, calc(100vw - 32px)); padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / .12); }
+@media (max-width: 850px) {
+  .store-shell .topbar-actions:has(> .unit-switcher) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .store-shell .topbar-actions:has(> .unit-switcher) > :not(.unit-switcher) {
+    flex-shrink: 0;
+  }
+
+  .store-shell .unit-switcher {
+    min-width: 0;
+  }
+
+  .store-shell .unit-switcher > summary {
+    display: flex;
+    max-width: 100%;
+    min-height: 44px;
+    padding-inline: 0.625rem;
+  }
+
+  .store-shell .unit-switcher > summary svg {
+    flex: none;
+  }
+
+  .store-shell .unit-switcher-menu {
+    position: fixed;
+    inset-inline: 0.875rem;
+    top: calc(4.5rem + env(safe-area-inset-top));
+    width: auto;
+  }
+}
 .unit-option { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); text-align: start; font: inherit; cursor: pointer; }
 .unit-option:hover:not(:disabled), .unit-option:focus-visible { background: var(--surface-soft); }
 .unit-option:disabled { color: var(--muted); cursor: not-allowed; }

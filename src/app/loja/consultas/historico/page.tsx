@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/chronicle/page-header";
+import "../bureau.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ErrorNote } from "@/components/ui";
@@ -11,7 +13,7 @@ import { bureauHistoryHref, CREDIT_LEDGER_KINDS, readBureauHistoryFilters } from
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { filterBureauHistory } from "@/app/actions/store-tools";
 import styles from "../consultas.module.css";
-import { ConsultationTable } from "./consultation-table";
+import { BureauHistory } from "@/components/bureau/history";
 
 type Params = { filtro?: string; documento?: string; tipo?: string; de?: string; ate?: string; pagina?: string; extrato?: string; cpf?: string; busca?: string };
 const PERIODS = [{ days: 7, label: "Últimos 7 dias" }, { days: 30, label: "Últimos 30 dias" }, { days: 90, label: "Últimos 90 dias" }];
@@ -60,13 +62,11 @@ export default async function StoreBureauHistoryPage({ searchParams }: { searchP
   const today = brasiliaDay(0);
   const summary = (at: number, count: number) => count ? `${(at - 1) * pageSize + 1}–${Math.min(at * pageSize, count)} de ${count} registros` : null;
 
-  return <div className="page-content store-list-page store-bureau store-bureau-history ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Loja" href="/loja">Consultas de crédito</StoreCrumb><h1>Histórico e extrato</h1><p>Abra o laudo de uma consulta ou confira as recargas, cobranças e estornos do saldo.</p></div>
-      <div className="ob-acts">{canConsult && <Link className="ob-btn is-dark" href="/loja/consultas">Nova consulta</Link>}</div>
-    </header>
-    <nav className="ob-chips" aria-label="Seções do histórico"><Link className="ob-chip" href="#consultas">Consultas realizadas</Link><Link className="ob-chip" href="#extrato">Extrato do saldo</Link></nav>
-    <section className={`panel ${styles.filters}`}><div className="panel-header"><div><h2>Filtros</h2><p>No horário de Brasília, o período usa a data do pedido da consulta e a data de cada movimento do saldo.</p></div></div>
-      <form action={filterBureauHistory} className={styles.historyForm}>
+  return <div className="chronicle-page chronicle-queue store-list-page bureau-module bureau-historico">
+    <PageHeader title="Histórico e extrato" description="Abra laudos e confira as recargas, cobranças e estornos do saldo." lead={<StoreCrumb parent="Loja" href="/loja">Consultas de crédito</StoreCrumb>} actions={canConsult && <Link className="chronicle-button" data-primary href="/loja/consultas">Nova consulta</Link>} />
+    <nav className="bureau-nav" aria-label="Seções do histórico"><Link className="chronicle-button" href="#consultas">Consultas realizadas</Link><Link className="chronicle-button" href="#extrato">Extrato do saldo</Link></nav>
+    <section className={`chronicle-widget ${styles.filters}`}><div className="chronicle-widget-header"><div><h2>Filtros</h2><p>No horário de Brasília, o período usa a data do pedido da consulta e a data de cada movimento do saldo.</p></div></div>
+      <form action={filterBureauHistory} className={styles.historyForm} aria-label="Filtrar histórico e extrato">
         <fieldset className="store-filter-grid"><legend>Consultas realizadas</legend>
         <label className="store-filter-field" htmlFor="bureau-cpf">CPF ou CNPJ consultado<input id="bureau-cpf" name="cpf" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="Completo ou parte dos números" defaultValue={filters.search} /></label>
         <label className="store-filter-field" htmlFor="bureau-status">Situação da consulta<select id="bureau-status" name="filtro" defaultValue={filters.status}><option value="">Todas</option>{Object.entries(BUREAU_STATUS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -80,15 +80,15 @@ export default async function StoreBureauHistoryPage({ searchParams }: { searchP
         <label className="store-filter-field" htmlFor="bureau-to">Data final<input id="bureau-to" name="ate" type="date" defaultValue={filters.to} aria-invalid={filters.invalidRange || undefined} aria-describedby={filters.invalidRange ? "bureau-date-error" : undefined} /></label>
         {filters.invalidRange && <p id="bureau-date-error" className="form-error col-span-full" role="alert">A data final precisa ser igual ou posterior à inicial.</p>}
         </fieldset>
-        <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Filtrando…">Aplicar filtros</PendingSubmit>{(hasConsultationFilters || hasLedgerFilters) && <Link className="button-secondary" href="/loja/consultas/historico">Limpar filtros</Link>}</div>
+        <div className="inline-actions"><PendingSubmit className="chronicle-button" data-primary pendingLabel="Filtrando…">Aplicar filtros</PendingSubmit>{(hasConsultationFilters || hasLedgerFilters) && <Link className="chronicle-button" href="/loja/consultas/historico">Limpar filtros</Link>}</div>
       </form>
-      <nav className="ob-chips" aria-label="Período">{PERIODS.map(({ days, label }) => { const from = brasiliaDay(days - 1); const on = filters.from === from && (!filters.to || filters.to === today); return <Link key={days} className="ob-chip" aria-current={on ? "true" : undefined} href={bureauHistoryHref({ ...filters, from, to: "", page: 1, ledgerPage: 1 })}>{label}</Link>; })}</nav>
+      <nav className="bureau-nav" aria-label="Período">{PERIODS.map(({ days, label }) => { const from = brasiliaDay(days - 1); const on = filters.from === from && (!filters.to || filters.to === today); return <Link key={days} className="chronicle-button" aria-current={on ? "true" : undefined} href={bureauHistoryHref({ ...filters, from, to: "", page: 1, ledgerPage: 1 })}>{label}</Link>; })}</nav>
     </section>
-    <section className={`panel ${styles.ledger}`} id="consultas" tabIndex={-1}><div className="panel-header"><div><h2>Consultas realizadas</h2>{!filters.invalidRange && !consultations.error && consultations.count ? <p>{summary(page, consultations.count)}</p> : null}</div></div>
-      {consultations.error ? <ErrorNote retry>Não foi possível carregar as consultas.</ErrorNote> : !filters.invalidRange && <>{consultations.data?.length ? <ConsultationTable rows={consultations.data} historyQuery={historyQuery} /> : <p className="empty-state">{hasConsultationFilters ? "Nenhuma consulta corresponde aos filtros. Ajuste o documento, a situação ou as datas." : "Os laudos aparecem aqui depois que a loja faz uma consulta."}</p>}<ListPagination page={page} count={consultations.count ?? 0} pageSize={pageSize} href={next => `${bureauHistoryHref({ ...current, page: next })}#consultas`} label="Páginas das consultas" /></>}
+    <section className={`chronicle-widget ${styles.ledger}`} id="consultas" tabIndex={-1}><div className="chronicle-widget-header"><div><h2>Consultas realizadas</h2>{!filters.invalidRange && !consultations.error && consultations.count ? <p>{summary(page, consultations.count)}</p> : null}</div></div>
+      {consultations.error ? <ErrorNote retry>Não foi possível carregar as consultas.</ErrorNote> : !filters.invalidRange && <>{consultations.data?.length ? <BureauHistory rows={consultations.data} historyQuery={historyQuery} /> : <p className="queue-empty">{hasConsultationFilters ? "Nenhuma consulta corresponde aos filtros. Ajuste o documento, a situação ou as datas." : "Os laudos aparecem aqui depois que a loja faz uma consulta."}</p>}<ListPagination page={page} count={consultations.count ?? 0} pageSize={pageSize} href={next => `${bureauHistoryHref({ ...current, page: next })}#consultas`} label="Páginas das consultas" /></>}
     </section>
-    <section className="panel" id="extrato" tabIndex={-1}><div className="panel-header"><div><h2>Extrato do saldo</h2>{!filters.invalidRange && !ledger.error && ledger.count ? <p>{summary(ledgerPage, ledger.count)}</p> : null}</div></div>
-      {ledger.error ? <ErrorNote retry>Não foi possível carregar as movimentações.</ErrorNote> : !filters.invalidRange && <>{(ledger.data ?? []).length === 0 ? <p className="empty-state">{hasLedgerFilters ? "Nenhum movimento corresponde aos filtros. Ajuste o tipo de movimento ou as datas." : "Recargas confirmadas, cobranças por consulta e estornos aparecem aqui."}</p> : <div className="overflow-x-auto"><table className="data-table store-cards"><thead><tr><th>Data</th><th>Movimento</th><th>Valor</th><th>Saldo depois</th></tr></thead><tbody>{(ledger.data ?? []).map(row => <tr key={row.id}><td data-label="Data">{formatDateTime(row.created_at)}</td><td data-label="Movimento">{CREDIT_LEDGER_KINDS[row.kind] ?? row.kind}{row.reason && <small>{row.reason}</small>}</td><td data-label="Valor" className="font-bold">{formatCents(Number(row.amount_cents))}</td><td data-label="Saldo depois">{formatCents(Number(row.balance_after_cents))}</td></tr>)}</tbody></table></div>}<ListPagination page={ledgerPage} count={ledger.count ?? 0} pageSize={pageSize} href={next => `${bureauHistoryHref({ ...current, ledgerPage: next })}#extrato`} label="Páginas do extrato" /></>}
+    <section className="chronicle-widget" id="extrato" tabIndex={-1}><div className="chronicle-widget-header"><div><h2>Extrato do saldo</h2>{!filters.invalidRange && !ledger.error && ledger.count ? <p>{summary(ledgerPage, ledger.count)}</p> : null}</div></div>
+      {ledger.error ? <ErrorNote retry>Não foi possível carregar as movimentações.</ErrorNote> : !filters.invalidRange && <>{(ledger.data ?? []).length === 0 ? <p className="queue-empty">{hasLedgerFilters ? "Nenhum movimento corresponde aos filtros. Ajuste o tipo de movimento ou as datas." : "Recargas confirmadas, cobranças por consulta e estornos aparecem aqui."}</p> : <div className="queue-records overflow-x-auto"><table className="queue-table data-table store-cards"><thead><tr><th>Data</th><th>Movimento</th><th>Valor</th><th>Saldo depois</th></tr></thead><tbody>{(ledger.data ?? []).map(row => <tr key={row.id}><td data-label="Data">{formatDateTime(row.created_at)}</td><td data-label="Movimento">{CREDIT_LEDGER_KINDS[row.kind] ?? row.kind}{row.reason && <small>{row.reason}</small>}</td><td data-label="Valor" className="font-bold">{formatCents(Number(row.amount_cents))}</td><td data-label="Saldo depois">{formatCents(Number(row.balance_after_cents))}</td></tr>)}</tbody></table></div>}<ListPagination page={ledgerPage} count={ledger.count ?? 0} pageSize={pageSize} href={next => `${bureauHistoryHref({ ...current, ledgerPage: next })}#extrato`} label="Páginas do extrato" /></>}
     </section>
   </div>;
 }

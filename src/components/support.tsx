@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowLeft } from "lucide-react";
+import { ModalAction } from "@/components/modal-action";
+import { ArrowLeft, Paperclip } from "lucide-react";
 import { closeSupportTicket, manageSupportCase, reopenSupportTicket, updateSupportTicket } from "@/app/actions/operations";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ListPagination } from "@/components/list-pagination";
@@ -35,8 +36,8 @@ const ERRORS: Record<string, string> = {
 };
 
 /** One ticket with its messages and the reply form. */
-export async function SupportThread({ client, area, id, query, userId, financial }: {
-  client: SupabaseClient; area: Area; id: string; userId: string; financial?: boolean;
+export async function SupportThread({ client, area, id, query, userId, financial, canWrite = true }: {
+  client: SupabaseClient; area: Area; id: string; userId: string; financial?: boolean; canWrite?: boolean;
   query: { aberto?: string; existente?: string; enviado?: string; fechado?: string; erro?: string; mensagens?: string; retorno?: string; anexo?: string; reaberto?: string; equipe?: string; nota?: string; gestao?: string };
 }) {
   if (!supportId(id)) notFound();
@@ -107,7 +108,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
   return <article className="support-conversation">
     <SupportConversationView ticketId={id} through={latestVisible} latestAt={messagePage === 1 ? ticket.last_message_at : null} />
     <header className="support-thread-heading support-sheet">
-      <Link href={base + "?" + returnQuery} className="button-secondary support-back"><ArrowLeft size={14} aria-hidden /> Voltar aos chamados</Link>
+      <Link href={base + "?" + returnQuery} className={operatorSide ? "button-secondary support-back" : "chronicle-button support-back"}><ArrowLeft size={14} aria-hidden /> Voltar aos chamados</Link>
       <p>{supportProtocol(ticket.id)} · {store?.name ?? "Loja"}</p>
       <h1 id="support-thread-title" tabIndex={-1}>{ticket.subject}</h1>
       <div className="support-thread-meta">
@@ -119,7 +120,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
         {!paused && typeof responseDeadline.data === "string" && <SupportResponseDeadline deadline={responseDeadline.data} area={area} now={now} />}
         {operatorSide && workflow?.data?.assignee_id && <span>Respons?vel {authors.get(workflow.data.assignee_id) ?? "Operador"}</span>}
       </div>
-      {application?.protocol && <Link className="table-link" href={(operatorSide ? "/operador" : "/loja") + "/solicitacoes/" + ticket.application_id}>Solicita??o {application.protocol}</Link>}
+      {application?.protocol && <Link className="table-link" href={(operatorSide ? "/operador" : "/loja") + "/solicitacoes/" + ticket.application_id}>Solicitação {application.protocol}</Link>}
       {contextHref && <Link href={contextHref} className="table-link">{payout?.data ? "Repasse de " + formatDay(payout.data.created_at) : "Mensalidade com vencimento em " + formatDay(fee?.data?.due_on ?? null)}</Link>}
       {dispute && <p>Valor esperado pela loja {formatCents(Number(expectedCents))}{payout?.data && ` · Valor da antecipação ${formatCents(Number(payout.data.amount_cents))}`}</p>}
     </header>
@@ -137,6 +138,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
     {query.erro && <div className="form-error mb-4" role="alert">{ERRORS[query.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
     {error && <ErrorNote retry>Não foi possível carregar as mensagens.</ErrorNote>}
     <section className="support-sheet support-messages" id="conversa" aria-label="Conversa">
+      {!operatorSide && <h2 className="store-support-chat-title">Conversa</h2>}
       {messagePage > 1 && <p className="store-result-summary"><Link className="button-secondary" href={conversationHref(1)}>Ver mensagens mais recentes</Link></p>}
       {!error && messages.length === 0 && <p className="empty-state">Nenhuma mensagem neste chamado. Use o campo abaixo para responder.</p>}
       <div className="support-thread support-message-stack" id="support-message-history" role="region" tabIndex={0} aria-label="Histórico de mensagens">{messages.map((message, index) => <div key={message.id} id={index === messages.length - 1 ? "support-last-message" : undefined} tabIndex={index === messages.length - 1 ? -1 : undefined} className={`support-message ${mine(message.from_operator) ? "is-mine" : ""}`}>
@@ -152,13 +154,16 @@ export async function SupportThread({ client, area, id, query, userId, financial
         </li>)}</ul>
       </details> : null}
       {filesError && <ErrorNote>Não foi possível carregar os arquivos da conversa.</ErrorNote>}
-      <SupportReplyForm draftKey={[userId, ticket.store_id, ticket.id].join(":")} ticketId={ticket.id} closed={ticket.status === "closed"}
+      {canWrite && <SupportReplyForm draftKey={[userId, ticket.store_id, ticket.id].join(":")} ticketId={ticket.id} closed={ticket.status === "closed"}
         operator={operatorSide} replies={quickReplies} returnQuery={returnQuery} messagePage={messagePage}
-        replyVars={{ nome: store?.responsible_name ?? undefined, loja: store?.name, protocolo: application?.protocol ?? undefined }} />
-      {ticket.status !== "closed" && <details className="support-tools" open={Boolean(query.anexo && query.anexo !== "1")}>
+        replyVars={{ nome: store?.responsible_name ?? undefined, loja: store?.name, protocolo: application?.protocol ?? undefined }} />}
+      {canWrite && ticket.status !== "closed" && (operatorSide ? <details className="support-tools" open={Boolean(query.anexo && query.anexo !== "1")}>
         <summary>Anexar arquivo</summary>
         <AttachmentUpload action="/api/suporte/anexo" field="ticket_id" id={ticket.id} label="Arquivo da conversa" returnQuery={returnQuery} />
-      </details>}
+      </details> : <ModalAction key={query.anexo ?? "anexo"} label={<><Paperclip size={16} aria-hidden /> Anexar arquivo</>} title="Anexar arquivo à conversa"
+        triggerClassName="chronicle-button" defaultOpen={Boolean(query.anexo && query.anexo !== "1")}>
+        <AttachmentUpload action="/api/suporte/anexo" field="ticket_id" id={ticket.id} label="Arquivo da conversa" returnQuery={returnQuery} />
+      </ModalAction>)}
     </section>
     <aside className="support-thread-tools" aria-label="Ferramentas do chamado">
     {operatorSide && ticket.status !== "closed" && <section className="support-sheet support-side-card" aria-label="Ações do atendimento">
@@ -175,7 +180,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
           </details>}
       </form>
     </section>}
-    <details className="support-sheet support-tools support-management" open={Boolean(query.equipe || query.nota)}>
+    {canWrite && <details className="support-sheet support-tools support-management" open={Boolean(query.equipe || query.nota)}>
       <summary>{operatorSide ? "Organizar chamado" : "Gerenciar chamado"}</summary>
       {operatorSide && <div className="svc-stack">
       <section className="svc-panel" aria-label="Atalhos da loja"><h3>Atalhos da loja</h3>
@@ -198,7 +203,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
         </form>
         : <ConfirmAction action={closeSupportTicket} hidden={{ ticket_id: ticket.id, return_query: returnQuery }} label="Encerrar chamado"
           warning="Encerre quando o assunto estiver resolvido. O histórico continua disponível." confirmLabel="Confirmo que o assunto foi resolvido" />}
-    </details>
+    </details>}
     <details className="support-sheet support-tools">
       <summary>Histórico do chamado</summary>
       {events.error && <ErrorNote>Parte do histórico está indisponível.</ErrorNote>}
@@ -206,7 +211,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
         <span>{item.label}</span><time dateTime={item.at}>{formatDateTime(item.at)}</time>
       </li>)}</ol>
     </details>
-    {(ticket.rating || (!operatorSide && ticket.status === "closed")) && <section className="support-sheet support-side-card">
+    {(ticket.rating || (!operatorSide && canWrite && ticket.status === "closed")) && <section className="support-sheet support-side-card">
       <h2>Avaliação do atendimento</h2>
       {ticket.rating ? <div><strong>{ticket.rating} de 5</strong>{ticket.rating_comment && <p>{ticket.rating_comment}</p>}</div>
         : <form action={manageSupportCase} className="support-ticket-form">

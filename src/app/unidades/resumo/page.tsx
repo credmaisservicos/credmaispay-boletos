@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RetryButton } from "@/components/retry-button";
-import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { FinanceSummary } from "@/components/finance-workspace";
 import { UnitSelectButton } from "@/components/store/unit-select-button";
 import { requireRole } from "@/lib/auth/access";
 import { SUMMARY_DEFINITIONS, quickPeriods, readSummaryFilters, summaryHref, summaryTotals } from "@/lib/store/units-summary.mjs";
@@ -42,10 +43,9 @@ export default async function UnitsSummaryPage({ searchParams }: { searchParams:
   const noActivity = complete && rows.length > 0 && Object.values(totals).every((value) => value === 0);
   const reviewCount = rows.reduce((sum, row) => sum + row.advances_review_count, 0);
 
-  return <div className="units-main">
-      <FinanceHeading title="Resumo das unidades" description="Compare vendas, propostas e antecipações das unidades que você administra. A seleção abaixo filtra o resumo desta tela.">
-        <Link className="button-secondary" href="/unidades">Minhas unidades</Link>
-      </FinanceHeading>
+  return <div className="chronicle-page units-main">
+      <PageHeader title="Resumo das unidades" description="Compare vendas, propostas e antecipações das unidades que você administra. A seleção abaixo filtra o resumo desta tela."
+      actions={<Link className="chronicle-button" href="/unidades">Minhas unidades</Link>} />
 
       {denied && <section className="units-panel" role="alert"><h2>Acesso restrito a responsáveis</h2>
         <p>Você não é responsável por nenhuma unidade, por isso não há resumo para mostrar. Quem é funcionário vê os dados da própria unidade no painel dela.</p>

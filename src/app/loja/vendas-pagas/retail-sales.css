@@ -1,6 +1,11 @@
-.retail-sales-page { display: grid; gap: 16px; }
+.retail-sales-page .chronicle-widget-header { flex-wrap: wrap; }
+.retail-sales-page .chronicle-widget-header p { margin: 0; color: var(--muted); }
+.retail-detail-workspace { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: start; gap: 1rem; }
 .retail-register, .retail-recent-sales, .retail-sale-summary, .retail-aftersale-section { min-width: 0; }
-.retail-sale-form { display: grid; gap: 20px; }
+.retail-sale-form { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.retail-sale-form :is(.retail-submit-row, .retail-form-error) { grid-column: 1 / -1; }
+.retail-sale-form .retail-form-section { padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--chronicle-card-radius); }
+.retail-sale-form .retail-form-section legend { padding-inline: 0.375rem; margin: 0; }
 .retail-receipt-heading, .retail-receipt-footer { display: none; }
 .retail-receipt-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .retail-receipt-total strong { font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -44,7 +49,12 @@
 .retail-submit-row p span, .retail-submit-row p small { color: var(--muted); font-size: 12px; }
 .retail-submit-row p strong { color: var(--ink); font-size: 22px; }
 .retail-form-error { margin: 0; color: var(--danger, #a5302c); font-size: 13px; }
-.retail-sales-page .ob-list > li > .retail-sale-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 12px; }
+.retail-sales-page .retail-results .retail-sale-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 12px; }
+.retail-results { display: grid; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.retail-results > li { border-top: 1px solid var(--line); }
+.retail-results .retail-sale-row { align-items: center; min-height: 3rem; padding: 0.625rem 0.375rem; }
+.retail-results .retail-sale-row:hover { background: var(--surface-soft); }
+.retail-sale-row > strong, .retail-submit-row strong, .retail-receipt-total strong { font-family: var(--chronicle-mono); }
 .retail-sale-row:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .retail-sale-row > span:first-child { display: grid; gap: 4px; min-width: 0; }
 .retail-sale-row :is(strong, small) { overflow-wrap: anywhere; }
@@ -54,9 +64,11 @@
 .retail-line-items li:last-child { border-bottom: 0; }
 .retail-line-items li > span { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
 .retail-line-items small { color: var(--muted); font-size: 12px; }
-.retail-open-case { margin-top: 10px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; }
-.retail-open-case summary { width: 100%; min-height: 44px; cursor: pointer; }
-.retail-open-case summary span { min-width: 0; overflow-wrap: anywhere; }
+.retail-open-case { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.retail-open-case h3 { width: 100%; font-size: 0.9375rem; font-weight: 600; }
+.retail-open-case > button { white-space: normal; text-align: start; }
+.retail-case-status { flex: none; padding: 0.25rem 0.5rem; border-radius: var(--radius-control); background: var(--surface-soft); font-size: 0.8125rem; }
+.retail-case-form > button, .retail-case-update > button { justify-self: start; }
 .retail-case-form, .retail-case-update { display: grid; gap: 10px; padding: 0 0 14px; }
 .retail-case-list { display: grid; gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
 .retail-case-card { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; scroll-margin-top: 90px; }
@@ -66,7 +78,11 @@
 .retail-case-events li { display: grid; gap: 3px; padding-left: 3px; }
 .retail-case-events small { color: var(--muted); font-size: 11px; }
 .retail-case-events span { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
-.retail-case-update { padding-top: 12px; border-top: 1px solid var(--line); }
+.retail-sale-detail .record-actions-dialog { border-radius: var(--chronicle-card-radius); }
+
+@container (width < 56rem) {
+  .retail-sale-form, .retail-detail-workspace { grid-template-columns: minmax(0, 1fr); }
+}
 
 @media (max-width: 720px) {
   .retail-sale-item { grid-template-columns: minmax(0, 1fr) minmax(90px, .42fr) 44px; }
@@ -81,17 +97,18 @@
   .retail-submit-row { align-items: stretch; flex-direction: column; }
   .retail-submit-row > button { width: 100%; }
   .retail-case-card > header { flex-direction: column; }
-  .retail-sales-page .ob-list > li > .retail-sale-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .retail-sales-page .retail-results .retail-sale-row { grid-template-columns: minmax(0, 1fr) auto; }
   .retail-sale-row > strong { grid-row: 2; }
   .retail-sale-row > svg { grid-area: 1 / 2 / 3; }
 }
 
 @media print {
   @page { size: 80mm auto; margin: 4mm; }
-  .retail-sales-page > .ob-hello, .retail-sales-page .no-print, .retail-sales-page .retail-aftersale-section,
-  .retail-sales-page .store-toast-region, .retail-sales-page [role="alert"] { display: none !important; }
+  .retail-sales-page > .chronicle-page-header, .retail-sales-page .no-print, .retail-sales-page .retail-aftersale-section,
+  .retail-sales-page .store-toast-region, .retail-sales-page [role="alert"] { display: none; }
+  .retail-sales-page .retail-detail-workspace { display: block; }
   .retail-sales-page .retail-sale-summary { width: 100%; max-width: 72mm; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: #fff; color: #000; box-shadow: none; }
-  .retail-sales-page .retail-sale-summary > .ob-head { display: none; }
+  .retail-sales-page .retail-sale-summary > .chronicle-widget-header { display: none; }
   .retail-sales-page .retail-receipt-heading { display: grid; gap: 3px; padding-bottom: 8px; border-bottom: 1px dashed #555; text-align: center; overflow-wrap: anywhere; }
   .retail-sales-page .retail-receipt-heading strong { font-size: 14px; }
   .retail-sales-page .retail-receipt-heading h2 { margin: 2px 0; font-size: 12px; }

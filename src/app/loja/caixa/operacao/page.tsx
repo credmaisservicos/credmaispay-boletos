@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { Download } from "lucide-react";
@@ -26,12 +27,12 @@ export default async function StoreCashRegisterPage({ searchParams }: { searchPa
   const canExport = Boolean(data) && storeCan(membership, "financeiro_exportar");
   const dateParams = { de: period.from, ate: period.to };
   const exportHref = `/loja/caixa/exportar?${new URLSearchParams({ ...dateParams, unidade: storeId, movimentos: "1" })}`;
-  return <div className="page-content store-list-page ob-page">
-    <FinanceHeading title="Caixa em dinheiro" description={storeName} backHref="/loja/financeiro">
+  return <div className="chronicle-page finance-module store-list-page">
+    <FinanceHeading chronicle title="Caixa em dinheiro" description={storeName} backHref="/loja/financeiro">
       <Link className="button-secondary" href="/loja/caixa">Movimento do dia</Link>
     </FinanceHeading>
-    <section id="caixa-atual" className="ob-card" aria-labelledby="cash-register-heading">
-      <div className="ob-head"><div><h2 id="cash-register-heading">Caixa atual</h2>
+    <section id="caixa-atual" className="chronicle-widget" aria-labelledby="cash-register-heading">
+      <div className="chronicle-widget-header"><div><h2 id="cash-register-heading">Caixa atual</h2>
         {active && <p>Aberto em {formatDateTime(active.opened_at)}</p>}</div></div>
       {params.registrado === "1" && <p className="info-banner" role="status">Lançamento registrado.</p>}
       {!period.valid && <p className="ob-quiet">Corrija o período para consultar o caixa.</p>}
@@ -46,18 +47,18 @@ export default async function StoreCashRegisterPage({ searchParams }: { searchPa
           { label: "Vendas em dinheiro", value: formatCents(active.sales_cents) },
           { label: "Saldo esperado", value: formatCents(active.expected_cents) },
         ]} />
-        {canRecord && <>
-          <details className="ob-fold"><summary className="disclosure-button">Registrar saída, sangria ou suprimento</summary>
-            <div className="ob-fold-content"><CashMovementForm mode="movement" storeId={storeId} sessionId={active.id} requestKey={randomUUID()} /></div>
-          </details>
-          <details className="ob-fold"><summary className="disclosure-button">Conferir e fechar</summary>
-            <div className="ob-fold-content"><CashMovementForm mode="close" storeId={storeId} sessionId={active.id} revision={active.revision} requestKey={randomUUID()} /></div>
-          </details>
-        </>}
+        {canRecord && <div className="chronicle-header-actions" key={active.revision}>
+          <ModalAction label="Registrar saída, sangria ou suprimento" triggerClassName="chronicle-button">
+            <CashMovementForm mode="movement" storeId={storeId} sessionId={active.id} requestKey={randomUUID()} />
+          </ModalAction>
+          <ModalAction label="Conferir e fechar" triggerClassName="chronicle-button">
+            <CashMovementForm mode="close" storeId={storeId} sessionId={active.id} revision={active.revision} requestKey={randomUUID()} />
+          </ModalAction>
+        </div>}
       </>}
     </section>
-    <section id="movimentos" className="ob-card" aria-labelledby="cash-movements-heading">
-      <div className="ob-head"><h2 id="cash-movements-heading">Histórico do caixa</h2>
+    <section id="movimentos" className="chronicle-widget" aria-labelledby="cash-movements-heading">
+      <div className="chronicle-widget-header"><h2 id="cash-movements-heading">Histórico do caixa</h2>
         {canExport && <a className="button-secondary" href={exportHref}><Download size={16} aria-hidden />Exportar CSV</a>}
       </div>
       <form className="store-filter-grid" method="get" action={`${path}#movimentos`}>

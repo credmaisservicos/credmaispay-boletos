@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ListToolbar } from "@/components/ui/list-toolbar";
-import { MessageCircle } from "lucide-react";
+import { TableScroll } from "@/components/ui/data-table";
+import { Download, MessageCircle } from "lucide-react";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { ActionMenu } from "@/components/action-menu";
 import "./recompra.css";
-import { CountUp } from "@/components/operator/count-up";
 import { ErrorNote } from "@/components/ui";
 import { EmptyGuide } from "@/components/store/empty-guide";
 import { ListPagination } from "@/components/list-pagination";
@@ -37,16 +39,22 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
   const returnFields = Array.from(query).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />);
   const href = (next: number) => `/loja/recompra?${query}&pagina=${next}`;
   const paidOff = all.filter((row) => row.paid >= row.total).length;
-  return <div className="page-content store-list-page ob-page rc-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Recompra</StoreCrumb><h1>Recompra</h1><p>Convide clientes sem atraso e com pelo menos metade das parcelas pagas para voltar à loja.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/simulador">Simular parcelas</Link>
-      {canExport && !error && <a className="ob-btn" href={`/loja/recompra/exportar?${query}&unidade=${encodeURIComponent(storeId)}`}>Exportar resultados (CSV)</a>}</div></header>
+  return <div className="chronicle-page chronicle-queue store-list-page repurchase-module">
+    <PageHeader title="Recompra" lead={<StoreCrumb parent="Clientes" href="/loja/clientes">Recompra</StoreCrumb>}
+      description="Convide clientes sem atraso e com pelo menos metade das parcelas pagas para voltar à loja."
+      actions={canExport && !error && <a className="chronicle-button" href={`/loja/recompra/exportar?${query}&unidade=${encodeURIComponent(storeId)}`}><Download size={16} aria-hidden /> Exportar CSV</a>} />
     {params.salvo === "contato" && <p className="info-banner" role="status">Contato registrado.</p>}
     {params.erro === "contato" && <ErrorNote>Não foi possível registrar o contato. Confira os dados e sua permissão.</ErrorNote>}
     {params.erro === "convite" && <ErrorNote>O convite está indisponível. Confira a unidade ativa e se o cliente ainda autorizou os convites no WhatsApp.</ErrorNote>}
-    <section className="ob-card ob-dark">
+    <dl className="chronicle-widget queue-summary" aria-label="Resumo dos candidatos carregados antes dos filtros">
+      <div><dt>Candidatos carregados</dt><dd>{error ? "—" : all.length}</dd></div>
+      <div><dt>Quitaram tudo</dt><dd>{error ? "—" : paidOff}</dd></div>
+      <div><dt>Saldo em aberto</dt><dd>{error ? "—" : formatCents(all.reduce((sum, row) => sum + row.open_cents, 0))}</dd></div>
+    </dl>
+    <section className="queue-workspace" aria-label="Clientes elegíveis">
       <ListToolbar action="/loja/recompra" label="Buscar candidatos à recompra" hidden={{ filtro: status }}
         search={{ name: "q", value: q, maxLength: 100, placeholder: "Nome ou telefone", id: "rc-q" }}
-        sort={{ name: "ordem", value: order, options: [{ value: "pagos", label: "Maior percentual pago" }, { value: "recentes", label: "Compra mais recente" }, { value: "nome", label: "Nome" }] }}
+        sort={{ name: "ordem", value: order, options: [{ value: "pagos", label: "Percentual pago" }, { value: "recentes", label: "Compra recente" }, { value: "nome", label: "Nome" }] }}
         filterCount={contact ? 1 : 0}
         filters={<label htmlFor="rc-c">Contato<select id="rc-c" name="contato" defaultValue={contact}><option value="">Todos</option><option value="pendente">Sem contato registrado</option><option value="registrado">Contato registrado</option></select></label>}
         active={[
@@ -60,42 +68,46 @@ export default async function StoreRepurchasePage({ searchParams }: { searchPara
           return { label, href: next.size ? `/loja/recompra?${next}` : "/loja/recompra", current: status === value };
         })} tabsLabel="Pagamento" />
       {!error && <p className="store-result-summary" role="status">{filtered.length} de {all.length} clientes na lista. O serviço retorna até 300 candidatos.</p>}
-    </section>
-    <dl className="ob-card rc-kpis" aria-label="Resumo dos candidatos carregados antes dos filtros">
-      <div><dt>Candidatos carregados</dt><dd>{error ? "—" : <CountUp value={all.length} />}</dd></div>
-      <div><dt>Quitaram tudo</dt><dd>{error ? "—" : paidOff}</dd></div>
-      <div><dt>Saldo em aberto</dt><dd>{error ? "—" : formatCents(all.reduce((sum, row) => sum + row.open_cents, 0))}</dd></div>
-    </dl>
     {error && <ErrorNote retry>Não foi possível consultar os clientes elegíveis.</ErrorNote>}
     {offersError && <ErrorNote retry>Não foi possível conferir o crédito pré-aprovado. Atualize antes de informar uma oferta de crédito.</ErrorNote>}
-    {!error && !rows.length && <section className="ob-card">{q || status || contact
+    {!error && !rows.length && <div className="queue-empty">{q || status || contact
       ? <EmptyGuide title="Nenhum cliente neste filtro" text="Tente outro nome ou telefone, ou limpe os filtros acima." guide="nova-compra" />
-      : <EmptyGuide title="Nenhum cliente elegível agora" text="A lista é atualizada conforme os clientes pagam as parcelas." guide="nova-compra">
-        <Link className="ob-btn" href="/loja/clientes?filtro=recorrentes">Ver clientes recorrentes</Link>
-        <Link className="ob-btn" href="/loja/pos-venda">Abrir pós-venda</Link>
-      </EmptyGuide>}</section>}
-    {!error && rows.length > 0 && <ul className="rc-grid om-stagger">{rows.map(row => {
-      const phone = storeContactPhone(row.phone ?? ""), done = row.paid >= row.total, percentage = Math.min(100, Math.max(0, Math.round(row.paid / Math.max(1, row.total) * 100)));
-      return <li key={row.customer_id} className="ob-card rc-coupon om-lift">
-        <div className="rc-top"><div><Link href={`/loja/clientes/${row.customer_id}`} className="row-title">{row.full_name}</Link><small>{row.purchases} compra(s) · última em {formatDateTime(row.last_sale_at)}</small></div>{done && <span className="status-pill status-approved">Quitou tudo</span>}</div>
-        <PreapprovalBadge preapproval={offerByCustomer.get(row.customer_id)} />
-        <div className="rc-tear" aria-hidden />
-        <div className="rc-mid"><div><small>{row.paid} de {row.total} parcelas</small><span className="progress-line repurchase-progress" role="progressbar" aria-label={`${row.paid} de ${row.total} parcelas pagas`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}><span className="om-grow" style={{ width: `${percentage}%` }} /></span></div><strong>{formatCents(row.open_cents)}<small>em aberto</small></strong></div>
-        {!phone && <p className="ob-quiet">Sem telefone válido. Confira o cadastro na ficha do cliente.</p>}
-        {row.contacted_at && <p className="ob-quiet">Contato registrado em {formatDateTime(row.contacted_at)}.</p>}
-        <div className="rc-actions">
-          {phone && (row.whatsapp_invite_available === true ? <form action={openRepurchaseInvitation}>
-            <input type="hidden" name="customer_id" value={row.customer_id} /><input type="hidden" name="unidade" value={storeId} />{returnFields}
-            <PendingSubmit className="ob-btn is-dark" pendingLabel="Conferindo autorização…" aria-label={`Abrir convite para ${row.full_name} no WhatsApp`}><MessageCircle size={16} aria-hidden /> Abrir convite no WhatsApp</PendingSubmit>
-          </form> : <a className="ob-btn" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" aria-label={`Abrir conversa com ${row.full_name} no WhatsApp`}><MessageCircle size={16} aria-hidden /> Abrir conversa no WhatsApp</a>)}
-          <Link className={`ob-btn${row.whatsapp_invite_available === true ? "" : " is-dark"}`} href={`/loja/solicitacoes/nova?cliente=${row.customer_id}`}>Nova solicitação</Link>
-        </div>
-        {canMark && !row.contacted_at && <form action={markRepurchaseContacted} className="rc-actions">
-          <input type="hidden" name="customer_id" value={row.customer_id} />{returnFields}
-          <PendingSubmit className="ob-btn" pendingLabel="Registrando…">Marcar como contatado</PendingSubmit>
-        </form>}
-      </li>;
-    })}</ul>}
+      : <EmptyGuide title="Nenhum cliente elegível agora" text="A lista é atualizada conforme os clientes pagam as parcelas." guide="nova-compra" />}</div>}
+    {!error && rows.length > 0 && <TableScroll className="queue-records" label="Clientes elegíveis à recompra"><table className="queue-table data-table store-cards" role="table" aria-label="Clientes elegíveis à recompra">
+      <thead className="store-card-table-head" role="rowgroup"><tr role="row">
+        <th scope="col" role="columnheader">Cliente</th><th scope="col" role="columnheader">Parcelas pagas</th><th scope="col" role="columnheader">Em aberto</th><th scope="col" role="columnheader">Contato</th><th scope="col" role="columnheader"><span className="screen-reader-only">Ações</span></th>
+      </tr></thead>
+      <tbody role="rowgroup">{rows.map(row => {
+        const phone = storeContactPhone(row.phone ?? "");
+        const done = row.paid >= row.total;
+        const percentage = Math.min(100, Math.max(0, Math.round(row.paid / Math.max(1, row.total) * 100)));
+        return <tr key={row.customer_id} role="row">
+          <td role="cell"><Link href={`/loja/clientes/${row.customer_id}`} className="row-title">{row.full_name}</Link><small>{row.purchases} {row.purchases === 1 ? "compra" : "compras"} · última em {formatDateTime(row.last_sale_at)}</small>
+            <PreapprovalBadge preapproval={offerByCustomer.get(row.customer_id)} />
+          </td>
+          <td role="cell" data-label="Parcelas pagas"><div className="repurchase-paid">
+            <span>{row.paid} de {row.total}</span>
+            {done && <span className="status-pill status-approved">Quitou tudo</span>}
+            <span className="progress-line repurchase-progress" role="progressbar" aria-label={`${row.paid} de ${row.total} parcelas pagas`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percentage}%` }} /></span>
+          </div></td>
+          <td role="cell" data-label="Em aberto"><strong className="repurchase-amount">{formatCents(row.open_cents)}</strong></td>
+          <td role="cell" data-label="Contato">{row.contacted_at ? <>Registrado<small>{formatDateTime(row.contacted_at)}</small></> : "Pendente"}
+            {!phone && <small>Sem telefone válido no cadastro</small>}
+          </td>
+          <td role="cell">{(phone || (canMark && !row.contacted_at)) && <ActionMenu label={`Ações de ${row.full_name}`} title={row.full_name}>
+            {phone && (row.whatsapp_invite_available === true ? <form action={openRepurchaseInvitation}>
+              <input type="hidden" name="customer_id" value={row.customer_id} /><input type="hidden" name="unidade" value={storeId} />{returnFields}
+              <PendingSubmit className="chronicle-button" pendingLabel="Conferindo autorização…" aria-label={`Abrir convite para ${row.full_name} no WhatsApp`}><MessageCircle size={16} aria-hidden /> Abrir convite no WhatsApp</PendingSubmit>
+            </form> : <a className="chronicle-button" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" aria-label={`Abrir conversa com ${row.full_name} no WhatsApp`}><MessageCircle size={16} aria-hidden /> Abrir conversa no WhatsApp</a>)}
+            {canMark && !row.contacted_at && <form action={markRepurchaseContacted}>
+              <input type="hidden" name="customer_id" value={row.customer_id} />{returnFields}
+              <PendingSubmit className="chronicle-button" pendingLabel="Registrando…">Marcar como contatado</PendingSubmit>
+            </form>}
+          </ActionMenu>}</td>
+        </tr>;
+      })}</tbody>
+    </table></TableScroll>}
     {!error && <ListPagination page={page} count={filtered.length} pageSize={pageSize} href={href} label="Páginas de clientes para nova compra" />}
+    </section>
   </div>;
 }

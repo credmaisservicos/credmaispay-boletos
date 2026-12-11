@@ -2,8 +2,9 @@
 
 ## Referência atual
 
-- Data: 2026-12-10
-- Commit validado: `448cf367` (`main`, após ativar os domínios do sandbox)
+- Data: 2026-12-11
+- Commit publicado e validado no sandbox: `fdbb9c3b` (Chronicle, CredCompras, revisão de segurança e app do cliente).
+- Prévia do painel em `https://credcompras.com/loja`. A publicação em produção está pendente de acesso.
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
 
@@ -75,12 +76,245 @@ Na rodada adicional sobre os serviços reais do Supabase, 284 arquivos passaram 
 
 A aplicação principal pode ser usada com o Codex já autenticado no Orca local, executando comandos via SSH. Executar o próprio agente na VPS requer autenticação separada naquele host. Serviços financeiros reais, bureau, envio externo de mensagens e IA paga continuam sem configuração no sandbox. Esses serviços não estão homologados por esta instalação.
 
+## Redesign Chronicle no sandbox — 10/12/2026
+
+- Branch `feat/redesign-store-dashboard`, commit `f07f75c9`; prévia ativa em `https://credcompras.com`, exclusivamente sandbox. Produção não foi alterada.
+- A cópia de referência Chronicle v3.0.0 permanece em `/opt/credmais-sandbox/references/chronicle-v3`, com licença MIT registrada.
+- Lint e typecheck passaram; o build passou e gerou 327/327 rotas. A prévia pública foi reconstruída.
+- A primeira execução encontrou 14 falhas. Os fluxos quebrados foram corrigidos e as expectativas obsoletas foram alinhadas aos módulos atuais; a suíte Node passou com 1.842/1.842 testes.
+- Lint e typecheck passaram na sandbox. O build compilou e gerou as 327 rotas. Nenhuma mudança foi aplicada à VPS de produção.
+- Solicitações recebeu acabamento Chronicle e foi conferida no navegador Orca em desktop: filtros, estado vazio e ação principal estão visíveis.
+- O navegador autenticado mostrou Início e Produtos em desktop e Produtos em 390 px. A largura do documento ficou dentro da viewport; revisão visual da migração completa ainda está pendente.
+- O Chronicle já fornece a primeira camada de shell e componentes compartilhados. A migração visual das demais telas da loja ainda não terminou.
+- Referências Chronicle confirmadas para Clientes (lista de usuários com painel lateral), Suporte (conversas em duas colunas) e Configurações (perfil e preferências). Nesta etapa, Clientes ganhou painel lateral com CPF/telefone mascarados; Suporte recebeu apenas o ajuste visual inicial. Configurações permanece pendente.
+- A nova suíte Node passou com 1.843/1.843; lint, typecheck e build passaram (327 rotas). No navegador da sandbox, a lista de Clientes carregou após atualização completa e exibiu o estado vazio esperado da loja QA; sem registros de teste, não foi possível abrir o painel com um cliente real.
+- A prévia pública foi reconstruída. `/api/ready` respondeu `{"ready":true}`. Nenhuma mudança foi aplicada à produção.
+
+## Chronicle no sandbox — 11/12/2026
+
+- Prévia ativa em `https://credcompras.com`, worktree `sandbox/chronicle-carteira`, build de `5c841908`. O Início foi publicado e validado primeiro; a Carteira de Clientes foi ativada em seguida.
+- `/loja` usa o cabeçalho, os widgets, o grid e a tipografia do Chronicle Overview. As consultas e os cálculos CredMais alimentam os indicadores, pendências e atividade recente da unidade.
+- `/loja/clientes` segue a composição de Users, com visões da carteira, busca, filtros, tabela com rolagem própria e prévia de cadastro. Busca, filtros e painel foram conferidos no domínio com cadastro de QA e dados mascarados.
+- Lint aprovado, suíte Node 1.843/1.843, TypeScript e build de 327 rotas aprovados. Playwright autenticado em 1440 px e 390 px, captura antes/depois em quatro combinações de rota e largura e `/api/ready` confirmado. A primeira versão da Carteira mostrou filtros cortados no celular. A correção foi validada em candidato isolado antes de reativar a rota.
+- A navegação compartilhada e as demais rotas ainda têm partes da implementação anterior. A migração segue por tela, dentro do sandbox.
+
+## Configurações da loja no Chronicle — 11/12/2026
+
+- Prévia ativa em `https://credcompras.com`, worktree `sandbox/chronicle-configuracoes`, build de `0e1bcf3b`.
+- As sete rotas existentes de Configurações foram migradas. A navegação usa seções agrupadas no desktop e seletor no celular. Conta de recebimento respeita a restrição já aplicada no servidor. As demais rotas e os limites do trabalho estão no [registro da adoção](arquitetura/chronicle-adoption.md).
+- O build compilou em TypeScript e gerou 327 rotas. Navegador autenticado conferiu as sete telas em desktop e celular, com 14 comparações antes/depois. O fluxo de preferência de aviso persistiu e foi restaurado na conta de QA. Início e Clientes também passaram pela verificação de navegação e layout. `/api/ready` respondeu pronto no domínio.
+
+- Lint e suíte Node aprovados, com 1.844 testes passando.
+
+## Organização de Configurações no sandbox — 11/12/2026
+
+- Prévia ativa no worktree `sandbox/chronicle-configuracoes-organizacao`. O código da aplicação foi construído em `8bc74ee9`.
+- Dados da loja concentra marca, logo e credenciamento. O responsável mantém acesso em leitura ao credenciamento durante restrições de mensalidade. Os atalhos de Divulgação, Início e conclusão de venda apontam para os novos destinos.
+- Minha conta concentra o acesso pessoal. Notificações reúne preferências e push do aparelho. Conta de recebimento mostra o destino mascarado quando há uma conta própria, e Antecipações mantém um resumo operacional. Uso da API, histórico de webhooks e solicitação de encerramento ficam recolhíveis em suas respectivas seções.
+- Lint, TypeScript, build de 327 rotas e 1.845 testes Node aprovados. As sete telas passaram no navegador autenticado em 1440 px e 390 px, com verificação dos novos atalhos e da rejeição de um arquivo de logo inválido. `/api/ready` foi confirmado no domínio de teste.
+
+## Ações de Configurações no sandbox — 11/12/2026
+
+- Build `e727a98b` ativo em `https://credcompras.com`, no worktree `sandbox/chronicle-acoes-configuracoes`.
+- Link da ficha, guia de verificação, histórico de recebimentos e documentação de API ficam nos cartões correspondentes. O acesso à caixa de avisos continua pelo sino. Convite da equipe e ações contratuais mantêm seus destinos.
+- Validação autenticada das sete telas em 1440 px e 390 px. A navegação para Divulgação e Recebimentos foi executada, e 14 imagens foram comparadas antes/depois. O status da conta Pix continua separado do pedido de troca.
+
+- Lint, TypeScript, build de 327 rotas e 1.845 testes Node aprovados. O domínio retornou `ready: true`.
+
+## Acabamento de Configurações no sandbox — 11/12/2026
+
+- Build `de296fa2` publicado em `https://credcompras.com`, no worktree `sandbox/chronicle-acabamento-configuracoes`.
+- A navegação lateral depende da largura do conteúdo. O celular usa o seletor com as mesmas seções autorizadas e um cabeçalho compacto.
+- Em Equipe, busca e botão têm a mesma altura e o avatar fica ao lado dos dados. Em Notificações, títulos e controles se alinham no início do cartão. Os espaçamentos de formulários, detalhes recolhíveis e fichas da unidade seguem a mesma estrutura visual.
+- O navegador autenticado conferiu sete rotas em 320, 390, 768, 1024, 1440 e 1920 px. Os testes cobriram rolagem horizontal, navegação pelo seletor, histórico do navegador, diálogo de convite e Notificações nos temas escuro e alto contraste.
+
+- Lint, TypeScript, build de 327 rotas e 1.845 testes Node aprovados. O domínio respondeu `ready: true`.
+
+## Solicitações no sandbox — 11/12/2026
+
+- Build `1a9142a4` ativo em `https://credcompras.com/loja/solicitacoes`, no worktree `sandbox/chronicle-solicitacoes`. O domínio respondeu `ready: true`.
+- Fila, prévia lateral, ficha, formulário de nova solicitação, venda e resumo seguem o Chronicle. As abas da fila incluem Rascunhos e Aceite pendente. Busca, ordenação e filtros têm controles de mesma altura. Exportar CSV fica no cabeçalho, e as ações em lote aparecem ao selecionar registros.
+- O navegador autenticado conferiu 320, 390, 768, 1024 e 1440 px com um rascunho na unidade de QA. Foram verificados filtros, prévia com retorno de foco, abertura do formulário, seleção e CSV com apenas o registro selecionado. Dez capturas foram comparadas antes e depois.
+- Venda aprovada, resumo e impressão foram conferidos em prévia local somente leitura. A verificação da unidade de QA cobriu o redirecionamento de um rascunho ao tentar abrir venda ou resumo.
+- Lint, TypeScript, 1.845 testes Node e build de 327 rotas aprovados.
+
+A correção `0ce99a39` deu chaves distintas à barra de filtros, à seleção e à tabela na navegação de Solicitações. No domínio do sandbox, seis trocas de aba, voltar e avançar do navegador e o envio de filtros passaram em 1920 e 390 px. Lint do arquivo alterado, TypeScript, build e 1.846 testes Node passaram.
+
+## Fichas Online no sandbox — 11/12/2026
+
+- Build `051a623e` ativo em `https://credcompras.com/loja/fichas`. A fila usa a tabela Chronicle, filtros reordenados e ações em lote conforme a seleção. A situação tem coluna própria e as ações secundárias ficam no menu da ficha.
+- O navegador autenticado conferiu 320, 390, 768 e 1440 px. Na unidade de QA, uma ficha foi descartada em lote, restaurada e aberta como nova solicitação com os dados preenchidos. Foram comparadas quatro capturas de desktop e celular.
+- A barra de Solicitações foi revalidada em 1920 e 390 px após compartilhar os estilos da fila. Lint das rotas alteradas, TypeScript, build de 327 rotas e 98 testes de regressão passaram.
+
+## Produtos no sandbox — 11/12/2026
+
+- Build `73f07355` ativo em `https://credcompras.com/loja/produtos`. Catálogo, cadastro, edição, estoque, IMEIs, preços em lote, importação por planilha, NF-e e etiquetas adotam a apresentação Chronicle.
+- Os diálogos de ações, confirmação e leitura de código foram conferidos com sessão autenticada. As nove telas abriram em 320, 390, 768 e 1440 px, com 18 capturas antes/depois. O seletor da unidade e o acesso à conta também foram conferidos no celular com duas unidades de QA.
+- Em QA, um preço foi alterado e restaurado. Uma entrada de estoque foi registrada e estornada. CSV e XML de teste geraram prévias de importação. Etiquetas foram verificadas em modo de impressão e os IMEIs em uma unidade de teste do segmento de celulares.
+- Lint das rotas alteradas, TypeScript, 1.846 testes Node e build de 327 rotas aprovados.
+
+## Clientes no sandbox — 11/12/2026
+
+- Build `f6a2c576` ativo em `https://credcompras.com/loja/clientes`. A carteira mostra cartões no celular. Ficha, abas de resumo, compras, contatos e histórico, formulários de cadastro e edição, empresas, cadastros incompletos, cadastros pelo link, importação, revisão de duplicados e consulta interna de CPF receberam a apresentação Chronicle.
+- O navegador conferiu 320, 390, 768 e 1440 px. A busca manteve o foco durante a digitação. A prévia lateral e os diálogos de anotações e de completar cadastro foram conferidos. Uma nota de QA foi criada, editada e removida. A consulta interna localizou o cadastro de QA com o CPF fora da URL.
+- Lint das rotas alteradas, TypeScript, build de 327 rotas e os testes direcionados passaram. Foram comparadas 26 capturas antes e depois.
+
+## Financeiro no sandbox — 11/12/2026
+
+- Build `120b182d` publicado em `https://credcompras.com/loja/financeiro`. Visão geral, antecipações, caixa, mensalidade, relatórios, atrasos, projeção e metas seguem o Chronicle. A conta Pix de recebimento foi conferida com o layout de Configurações.
+- Navegador autenticado em 320, 390, 768 e 1440 px. Passaram filtros de período e situação, modal de exportação, impressão da conferência e operações do caixa na unidade de QA. Foram comparadas 20 capturas de desktop e celular. Abertura, suprimento e fechamento foram executados com valores de teste.
+- Lint direcionado, TypeScript e build de 327 rotas passaram. A rodada Node aprovou 1.845 de 1.846 testes. A asserção do link de retorno anterior foi atualizada ao componente Chronicle, e os 20 testes do arquivo de navegação passaram na repetição.
+
+## Crédito pré-aprovado e Recompra no sandbox — 11/12/2026
+
+- Build `645493e8` publicado em `https://credcompras.com/loja/pre-aprovados` e `https://credcompras.com/loja/recompra`. Resumos, tabelas responsivas, filtros ativos e menu de ações seguem o Chronicle.
+- O navegador autenticado conferiu 320, 390, 768 e 1440 px com registros sintéticos. Busca sem acentos, filtros de recompra, diálogo, registro de contato e CSV filtrado foram validados. A conversa individual quando o convite está indisponível manteve o WhatsApp sem texto pronto.
+- Lint, TypeScript e build de 327 rotas passaram. A verificação de acessibilidade das tabelas identificou a necessidade de região rolável com foco. Os 12 testes direcionados passaram após o ajuste. O cenário sintético foi retirado das listas operacionais de crédito e recompra.
+
+## Orçamentos e Agenda no sandbox — 11/12/2026
+
+- Build `9ccf6491` publicado em `https://credcompras.com/loja/orcamentos` e `https://credcompras.com/loja/agenda`. Editor de orçamento, listas de orçamentos e interesses, filtros, ações, agenda por prazo e histórico de contatos usam o Chronicle.
+- Navegador autenticado em 320, 390, 768 e 1440 px. Na unidade de QA, a interface criou e editou os orçamentos de teste, entregou o PDF, registrou um contato e exibiu o histórico. Os dois orçamentos foram encerrados pela interface e saíram da agenda. Foram comparadas 12 capturas.
+- Lint direcionado, TypeScript, 1.846 testes Node e build de 327 rotas aprovados.
+
+## Simulador e Funil comercial no sandbox — 11/12/2026
+
+- Build `0e28dd45` publicado em `https://credcompras.com/loja/simulador` e `https://credcompras.com/loja/funil-comercial`. Simulação, escolha de parcelas, comparações de entrada, comissão, margem e recebimento e relatório de conversão adotaram o Chronicle.
+- O navegador autenticado conferiu 320, 390, 768 e 1440 px. A simulação rejeitou entrada maior que a venda, preservou os valores e calculou o total líquido do Pix manual. A solicitação abriu preenchida com as condições da simulação. O funil aplicou o período rápido. Foram comparadas oito capturas.
+- Lint direcionado, TypeScript, testes Node e build de 327 rotas aprovados. A suíte executou 1.846 testes no candidato anterior ao ajuste final de alinhamento por CSS.
+
+## Vendas pagas e Pós-venda no sandbox — 11/12/2026
+
+- Build `30aed2bc` publicado em `https://credcompras.com/loja/vendas-pagas` e `https://credcompras.com/loja/pos-venda`. Histórico, formulário com catálogo, detalhe e comprovante de balcão, atendimento por item, filtros e evolução do pós-venda receberam a apresentação Chronicle.
+- Navegador autenticado em 320, 390, 768 e 1440 px. Na unidade de QA, a validação registrou uma venda sintética, conferiu a impressão e acompanhou uma garantia da abertura até a resolução. O histórico da compra a prazo também recebeu um evento sintético. O item temporário saiu do catálogo após os testes.
+- Lint direcionado, TypeScript, build de 327 rotas e 1.846 testes Node aprovados. Foram comparadas 14 capturas antes e depois.
+
+## Consulta de crédito no sandbox — 11/12/2026
+
+- Build `a002ae49` publicado em `https://credcompras.com/loja/consultas`. Formulário, alerta de saldo, histórico, extrato, preços, recarga e laudo usam a apresentação Chronicle.
+- O navegador autenticado conferiu 320, 390, 768 e 1440 px. No domínio, o documento informado no filtro ficou selado, a abertura do laudo sintético foi auditada e o alerta foi alterado e restaurado. Foram comparadas 14 capturas.
+- A seleção de itens, CEP, revisão e autorização foram conferidas em uma prévia local só de leitura com dados fictícios. O birô e a geração de Pix reais estão indisponíveis no sandbox. Não houve chamada a provedor nem movimentação de saldo.
+- Lint direcionado, TypeScript, 21 testes específicos, 1.846 testes Node e build de 327 rotas passaram. A suíte completa rodou antes do ajuste final de largura e da atualização do diálogo após salvar.
+
+## Divulgação, Materiais, Avaliações e revisão de importação no sandbox — 11/12/2026
+
+- Build `6b455f7f` publicado em `https://credcompras.com/loja/divulgacao`, `https://credcompras.com/loja/materiais` e `https://credcompras.com/loja/avaliacoes`. A tela de acompanhamento em `/loja/importacoes/[id]` atende aos lotes de clientes e produtos.
+- Navegador autenticado em 320, 390, 768 e 1440 px. Foram conferidos link com origem, download do QR, cartaz de uma página A4, PNG de story e post, filtros de avaliações, janela de campos e CSV de rejeições de uma prévia de 501 linhas. As artes da biblioteca foram conferidas em prévia local demonstrativa. O lote permaneceu em revisão durante a validação e foi removido depois.
+- Lint direcionado, TypeScript, 1.846 testes Node e build de 327 rotas aprovados. Foram comparadas 12 capturas, além das janelas de detalhes e do PDF de impressão.
+
+## Avisos e equipe no Chronicle — 11/12/2026
+
+- Build `668e1aba` publicado em `https://credcompras.com/loja/notificacoes`. Notificações, Comunicados, Registro de atividades, Mural da equipe, Tela do balcão e Metas e ranking seguem o Chronicle.
+- Navegador autenticado em 320, 390, 768 e 1440 px. No sandbox publicado, foram testados seleção, arquivamento, restauração e leitura de avisos, confirmação de comunicado, publicação, fixação, edição e exclusão de recado, além de criação e remoção de meta. Os dados dessas verificações eram sintéticos.
+- Lint direcionado, TypeScript, build de 327 rotas e 1.846 testes Node aprovados. Capturas da lista e dos modais foram comparadas com a versão anterior.
+
+## Ajuda e Suporte no Chronicle — 11/12/2026
+
+- Build `01811cb8` publicado em `https://credcompras.com/loja/ajuda` e `https://credcompras.com/loja/suporte`. Central de ajuda, tutorial e seus guias, treinamento, recursos, diretório de módulos, busca e todos os estados do atendimento seguem o Chronicle.
+- Navegador autenticado em 320, 390, 768 e 1440 px. O sandbox confirmou resultados de clientes e solicitações, marcação de guia no dispositivo, quiz salvo, abertura do chamado, resposta, anexo privado, encerramento, reabertura e avaliação. Os registros e o arquivo sintéticos foram removidos após a conferência.
+- Lint direcionado, TypeScript, build de 327 rotas e 1.846 testes Node passaram. Foram comparadas 24 capturas da versão anterior com a versão publicada, além do formulário, do anexo e do encerramento do chamado.
+
+## Unidades e encerramento da migração Chronicle — 11/12/2026
+
+- Build `fd23a3b7` publicado em `https://credcompras.com/unidades`. O escopo inclui as 15 rotas de unidades e rede, com seleção de loja, comparativo, financeiro, mensalidades, pendências, catálogo, estoque, dados, padrões, equipe, pedidos de unidade, recados e metas. A navegação no celular ocupa uma faixa, e os modais seguem o mesmo padrão do painel.
+- Navegador autenticado em 320, 390, 768 e 1440 px. Foram conferidas as abas da equipe, a revisão de permissões, os filtros, as exportações CSV e OFX, a publicação de produto na filial, o envio e cancelamento de transferência, a edição repetida de contatos, a definição e remoção de meta e o envio e arquivamento de recado. A filial e os produtos sintéticos foram desativados após o teste, preservando a auditoria.
+- Build de 327 rotas, TypeScript, lint completo e 1.846 testes Node passaram. A conferência autenticada do domínio cobriu 63 endereços do painel, incluindo o redirecionamento de Recebíveis. Solicitações manteve somente um conjunto de filtros após seis trocas de aba em 390 e 1920 px.
+- Pix conjunto e a consulta ao bureau ficam limitados aos estados que o ambiente de sandbox disponibiliza. A etapa visual não habilita provedores externos nem credenciais financeiras.
+
+## Revisão de fluxos internos da loja — 11/12/2026
+
+- Build `5c549ae1` publicado no sandbox. Fichas online recebeu janelas de atribuição e descarte; Solicitações recebeu novos painéis para condições, andamento, envio, confirmação de venda, anexos e resumo. O painel ganhou estados Chronicle de carregamento, erro e registro indisponível.
+- A revisão de interface passou em 320, 390, 768 e 1440 px com sessão de QA. Descarte e restauração foram exercitados na publicação. A confirmação e a impressão do resumo foram conferidas em prévia local com dados demonstrativos. Build de 327 rotas e 42 testes direcionados passaram.
+- O candidato visual exclui a mudança experimental de credenciamento do operador e sua migration. O sandbox já publicado foi preservado para comparação com a revisão.
+
+## Revisão de Configurações e Financeiro — 11/12/2026
+
+- Build `c224997d` publicado no sandbox. A revisão abrange a criação de chaves e webhooks, consulta e comparação de contratos, assinatura e encerramento, detalhes de antecipações, QR da mensalidade e edição de metas.
+- Navegador autenticado em 320, 390, 768 e 1440 px. Os detalhes de antecipação e uma cobrança sintética com QR foram conferidos na publicação. A meta de teste foi salva e revertida. A abertura dos formulários de integração foi validada apenas no candidato local, com configuração de teste e sem envio de eventos ou emissão de credenciais.
+- A sessão de QA não tinha uma oferta de contrato ativa. A assinatura de credenciamento não foi exercitada contra contatos reais. Build e 33 testes direcionados passaram.
+
+## Revisão de Clientes, Produtos e Etiquetas — 11/12/2026
+
+- Build `4acfb502` publicado em `https://credcompras.com/loja`. Inclui cadastro, edição e remoção de referências, revisão de cadastros duplicados, registro de aparelho por IMEI, alteração rápida de preço, comparação de campos na importação, margem padrão de NF-e e limpeza da folha de etiquetas.
+- O navegador autenticado exercitou inclusão, edição e remoção de um contato sintético e confirmou a limpeza da folha. Foram verificadas a escolha do possível duplicado, a comparação entre o preço cadastrado e o proposto e as janelas de preço, IMEI e margem. O lote ficou em prévia.
+- A comparação do contrato, a leitura antes do aceite e a janela de encerramento também passaram em teste automatizado com uma oferta sintética.
+- O domínio respondeu em 63 endereços autenticados do painel. Solicitações exibiu uma única barra de filtros após seis trocas de aba em 390 e 1920 px.
+- A revisão do catálogo passou em 320, 390, 768 e 1440 px e comparou dez pares de capturas. O produto, o lote e o contato de teste foram removidos e o segmento da loja de QA foi restaurado.
+- O build final `4dd998d5` passou no lint, TypeScript, build de 327 rotas e nos 1.846 testes Node. A retificação de foco nos dois diálogos de Integrações foi conferida em 390 e 1440 px no candidato local. A checagem dos 63 endereços autenticados foi repetida após a publicação.
+- A publicação em produção está autorizada. Continua pendente o acesso de escrita no GitHub e o acesso à VPS pelo computador Windows configurado. O plano local a seco, tomando como base o último release registrado, tem zero migrations.
+
+
+## Barras de busca no painel da loja — 11/12/2026
+
+- Build `0c7dada2` publicado em `https://credcompras.com/loja`. As buscas com ícone usam um único contorno e indicam o foco no grupo. O campo da página de busca usa a largura disponível no celular. O seletor de aparência segue o mesmo tratamento de borda externa.
+- A auditoria percorreu 27 rotas da loja em 390 e 1440 px e repetiu as telas principais em 320, 768 e 1920 px. A versão publicada passou na checagem de 63 endereços autenticados.
+- Build de 327 rotas e TypeScript passaram. A suíte Node da revisão passou com 1.846 testes. As verificações direcionadas cobrem busca, acessibilidade e filtros. O candidato final abriu e fechou o atalho por teclado, buscou registros e produtos e conferiu o foco nos temas claro, escuro e alto contraste.
+- O build `9e416100` estende a mesma busca à tela independente da administração da rede e corrige o botão de busca de funcionários no celular. Equipe e Catálogo da rede foram exercitados com uma filial sintética em 390 e 1440 px.
+
+
+## Modos de cor no painel da loja — 11/12/2026
+
+- Build `93d6e193` publicado em `https://credcompras.com/loja`. O seletor tem um contorno externo e mantém a seleção nativa, o foco por teclado e a preferência armazenada no navegador.
+- O navegador conferiu Claro, Escuro e Alto contraste em 222 combinações de página, modo e largura. O Automático seguiu as mudanças de preferência do sistema e preservou a opção após recarregar. Os quatro rótulos cabem no seletor em 320 px, pelo menu móvel.
+- A revisão corrigiu o contraste de avisos de sucesso, botões principais e do resumo da venda no Escuro. A impressão do resumo manteve fundo branco e texto escuro. No build final, o aviso de convite pendente ficou com contraste de 5,67:1 em Claro e Alto contraste, e a faixa de progresso em Alto contraste passou a distinguir as partes completa e restante.
+- Build de 327 rotas, TypeScript, 19 testes direcionados e 63 endereços autenticados passaram. A suíte completa da revisão passou com 1.846 testes Node.
+
+## Validação da publicação do Chronicle — 11/12/2026
+
+- O build `a98afa1d` está publicado no sandbox. A revisão independente alinhou os atalhos de consulta por CPF e importação de clientes às permissões das páginas e conferiu o isolamento entre lojas nos fluxos alterados.
+- Lint, TypeScript, 1.847 testes Node e o build com 327/327 rotas passaram no commit do candidato. Em PostgreSQL 16 descartável, 529 migrations foram aplicadas e os 285 arquivos SQL passaram. O candidato mantém os mesmos arquivos de banco e testes SQL dessa rodada.
+- A versão publicada abriu 63 endereços autenticados sem falha. Em 390 e 1920 px, Solicitações manteve uma única barra após seis trocas de aba, navegação pelo histórico e aplicação de filtro.
+- O plano local a seco encontrou zero migrations em relação ao último release de produção registrado, `73a833008b8f`. Produção respondeu à prontidão e os dois painéis retornaram HTTP 200 no login. O push ao GitHub foi recusado porque a chave do sandbox é somente leitura, e o computador Windows com os acessos configurados estava offline no Desktop Commander.
+
+## CredCompras no sandbox — 11/12/2026
+
+- O build `d7c0673c` aplica a marca fornecida no login, no painel da loja e no app do cliente. Inclui ícones de instalação, favicons e as quatro capturas dos manifestos web. O painel do operador preserva a identificação CredMaisPay.
+- Passaram lint, TypeScript, build e 1.850 testes Node. A prévia autenticada abriu 63 endereços sem falha. O navegador confirmou a marca, os manifestos e os ícones em 390 e 1440 px, incluindo Claro, Escuro e Alto contraste na navegação da loja.
+- O domínio `credcompras.com` segue servindo o sandbox até a transferência coordenada do DNS. O plano de release a seco tem zero migrations sobre o último release registrado. [Migração de domínio](../deploy/release/README.md#domínios-credcompras)
+
+## Relatório de validação final do CredCompras — 11/12/2026
+
+O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcompras.com/loja). A revisão cobre o painel Chronicle, os fluxos internos do app, a marca CredCompras e a configuração do novo domínio.
+
+### Correções e verificações de segurança
+
+- A auditoria identificou três avisos na cadeia do ExcelJS e cinco nas ferramentas de desenvolvimento. O lockfile passou a usar `unzipper` 0.12.4, `uuid` 11.1.1, `glob` 14.0.6, `cross-spawn` 7.1.1 e `minimatch` 11.0.12. As auditorias completa e de produção retornaram zero avisos no lockfile final. [unzipper](https://github.com/advisories/GHSA-2756-j7rr-9464) · [uuid](https://github.com/advisories/GHSA-w5hq-g745-h8pq) · [glob](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) · [cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [minimatch](https://github.com/advisories/GHSA-c859-jr93-m5j4)
+- Durante o build, o Next.js tentou empacotar um adaptador opcional da biblioteca atualizada. O ExcelJS passou a usar a resolução do Node no servidor. O build concluiu e o pacote standalone abriu a planilha sintética com a versão corrigida do `unzipper`. Foi revisado também o pacote de navegador fornecido pelo ExcelJS. A chamada interna usa exclusivamente `uuid.v4`, fora dos métodos descritos no aviso.
+- Passaram as nove verificações HTTP de prontidão, sessão, redirecionamento entre os painéis, HSTS, bloqueio de iframe, cache privado e exigência de credencial para clientes e solicitações. A busca em 423 arquivos públicos do build encontrou zero ocorrências dos segredos de QA conferidos. A política de scripts da CSP segue em observação conforme o [registro de borda](security/configuracao-borda.md#acompanhar-a-política-de-conteúdo).
+- A suíte automatizada inclui MFA, permissões, isolamento entre unidades e acesso privado a anexos. Em PostgreSQL 16 descartável, 529 migrations foram aplicadas e 285 arquivos SQL passaram. A correção do empacotamento preserva o código de banco e a suíte SQL dessa rodada.
+
+### Aceite funcional e visual
+
+| Verificação | Resultado |
+| --- | --- |
+| Build e código | Lint, TypeScript, build de 326 páginas estáticas e 1.850 testes Node aprovados. |
+| Acesso e navegação | Login com segundo fator de QA e 63 endereços do painel autenticado passaram. |
+| Importação | Planilhas de clientes e produtos mapearam colunas em 390 e 1440 px. Foram preservados zeros à esquerda e preços em centavos com a confirmação de base legal exigida no cadastro de clientes. A importação de 20.000 linhas passou na suíte Node. A comparação visual mostrou quatro capturas dentro do limiar de 0,5%. |
+| Solicitações e Fichas online | Solicitações manteve uma barra após seis trocas de aba, uso do histórico e aplicação de filtro. Fichas passou na fila, abas, filtros, seleção e menus em 320 a 1440 px. |
+| Configurações, busca e temas | Sete rotas de Configurações passaram em seis larguras de 320 a 1920 px. A busca conferiu 27 endereços e 85 campos visíveis. O seletor mostrou os quatro modos de aparência em 320 px. |
+| Financeiro | Detalhes de antecipação, QR de mensalidade de teste, metas, integrações e contratos foram conferidos em 390 e 1440 px. Os dois registros financeiros sintéticos criados para o teste foram removidos. |
+
+### App do cliente em celular
+
+- O build `fdbb9c3b` está publicado no sandbox. Corrige o acento do título padrão da compra no app e identifica o arquivo de calendário como CredCompras. Os identificadores dos eventos do calendário e o texto dos contratos são preservados.
+- O navegador móvel conferiu compras com e sem entrada. A abertura do termo em 320 px, o consentimento obrigatório e o PDF antes da assinatura passaram. A sessão antiga exigiu novo código, o servidor recusou o código e o nome incorretos, e o aceite foi registrado com nome, data e evidência. A entrega do código foi simulada com dados de QA. A verificação e o aceite usaram as rotas reais do sandbox.
+- O PDF assinado correspondeu ao hash do registro e exigiu sessão. O caminho para as parcelas, Pagamentos, Atendimento, Documentos, calendário, funcionamento offline e retorno à sessão passaram em navegador móvel. O estado de provedor indisponível exibiu a entrada pendente. As compras, sessões e PDFs sintéticos foram removidos.
+- Lint, TypeScript, build, 1.852 testes Node e 63 endereços autenticados passaram no candidato final. O lockfile e as migrations permanecem iguais aos da validação de segurança. A auditoria final de dependências retornou zero avisos.
+- O teste móvel foi executado em navegador. A instalação assinada em aparelho real, a associação Android no domínio de produção e os envios e pagamentos com provedores reais aguardam homologação. [Validação Android](../apps/android/README.md#roteiro-de-homologação-em-aparelho-real)
+
+### Publicação e homologação
+
+- A versão corrigida está ativa no sandbox. As verificações realizadas encerraram sem falhas pendentes no escopo testado.
+- A produção respondeu à prontidão e os logins públicos retornaram HTTP 200. A chave do sandbox para o GitHub é somente leitura e o computador com acesso à VPS segue offline. O lockfile atualizado também exige preparar uma imagem Linux compatível antes de promover o candidato.
+- A transferência de `credcompras.com`, a distribuição Android assinada e a validação com serviços financeiros e de bureau reais seguem pendentes. [Roteiro de migração](../deploy/release/README.md#domínios-credcompras)
+
 ## Plataforma pública CredCompras — 11/12/2026
 
-- O site institucional está integrado no checkout e configurado para a raiz de `credcompras.com`; loja, cliente e operador usam `loja.credcompras.com`, `cliente.credcompras.com` e `admin.credcompras.com`. A API de parceiros usa `api.credcompras.com`; termos, privacidade/LGPD e exclusão de conta existentes foram ligados ao site. A publicação ainda não foi feita.
+- O site institucional foi integrado ao app, com portal do cliente, documentação/OpenAPI para parceiros e links para termos, privacidade/LGPD e exclusão de conta existentes. Hosts finais: `credcompras.com`, `admin.credcompras.com`, `loja.credcompras.com`, `cliente.credcompras.com` e `api.credcompras.com`.
 - Endereços legados `crediario.sejacredmais.com`, `adminboletos.sejacredmais.com` e `api.sejacredmais.com` permanecem previstos como aliases.
-- A configuração e o deploy de produção aguardam acesso à zona Cloudflare e roteamento dos novos hosts para a VPS de produção. Os registros DNS atuais do domínio CredCompras servem o sandbox; não apontar esses registros diretamente para a VPS compartilhada.
-- O site estático original foi copiado para `public/credcompras-site/`; a pasta de origem do usuário não foi alterada. Ainda faltam validação final de build/release e ativação depois de preparar DNS/proxy.
+- A zona `credcompras.com` já está delegada à Cloudflare e os registros web `@`, `admin`, `api` e `www` estão proxied, mas ainda levam ao sandbox `179.197.233.78`. `loja` e `cliente` ainda não foram criados. MX, SPF e DMARC existentes foram preservados.
+- A VPS de produção está no `200.141.19.239` e o proxy atual ainda só roteia hosts antigos. O candidato precisa incluir os novos routers, inclusive `/api/v1/*` para o app e o restante de `api` para o Kong. Mantenha os endereços do sandbox em `qa.*` antes de mudar as origens de produção.
+- O site estático original foi copiado para `public/credcompras-site/`; a pasta de origem do usuário não foi alterada. O commit validado `546961fa` existe na `main` do sandbox e está rodando na imagem de produção; essa história ainda está sendo reconciliada com a `main` do GitHub antes do próximo release.
 
 ## Definition of done antes de outra feature
 

@@ -78,8 +78,8 @@ export function CustomerImport({ unitId }: { unitId: string }) {
     <ol className="lv-steps ci-steps" aria-label="Etapas da importação">
       {["Planilha", "Conferência", "Resultado"].map((label, index) => <li key={label} className={index + 1 < step ? "is-done" : index + 1 === step ? "is-current" : undefined} aria-current={index + 1 === step ? "step" : undefined}>{label}</li>)}
     </ol>
-    <section className="ob-card">
-      <div className="ob-head"><div><h2>Selecione o arquivo</h2><p id="ci-file-hint">CSV, Excel (.xlsx) ou JSON. Até 500 linhas e 256 KB. Para novos cadastros PF, inclua nome, CPF e telefone. Guarde CPF e telefone como texto para preservar zeros.</p></div>
+    <section className="chronicle-widget">
+      <div className="chronicle-widget-header"><div><h2>Selecione o arquivo</h2><p id="ci-file-hint">CSV, Excel (.xlsx) ou JSON. Até 500 linhas e 256 KB. Para novos cadastros PF, inclua nome, CPF e telefone. Guarde CPF e telefone como texto para preservar zeros.</p></div>
         <div className="ob-acts">
           <a className="ob-chip" href={CUSTOMER_TEMPLATE} download><Download size={14} aria-hidden /> Baixar modelo CSV</a>
           <a className="ob-chip" href={IMPORT_TEMPLATES.customers.xlsx} download>Baixar modelo Excel</a>
@@ -105,13 +105,13 @@ export function CustomerImport({ unitId }: { unitId: string }) {
       </div>}
     </section>
     {error && <p className="form-error" role="alert">{error}</p>}
-    {result && <section className="ob-card ob-dark" aria-labelledby="ci-result-title">
-      <div className="ob-head"><h2 id="ci-result-title" ref={heading} tabIndex={-1}>Resultado da importação</h2></div>
+    {result && <section className="chronicle-widget ob-dark" aria-labelledby="ci-result-title">
+      <div className="chronicle-widget-header"><h2 id="ci-result-title" ref={heading} tabIndex={-1}>Resultado da importação</h2></div>
       <div className="ci-result" role="status"><div><strong className="ob-big">{result.created}</strong><small>cadastrados</small></div><div><strong className="ob-big">{result.updated}</strong><small>atualizados</small></div><div><strong className="ob-big">{result.skipped}</strong><small>sem alteração</small></div><div><strong className="ob-big">{result.rejected}</strong><small>rejeitados</small></div></div>
       <div className="ob-acts"><Link className="ob-btn is-dark" href="/loja/clientes">Ver clientes</Link></div>
     </section>}
-    {preview && <section className="ob-card">
-      <div className="ob-head"><div><h2 ref={result ? undefined : heading} tabIndex={-1}>Prévia do lote</h2><p>{preview.total} linhas · {preview.rejected} rejeitadas · {mode === "overwrite" ? "Sobrescrever campos informados" : "Cadastrar e completar campos vazios"}</p></div>
+    {preview && <section className="chronicle-widget">
+      <div className="chronicle-widget-header"><div><h2 ref={result ? undefined : heading} tabIndex={-1}>Prévia do lote</h2><p>{preview.total} linhas · {preview.rejected} rejeitadas · {mode === "overwrite" ? "Sobrescrever campos informados" : "Cadastrar e completar campos vazios"}</p></div>
         {preview.rejected > 0 && <a className="ob-chip" href={importErrorsHref(preview.jobId, unitId)}>Baixar erros (CSV)</a>}
       </div>
       {!result && <div className="ob-acts">

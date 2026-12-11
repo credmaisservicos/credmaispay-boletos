@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { redirect } from "next/navigation";
 import { StoreRegistrationForm } from "@/components/store-registration-form";
 import { RetryButton } from "@/components/retry-button";
@@ -27,15 +28,16 @@ export default async function NewUnitPage({ searchParams }: { searchParams: Prom
   const matrix = readMatrixBranchPayout(source?.data);
   const showForm = fees && (!branch || matrix?.pixLabel);
   const prefill = ownerError || !owner ? {} : { responsible_name: owner.responsible_name ?? "", responsible_cpf: owner.responsible_cpf ?? "" };
-  return <div className="units-main">
-    <div><p><Link className="table-link" href="/unidades">← Minhas unidades</Link></p><h1>{branch ? "Solicitar filial" : "Adicionar unidade"}</h1>
-      {unitName && <p className="units-lead">Unidade ativa nesta aba: <strong>{unitName}</strong>.</p>}
-      <p className="units-lead">Preencha os dados do novo endereço e confira os dados do responsável. A CredMaisPay revisa o pedido e avisa quando a unidade for aprovada.</p></div>
+  return <div className="chronicle-page units-main">
+    <PageHeader title={branch ? "Solicitar filial" : "Adicionar unidade"}
+      description="Preencha o novo endereço e confira os dados do responsável. A CredMaisPay avisa quando a unidade for aprovada."
+      actions={<Link className="chronicle-button" href="/unidades">Minhas unidades</Link>} />
+    {unitName && <p className="unit-scope">Unidade ativa nesta aba · <strong>{unitName}</strong></p>}
     <UnitFees banner settings={fees} failed={Boolean(settingsError)} />
     {branch && source?.error && <p className="panel-error" role="alert">Não foi possível conferir o Pix da Matriz. <RetryButton /></p>}
     {branch && !source?.error && !matrix && <p className="panel-error" role="alert">Entre na Matriz com a conta autorizada a administrar a rede para solicitar uma filial.</p>}
     {branch && matrix && !matrix.pixLabel && <p className="panel-error" role="alert">A Matriz precisa ser uma ótica ativa com Pix de recebimento cadastrado. <Link href="/loja/repasses/conta">Conferir conta de recebimento</Link></p>}
-    {showForm && <StoreRegistrationForm mode="unit" ownerEmail={user.email ?? ""} prefill={prefill} prefillFailed={Boolean(ownerError) || !owner}
-      matrixBranch={branch && matrix?.pixLabel ? { name: matrix.name, pix: matrix.pixLabel } : undefined} />}
+    {showForm && <section className="chronicle-widget unit-registration" aria-label="Dados da nova unidade"><StoreRegistrationForm mode="unit" ownerEmail={user.email ?? ""} prefill={prefill} prefillFailed={Boolean(ownerError) || !owner}
+      matrixBranch={branch && matrix?.pixLabel ? { name: matrix.name, pix: matrix.pixLabel } : undefined} /></section>}
   </div>;
 }

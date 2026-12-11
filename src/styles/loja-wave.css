@@ -164,7 +164,6 @@ html:root body .store-shell .page-content .action-item { padding: 10px 14px; bor
 
 /* One count badge everywhere (menu, sub-pages, tabs and the phone bar): ink pill, inverted on the selected item. */
 html:root body .store-shell .nav-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-html:root body .store-shell :is([aria-current="page"], .sidebar-cta) > .nav-count { background: var(--surface); color: var(--ink); }
 html:root body .store-shell .mobile-tabbar .nav-count { box-shadow: 0 0 0 2px var(--surface); }
 
 /* Breadcrumb above the title: the parent screen is a link. */

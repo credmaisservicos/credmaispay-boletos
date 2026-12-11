@@ -13,15 +13,17 @@ import "@/styles/skin.css";
 import "@/styles/task-layout.css";
 import "@/styles/list-toolbar.css";
 import "@/styles/shadcn.css";
+import "@/styles/credcompras-brand.css";
 
 const manrope = localFont({ src: "./fonts/manrope-latin.woff2", weight: "200 800", variable: "--font-manrope", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: publicSite,
   robots: { index: false, follow: false },
-  title: "CredMaisPay Boletos",
+  title: "CredCompras",
   description: "Análise de solicitações e acompanhamento de boletos.",
-  applicationName: "CredMaisPay Boletos",
+  applicationName: "CredCompras",
+  icons: { icon: "/brand/credcompras.ico" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

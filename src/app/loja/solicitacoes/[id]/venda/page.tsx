@@ -65,8 +65,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       .eq("application_id", id).maybeSingle(),
   ]);
   if (!application) notFound();
-  if (saleError || (!sale && decisionError)) return <div className="page-content ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Ficha da solicitação" href={detailHref}>Venda</StoreCrumb><h1>Venda indisponível</h1></div></header>
+  if (saleError || (!sale && decisionError)) return <div className="chronicle-page request-flow lv-page">
+    <header className="chronicle-page-header request-heading"><div><StoreCrumb parent="Ficha da solicitação" href={detailHref}>Venda</StoreCrumb><h1>Venda indisponível</h1></div></header>
     <ErrorNote retry>Não foi possível carregar a venda ou a aprovação. Tente novamente antes de continuar.</ErrorNote>
   </div>;
   const today = todayInBrazil();
@@ -86,8 +86,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   ]);
   const payoutVerification = await payoutCheck;
   const payoutBlocked = !sale && canSensitive && (payoutVerification.error || payoutVerification.data !== false);
-  if (!customer && !storeCan(membership, "clientes_ler")) return <div className="page-content ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Solicitações" href={applicationListHref(listQuery)}>Venda</StoreCrumb><h1>Venda {application.protocol}</h1></div></header>
+  if (!customer && !storeCan(membership, "clientes_ler")) return <div className="chronicle-page request-flow lv-page">
+    <header className="chronicle-page-header request-heading"><div><StoreCrumb parent="Solicitações" href={applicationListHref(listQuery)}>Venda</StoreCrumb><h1>Venda {application.protocol}</h1></div></header>
     <p className="info-banner">Uma pessoa com acesso ao cadastro do cliente pode acompanhar esta venda.</p>
   </div>;
   if (!customer) notFound();
@@ -132,9 +132,9 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     { label: "Entrega registrada", status: sale?.status !== "active" || deliveryError ? "unavailable" : delivery?.delivered_on ? "done" : "pending" },
     ...(canReadAdvance ? [{ label: "Antecipação", status: advanceError ? "unavailable" : advance?.status === "completed" ? "done" : advance?.status === "cancelled" ? "cancelled" : "pending" } satisfies SaleProgressStep] : []),
   ];
-  return <div className="page-content ob-page lv-page">
+  return <div className="chronicle-page request-flow lv-page">
     {(waiting || boletoPending) && <AutoRefresh seconds={waiting ? 5 : 20} />}
-    <header className="ob-hello om-rise">
+    <header className="chronicle-page-header request-heading">
       <div><StoreCrumb parent="Ficha da solicitação" href={detailHref}>Venda</StoreCrumb><h1 className="break-words">{company?.legal_name ?? customer.full_name}</h1>
         {company && <p>CNPJ {formatCnpj(company.cnpj)} · Representante {customer.full_name}</p>}<p>Protocolo {application.protocol}</p></div>
     </header>
@@ -143,22 +143,24 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     </div>}
     {query.erro && Object.hasOwn(ENTRY_ERRORS, query.erro) && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
     {sale && <p className="screen-reader-only" role="status">{sale.status === "cancelled" ? "Venda cancelada." : !canReadContract ? "Contrato com acesso restrito." : contractError ? "Status do contrato indisponível." : accepted ? "Contrato aceito." : contract?.status === "pending" ? "Aguardando aceite do contrato." : contract?.status === "cancelled" ? "Contrato cancelado." : "Contrato ainda não gerado."}{entryNeeded && ` ${entryPaid ? "Entrada paga." : sale.entry_status === "cancelled" ? "Entrada cancelada." : sale.entry_charge_method === "store_pix" ? "Envio da entrada pendente." : "Entrada pendente."}`}</p>}
-    {nextSaleStep && !payoutBlocked && <SaleNextAction step={nextSaleStep} />}
-    <div className="lv-split">
+    {nextSaleStep && !payoutBlocked && <SaleNextAction step={sale?.status === "cancelled"
+      ? { ...nextSaleStep, description: "Consulte a venda no histórico da solicitação. O carnê não deve ser entregue." }
+      : nextSaleStep} />}
+    <div className="request-overview request-sale-grid">
     <div className="lv-stack">
 
-    {!sale && decision && !canSensitive && <section className="ob-card"><h2>Confirmar a venda</h2><p className="status-explainer">Seu acesso não permite concluir a venda. Peça ao responsável da loja ou a quem tem essa permissão.</p></section>}
-    {payoutBlocked && <section className="ob-card" id="confirmar-venda">
+    {!sale && decision && !canSensitive && <section className="chronicle-widget request-card"><h2>Confirmar a venda</h2><p className="status-explainer">Seu acesso não permite concluir a venda. Peça ao responsável da loja ou a quem tem essa permissão.</p></section>}
+    {payoutBlocked && <section className="chronicle-widget request-card" id="confirmar-venda">
       <h2>Confirmar a venda</h2>
       {payoutVerification.error || typeof payoutVerification.data !== "boolean" ? <ErrorNote retry>Não foi possível conferir a conta de recebimento. Atualize a página para continuar.</ErrorNote>
         : <p role="alert">A conta de recebimento precisa ser conferida antes de concluir a venda.
-          {membership.role === "store_admin" ? <> Consulte o <Link className="table-link" href="/loja/conta#credenciamento">status do credenciamento</Link> e fale com a CredMaisPay.</>
+          {membership.role === "store_admin" ? <> Consulte o <Link className="table-link" href="/loja/perfil#credenciamento">status do credenciamento</Link> e fale com a CredMaisPay.</>
             : " Peça ao responsável da unidade para conferir o cadastro com a CredMaisPay."}</p>}
     </section>}
-    {!sale && decision && canSensitive && !payoutBlocked && <section className="ob-card ob-dark" id="confirmar-venda" tabIndex={-1}>
+    {!sale && decision && canSensitive && !payoutBlocked && <section className="chronicle-widget request-card request-sale-stage" id="confirmar-venda" tabIndex={-1}>
       <h2>Confirmar a venda</h2>
       <p>Aprovação válida até {formatDay(decision.valid_until)}. Confira as condições com o cliente.</p>
-      <dl className="lv-facts">
+      <dl className="request-facts">
         {application.proposed_cash_price_cents != null && <>
           <div><dt>Preço à vista</dt><dd>{formatCents(application.proposed_cash_price_cents)}</dd></div>
           <div><dt>Comissão incluída</dt><dd>{formatCents(decision.approved_sale_amount_cents - application.proposed_cash_price_cents)}</dd></div>
@@ -178,12 +180,11 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     </section>}
 
     {sale && <>
-      {sale.status === "cancelled" && <section className="ob-card"><h2>Venda cancelada</h2><p className="status-explainer">Consulte o histórico na ficha da solicitação. O carnê não deve ser entregue.</p></section>}
-      {sale.status === "active" && contractError && <section className="ob-card" role="alert"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Não foi possível consultar o contrato</h2><p className="status-explainer">Atualize esta página antes de orientar o cliente.</p><a className="table-link" href={saleHref}>Tentar novamente</a></section>}
-      {sale.status === "active" && canReadContract && !contract && !contractError && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato indisponível</h2><p className="status-explainer">Peça à CredMaisPay para conferir esta venda antes de enviar o link.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
-      {sale.status === "active" && contract?.status === "cancelled" && <section className="ob-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato cancelado</h2><p className="status-explainer">Peça à CredMaisPay para conferir a situação da venda.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
-      {sale.status === "active" && contract?.status === "pending" && <section className="ob-card ob-dark lv-sale-hero" id="contrato" tabIndex={-1} aria-labelledby="await-accept">
-        <div className="ob-head"><h2 id="await-accept">Link de aceite</h2><span className="om-live" aria-hidden="true" /></div>
+      {sale.status === "active" && contractError && <section className="chronicle-widget request-card" role="alert"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Não foi possível consultar o contrato</h2><p className="status-explainer">Atualize esta página antes de orientar o cliente.</p><a className="table-link" href={saleHref}>Tentar novamente</a></section>}
+      {sale.status === "active" && canReadContract && !contract && !contractError && <section className="chronicle-widget request-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato indisponível</h2><p className="status-explainer">Peça à CredMaisPay para conferir esta venda antes de enviar o link.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
+      {sale.status === "active" && contract?.status === "cancelled" && <section className="chronicle-widget request-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato cancelado</h2><p className="status-explainer">Peça à CredMaisPay para conferir a situação da venda.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
+      {sale.status === "active" && contract?.status === "pending" && <section className="chronicle-widget request-card request-sale-stage" id="contrato" tabIndex={-1} aria-labelledby="await-accept">
+        <div className="chronicle-widget-header"><h2 id="await-accept">Link de aceite</h2><span className="om-live" aria-hidden="true" /></div>
         {canAccept ? <>
           <p>Envie o link ao contato cadastrado ou mostre o QR para o cliente aceitar o contrato no celular. Esta tela atualiza quando ele aceitar.</p>
           <SaleLinksPanel saleId={sale.id} hasPhone={customerPhone.length >= 10} hasEmail={Boolean(customerEmail)}
@@ -195,19 +196,19 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
           {storeCan(membership, "propostas_complementar") && <p className="ob-quiet">Para fazer no balcão, <Link className="table-link" href={`${detailHref}#verificacao`}>confirme o código do cliente</Link> e abra o <Link className="table-link" href={`${detailHref}#aceite`}>aceite no balcão</Link>.</p>}
         </> : <p className="status-explainer">Uma pessoa da loja com acesso ao aceite pode enviar o link para o cliente assinar.</p>}
       </section>}
-      {accepted && sale.status === "active" && <section className="ob-card ob-dark lv-sale-hero" aria-labelledby="accepted-title">
-        <div className="ob-head"><h2 id="accepted-title"><svg className="lv-check-anim" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle className="om-draw" pathLength={1000} cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" /><path className="om-draw lv-check-tick" pathLength={1000} d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>Contrato aceito</h2></div>
+      {accepted && sale.status === "active" && <section className="chronicle-widget request-card request-sale-stage" aria-labelledby="accepted-title">
+        <div className="chronicle-widget-header"><h2 id="accepted-title"><CheckCircle2 size={18} aria-hidden />Contrato aceito</h2></div>
         <p>Aceito em {formatDateTime(contract!.accepted_at!)} por <strong>{contract!.accepted_name}</strong>.</p>
         {entryNeeded && !entryPaid && sale.entry_status !== "cancelled"
-          ? <div className="lv-next" id="pagamento-entrada" tabIndex={-1}><h3>{sale.entry_charge_method === "store_pix" ? "Envio da entrada à CredMaisPay" : `Entrada de ${formatCents(sale.entry_cents)}`}</h3>
+          ? <div className="request-sale-block" id="pagamento-entrada" tabIndex={-1}><h3>{sale.entry_charge_method === "store_pix" ? "Envio da entrada à CredMaisPay" : `Entrada de ${formatCents(sale.entry_cents)}`}</h3>
             {entryIssue && <p className="status-explainer" role="status">{entryIssue}</p>}
             {canSensitive ? <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} returnQuery={listQuery} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} /> : <p className="status-explainer">Seu acesso não permite cobrar a entrada. Fale com o responsável da loja.</p>}</div>
-          : <div className="lv-next" id="carne" tabIndex={-1}><h3>Carnê e resumo da compra</h3>
+          : <div className="request-sale-block" id="carne" tabIndex={-1}><h3>Carnê e resumo da compra</h3>
             {entryNeeded && entryPaid && <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>}
             <p>{automatic?.status === "active" ? "As parcelas são debitadas por Pix Automático. O carnê impresso serve de comprovante dos vencimentos." : boletoPending ? "A primeira parcela aguarda emissão do boleto. O carnê e o resumo já mostram os vencimentos." : "O cliente pode acompanhar as parcelas pelo app. Imprima o carnê ou envie o resumo se precisar."}</p>
-            <div className="ob-acts !justify-start"><Link className="ob-btn !whitespace-normal" href={`/crediario/carnes/${sale.id}`}><Printer size={16} className="shrink-0" aria-hidden /> Abrir carnê para imprimir</Link><Link className="ob-btn" href={summaryHref}><ReceiptText size={16} aria-hidden /> {entryNeeded && entryPaid ? "Resumo e recibo" : "Resumo da compra"}</Link>{customerPhone.length >= 10 && <a className="ob-btn" href={`https://wa.me/55${customerPhone}?text=${encodeURIComponent(`Obrigado pela compra na ${storeName}, ${customer.full_name.split(/\s+/)[0]}! ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), primeiro vencimento em ${formatDay(firstInstallment?.due_on ?? application.proposed_first_due_on)}. Confira no app da CredMaisPay os vencimentos e os meios de pagamento disponíveis.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></div>}
+            <div className="chronicle-header-actions"><Link className="chronicle-button" data-primary href={`/crediario/carnes/${sale.id}`}><Printer size={16} className="shrink-0" aria-hidden /> Abrir carnê para imprimir</Link><Link className="chronicle-button" href={summaryHref}><ReceiptText size={16} aria-hidden /> {entryNeeded && entryPaid ? "Resumo e recibo" : "Resumo da compra"}</Link>{customerPhone.length >= 10 && <a className="chronicle-button" href={`https://wa.me/55${customerPhone}?text=${encodeURIComponent(`Obrigado pela compra na ${storeName}, ${customer.full_name.split(/\s+/)[0]}! ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), primeiro vencimento em ${formatDay(firstInstallment?.due_on ?? application.proposed_first_due_on)}. Confira no app da CredMaisPay os vencimentos e os meios de pagamento disponíveis.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></div>}
       </section>}
-      {sale.status === "active" && !accepted && entryNeeded && <section className="ob-card">
+      {sale.status === "active" && !accepted && entryNeeded && <section className="chronicle-widget request-card">
         <h2><QrCode size={18} className="mr-1 inline" aria-hidden />Entrada · {formatCents(sale.entry_cents)}</h2>
         {entryPaid ? <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>
           : sale.entry_status === "cancelled" ? <p className="status-explainer">Entrada cancelada.</p>
@@ -216,18 +217,18 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
     </>}
     </div>
     <aside className="lv-sticky lv-stack" aria-label="Resumo da venda">
-      {sale && <section className="ob-card">
-        <div className="ob-head"><h2>Condições da venda</h2></div>
-        <dl className="lv-facts lv-facts-col">
+      {sale && <section className="chronicle-widget request-card">
+        <div className="chronicle-widget-header"><h2>Condições da venda</h2></div>
+        <dl className="request-facts request-facts-column">
             <div><dt>Parcelas</dt><dd>{sale.installment_count} × {formatCents(sale.installment_cents)}</dd></div>
             <div><dt>Frequência</dt><dd>{frequencyLabel(sale.payment_frequency)}</dd></div>
             <div><dt>Entrada</dt><dd>{sale.entry_cents > 0 ? `${formatCents(sale.entry_cents)} · ${entryPaid ? "paga" : sale.entry_status === "cancelled" ? "cancelada" : sale.entry_charge_method === "store_pix" ? "recebida na loja, envio pendente" : "pendente"}` : "Sem entrada"}</dd></div>
             {delivery?.delivered_on && <div><dt>Entrega registrada</dt><dd>{formatDay(delivery.delivered_on)}</dd></div>}
         </dl>
       </section>}
-      <details className="ob-card ob-fold">
+      <details className="chronicle-widget request-card request-disclosure">
         <summary>Guia da venda</summary>
-        <div className="ob-fold-content">
+        <div className="request-guide-content">
           <ul className="lv-need">
             <li><CheckCircle2 size={15} aria-hidden /> Confira o documento com foto do cliente</li>
             <li><CheckCircle2 size={15} aria-hidden /> O cliente aceita o contrato pelo QR ou no balcão</li>

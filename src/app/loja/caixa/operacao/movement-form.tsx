@@ -25,7 +25,7 @@ export function CashMovementForm({ mode, storeId, requestKey, sessionId, revisio
     {mode !== "open" && <label className="store-filter-field">{mode === "close" ? "Motivo se houver diferença" : "Motivo"}
       <input name="reason" maxLength={400} minLength={3} required={mode === "movement"} value={reason} onChange={event => setReason(event.target.value)} />
     </label>}
-    <div className="inline-actions"><button className="button-primary" type="submit" disabled={pending}>{pending ? "Registrando…" : label}</button></div>
+    <div className="inline-actions"><button className="chronicle-button" data-primary type="submit" disabled={pending}>{pending ? "Registrando…" : label}</button></div>
     {state.error && <p className="form-error" role="alert">{state.error}</p>}
   </form>;
 }

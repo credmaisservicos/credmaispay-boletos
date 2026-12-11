@@ -62,7 +62,7 @@ export async function CustomerFile({ client, customerIds, area, storeNames, sect
   // Store file: one money strip with a proportional bar (paid, still to fall due, overdue).
   const upcomingCents = openCents - overdueCents, barBase = Math.max(1, paidCents + openCents);
   const share = (cents: number) => `${Math.round(cents / barBase * 1000) / 10}%`;
-  const moneyPart = area === "store" ? <section className="ob-card cf-money" aria-label="Financeiro do cliente">
+  const moneyPart = area === "store" ? <section className="chronicle-widget cf-money" aria-label="Financeiro do cliente">
       <dl className="cf-money-row">
         <div><dt>Comprado</dt><dd>{formatCents(boughtCents)}</dd><small>{activeSales.length} compra(s) ativa(s) · {apps.length} solicitação(ões)</small></div>
         <div><dt><i className="is-paid" aria-hidden /> Pago</dt><dd>{formatCents(paidCents)}</dd><small>{paid.length} parcela(s) + entradas</small></div>

@@ -167,3 +167,48 @@
 @media (max-width: 22rem) {
   .summary { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Analytics headline panels for the Chronicle store layout. */
+:global(.finance-module) .summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 1px;
+  padding: 1px;
+  border-radius: var(--chronicle-card-radius);
+  background: var(--line);
+  overflow: hidden;
+}
+
+:global(.finance-module) .metric {
+  padding: var(--chronicle-card-spacing);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:global(.finance-module) .metric dt {
+  font-weight: 500;
+}
+
+:global(.finance-module) .value {
+  font-family: var(--chronicle-mono);
+  font-size: clamp(1.125rem, 0.75rem + 0.8vw, 1.625rem);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+:global(.finance-module) .value a:focus-visible {
+  outline-offset: -2px;
+}
+
+:global(.finance-module) .tools {
+  border-radius: var(--chronicle-card-radius);
+  box-shadow: var(--sh-shadow-xs);
+}
+
+@media (max-width: 31rem) {
+  :global(.finance-module) .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

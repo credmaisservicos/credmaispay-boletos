@@ -30,3 +30,10 @@
 .mn-page .mn-code textarea { min-height: 112px; font-size: 14px; line-height: 1.5; }
 .mn-page .button-primary.mn-copy { min-height: 44px; justify-content: center; font-size: 16px; }
 @media (max-width: 640px) { .mn-pix { grid-template-columns: minmax(0, 1fr); } .mn-qr-wrap .mn-qr { width: min(260px, 100%); } }
+
+.mn-page .mn-invoice { border: 1px solid var(--line); background: var(--surface); }
+.mn-page .mn-invoice-overdue { border-inline-start: 3px solid var(--bad); }
+.mn-invoice-header { flex-wrap: wrap; }
+.mn-invoice-header p { margin: .25rem 0 0; color: var(--muted); font-size: .875rem; }
+.mn-page .mn-block-note { color: var(--bad); font-family: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif; }
+.mn-qr-dialog .mn-qr { width: min(75vw, 58dvh, 400px); }

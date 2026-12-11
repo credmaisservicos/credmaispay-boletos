@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/chronicle/page-header";
+import { ConfirmAction } from "@/components/confirm-action";
 import { ModalAction } from "@/components/modal-action";
 import { maskPhone } from "@/lib/ui/masks";
 import { isLegacyImportedCustomerEmail } from "@/lib/customer/email";
@@ -7,7 +9,7 @@ import { ActionMenu } from "@/components/action-menu";
 import { storeCan } from "@/lib/store/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Calculator, Contact, FilePlus2, MessageCircle, NotebookPen, Phone, Sparkles, Star, UserRound, X } from "lucide-react";
+import { Contact, MessageCircle, NotebookPen, Phone, Star, UserRound, X } from "lucide-react";
 import "./ficha.css";
 import { addCustomerReference, deleteCustomerReference } from "@/app/actions/wave5";
 import { deleteStoreCustomerNote, setStoreCustomerNoteDone, undoStoreCustomerNoteDone, updateStoreCustomerNote } from "@/app/actions/store-edits";
@@ -25,7 +27,6 @@ import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
 import { formatCents, formatCpf, formatDateTime, formatDay } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
-import { openRepurchaseInvitation } from "@/app/loja/recompra/actions";
 
 const RELATIONS: Record<string, string> = { familiar: "Familiar", conjuge: "Cônjuge", amigo: "Amigo(a)", trabalho: "Trabalho", vizinho: "Vizinho(a)", outro: "Outro" };
 const TABS = [["resumo", "Resumo"], ["compras", "Compras"], ["contatos", "Contatos"], ["historico", "Histórico"]] as const;
@@ -36,12 +37,12 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const { id } = await params;
   const query = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { returnHref, returnLabel, detailHref, detailParams } = customerFileNavigation(id, query);
+  const { returnHref, returnLabel, detailHref } = customerFileNavigation(id, query);
   const { client, storeId, storeName, user, membership } = await requireStoreCan("clientes_ler");
   const { data: customer, error: customerError } = await client.from("customers").select("id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, created_at, archived_at")
     .eq("id", id).eq("store_id", storeId).maybeSingle();
-  if (customerError) return <div className="page-content ob-page cf-page">
-    <header className="ob-hello"><div><StoreCrumb parent={returnLabel} href={returnHref}>Ficha</StoreCrumb><h1>Ficha do cliente</h1></div></header>
+  if (customerError) return <div className="chronicle-page customers-module cf-page">
+    <PageHeader title="Ficha do cliente" lead={<StoreCrumb parent={returnLabel} href={returnHref}>Ficha</StoreCrumb>} />
     <ErrorNote retry>Não foi possível carregar a ficha.</ErrorNote>
   </div>;
   if (!customer) notFound();
@@ -52,12 +53,10 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const hasPhone = phone.length >= 10;
   const canSell = storeCan(membership, "propostas_criar");
   const canManage = storeCan(membership, "clientes_editar");
-  const [{ data: notes, error: notesError }, { data: tagRow, error: tagsError }, { data: references, error: referencesError }, invitation] = await Promise.all([
+  const [{ data: notes, error: notesError }, { data: tagRow, error: tagsError }, { data: references, error: referencesError }] = await Promise.all([
     client.from("store_customer_notes").select("id, kind, body, remind_on, done, created_by, created_at, done_changed_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(100),
     client.from("store_customer_tags").select("tags, favorite").eq("customer_id", id).maybeSingle(),
     client.from("customer_references").select("id, name, phone, relation").eq("customer_id", id).order("created_at"),
-    showContact && canSell && hasPhone && !customer.archived_at
-      ? client.rpc("store_repurchase_invitation_available", { p_customer_id: customer.id }) : { data: false, error: null },
   ]);
   const undoNote = query.nota === "feito" ? notes?.find((note) => note.id === query.desfazer && note.done && note.done_changed_at === query.versao
     && (note.created_by === user.id || membership.role === "store_admin")) : null;
@@ -67,19 +66,15 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
   const firstName = customer.full_name.split(" ")[0];
   // Ready message for the counter: opens the customer's chat with the text filled in; nothing is sent by the system.
   const greeting = `Olá, ${firstName}! Aqui é da ${storeName}. Tudo bem? Estou à disposição para o que precisar.`;
-  return <div className="page-content ob-page cf-page">
-    <header className="ob-hello om-rise">
-      <div className="min-w-0"><StoreCrumb parent={returnLabel} href={returnHref}>Ficha</StoreCrumb>
-        <div className="cf-id"><span className="cf-avatar" aria-hidden="true">{customer.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>
-          <div className="min-w-0"><h1>{customer.full_name}</h1><p>CPF {hideCpf(customer.cpf)} · cadastro de {formatDay(customer.created_at.slice(0, 10))}{tagRow?.favorite && " · Favorito"}</p>{canSell && <details><summary className="row-subtle-link">Ver CPF completo</summary><p>{formatCpf(customer.cpf)}</p></details>}</div>
-        </div>
-      </div>
-      <div className="ob-acts">
-        {canSell && !customer.archived_at && <Link href={`/loja/solicitacoes/nova?cliente=${customer.id}`} className="ob-btn is-dark"><span className="ob-btn-icon"><FilePlus2 size={14} aria-hidden /></span> Nova solicitação</Link>}
-        {canSell && !customer.archived_at && <Link href={`/loja/simulador?cliente=${customer.id}`} className="ob-btn"><Calculator size={16} aria-hidden /> Simular parcelas</Link>}
-        {canManage && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)}/>}
-        {DUPLICATE_REVIEW_CAPABILITIES.every(capability => storeCan(membership, capability)) && <Link className="ob-btn" href={`/loja/clientes/${customer.id}/duplicados`}>Pedir revisão de duplicados</Link>}
-      </div></header>
+  return <div className="chronicle-page customers-module cf-page">
+    <PageHeader lead={<StoreCrumb parent={returnLabel} href={returnHref}>Ficha</StoreCrumb>}
+      title={<span className="cf-id"><span className="cf-avatar" aria-hidden="true">{customer.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span><span>{customer.full_name}</span></span>}
+      description={`CPF ${hideCpf(customer.cpf)} · cadastro de ${formatDay(customer.created_at.slice(0, 10))}${tagRow?.favorite ? " · Favorito" : ""}`}
+      actions={<>
+        {canSell && <details className="customer-cpf"><summary className="chronicle-button">Ver CPF completo</summary><p>{formatCpf(customer.cpf)}</p></details>}
+        {canManage && <CustomerManagementMenu id={customer.id} archived={Boolean(customer.archived_at)} />}
+        {DUPLICATE_REVIEW_CAPABILITIES.every(capability => storeCan(membership, capability)) && <Link className="chronicle-button" href={`/loja/clientes/${customer.id}/duplicados`}>Revisar duplicados</Link>}
+      </>} />
     {customer.archived_at && <p className="info-banner" role="status">Cadastro arquivado. Se há saldo em aberto, o cliente continua nas listas operacionais e de atraso. Compras, dívidas e histórico permanecem disponíveis.</p>}
     <StoreToast message={query.nota === "feito" ? "Lembrete marcado como feito." : query.nota === "desfeito" ? "Lembrete restaurado." : query.nota === "reaberto" ? "Lembrete reaberto." : query.cadastro ? "Cadastro atualizado." : query.nota || query.etiquetas || query.referencia ? "Cliente atualizado." : null}
       durationMs={undoMs || undefined} action={undoNote && undoMs > 0 && <form action={undoStoreCustomerNoteDone}>
@@ -88,26 +83,19 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <PendingSubmit className="button-secondary" pendingLabel="Desfazendo…">Desfazer</PendingSubmit>
       </form>} />
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível alterar o cadastro. Exclusão exige ausência de propostas, referências, notas e histórico de acesso.</p>}
-    <nav className="ob-chips cf-tabs" aria-label="Seções da ficha">{TABS.map(([key, label]) => <Link key={key} className="ob-chip" href={detailHref(key)} aria-current={tab === key ? "page" : undefined} scroll={false}>{label}</Link>)}</nav>
+    <nav className="cf-tabs" aria-label="Seções da ficha">{TABS.map(([key, label]) => <Link key={key} href={detailHref(key)} aria-current={tab === key ? "page" : undefined} scroll={false}>{label}</Link>)}</nav>
     {query.erro && query.erro !== "gestao" && <div className="form-error mb-3" role="alert">{query.erro === "convite" ? "O convite está indisponível. Confira a unidade ativa e a autorização do cliente para convites no WhatsApp." : query.erro === "nota-desfazer" ? "O prazo para desfazer passou ou o lembrete já mudou. Confira a situação atual." : query.erro === "referencia" ? "Confira o nome e o telefone com DDD (até 5 referências)." : query.erro === "nota-permissao" ? "Não foi possível alterar a nota. Só quem escreveu ou o responsável da loja pode mudar." : query.erro === "etiquetas" ? `Não foi possível salvar a etiqueta. Use de 1 a 24 caracteres, até ${MAX_CUSTOMER_TAGS} por cliente.` : query.erro === "etiquetas-permissao" ? "Seu perfil não permite alterar etiquetas. Fale com o responsável da loja." : "Não foi possível salvar. Confira o texto."}</div>}
-    {showContact && <section className="ob-card cf-contact" aria-labelledby="customer-contact">
+    {showContact && <section className="chronicle-widget cf-contact" aria-labelledby="customer-contact">
       <div><h2 id="customer-contact">Falar com {firstName}</h2>{hasPhone ? <strong className="cf-contact-number">{maskPhone(phone)}</strong> : <p className="ob-quiet">Sem celular válido no cadastro. {canManage ? "Use Ações para editar o cadastro." : "Peça a atualização à pessoa responsável pelos cadastros."}</p>}</div>
       {hasPhone && <div className="cf-contact-acts">
-        <a className="ob-btn" href={`https://wa.me/55${phone}?text=${encodeURIComponent(greeting)}`} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${customer.full_name} com a mensagem pronta`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>
-        <a className="ob-btn" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}, ${maskPhone(phone)}`}><Phone size={16} aria-hidden /> Ligar</a>
-        {!invitation.error && invitation.data === true && <form action={openRepurchaseInvitation}>
-          <input type="hidden" name="customer_id" value={customer.id} />
-          <input type="hidden" name="unidade" value={storeId} />
-          <input type="hidden" name="origem_convite" value="ficha" />
-          {Array.from(detailParams(tab)).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
-          <PendingSubmit className="ob-btn" pendingLabel="Conferindo autorização…"><Sparkles size={16} aria-hidden /> Convidar para recomprar</PendingSubmit>
-        </form>}
+        <a className="chronicle-button" href={`https://wa.me/55${phone}?text=${encodeURIComponent(greeting)}`} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${customer.full_name} com a mensagem pronta`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>
+        <a className="chronicle-button" href={`tel:+55${phone}`} aria-label={`Ligar para ${customer.full_name}, ${maskPhone(phone)}`}><Phone size={16} aria-hidden /> Ligar</a>
       </div>}
     </section>}
     {tab === "resumo" && <>
     <CustomerFile client={client} customerIds={[customer.id]} area="store" section="resumo" />
     {canManage && <StoreCustomerNetworkTransfer client={client} customerId={customer.id} outcome={query.transferencia} />}
-    <details className="ob-card cf-registration">
+    <details className="chronicle-widget cf-registration">
       <summary className="disclosure-button"><UserRound size={15} className="mr-1 inline" aria-hidden /> Dados cadastrais</summary>
       {canManage && <p className="ob-quiet">Use Ações para editar o cadastro.</p>}
       <div className="detail-data-grid">
@@ -119,8 +107,8 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
         <Data label="CEP" value={customer.postal_code ? customer.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "—"} />
       </div>
     </details>
-    {tagsError ? <ErrorNote retry>Não foi possível carregar as etiquetas.</ErrorNote> : <section className="ob-card" id="etiquetas">
-        <div className="ob-head"><h2>Etiquetas</h2>{canManage && <form action={updateStoreCustomerTag}><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value={tagRow?.favorite ? "unfavorite" : "favorite"} /><PendingSubmit className="ob-chip" aria-pressed={Boolean(tagRow?.favorite)}><Star size={14} aria-hidden className={tagRow?.favorite ? "fill-[#f5b301] text-[#f5b301]" : undefined} /> {tagRow?.favorite ? "Favorito" : "Marcar favorito"}</PendingSubmit></form>}</div>
+    {tagsError ? <ErrorNote retry>Não foi possível carregar as etiquetas.</ErrorNote> : <section className="chronicle-widget" id="etiquetas">
+        <div className="chronicle-widget-header"><h2>Etiquetas</h2>{canManage && <form action={updateStoreCustomerTag}><input type="hidden" name="customer_id" value={customer.id} /><input type="hidden" name="action" value={tagRow?.favorite ? "unfavorite" : "favorite"} /><PendingSubmit className="ob-chip" aria-pressed={Boolean(tagRow?.favorite)}><Star size={14} aria-hidden className={tagRow?.favorite ? "fill-[#f5b301] text-[#f5b301]" : undefined} /> {tagRow?.favorite ? "Favorito" : "Marcar favorito"}</PendingSubmit></form>}</div>
         <p>Agrupe seus clientes (ex.: vip, indicação, ótica infantil). Cada etiqueta vira um filtro na lista de clientes. Até {MAX_CUSTOMER_TAGS} por cliente.</p>
         {tags.length > 0 ? <ul className="cf-tag-list" aria-label="Etiquetas do cliente">{tags.map((tag: string) => <li key={tag} className="cf-tag">
           <Link href={`/loja/clientes?etiqueta=${encodeURIComponent(tag)}`} aria-label={`Ver clientes com a etiqueta ${tag}`}>{tag}</Link>
@@ -135,10 +123,10 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
     </>}
     {tab === "compras" && <CustomerFile client={client} customerIds={[customer.id]} area="store" section="compras" />}
     {tab === "historico" && <CustomerFile client={client} customerIds={[customer.id]} area="store" section="historico" />}
-    {tab === "contatos" && <>
-      <section className="ob-card">
+    {tab === "contatos" && <div className="customer-split">
+      <section className="chronicle-widget">
         <h2><NotebookPen size={15} className="mr-1 inline" />Notas e contatos</h2><p>Registre ligações, visitas e combinados. Use “Retornar contato” com data para lembrar de chamar o cliente.</p>
-        <ModalAction label="Escrever nota ou lembrete" title="Escrever nota ou lembrete">
+        <ModalAction label="Escrever nota ou lembrete" triggerClassName="chronicle-button">
         <form action={addStoreCustomerNote} className="decision-form">
           <input type="hidden" name="customer_id" value={customer.id} />
           <div className="form-grid"><div className="form-field"><label htmlFor="note-kind">Tipo</label><select id="note-kind" name="kind" defaultValue="nota">{Object.entries(NOTE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
@@ -162,21 +150,45 @@ export default async function StoreCustomerPage({ params, searchParams }: { para
             <ModalAction label="Excluir" title="Excluir nota" tone="danger"><form action={deleteStoreCustomerNote}><input type="hidden" name="id" value={note.id} /><input type="hidden" name="customer_id" value={customer.id} /><PendingSubmit className="table-link">Confirmar exclusão</PendingSubmit></form></ModalAction>
           </div>}</li>)}</ol>}
       </section>
-    <section className="ob-card mb-3">
-      <h2><Contact size={15} className="mr-1 inline" />Contatos de referência</h2><p>Pessoas que conhecem o cliente, para quando o telefone dele não atender. Peça autorização ao cliente antes de anotar.</p>
+    <section className="chronicle-widget mb-3" aria-labelledby="customer-references-title">
+      <div className="chronicle-widget-header">
+        <h2 id="customer-references-title"><Contact size={16} aria-hidden /> Contatos de referência</h2>
+        {canManage && !referencesError && (references ?? []).length < 5 && <ModalAction
+          key={(references ?? []).length} label="Adicionar referência" triggerClassName="chronicle-button">
+          <p className="form-microcopy">Peça autorização ao cliente antes de cadastrar o contato.</p>
+          <CustomerReferenceForm customerId={customer.id} />
+        </ModalAction>}
+      </div>
       {referencesError ? <ErrorNote retry>Não foi possível carregar os contatos de referência.</ErrorNote> : !references?.length && <p className="ob-quiet">Nenhum contato de referência no cadastro.</p>}
-      <ul className="action-list">{(references ?? []).map((ref) => <li key={ref.id} className="action-item"><div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
-        {canManage && <ActionMenu title="Ações da referência"><details><summary className="table-link cursor-pointer disclosure-button">Editar referência</summary><form action={updateCustomerReference} className="decision-form"><input type="hidden" name="id" value={ref.id}/><input type="hidden" name="customer_id" value={customer.id}/><label>Nome<input name="name" defaultValue={ref.name} required minLength={2} maxLength={120}/></label><label>Telefone com DDD<input name="phone" defaultValue={ref.phone} required maxLength={18} type="tel"/></label><label>Relação<select name="relation" defaultValue={ref.relation}>{Object.entries(RELATIONS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><PendingSubmit className="button-primary">Salvar referência</PendingSubmit></form></details><details><summary className="table-link cursor-pointer disclosure-button">Remover</summary><form action={deleteCustomerReference}><input type="hidden" name="id" value={ref.id} /><input type="hidden" name="customer_id" value={customer.id} /><PendingSubmit className="table-link">Confirmar remoção</PendingSubmit></form></details></ActionMenu>}</li>)}</ul>
-      {canManage && (references ?? []).length < 5 && <form action={addCustomerReference} className="target-form mt-2">
-        <input type="hidden" name="customer_id" value={customer.id} />
-        <label className="store-filter-field">Nome<input name="name" required minLength={2} maxLength={120} /></label>
-        <label className="store-filter-field">Telefone com DDD<input name="phone" required type="tel" maxLength={16} /></label>
-        <label className="store-filter-field">Relação<select name="relation" defaultValue="familiar">{Object.entries(RELATIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <PendingSubmit className="button-secondary">Adicionar referência</PendingSubmit>
-      </form>}
+      <ul className="action-list customer-reference-list">{(references ?? []).map(ref => <li key={ref.id} className="action-item">
+        <div className="min-w-0"><strong>{ref.name}</strong><small>{RELATIONS[ref.relation] ?? ref.relation} · {ref.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</small></div>
+        {canManage && <ActionMenu key={`${ref.name}:${ref.phone}:${ref.relation}`} title={`Referência: ${ref.name}`}>
+          <ModalAction label="Editar referência" subtitle={ref.name} triggerClassName="button-secondary">
+            <CustomerReferenceForm customerId={customer.id} reference={ref} />
+          </ModalAction>
+          <ConfirmAction action={deleteCustomerReference} hidden={{ id: ref.id, customer_id: customer.id }}
+            label="Remover referência" warning={`Remover ${ref.name} dos contatos desta ficha.`}
+            confirmLabel="Confirmo a remoção deste contato" />
+        </ActionMenu>}
+      </li>)}</ul>
     </section>
-    </>}
+    </div>}
   </div>;
+}
+
+function CustomerReferenceForm({ customerId, reference }: { customerId: string; reference?: { id: string; name: string; phone: string; relation: string } }) {
+  return <form action={reference ? updateCustomerReference : addCustomerReference} className="customer-reference-form">
+    <input type="hidden" name="customer_id" value={customerId} />
+    {reference && <input type="hidden" name="id" value={reference.id} />}
+    <label>Nome<input name="name" defaultValue={reference?.name} required minLength={2} maxLength={120} /></label>
+    <div>
+      <label>Telefone com DDD<input name="phone" defaultValue={reference?.phone} required type="tel" maxLength={reference ? 18 : 16} /></label>
+      <label>Relação<select name="relation" defaultValue={reference?.relation ?? "familiar"}>
+        {Object.entries(RELATIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select></label>
+    </div>
+    <div><PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar referência</PendingSubmit></div>
+  </form>;
 }
 
 function Data({ label, value }: { label: string; value: string }) {

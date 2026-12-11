@@ -21,7 +21,7 @@ export function HelpCenterQuestions({ topics, initialTerm, newTicketHref }: { to
     .filter(item => item.items.length > 0), [topics, topic, needle]);
   const total = visible.reduce((sum, item) => sum + item.items.length, 0);
 
-  return <section className="hc-faq" aria-labelledby="hc-faq-title">
+  return <section className="chronicle-widget hc-faq" aria-labelledby="hc-faq-title">
     <div className="hc-search" role="search">
       <Search size={20} aria-hidden="true" />
       <label htmlFor="hc-search-input" className="screen-reader-only">Buscar uma dúvida</label>
@@ -39,8 +39,8 @@ export function HelpCenterQuestions({ topics, initialTerm, newTicketHref }: { to
     {visible.length === 0 ? <div className="hc-empty">
       <p><strong>Nada encontrado.</strong> Tente outra palavra, pergunte ao assistente ou fale com a gente.</p>
       <div className="hc-row">
-        <button type="button" className="ob-btn" onClick={() => { setTerm(""); setTopic("todos"); }}>Limpar busca</button>
-        {newTicketHref && <Link className="ob-btn is-dark" href={newTicketHref}>Abrir chamado</Link>}
+        <button type="button" className="chronicle-button" onClick={() => { setTerm(""); setTopic("todos"); }}>Limpar busca</button>
+        {newTicketHref && <Link className="chronicle-button" data-primary href={newTicketHref}>Abrir chamado</Link>}
       </div>
     </div> : visible.map(item => { const Icon = ICONS[item.id]; return <div key={item.id} className="hc-group">
       <h3><span className="hc-group-icon" aria-hidden="true"><Icon size={16} /></span>{item.title}</h3>

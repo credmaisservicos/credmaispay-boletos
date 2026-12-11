@@ -88,7 +88,7 @@ test("access denial, too many credits, failed audit and malformed data never pro
 test("the comparison shows all four requested metrics, uses matching filters and supports keyboard scrolling", () => {
   const source = readFileSync(new URL("../src/app/unidades/network-overview.tsx", import.meta.url), "utf8");
   assert.match(source, /client\.rpc\("store_network_overview", args\), client\.rpc\("store_network_comparison", args\)/);
-  assert.match(source, /overflow-x-auto" tabIndex=\{0\} role="region"/);
+  assert.match(source, /<TableScroll [^>]*label="Comparativo por unidade">[\s\S]*?<table/);
   for (const text of ["Vendas no crediário", "Aprovação", "Antecipações creditadas", "Atraso informativo"]) {
     assert.ok(source.includes(`<th scope="col">${text}</th>`));
   }

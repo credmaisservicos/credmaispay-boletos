@@ -14,7 +14,7 @@ type Option = { value: string; label: string };
  * select submits on change when JavaScript is available. `sealedSearch` posts through SearchForm so a typed CPF/CNPJ
  * reaches the page as a sealed reference, never as digits in the URL.
  */
-export function ListToolbar({ action, label, sealedSearch = false, hidden = {}, search, sort, filters, filterCount = 0, active = [], clearHref, tabs, tabsLabel = "Filtrar por área", extra }: {
+export function ListToolbar({ action, label, sealedSearch = false, hidden = {}, search, sort, filters, filterCount = 0, active = [], clearHref, tabs, tabsLabel = "Filtrar por área", showEmptyTabs = false, extra }: {
   action: string;
   label: string;
   sealedSearch?: boolean;
@@ -27,10 +27,11 @@ export function ListToolbar({ action, label, sealedSearch = false, hidden = {}, 
   clearHref?: string;
   tabs?: ListTab[];
   tabsLabel?: string;
+  showEmptyTabs?: boolean;
   /** Extra controls on the search row (e.g. a barcode reader filling the search). */
   extra?: ReactNode;
 }) {
-  const visibleTabs = tabs?.filter((tab) => tab.current || tab.count === undefined || tab.count > 0) ?? [];
+  const visibleTabs = tabs?.filter((tab) => showEmptyTabs || tab.current || tab.count === undefined || tab.count > 0) ?? [];
   return <div className="list-toolbar">
     {visibleTabs.length > 1 && <nav className="lt-tabs" aria-label={tabsLabel}>{visibleTabs.map((tab) =>
       <Link key={tab.href} href={tab.href} className={`lt-tab${tab.current ? " is-on" : ""}`} aria-current={tab.current ? "page" : undefined}>

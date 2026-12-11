@@ -49,7 +49,8 @@ test("the authenticated notice hands the target to the existing authorized unit 
     "@/components/store/unit-select-button": { UnitSelectButton: "UnitSelectButton" },
   }).default;
   const rendered = await notice(props({ unidade: UNIT }));
-  const button = rendered.props.children[2].props.children[0];
+  const actions = rendered.props.children.find(child => child.type === "section");
+  const button = actions.props.children.find(child => child.type === "UnitSelectButton");
   assert.equal(button.type, "UnitSelectButton");
   assert.equal(button.props.unitId, UNIT);
   assert.equal(button.props.destination, "antecipacoes-enviadas");

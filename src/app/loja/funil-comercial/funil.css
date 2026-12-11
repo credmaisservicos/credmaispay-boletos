@@ -1,25 +1,63 @@
-/* Sales funnel report: period chips and form fixed on top, one large funnel, smaller breakdown below. */
-.fn-page { gap: 14px; }
-.fn-filters { gap: 12px; }
-.fn-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.fn-form .form-field { flex: 1 1 180px; min-width: 0; }
-.fn-filters .ob-chip { min-height: 44px; }
-.fn-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.fn-funnel { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.fn-funnel li { display: grid; grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 56px; align-items: center; gap: 12px; font-size: 14px; }
-.fn-funnel .ob-track { height: 22px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
-.fn-funnel .ob-track i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
-/* Funnel shape: each bar is centred, so the stages narrow like a funnel. */
-.fn-shape { display: flex; justify-content: center; }
-.fn-shape i { transform-origin: center !important; }
-.fn-funnel li > span:first-child { display: grid; gap: 2px; }
-.fn-funnel b { text-align: right; font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.fn-page .fn-cohort { width: 100%; table-layout: fixed; }
-.fn-page .fn-cohort :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
-.fn-page .fn-cohort th:first-child { width: 44%; }
-@media (max-width: 760px) {
-  .fn-kpis { grid-template-columns: minmax(0, 1fr); }
-  .fn-funnel li { grid-template-columns: minmax(0, 1fr) 48px; }
-  .fn-funnel li .ob-track { grid-column: 1 / -1; grid-row: 2; }
-  .fn-funnel li b { grid-column: 2; grid-row: 1; }
+.funnel-module .funnel-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.funnel-module .funnel-form .form-field { flex: 1 1 10rem; min-width: 0; margin: 0; }
+.funnel-module .funnel-form .form-field:has(select) { flex-basis: 16rem; }
+.funnel-module .funnel-form :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.funnel-module .funnel-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1875rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.1875rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+
+.funnel-module .funnel-periods a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding-inline: 0.625rem;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.funnel-module .funnel-periods a:is([aria-current], :hover) { background: var(--surface); color: var(--ink); }
+.funnel-module .queue-summary > div:last-child { grid-column: auto; border-top: 0; }
+.funnel-module :is(.queue-summary p, .chronicle-widget-header p) { margin: 0; color: var(--muted); font-size: 0.8125rem; }
+.funnel-module .funnel-workspace { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.funnel-module .funnel-bars { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.funnel-module .funnel-bars li { display: grid; grid-template-columns: minmax(7.5rem, 0.9fr) minmax(0, 1fr) minmax(2.25rem, auto); align-items: center; gap: 0.625rem; font-size: 0.875rem; }
+.funnel-module .funnel-bars strong { text-align: end; font-family: var(--chronicle-mono); font-weight: 600; }
+.funnel-module .funnel-bar { display: block; height: 0.75rem; border-radius: 1rem; background: var(--surface-soft); }
+.funnel-module .funnel-bar i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.funnel-module .funnel-cohort { width: 100%; }
+.funnel-module .funnel-cohort :is(th, td) { white-space: normal; }
+.funnel-module .funnel-cohort th[scope="row"] { text-align: start; }
+.funnel-module .queue-empty .chronicle-button, .funnel-module .funnel-guide { width: fit-content; }
+
+@container (width < 58rem) {
+  .funnel-module .funnel-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container (width < 22rem) {
+  .funnel-module .funnel-bars li { grid-template-columns: minmax(0, 1fr) auto; }
+  .funnel-module .funnel-bar { grid-column: 1 / -1; grid-row: 2; }
 }

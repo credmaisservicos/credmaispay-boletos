@@ -43,6 +43,8 @@ test("panel table scrolling stays in its wrapper and printing clears that wrappe
 test("each native table declares an enclosing scroll wrapper rather than relying on panel CSS", () => {
   const root = fileURLToPath(new URL("../src", import.meta.url));
   const missing = [];
+  const overviewCss = readFileSync(new URL("../src/app/loja/chronicle-overview.css", import.meta.url), "utf8");
+  assert.match(overviewCss, /\.overview-table-scroll\s*\{[^}]*overflow-x:\s*auto/);
   for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (!file.isFile() || !file.name.endsWith(".tsx")) continue;
     const path = join(file.parentPath, file.name);
@@ -54,7 +56,9 @@ test("each native table declares an enclosing scroll wrapper rather than relying
         let parent = node.parent;
         while (parent && !ts.isJsxElement(parent)) parent = parent.parent;
         const wrapper = parent?.openingElement;
-        if (wrapper?.tagName.getText() !== "TableScroll" && !wrapper?.attributes.getText().includes("overflow-x-auto")) {
+        const attributes = wrapper?.attributes.getText() ?? "";
+        const isOverviewScroll = path === join(root, "app/loja/page.tsx") && /className="overview-table-scroll" role="region" tabIndex=\{0\}/.test(attributes);
+        if (wrapper?.tagName.getText() !== "TableScroll" && !attributes.includes("overflow-x-auto") && !isOverviewScroll) {
           missing.push(`${path}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
         }
       }

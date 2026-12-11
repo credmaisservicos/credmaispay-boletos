@@ -6,9 +6,11 @@ import { loadTs } from "./_ts-module.mjs";
 const store = "https://store.example.test";
 const operator = "https://operator.example.test";
 function buildProxy(env = { NODE_ENV: "production", STORE_HOST: new URL(store).host, ADMIN_HOST: new URL(operator).host }) {
+  const appHosts = loadTs("src/lib/public-app-hosts.ts", {}, env);
   return loadTs("src/proxy.ts", {
     "next/server": { NextResponse },
     "@/lib/supabase/env": { getPublicSupabaseConfig: () => null },
+    "@/lib/public-app-hosts": appHosts,
     "@/lib/preview/demo-link": { demoTokenSecondsLeft: () => 0, DEMO_PASS_COOKIE: "demo" },
     "@/lib/preview/policy.mjs": { shouldUsePreview: () => false, PREVIEW_ROLE_COOKIE: "role", PREVIEW_BROWSER_COOKIE: "browser" },
     "@/lib/ui/theme": loadTs("src/lib/ui/theme.ts"),
