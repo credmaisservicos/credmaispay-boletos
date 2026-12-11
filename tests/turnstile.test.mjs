@@ -8,6 +8,7 @@ test("Turnstile requires a bounded token and rejects a different action or hostn
   let answer = { success: true, hostname: env.STORE_HOST, action: "customer_login" };
   const requests = [];
   const { verifyTurnstile } = loadTs("src/lib/security/turnstile.ts", {
+    "@/lib/public-app-hosts": { publicAppHosts: () => [env.STORE_HOST] },
     fetch: async (url, init) => { requests.push([url, JSON.parse(init.body)]); return Response.json(answer); },
   }, env);
   assert.equal(await verifyTurnstile(null, "customer_login"), "challenge_required");
@@ -15,6 +16,12 @@ test("Turnstile requires a bounded token and rejects a different action or hostn
   assert.deepEqual(requests, []);
   assert.equal(await verifyTurnstile("qa-token", "ficha"), "challenge_required");
   assert.equal(await verifyTurnstile("qa-token", "customer_login"), "ok");
+  answer = { success: true, hostname: "store-alias.example.invalid", action: "customer_login" };
+  const { verifyTurnstile: verifyAlias } = loadTs("src/lib/security/turnstile.ts", {
+    "@/lib/public-app-hosts": { publicAppHosts: () => [env.STORE_HOST, "store-alias.example.invalid"] },
+    fetch: async () => Response.json(answer),
+  }, env);
+  assert.equal(await verifyAlias("qa-token", "customer_login"), "ok");
   assert.deepEqual(requests.at(-1), ["https://challenges.cloudflare.com/turnstile/v0/siteverify", { secret: "secret-qa", response: "qa-token" }]);
   answer = { success: true, hostname: "another.example.invalid", action: "customer_login" };
   assert.equal(await verifyTurnstile("qa-token", "customer_login"), "challenge_required");
@@ -24,10 +31,15 @@ test("Turnstile requires a bounded token and rejects a different action or hostn
 
 test("a requested or partially configured Turnstile integration fails closed", async () => {
   for (const config of [{ TURNSTILE_REQUIRED: "true" }, { TURNSTILE_SITE_KEY: "site-qa" }, { TURNSTILE_SECRET_KEY: "secret-qa" }]) {
-    const { verifyTurnstile } = loadTs("src/lib/security/turnstile.ts", {}, config);
+    const { verifyTurnstile } = loadTs("src/lib/security/turnstile.ts", {
+      "@/lib/public-app-hosts": { publicAppHosts: () => [] },
+    }, config);
     assert.equal(await verifyTurnstile("qa-token", "ficha"), "unavailable");
   }
-  const { verifyTurnstile } = loadTs("src/lib/security/turnstile.ts", { fetch: async () => { throw new Error("offline"); } }, env);
+  const { verifyTurnstile } = loadTs("src/lib/security/turnstile.ts", {
+    "@/lib/public-app-hosts": { publicAppHosts: () => [env.STORE_HOST] },
+    fetch: async () => { throw new Error("offline"); },
+  }, env);
   assert.equal(await verifyTurnstile("qa-token", "ficha"), "unavailable");
 });
 
