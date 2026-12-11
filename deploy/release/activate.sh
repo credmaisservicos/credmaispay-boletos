@@ -188,12 +188,12 @@ check_endpoints() {
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://cliente.credcompras.com/cliente')
     status=${response##*$'\n'}
     test "$status" = 200
-    grep -Fq 'class="auth-page"' <<< "$response"
+    grep -Fq 'class="auth-page capp-login"' <<< "$response"
     printf 'cliente.credcompras.com portal HTTP %s\n' "$status"
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://crediario.sejacredmais.com/cliente')
     status=${response##*$'\n'}
     test "$status" = 200
-    grep -Fq 'class="auth-page"' <<< "$response"
+    grep -Fq 'class="auth-page capp-login"' <<< "$response"
     printf 'crediario.sejacredmais.com customer alias HTTP %s\n' "$status"
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://credcompras.com/')
     status=${response##*$'\n'}
