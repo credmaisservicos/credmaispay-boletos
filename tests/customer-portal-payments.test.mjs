@@ -265,3 +265,23 @@ test('customer account overview redacts payment methods during a retained cancel
   assert.match(page, /const paymentsPaused = Boolean\(proofPending \|\| paymentUpdatePending\)/);
   assert.match(session, /paymentUpdatePendingSales/);
 });
+
+test('the customer overview corrects the legacy default purchase label and preserves product names', async () => {
+  const data = { purchases: [
+    { sale_id: 'first', product: 'Compra no credi\u00c3\u00a1rio' },
+    { sale_id: 'second', product: 'Armário clássico' },
+  ] };
+  const { loadCustomerOverviewResult } = loadTs('src/lib/customer/session.ts', {
+    react: { cache: fn => fn },
+    'next/headers': { cookies: async () => new Map([['__Host-cmp_cliente', { value: token }]]) },
+    '@/lib/supabase/env': {
+      getPublicSupabaseConfig: () => ({ url: 'https://database.example.invalid', publishableKey: 'qa' }),
+      serverFetch: async () => Response.json(data),
+    },
+  });
+
+  assert.deepEqual((await loadCustomerOverviewResult()).purchases, [
+    { sale_id: 'first', product: 'Compra no crediário' },
+    { sale_id: 'second', product: 'Armário clássico' },
+  ]);
+});
