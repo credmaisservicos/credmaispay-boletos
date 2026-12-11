@@ -307,7 +307,8 @@ test("a entrada do operador preserva os filtros e usa o destino da marca para ca
   assert.match(read("app/operador/page.tsx"), /await requireOperator\(\)[\s\S]*operatorHomeHref\(membership\.operator_role, await searchParams\)/);
   assert.match(read("app/inicio/page.tsx"), /operatorHomeHref\(context\.membership\.operator_role, operatorParams\)/);
   assert.match(read("components/app-shell.tsx"), /operatorHomeHref\(operatorRole\)/);
-  assert.match(read("proxy.ts"), /if \(pathname === "\/"\) return to\(adminHost, [^;]*\/operador\$\{search\}/);
+  assert.match(read("proxy.ts"), /const adminHosts = configuredHosts\("ADMIN_HOST", "ADMIN_HOST_ALIASES"\)/);
+  assert.match(read("proxy.ts"), /if \(pathname === "\/"\) return to\(host === adminHost \? adminHost : host, `\/operador\$\{search\}`\)/);
 });
 
 test("a prévia de solicitações usa modal nativo e devolve o foco ao botão da linha", () => {

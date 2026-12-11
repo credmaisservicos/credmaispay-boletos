@@ -6,7 +6,8 @@ import { loadTs } from "./_ts-module.mjs";
 const brand = loadTs("src/lib/credcompras.ts");
 
 const host = { ADMIN_HOST: "operador.example.test", STORE_HOST: "loja.example.test" };
-const { panelForHost } = loadTs("src/app/instalar/panel-host.ts", {}, host);
+const appHosts = loadTs("src/lib/public-app-hosts.ts", {}, host);
+const { panelForHost } = loadTs("src/app/instalar/panel-host.ts", { "@/lib/public-app-hosts": appHosts }, host);
 const origin = "https://loja.example.test";
 
 async function panelManifest(domain) {

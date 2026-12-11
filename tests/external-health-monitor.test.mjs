@@ -5,13 +5,17 @@ import { checkAvailability, notifyAvailabilityFailure } from "../deploy/monitor-
 const ready = '{"ready":true}';
 const updates = "<main>Sistema em atualização</main>";
 const login = '<main class="auth-page">Entrar</main>';
+const site = '<title>CredCompras | Credi\u00e1rio para sua loja</title>';
+const openapi = '{"openapi":"3.1.0"}';
 
 function fakeHost({ maintenance = false, readyBody = ready, apiStatus = 401 } = {}) {
   return async (url, options) => {
     assert.equal(options.redirect, "manual");
     assert.equal(options.cache, "no-store");
-    if (url === "https://api.sejacredmais.com/rest/v1/") return new Response(null, { status: apiStatus });
+    if (url.endsWith("/rest/v1/")) return new Response(null, { status: apiStatus });
     if (maintenance) return new Response(updates, { status: 503 });
+    if (url === "https://credcompras.com/") return new Response(site);
+    if (url.endsWith("/api/v1/openapi.json")) return new Response(openapi);
     return new Response(url.endsWith("/api/ready") ? readyBody : login);
   };
 }
@@ -19,21 +23,21 @@ function fakeHost({ maintenance = false, readyBody = ready, apiStatus = 401 } = 
 test("live external monitoring proves both panels, the API boundary and readiness", async () => {
   const result = await checkAvailability("live", fakeHost());
   assert.equal(result.status, "healthy");
-  assert.deepEqual(result.checks.map(({ http }) => http), [200, 200, 401, 200]);
+  assert.deepEqual(result.checks.map(({ http }) => http), [200, 200, 200, 200, 200, 401, 200, 200, 200, 401, 200]);
   assert.ok(result.checks.every(({ status }) => status === "available"));
 });
 
 test("planned maintenance distinguishes a masked readiness response from health", async () => {
   const result = await checkAvailability("maintenance", fakeHost({ maintenance: true }));
   assert.equal(result.status, "maintenance");
-  assert.deepEqual(result.checks.map(({ status }) => status), ["maintenance", "maintenance", "available", "not_observable"]);
+  assert.deepEqual(result.checks.map(({ status }) => status), ["maintenance", "maintenance", "maintenance", "maintenance", "maintenance", "available", "maintenance", "maintenance", "maintenance", "available", "not_observable"]);
   assert.equal((await checkAvailability("live", fakeHost({ maintenance: true }))).status, "failed");
 });
 
 test("a failed readiness or anonymous API exposure is redacted and notifies the configured webhook", async () => {
   const report = await checkAvailability("live", fakeHost({ readyBody: "private diagnostic", apiStatus: 200 }));
   assert.equal(report.status, "failed");
-  assert.deepEqual(report.checks.filter(({ status }) => status === "failed").map(({ name }) => name), ["api", "prontidao"]);
+  assert.deepEqual(report.checks.filter(({ status }) => status === "failed").map(({ name }) => name), ["supabase-novo", "api", "prontidao"]);
   const url = "https://alerts.example.invalid/receive";
   const delivered = await notifyAvailabilityFailure(report, { url, token: "synthetic", fetcher: async (destination, request) => {
     assert.equal(destination.href, url);
