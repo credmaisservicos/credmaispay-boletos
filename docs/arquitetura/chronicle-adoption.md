@@ -33,12 +33,13 @@ As páginas de demonstração e dados de exemplo do Chronicle não são produto 
 
 - Cópia integral do Chronicle v3.0.0 e referência MIT preservadas no sandbox.
 - Primeira camada visual aplicada ao shell, cabeçalhos, ações de módulo, filtros, tabelas e estados compartilhados da loja.
-- Prévia pública do sandbox atualizada até o commit `a9922596`; operador e produção não foram alterados.
+- Prévia pública do sandbox atualizada até o commit `f07f75c9`; operador e produção não foram alterados.
 - Navegador autenticado conferido em Início e Produtos, nas larguras 1440 px e 390 px. A largura do documento ficou dentro da viewport nas duas telas.
 - Solicitações é o próximo módulo portado: filtros, painel da lista, tabela e estados usam o acabamento Chronicle; os dados, as permissões e as ações existentes foram preservados.
 - O diretório agrupa importação dentro de Clientes e Produtos. O Início mantém recebimentos em revisão visíveis para perfis financeiros.
 - Corrigido o caminho do simulador para abrir uma solicitação com valor, entrada, parcelas e frequência; o convite comercial permanece no módulo Recompra.
 - Testes Node: 1.842 passaram. Lint, typecheck e build passaram (327 rotas). A prévia permanece exclusiva do sandbox.
+- A prévia atualizada foi conferida no navegador Orca em Solicitações (desktop): estado vazio, filtros e ação de nova solicitação carregaram sem erro.
 - A migração de todas as telas CredMais ainda está em andamento; o critério de conclusão deste documento não foi atingido.
 
 ## Critérios de conclusão

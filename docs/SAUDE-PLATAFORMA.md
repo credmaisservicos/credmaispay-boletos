@@ -78,12 +78,12 @@ A aplicação principal pode ser usada com o Codex já autenticado no Orca local
 
 ## Redesign Chronicle no sandbox — 10/12/2026
 
-- Branch `feat/redesign-store-dashboard`, commit `a9922596`; prévia ativa em `https://credcompras.com`, exclusivamente sandbox. Produção não foi alterada.
+- Branch `feat/redesign-store-dashboard`, commit `f07f75c9`; prévia ativa em `https://credcompras.com`, exclusivamente sandbox. Produção não foi alterada.
 - A cópia de referência Chronicle v3.0.0 permanece em `/opt/credmais-sandbox/references/chronicle-v3`, com licença MIT registrada.
 - Lint e typecheck passaram; o build passou e gerou 327/327 rotas. A prévia pública foi reconstruída.
 - A primeira execução encontrou 14 falhas. Os fluxos quebrados foram corrigidos e as expectativas obsoletas foram alinhadas aos módulos atuais; a suíte Node passou com 1.842/1.842 testes.
 - Lint e typecheck passaram na sandbox. O build compilou e gerou as 327 rotas. Nenhuma mudança foi aplicada à VPS de produção.
-- Solicitações recebeu acabamento Chronicle no sandbox. A revisão visual da prévia atualizada ainda está pendente.
+- Solicitações recebeu acabamento Chronicle e foi conferida no navegador Orca em desktop: filtros, estado vazio e ação principal estão visíveis.
 - O navegador autenticado mostrou Início e Produtos em desktop e Produtos em 390 px. A largura do documento ficou dentro da viewport; revisão visual da migração completa ainda está pendente.
 - O Chronicle já fornece a primeira camada de shell e componentes compartilhados. A migração visual das demais telas da loja ainda não terminou.
 
