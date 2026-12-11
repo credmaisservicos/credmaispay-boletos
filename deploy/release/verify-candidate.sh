@@ -97,9 +97,14 @@ app=$(coolify_container x9b64rxmrc4pq6e6smuakwiv app)
 docker inspect "$app" --format '{{json .Config.Env}}' |
   python3 -I -c '
 import json, sys
+import os
 env = dict(item.split("=", 1) for item in json.load(sys.stdin) if "=" in item)
 required = ("ADMIN_HOST", "STORE_HOST", "CUSTOMER_HOST", "APP_URL", "PUBLIC_SITE_URL", "PUBLIC_API_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY")
 optional = ("ADMIN_HOST_ALIASES", "STORE_HOST_ALIASES", "SUPABASE_INTERNAL_URL", "SUPABASE_REST_INTERNAL_URL", "SUPABASE_AUTH_INTERNAL_URL")
+overrides = ("ADMIN_HOST", "ADMIN_HOST_ALIASES", "STORE_HOST", "STORE_HOST_ALIASES", "CUSTOMER_HOST", "APP_URL", "PUBLIC_SITE_URL", "PUBLIC_API_URL", "NEXT_PUBLIC_SUPABASE_URL")
+for key in overrides:
+    if os.environ.get(key):
+        env[key] = os.environ[key]
 assert all(env.get(key) for key in required), "candidate configuration is incomplete"
 for key in (*required, *optional):
     value = env.get(key)

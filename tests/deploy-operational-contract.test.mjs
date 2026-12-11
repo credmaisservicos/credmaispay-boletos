@@ -100,6 +100,16 @@ test("legacy Coolify baseline requires the exact production digest, BUILD_ID and
   assert.match(prepare, /merge-base.*staging_previous, commit/);
 });
 
+test("candidate verification allows public host overrides while keeping secrets from the active app", () => {
+  const script = readFileSync(new URL("../deploy/release/verify-candidate.sh", import.meta.url), "utf8");
+  const overrides = script.match(/overrides = \(([^\n]+)\)/)?.[1] ?? "";
+  assert.match(overrides, /PUBLIC_SITE_URL/);
+  assert.match(overrides, /PUBLIC_API_URL/);
+  assert.match(overrides, /CUSTOMER_HOST/);
+  assert.doesNotMatch(overrides, /SUPABASE_SECRET_KEY/);
+  assert.match(script, /for key in overrides:[\s\S]*env\[key\] = os\.environ\[key\]/);
+});
+
 test("QA runner pins the app's public and internal Supabase targets away from production", () => {
   const script = readFileSync(new URL("../deploy/run-tests.sh", import.meta.url), "utf8");
   for (const name of [
