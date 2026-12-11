@@ -2,9 +2,9 @@
 
 ## Referência atual
 
-- Data: 2026-12-10
-- Commit validado: `448cf367` (`main`, após ativar os domínios do sandbox)
-- Painel da loja no sandbox: revisão do seletor de aparência e dos modos de cor publicada no build `93d6e193` em `https://credcompras.com/loja`.
+- Data: 2026-12-11
+- Commit validado no sandbox: `a98afa1d` (painel da loja Chronicle).
+- Prévia do painel em `https://credcompras.com/loja`. A publicação em produção está pendente de acesso.
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
 
@@ -258,6 +258,13 @@ A correção `0ce99a39` deu chaves distintas à barra de filtros, à seleção e
 - O navegador conferiu Claro, Escuro e Alto contraste em 222 combinações de página, modo e largura. O Automático seguiu as mudanças de preferência do sistema e preservou a opção após recarregar. Os quatro rótulos cabem no seletor em 320 px, pelo menu móvel.
 - A revisão corrigiu o contraste de avisos de sucesso, botões principais e do resumo da venda no Escuro. A impressão do resumo manteve fundo branco e texto escuro. No build final, o aviso de convite pendente ficou com contraste de 5,67:1 em Claro e Alto contraste, e a faixa de progresso em Alto contraste passou a distinguir as partes completa e restante.
 - Build de 327 rotas, TypeScript, 19 testes direcionados e 63 endereços autenticados passaram. A suíte completa da revisão passou com 1.846 testes Node.
+
+## Validação da publicação do Chronicle — 11/12/2026
+
+- O build `a98afa1d` está publicado no sandbox. A revisão independente alinhou os atalhos de consulta por CPF e importação de clientes às permissões das páginas e conferiu o isolamento entre lojas nos fluxos alterados.
+- Lint, TypeScript, 1.847 testes Node e o build com 327/327 rotas passaram no commit do candidato. Em PostgreSQL 16 descartável, 529 migrations foram aplicadas e os 285 arquivos SQL passaram. O candidato mantém os mesmos arquivos de banco e testes SQL dessa rodada.
+- A versão publicada abriu 63 endereços autenticados sem falha. Em 390 e 1920 px, Solicitações manteve uma única barra após seis trocas de aba, navegação pelo histórico e aplicação de filtro.
+- O plano local a seco encontrou zero migrations em relação ao último release de produção registrado, `73a833008b8f`. Produção respondeu à prontidão e os dois painéis retornaram HTTP 200 no login. O push ao GitHub foi recusado porque a chave do sandbox é somente leitura, e o computador Windows com os acessos configurados estava offline no Desktop Commander.
 
 ## Definition of done antes de outra feature
 

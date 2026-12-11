@@ -68,6 +68,8 @@ No build `93d6e193`, o seletor de aparência e os estados Claro, Escuro, Alto co
 
 A revisão final das telas internas e dos modais foi publicada no build `4dd998d5`. A revisão cobriu Solicitações, Fichas online, Configurações, Financeiro, Clientes, Produtos e Etiquetas. As provas de cada grupo estão no [baseline](../SAUDE-PLATAFORMA.md#revisão-de-fluxos-internos-da-loja--11122026).
 
+O candidato Chronicle `a98afa1d` está publicado e validado no sandbox. Inclui o ajuste dos atalhos de consulta e importação para perfis personalizados. A publicação em produção aguarda os acessos de escrita no GitHub e de SSH à VPS. [Validação da publicação](../SAUDE-PLATAFORMA.md#validação-da-publicação-do-chronicle--11122026).
+
 ## Dependências para concluir a homologação
 
 - O Asaas de produção mantém os dados bancários pendentes. O estorno real depende da autorização de ação crítica no provedor. O teste da cobrança conjunta depende da liberação do QR Pix no sandbox. [Provas e estado da conta](../qa/homologacao-asaas.md)
