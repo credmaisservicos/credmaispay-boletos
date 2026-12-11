@@ -227,7 +227,9 @@ html[data-theme="contrast"]:root :is(.store-shell) {
   .store-shell #conteudo { min-height: calc(100vh - 54px); padding: 18px 14px 88px; }
   .store-shell .app-sidebar { background: var(--surface); }
   .store-shell .ob-hello { align-items: flex-start; flex-direction: column; }
-  .store-shell .ob-acts { width: 100%; justify-content: flex-start; }
+  .store-shell .ob-acts { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; }
+  .store-shell .ob-acts > * { width: 100%; min-width: 0; }
+  .store-shell .ob-acts > :last-child { grid-column: 1 / -1; }
   .store-shell .lt-form { align-items: stretch; }
   .store-shell .lt-search { flex-basis: 100%; }
   .store-shell .lt-panel { position: fixed; top: auto; right: 12px; bottom: 72px; left: 12px; width: auto; max-height: min(72vh, 560px); overflow: auto; }
