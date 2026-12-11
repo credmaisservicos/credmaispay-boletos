@@ -8,17 +8,11 @@ Objetivo: telas organizadas e previsíveis, com o mesmo rigor do banco (regra nu
 - Camadas visuais que se sobrepõem por ordem de importação: `globals.css` → `tokens.css` → `mono.css` (skin monocromático, carregado depois para vencer as páginas) → `skin.css` → CSS de área (`loja-wave`, `loja-mobile`, `store-lists`, `operador-wave`) → CSS de página.
 - Consequência: cada ajuste de tela precisa vencer o skin com seletores mais fortes, e um ajuste global muda telas sem aviso.
 
-## Visual shadcn (06/12/2026)
+## Redesign Chronicle (10/12/2026)
 
-`src/styles/shadcn.css` aplica o visual dos templates square-ui (dashboard-1) e shadcn-dashboard-landing-template: fundo branco, paleta neutra, menu lateral fixo com borda, cabeçalho com borda inferior, cartões `rounded-xl` com borda de 1 px e sombra leve, controles `rounded-md` e abas no estilo Tabs. É importado por último no layout raiz e nos layouts de área (`loja`, `operador`, `unidades`, `rua`, `cliente`), mapeia os tokens existentes e não adiciona dependência (o release por cópia exige o mesmo lockfile). Ajuste visual geral entra nesse arquivo; no celular os alvos de toque continuam com 44 px.
+O Chronicle v3.0.0 passa a ser a base visual integral do painel da loja. A decisão substitui o plano anterior de misturar referências e adaptar telas isoladas. O shell, componentes, tokens e padrões de tela do template serão copiados e adaptados ao CredMais, e o skin antigo da loja será removido conforme as rotas migrarem. A cópia integral está em `/opt/credmais-sandbox/references/chronicle-v3`; a origem, commit, licença, limites e critérios estão em [`chronicle-adoption.md`](chronicle-adoption.md).
 
-## Redesign por etapas (10/12/2026)
-
-O redesign substitui progressivamente a apresentação e a organização dos módulos atuais pelos padrões dos dois templates indicados pelo usuário, mantendo consultas, dados, regras de negócio, permissões, destinos e integrações do CredMaisPay. O Square UI serve como referência visual e estrutural; não copiar nem redistribuir seu código ou template. O Shadcn Dashboard Landing Template (Chronicle, MIT) pode fornecer padrões ou código selecionado adaptado; ao copiar código, preservar o aviso de licença MIT nos arquivos ou em `licenses/`.
-
-A etapa atual começa pelo módulo **Início da loja**. Sua composição adapta os widgets `kit/widgets/widget.tsx` do Chronicle em `src/components/store/dashboard-widgets.tsx` e `src/app/loja/page.tsx`, conectados aos dados existentes. A tela prioriza tarefas do dia, indicadores essenciais e solicitações recentes; gráficos e atalhos redundantes foram removidos. A licença MIT está preservada em `licenses/SHADCNSTORE-CHRONICLE-MIT.txt`; nenhum dado ou integração fictícia do template é usado. A regra de responsabilidade e navegação entre módulos está em [`modulos-loja.md`](modulos-loja.md).
-
-O catálogo de módulos e a lista de clientes também receberam uma primeira atualização visual, mas ainda não foram portados de módulos do template. Depois da revisão do Início no sandbox, a sequência é ajustar o shell e portar os módulos da rotina da loja por grupos; o painel do operador vem em seguida. Cada etapa deve ser conferida no sandbox antes de avançar.
+O painel usa apenas módulos, dados, ações e permissões do CredMais. As páginas e fixtures de demonstração do Chronicle não entram na experiência CredMais. Autenticação, RLS, isolamento entre lojas, unidade ativa, integrações e separação entre loja e operador permanecem como estão. Toda validação e prévia desta migração ocorrem no sandbox; produção não será alterada.
 
 ## Regras para código novo
 

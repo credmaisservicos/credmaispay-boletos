@@ -8,6 +8,7 @@ import "@/styles/operator-motion.css";
 import "./vendas.css";
 import "@/styles/units.css";
 import "@/styles/shadcn.css";
+import "@/styles/chronicle-store.css";
 import { AppShell } from "@/components/app-shell";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import { PreviewStrip } from "@/components/preview-strip";
