@@ -146,6 +146,7 @@ test("candidate verification allows public host overrides while keeping secrets 
   assert.match(script, /check_internal_login "\$candidate" "\$\{candidate_hosts\[@\]:2\}"/);
   assert.match(script, /siteHost \+ " public root"/);
   assert.match(script, /customerHost \+ " customer portal"/);
+  assert.match(script, /docker exec -i "\$candidate" node - "\$site_host"/);
   assert.match(script, /assert\.equal\(operator\.status, 307\)/);
 });
 

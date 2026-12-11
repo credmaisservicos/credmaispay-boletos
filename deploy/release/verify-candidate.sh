@@ -157,7 +157,7 @@ site_host=${candidate_hosts[0]}
 customer_host=${candidate_hosts[1]}
 admin_host=${candidate_hosts[2]}
 check_internal_login "$candidate" "${candidate_hosts[@]:2}"
-docker exec "$candidate" node - "$site_host" "$customer_host" "$admin_host" <<'JS'
+docker exec -i "$candidate" node - "$site_host" "$customer_host" "$admin_host" <<'JS'
 const assert = require("node:assert/strict");
 const [siteHost, customerHost, adminHost] = process.argv.slice(2);
 async function check() {
