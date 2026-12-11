@@ -140,3 +140,28 @@ test("payment review honors both the server state and older open proof requests"
   ];
   assert.deepEqual([...proofPendingSales({ purchases, requests })].sort(), ["a", "b", "d"]);
 });
+
+test("the customer calendar uses the CredCompras name and keeps existing event identifiers", async () => {
+  const { GET } = loadTs("src/app/api/cliente/calendario/route.ts", {
+    "@/lib/customer/session": {
+      loadCustomerOverview: async () => ({}),
+      openItems: () => [{
+        key: "sale-1-1",
+        due_on: "2026-12-20",
+        amount_cents: 15000,
+        label: "Parcela 1/1",
+        purchase: { product: "Produto QA" },
+      }],
+    },
+  }, { STORE_HOST: "credcompras.com" });
+
+  const response = await GET();
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("content-disposition"), 'attachment; filename="vencimentos-credcompras.ics"');
+  const lines = (await response.text()).split("\r\n");
+  assert.ok(lines.includes("PRODID:-//CredCompras//Crediario//PT"));
+  assert.ok(lines.includes("X-WR-CALNAME:CredCompras - vencimentos"));
+  assert.ok(lines.includes("UID:sale-1-1@credmaispay"));
+  assert.ok(lines.some(line => line.startsWith("SUMMARY:Vencimento CredCompras:")));
+  assert.ok(lines.some(line => line.endsWith("https://credcompras.com/cliente")));
+});
