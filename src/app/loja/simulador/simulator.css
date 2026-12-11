@@ -1,0 +1,84 @@
+.simulator-module { container-type: inline-size; overflow-wrap: anywhere; }
+
+.simulator-module :is(.sim-workspace, .sim-grid) { display: grid; min-width: 0; gap: 1rem; }
+.simulator-module .sim-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; }
+
+.simulator-module :is(.form-field, .store-filter-field) :is(input:not([type="range"]), select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.simulator-module .sim-range { width: 100%; accent-color: var(--brand); }
+.simulator-module .sim-range-scale { display: flex; justify-content: space-between; gap: 0.375rem; }
+.simulator-module :is(.sim-label, .sim-muted, .sim-range-scale) { color: var(--muted); font-size: 0.8125rem; }
+
+.simulator-module .sim-result {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--chronicle-card-radius);
+  background: var(--surface-soft);
+}
+
+.simulator-module .sim-price {
+  font-family: var(--chronicle-mono);
+  font-size: clamp(1.125rem, 3cqi, 2rem);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.simulator-module .sim-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); gap: 0.5rem; }
+.simulator-module .sim-plans label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+.simulator-module .sim-plans label:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.simulator-module .sim-plans input { flex: none; margin-top: 0.125rem; accent-color: var(--brand); }
+.simulator-module .sim-plans small { display: block; color: var(--muted); }
+
+.simulator-module .sim-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.simulator-module .sim-actions .chronicle-button { white-space: normal; }
+.simulator-module .sim-disclosure { min-height: 2.25rem; align-content: center; cursor: pointer; font-weight: 600; }
+
+.simulator-module :is(.sim-comparison, .sim-financial-summary) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.simulator-module :is(.sim-comparison > *, .sim-financial-summary > div) {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--chronicle-card-radius);
+  background: var(--surface-soft);
+}
+.simulator-module .sim-comparison .is-on { border-color: var(--brand); }
+.simulator-module .sim-comparison small { color: var(--muted); }
+.simulator-module :is(.sim-comparison strong, .sim-financial-summary dd) { margin: 0; font-family: var(--chronicle-mono); }
+.simulator-module .sim-meter { display: block; height: 0.25rem; background: var(--line); border-radius: 1rem; }
+.simulator-module .sim-meter i { display: block; height: 100%; background: var(--brand); border-radius: inherit; }
+.simulator-module .sim-explainer { display: grid; gap: 0.5rem; padding-inline-start: 1.25rem; }
+.simulator-module .sim-table { border: 1px solid var(--line); border-radius: var(--chronicle-card-radius); }
+.simulator-module .sim-table thead { background: var(--surface-soft); }
+
+@container (width < 48rem) {
+  .simulator-module .sim-grid { grid-template-columns: minmax(0, 1fr); }
+}

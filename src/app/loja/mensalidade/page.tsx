@@ -1,8 +1,9 @@
+import { ModalAction } from "@/components/modal-action";
 import { PendingSubmit } from "@/components/pending-submit";
 import Link from "next/link";
 import QRCode from "qrcode";
 import "./mensalidade.css";
-import { CheckCircle2, QrCode, ReceiptText } from "lucide-react";
+import { CheckCircle2, Maximize2, QrCode, ReceiptText } from "lucide-react";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { CopyButton } from "@/components/copy-button";
 import { RetryButton } from "@/components/retry-button";
@@ -27,7 +28,12 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   if (!storeCan(membership, "mensalidade_ler")) {
     // A blocked store sends every page here; staff without the finance profile get a message instead of a redirect loop.
     if (!blocked) redirect("/loja?permissao=1");
-    return <div className="page-content ob-page"><header className="ob-hello om-rise"><div><p>Financeiro · Mensalidade</p><h1>Loja com acesso limitado</h1></div><div className="ob-acts"><Link className="ob-btn" href="/loja/suporte">Falar com a CredMaisPay</Link></div></header><section className="ob-card ob-dark"><h2>A taxa de adesão está em atraso</h2><p>Peça ao responsável da loja para conferir e pagar a taxa de adesão. O painel volta a funcionar assim que o pagamento for confirmado.</p></section></div>;
+    return <div className="chronicle-page finance-module">
+      <FinanceHeading chronicle title="Loja com acesso limitado" description="Financeiro · Mensalidade">
+        <Link className="chronicle-button" href="/loja/suporte">Falar com a CredMaisPay</Link>
+      </FinanceHeading>
+      <section className="chronicle-widget"><h2>A taxa de adesão está em atraso</h2><p>Peça ao responsável da loja para conferir e pagar a taxa de adesão. O painel volta a funcionar assim que o pagamento for confirmado.</p></section>
+    </div>;
   }
   const canPay = storeCan(membership, "mensalidade_pagar");
   const params = await searchParams;
@@ -54,9 +60,9 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
   // Pix QR drawn on the server from the code Asaas returned; nothing is generated without a real charge.
   const qrs = new Map(await Promise.all(open.filter((fee) => fee.pix_copy_paste && isFutureInstant(fee.charge_expires_at)).map(async (fee) => [fee.id, await QRCode.toString(fee.pix_copy_paste!, { type: "svg", margin: 1, errorCorrectionLevel: "M" })] as const)));
 
-  return <div className="page-content ob-page mn-page">
-    <FinanceHeading title="Mensalidade" backHref={blocked || billingCheckError ? undefined : "/loja/financeiro"} description="Pague a adesão e as mensalidades da unidade.">
-      {open.length > 0 && <Link className="ob-btn is-dark" href="#pagamentos">{blocked ? "Ver cobrança de adesão" : "Ver cobranças em aberto"}</Link>}
+  return <div className="chronicle-page finance-module mn-page">
+    <FinanceHeading chronicle title="Mensalidade" backHref={blocked || billingCheckError ? undefined : "/loja/financeiro"} description="Pague a adesão e as mensalidades da unidade.">
+      {open.length > 0 && <Link className="chronicle-button" data-primary href="#pagamentos">{blocked ? "Ver cobrança de adesão" : "Ver cobranças em aberto"}</Link>}
       {!blocked && !billingCheckError && <Link className="button-secondary" href="/loja/financeiro/projecao">Projetar pagamentos</Link>}
       <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link>
     </FinanceHeading>
@@ -70,24 +76,27 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
       { label: "Acesso da unidade", value: billingCheckError ? "Indisponível" : blocked ? "Bloqueado" : "Liberado", detail: billingCheckError ? "Atualize para confirmar o acesso" : blocked ? "Aguardando confirmação da taxa de adesão" : "Acesso disponível conforme seu perfil" },
     ]} />
 
-    <nav className="ob-chips" aria-label="Seções da mensalidade">
+    <nav className="finance-sections" aria-label="Seções da mensalidade">
       <Link className="ob-chip" href="#pagamentos">Situação do pagamento</Link>
       <Link className="ob-chip" href="#historico">Histórico</Link>
       <Link className="ob-chip" href="#mn-plan-title">Seu plano</Link>
     </nav>
     <div className="mn-layout">
     <div className="mn-main" id="pagamentos">
-    {open.length === 0 && !error && <section className="ob-card mn-clear om-rise"><svg className="mn-check" viewBox="0 0 120 120" aria-hidden><circle cx="60" cy="60" r="52" pathLength="1000" className="om-draw" /><path d="M38 62 l15 15 l30 -32" pathLength="1000" className="om-draw" style={{ animationDelay: ".5s" }} /></svg><div><h2>{(fees ?? []).length === 0 && billingStart && billingStart > today ? "Período grátis" : "Tudo em dia"}</h2><p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> {(fees ?? []).length === 0 && billingStart && billingStart > today ? `Período grátis até ${formatDay(billingStart)}. Nesse dia vencem a taxa de adesão e a primeira mensalidade.` : "Nenhuma cobrança em aberto."}</p><p className="ob-quiet">Quando vencer a próxima, ela aparece aqui com o QR code do Pix e a baixa é automática.</p></div></section>}
+    {open.length === 0 && !error && <section className="chronicle-widget mn-clear om-rise"><svg className="mn-check" viewBox="0 0 120 120" aria-hidden><circle cx="60" cy="60" r="52" pathLength="1000" className="om-draw" /><path d="M38 62 l15 15 l30 -32" pathLength="1000" className="om-draw" style={{ animationDelay: ".5s" }} /></svg><div><h2>{(fees ?? []).length === 0 && billingStart && billingStart > today ? "Período grátis" : "Tudo em dia"}</h2><p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> {(fees ?? []).length === 0 && billingStart && billingStart > today ? `Período grátis até ${formatDay(billingStart)}. Nesse dia vencem a taxa de adesão e a primeira mensalidade.` : "Nenhuma cobrança em aberto."}</p><p className="ob-quiet">Quando vencer a próxima, ela aparece aqui com o QR code do Pix e a baixa é automática.</p></div></section>}
     {open.map((fee, index) => {
       const overdue = fee.due_on < today;
       const pixActive = Boolean(fee.pix_copy_paste) && isFutureInstant(fee.charge_expires_at);
-      return <section key={fee.id} className={`detail-card mn-invoice${index === 0 ? " mn-invoice-first" : ""} ${overdue ? "fee-overdue" : "action-card"}`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h2>{feeTitle(fee.kind, fee.reference_month)}</h2><strong className="mn-value">{formatCents(Number(fee.amount_cents))}</strong><p className="mt-1.5 text-sm text-muted">Vencimento em {formatDay(fee.due_on)}</p>{fee.kind === "setup" && !blocked && <p className="mt-1 text-xs font-semibold text-[var(--bad)]">Sem pagamento, a loja é bloqueada em {formatDay(blockOn(fee))}.</p>}</div>
+      return <section key={fee.id} className={`chronicle-widget mn-invoice${index === 0 ? " mn-invoice-first" : ""}${overdue ? " mn-invoice-overdue" : ""}`}>
+        <div className="chronicle-widget-header mn-invoice-header">
+          <div><h2>{feeTitle(fee.kind, fee.reference_month)}</h2><p>Vencimento em {formatDay(fee.due_on)}</p></div>
           <div className="inline-actions">
             <span className={`status-pill ${overdue ? "status-declined" : "status-pending"}`}>{overdue ? "Em atraso" : "Em aberto"}</span>
             <Link className="row-subtle-link" href={"/loja/suporte?novo=1&mensalidade=" + fee.id + "#novo"}>Pedir ajuda</Link>
           </div>
+        </div>
+        <div className="chronicle-widget-value"><strong>{formatCents(Number(fee.amount_cents))}</strong>
+          {fee.kind === "setup" && !blocked && <span className="mn-block-note">Sem pagamento, a loja é bloqueada em {formatDay(blockOn(fee))}.</span>}
         </div>
         {canPay && <div className="fee-pay">
           {pixActive ? <div className="pix-box mn-pix">
@@ -95,7 +104,17 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
             <div className="mn-code">
               <label htmlFor={`fee-pix-${fee.id}`}>Pix copia e cola · {formatCents(Number(fee.amount_cents))}</label>
               <textarea id={`fee-pix-${fee.id}`} readOnly value={fee.pix_copy_paste!} rows={4} />
-              <div className="inline-actions"><CopyButton value={fee.pix_copy_paste!} label="Copiar código Pix" className="button-primary mn-copy" /><RetryButton label="Verificar pagamento" pendingLabel="Verificando pagamento…" /></div>
+              <div className="chronicle-header-actions">
+                <CopyButton value={fee.pix_copy_paste!} label="Copiar código Pix" className="button-primary mn-copy" />
+                {qrs.get(fee.id) && <ModalAction label={<><Maximize2 size={16} aria-hidden /> Ampliar QR</>} title="QR do pagamento"
+                  subtitle={`${feeTitle(fee.kind, fee.reference_month)} · ${formatCents(Number(fee.amount_cents))}`} triggerClassName="chronicle-button">
+                  <figure className="mn-qr-wrap mn-qr-dialog">
+                    <div className="mn-qr" role="img" aria-label="QR code do Pix da mensalidade" dangerouslySetInnerHTML={{ __html: qrs.get(fee.id)! }} />
+                    <figcaption>Aponte a câmera do app do banco para o QR.</figcaption>
+                  </figure>
+                </ModalAction>}
+                <RetryButton label="Verificar pagamento" pendingLabel="Verificando pagamento…" />
+              </div>
               <small className="text-muted mn-wait"><span className="om-live" aria-hidden /> Aguardando confirmação do banco · válido até {formatDateTime(fee.charge_expires_at!)}</small>
               <small className="text-muted">No app do banco, entre em Pix › Pix copia e cola e cole o código. A baixa é automática.</small>
             </div>
@@ -108,8 +127,8 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
       </section>;
     })}
 
-    <section id="historico" className="ob-card om-rise">
-      <div className="ob-head"><div><h2>Histórico de cobranças</h2><p>{error ? "Histórico indisponível" : `${fees?.length ?? 0} registro(s) · até 36 cobranças`}</p></div></div>
+    <section id="historico" className="chronicle-widget om-rise">
+      <div className="chronicle-widget-header"><div><h2>Histórico de cobranças</h2><p>{error ? "Histórico indisponível" : `${fees?.length ?? 0} registro(s) · até 36 cobranças`}</p></div></div>
       {(fees ?? []).length === 0 && !error && <p className="ob-ghost">Nenhuma cobrança ainda. Taxa de adesão e mensalidade começam no fim do período grátis e aparecem aqui, mês a mês.</p>}
       {(fees ?? []).length > 0 && <div className="overflow-x-auto"><table className="data-table store-cards min-w-[560px]">
         <thead><tr><th>Cobrança</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Pago em</th></tr></thead>
@@ -131,7 +150,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
     <p className="text-sm">Dúvida sobre a cobrança? <Link className="table-link" href="/loja/suporte">Falar com a CredMaisPay</Link></p>
     </div>
     <aside className="mn-side">
-    <section className="ob-card om-rise" aria-labelledby="mn-plan-title"><h2 id="mn-plan-title">Seu plano</h2>
+    <section className="chronicle-widget om-rise" aria-labelledby="mn-plan-title"><h2 id="mn-plan-title">Seu plano</h2>
       <dl className="mn-plan om-stagger">
         <div><dt>Mensalidade</dt><dd>{monthlyFeeCents === null ? "—" : monthlyFeeCents > 0 ? formatCents(monthlyFeeCents) : "Isenta"}</dd></div>
         <div><dt>Adesão (uma vez)</dt><dd>{settings ? formatCents(Number(settings.setup_fee_cents)) : "—"}</dd></div>
@@ -141,7 +160,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
       {planUnavailable && <ErrorNote retry>Não foi possível confirmar todas as condições do plano.</ErrorNote>}
       <Link className="ob-chip" href="/loja/tutorial/mensalidade">Guia da mensalidade</Link>
     </section>
-    {!error && (fees ?? []).length > 0 && <section className="ob-card om-rise" aria-labelledby="fee-months-title"><h2 id="fee-months-title">Últimas cobranças</h2>
+    {!error && (fees ?? []).length > 0 && <section className="chronicle-widget om-rise" aria-labelledby="fee-months-title"><h2 id="fee-months-title">Últimas cobranças</h2>
       <ol className="fee-months om-stagger">{[...(fees ?? [])].sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(-12).map((fee) => { const state = fee.status === "paid" ? "is-paid" : fee.due_on < today ? "is-late" : "is-open"; return <li key={fee.id} className={state} title={`${formatCents(Number(fee.amount_cents))} · vence ${formatDay(fee.due_on)}`}>
         <small>{fee.kind === "setup" ? "Adesão" : `${(fee.reference_month ?? fee.due_on).slice(5, 7)}/${(fee.reference_month ?? fee.due_on).slice(2, 4)}`}</small><strong>{formatCents(Number(fee.amount_cents))}</strong><span>{state === "is-paid" ? "Paga" : state === "is-late" ? "Em atraso" : "Em aberto"}</span>
       </li>; })}</ol>

@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cancelNetworkStockTransfer, createNetworkStockTransfer } from "@/app/actions/network-stock";
+import { ModalAction } from "@/components/modal-action";
 import { ConfirmAction } from "@/components/confirm-action";
-import { FinanceHeading } from "@/components/finance-workspace";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
 import { TableScroll } from "@/components/ui/data-table";
@@ -47,8 +49,8 @@ export default async function NetworkStockPage({ searchParams }: { searchParams:
   const name = new Map(units.map((unit) => [unit.store_id, networkUnitLabel(unit)]));
   const errorText = typeof params.erro === "string" && Object.hasOwn(ERRORS, params.erro) ? ERRORS[params.erro] : null;
 
-  return <div className="units-main">
-    <FinanceHeading title="Estoque da rede" description="Veja quanto cada unidade tem de um produto e envie peças de uma unidade para outra. A unidade que recebe confirma a chegada em Produtos › Estoque." />
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Estoque da rede" description="Veja quanto cada unidade tem de um produto e envie peças de uma unidade para outra. A unidade que recebe confirma a chegada em Produtos › Estoque." />
     {units.length > 0 && <NetworkNavigation current="estoque" />}
     {networkError && <p className="panel-error" role="alert">Não foi possível confirmar a administração da rede. <RetryButton /></p>}
     {!networkError && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>
@@ -83,7 +85,8 @@ export default async function NetworkStockPage({ searchParams }: { searchParams:
             </table></TableScroll>
             {product.units.length < 2 ? <p className="status-explainer">Para transferir, o produto precisa estar no catálogo de outra unidade. Publique pela tela Catálogo.</p>
               : sources.length === 0 ? <p className="status-explainer">Nenhuma unidade tem saldo para enviar.</p>
-              : <form action={createNetworkStockTransfer} className="form-grid">
+              : <div><ModalAction key={randomUUID()} label="Transferir estoque" subtitle={product.name} triggerClassName="chronicle-button" wide>
+              <form action={createNetworkStockTransfer} className="form-grid">
                 <input type="hidden" name="produto" value={product.key} /><input type="hidden" name="q" value={search} />
                 <div className="form-field"><label htmlFor={`from-${product.key}`}>Sai de</label><select id={`from-${product.key}`} name="origem" required defaultValue="">
                   <option value="" disabled>Escolha</option>{sources.map((unit) => <option key={unit.store_id} value={unit.store_id}>{name.get(unit.store_id)} ({unit.stock_qty})</option>)}</select></div>
@@ -94,7 +97,7 @@ export default async function NetworkStockPage({ searchParams }: { searchParams:
                 <div className="form-field"><label htmlFor={`qty-${product.key}`}>Quantidade</label><input id={`qty-${product.key}`} name="quantidade" type="number" min={1} max={10000} step={1} defaultValue={1} required inputMode="numeric" /></div>
                 <div className="form-field form-field-wide"><label htmlFor={`note-${product.key}`}>Observação (opcional)</label><input id={`note-${product.key}`} name="observacao" maxLength={280} placeholder="Ex.: cliente aguardando na filial" /></div>
                 <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Enviando…">Enviar peças</PendingSubmit></div>
-              </form>}
+              </form></ModalAction></div>}
           </li>;
         })}</ul>}
 

@@ -2,11 +2,14 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import styles from "./finance-workspace.module.css";
+import { PageHeader } from "./chronicle/page-header";
 
-export function FinanceHeading({ title, description, backHref, children }: { title: string; description?: string; backHref?: string; children?: ReactNode }) {
+export function FinanceHeading({ title, description, backHref, chronicle = false, children }: { title: string; description?: string; backHref?: string; chronicle?: boolean; children?: ReactNode }) {
+  const back = backHref && <Link className={styles.back} href={backHref}><ChevronLeft size={16} aria-hidden /> Financeiro</Link>;
+  if (chronicle) return <PageHeader title={title} description={description} lead={back} actions={children} />;
   return <header className={styles.heading}>
     <div>
-      {backHref && <Link className={styles.back} href={backHref}><ChevronLeft size={16} aria-hidden /> Financeiro</Link>}
+      {back}
       <h1>{title}</h1>
       {description && <p>{description}</p>}
     </div>

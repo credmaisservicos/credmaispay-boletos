@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { Search } from "lucide-react";
+import { StoreCrumb } from "@/components/store/store-crumb";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requestCustomerDuplicateReview } from "@/app/actions/customer-duplicate-review";
@@ -36,32 +38,33 @@ export default async function DuplicateCustomerPage({ params, searchParams }: {
   if (!customer && !error) notFound();
   const notice = query.erro && Object.hasOwn(errors, query.erro) ? errors[query.erro] : null;
   const candidates = (results?.data ?? []) as Candidate[];
-  return <div className="page-content ob-page">
-    <header className="ob-hello"><div><Link className="row-subtle-link" href={`/loja/clientes/${id}`}>Voltar à ficha</Link><h1>Pedir revisão para mesclagem</h1>
-      {customer && <p>{customer.full_name} · CPF {hideCpf(customer.cpf)}</p>}</div></header>
+  return <div className="chronicle-page chronicle-queue customers-module">
+    <PageHeader title="Pedir revisão para mesclagem" description={customer ? `${customer.full_name} · CPF ${hideCpf(customer.cpf)}` : undefined}
+      lead={<StoreCrumb parent="Ficha do cliente" href={`/loja/clientes/${id}`}>Revisão de duplicados</StoreCrumb>} />
     {error && <ErrorNote retry>Não foi possível carregar a ficha.</ErrorNote>}
     {notice && <ErrorNote>{notice}</ErrorNote>}
-    {customer && <section className="ob-card grid gap-3">
+    {customer && <section className="chronicle-widget customer-review">
       <p>A CredMaisPay confere os cadastros pelo chamado. Os dados e os históricos permanecem disponíveis durante a revisão.</p>
-      <form method="get" role="search" className="inline-actions">
-        <label className="form-field">Nome no segundo cadastro<input name="q" type="search" defaultValue={search} minLength={2} maxLength={80} required /></label>
-        <button className="button-secondary" type="submit">Buscar na unidade</button>
+      <form method="get" role="search" aria-label="Buscar outro cadastro" className="lt-form">
+        <label className="lt-search"><Search size={16} aria-hidden /><span className="screen-reader-only">Nome no segundo cadastro</span><input name="q" type="search" defaultValue={search} placeholder="Nome no segundo cadastro" minLength={2} maxLength={80} required /></label>
+        <button className="lt-submit" type="submit">Buscar na unidade</button>
       </form>
       {results?.error && <ErrorNote retry>Não foi possível consultar os cadastros desta unidade.</ErrorNote>}
       {results?.data?.length === 0 && <p>Nenhum outro cadastro nesta busca.</p>}
       {(results?.count ?? 0) > pageSize && <p>Mostrando os primeiros {pageSize} cadastros. Refine o nome para localizar a ficha.</p>}
-      {candidates.length > 0 && <form action={requestCustomerDuplicateReview} className="decision-form">
-        <fieldset disabled={preview} className="grid gap-2"><legend>Cadastros para conferir</legend>
+      {candidates.length > 0 && <form action={requestCustomerDuplicateReview} className="decision-form customer-review-form">
+        <fieldset disabled={preview} className="customer-review-choices"><legend>Selecione o cadastro para revisão</legend>
           <input type="hidden" name="customer" value={customer.id} />
-          {candidates.map(row => <label className="cancel-confirm" key={row.id}>
-            <input type="radio" name="other" value={row.id} required /> {row.full_name} · CPF {hideCpf(row.cpf)}{row.archived_at ? " · Arquivado" : ""}
+          {candidates.map(row => <label className="customer-review-choice" key={row.id}>
+            <input type="radio" name="other" value={row.id} required />
+            <span><strong>{row.full_name}</strong><small>CPF {hideCpf(row.cpf)}{row.archived_at ? " · Arquivado" : ""}</small></span>
           </label>)}
           <label className="form-field">Por que os cadastros parecem duplicados?
             <select name="reason" required defaultValue=""><option value="" disabled>Escolha um motivo</option>
               {Object.entries(DUPLICATE_REVIEW_REASONS).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
             </select>
           </label>
-          {!preview && <PendingSubmit className="button-primary" pendingLabel="Abrindo chamado…">Pedir revisão ao operador</PendingSubmit>}
+          {!preview && <div><PendingSubmit className="button-primary" pendingLabel="Abrindo chamado…">Pedir revisão ao operador</PendingSubmit></div>}
         </fieldset>
         {preview && <p>A abertura do chamado está disponível ao entrar no painel da loja.</p>}
       </form>}

@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { ModalAction } from "@/components/modal-action";
 import { saveNetworkUnitContacts } from "@/app/actions/network-contacts";
 import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
@@ -21,9 +24,8 @@ export default async function NetworkContactsPage({ searchParams }: { searchPara
   const { client } = await requireRole(["store_admin", "store_staff"]);
   const [query, { data, error }] = await Promise.all([searchParams, client.rpc("network_unit_contacts")]);
   const units = (data ?? []) as UnitContact[];
-  return <div className="units-main">
-    <div><h1>Dados das filiais</h1>
-      <p className="units-lead">Telefone, e-mail e WhatsApp de cada unidade da rede. Razão social, documento e endereço são conferidos pela CredMaisPay no cadastro.</p></div>
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Dados das filiais" description="Gerencie o telefone, o e-mail e o WhatsApp de cada unidade da rede." />
     {units.length > 0 && <NetworkNavigation current="dados" />}
     {error && <p className="panel-error" role="alert">Não foi possível carregar as unidades. <RetryButton /></p>}
     {!error && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>
@@ -35,6 +37,12 @@ export default async function NetworkContactsPage({ searchParams }: { searchPara
         <div><h3>{unit.is_head_office ? "Matriz" : unit.name}{unit.neighborhood ? ` · ${unit.neighborhood}` : ""}</h3>
           <p>{unit.address ?? [unit.city, unit.state].filter(Boolean).join("/")}</p></div>
         {query.salvo === unit.store_id && <p className="info-banner" role="status">Dados salvos.</p>}
+        <dl className="unit-contact-list">
+          <div><dt>Telefone</dt><dd>{unit.phone || "Não informado"}</dd></div>
+          <div><dt>E-mail</dt><dd>{unit.email || "Não informado"}</dd></div>
+          <div><dt>WhatsApp da ficha online</dt><dd>{unit.whatsapp || "Não informado"}</dd></div>
+        </dl>
+        <div><ModalAction key={randomUUID()} label="Editar contatos" subtitle={unit.name} triggerClassName="chronicle-button" defaultOpen={Boolean(failed)}>
         {failed && <p className="form-error" role="alert">{failed}</p>}
         <form action={saveNetworkUnitContacts} className="grid gap-3">
           <input type="hidden" name="store_id" value={unit.store_id} />
@@ -43,6 +51,7 @@ export default async function NetworkContactsPage({ searchParams }: { searchPara
           <label className="form-field">WhatsApp da ficha online<input name="whatsapp" inputMode="tel" defaultValue={unit.whatsapp ?? ""} maxLength={20} placeholder="DDD e número" autoComplete="off" /></label>
           <div><PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar dados</PendingSubmit></div>
         </form>
+        </ModalAction></div>
       </li>;
     })}</ul>
   </div>;

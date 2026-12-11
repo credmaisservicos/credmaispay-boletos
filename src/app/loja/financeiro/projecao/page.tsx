@@ -20,21 +20,20 @@ export default async function StoreCashForecastPage({ searchParams }: { searchPa
   const rows = data ? forecastBuckets(data.days, period, weekly) : [];
   const subtotal = (value: number | null) => value === null ? "—" : formatCents(value);
   const canGoToFinance = (["repasses_ler", "caixa_ler", "financeiro_ler"] as const).some(cap => storeCan(membership, cap));
-  return <div className="page-content store-list-page ob-page">
-    <FinanceHeading title="Projeção de caixa" description={storeName} backHref={canGoToFinance ? "/loja/financeiro" : undefined}>
+  return <div className="chronicle-page finance-module store-list-page">
+    <FinanceHeading chronicle title="Projeção de caixa" description={storeName} backHref={canGoToFinance ? "/loja/financeiro" : undefined}>
       {data?.can_advances && <Link className="button-secondary" href="/loja/repasses">Ver antecipações</Link>}
       {data?.can_fees && <Link className="button-secondary" href="/loja/mensalidade">Ver mensalidade</Link>}
-      {data?.can_topups && <Link className="button-secondary" href="/loja/consultas/recarga#pix-ativos">Ver recargas</Link>}
     </FinanceHeading>
-    <section className="ob-card" aria-labelledby="cash-forecast-title">
-      <div className="ob-head"><h2 id="cash-forecast-title">Entradas e pagamentos previstos</h2></div>
+    <section className="chronicle-widget" aria-labelledby="cash-forecast-title">
+      <div className="chronicle-widget-header"><h2 id="cash-forecast-title">Entradas e pagamentos previstos</h2></div>
       <form className="store-filter-grid" method="get" action={path}>
         {weekly && <input type="hidden" name="visao" value="semana" />}
         <label className="store-filter-field">Data inicial<input type="date" name="de" defaultValue={period.from} min={today} max={period.limit} required /></label>
         <label className="store-filter-field">Data final<input type="date" name="ate" defaultValue={period.to} min={today} max={period.limit} required /></label>
         <div className="inline-actions"><button className="button-secondary" type="submit">Consultar período</button></div>
       </form>
-      {period.valid && <nav className="ob-chips" aria-label="Agrupamento da projeção">
+      {period.valid && <nav className="finance-sections" aria-label="Agrupamento da projeção">
         <Link className="ob-chip" href={viewHref(false)} aria-current={!weekly ? "true" : undefined}>Por dia</Link>
         <Link className="ob-chip" href={viewHref(true)} aria-current={weekly ? "true" : undefined}>Por semana</Link>
       </nav>}
@@ -61,7 +60,7 @@ export default async function StoreCashForecastPage({ searchParams }: { searchPa
           </table></div>}
         </>}
     </section>
-    {data && (data.can_advances || data.can_fees) && <section className="store-report-section" aria-labelledby="separate-items-title">
+    {data && (data.can_advances || data.can_fees) && <section className="chronicle-widget store-report-section" aria-labelledby="separate-items-title">
       <h2 id="separate-items-title">Itens sem nova data prevista</h2>
       <FinanceSummary label="Valores fora da projeção do período" metrics={[
         ...(data.can_advances ? [{ label: "Antecipações sem previsão futura", value: subtotal(data.undated_advances_cents), detail: "Em aprovação, vencidas ou em revisão", href: "/loja/repasses#extrato" }] : []),

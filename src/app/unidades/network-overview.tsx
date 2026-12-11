@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { RankBars } from "@/components/charts";
-import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { TableScroll } from "@/components/ui/data-table";
+import { FinanceSummary } from "@/components/finance-workspace";
 import { RetryButton } from "@/components/retry-button";
 import { UnitSelectButton, type UnitDestination } from "@/components/store/unit-select-button";
 import { requireRole } from "@/lib/auth/access";
@@ -32,10 +34,11 @@ type Scope = "unidades" | "pendencias" | "resumo" | "estoque" | "recados" | "pad
 export function NetworkNavigation({ current, filters }: { current?: Scope; filters?: Filters }) {
   const period = filters ? { ...filters, category: undefined, status: undefined, page: undefined } : undefined;
   const link = (scope: Scope, href: string, label: string) => <Link key={scope} className="unit-period" aria-current={current === scope ? "true" : undefined} href={href}>{label}</Link>;
-  const tools: [Scope, string, string][] = [["unidades", "/unidades", "Abrir o Balcão de uma loja"], ["dados", "/unidades/dados", "Dados das filiais"], ["catalogo", "/unidades/catalogo", "Catálogo"],
+  const tools: [Scope, string, string][] = [["dados", "/unidades/dados", "Dados das filiais"], ["catalogo", "/unidades/catalogo", "Catálogo"],
     ["estoque", "/unidades/estoque", "Estoque da rede"], ["recados", "/unidades/recados", "Recados"], ["metas", "/unidades/metas", "Metas"], ["padroes", "/unidades/padroes", "Padrões"]];
-  return <div className="unit-nav-wrap"><nav className="inline-actions unit-nav" aria-label="Administração das lojas">
-    {link("equipe", "/unidades/equipe", "Administração das lojas")}
+  return <div className="unit-nav-wrap"><nav className="unit-nav" aria-label="Administração das lojas">
+    {link("unidades", "/unidades", "Unidades")}
+    {link("equipe", "/unidades/equipe", "Equipe")}
     {link("pendencias", "/unidades/pendencias", "Pendências")}
     {link("solicitacoes", period ? networkHref("solicitacoes", period) : "/unidades/solicitacoes", "Solicitações e vendas")}
     {link("financeiro", period ? networkHref("financeiro", period) : "/unidades/financeiro", "Financeiro")}
@@ -133,18 +136,18 @@ export async function NetworkSummary({ client, units, filters, invalidUnit }: {
   const unitLabels = new Map(visible.map((unit) => [unit.store_id, networkUnitLabel(unit)]));
   const ranking = complete && rows && visible.length > 1 ? networkSalesRanking([...rows.values()]) : [];
   const exportLink = (format: "csv" | "ofx") => `/unidades/resumo/exportar?${summaryHref(filters).split("?")[1]}&formato=${format}`;
-  return <div className="units-main">
-      <FinanceHeading title="Resumo da rede" description="Compare vendas, propostas e antecipações da matriz e das filiais." />
+  return <div className="chronicle-page units-main">
+      <PageHeader title="Resumo da rede" description="Compare vendas, propostas e antecipações da matriz e das filiais." />
       <NetworkNavigation current="resumo" filters={unavailable ? { ...filters, unit: null } : filters} />
       <PeriodFilters filters={filters} units={units} href={summaryHref} clear={unavailable} />
       {query && !result && <p className="panel-error" role="alert">Não foi possível consultar o resumo da rede. <RetryButton /></p>}
-      {result && <section aria-labelledby="network-total-title">
+      {result && <section className="network-figures" aria-labelledby="network-total-title">
           <h2 id="network-total-title">{filters.unit ? networkUnitLabel(visible[0]) : `Total das ${visible.length} unidades`}</h2>
           <FinanceSummary label="Indicadores no período" metrics={overviewMetrics(result.totals, filters)} />
           <p className="unit-scope">Propostas pela data de criação. Antecipações creditadas pela data do crédito e as demais pela data de geração.</p>
         </section>}
       {comparison && !complete && <p className="panel-error" role="alert">Não foi possível carregar o comparativo por unidade. <RetryButton /></p>}
-      {complete && rows && <section className="units-panel min-w-0" aria-labelledby="network-by-unit-title">
+      {complete && rows && <section className="units-panel min-w-0 network-comparison" aria-labelledby="network-by-unit-title">
         <h2 id="network-by-unit-title">Comparativo por unidade</h2>
         {ranking.length > 0 && <div className="mb-4">
           <RankBars title="Volume de vendas por unidade" empty="Nenhuma venda registrada neste período." rows={ranking.map((bar) => ({
@@ -153,7 +156,7 @@ export async function NetworkSummary({ client, units, filters, invalidUnit }: {
           }))} />
           <p className="unit-scope">Crediário e balcão somados. O gráfico mostra até dez unidades com os maiores valores.</p>
         </div>}
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="network-by-unit-title">
+        <TableScroll className="network-comparison-table" label="Comparativo por unidade">
           <table className="data-table">
             <thead><tr>
               <th scope="col">Unidade</th><th scope="col">Vendas no crediário</th><th scope="col">Vendas no balcão</th>
@@ -173,7 +176,7 @@ export async function NetworkSummary({ client, units, filters, invalidUnit }: {
               </tr>;
             })}</tbody>
           </table>
-        </div>
+        </TableScroll>
         <p className="unit-scope">A aprovação usa decisões finais tomadas no período. O atraso mostra vendas ativas com parcelas do período que seguem vencidas. A CredMaisPay faz a cobrança.</p>
         {!preview && !filters.invalid && <>
           <div className="inline-actions">
@@ -210,7 +213,7 @@ function RowLink({ row, category }: { row: Item; category: string }) {
 function FinanceTotals({ rows, units, statuses }: { rows: Total[]; units: NetworkUnit[]; statuses: Record<string, string> }) {
   const activeStatuses = Object.entries(statuses).filter(([status]) => rows.some((row) => row.status === status));
   if (activeStatuses.length === 0) return null;
-  return <section aria-labelledby="network-finance-total"><h2 id="network-finance-total">Totais no período</h2>
+  return <section className="network-figures" aria-labelledby="network-finance-total"><h2 id="network-finance-total">Totais no período</h2>
     <FinanceSummary label="Totais da consulta" metrics={activeStatuses.map(([status, label]) => {
       const amount = addTotals(rows.filter((row) => row.status === status));
       return { label, value: networkCents(amount.cents), detail: countLabel(amount.count, "registro", "registros") };
@@ -229,7 +232,7 @@ export async function NetworkList({ section, searchParams }: { section: Section;
   const units = (network ?? []) as NetworkUnit[];
   const filters = readNetworkFilters(section, params);
   const title = section === "solicitacoes" ? "Solicitações e vendas da rede" : "Financeiro da rede";
-  if (accessError || units.length === 0) return <div className="units-main"><FinanceHeading title={title} />
+  if (accessError || units.length === 0) return <div className="chronicle-page units-main"><PageHeader title={title} />
       {accessError ? <p className="panel-error" role="alert">Não foi possível confirmar o acesso à rede. <RetryButton /></p>
         : <p className="panel-error" role="alert">Acesso restrito à administração da matriz.</p>}
       <Link className="button-secondary" href="/unidades">Minhas unidades</Link>
@@ -245,11 +248,10 @@ export async function NetworkList({ section, searchParams }: { section: Section;
     ? await client.rpc("store_network_fee_pix_access") : null;
   const unitOf = new Map(units.map((unit) => [unit.store_id, unit]));
   const pages = result ? Math.max(1, Math.ceil(result.total_count / 30)) : 1;
-  return <div className="units-main">
-      <FinanceHeading title={title} />
+  return <div className="chronicle-page units-main">
+      <PageHeader title={title} />
       <NetworkNavigation current={section} filters={unavailable ? { ...filters, unit: null } : filters} />
-      <section className="units-panel" aria-labelledby="network-category-title">
-        <h2 id="network-category-title">{category.label}</h2>
+      <section className="unit-category-tabs" aria-label="Categorias de registros">
         <nav className="unit-periods" aria-label="Categoria">
           {Object.entries(categories).map(([key, value]) => <Link className="unit-period" key={key}
             href={networkHref(section, filters, { category: key, status: null, page: 1 })}

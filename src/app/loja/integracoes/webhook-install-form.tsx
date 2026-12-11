@@ -1,14 +1,14 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { CopyButton } from "@/components/copy-button";
+import { IntegrationDialog, IntegrationLauncher } from "./integration-dialog";
 import { installStoreWebhook } from "./actions";
 
 export function WebhookInstallForm({ unitId, replace }: { unitId: string; replace: boolean }) {
-  const [requestId, setRequestId] = useState<string | null>(null);
-  return requestId ? <WebhookFields unitId={unitId} requestId={requestId} replace={replace} close={() => setRequestId(null)} />
-    : <button className="button-primary" type="button" onClick={() => setRequestId(crypto.randomUUID())}>
-      {replace ? "Substituir webhook" : "Configurar webhook"}
-    </button>;
+  return <IntegrationLauncher label={replace ? "Substituir webhook" : "Configurar webhook"}>
+    {(requestId, close) => <WebhookFields unitId={unitId} requestId={requestId} replace={replace} close={close} />}
+  </IntegrationLauncher>;
 }
 
 function WebhookFields({ unitId, requestId, replace, close }: {
@@ -21,16 +21,21 @@ function WebhookFields({ unitId, requestId, replace, close }: {
   const [url, setUrl] = useState("");
   const [confirmed, setConfirmed] = useState(false);
 
-  if (state.secret) return <div className="grid gap-3">
-    <p role="status">Webhook configurado. Copie o segredo agora e guarde-o no sistema que recebe as entregas.</p>
+  if (state.secret) return <IntegrationDialog title="Webhook configurado" close={close}
+    description="Copie o segredo e guarde-o no sistema que recebe as entregas.">
     <label className="form-field">Segredo de assinatura
       <input value={state.secret} readOnly spellCheck={false} autoComplete="off" className="font-mono" />
     </label>
     <p className="text-sm text-muted">O painel exibe este segredo uma única vez.</p>
-    <div><button className="button-primary" type="button" onClick={close}>Concluir</button></div>
-  </div>;
+    <div className="chronicle-header-actions">
+      <CopyButton value={state.secret} label="Copiar segredo" className="button-primary" />
+      <button className="button-secondary" type="button" onClick={close}>Concluir</button>
+    </div>
+  </IntegrationDialog>;
 
-  return <form className="grid gap-4" action={action}>
+  return <IntegrationDialog title={replace ? "Substituir webhook" : "Configurar webhook"} close={close} pending={pending}
+    description="Escolha o endereço que recebe os eventos da unidade.">
+  <form className="grid gap-4" action={action}>
     <input type="hidden" name="unidade" value={unitId} />
     <input type="hidden" name="pedido" value={requestId} />
     <label className="form-field">URL de recebimento
@@ -50,5 +55,6 @@ function WebhookFields({ unitId, requestId, replace, close }: {
       </button>
       <button className="button-secondary" type="button" disabled={pending} onClick={close}>Cancelar</button>
     </div>
-  </form>;
+  </form>
+  </IntegrationDialog>;
 }

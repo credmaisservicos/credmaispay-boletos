@@ -87,10 +87,12 @@ test("settings render per-channel controls and suppress actions when preferences
   let failure = false;
   const permissions = loadTs("src/lib/store/permissions.ts");
   const { default: Page } = loadTs("src/app/loja/notificacoes/preferencias/page.tsx", {
+    "@/components/chronicle/page-header": loadTs("src/components/chronicle/page-header.tsx", { "react/jsx-runtime": jsxRuntime }),
     "react/jsx-runtime": jsxRuntime,
     "next/link": { default: "a" },
     "./actions": { saveStoreNotificationPreference: () => {} },
     "@/components/ui": { ErrorNote: ({ children }) => jsxRuntime.jsx("aside", { children }) },
+    "@/lib/push/send": { vapidPublicKey: () => null },
     "@/components/pending-submit": { PendingSubmit: ({ children, className, disabled }) => jsxRuntime.jsx("button", { children, className, disabled }) },
     "@/lib/preview/client": { isPreviewMode: async () => false },
     "@/lib/store/context": { requireStore: async () => ({ storeId: store, storeName: "Unidade QA", membership: { role: "store_admin" }, client: {
@@ -105,6 +107,8 @@ test("settings render per-channel controls and suppress actions when preferences
   const html = await render();
   assert.match(html, /Unidade QA.*Pausar push.*Lembrete de bloqueio.*Pausar push.*Ativar e-mail.*Resumo mensal.*Pausar e-mail/);
   assert.match(html, /WhatsApp ainda não estão disponíveis/);
+  assert.match(html, /Push neste aparelho/);
+  assert.doesNotMatch(html, /href="\/loja\/conta"/);
   failure = true;
   const unavailable = await render();
   assert.match(unavailable, /Não foi possível carregar suas preferências/);

@@ -21,6 +21,7 @@ export function BulkSelectAll() {
   const [state, setState] = useState({ all: false, some: false });
   useEffect(() => {
     const sync = () => { const list = boxes(), on = list.filter((box) => box.checked).length; setState({ all: list.length > 0 && on === list.length, some: on > 0 && on < list.length }); };
+    sync();
     document.addEventListener("change", sync);
     return () => document.removeEventListener("change", sync);
   }, []);
@@ -45,20 +46,22 @@ export function BulkActions({ query }: { query: string }) {
   }, []);
   const hidden = [...new URLSearchParams(query)].filter(([key]) => key !== "pagina" && key !== "ver");
   const drafts = () => boxes().filter((box) => box.checked && box.dataset.draft === "1").map((box) => box.value);
-  return <div className="lv-bulk" role="group" aria-label="Ações com as selecionadas">
-    <form id={FORM} method="get" action="/loja/solicitacoes/exportar">
+  const selectionLabel = count.rows ? `${count.rows} ${count.rows === 1 ? "selecionada" : "selecionadas"}` : "";
+  return <>
+    <form id={FORM} method="get" action="/loja/solicitacoes/exportar" hidden>
       {hidden.map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
     </form>
-    <p className="ob-quiet" aria-live="polite">{count.rows ? `${count.rows} selecionada(s)` : "Marque as linhas para agir em várias de uma vez."}</p>
-    <button className="ob-btn" type="submit" form={FORM} disabled={!count.rows}><Download size={16} aria-hidden /> Exportar selecionadas</button>
-    {count.drafts > 0
-      ? <ModalAction label={`Descartar rascunhos selecionados (${count.drafts})`} tone="danger" triggerClassName="ob-btn">
+    <span className="screen-reader-only" role="status">{selectionLabel || "Nenhuma solicitação selecionada"}</span>
+    {count.rows > 0 && <div className="request-selection" role="group" aria-label="Ações com as selecionadas">
+      <strong aria-hidden="true">{selectionLabel}</strong>
+      <button className="chronicle-button" type="submit" form={FORM}><Download size={16} aria-hidden /> Exportar selecionadas</button>
+      {count.drafts > 0 && <ModalAction label={`Descartar rascunhos (${count.drafts})`} tone="danger" triggerClassName="chronicle-button">
         <form action={(data) => { for (const id of drafts()) data.append("ids", id); return discardApplicationDrafts(data); }} className="boleto-form">
           <p className="form-microcopy !m-0">Descarta {count.drafts} rascunho(s). Somente rascunhos sem envio, análise, venda ou documentos registrados são descartados; os outros ficam como estão. Os descartados podem ser restaurados no filtro Rascunhos descartados.</p>
           <label className="cancel-confirm"><input type="checkbox" required /> Confirmo o descarte dos rascunhos selecionados</label>
           <PendingSubmit className="button-secondary button-danger !min-h-9" pendingLabel="Descartando…">Descartar rascunhos</PendingSubmit>
         </form>
-      </ModalAction>
-      : <button className="ob-btn" type="button" disabled title="Selecione pelo menos um rascunho">Descartar rascunhos selecionados</button>}
-  </div>;
+      </ModalAction>}
+    </div>}
+  </>;
 }

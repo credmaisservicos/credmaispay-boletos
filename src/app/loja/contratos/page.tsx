@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { ModalAction } from "@/components/modal-action";
+import { SettingsHeading } from "@/components/chronicle/page-header";
 import { z } from "zod";
 import { submitStoreTermsRepresentation } from "@/app/actions/store-terms-representation";
 import { requestStoreTermsClosure } from "@/app/actions/store-terms-closure";
@@ -41,26 +42,28 @@ export default async function StoreTermsPage({ searchParams }: { searchParams: P
   const upcoming = noticeSchema.safeParse(notice.data);
   const request = closureSchema.safeParse(closure.data);
   const branches = matrixHistorySchema.safeParse(matrix.data);
-  return <main className="page-content ob-page">
-    <div className="page-heading"><div><h1>Contratos da loja</h1><p>{storeName}</p></div><Link href="/loja/conta" className="button-secondary">Minha conta</Link></div>
-    {upcoming.success && <section className="detail-card mb-3" id="alteracao-contratual">
+  return <div className="settings-stack">
+    <SettingsHeading title="Contratos da loja" description={storeName} />
+    {upcoming.success && <section className="settings-card" id="alteracao-contratual">
       <h2>Alteração do contrato</h2>
       <p className="info-banner" role="status">A vigência da versão {upcoming.data.version} está prevista para {formatDay(upcoming.data.effective_on)}.</p>
-      <details><summary className="disclosure-button">Comparar condições comerciais</summary>
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="min-w-0"><h3>Versão aceita {upcoming.data.previous_version}</h3><pre className="whitespace-pre-wrap break-words font-sans text-sm">{upcoming.data.previous_annex}</pre></div>
-          <div className="min-w-0"><h3>Versão {upcoming.data.version}</h3><pre className="whitespace-pre-wrap break-words font-sans text-sm">{upcoming.data.upcoming_annex}</pre></div>
+      <div className="chronicle-header-actions">
+      <ModalAction label="Comparar condições comerciais" triggerClassName="chronicle-button" wide>
+        <div className="settings-contract-compare">
+          <div className="min-w-0"><h3>Versão aceita {upcoming.data.previous_version}</h3><pre className="settings-contract-text">{upcoming.data.previous_annex}</pre></div>
+          <div className="min-w-0"><h3>Versão {upcoming.data.version}</h3><pre className="settings-contract-text">{upcoming.data.upcoming_annex}</pre></div>
         </div>
-      </details>
-      <details><summary className="disclosure-button">Comparar contrato e anexos</summary>
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="min-w-0"><h3>Versão aceita {upcoming.data.previous_version}</h3><pre className="whitespace-pre-wrap break-words font-sans text-sm">{upcoming.data.previous_body}</pre></div>
-          <div className="min-w-0"><h3>Versão {upcoming.data.version}</h3><pre className="whitespace-pre-wrap break-words font-sans text-sm">{upcoming.data.upcoming_body}</pre></div>
+      </ModalAction>
+      <ModalAction label="Comparar contrato e anexos" triggerClassName="chronicle-button" wide>
+        <div className="settings-contract-compare">
+          <div className="min-w-0"><h3>Versão aceita {upcoming.data.previous_version}</h3><pre className="settings-contract-text">{upcoming.data.previous_body}</pre></div>
+          <div className="min-w-0"><h3>Versão {upcoming.data.version}</h3><pre className="settings-contract-text">{upcoming.data.upcoming_body}</pre></div>
         </div>
-      </details>
+      </ModalAction>
+      </div>
       {request.success && <p><a className="button-secondary" href="#encerramento">Ver pedido de encerramento</a></p>}
     </section>}
-    {pilot.data?.enabled && !parsed.success && <section className="detail-card mb-3">
+    {pilot.data?.enabled && !parsed.success && <section className="settings-card">
       <h2>Comprovar poderes de representação</h2>
       {query.prova && Object.hasOwn(uploadMessages, query.prova) && <p role={query.prova === "enviada" ? "status" : "alert"}>{uploadMessages[query.prova]}</p>}
       {proof.error ? <p className="form-error" role="alert">Não foi possível consultar o documento enviado.</p> : proof.data?.status === "approved" ? <p>Documento conferido. Acompanhe a disponibilidade do contrato nesta página.</p>
@@ -78,21 +81,27 @@ export default async function StoreTermsPage({ searchParams }: { searchParams: P
         </>}
     </section>}
     {error ? <p className="form-error" role="alert">Não foi possível consultar os contratos. Atualize a página.</p> : parsed.success ? <>
-      <section className="detail-card">
+      <section className="settings-card">
         <h2>{parsed.data.title}</h2>
         <p>Versão {parsed.data.version} · Vigência em {formatDay(parsed.data.effective_on)}.</p>
         <p>Representante responsável {parsed.data.representative_name}.</p>
-        {parsed.data.acceptance_text && !parsed.data.accepted && <details><summary className="disclosure-button">Conferir antes de assinar</summary>
-          <pre className="whitespace-pre-wrap break-words font-sans text-sm">{parsed.data.acceptance_text}</pre>
-        </details>}
-        <details id="documentos-credenciamento"><summary className="disclosure-button">Ler contrato e anexos</summary><pre className="whitespace-pre-wrap break-words font-sans text-sm">{parsed.data.body}</pre></details>
-        <details><summary className="disclosure-button">Ler condições comerciais da unidade</summary><pre className="whitespace-pre-wrap break-words font-sans text-sm">{parsed.data.annex}</pre></details>
+        <div id="documentos-credenciamento" tabIndex={-1} className="chronicle-header-actions settings-contract-documents">
+          {parsed.data.acceptance_text && !parsed.data.accepted && <ModalAction label="Conferir antes de assinar" triggerClassName="chronicle-button" wide>
+            <pre className="settings-contract-text">{parsed.data.acceptance_text}</pre>
+          </ModalAction>}
+          <ModalAction label="Ler contrato e anexos" triggerClassName="chronicle-button" wide>
+            <pre className="settings-contract-text">{parsed.data.body}</pre>
+          </ModalAction>
+          <ModalAction label="Ler condições comerciais da unidade" triggerClassName="chronicle-button" wide>
+            <pre className="settings-contract-text">{parsed.data.annex}</pre>
+          </ModalAction>
+        </div>
         {parsed.data.accepted && <p className="info-banner" role="status">O aceite desta versão está registrado.</p>}
       </section>
       {!parsed.data.accepted && <StoreTermsSigningForm key={parsed.data.id} offerId={parsed.data.id} existingChallenge={parsed.data.challenge_id} storeName={storeName} />}
-    </> : <section className="detail-card"><h2>Nenhum contrato novo disponível</h2><p>Os contratos da unidade aparecem aqui após a preparação do credenciamento pelo atendimento.</p></section>}
+    </> : <section className="settings-card"><h2>Nenhum contrato novo disponível</h2><p>Os contratos da unidade aparecem aqui após a preparação do credenciamento pelo atendimento.</p></section>}
     {history.error && <p className="form-error" role="alert">Não foi possível consultar os aceites anteriores.</p>}
-    {Boolean(history.data?.length) && <section className="detail-card mt-3">
+    {Boolean(history.data?.length) && <section className="settings-card">
       <h2>Aceites recentes</h2>
       <ul className="is-list">{history.data?.map(item => <li className="action-item" key={item.id}>
         <div><strong>Versão {item.document_version}</strong><small>Aceita em {formatDateTime(item.accepted_at)}</small></div>
@@ -100,7 +109,7 @@ export default async function StoreTermsPage({ searchParams }: { searchParams: P
       </li>)}</ul>
     </section>}
     {matrix.error && <p className="form-error" role="alert">Não foi possível consultar os aceites das filiais.</p>}
-    {branches.success && !!branches.data.length && <section className="detail-card mt-3">
+    {branches.success && !!branches.data.length && <section className="settings-card">
       <h2>Contratos das filiais</h2>
       <ul className="is-list">{branches.data.map(branch => <li className="action-item" key={branch.store_id}>
         <div><strong>{branch.store_name}</strong>
@@ -110,18 +119,20 @@ export default async function StoreTermsPage({ searchParams }: { searchParams: P
         {branch.acceptance_id && <a className="button-secondary" href={`/api/contratos-loja/${branch.acceptance_id}?unidade=${branch.store_id}`} download>Baixar PDF</a>}
       </li>)}</ul>
     </section>}
-    {(request.success || query.encerramento === "erro") && <section className="detail-card mt-3" id="encerramento">
+    {(request.success || query.encerramento === "erro") && <section className="settings-card" id="encerramento">
       <h2>Encerramento do credenciamento</h2>
-      {query.encerramento === "erro" && <p className="form-error" role="alert">Não foi possível registrar o pedido. Atualize a página e tente de novo.</p>}
+      {query.encerramento === "erro" && !request.success && <p className="form-error" role="alert">Não foi possível registrar o pedido. Atualize a página e tente de novo.</p>}
       {request.success && (request.data.requested_at
         ? <p role="status">Pedido registrado em {formatDateTime(request.data.requested_at)}. {request.data.reviewed_at
           ? `A CredMaisPay conferiu o pedido em ${formatDateTime(request.data.reviewed_at)}.`
           : "A CredMaisPay vai conferir o pedido."}</p>
-        : <form action={requestStoreTermsClosure} className="decision-form">
+        : <div><ModalAction label="Solicitar encerramento" defaultOpen={query.encerramento === "erro"} triggerClassName="chronicle-button">
+        {query.encerramento === "erro" && <p className="form-error" role="alert">Não foi possível registrar o pedido. Tente novamente.</p>}
+        <form action={requestStoreTermsClosure} className="decision-form">
           <input type="hidden" name="acceptance_id" value={request.data.acceptance_id} />
           <label className="cancel-confirm"><input type="checkbox" name="confirm" required /> Confirmo o pedido de encerramento desta unidade.</label>
-          <div><SettingsSubmitButton className="button-secondary">Enviar pedido à CredMaisPay</SettingsSubmitButton></div>
-        </form>)}
+          <div><SettingsSubmitButton className="button-primary">Enviar pedido à CredMaisPay</SettingsSubmitButton></div>
+        </form></ModalAction></div>)}
     </section>}
-  </main>;
+  </div>;
 }

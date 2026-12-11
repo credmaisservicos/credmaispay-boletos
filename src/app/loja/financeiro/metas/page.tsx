@@ -1,3 +1,4 @@
+import { ModalAction } from "@/components/modal-action";
 import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
 import { ErrorNote } from "@/components/ui";
 import { isPreviewMode } from "@/lib/preview/client";
@@ -16,10 +17,10 @@ export default async function StoreUnitGoalsPage({ searchParams }: { searchParam
   const data = await loadUnitGoals(client, period);
   const canEdit = membership.role === "store_admin" && period.month >= period.current && !await isPreviewMode();
   const approval = data && data.decided > 0 ? data.approved / data.decided : null;
-  return <div className="page-content store-list-page ob-page">
-    <FinanceHeading title="Metas da unidade" description={storeName} backHref="/loja/financeiro" />
-    <section className="ob-card" aria-labelledby="unit-goals-title">
-      <div className="ob-head"><h2 id="unit-goals-title">{period.valid ? formatMonth(period.day) : "Competência"}</h2></div>
+  return <div className="chronicle-page finance-module store-list-page">
+    <FinanceHeading chronicle title="Metas da unidade" description={storeName} backHref="/loja/financeiro" />
+    <section className="chronicle-widget" aria-labelledby="unit-goals-title">
+      <div className="chronicle-widget-header"><h2 id="unit-goals-title">{period.valid ? formatMonth(period.day) : "Competência"}</h2></div>
       <form method="get" action="/loja/financeiro/metas" className="store-filter-grid">
         <label className="store-filter-field">Mês<input type="month" name="mes" defaultValue={period.month} required /></label>
         <div className="inline-actions"><button className="button-secondary" type="submit">Consultar metas</button></div>
@@ -34,11 +35,12 @@ export default async function StoreUnitGoalsPage({ searchParams }: { searchParam
               : `Meta de ${percentage.format(data.target_approval_bps / 10000)}${approval !== null && approval >= data.target_approval_bps / 10000 ? " · alcançada" : ""}` },
           ]} />
           <p className="ob-quiet">{data.approved} aprovada(s) em {data.decided} decisão(ões) final(is) registrada(s) no mês.</p>
-          {canEdit && <details className="ob-fold"><summary className="disclosure-button">Editar metas</summary>
-            <div className="ob-fold-content"><p className="ob-quiet">Para retirar uma meta, deixe o campo correspondente em branco e salve.</p>
-              <UnitGoalForm key={`${storeId}:${period.month}`} storeId={storeId} month={period.month} sales={data.target_sales_cents} approval={data.target_approval_bps} />
-            </div>
-          </details>}
+          {canEdit && <div><ModalAction
+            key={`${storeId}:${period.month}:${data.target_sales_cents}:${data.target_approval_bps}`}
+            label="Editar metas" subtitle={formatMonth(period.day)} triggerClassName="chronicle-button">
+            <p className="form-microcopy">Deixe o campo em branco para retirar a meta correspondente.</p>
+            <UnitGoalForm storeId={storeId} month={period.month} sales={data.target_sales_cents} approval={data.target_approval_bps} />
+          </ModalAction></div>}
         </>}
     </section>
   </div>;

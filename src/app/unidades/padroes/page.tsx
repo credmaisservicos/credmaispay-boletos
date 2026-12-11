@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { applyNetworkDefaults } from "@/app/actions/network-settings";
-import { FinanceHeading } from "@/components/finance-workspace";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
 import { TableScroll } from "@/components/ui/data-table";
@@ -28,8 +28,8 @@ export default async function NetworkDefaultsPage({ searchParams }: { searchPara
   const current = new Map(((data ?? []) as Defaults[]).map((row) => [row.store_id, row]));
   const errorText = typeof params.erro === "string" && Object.hasOwn(ERRORS, params.erro) ? ERRORS[params.erro] : null;
 
-  return <div className="units-main">
-    <FinanceHeading title="Padrões das unidades" description="Compare as configurações de cada unidade e aplique o mesmo padrão a várias de uma vez. Cada mudança fica registrada na auditoria da unidade." />
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Padrões das unidades" description="Compare as configurações de cada unidade e aplique o mesmo padrão a várias de uma vez. Cada mudança fica registrada na auditoria da unidade." />
     {units.length > 0 && <NetworkNavigation current="padroes" />}
     {networkError && <p className="panel-error" role="alert">Não foi possível confirmar a administração da rede. <RetryButton /></p>}
     {!networkError && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>

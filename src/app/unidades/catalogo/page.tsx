@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { publishNetworkCatalog } from "@/app/actions/network-catalog";
-import { FinanceHeading } from "@/components/finance-workspace";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
 import { isPreviewMode } from "@/lib/preview/client";
@@ -43,8 +43,8 @@ export default async function NetworkCatalogPage({ searchParams }: { searchParam
   }
   const pageLink = (page: number) => `/unidades/catalogo?${new URLSearchParams({ ...(search ? { q: search } : {}), pagina: String(page) })}`;
 
-  return <div className="units-main">
-    <FinanceHeading title="Catálogo da rede" description="Publique produtos da Matriz no catálogo de uma filial." />
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Catálogo da rede" description="Publique produtos da Matriz no catálogo de uma filial." />
     {units.length > 0 && <NetworkNavigation current="catalogo" />}
     {accessError && <p className="panel-error" role="alert">Não foi possível confirmar a administração da rede. <RetryButton /></p>}
     {!accessError && !matrix && <p className="panel-error" role="alert">Entre na Matriz com a conta autorizada para publicar. <Link href="/unidades">Minhas unidades</Link></p>}

@@ -27,7 +27,7 @@ async function fetchCatalog<T>(storeId: string, params: URLSearchParams, signal:
 }
 
 export function RetailReceiptPrintButton() {
-  return <button className="button-secondary no-print" type="button" onClick={() => window.print()}><Printer size={16} aria-hidden="true" /> Imprimir comprovante</button>;
+  return <button className="chronicle-button no-print" type="button" onClick={() => window.print()}><Printer size={16} aria-hidden="true" /> Imprimir comprovante</button>;
 }
 
 export function RetailSaleForm({ storeId, requestKey }: { storeId: string; requestKey: string }) {
@@ -187,7 +187,7 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
             onKeyDown={event => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); scanCode(event.currentTarget.value); }
             }} placeholder="Nome, SKU ou código de barras" />
-          <button className="button-secondary" type="button" onClick={() => searchCatalog(catalogSearch)} disabled={catalogLoading || catalogPage?.forScan}>
+          <button className="chronicle-button" type="button" onClick={() => searchCatalog(catalogSearch)} disabled={catalogLoading || catalogPage?.forScan}>
             {catalogSearch.trim() ? "Buscar" : "Ver catálogo"}
           </button>
         </div>
@@ -210,9 +210,9 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
             })}
           </ul>}
           {catalogPage && (catalogPage.page > 1 || catalogPage.hasMore) && <nav className="retail-catalog-controls" aria-label="Paginação do catálogo da venda">
-            <button className="button-secondary" type="button" disabled={catalogLoading || catalogPage.page === 1}
+            <button className="chronicle-button" type="button" disabled={catalogLoading || catalogPage.page === 1}
               onClick={() => searchCatalog(catalogPage.query, catalogPage.page - 1, catalogPage.forScan)}>Anteriores</button>
-            <button className="button-secondary" type="button" disabled={catalogLoading || !catalogPage.hasMore}
+            <button className="chronicle-button" type="button" disabled={catalogLoading || !catalogPage.hasMore}
               onClick={() => searchCatalog(catalogPage.query, catalogPage.page + 1, catalogPage.forScan)}>Próximos</button>
           </nav>}
         </div>
@@ -220,13 +220,13 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
         {queuedScans > 0 && <div className="retail-catalog-controls">
           <small>{queuedScans} leitura(s) aguardando processamento.</small>
           {!catalogLoading && <>
-            {!catalogPage?.forScan && <button className="button-secondary" type="button" onClick={processScans}>Continuar leituras</button>}
-            <button className="button-secondary" type="button" onClick={() => {
+            {!catalogPage?.forScan && <button className="chronicle-button" type="button" onClick={processScans}>Continuar leituras</button>}
+            <button className="chronicle-button" type="button" onClick={() => {
               finishScan();
               setCatalogPage(null);
               setCatalogMessage("Leitura ignorada.");
             }}>Ignorar leitura atual</button>
-            {queuedScans > 1 && <button className="button-secondary" type="button" onClick={() => {
+            {queuedScans > 1 && <button className="chronicle-button" type="button" onClick={() => {
               scanQueue.current = [];
               setQueuedScans(0);
               setCatalogPage(null);
@@ -262,7 +262,7 @@ export function RetailSaleForm({ storeId, requestKey }: { storeId: string; reque
         </div>
       </details>
     </fieldset>
-    <div className="retail-submit-row"><p><span>Prévia do total</span><strong>{formatCents(preview)}</strong><small>Valor final conferido pelo catálogo ao registrar.</small></p><button className="ob-btn is-dark" type="submit" disabled={pending || catalogLoading || queuedScans > 0 || !items.length}>{pending ? "Registrando…" : "Registrar venda paga"}</button></div>
+    <div className="retail-submit-row"><p><span>Prévia do total</span><strong>{formatCents(preview)}</strong><small>Valor final conferido pelo catálogo ao registrar.</small></p><button className="chronicle-button" data-primary type="submit" disabled={pending || catalogLoading || queuedScans > 0 || !items.length}>{pending ? "Registrando…" : "Registrar venda paga"}</button></div>
     {state.error && <p className="retail-form-error" role="alert">{state.error}</p>}
   </form>;
 }

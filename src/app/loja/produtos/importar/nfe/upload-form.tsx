@@ -26,7 +26,7 @@ export function NfeUploadForm({ unitId, canMoveStock, defaultMarginBps }: { unit
     } finally { setReading(false); }
   }
 
-  return <form className="ob-card grid gap-4" action={previewNfeCatalog}>
+  return <form className="chronicle-widget" action={previewNfeCatalog}>
     <input type="hidden" name="unidade" value={unitId} /><input type="hidden" name="itens" value={items} />
     <label className="form-field">XML de compra
       <input type="file" multiple accept=".xml,application/xml,text/xml" disabled={reading} onChange={change} aria-describedby="nfe-file-hint" />

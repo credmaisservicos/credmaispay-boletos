@@ -7,6 +7,7 @@ import Link from "next/link";
 import "./repasses.css";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { FinanceHeading, FinanceSummary } from "@/components/finance-workspace";
+import { ModalAction } from "@/components/modal-action";
 import { ActionMenu } from "@/components/action-menu";
 import { PayoutSteps } from "@/components/store/payout-steps";
 import { INSTALLMENTS_NOTE, PAYOUT_DISPUTE_LABEL, advanceProgress } from "@/lib/store/advance-progress.mjs";
@@ -135,10 +136,8 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       </div>
     </li>;
   };
-  return <div className="page-content store-list-page store-payouts ob-page rp-page">
-    <FinanceHeading title="Antecipações" backHref={financeDay ? `/loja/financeiro?dia=${financeDay}` : "/loja/financeiro"} description={`${storeName} · Acompanhe os valores que a CredMaisPay envia à conta da loja.`}>
-      <Link className="ob-btn is-dark" href="#extrato">Consultar extrato</Link>
-    </FinanceHeading>
+  return <div className="chronicle-page finance-module chronicle-queue store-list-page store-payouts rp-page">
+    <FinanceHeading chronicle title="Antecipações" backHref={financeDay ? `/loja/financeiro?dia=${financeDay}` : "/loja/financeiro"} description={`${storeName} · Acompanhe os valores que a CredMaisPay envia à conta da loja.`} />
     <PullRefresh />
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Cadastre a conta de recebimento para liberar os envios.</strong> <Link className="font-bold underline" href="/loja/suporte?novo=1#novo">Enviar chave Pix pelo suporte</Link></div>}
     {summaryUnavailable && <ErrorNote retry>Não foi possível carregar os totais por situação.</ErrorNote>}
@@ -150,14 +149,14 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         { label: "Confirmado na conta", value: calendarError ? "—" : formatCents(landedTotal), detail: calendarError ? `Total de ${monthLabel} indisponível` : `${monthLabel} · por data do crédito`, href: "#calendario" },
       ]} />
     </section>
-    <nav className="ob-chips no-print" aria-label="Seções de recebimentos">
+    <nav className="finance-sections no-print" aria-label="Seções de recebimentos">
       <Link className="ob-chip" href="#extrato">Extrato</Link>
       <Link className="ob-chip" href="#calendario">Planejamento de caixa</Link>
       <Link className="ob-chip" href="#conta-recebimento">Conta de recebimento</Link>
     </nav>
 
-    <section id="extrato" tabIndex={-1} className="ob-card rp-history">
-      <div className="ob-head">
+    <section id="extrato" tabIndex={-1} className="chronicle-widget queue-workspace rp-history">
+      <div className="chronicle-widget-header">
         <div><h2>Extrato de antecipações</h2><p>{customerError ? "Total do filtro indisponível" : <>{filterCount} registro(s) no filtro · <strong>{formatCents(filterCents)}</strong> em todas as situações selecionadas</>}</p></div>
         {canExport && !error && <ActionMenu label="Exportar extrato" title="Exportar antecipações">
           <a className="button-secondary" href={`/loja/repasses/exportar?${fileQuery}`}><Download size={16} aria-hidden /> CSV com os filtros aplicados</a>
@@ -185,7 +184,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       {error && filters.valid && <ErrorNote retry>Não foi possível consultar o extrato.</ErrorNote>}
       {historyIncomplete && <ErrorNote retry>Parte das datas e tentativas não pôde ser consultada. As situações confirmadas do extrato continuam visíveis.</ErrorNote>}
       {!error && payouts.length === 0 && (filtering
-        ? <EmptyGuide title="Nenhuma antecipação neste filtro" text="Mude o período ou a situação, ou volte para a lista completa." guide="recebimentos"><Link className="ob-btn is-dark" href={allRowsHref}>Ver todas as antecipações</Link></EmptyGuide>
+        ? <EmptyGuide title="Nenhuma antecipação neste filtro" text="Mude o período ou a situação, ou volte para a lista completa." guide="recebimentos"><Link className="chronicle-button" data-primary href={allRowsHref}>Ver todas as antecipações</Link></EmptyGuide>
         : <EmptyGuide title="A primeira antecipação aparece aqui" text="Ela é gerada quando a venda é concluída (contrato aceito e entrada paga), e a CredMaisPay envia o valor para a conta da loja." guide="quando-recebo" steps={[
           { label: "Cadastre a conta de recebimento", hint: "Envie a chave Pix da loja pelo suporte", href: "/loja/suporte" },
           { label: "Conclua a venda aprovada", hint: "Contrato aceito pelo cliente e entrada paga", href: "/loja/solicitacoes" },
@@ -201,14 +200,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
           {payout.status === "awaiting_approval" && !storeError && !store?.payout_method && <p>Aguardando a conta de recebimento da loja. <Link className="font-bold underline" href="/loja/suporte">Enviar chave Pix</Link></p>}
           {payout.source === "advance" && <PayoutNext status={payout.status} expectedAt={payout.expected_at} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}
-          <details><summary className="disclosure-button">Valores e andamento</summary><PayoutHistory payout={payout} metadata={historyById.get(payout.id)} /><dl>
-            <div><dt>Protocolo</dt><dd>{sale?.protocol ?? "—"}</dd></div>
-            <div><dt>{payout.source === "advance" ? "Valor da venda antes da comissão" : "Valor bruto do recebimento"}</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
-            <div><dt>Comissão CredMaisPay</dt><dd>− {formatCents(Number(payout.commission_cents))}</dd></div>
-            <div><dt>Valor líquido da loja</dt><dd>{formatCents(payout.amount_cents)}</dd></div>
-            <div><dt>Previsto para</dt><dd>{payout.expected_at ? formatDateTime(payout.expected_at) : "Sem previsão"}</dd></div>
-            <div><dt>Creditado em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não creditado"}</dd></div>
-          </dl></details>
+          <PayoutDetailAction label="Valores e andamento" payout={payout} metadata={historyById.get(payout.id)} customer={sale?.customerName} protocol={sale?.protocol} />
           <div className="inline-actions">{sale && <Link className="button-secondary" href={`/loja/solicitacoes/${sale.applicationId}`}>Ver solicitação</Link>}
             {receiptIds.has(payout.id) && <a className="button-secondary" href={receiptHref(payout.id)} download><Download size={14} aria-hidden />Comprovante em PDF</a>}
             <Link className="button-secondary" href={payoutHelpHref(payout.id)}>{canDispute ? PAYOUT_DISPUTE_LABEL : "Pedir ajuda com a antecipação"}</Link></div>
@@ -230,14 +222,14 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}
               {receiptIds.has(payout.id) && <a className="row-subtle-link" href={receiptHref(payout.id)} download>Comprovante em PDF</a>}
               <Link className="row-subtle-link" href={payoutHelpHref(payout.id)}>{canDispute ? PAYOUT_DISPUTE_LABEL : "Pedir ajuda"}</Link></td>
-            <td><details><summary className="disclosure-button">Ver etapas</summary><PayoutHistory payout={payout} metadata={historyById.get(payout.id)} /></details></td>
+            <td><PayoutDetailAction label="Ver etapas" payout={payout} metadata={historyById.get(payout.id)} customer={sale?.customerName} protocol={sale?.protocol} /></td>
           </tr>;
         })}</tbody>
       </table></div>}
       {!error && <ListPagination page={page} count={resultCount} pageSize={50} href={next => `${link({ pagina: String(next) })}#extrato`} label="Páginas das antecipações" />}
     </section>
     <div className="rp-tools">
-      <details className="ob-card">
+      <details className="chronicle-widget">
         <summary className="disclosure-button">Totais por cliente</summary>
         <p className="ob-quiet">Os 10 que mais geraram antecipação no filtro atual.</p>
         {customerError ? <ErrorNote retry>Não foi possível consultar os totais por cliente.</ErrorNote> : perCustomer.length === 0 ? <EmptyState>Os clientes que mais geram antecipação aparecem aqui, com valor e quantidade.</EmptyState> : <ol className="rp-rank om-stagger">{perCustomer.map((row, index) => <li key={`${row.name}-${row.applicationId ?? index}`}>
@@ -246,15 +238,15 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           <small>{row.count} antecipação(ões)</small>
         </li>)}</ol>}
       </details>
-      <details className="ob-card">
+      <details className="chronicle-widget">
         <summary className="disclosure-button">Como o valor chega</summary>
         <ol className="rp-steps"><li><b>1</b><span>Venda concluída: contrato aceito e entrada paga.</span></li><li><b>2</b><span>A CredMaisPay aprova e libera a antecipação.</span></li><li><b>3</b><span>O crédito aparece no extrato após a confirmação do envio.</span></li></ol>
         <p className="ob-quiet">{INSTALLMENTS_NOTE} Considere disponível o valor confirmado na conta.</p>
         <Link className="ob-chip" href="/loja/tutorial/quando-recebo">Guia: quando recebo</Link>
       </details>
     </div>
-    {creditDay && <section id="credito" className="ob-card rp-credit" tabIndex={-1} aria-labelledby="rp-credit-title">
-      <div className="ob-head"><div><h2 id="rp-credit-title">Créditos em {formatDay(creditDay)}</h2><p>Antecipações confirmadas na conta, pela data em que o envio foi concluído.</p></div><Link className="button-secondary" href={`/loja/caixa?dia=${creditDay}#repasses`}>Abrir caixa deste dia</Link></div>
+    {creditDay && <section id="credito" className="chronicle-widget rp-credit" tabIndex={-1} aria-labelledby="rp-credit-title">
+      <div className="chronicle-widget-header"><div><h2 id="rp-credit-title">Créditos em {formatDay(creditDay)}</h2><p>Antecipações confirmadas na conta, pela data em que o envio foi concluído.</p></div><Link className="button-secondary" href={`/loja/caixa?dia=${creditDay}#repasses`}>Abrir caixa deste dia</Link></div>
       {!credits ? <ErrorNote retry>Não foi possível confirmar todos os créditos deste dia.</ErrorNote> : <>
         <p className="rp-credit-total"><strong>{formatCents(credits.cents)}</strong><span>{credits.count} crédito(s) confirmado(s)</span></p>
         {credits.count > 0 && <details open><summary className="disclosure-button">Ver créditos do dia</summary>
@@ -266,8 +258,8 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         </details>}
       </>}
     </section>}
-    <section id="calendario" className="ob-card rp-cal om-rise" aria-labelledby="rp-cal-title">
-      <div className="ob-head"><div><h2 id="rp-cal-title">Planejamento de caixa</h2><p>{monthLabel} · todos os recebimentos da unidade, sem os filtros do extrato.</p></div>
+    <section id="calendario" className="chronicle-widget rp-cal om-rise" aria-labelledby="rp-cal-title">
+      <div className="chronicle-widget-header"><div><h2 id="rp-cal-title">Planejamento de caixa</h2><p>{monthLabel} · todos os recebimentos da unidade, sem os filtros do extrato.</p></div>
         <nav className="rp-cal-nav" aria-label="Mês do planejamento">{month > "0001-01" && <Link className="icon-action" href={`${link({ mes: shiftMonth(month, -1), credito: "", creditoPagina: "", pagina: page > 1 ? String(page) : "" })}#calendario`} aria-label="Mês anterior" scroll={false}><ChevronLeft size={17} aria-hidden /></Link>}{month < maxMonth && <Link className="icon-action" href={`${link({ mes: shiftMonth(month, 1), credito: "", creditoPagina: "", pagina: page > 1 ? String(page) : "" })}#calendario`} aria-label="Próximo mês" scroll={false}><ChevronRight size={17} aria-hidden /></Link>}</nav></div>
       <div className="rp-plan-controls">
         <form method="get" action="/loja/repasses#calendario" className="inline-actions rp-credit-search">
@@ -278,7 +270,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           <label className="store-filter-field" htmlFor="rp-plan-month">Mês<input id="rp-plan-month" type="month" name="mes" max={maxMonth} defaultValue={month} required /></label>
           <button className="button-secondary" type="submit">Consultar mês</button>
         </form>
-        <nav className="ob-chips" aria-label="Visão do planejamento">
+        <nav className="finance-sections" aria-label="Visão do planejamento">
           <Link className="ob-chip" href={`${link({ visao: "", pagina: page > 1 ? String(page) : "" })}#calendario`} aria-current={!weekly ? "true" : undefined}>Por dia</Link>
           <Link className="ob-chip" href={`${link({ visao: "semana", pagina: page > 1 ? String(page) : "" })}#calendario`} aria-current={weekly ? "true" : undefined}>Por semana</Link>
         </nav>
@@ -334,8 +326,8 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       </>}
     </section>
 
-    <section className="ob-card" id="conta-recebimento" aria-labelledby="conta-recebimento-titulo">
-      <div className="ob-head">
+    <section className="chronicle-widget" id="conta-recebimento" aria-labelledby="conta-recebimento-titulo">
+      <div className="chronicle-widget-header">
         <div><h2 id="conta-recebimento-titulo">Conta de recebimento</h2><p>{storeError ? "Não foi possível confirmar a conta cadastrada." : store?.payout_method === "pix" ? usesParentDestination ? "Chave Pix da matriz" : "Chave Pix da unidade" : store?.payout_method === "transfer" ? "Conta CredMaisPay cadastrada" : "Cadastro pendente"}{!storeError && store?.payout_destination ? ` · ${store.payout_destination}` : ""}</p></div>
         {membership.role === "store_admin" && store?.payout_destination ? <Link className="button-secondary" href="/loja/repasses/conta">Pedir troca da conta Pix</Link> : <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar sobre a conta</Link>}
       </div>
@@ -344,6 +336,28 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
 }
 
 type HistoryMetadata = { approved_at: string | null; processing_started_at: string | null; attempts: number; cancelled_at: string | null };
+
+function PayoutDetailAction({ label, payout, metadata, customer, protocol }: {
+  label: string;
+  payout: PayoutRow;
+  metadata?: HistoryMetadata;
+  customer?: string | null;
+  protocol?: string | null;
+}) {
+  const context = [customer, protocol, payoutSourceLabel(payout.source, payout.installment_number)].filter(Boolean).join(" · ");
+  return <ModalAction label={label} title="Detalhes da antecipação" subtitle={context} triggerClassName="chronicle-button" wide>
+    <dl className="rp-detail-values">
+      <div><dt>{payout.source === "advance" ? "Valor da venda antes da comissão" : "Valor bruto do recebimento"}</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
+      <div><dt>Comissão CredMaisPay</dt><dd>− {formatCents(Number(payout.commission_cents))}</dd></div>
+      <div><dt>Valor líquido da loja</dt><dd>{formatCents(payout.amount_cents)}</dd></div>
+      <div><dt>Previsto para</dt><dd>{payout.expected_at ? formatDateTime(payout.expected_at) : "Sem previsão"}</dd></div>
+      <div><dt>Creditado em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não creditado"}</dd></div>
+    </dl>
+    <section className="rp-detail-timeline" aria-label="Andamento da antecipação">
+      <PayoutHistory payout={payout} metadata={metadata} />
+    </section>
+  </ModalAction>;
+}
 
 function PayoutHistory({ payout, metadata }: { payout: PayoutRow; metadata?: HistoryMetadata }) {
   return <>

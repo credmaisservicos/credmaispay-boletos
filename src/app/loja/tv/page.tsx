@@ -31,16 +31,16 @@ export default async function StoreTvPage() {
     { label: "Aprovadas para concluir", value: "—", count: approvalUnavailable ? null : approved.data, note: approvalUnavailable ? "Consulta indisponível" : "Aprovações válidas nesta unidade" },
     ...(goalPercent !== null ? [{ label: "Meta do mês", value: `${goalPercent}%`, note: `${formatCents(Number(goal!.done_cents))} de ${formatCents(Number(goal!.target_cents))}`, bar: Math.min(100, goalPercent) }] : []),
   ];
-  return <div className="ls-tv">
+  return <div className="chronicle-page ls-tv">
     <AutoRefresh seconds={60} />
-    <header className="ls-tv-head om-rise">
+    <header className="ls-tv-head">
       <div><h1>{storeName}</h1><TvUpdateStatus key={storeId} observedAt={observedAt} /></div>
       <TvClock />
     </header>
     {!reportComplete && <ErrorNote retry>Alguns dados do balcão não puderam ser confirmados. Confira as indicações de cada cartão.</ErrorNote>}
-    <div className="ls-tv-grid om-stagger">{tiles.map((tile) => <article key={tile.label} className={`ls-tv-tile${tile.main ? " is-main" : ""}`}>
+    <div className="ls-tv-grid">{tiles.map((tile) => <article key={tile.label} className={`chronicle-widget ls-tv-tile${tile.main ? " is-main" : ""}`}>
       <span>{tile.label}</span><strong>{"count" in tile && typeof tile.count === "number" ? <CountUp value={tile.count} /> : tile.value}</strong>
-      {tile.bar !== undefined && <div className="ls-tv-bar" role="presentation"><i className="om-grow" style={{ width: `${tile.bar}%` }} /></div>}
+      {tile.bar !== undefined && <div className="ls-tv-bar" role="presentation"><i  style={{ width: `${tile.bar}%` }} /></div>}
       <small>{tile.note}</small>
     </article>)}</div>
   </div>;

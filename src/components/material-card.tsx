@@ -9,8 +9,8 @@ export const downloadName = (material: Material) => `${material.title.replace(/[
 const day = (value: string) => value.split("-").reverse().join("/");
 
 /** Preview, download and ready-made caption of one marketing material. */
-export function MaterialCard({ material, url, downloadUrl, footer, share }: { material: Material; url: string; downloadUrl: string; footer?: ReactNode; share?: string }) {
-  return <article className={`material-card ${material.active === false ? "is-muted" : ""}`}>
+export function MaterialCard({ material, url, downloadUrl, footer, share, chronicle = false }: { chronicle?: boolean; material: Material; url: string; downloadUrl: string; footer?: ReactNode; share?: string }) {
+  return <article className={`material-card${chronicle ? " chronicle-widget" : ""} ${material.active === false ? "is-muted" : ""}`}>
     <a className="material-thumb" href={url} target="_blank" rel="noreferrer" aria-label={`Abrir ${material.title}`}>
       {material.mime_type.startsWith("image/")
         // eslint-disable-next-line @next/next/no-img-element -- public file in the storage bucket.
@@ -23,8 +23,8 @@ export function MaterialCard({ material, url, downloadUrl, footer, share }: { ma
       {(material.starts_on || material.ends_on) && <small className="material-dates">{material.starts_on ? `De ${day(material.starts_on)} ` : ""}{material.ends_on ? `até ${day(material.ends_on)}` : ""}</small>}
       {material.description && <p>{material.description}</p>}
       <div className="inline-actions">
-        <a className="button-primary" href={downloadUrl}><Download size={14} /> Baixar</a>
-        {material.caption && <CopyButton value={share ? `${material.caption}\n\n${share}` : material.caption} label="Copiar legenda" />}
+        <a className={chronicle ? "chronicle-button" : "button-primary"} data-primary={chronicle || undefined} href={downloadUrl}><Download size={14} /> Baixar</a>
+        {material.caption && <CopyButton value={share ? `${material.caption}\n\n${share}` : material.caption} label="Copiar legenda" className={chronicle ? "chronicle-button" : undefined} />}
       </div>
       {footer}
     </div>

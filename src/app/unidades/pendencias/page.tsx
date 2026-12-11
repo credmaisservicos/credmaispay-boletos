@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FinanceHeading } from "@/components/finance-workspace";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { RetryButton } from "@/components/retry-button";
 import { UnitSelectButton, type UnitDestination } from "@/components/store/unit-select-button";
 import { requireRole } from "@/lib/auth/access";
@@ -33,8 +33,8 @@ export default async function NetworkPendingPage({ searchParams }: { searchParam
   }));
   const kinds = Object.keys(NETWORK_PENDING_KINDS).filter((kind) => items.some((item) => item.kind === kind));
 
-  return <div className="units-main">
-    <FinanceHeading title="Pendências da rede" description="O que está parado em cada unidade hoje. Abra o item para resolver dentro da unidade certa." />
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Pendências da rede" description="O que está parado em cada unidade hoje. Abra o item para resolver dentro da unidade certa." />
     {units.length > 0 && <NetworkNavigation current="pendencias" />}
     {networkError && <p className="panel-error" role="alert">Não foi possível confirmar a administração da rede. <RetryButton /></p>}
     {!networkError && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>
@@ -54,7 +54,7 @@ export default async function NetworkPendingPage({ searchParams }: { searchParam
       </section>
 
       <section aria-labelledby="pending-units-title"><h2 id="pending-units-title">Por unidade</h2>
-        <ul className="unit-grid">{byUnit.map(({ unit, rows }) => <li key={unit.store_id} className="unit-card">
+        <ul className="units-grid">{byUnit.map(({ unit, rows }) => <li key={unit.store_id} className="unit-card">
           <h3>{unitName.get(unit.store_id)}</h3>
           {rows.length === 0 ? <p>Nenhuma pendência.</p> : <ul>{rows.map((row) => <li key={row.kind}>
             <strong>{row.count}</strong> {networkPendingKind(row.kind)!.label.toLowerCase()}{Number(row.cents) > 0 ? ` · ${formatCents(Number(row.cents))}` : ""}

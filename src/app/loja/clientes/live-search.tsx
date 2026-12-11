@@ -32,8 +32,9 @@ export function LiveSearchInput(props: InputHTMLAttributes<HTMLInputElement>) {
   }, []);
 
   return <>
-    <div className="cl-search-line">
-      <div className="ob-search"><Search size={16} aria-hidden />
+    <label className="lt-search">
+      <Search size={16} aria-hidden />
+      <span className="screen-reader-only">Buscar cliente</span>
         <input {...props} ref={field} aria-invalid={failed || undefined} aria-describedby={failed ? errorId : undefined} onChange={(event) => {
           const value = event.currentTarget.value.trim();
           const current = ++revision.current;
@@ -52,9 +53,8 @@ export function LiveSearchInput(props: InputHTMLAttributes<HTMLInputElement>) {
             router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
           }, 300);
         }} />
-      </div>
-      <button className="ob-btn is-dark" type="submit">Buscar</button>
-    </div>
+    </label>
+    <button className="lt-submit" type="submit">Buscar</button>
     {failed && <span id={errorId} className="field-error" role="alert">Não foi possível proteger o documento. Pressione Buscar para tentar de novo.</span>}
   </>;
 }

@@ -43,7 +43,7 @@ function chain(result, calls = []) {
 function notificationList() {
   const calls = [];
   const client = { from: () => chain({ data: [{ id: "notice", event_type: "payout.created", href: "/operador/repasses", details: {}, created_at: "2026-11-10" }], count: 120, error: null }, calls) };
-  const list = load("../src/components/notification-list.tsx", { "@/lib/ui/notifications": notifications, "@/lib/ui/labels": { formatDateTime: String }, "@/lib/store/list-filters": { storeListPage } }).NotificationList;
+  const list = load("../src/components/notification-list.tsx", { "@/components/chronicle/page-header": { PageHeader: "PageHeader" }, "@/lib/ui/notifications": notifications, "@/lib/ui/labels": { formatDateTime: String }, "@/lib/store/list-filters": { storeListPage } }).NotificationList;
   return { calls, render: options => list({ client, area: "operator", ...options }) };
 }
 test("notification type restricts the database before pagination and survives every navigation", async () => {

@@ -37,7 +37,8 @@ function brief() {
 }
 function saleLinksPanel(initialUrl, hasActiveLink, { hasPhone = true, hasEmail = false, phoneHint, emailHint } = {}) {
   return load("../src/components/store/sale-links-panel.tsx", {
-    react: { useActionState: (_, initial) => [initial, () => {}, false], useRef: () => ({ current: null }) },
+    react: { useActionState: (_, initial) => [initial, () => {}, false] },
+    "@/components/modal-action": { ModalAction: "ModalAction" },
     "@/app/actions/ux-wave": { shareSaleLinks() {} },
     "@/components/copy-button": { CopyButton() {} },
     "@/components/billing/pix-qr": { PixQr() {} },
@@ -65,18 +66,18 @@ test("sale link panel shows the current QR and requires confirmation before repl
   const current = saleLinksPanel("https://example.test/c/current", true);
   const currentCheckbox = nodes(current, n => n.type === "input" && n.props.type === "checkbox")[0];
   assert.equal(currentCheckbox.props.required, true);
-  assert.ok(text(current).includes("Confirmo que o link atual deixará de funcionar"));
-  assert.ok(text(current).includes("Substituir link e gerar QR"));
+  assert.ok(text(current).includes("Confirmo que o link anterior deixará de funcionar"));
+  assert.equal(nodes(current, n => n.type === "ModalAction" && n.props.label === "Substituir link e gerar QR").length, 1);
 
   const inaccessible = saleLinksPanel(undefined, true);
   const confirmations = nodes(inaccessible, n => n.type === "input" && n.props.type === "checkbox");
   assert.equal(confirmations.length, 2);
   assert.ok(confirmations.every(input => input.props.required));
-  assert.ok(text(inaccessible).includes("Substituir link e gerar QR"));
+  assert.equal(nodes(inaccessible, n => n.type === "ModalAction" && n.props.label === "Substituir link e gerar QR").length, 1);
 });
 test("sale link panel lets an email-only customer receive the contract link", () => {
   const emailOnly = saleLinksPanel(undefined, false, { hasPhone: false, hasEmail: true });
-  assert.ok(text(emailOnly).includes("Enviar link por e-mail"));
+  assert.ok(text(emailOnly).includes("Enviar por e-mail"));
   assert.doesNotMatch(text(emailOnly), /WhatsApp/);
   const both = saleLinksPanel(undefined, false, { hasPhone: true, hasEmail: true });
   assert.deepEqual(nodes(both, n => n.type === "button" && n.props.name === "send").map(n => n.props.value), ["whatsapp", "email"]);
@@ -88,7 +89,7 @@ test("sale link panel shows the masked destinations and can replace its newly ge
   const body = text(panel);
   assert.ok(body.includes("(11) *****-2222"));
   assert.ok(body.includes("l***@example.test"));
-  assert.ok(body.includes("Substituir link e gerar QR"));
+  assert.equal(nodes(panel, n => n.type === "ModalAction" && n.props.label === "Substituir link e gerar QR").length, 1);
 });
 test("QR and channel selection reuse the active token and require confirmation before replacing it", async t => {
   const previousHost = process.env.STORE_HOST;

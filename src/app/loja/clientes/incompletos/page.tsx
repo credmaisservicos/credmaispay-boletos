@@ -1,4 +1,10 @@
-import Link from "next/link";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { StoreCrumb } from "@/components/store/store-crumb";
+import { StoreResultSummary } from "@/components/store/list-controls";
+import { ModalAction } from "@/components/modal-action";
+import { ListPagination } from "@/components/list-pagination";
+import { queryText } from "@/lib/ui/search-params.mjs";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PendingSubmit } from "@/components/pending-submit";
 import { requireStoreCan } from "@/lib/store/context";
@@ -20,7 +26,7 @@ export default async function IncompleteCustomersPage({ searchParams }: {
   const { client, storeId, membership } = await requireStoreCan("clientes_ler");
   const params = await searchParams;
   const canEdit = storeCan(membership, "clientes_editar");
-  const query = (params.q ?? "").trim().replace(/[%_\\]/g, "").slice(0, 100);
+  const query = queryText(params.q, 100).replace(/[%_\\]/g, "");
   const requested = Number(params.pagina);
   const page = Number.isInteger(requested) && requested > 0 ? Math.min(requested, 10_000) : 1;
   const loadPage = (selected: number) => {
@@ -31,45 +37,38 @@ export default async function IncompleteCustomersPage({ searchParams }: {
   let current = page, { data: rows, count, error } = await loadPage(page);
   // Completing the last name of the last page leaves that page empty.
   if (page > 1 && !rows?.length) { current = 1; ({ data: rows, count, error } = await loadPage(1)); }
-  const total = count ?? 0, pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const total = count ?? 0;
   const href = (next: number) => `/loja/clientes/incompletos?${new URLSearchParams({ ...(query ? { q: query } : {}), pagina: String(next) })}`;
 
-  return <div className="page-content ob-page grid gap-4">
-    <header className="ob-hello om-rise">
-      <div><p className="ob-eyebrow">Clientes</p><h1>Cadastros a completar</h1>
-        <p>Nomes trazidos do sistema antigo sem CPF ou CNPJ. Informe o documento para usar o cadastro.</p></div>
-      <div className="ob-acts"><Link className="ob-btn" href="/loja/clientes">Ver clientes</Link></div>
-    </header>
+  return <div className="chronicle-page chronicle-queue customers-module store-list-page">
+    <PageHeader title="Cadastros a completar" description="Informe o CPF ou CNPJ dos nomes trazidos do sistema antigo."
+      lead={<StoreCrumb parent="Clientes" href="/loja/clientes">A completar</StoreCrumb>} />
     {params.salvo && SAVED[params.salvo] && <p className="form-success" role="status">{SAVED[params.salvo]}</p>}
     {params.erro && <p className="form-error" role="alert">{ERRORS[params.erro] ?? "Não foi possível concluir. Atualize a página e tente de novo."}</p>}
-    <section className="ob-card" aria-label="Cadastros a completar">
-      <form action="/loja/clientes/incompletos" method="get" className="flex flex-wrap items-end gap-3 pb-4" role="search">
-        <label className="form-field">Buscar nome<input name="q" type="search" maxLength={100} defaultValue={query} /></label>
-        <button className="ob-chip" type="submit">Buscar</button>
-        <span className="ob-quiet">{total} {total === 1 ? "nome" : "nomes"}</span>
-      </form>
+    <section className="queue-workspace" aria-label="Cadastros a completar">
+      <ListToolbar action="/loja/clientes/incompletos" label="Buscar cadastro"
+        search={{ name: "q", value: query, maxLength: 100, placeholder: "Nome do cadastro" }} />
+      {!error && rows?.length ? <StoreResultSummary page={current} count={rows.length} total={total} /> : null}
       {error ? <p className="form-error" role="alert">Não foi possível carregar a lista. Atualize a página.</p>
-        : !rows?.length ? <p className="ob-quiet">{query ? "Nenhum nome corresponde à busca." : "Nenhum cadastro a completar."}</p>
-        : <ul className="action-list">{rows.map((row) => {
+        : !rows?.length ? <div className="queue-empty"><p>{query ? "Nenhum nome corresponde à busca." : "Nenhum cadastro a completar."}</p></div>
+        : <ul className="customer-results">{rows.map((row) => {
           const hidden = { id: row.id, q: query, pagina: String(current) };
-          return <li key={row.id} className="action-item flex-wrap">
+          return <li key={row.id} className="customer-result-row chronicle-widget">
             <div className="min-w-0"><strong>{row.name}</strong>{row.email && <small>{row.email}</small>}</div>
-            {canEdit && <div className="flex flex-wrap items-end gap-2">
-              <form action={completeIncompleteCustomer} className="flex flex-wrap items-end gap-2">
+            {canEdit && <div className="chronicle-header-actions">
+              <ModalAction label="Completar cadastro" title={`Completar cadastro de ${row.name}`} triggerClassName="chronicle-button">
+              <form action={completeIncompleteCustomer} className="decision-form">
                 {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
                 <label className="form-field">CPF ou CNPJ<input name="document" required maxLength={20} autoComplete="off" aria-label={`CPF ou CNPJ de ${row.name}`} /></label>
                 <label className="form-field">Telefone com DDD<input name="phone" type="tel" maxLength={16} autoComplete="off" defaultValue={row.phone ?? ""} aria-label={`Telefone com DDD de ${row.name}`} /></label>
-                <PendingSubmit className="button-secondary" pendingLabel="Salvando…">Completar</PendingSubmit>
+                <PendingSubmit className="chronicle-button" data-primary pendingLabel="Salvando…">Completar</PendingSubmit>
               </form>
+              </ModalAction>
               <ConfirmAction action={removeIncompleteCustomer} hidden={hidden} label="Remover" warning={`${row.name} sai desta lista. Não dá para desfazer.`} confirmLabel="Quero remover este nome" />
             </div>}
           </li>;
         })}</ul>}
-      {!error && total > PAGE_SIZE && <nav className="ob-acts pt-4" aria-label="Páginas dos cadastros a completar">
-        {current > 1 && <Link className="ob-chip" href={href(current - 1)}>Anterior</Link>}
-        <span className="ob-quiet">Página {current} de {pages}</span>
-        {current < pages && <Link className="ob-chip" href={href(current + 1)}>Próxima</Link>}
-      </nav>}
+      {!error && <ListPagination page={current} count={total} pageSize={PAGE_SIZE} href={href} label="Páginas dos cadastros a completar" />}
     </section>
   </div>;
 }

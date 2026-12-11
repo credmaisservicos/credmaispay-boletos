@@ -99,9 +99,11 @@ test('lista oferece cópia e PDF só para orçamento que pode ser compartilhado'
   ];
   const query = { select() { return this; }, eq() { return this; }, is() { return this; }, ilike() { return this; }, order() { return this; }, async limit() { return { data: [] }; } };
   const { default: Page } = loadTs('src/app/loja/orcamentos/page.tsx', {
-    'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, 'lucide-react': { ChevronDown: nothing }, './orcamentos.module.css': { default: {} },
-    '@/components/module-export-link': { ModuleExportLink: nothing }, '@/components/commercial-reporting-filters': { CommercialFilters: nothing, CommercialPagination: nothing },
-    '@/components/commercial-alerts': { StoreCommercialAlerts: nothing }, '@/components/operator/count-up': { CountUp: nothing },
+    'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, 'lucide-react': { Plus: nothing },
+    '@/components/chronicle/page-header': loadTs('src/components/chronicle/page-header.tsx', { 'react/jsx-runtime': jsxRuntime }),
+    '@/components/action-menu': { ActionMenu: ({ children }) => createElement('dialog', null, children) },
+    '@/components/module-export-link': { ModuleExportLink: nothing }, '@/components/commercial-reporting-filters': { CommercialPagination: nothing }, './quotation-filters': { QuotationFilters: nothing },
+    '@/components/commercial-alerts': { StoreCommercialAlerts: nothing },
     '@/components/store/store-toast': { StoreToast: nothing }, '@/components/store/store-crumb': { StoreCrumb: nothing },
     '@/components/ui': { ErrorNote: nothing }, '@/components/pending-submit': { PendingSubmit: nothing }, '@/components/store-draft-forms': { StoreQuotationForm: nothing },
     '@/components/copy-button': { CopyButton: ({ label, value }) => createElement('button', { 'data-copy': value }, label) },

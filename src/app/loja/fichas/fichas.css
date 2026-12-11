@@ -1,0 +1,66 @@
+.fichas-page .fichas-person {
+  display: flex;
+  align-items: start;
+  gap: 0.25rem;
+}
+
+.fichas-page .fichas-person .lv-check-target {
+  flex: none;
+}
+
+.fichas-page .fichas-person > div {
+  min-width: 0;
+  padding-block: 0.375rem;
+}
+
+.fichas-page .fichas-bulk:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.fichas-page .fichas-bulk :is(select, button) {
+  min-height: 2.75rem;
+}
+
+.fichas-page .fichas-bulk .cancel-confirm {
+  align-self: center;
+}
+
+.fichas-page .fichas-visits > summary {
+  min-height: 2.75rem;
+}
+
+.fichas-page .fichas-visits:not([open]) {
+  padding-block: 0.5rem;
+}
+
+.fichas-page .fichas-bulk-heading {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .fichas-page .fichas-bulk:not([hidden]) {
+    position: fixed;
+    z-index: 20;
+    inset-inline: 0.875rem;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    max-height: min(50dvh, 20rem);
+    overflow: auto;
+    box-shadow: var(--sh-shadow-sm);
+  }
+
+  .fichas-page .fichas-bulk .store-filter-field {
+    flex: 1 1 10rem;
+  }
+}

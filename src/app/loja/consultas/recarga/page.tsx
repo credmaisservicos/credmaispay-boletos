@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/chronicle/page-header";
+import "../bureau.css";
 import Link from "next/link";
 import { QrCode } from "lucide-react";
 import { createStoreCreditTopup } from "@/app/actions/bureau";
@@ -46,12 +48,12 @@ export default async function StoreBureauTopupPage({ searchParams }: { searchPar
   const activeRows = active.data ?? [];
   const showPixFirst = activeRows.length > 0 || Boolean(active.error);
 
-  const pixPanel = <section className="panel" id="pix-ativos" tabIndex={-1} aria-labelledby="pix-ativos-title">
-    <div className="panel-header"><div><h2 id="pix-ativos-title">Pix disponíveis</h2>{activeRows.length > 0 && <p>{active.count ?? activeRows.length} aguardando pagamento. Depois de pagar, use “Atualizar saldo e Pix” para conferir a confirmação.</p>}</div></div>
+  const pixPanel = <section className="chronicle-widget" id="pix-ativos" tabIndex={-1} aria-labelledby="pix-ativos-title">
+    <div className="chronicle-widget-header"><div><h2 id="pix-ativos-title">Pix disponíveis</h2>{activeRows.length > 0 && <p>{active.count ?? activeRows.length} aguardando pagamento. Depois de pagar, use “Atualizar saldo e Pix” para conferir a confirmação.</p>}</div></div>
     {active.error ? <ErrorNote retry>Não foi possível conferir os Pix gerados. Atualize antes de criar uma nova recarga.</ErrorNote>
-      : activeRows.length === 0 ? <p className="empty-state">Nenhum Pix válido aguardando pagamento.{canCreate && " Gere um código na seção Nova recarga."}</p>
+      : activeRows.length === 0 ? <p className="queue-empty">Nenhum Pix válido aguardando pagamento.{canCreate && " Gere um código na seção Nova recarga."}</p>
       : <div className="bureau-active-pix">
-        {(active.count ?? 0) > activeRows.length && <p className="ob-quiet">Mostrando os {activeRows.length} Pix mais recentes.</p>}
+        {(active.count ?? 0) > activeRows.length && <p className="form-microcopy">Mostrando os {activeRows.length} Pix mais recentes.</p>}
         {activeRows.map((row, index) => <details key={row.id} className="bureau-pix-card" open={index === 0}>
           <summary className="disclosure-button">Recarga de {formatCents(Number(row.amount_cents))} · até {formatDateTime(row.charge_expires_at!)}</summary>
           <div className="lv-pix">
@@ -65,33 +67,33 @@ export default async function StoreBureauTopupPage({ searchParams }: { searchPar
       <legend className="screen-reader-only">Valor da nova recarga</legend>
       <label className="store-filter-field" htmlFor="topup-amount">Valor da recarga em reais<input id="topup-amount" name="amount" inputMode="decimal" autoComplete="off" required maxLength={20} placeholder="Ex.: 100,00" defaultValue="100,00" aria-invalid={invalidAmount || undefined} aria-describedby={invalidAmount ? "topup-error" : "topup-limits"} /></label>
       {invalidAmount ? <p id="topup-error" className="form-error" role="alert">{ERRORS.valor}</p> : <p id="topup-limits" className="form-microcopy">De R$ 50,00 a R$ 10.000,00.</p>}
-      <PendingSubmit className="button-primary" pendingLabel="Gerando Pix…" disabled={!canCreate}><QrCode size={16} aria-hidden="true" /> Gerar Pix</PendingSubmit>
+      <PendingSubmit className="chronicle-button" data-primary pendingLabel="Gerando Pix…" disabled={!canCreate}><QrCode size={16} aria-hidden="true" /> Gerar Pix</PendingSubmit>
     </fieldset></form>;
   const createPanel = activeRows.length > 0
-    ? <details className="ob-card" open={invalidAmount || undefined}><summary id="recarregar" className="disclosure-button">Nova recarga</summary><p className="ob-quiet">Você já tem Pix disponível. Gere outro se precisar de uma recarga adicional.</p>{createForm}</details>
-    : <section className="ob-card" id="recarregar" tabIndex={-1} aria-labelledby="nova-recarga-title"><div className="ob-head"><h2 id="nova-recarga-title">Nova recarga</h2></div>{createForm}</section>;
+    ? <details className="chronicle-widget" open={invalidAmount || undefined}><summary id="recarregar" className="disclosure-button">Nova recarga</summary><p className="form-microcopy">Você já tem Pix disponível. Gere outro se precisar de uma recarga adicional.</p>{createForm}</details>
+    : <section className="chronicle-widget" id="recarregar" tabIndex={-1} aria-labelledby="nova-recarga-title"><div className="chronicle-widget-header"><h2 id="nova-recarga-title">Nova recarga</h2></div>{createForm}</section>;
 
-  return <div className="page-content store-list-page store-bureau store-bureau-topups ob-page lv-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Histórico e extrato" href="/loja/consultas/historico">Recarga</StoreCrumb><h1>Recarregar saldo</h1><p>Use Pix para adicionar saldo às consultas de crédito.</p></div></header>
-    <section className="ob-card ob-dark" aria-labelledby="saldo-atual">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="saldo-atual" className="text-sm font-bold">Saldo atual</h2><strong className="lv-balance">{balanceError ? "—" : formatCents(Number(balance?.balance_cents ?? 0))}</strong></div><RetryButton label="Atualizar saldo e Pix" pendingLabel="Atualizando…" /></div>
-      <p className="ob-quiet">O saldo fica disponível após a confirmação do pagamento.</p>
+  return <div className="chronicle-page chronicle-queue store-list-page bureau-module bureau-recarga">
+    <PageHeader title="Recarregar saldo" description="Use Pix para adicionar saldo às consultas de crédito." lead={<StoreCrumb parent="Histórico e extrato" href="/loja/consultas/historico">Recarga</StoreCrumb>} />
+    <section className="chronicle-widget" aria-labelledby="saldo-atual">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="saldo-atual" className="text-sm font-bold">Saldo atual</h2><strong className="bureau-balance-value">{balanceError ? "—" : formatCents(Number(balance?.balance_cents ?? 0))}</strong></div><RetryButton label="Atualizar saldo e Pix" pendingLabel="Atualizando…" /></div>
+      <p className="form-microcopy">O saldo fica disponível após a confirmação do pagamento.</p>
     </section>
-    <nav className="ob-chips" aria-label="Seções de recargas">
-      {showPixFirst && <Link className="ob-chip" href="#pix-ativos">Pix disponíveis</Link>}
-      <Link className="ob-chip" href="#recarregar">Nova recarga</Link>
-      {!showPixFirst && <Link className="ob-chip" href="#pix-ativos">Pix disponíveis</Link>}
-      <Link className="ob-chip" href="#historico-recargas">Histórico de recargas</Link>
+    <nav className="bureau-nav" aria-label="Seções de recargas">
+      {showPixFirst && <Link className="chronicle-button" href="#pix-ativos">Pix disponíveis</Link>}
+      <Link className="chronicle-button" href="#recarregar">Nova recarga</Link>
+      {!showPixFirst && <Link className="chronicle-button" href="#pix-ativos">Pix disponíveis</Link>}
+      <Link className="chronicle-button" href="#historico-recargas">Histórico de recargas</Link>
     </nav>
     {params.pix && !active.error && <p className="info-banner" role="status">Pix gerado. {activeRows.length ? "Abra o código em Pix disponíveis para pagar." : "Confira a situação no histórico de recargas."}</p>}
     {params.erro && !invalidAmount && <div className="form-error" role="alert">{ERRORS[params.erro] ?? ERRORS.failed}</div>}
     {balanceError && <ErrorNote retry>Não foi possível consultar o saldo. A geração de uma nova recarga fica indisponível até os dados carregarem.</ErrorNote>}
     {!bankReady && <div className="info-banner">{preview ? "Demonstração: recargas e pagamentos estão desativados." : "A geração de Pix está indisponível no momento. Para recarregar, fale com a CredMaisPay."} <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></div>}
-    <div className={`lv-split ${styles.topupMain}`}>
+    <div className={`bureau-topup-grid ${styles.topupMain}`}>
       {showPixFirst ? <>{pixPanel}{createPanel}</> : <>{createPanel}{pixPanel}</>}
     </div>
-    <section className="panel" id="historico-recargas" tabIndex={-1}><div className="panel-header"><div><h2>Histórico de recargas</h2>{!history.error && <p>{history.count ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, history.count)} de ${history.count} recargas` : "As recargas geradas e a situação de pagamento aparecem aqui."}</p>}</div></div>
-      {history.error ? <ErrorNote retry>Não foi possível carregar as recargas.</ErrorNote> : <>{(history.data ?? []).length > 0 && <div className="overflow-x-auto"><table className="data-table store-cards"><thead><tr><th>Pedida em</th><th>Valor</th><th>Situação</th><th>Pagamento</th></tr></thead><tbody>{(history.data ?? []).map(row => { const status = bureauTopupState(row); return <tr key={row.id}><td data-label="Pedida em">{formatDateTime(row.created_at)}</td><td data-label="Valor"><strong>{formatCents(Number(row.amount_cents))}</strong></td><td data-label="Situação"><span className={`status-pill ${status.tone}`}>{status.label}</span></td><td data-label="Pagamento">{row.paid_at ? formatDateTime(row.paid_at) : "Não confirmado"}</td></tr>; })}</tbody></table></div>}<ListPagination page={page} count={history.count ?? 0} pageSize={pageSize} href={next => `/loja/consultas/recarga${next > 1 ? `?pagina=${next}` : ""}#historico-recargas`} label="Páginas das recargas" /></>}
+    <section className="chronicle-widget" id="historico-recargas" tabIndex={-1}><div className="chronicle-widget-header"><div><h2>Histórico de recargas</h2>{!history.error && <p>{history.count ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, history.count)} de ${history.count} recargas` : "As recargas geradas e a situação de pagamento aparecem aqui."}</p>}</div></div>
+      {history.error ? <ErrorNote retry>Não foi possível carregar as recargas.</ErrorNote> : <>{(history.data ?? []).length > 0 && <div className="queue-records overflow-x-auto"><table className="queue-table data-table store-cards"><thead><tr><th>Pedida em</th><th>Valor</th><th>Situação</th><th>Pagamento</th></tr></thead><tbody>{(history.data ?? []).map(row => { const status = bureauTopupState(row); return <tr key={row.id}><td data-label="Pedida em">{formatDateTime(row.created_at)}</td><td data-label="Valor"><strong>{formatCents(Number(row.amount_cents))}</strong></td><td data-label="Situação"><span className={`status-pill ${status.tone}`}>{status.label}</span></td><td data-label="Pagamento">{row.paid_at ? formatDateTime(row.paid_at) : "Não confirmado"}</td></tr>; })}</tbody></table></div>}<ListPagination page={page} count={history.count ?? 0} pageSize={pageSize} href={next => `/loja/consultas/recarga${next > 1 ? `?pagina=${next}` : ""}#historico-recargas`} label="Páginas das recargas" /></>}
     </section>
   </div>;
 }

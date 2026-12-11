@@ -23,7 +23,7 @@ function toggle(slug: string) {
 /** Guide page: mark this guide as read on this device. */
 export function GuideReadButton({ slug }: { slug: string }) {
   const done = useRead().has(slug);
-  return <button className={`ob-chip tu-read${done ? " is-on" : ""}`} type="button" aria-pressed={done} onClick={() => toggle(slug)}>
+  return <button className="chronicle-button tu-read" type="button" aria-pressed={done} onClick={() => toggle(slug)}>
     <Check size={14} aria-hidden /> {done ? "Lido" : "Marcar como lido"}
   </button>;
 }

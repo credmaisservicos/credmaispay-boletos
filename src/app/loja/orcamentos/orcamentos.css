@@ -1,0 +1,78 @@
+.quotation-module .quotation-sections,
+.quotation-module .quotation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.quotation-module .quotation-editor {
+  display: grid;
+  grid-template-areas: "search editor";
+  grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1rem;
+  scroll-margin-top: 6rem;
+}
+
+.quotation-module .quotation-main { grid-area: editor; }
+.quotation-module .quotation-search { grid-area: search; }
+.quotation-module .quotation-search form { display: grid; gap: 0.5rem; }
+.quotation-module .quotation-search form .chronicle-button { justify-self: start; }
+
+.quotation-module .quotation-entries {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quotation-module .quotation-entry {
+  display: grid;
+  min-width: 0;
+  gap: 0.375rem;
+  padding-block: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+
+.quotation-module .quotation-entry h3,
+.quotation-module .quotation-entry p {
+  margin: 0;
+}
+
+.quotation-module .quotation-entry p {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.quotation-module .quotation-list > form {
+  margin: 0;
+  padding: 0;
+}
+
+.quotation-module :is(.quotation-main, .quotation-search, .quotation-list) input:not([type="hidden"]):not(:where(.lt-search > input)),
+.quotation-module :is(.quotation-main, .quotation-list) :is(select, textarea) {
+  min-width: 0;
+  min-height: 2.75rem;
+  width: 100%;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.quotation-module .quotation-indicators > summary {
+  min-height: 2.25rem;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.quotation-module .quotation-indicators .queue-summary { border-top: 1px solid var(--line); }
+
+@container (width < 47rem) {
+  .quotation-module .quotation-editor {
+    grid-template-areas: "search" "editor";
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

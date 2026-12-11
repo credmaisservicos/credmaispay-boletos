@@ -1,6 +1,6 @@
 /** Outline of the units screens (title, panel, cards) while they load; no figure is shown before it exists. */
 export default function Loading() {
-  return <div className="units-main" aria-busy="true">
+  return <div className="chronicle-page units-main" aria-busy="true">
     <span className="screen-reader-only" role="status">Carregando as unidades…</span>
     <div className="unit-skeleton" aria-hidden="true">
       <i className="om-shimmer unit-skeleton-title" />

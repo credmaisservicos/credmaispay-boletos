@@ -20,6 +20,6 @@ function GoalFields({ userId, month, monthLabel, target, returnFields }: Props) 
     {userId && <input type="hidden" name="user_id" value={userId} />}<input type="hidden" name="month" value={month} />
     {state.message && <p className="form-error" role="alert">{state.message}</p>}
     <label className="store-filter-field" htmlFor={`goal-${userId ?? "loja"}`}>Meta de {monthLabel} em reais<input id={`goal-${userId ?? "loja"}`} name="target" inputMode="decimal" autoComplete="off" maxLength={20} required placeholder="Ex.: 10.000,00" defaultValue={state.values?.target ?? target} /></label>
-    <button className="button-secondary" type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar meta"}</button>
+    <button className="chronicle-button" data-primary type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar meta"}</button>
   </form>;
 }

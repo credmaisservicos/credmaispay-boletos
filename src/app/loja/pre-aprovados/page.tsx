@@ -1,68 +1,82 @@
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
-import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { TableScroll } from "@/components/ui/data-table";
 import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeContactPhone } from "@/lib/store/list-filters";
-import { storeCan } from "@/lib/store/permissions";
 import { formatCents, formatDay } from "@/lib/ui/labels";
 import { formatCnpj } from "@/lib/validation/cnpj";
 import type React from "react";
-import "../recompra/recompra.css";
+import "./offers.css";
 
 type CompanyOffer = { id: string; name: string; cnpj: string; phone: string | null; amount_cents: number; valid_until: string };
 type Offer = { customer_id: string; full_name: string; phone: string; amount_cents: number; max_installments: number | null; valid_until: string };
 
-/** Customers of the unit with a pre-approved offer in force. An offer never approves a sale: the analysis stays the same. */
+type OfferRow = { id: string; name: string; href?: string; detail?: string; amount: number; validUntil: string; phone: string | null };
+
+function OfferList({ title, plural, rows, storeName, query, failed }: {
+  title: string;
+  plural: string;
+  rows: OfferRow[];
+  storeName: string;
+  query: string;
+  failed?: boolean;
+}) {
+  return <section className="offer-list" aria-label={title}>
+    <div className="offer-list-heading"><h2>{title}</h2>{!failed && <span>{rows.length} {rows.length === 1 ? "oferta" : "ofertas"}</span>}</div>
+    {failed ? <ErrorNote retry>Não foi possível carregar as {plural} com crédito pré-aprovado.</ErrorNote>
+      : rows.length === 0 ? <div className="queue-empty"><p>{query ? `Nenhuma oferta encontrada para ${plural} com esse nome.` : `Nenhuma oferta vigente para ${plural} desta loja.`}</p></div>
+      : <TableScroll className="queue-records" label={`Ofertas para ${plural}`}><table className="queue-table data-table store-cards" role="table" aria-label={`Crédito pré-aprovado para ${plural}`}>
+        <thead className="store-card-table-head" role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Cliente</th><th scope="col" role="columnheader">Crédito de até</th><th scope="col" role="columnheader">Válido até</th><th scope="col" role="columnheader">Contato</th></tr></thead>
+        <tbody role="rowgroup">{rows.map((row) => {
+          const amount = formatCents(row.amount);
+          const expiration = formatDay(row.validUntil);
+          const phone = storeContactPhone(row.phone ?? "");
+          const text = `Olá! Aqui é da ${storeName}. ${row.name} tem crédito pré-aprovado de até ${amount} para comprar no crediário, válido até ${expiration}. A compra passa por análise.`;
+          return <tr key={row.id} role="row">
+            <td role="cell">{row.href ? <Link href={row.href} className="row-title">{row.name}</Link> : <strong>{row.name}</strong>}{row.detail && <small>{row.detail}</small>}</td>
+            <td role="cell" data-label="Crédito de até"><strong className="offer-amount">{amount}</strong></td>
+            <td role="cell" data-label="Válido até">{expiration}</td>
+            <td role="cell">{phone ? <a className="chronicle-button" href={`https://wa.me/${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" aria-label={`Abrir conversa com ${row.name} no WhatsApp`}><MessageCircle size={16} aria-hidden /> WhatsApp</a> : <small>Sem telefone no cadastro</small>}</td>
+          </tr>;
+        })}</tbody>
+      </table></TableScroll>}
+  </section>;
+}
+
+/** The offers are visible to the authorized unit. Each purchase still goes through the existing analysis. */
 export default async function StorePreapprovalsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  const { client, storeName, membership } = await requireStoreCan("clientes_ler");
+  const { client, storeName } = await requireStoreCan("clientes_ler");
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const [{ data, error }, companies] = await Promise.all([client.rpc("store_preapproval_list"), client.rpc("store_company_preapproval_list")]);
-  const all = (data ?? []) as Offer[];
+  const people = (data ?? []) as Offer[];
+  const businesses = (companies.data ?? []) as CompanyOffer[];
   const plain = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-  const offers = all.filter((row) => plain(row.full_name).includes(plain(query)));
-  const canSell = storeCan(membership, "propostas_criar");
-  const companyOffers = ((companies.data ?? []) as CompanyOffer[]).filter((row) => plain(row.name).includes(plain(query)));
-  const offerCard = (key: string, name: string, title: React.ReactNode, cents: number, validUntil: string, rawPhone: string | null, detail: string | null, saleHref: string) => {
-    const phone = storeContactPhone(rawPhone ?? "");
-    const text = `Olá! Aqui é da ${storeName}. ${name} tem crédito pré-aprovado de até ${formatCents(cents)} para comprar no crediário, válido até ${formatDay(validUntil)}. A compra passa por análise.`;
-    return <li key={key} className="ob-card rc-coupon">
-      <div className="rc-top">{title}</div>
-      <div className="rc-mid"><div><small>{detail ? `${detail} · ` : ""}Válido até {formatDay(validUntil)}</small></div>
-        <strong><small>Crédito de até</small>{formatCents(cents)}</strong></div>
-      {!phone && <p className="ob-quiet">Sem telefone no cadastro.</p>}
-      <div className="rc-actions">
-        {canSell && <Link className="ob-btn is-dark" href={saleHref} aria-label={`Nova solicitação para ${name}`}>Nova solicitação</Link>}
-        {phone && <a className="ob-btn" href={`https://wa.me/${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" aria-label={`Abrir conversa com ${name} no WhatsApp`}><MessageCircle size={16} aria-hidden /> WhatsApp</a>}
-      </div>
-    </li>;
-  };
-
-  return <div className="page-content ob-page rc-page">
-    <header className="ob-hello om-rise"><div><h1>Crédito pré-aprovado</h1>
-      <p>Clientes desta loja com oferta de crédito da CredMaisPay. Cada compra ainda passa pela análise.</p></div></header>
+  const needle = plain(query);
+  const offers = people.filter((row) => plain(row.full_name).includes(needle));
+  const companyOffers = businesses.filter((row) => plain(row.name).includes(needle));
+  return <div className="chronicle-page chronicle-queue credit-offers store-list-page">
+    <PageHeader title="Crédito pré-aprovado" description="Consulte os valores e as validades das ofertas. Cada compra ainda passa pela análise." />
     {error ? <ErrorNote retry>Não foi possível carregar os clientes com crédito pré-aprovado.</ErrorNote> : <>
-      <dl className="ob-card rc-kpis" aria-label="Resumo das ofertas">
-        <div><dt>Pessoas com crédito</dt><dd>{all.length}</dd></div>
-        <div><dt>Empresas com crédito</dt><dd>{companies.error ? "—" : (companies.data ?? []).length}</dd></div>
-        <div><dt>Total em ofertas</dt><dd>{formatCents([...all, ...((companies.data ?? []) as CompanyOffer[])].reduce((sum, row) => sum + Number(row.amount_cents), 0))}</dd></div>
+      <dl className="chronicle-widget queue-summary" aria-label="Resumo das ofertas">
+        <div><dt>Pessoas com crédito</dt><dd>{people.length}</dd></div>
+        <div><dt>Empresas com crédito</dt><dd>{companies.error ? "—" : businesses.length}</dd></div>
+        <div><dt>{companies.error ? "Total em ofertas para pessoas" : "Total em ofertas"}</dt><dd>{formatCents([...people, ...businesses].reduce((sum, row) => sum + Number(row.amount_cents), 0))}</dd></div>
       </dl>
-      {all.length >= 500 && <p className="ob-quiet">Mostrando as 500 maiores ofertas.</p>}
-      {(all.length > 0 || Boolean(companies.data?.length)) && <form method="get" role="search" className="flex flex-wrap items-end gap-3">
-        <label className="form-field">Buscar cliente<input name="q" type="search" maxLength={100} defaultValue={query} placeholder="Nome" /></label>
-        <button className="ob-btn" type="submit">Buscar</button>
-      </form>}
-      <h2>Pessoas</h2>
-      {!offers.length ? <section className="ob-card"><EmptyState>{query ? "Nenhuma pessoa com esse nome tem crédito pré-aprovado." : "Nenhuma pessoa desta loja tem crédito pré-aprovado agora."}</EmptyState></section>
-        : <ul className="rc-grid">{offers.map((row) => offerCard(row.customer_id, row.full_name,
-          <Link href={`/loja/clientes/${row.customer_id}`} className="row-title">{row.full_name}</Link>, Number(row.amount_cents), row.valid_until, row.phone,
-          row.max_installments ? `em até ${row.max_installments}x` : null, `/loja/solicitacoes/nova?cliente=${row.customer_id}`))}</ul>}
-      <h2>Empresas</h2>
-      {companies.error ? <ErrorNote retry>Não foi possível carregar as empresas com crédito pré-aprovado.</ErrorNote>
-        : !companyOffers.length ? <section className="ob-card"><EmptyState>{query ? "Nenhuma empresa com esse nome tem crédito pré-aprovado." : "Nenhuma empresa desta loja tem crédito pré-aprovado agora."}</EmptyState></section>
-        : <ul className="rc-grid">{companyOffers.map((row) => offerCard(row.id, row.name, <strong className="row-title">{row.name}</strong>, Number(row.amount_cents), row.valid_until, row.phone,
-          `CNPJ ${formatCnpj(row.cnpj)}`, "/loja/solicitacoes/nova"))}</ul>}
+      {(people.length > 0 || businesses.length > 0 || query) && <ListToolbar action="/loja/pre-aprovados" label="Buscar ofertas de crédito"
+        search={{ name: "q", value: query, maxLength: 100, placeholder: "Nome da pessoa ou empresa" }}
+        clearHref={query ? "/loja/pre-aprovados" : undefined} />}
+      {people.length >= 500 && <p className="offer-caption">Mostrando as 500 maiores ofertas para pessoas.</p>}
+      <OfferList title="Pessoas" plural="pessoas" storeName={storeName} query={query} rows={offers.map((row) => ({
+        id: row.customer_id, name: row.full_name, href: `/loja/clientes/${row.customer_id}`, amount: Number(row.amount_cents),
+        validUntil: row.valid_until, phone: row.phone, detail: row.max_installments ? `Até ${row.max_installments} parcelas` : undefined,
+      }))} />
+      <OfferList title="Empresas" plural="empresas" storeName={storeName} query={query} failed={Boolean(companies.error)} rows={companyOffers.map((row) => ({
+        id: row.id, name: row.name, amount: Number(row.amount_cents), validUntil: row.valid_until, phone: row.phone, detail: `CNPJ ${formatCnpj(row.cnpj)}`,
+      }))} />
     </>}
   </div>;
 }

@@ -80,6 +80,9 @@ function setupPage({ cap = "", exact = false, missing = false, canMove = true } 
   ].map(([path, names]) => [path, Object.fromEntries(names.map((name) => [name,
     ({ children, value }) => react.createElement(name === "DataTable" ? "table" : "span", {}, children ?? value)
   ]))]));
+  components["@/components/chronicle/page-header"] = loadTs("src/components/chronicle/page-header.tsx", {
+    "react/jsx-runtime": require("react/jsx-runtime"),
+  });
   const products = Array.from({ length: 501 }, (_, index) => ({
     id: index === 500 ? productId : "product-" + index, name: "Produto " + (index + 1), sku: null, barcode: null,
     active: true, stock_qty: 2, min_stock: 0,

@@ -1,5 +1,7 @@
+import { PageHeader } from "@/components/chronicle/page-header";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { ListPagination } from "@/components/list-pagination";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { ErrorNote } from "@/components/ui";
 import { isPreviewMode } from "@/lib/preview/client";
@@ -37,20 +39,14 @@ export default async function BulkPriceAdjustmentPage({ searchParams }: { search
   const pageLink = (next: number) => `/loja/produtos/precos?${new URLSearchParams({ ...(search ? { q: search } : {}), pagina: String(next) })}`;
   const message = params.erro && Object.hasOwn(errors, params.erro) ? errors[params.erro] : null;
   const updated = typeof params.atualizados === "string" && /^\d{1,2}$/.test(params.atualizados) ? Number(params.atualizados) : null;
-  return <div className="page-content ob-page store-list-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Produtos" href="/loja/produtos">Preços em lote</StoreCrumb><h1>Ajustar preços em lote</h1><p>{storeName} · Atualize o preço base dos produtos selecionados.</p></div></header>
+  return <div className="chronicle-page chronicle-queue product-module store-list-page">
+    <PageHeader title="Ajustar preços em lote" description={`${storeName} · Confira os valores antes de aplicar o ajuste.`}
+      lead={<StoreCrumb parent="Produtos" href="/loja/produtos">Preços em lote</StoreCrumb>} />
     {message && <ErrorNote>{message}</ErrorNote>}
     {updated !== null && <p className="info-banner" role="status">{updated === 0 ? "O ajuste não mudou nenhum preço em centavos." : updated === 1 ? "Um preço atualizado." : `${updated} preços atualizados.`}</p>}
-    <form className="ob-card inline-actions" role="search" method="get">
-      <label className="form-field">Buscar produto pelo nome<input type="search" name="q" defaultValue={search} maxLength={80} /></label>
-      <button className="button-secondary" type="submit">Buscar</button>
-    </form>
+    <ListToolbar action="/loja/produtos/precos" label="Buscar produtos" search={{ name: "q", value: search, maxLength: 80, placeholder: "Buscar produto pelo nome" }} />
     {error ? <ErrorNote retry>Não foi possível carregar os preços da unidade.</ErrorNote> : products.length > 0 ?
-      <BulkPriceAdjustmentForm key={`${storeId}:${search}:${page}`} products={products} preview={preview} /> : <p className="ob-card">Nenhum produto nesta página.</p>}
-    {(page > 1 || (count ?? 0) > page * pageSize) && <nav className="inline-actions" aria-label="Páginas de produtos">
-      {page > 1 && <Link className="button-secondary" href={pageLink(page - 1)}>Anterior</Link>}
-      <span aria-current="page">Página {page}</span>
-      {(count ?? 0) > page * pageSize && <Link className="button-secondary" href={pageLink(page + 1)}>Próxima</Link>}
-    </nav>}
+      <BulkPriceAdjustmentForm key={`${storeId}:${search}:${page}`} products={products} preview={preview} /> : <div className="queue-empty"><p>Nenhum produto nesta página.</p></div>}
+    <ListPagination page={page} count={count ?? 0} pageSize={pageSize} href={pageLink} label="Páginas de produtos" />
   </div>;
 }

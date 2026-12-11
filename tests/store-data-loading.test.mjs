@@ -31,7 +31,7 @@ function loadModule(path, overrides) {
     "@/lib/store/application-list-return": listReturn,
     "@/lib/ui/search-params.mjs": { queryText: listFilters.storeQueryText },
     "@/lib/security/document-ref.mjs": documentRef,
-    "@/lib/ui/labels": { todayInBrazil: () => today, formatCents: String, formatDateTime: String, formatDay: String, APPLICATION_STATUS_LABELS: {}, STORE_PAYOUT_STATUS: {} },
+    "@/lib/ui/labels": { todayInBrazil: () => today, formatCents: String, formatDateTime: String, formatDay: String, APPLICATION_STATUS_LABELS: {}, STORE_APPLICATION_STATUS_LABELS: {}, applicationStatusClass: () => "status-review", STORE_PAYOUT_STATUS: {} },
     "@/lib/ui/masks": { hideCpf: String },
     "@/lib/ui/dates": { addDays: () => "2026-10-31" },
     "@/lib/billing/payment-terms": { PAYMENT_FREQUENCY_LABELS: { monthly: "Mensal" } },
@@ -43,7 +43,7 @@ function loadModule(path, overrides) {
     if (name === "react/jsx-runtime") return require(name);
     if (Object.hasOwn(dependencies, name)) return dependencies[name];
     if (name === "next/link") return { __esModule: true, default: "Link" };
-    if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;
+    if (name === "./overview-priorities" || name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;
     throw new Error(`Unexpected import: ${name}`);
   }, compiled, compiled.exports);
   return compiled.exports;
@@ -99,9 +99,46 @@ test("store TV uses the exact valid-approval count and displays unavailable on f
 function nodes(tree, predicate) {
   if (Array.isArray(tree)) return tree.flatMap((node) => nodes(node, predicate));
   if (!tree || typeof tree !== "object") return [];
-  // ListToolbar keeps the less used fields in its `filters` prop.
-  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate), ...nodes(tree.props?.filters, predicate)];
+  // Composite components also render slots passed as props.
+  const { children, filters, actions } = tree.props ?? {};
+  return [...(predicate(tree) ? [tree] : []), ...[children, filters, actions].flatMap((slot) => nodes(slot, predicate))];
 }
+
+test("customer list opens an in-place preview only for a listed customer and keeps private fields masked", async () => {
+  const customer = { id: "customer-1", full_name: "Cliente QA", cpf: "12345678901", phone: "11987654321", neighborhood: "Centro", city: "Recife", created_at: "2026-11-01T10:00:00Z", birth_date: null, purchase_count: 2, spent_cents: 25000, is_late: false, last_status: "sale_completed", last_at: "2026-11-05T10:00:00Z", application_count: 2, total_count: 51 };
+  const client = {
+    async rpc(name) { return { data: name === "store_customer_neighborhoods" ? [] : [customer], error: null }; },
+    from(table) {
+      const data = table === "customers" ? [{ id: customer.id, archived_at: null }] : [];
+      const result = { data, error: null };
+      const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve(result) : () => query });
+      return query;
+    },
+  };
+  const page = loadPage("../src/app/loja/clientes/page.tsx", {
+    "@/lib/auth/step-up-target": { fullCpfExportHref: href => href },
+    "@/lib/store/context": { requireStoreCan: async () => ({ client, storeId: "store-1", storeName: "Loja QA", user: { id: "user-1" }, membership: { role: "store_admin" } }) },
+    "@/lib/security/document-ref.mjs": { ...documentRef, searchTerm: params => ({ term: params.q ?? "", ref: params.ref }) },
+    "@/lib/store/list-filters": listFilters,
+    "@/lib/store/customer-tags": { normalizeCustomerTag: value => value ?? null },
+    "@/lib/ui/masks": { hideCpf: () => "***.***.***-**", hidePhone: () => "(**) *****-****" },
+    "./importar/csv-model": { CUSTOMER_TEMPLATE: "template.csv" },
+    "./live-search": { LiveSearchInput: "LiveSearchInput" },
+  });
+  const tree = await page({ searchParams: Promise.resolve({ q: "Cliente", filtro: "recorrentes", pagina: "2", ver: customer.id }) });
+  const [drawer] = nodes(tree, node => node.type === "PreviewDrawer");
+  assert.ok(drawer);
+  assert.equal(drawer.props.title, customer.full_name);
+  assert.match(drawer.props.closeHref, /q=Cliente/);
+  assert.match(drawer.props.closeHref, /filtro=recorrentes/);
+  assert.match(drawer.props.closeHref, /pagina=2/);
+  assert.doesNotMatch(drawer.props.closeHref, /ver=/);
+  assert.equal(nodes(tree, node => node.props?.["data-preview-id"] === customer.id).length, 1);
+  assert.doesNotMatch(JSON.stringify(drawer), /12345678901/);
+
+  const missing = await page({ searchParams: Promise.resolve({ q: "Cliente", ver: "customer-outside-current-list" }) });
+  assert.equal(nodes(missing, node => node.type === "PreviewDrawer").length, 0);
+});
 
 function applications() {
   const rows = Array.from({ length: 120 }, (_, index) => ({
@@ -208,6 +245,21 @@ test("application page renders only the returned items and preserves total statu
   assert.ok(nodes(tree, (node) => node.type === "a" && node.props.href?.includes("/exportar?filtro=vendidas")).length);
 });
 
+test("application filter changes give each resettable section its own React key", async () => {
+  const { render } = applicationPage();
+  const keysByFilter = [];
+  for (const filtro of ["todas", "rascunhos"]) {
+    const tree = await render({ filtro });
+    const workspace = nodes(tree, (node) => node.type === "section" && node.props["aria-label"] === "Fila de solicitações")[0];
+    const keyedChildren = workspace.props.children.filter((node) => node?.key != null);
+    const keys = keyedChildren.map((node) => node.key);
+    assert.equal(keys.length, 3);
+    assert.equal(new Set(keys).size, keys.length);
+    keysByFilter.push(keys);
+  }
+  assert.ok(keysByFilter[0].every((key, index) => key !== keysByFilter[1][index]));
+});
+
 test("action and contract filters ask for their respective statuses and contract state", async () => {
   const { render, requests } = applicationPage();
   await render({ filtro: "acao" });
@@ -309,13 +361,12 @@ test("home omits financial reads for sellers and keeps them for financial profil
     const tree = await page({ searchParams: Promise.resolve({}) });
     const seesMoney = staffProfile !== "vendedor";
     assert.equal(reads.includes("payout_summary"), seesMoney, staffProfile);
-    assert.equal(reads.includes("store_payouts"), seesMoney, staffProfile);
+    assert.equal(reads.includes("store_fees"), seesMoney, staffProfile);
     assert.ok(reads.includes("store_home_summary"));
     for (const deferred of ["store_benchmarks", "store_customer_list", "store_repurchase_candidates"]) assert.equal(reads.includes(deferred), false, deferred);
-    assert.ok(reads.includes("store_fees"));
     // Admin-only reads (goal gauge, NPS survey, first steps) never run for staff.
     for (const adminOnly of ["store_insights", "store_nps", "store_products", "store_payout_account", "store_onboarding_status"]) assert.equal(reads.includes(adminOnly), false, `${staffProfile}: ${adminOnly}`);
-    assert.equal(nodes(tree, (node) => node.type === "section" && node.props?.["aria-labelledby"] === "store-recent-payouts").length, Number(seesMoney));
+    assert.equal(nodes(tree, (node) => node.props?.["aria-label"] === (seesMoney ? "Valor a receber" : "Prontas para concluir")).length, 1);
   }
 });
 
@@ -404,11 +455,11 @@ test("setup of a new unit starts with its receiving account and shows optional t
   const [setup] = nodes(tree, node => node.props["aria-labelledby"] === "store-start-title");
   const links = nodes(setup, node => node.type === "Link").map(node => node.props.href);
   assert.deepEqual(accounts, [undefined]);
-  assert.equal(links[0], "/loja/conta#credenciamento");
+  assert.equal(links[0], "/loja/perfil#credenciamento");
   assert.ok(links.includes("/loja/conta"));
   assert.ok(links.includes("/loja/equipe"));
   assert.ok(links.includes("/loja/divulgacao"));
-  assert.equal(nodes(setup, node => node.props.role === "progressbar")[0].props["aria-valuemax"], 6);
+  assert.equal(nodes(setup, node => node.type === "progress")[0].props.max, nodes(setup, node => node.type === "li").length);
 });
 
 test("home highlights only an open counter request and keeps monthly sales before recent activity", async () => {
@@ -423,12 +474,12 @@ test("home highlights only an open counter request and keeps monthly sales befor
     "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map(), error: null }) },
   });
   const tree = await page({ searchParams: Promise.resolve({}) });
-  const counter = nodes(tree, node => String(node.props?.className ?? "").split(" ").includes("store-counter-focus"))[0];
+  const counter = nodes(tree, node => node.props?.className === "overview-counter")[0];
   assert.ok(counter);
   assert.equal(nodes(counter, node => node.type === "Link")[0].props.href, `/loja/solicitacoes/${rows[1].id}`);
-  const sections = nodes(tree, node => node.type === "section");
-  assert.ok(sections.findIndex(node => node.props.id === "resultados") < sections.findIndex(node => node.props["aria-labelledby"] === "store-recent-applications"));
-  assert.equal(nodes(tree, node => node.props?.className === "store-dashboard-sections").length, 0);
+  const widgets = nodes(tree, node => node.type === "Widget");
+  const salesIndex = widgets.findIndex(node => node.props["aria-label"] === "Vendas de hoje");
+  assert.ok(salesIndex >= 0 && salesIndex < widgets.findIndex(node => node.props["aria-labelledby"] === "store-recent-applications"));
 });
 
 test("counter card and native table show the same recent requests and actions", async () => {
@@ -444,10 +495,10 @@ test("counter card and native table show the same recent requests and actions", 
     "@/lib/queries/billing": { loadSaleContextResult: async () => ({ contexts: new Map(), error: null }) },
   });
   const tree = await page({ searchParams: Promise.resolve({}) });
-  const [recent] = nodes(tree, node => node.props?.["aria-labelledby"] === "store-recent-applications" && node.type === "section");
-  const [table] = nodes(recent, node => node.type === "DataTable");
-  assert.equal(table?.props.caption, "Até 8 solicitações mais recentes, conforme seu perfil");
-  const [cards] = nodes(recent, node => node.type === "ol" && node.props.className === "bento-recent-cards");
+  const [recent] = nodes(tree, node => node.props?.["aria-labelledby"] === "store-recent-applications");
+  const [table] = nodes(recent, node => node.type === "table");
+  assert.equal(nodes(table, node => node.type === "caption")[0]?.props.children, "As 5 solicitações mais recentes, conforme seu perfil");
+  const [cards] = nodes(recent, node => node.type === "ol" && node.props.className === "overview-recent-list");
   assert.ok(cards);
   const links = (layout) => nodes(layout, node => node.props?.href?.startsWith("/loja/solicitacoes/")).map(node => node.props.href);
   assert.deepEqual(links(table), links(cards));
@@ -479,7 +530,7 @@ test("counter keeps next actions available when approval validity or sale contex
     });
     const tree = await page({ searchParams: Promise.resolve({}) });
     const [pending] = nodes(tree, node => node.props.id === "pendencias");
-    assert.ok(nodes(pending, node => node.props.children === "Não foi possível carregar todas as próximas ações.").length, failed);
+    assert.ok(nodes(pending, node => node.props.children === "Não foi possível carregar todas as pendências.").length, failed);
     assert.equal(nodes(pending, node => node.props.children === "Nenhuma ação pendente.").length, 0, failed);
   }
 });

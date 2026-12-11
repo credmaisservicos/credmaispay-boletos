@@ -1,17 +1,14 @@
-/* Store wall panel: light canvas, huge numbers readable from 3 m. Scoped to .ls-tv. */
-.ls-tv { display: grid; gap: 20px; min-height: calc(100vh - 120px); padding: 8px 2px 24px; background: var(--canvas); color: var(--ink); align-content: start; }
-.ls-tv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.ls-tv-head h1 { margin: 0; font-size: clamp(28px, 3vw, 44px); font-weight: 700; letter-spacing: -.03em; }
-.ls-tv-head p { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--muted); font-size: 20px; }
-.ls-tv-live { width: 12px; height: 12px; margin-right: 4px; }
-.ls-tv-ticker { padding: 14px 20px; border-radius: 999px; background: var(--surface); font-size: clamp(16px, 1.4vw, 22px); font-weight: 600; }
-.ls-tv-clock { font-size: clamp(40px, 5vw, 72px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.ls-tv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; }
-.ls-tv-tile { display: grid; gap: 8px; padding: 28px; border-radius: var(--radius-card, 20px); background: var(--surface); }
-.ls-tv-tile.is-main { grid-column: 1 / -1; border-top: 4px solid var(--ink); }
-.ls-tv-tile span { color: var(--muted); font-size: clamp(18px, 1.6vw, 24px); font-weight: 600; }
-.ls-tv-tile strong { font-size: clamp(56px, 7vw, 112px); font-weight: 700; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ls-tv-tile small { color: var(--muted); font-size: 16px; }
-.ls-tv-bar { height: 12px; border-radius: 999px; background: var(--surface-soft); overflow: hidden; }
-.ls-tv-bar i { display: block; height: 100%; background: var(--ink); }
-
+.ls-tv { min-height: calc(100vh - 7.5rem); }
+.ls-tv .ls-tv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.ls-tv .ls-tv-head h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.5rem); font-weight: 650; letter-spacing: -0.03em; }
+.ls-tv .ls-tv-head p { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0; color: var(--muted); }
+.ls-tv .ls-tv-live { width: 0.625rem; height: 0.625rem; }
+.ls-tv .ls-tv-clock { font: 650 clamp(1.75rem, 5vw, 3.5rem)/1 var(--chronicle-mono); }
+.ls-tv .ls-tv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+.ls-tv .ls-tv-tile { gap: 0.625rem; }
+.ls-tv .ls-tv-tile.is-main { border: 1px solid var(--brand); background: var(--brand-soft); }
+.ls-tv .ls-tv-tile > span { color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.375rem); font-weight: 600; }
+.ls-tv .ls-tv-tile strong { font: 650 clamp(1.5rem, 4vw, 3.25rem)/1.2 var(--chronicle-mono); letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.ls-tv .ls-tv-tile small { color: var(--muted); font-size: 0.9375rem; }
+.ls-tv .ls-tv-bar { height: 0.5rem; border-radius: 1rem; background: var(--surface-soft); overflow: hidden; }
+.ls-tv .ls-tv-bar i { display: block; height: 100%; background: var(--brand); }

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { ListToolbar } from "@/components/ui/list-toolbar";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Download, Plus } from "lucide-react";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { ListPagination } from "@/components/list-pagination";
 import { ErrorNote } from "@/components/ui";
 import { RetailSaleForm } from "@/components/store/retail-sale-form";
@@ -55,18 +56,25 @@ export default async function RetailSalesPage({ searchParams }: { searchParams: 
   };
   const exportHref = `/loja/vendas-pagas/exportar${filterQuery ? `?${filterQuery}` : ""}`;
 
-  return <div className="page-content store-list-page ob-page retail-sales-page">
-    <header className="ob-hello"><div><StoreCrumb parent="Vender" href="/loja">Vendas pagas</StoreCrumb><h1>Vendas pagas</h1></div>
-      <div className="ob-acts"><a className="ob-btn" href="#historico">Ver histórico</a>{storeCan(membership, "caixa_ler") && <Link className="ob-btn" href="/loja/caixa">Ver movimento do dia</Link>}</div>
-    </header>
-    {canRegister && <section className="ob-card retail-register scroll-mt-24" id="registrar" aria-labelledby="retail-register-title">
-      <div className="ob-head"><h2 id="retail-register-title">Registrar venda à vista recebida</h2></div>
+  const history = `/loja/vendas-pagas${filterQuery ? `?${filterQuery}` : ""}`;
+  const registerQuery = new URLSearchParams(filterParams);
+  registerQuery.set("registrar", "1");
+  const registering = canRegister && params.registrar === "1";
+  return <div className="chronicle-page chronicle-queue store-list-page retail-sales-page">
+    <PageHeader title={registering ? "Registrar venda paga" : "Vendas pagas"}
+      lead={<StoreCrumb parent="Vender" href="/loja">Vendas pagas</StoreCrumb>}
+      description={registering ? "Selecione os itens e anote o pagamento recebido pela loja." : "Consulte as vendas à vista e os comprovantes dos pagamentos recebidos."}
+      actions={registering ? <Link className="chronicle-button" href={history}>Voltar às vendas pagas</Link> : <>
+        {storeCan(membership, "caixa_ler") && <Link className="chronicle-button" href="/loja/caixa">Ver movimento do dia</Link>}
+        {canRegister && <Link className="chronicle-button" data-primary href={`/loja/vendas-pagas?${registerQuery}`}><Plus size={16} aria-hidden /> Registrar venda</Link>}
+      </>} />
+    {registering ? <section className="chronicle-widget retail-register" id="registrar" aria-labelledby="retail-register-title">
+      <div className="chronicle-widget-header"><h2 id="retail-register-title">Venda à vista</h2></div>
       {storeCan(membership, "produtos_ler") ? <RetailSaleForm key={storeId} storeId={storeId} requestKey={randomUUID()} />
-        : <p className="ob-ghost">Solicite acesso ao catálogo para selecionar produtos da venda.</p>}
-    </section>}
-    <section className="ob-card retail-recent-sales scroll-mt-24" id="historico" aria-labelledby="retail-recent-title">
-      <div className="ob-head"><div><h2 id="retail-recent-title">Histórico de vendas pagas</h2><p>{filters.invalidRange || salesResult?.error ? "Consulta indisponível." : `${saleCount} venda(s) no filtro, até ${pageSize} por página.`}</p></div>
-        {!filters.invalidRange && storeCan(membership, "propostas_ler") && canExport && <a className="button-secondary" href={exportHref}>Exportar CSV</a>}
+        : <p className="queue-empty">Solicite acesso ao catálogo para selecionar produtos da venda.</p>}
+    </section> : <section className="chronicle-widget retail-recent-sales scroll-mt-24" id="historico" aria-labelledby="retail-recent-title">
+      <div className="chronicle-widget-header"><div><h2 id="retail-recent-title">Histórico de vendas pagas</h2><p>{filters.invalidRange || salesResult?.error ? "Consulta indisponível." : `${saleCount} venda(s) no filtro, até ${pageSize} por página.`}</p></div>
+        {!filters.invalidRange && storeCan(membership, "propostas_ler") && canExport && <a className="chronicle-button" href={exportHref}><Download size={16} aria-hidden /> Exportar CSV</a>}
       </div>
       <ListToolbar action="/loja/vendas-pagas#historico" label="Filtrar vendas pagas"
         search={{ name: "q", value: filters.q, maxLength: 80, placeholder: "Nome ou telefone" }}
@@ -79,14 +87,14 @@ export default async function RetailSalesPage({ searchParams }: { searchParams: 
         clearHref={filterQuery || filters.invalidRange ? "/loja/vendas-pagas#historico" : undefined} />
       {filters.invalidRange ? <ErrorNote>Confira as datas: use datas válidas e deixe a data inicial antes da final.</ErrorNote>
         : salesResult?.error ? <ErrorNote retry>Não foi possível consultar o histórico de vendas.</ErrorNote> : sales.length === 0
-        ? <p className="ob-ghost">{filterQuery ? "Nenhuma venda corresponde a estes filtros. Ajuste a busca ou o período." : "As vendas aparecem aqui depois que você registra o recebimento."}</p>
-        : <ul className="ob-list">{sales.map(sale => <li key={sale.id}>
+        ? <p className="queue-empty">{filterQuery ? "Nenhuma venda corresponde a estes filtros. Ajuste a busca ou o período." : "As vendas aparecem aqui depois que você registra o recebimento."}</p>
+        : <ul className="retail-results">{sales.map(sale => <li key={sale.id}>
           <Link href={`/loja/vendas-pagas/${sale.id}`} className="retail-sale-row">
             <span><strong>{sale.customer_name || "Sem cliente identificado"}</strong><small>{formatDateTime(sale.paid_at)} · {paymentLabels[sale.payment_method] ?? "Forma registrada"}{sale.customer_phone ? ` · ${sale.customer_phone}` : ""}</small></span>
             <strong>{formatCents(Number(sale.total_cents))}</strong><ChevronRight size={16} aria-hidden />
           </Link>
         </li>)}</ul>}
       {!filters.invalidRange && !salesResult?.error && <ListPagination page={page} count={saleCount} pageSize={pageSize} href={historyHref} label="Paginação do histórico de vendas" />}
-    </section>
+    </section>}
   </div>;
 }

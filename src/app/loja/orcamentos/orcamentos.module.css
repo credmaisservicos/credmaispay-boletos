@@ -1,5 +1,0 @@
-.editor > summary.entry { align-self: flex-start; max-width: 100%; list-style: none; white-space: normal; }
-.entry::-webkit-details-marker { display: none; }
-.entry svg { flex: none; }
-.editor:not([open]) > .entry { background: var(--ink); color: var(--surface); }
-.editor[open] > .entry svg { transform: rotate(180deg); }

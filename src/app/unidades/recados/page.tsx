@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { archiveNetworkNotice, sendNetworkNotice } from "@/app/actions/network-notices";
+import { ModalAction } from "@/components/modal-action";
 import { ConfirmAction } from "@/components/confirm-action";
-import { FinanceHeading } from "@/components/finance-workspace";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
 import { requireRole } from "@/lib/auth/access";
@@ -30,8 +32,20 @@ export default async function NetworkNoticesPage({ searchParams }: { searchParam
   const name = new Map(units.map((unit) => [unit.store_id, networkUnitLabel(unit)]));
   const errorText = typeof params.erro === "string" && Object.hasOwn(ERRORS, params.erro) ? ERRORS[params.erro] : null;
 
-  return <div className="units-main">
-    <FinanceHeading title="Recados para as unidades" description="Envie um aviso interno às unidades e acompanhe quem já leu. O recado aparece em Comunicados no painel de cada unidade." />
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Recados para as unidades" description="Envie avisos internos às unidades e acompanhe quem já leu."
+      actions={units.length > 0 && <ModalAction key={randomUUID()} label="Novo recado" triggerClassName="chronicle-button settings-primary-action"
+        defaultOpen={Boolean(errorText) && params.erro !== "arquivar"} wide>
+        {errorText && <p className="form-error" role="alert">{errorText}</p>}
+        <form action={sendNetworkNotice} className="form-grid">
+          <div className="form-field form-field-wide"><label htmlFor="notice-title">Título</label><input id="notice-title" name="titulo" required minLength={3} maxLength={120} /></div>
+          <div className="form-field form-field-wide"><label htmlFor="notice-body">Recado</label><textarea id="notice-body" name="texto" required minLength={3} maxLength={4000} rows={4} /></div>
+          <fieldset className="form-field form-field-wide"><legend>Para quais unidades</legend>
+            {units.map((unit) => <label key={unit.store_id} className="checkbox-row"><input type="checkbox" name="unidade" value={unit.store_id} defaultChecked={!unit.is_head_office} /> {name.get(unit.store_id)}</label>)}
+          </fieldset>
+          <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Enviando…">Enviar recado</PendingSubmit></div>
+        </form>
+      </ModalAction>} />
     {units.length > 0 && <NetworkNavigation current="recados" />}
     {networkError && <p className="panel-error" role="alert">Não foi possível confirmar a administração da rede. <RetryButton /></p>}
     {!networkError && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>
@@ -41,18 +55,7 @@ export default async function NetworkNoticesPage({ searchParams }: { searchParam
     {params.enviado && <p className="info-banner" role="status">Recado enviado. Cada unidade vê o aviso em Comunicados.</p>}
     {params.arquivado && <p className="info-banner" role="status">Recado arquivado. Ele deixa de aparecer nas unidades.</p>}
 
-    {units.length > 0 && <>
-      <section className="units-panel" aria-labelledby="notice-new-title"><h2 id="notice-new-title">Novo recado</h2>
-        <form action={sendNetworkNotice} className="form-grid">
-          <div className="form-field form-field-wide"><label htmlFor="notice-title">Título</label><input id="notice-title" name="titulo" required minLength={3} maxLength={120} /></div>
-          <div className="form-field form-field-wide"><label htmlFor="notice-body">Recado</label><textarea id="notice-body" name="texto" required minLength={3} maxLength={4000} rows={4} /></div>
-          <fieldset className="form-field form-field-wide"><legend>Para quais unidades</legend>
-            {units.map((unit) => <label key={unit.store_id} className="checkbox-row"><input type="checkbox" name="unidade" value={unit.store_id} defaultChecked={!unit.is_head_office} /> {name.get(unit.store_id)}</label>)}
-          </fieldset>
-          <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Enviando…">Enviar recado</PendingSubmit></div>
-        </form>
-      </section>
-
+    {units.length > 0 &&
       <section className="units-panel" aria-labelledby="notice-list-title"><h2 id="notice-list-title">Recados enviados</h2>
         {error ? <p className="panel-error" role="alert">Não foi possível carregar os recados. <RetryButton /></p>
           : notices.length === 0 ? <p>Nenhum recado enviado ainda.</p>
@@ -67,7 +70,6 @@ export default async function NetworkNoticesPage({ searchParams }: { searchParam
                 warning="O recado deixa de aparecer nas unidades. O registro de leitura fica guardado." />}
             </li>;
           })}</ul>}
-      </section>
-    </>}
+      </section>}
   </div>;
 }

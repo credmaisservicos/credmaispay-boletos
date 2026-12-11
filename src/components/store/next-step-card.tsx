@@ -1,15 +1,20 @@
-import { CheckCircle2, Circle } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
 import Link from "next/link";
 import type { OperatorApplicationWorkflowStep } from "@/lib/workflow/operator-application";
 import type { StoreSaleStep } from "@/lib/workflow/store-sale";
 import { formatDay } from "@/lib/ui/labels";
 
 export function SaleNextAction({ step }: { step: StoreSaleStep }) {
-  return <section className="detail-card next-step-card" aria-label="Próxima ação">
-    <h2>{step.title}</h2>
-    <p>{step.owner ? <><strong>Quem precisa agir:</strong> {step.owner}</> : <strong>Nenhuma ação pendente</strong>}{step.deadline && <> · <strong>Prazo:</strong> <time dateTime={step.deadline}>{formatDay(step.deadline)}</time></>}</p>
-    <p>{step.description}</p>
-    {step.action && <Link className="button-primary" href={step.action.href}>{step.action.label}</Link>}
+  return <section className="chronicle-widget request-next-action" aria-label="Próxima ação">
+    <div className="request-next-content">
+      <h2>{step.title}</h2>
+      <p>{step.description}</p>
+      {(step.owner || step.deadline) && <dl>
+        {step.owner && <div><dt>Responsável</dt><dd>{step.owner}</dd></div>}
+        {step.deadline && <div><dt>Prazo</dt><dd><time dateTime={step.deadline}>{formatDay(step.deadline)}</time></dd></div>}
+      </dl>}
+    </div>
+    {step.action && <Link className="chronicle-button" data-primary href={step.action.href}>{step.action.label}<ArrowRight size={16} aria-hidden /></Link>}
   </section>;
 }
 

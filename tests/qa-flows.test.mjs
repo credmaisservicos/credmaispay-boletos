@@ -100,7 +100,8 @@ async function simulatorPage(overrides = {}) {
   const context = { client, storeId: "store-1", storeName: "Loja de teste", membership: { role: "store_admin" } };
   const page = load("../src/app/loja/simulador/page.tsx", {
     "@/lib/store/context": { requireStore: async () => context, requireStoreCan: async capability => { gates.push(capability); return context; } },
-    "./simulator": { Simulator: "Simulator" },
+    "./simulator": { Simulator: "Simulator" }, "./simulator.css": {},
+    "@/components/chronicle/page-header": { PageHeader: "PageHeader" },
   }).default;
   return { tree: await page({ searchParams: Promise.resolve({}) }), gates };
 }

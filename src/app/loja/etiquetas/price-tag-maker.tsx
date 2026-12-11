@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BookOpen, Printer } from "lucide-react";
+import { ModalAction } from "@/components/modal-action";
 import { calculateInstallmentTerms, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { parseMoneyCents } from "@/lib/ui/money";
 
@@ -49,7 +50,7 @@ export function PriceTagMaker({ storeName, rates, products, maxInstallments }: {
     ? <><span className="price-tag-installments">À vista</span><span className="price-tag-value">{money(tag.priceCents)}</span><span className="price-tag-cash">ou {tag.entryCents > 0 ? `${money(tag.entryCents)} + ` : ""}{tag.count}x{UNIT[tag.frequency]} de {money(result.installmentCents)} no carnê · total a prazo {money(result.totalCents + tag.entryCents)}</span></>
     : <><span className="price-tag-installments">{tag.entryCents > 0 ? `${money(tag.entryCents)} + ` : ""}{tag.count}x{UNIT[tag.frequency]} de</span><span className="price-tag-value">{money(result.installmentCents)}</span><span className="price-tag-cash">no carnê · à vista {money(tag.priceCents)} · total a prazo {money(result.totalCents + tag.entryCents)}</span></> : <span>Confira os valores</span>}<span className="price-tag-foot">Crediário CredMaisPay · sujeito a análise</span></>;
   return <div className="tg-split">
-    <section className="ob-card no-print tg-form om-rise">
+    <section className="chronicle-widget no-print tg-form">
       <div className="ob-head"><div><h2>Preparar etiqueta</h2><p>Use um produto salvo ou preencha os dados à mão.</p></div></div>
       <form className="tg-editor" onSubmit={event => {
         event.preventDefault();
@@ -73,7 +74,7 @@ export function PriceTagMaker({ storeName, rates, products, maxInstallments }: {
       {draft && draftTerms && <div className="tg-preview"><strong>{usesCatalogValues ? "Valores do catálogo" : "Valores preenchidos manualmente"}</strong><small>{big ? "Prévia reduzida do cartaz A4" : "Prévia da etiqueta. A impressão usa duas por linha."}</small>
         <div className={`tg-preview-frame${big ? " is-poster" : ""}`}><article className={`${big ? "price-poster" : "price-tag"} is-${draft.layout}`} aria-label={`Prévia de ${draft.name}: ${draft.count}x${UNIT[draft.frequency]} de ${money(draftTerms.installmentCents)}, à vista ${money(draft.priceCents)}, total a prazo ${money(draftTerms.totalCents + draft.entryCents)}`}>{tagBody(draft, draftTerms)}</article></div></div>}
     </section>
-    <section className="ob-card tg-sheet scroll-mt-24" id="folha">
+    <section className="chronicle-widget tg-sheet scroll-mt-24" id="folha">
       <div className="ob-head no-print"><div><h2>Folha de impressão</h2><p role="status">{tags.length} de 24 etiquetas preparadas.</p></div>
         {tags.length > 0 && <button className="ob-btn is-dark" type="button" onClick={() => window.print()}><Printer size={16} aria-hidden />Imprimir folha</button>}</div>
       <label className="cancel-confirm inline-flex min-h-11 items-center no-print"><input type="checkbox" checked={big} onChange={event => setBig(event.target.checked)} />Cartaz grande (1 por folha)</label>
@@ -85,7 +86,12 @@ export function PriceTagMaker({ storeName, rates, products, maxInstallments }: {
         const result = terms(tag);
         return <article key={index} className={`${big ? "price-poster" : "price-tag"} is-${tag.layout ?? "parcelado"} om-rise`}>{tagBody(tag, result)}<button className="button-secondary no-print" type="button" aria-label={`Remover etiqueta ${index + 1}: ${tag.name}`} onClick={() => setTags(current => current.filter((_, position) => position !== index))}>Remover etiqueta</button></article>;
       })}</div>
-      {tags.length > 0 && <details className="no-print"><summary className="disclosure-button">Limpar todas as etiquetas</summary><div className="complete-editor mt-3"><p>Remove as etiquetas preparadas nesta tela. Os produtos cadastrados são preservados.</p><button className="button-secondary" type="button" onClick={() => { setTags([]); setError(""); }}>Confirmar: limpar lista de etiquetas</button></div></details>}
+      {tags.length > 0 && <div className="no-print">
+        <ModalAction label="Limpar todas as etiquetas" tone="danger">
+          <p>Esta ação remove as etiquetas preparadas para a folha de impressão.</p>
+          <div><button className="button-secondary button-danger" type="button" onClick={() => { setTags([]); setError(""); }}>Confirmar limpeza</button></div>
+        </ModalAction>
+      </div>}
     </section>
   </div>;
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Building2, ChevronRight } from "lucide-react";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { RetryButton } from "@/components/retry-button";
 import { UnitFees } from "@/components/store/unit-fees";
 import { UnitSelectButton } from "@/components/store/unit-select-button";
@@ -59,9 +61,9 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
   // The request page asks for the administrator of the unit this request works on (the database checks the same rule).
   const canAddHere = !unit.needsChoice && membership.role === "store_admin";
   const canRequestBranch = canAddHere && networkUnits.some((item) => item.is_head_office && item.active && item.store_id === activeUnitId);
-  return <div className="units-main">
-      <div><h1>{networkUnits.length ? "Matriz e filiais" : unit.needsChoice ? "Escolha a unidade" : "Minhas unidades"}</h1>
-        <p className="units-lead">{networkUnits.length ? "Acompanhe cada unidade da rede, resolva as pendências e abra o Balcão da unidade para atender e vender." : "Escolha a unidade em que você quer trabalhar."}</p></div>
+  return <div className="chronicle-page units-main">
+      <PageHeader title={networkUnits.length ? "Matriz e filiais" : unit.needsChoice ? "Escolha a unidade" : "Minhas unidades"}
+        description={networkUnits.length ? "Acompanhe a rede ou abra o Balcão de uma unidade." : "Escolha a unidade em que você quer trabalhar."} />
       {query.erro && ERRORS[query.erro] && <p className="form-error" role="alert">{ERRORS[query.erro]}</p>}
       {query.solicitada === "1" && <p className="info-banner" role="status">Pedido enviado. A CredMaisPay confere os dados e avisa quando a unidade for aprovada. Nada é cobrado antes disso.</p>}
       {query.solicitada === "filial" && <p className="info-banner" role="status">Pedido de filial enviado. A CredMaisPay confere os dados e o Pix da Matriz antes de liberar a unidade.</p>}
@@ -70,7 +72,7 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
         <div><span>Vendas no mês</span><strong>{formatCents(totals.sales)}</strong><small>{totals.count} venda(s) em {networkUnits.length} unidade(s)</small></div>
         <div><span>Solicitações na análise</span><strong>{totals.waiting}</strong><small>aguardando a CredMaisPay</small></div>
         <Link href="/unidades/pendencias"><span>Pendências de hoje</span><strong>{totals.pending}</strong><small>ver o que está parado</small></Link>
-        <Link href="/unidades/resumo"><span>Resumo da rede</span><strong>Comparar</strong><small>vendas, aprovação e antecipações</small></Link>
+        <Link href="/unidades/resumo"><span>Resumo da rede</span><strong>Comparar <ChevronRight size={16} aria-hidden /></strong><small>Vendas, aprovação e antecipações</small></Link>
       </section>}
 
       <section aria-labelledby="units-title"><h2 id="units-title">Painéis das unidades</h2>
@@ -81,7 +83,8 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
           const current = item.active && item.store_id === activeUnitId;
           const affiliated = networkById.get(item.store_id);
           return <li key={item.store_id} className={`unit-card${affiliated?.is_head_office ? " unit-card-matrix" : ""}`}>
-            <div><h3>{affiliated ? networkUnitLabel(affiliated) : item.name}</h3><p>{unitPlace(item)}{affiliated ? ` · ${affiliated.is_head_office ? affiliated.name : "Filial"}` : item.role === "store_admin" ? " · Responsável" : " · Funcionário"}</p>
+            <div><div className="unit-card-title"><span className="unit-icon"><Building2 size={18} aria-hidden /></span>
+              <div><h3>{affiliated ? networkUnitLabel(affiliated) : item.name}</h3><p>{unitPlace(item)}{affiliated ? ` · ${affiliated.is_head_office ? affiliated.name : "Filial"}` : item.role === "store_admin" ? " · Responsável" : " · Funcionário"}</p></div></div>
               <div className="unit-chips">{affiliated && item.active && item.billing && <span className="unit-chip is-good">Unidade ativa</span>}<span className={`unit-chip is-${status.tone}`}>{status.label}</span>{current && <span className="unit-chip">Ativa nesta aba</span>}{item.is_first && !affiliated && <span className="unit-chip">Primeira unidade</span>}</div>
               {item.role === "store_admin" && (item.overdue_fees ?? 0) + (item.open_fees ?? 0) > 0 && <p>{item.open_fees} cobrança(s) em aberto{item.overdue_fees ? `, ${item.overdue_fees} em atraso` : ""}.</p>}
               {affiliated && metricsReady && (() => {
@@ -94,7 +97,7 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
                   <div><dt>Antecipação a receber</dt><dd>{formatCents(Number(row?.advances_open_cents ?? 0))}</dd></div>
                 </dl>;
               })()}</div>
-            <div className="grid gap-2">
+            <div className="unit-card-actions">
               <UnitSelectButton unitId={item.store_id} className="button-primary" disabled={!item.active}>{affiliated?.is_head_office ? "Abrir Balcão da matriz" : current ? "Voltar ao Balcão" : "Abrir Balcão desta unidade"}</UnitSelectButton>
               {affiliated?.active && item.active && <Link className="button-secondary" href={`/unidades/equipe?unidade=${item.store_id}`}>Administrar esta loja</Link>}
             </div>

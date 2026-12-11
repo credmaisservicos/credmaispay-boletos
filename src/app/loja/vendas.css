@@ -389,9 +389,6 @@ html:root body .store-shell .application-stage > .form-panel.lv-receipt { max-wi
 .carnet-preview-page .carnet-document { border: 0; border-radius: 0; box-shadow: none; }
 
 /* Bulk selection of the request list (store). */
-.lv-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 16px 12px; }
-.lv-bulk > p { flex: 1 1 220px; margin: 0; }
-.lv-bulk button:disabled { opacity: .5; cursor: not-allowed; }
 .lv-check-cell { width: 44px; }
 .lv-check-target { display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; vertical-align: middle; cursor: pointer; }
 .lv-check-target.lv-check-all { display: inline-flex; align-items: center; gap: 8px; inline-size: auto; padding-inline: 12px; }

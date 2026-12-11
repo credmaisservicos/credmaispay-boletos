@@ -1,8 +1,8 @@
+import { SettingsHeading } from "@/components/chronicle/page-header";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
 import { contestStorePixChange, requestStorePixChange } from "@/app/actions/store-pix-change";
-import { FinanceHeading } from "@/components/finance-workspace";
 import { PendingSubmit } from "@/components/pending-submit";
 import { ErrorNote } from "@/components/ui";
 import { requireStoreCan } from "@/lib/store/context";
@@ -28,40 +28,50 @@ const responses: Record<string, string> = {
 };
 
 export default async function StorePixChangePage({ searchParams }: { searchParams: Promise<{ resultado?: string }> }) {
-  const { client, membership } = await requireStoreCan("repasses_ler");
+  const { client, membership, storeId } = await requireStoreCan("repasses_ler");
   if (membership.role !== "store_admin") redirect("/loja/repasses");
-  const [{ data, error }, params] = await Promise.all([client.rpc("store_pix_change_status", {}), searchParams]);
+  const [{ data, error }, destination, params] = await Promise.all([
+    client.rpc("store_pix_change_status", {}),
+    client.rpc("store_payout_account", { p_store_id: storeId }).maybeSingle<{ payout_method: string | null; payout_destination: string | null }>(),
+    searchParams,
+  ]);
   const state = status.safeParse(data);
   const result = params.resultado && Object.hasOwn(responses, params.resultado) ? responses[params.resultado] : null;
   const current = state.data;
   const pending = current?.id && current.status && !["contested", "activated"].includes(current.status);
 
-  return <div className="page-content ob-page">
-    <FinanceHeading title="Conta Pix de recebimento" description="Solicite a troca da chave usada nas antecipações da loja." backHref="/loja/repasses" />
+  return <div className="settings-stack">
+    <SettingsHeading title="Conta Pix de recebimento" description="Solicite a troca da chave usada nas antecipações da loja." />
     {result && <div className={["requested", "contested", "unchanged"].includes(params.resultado ?? "") ? "info-banner" : "form-error"} role="status">{result}</div>}
-    {error || !current ? <ErrorNote retry>Não foi possível consultar a conta de recebimento.</ErrorNote>
-      : current.parent_required ? <p className="detail-card">Esta unidade recebe pela conta da matriz. O responsável pode pedir a troca com a matriz selecionada.</p>
-        : !current.has_account ? <section className="detail-card"><p>{responses.missing_account}</p><Link href="/loja/suporte?novo=1#novo">Falar com o suporte</Link></section>
-        : <section className="detail-card">
-          {current.status && <><h2>{PIX_CHANGE_STATUS[current.status] ?? "Pedido em conferência"}</h2>
-            <p>Chave solicitada {PIX_KEY_TYPES[current.key_type ?? ""] ?? current.key_type} {current.requested_mask}.</p>
-            {current.hold_until && <p>O prazo mínimo de contestação termina em {formatDateTime(current.hold_until)}.</p>}
-          </>}
-          {pending ? <form action={contestStorePixChange} className="decision-form">
-            <p>A conta atual continua ativa até a conclusão da troca.</p>
-            <input type="hidden" name="id" value={current.id ?? ""} />
-            <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required />Confirmo que quero interromper este pedido.</label>
-            <PendingSubmit className="button-secondary" pendingLabel="Registrando…">Contestar ou cancelar pedido</PendingSubmit>
-          </form> : <form action={requestStorePixChange} className="decision-form">
-            <h2>Pedir troca da chave Pix</h2>
-            <p>Use uma chave do titular cadastrado. Após dois avais, o responsável recebe os avisos por e-mail e WhatsApp e pode contestar por pelo menos 24 horas.</p>
-            <label>Tipo de chave<select name="pix_key_type" required defaultValue=""><option value="" disabled>Selecione</option>
-              {Object.entries(PIX_KEY_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select></label>
-            <label>Nova chave Pix<input name="pix_key" required maxLength={140} autoComplete="off" /></label>
-            <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required />Confirmo que a chave pertence ao titular cadastrado.</label>
-            <PendingSubmit className="button-primary" pendingLabel="Solicitando…">Solicitar troca</PendingSubmit>
-          </form>}
-        </section>}
+    <section className="settings-card" aria-labelledby="payout-destination-heading">
+      <h2 id="payout-destination-heading">Destino atual</h2>
+      {error || !current ? <ErrorNote retry>Não foi possível consultar a conta de recebimento.</ErrorNote>
+        : current.parent_required ? <p>Esta unidade recebe pela conta da matriz. O responsável pode pedir a troca com a matriz selecionada.</p>
+          : !current.has_account ? <p>{responses.missing_account} <Link className="row-subtle-link" href="/loja/suporte?novo=1#novo">Falar com o suporte</Link></p>
+            : destination.error || !destination.data?.payout_destination ? <ErrorNote retry>Não foi possível consultar o destino atual.</ErrorNote>
+              : <p>{destination.data.payout_method === "pix" ? "Chave Pix da unidade" : "Conta de recebimento cadastrada"} · {destination.data.payout_destination}</p>}
+      <p><Link className="row-subtle-link" href="/loja/repasses">Ver histórico de recebimentos</Link></p>
+    </section>
+    {!error && current?.has_account && !current.parent_required && <section className="settings-card">
+      {current.status && <><h2>{PIX_CHANGE_STATUS[current.status] ?? "Pedido em conferência"}</h2>
+        <p>Chave solicitada {PIX_KEY_TYPES[current.key_type ?? ""] ?? current.key_type} {current.requested_mask}.</p>
+        {current.hold_until && <p>O prazo mínimo de contestação termina em {formatDateTime(current.hold_until)}.</p>}
+      </>}
+      {pending ? <form action={contestStorePixChange} className="decision-form">
+        <p>A conta atual continua ativa até a conclusão da troca.</p>
+        <input type="hidden" name="id" value={current.id ?? ""} />
+        <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required />Confirmo que quero interromper este pedido.</label>
+        <PendingSubmit className="button-secondary" pendingLabel="Registrando…">Contestar ou cancelar pedido</PendingSubmit>
+      </form> : <form action={requestStorePixChange} className="decision-form">
+        <h2>Pedir troca da chave Pix</h2>
+        <p>Use uma chave do titular cadastrado. Após dois avais, o responsável recebe os avisos por e-mail e WhatsApp e pode contestar por pelo menos 24 horas.</p>
+        <label>Tipo de chave<select name="pix_key_type" required defaultValue=""><option value="" disabled>Selecione</option>
+          {Object.entries(PIX_KEY_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <label>Nova chave Pix<input name="pix_key" required maxLength={140} autoComplete="off" /></label>
+        <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required />Confirmo que a chave pertence ao titular cadastrado.</label>
+        <PendingSubmit className="button-primary" pendingLabel="Solicitando…">Solicitar troca</PendingSubmit>
+      </form>}
+    </section>}
   </div>;
 }

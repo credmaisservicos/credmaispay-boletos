@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ListToolbar } from "@/components/ui/list-toolbar";
-import type { CSSProperties } from "react";
-import { CountUp } from "@/components/operator/count-up";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { ModalAction } from "@/components/modal-action";
 import { redirect } from "next/navigation";
-import { Target, Trophy } from "lucide-react";
+import { Download } from "lucide-react";
 import { deleteGoal } from "@/app/actions/store-edits";
 import { StoreGoalForm } from "./goal-form";
 import "./desempenho.css";
@@ -58,57 +58,73 @@ export default async function StoreTeamPerformancePage({ searchParams }: { searc
   const people = [{ user_id: null as string | null, email: "Loja (total)" }, ...(hasTeam ? allRows.filter(row => activePeople.has(row.user_id) || goals.some(goal => goal.user_id === row.user_id)).map(row => ({ user_id: row.user_id as string | null, email: row.email })) : [])];
 
   const topCents = Math.max(1, ...allRows.map(row => row.sales_cents));
-  return <div className="page-content store-list-page store-performance ob-page dp-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Relatórios" href="/loja/relatorios">Desempenho de {formatDay(from)} a {formatDay(to)}</StoreCrumb><h1>{hasTeam ? "Metas e ranking" : "Meta da loja"}</h1><p>{hasTeam ? "Acompanhe as vendas da loja, o desempenho da equipe e as metas do mês." : "Acompanhe o valor vendido e o avanço da meta mensal da ótica."}</p></div><div className="ob-acts"><Link className="ob-btn is-dark" href="#metas">Meta do mês</Link></div></header>
+  const storeGoal = goals.find(item => item.user_id === null);
+  const storeTarget = Number(storeGoal?.target_cents ?? 0);
+  const storeSales = Number(storeGoal?.done_cents ?? 0);
+  const storePercent = storeTarget ? Math.round(storeSales / storeTarget * 100) : 0;
+  const podium = [...allRows].sort((a, b) => b.sales_cents - a.sales_cents).filter(row => row.sales_cents > 0).slice(0, 3);
+  return <div className="chronicle-page chronicle-queue store-list-page store-performance dp-page">
+    <PageHeader title={hasTeam ? "Metas e ranking" : "Meta da loja"} description={hasTeam ? "Acompanhe as vendas da unidade, a meta mensal e o ranking da equipe." : "Acompanhe as vendas e a meta mensal da unidade."}
+      lead={<StoreCrumb parent="Relatórios" href="/loja/relatorios">Desempenho</StoreCrumb>}
+      actions={<><Link className="chronicle-button" href="#metas">Meta do mês</Link>{hasTeam && <Link className="chronicle-button" href="#ranking">Ranking da equipe</Link>}</>} />
     <StoreToast message={params.meta ? `${params.meta === "removida" ? "Meta removida." : "Meta salva."} Referência: ${formatMonth(month)}.` : null} />
     {params.erro && <div className="form-error" role="alert">{ERRORS[params.erro] ?? "Não foi possível concluir a alteração. Atualize a página e tente novamente."}</div>}
-    {!goalsUnavailable && (() => { const storeGoal = goals.find(item => item.user_id === null); if (!storeGoal) return <section className="ob-card dp-goal om-rise"><div className="dp-goal-body"><svg className="dp-gauge" viewBox="0 0 220 130" aria-hidden><path d="M20 120 A90 90 0 0 1 200 120" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" /><text x="110" y="112" textAnchor="middle">0%</text></svg><div className="dp-goal-text"><h2>Meta da loja em {formatMonth(month)}</h2><p className="ob-quiet">Nenhuma meta definida. Defina uma meta mensal e o medidor enche conforme a equipe vende.</p><div className="ob-acts"><Link className="ob-chip is-on" href="#metas">Definir meta</Link><Link className="ob-chip" href="/loja/tutorial/metas-e-ranking">Guia: metas e ranking</Link></div></div></div></section>; const done = Number(storeGoal.done_cents), target = Number(storeGoal.target_cents), percent = Math.round(done / target * 100); return <section className="ob-card dp-goal om-rise"><div className="dp-goal-body"><svg className="dp-gauge" viewBox="0 0 220 130" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, percent)} aria-label="Avanço da meta da loja"><path d="M20 120 A90 90 0 0 1 200 120" stroke="var(--surface-soft)" strokeWidth="16" fill="none" strokeLinecap="round" /><path className="om-draw" style={{ "--om-to": 1000 - Math.min(100, percent) * 10 } as CSSProperties} d="M20 120 A90 90 0 0 1 200 120" stroke="var(--ink)" strokeWidth="16" fill="none" strokeLinecap="round" pathLength={1000} /><text x="110" y="112" textAnchor="middle">{percent}%</text></svg>
-      <div className="dp-goal-text"><h2>Meta da loja em {formatMonth(month)}</h2><p className="dp-goal-money">{formatCents(done)} <span>de {formatCents(target)}</span></p><p className="ob-quiet">{done < target ? `Faltam ${formatCents(target - done)} para a meta.` : "Meta atingida."}</p><Link className="ob-chip" href="#metas">{hasTeam ? "Ver metas da equipe" : "Ajustar meta da loja"}</Link></div></div></section>; })()}
-    <section className="detail-card om-rise" id="metas">
-      <div className="form-panel-heading"><span className="form-step"><Target size={16} aria-hidden="true" /></span><div><h2>{hasTeam ? "Metas" : "Meta"} de {formatMonth(month)}</h2><p>{hasTeam ? "Valores vendidos no mês, independentemente dos filtros do ranking." : "Defina o valor que a loja quer vender no mês."}</p></div></div>
+    {!goalsUnavailable && <section className="chronicle-widget dp-goal" aria-label="Progresso da meta mensal">
+      <div className="chronicle-widget-header"><div><h2>Meta da loja</h2><p>{formatMonth(month)}</p></div><Link className="chronicle-button" href="/loja/tutorial/metas-e-ranking">Guia de metas</Link></div>
+      {storeTarget > 0 ? <>
+        <div className="dp-goal-progress"><strong>{formatCents(storeSales)}</strong><span>de {formatCents(storeTarget)} · {storePercent}%</span></div>
+        <progress max={100} value={Math.min(100, storePercent)} aria-label="Avanço da meta da loja" aria-valuetext={`${storePercent}%`} />
+        <p>{storeSales < storeTarget ? `Faltam ${formatCents(storeTarget - storeSales)} para a meta.` : "Meta atingida."}</p>
+      </> : <p>Nenhuma meta definida para este mês.</p>}
+    </section>}
+    <section className="chronicle-widget" id="metas">
+      <div className="chronicle-widget-header"><div><h2>{hasTeam ? "Metas" : "Meta"} de {formatMonth(month)}</h2><p>{hasTeam ? "Valores vendidos no mês, independentemente dos filtros do ranking." : "Defina o valor que a loja quer vender no mês."}</p></div></div>
       {goalsUnavailable ? <ErrorNote retry>Não foi possível consultar as metas atuais. A edição fica indisponível até os valores carregarem.</ErrorNote> : <>
         {teamError && <ErrorNote retry>Não foi possível confirmar as pessoas com acesso ativo. Novas metas individuais ficam indisponíveis até a consulta ser recuperada.</ErrorNote>}
         {rankingUnavailable && <ErrorNote retry>A meta geral está disponível. As metas individuais dependem da identificação da equipe, que não pôde ser carregada.</ErrorNote>}
-        <ul className="goal-list om-stagger">{people.map(person => {
+        <ul className="dp-goal-list">{people.map(person => {
           const goal = goals.find(item => item.user_id === person.user_id);
           const target = Number(goal?.target_cents ?? 0), done = Number(goal?.done_cents ?? 0);
           const percent = target > 0 ? Math.round(done / target * 100) : 0;
           const title = person.user_id ? personName(person.email) : person.email;
           const canSetGoal = person.user_id === null || activePeople.has(person.user_id);
-          return <li key={person.user_id ?? "loja"} className="store-goal-card"><div className="goal-head"><h3>{title}</h3><span>{goal ? `${formatCents(done)} de ${formatCents(target)} · ${percent}%` : "Sem meta definida"}</span></div>
+          return <li key={person.user_id ?? "loja"} className="dp-goal-entry"><div className="goal-head"><h3>{title}</h3><span>{goal ? `${formatCents(done)} de ${formatCents(target)} · ${percent}%` : "Sem meta definida"}</span></div>
             {goal && <><progress max={100} value={Math.min(100, percent)} aria-label={`Meta mensal de ${title}`} aria-valuetext={`${percent}% da meta de ${formatCents(target)}`} /><p className="form-microcopy">{done < target ? `Faltam ${formatCents(target - done)} para atingir a meta.` : done > target ? `Meta superada em ${formatCents(done - target)}.` : "Meta atingida."}</p></>}
-            {canSetGoal ? <details className="store-goal-edit"><summary className="disclosure-button">{goal ? "Editar meta mensal" : "Definir meta mensal"}</summary><StoreGoalForm draftKey={`${user.id}:${storeId}:${person.user_id ?? "loja"}:${month}`} userId={person.user_id} month={month} monthLabel={formatMonth(month)} target={goal ? (target / 100).toFixed(2).replace(".", ",") : ""} returnFields={returnFields} /></details> : <p className="form-microcopy">Acesso ativo não confirmado. A meta existente permanece disponível para consulta.</p>}
+            {canSetGoal ? <ModalAction key={`${person.user_id ?? "loja"}:${target}:${month}`} label={goal ? "Editar meta mensal" : "Definir meta mensal"} subtitle={title} triggerClassName="chronicle-button"><StoreGoalForm draftKey={`${user.id}:${storeId}:${person.user_id ?? "loja"}:${month}`} userId={person.user_id} month={month} monthLabel={formatMonth(month)} target={goal ? (target / 100).toFixed(2).replace(".", ",") : ""} returnFields={returnFields} /></ModalAction> : <p className="form-microcopy">Acesso ativo não confirmado. A meta existente permanece disponível para consulta.</p>}
             {goal && <ConfirmAction action={deleteGoal} hidden={{ ...returnFields, ...(person.user_id ? { user_id: person.user_id } : {}) }} label="Remover meta mensal" warning={`Remove a meta de ${title} de ${formatMonth(month)}. Vendas e histórico financeiro são preservados.`} confirmLabel="Confirmo a remoção desta meta" />}
           </li>;
         })}</ul>
       </>}
-      {hasTeam && <Link className="button-secondary" href="#ranking">Ver ranking da equipe</Link>}
     </section>
-    {hasTeam && <section className="ob-card performance-period om-rise" aria-label="Escolher período"><div className="ob-head"><div><h2>Período do ranking</h2><p>{formatDay(from)} a {formatDay(to)}. Metas mensais não mudam com este filtro.</p></div></div><FilterChips active={filters.period} items={PERFORMANCE_PERIODS.map(item => ({ key: item.key, label: item.label, href: performanceHref({ ...filters, period: item.key, page: 1 }) }))} /></section>}
-    {rankingUnavailable ? <ErrorNote retry>Não foi possível carregar o desempenho. Totais e ranking estão indisponíveis.</ErrorNote> : hasTeam && <div className="podium-band">
-      <section className="panel podium" aria-labelledby="podium-title"><h2 id="podium-title">Pódio do período</h2>
-        {(() => { const top = [...allRows].sort((a, b) => b.sales_cents - a.sales_cents).slice(0, 3); return top.length === 0 || top[0].sales_cents === 0 ? <p className="board-empty">Ninguém vendeu ainda neste período. O pódio aparece com a primeira venda.</p> : <ol className="podium-steps dp-podium">{[top[1], top[0], top[2]].map((row, index) => row ? <li key={row.user_id} className={`is-${index === 1 ? "first" : index === 0 ? "second" : "third"}`}>
-          <span className="store-initials">{personName(row.email).split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>
-          <strong>{personName(row.email)}</strong><small>{formatCents(row.sales_cents)} · {row.sales} venda(s)</small>
-          <i aria-hidden="true">{index === 1 ? "1º" : index === 0 ? "2º" : "3º"}</i></li> : <li key={`empty-${index}`} className="is-empty" aria-hidden="true" />)}</ol>; })()}
+    {hasTeam && <section className="chronicle-widget performance-period" aria-label="Escolher período"><div className="chronicle-widget-header"><div><h2>Período do ranking</h2><p>{formatDay(from)} a {formatDay(to)}.</p></div></div><FilterChips active={filters.period} items={PERFORMANCE_PERIODS.map(item => ({ key: item.key, label: item.label, href: performanceHref({ ...filters, period: item.key, page: 1 }) }))} /></section>}
+    {rankingUnavailable ? <ErrorNote retry>Não foi possível carregar o desempenho. Totais e ranking estão indisponíveis.</ErrorNote> : hasTeam && <>
+      <dl className="chronicle-widget queue-summary" aria-label="Indicadores da equipe"><div><dt>Valor vendido</dt><dd>{formatCents(total.cents)}</dd></div><div><dt>Vendas</dt><dd>{total.sales}</dd></div><div><dt>Solicitações enviadas</dt><dd>{total.applications}</dd></div><div><dt>Pessoas no ranking</dt><dd>{allRows.length}</dd></div></dl>
+      <section className="chronicle-widget" aria-labelledby="podium-title"><div className="chronicle-widget-header"><h2 id="podium-title">Pódio do período</h2></div>
+        {podium.length ? <ol className="dp-podium-list">{podium.map((row, index) => <li key={row.user_id}><strong>{index + 1}º · {personName(row.email)}</strong><span>{formatCents(row.sales_cents)} · {row.sales} venda(s)</span></li>)}</ol>
+          : <p className="form-microcopy">Nenhuma venda no período.</p>}
       </section>
-      <dl className="money-hero-facts field-facts om-stagger"><div><dt>Valor vendido</dt><dd>{formatCents(total.cents)}</dd></div><div><dt>Vendas</dt><dd><CountUp value={total.sales} /></dd></div><div><dt>Solicitações enviadas</dt><dd><CountUp value={total.applications} /></dd></div><div><dt>Pessoas no ranking</dt><dd><CountUp value={allRows.length} /></dd></div></dl>
-    </div>}
-    {hasTeam && <section className="ob-card dp-ranking om-rise" id="ranking">
-      <div className="ob-head"><div><h2>Ranking da equipe</h2><p>Posição por valor vendido no período. A busca e a ordenação não alteram a posição geral.</p></div></div>
-      {!rankingUnavailable && <Link className="button-secondary" href={`/loja/desempenho/exportar?${exportQuery}`}>Exportar CSV</Link>}
+    </>}
+    {hasTeam && <section className="chronicle-widget dp-ranking" id="ranking">
+      <div className="chronicle-widget-header"><div><h2>Ranking da equipe</h2><p>As posições refletem o valor vendido no período.</p></div>{!rankingUnavailable && <Link className="chronicle-button" href={`/loja/desempenho/exportar?${exportQuery}`}><Download size={16} aria-hidden /> Exportar CSV</Link>}</div>
       <ListToolbar action="/loja/desempenho" label="Buscar pessoa" hidden={{ periodo: filters.period }}
         search={{ name: "q", value: filters.term, maxLength: 100, placeholder: "Nome ou e-mail", id: "performance-search" }}
         sort={{ name: "ordem", value: filters.sort, options: PERFORMANCE_SORTS.map((item) => ({ value: item.key, label: item.label })) }}
         active={filters.term ? [{ label: `Busca: ${filters.term}`, removeHref: performanceHref({ ...filters, term: "", page: 1 }) }] : []}
         clearHref={filters.term || filters.sort !== "valor" ? performanceHref({ ...filters, term: "", sort: "valor", page: 1 }) : undefined} />
       {!rankingUnavailable && <p className="store-result-summary">{rows.length ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, rows.length)} de ${rows.length} pessoa(s) neste filtro` : filters.term ? "Nenhuma pessoa encontrada. Ajuste a busca ou limpe os filtros." : "Nenhuma pessoa disponível neste período."}</p>}
-      {!rankingUnavailable && rows.length > 0 && <ol className="dp-cards om-stagger" aria-label="Ranking da equipe">{rows.slice((page - 1) * pageSize, page * pageSize).map(row => { const rank = ranks.get(row.user_id) ?? 0, decidedCount = row.approved + row.rejected; return <li key={row.user_id} className={`dp-card${rank === 1 && row.sales_cents > 0 ? " is-top" : ""}`}>
-        <span className="dp-card-avatar" aria-hidden="true">{personName(row.email).split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}</span>
-        <div className="dp-card-who"><strong>{rank}º · {personName(row.email)}{rank === 1 && row.sales_cents > 0 && <Trophy size={14} aria-label="Maior valor vendido" />}</strong><small>{row.role === "store_admin" ? "Responsável" : "Funcionário"}{emails.get(row.user_id) && emails.get(row.user_id) !== row.email ? ` · ${emails.get(row.user_id)}` : ""}</small></div>
-        <div className="dp-card-money"><strong>{formatCents(row.sales_cents)}</strong><small>{row.sales} venda(s)</small><span className="dp-share" aria-hidden><i className="om-grow" style={{ width: `${Math.round(row.sales_cents / topCents * 100)}%` }} /></span></div>
-        <dl className="dp-card-facts"><div><dt>Enviadas</dt><dd>{row.applications}</dd></div><div><dt>Aprovadas</dt><dd>{row.approved}</dd></div><div><dt>Recusadas</dt><dd>{row.rejected}</dd></div><div><dt>Aprovação</dt><dd>{decidedCount ? `${Math.round(row.approved / decidedCount * 100)}%` : "—"}</dd></div></dl>
-      </li>; })}</ol>}
+      {!rankingUnavailable && rows.length > 0 && <div className="queue-records overflow-x-auto" role="region" aria-label="Ranking da equipe" tabIndex={0}>
+        <table className="queue-table data-table store-cards" role="table" aria-label="Vendas e propostas da equipe">
+          <thead className="store-card-table-head" role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Pessoa</th><th scope="col" role="columnheader">Valor vendido</th><th scope="col" role="columnheader">Enviadas</th><th scope="col" role="columnheader">Aprovadas</th><th scope="col" role="columnheader">Recusadas</th><th scope="col" role="columnheader">Aprovação</th></tr></thead>
+          <tbody role="rowgroup">{rows.slice((page - 1) * pageSize, page * pageSize).map(row => {
+            const rank = ranks.get(row.user_id) ?? 0, decidedCount = row.approved + row.rejected;
+            return <tr key={row.user_id} role="row">
+              <td role="cell"><strong>{rank}º · {personName(row.email)}</strong><small>{row.role === "store_admin" ? "Responsável" : "Funcionário"}{emails.get(row.user_id) && emails.get(row.user_id) !== row.email ? ` · ${emails.get(row.user_id)}` : ""}</small></td>
+              <td role="cell" data-label="Valor vendido"><strong>{formatCents(row.sales_cents)}</strong><small>{row.sales} venda(s)</small><span className="dp-share" aria-hidden><i style={{ width: `${Math.round(row.sales_cents / topCents * 100)}%` }} /></span></td>
+              <td role="cell" data-label="Enviadas">{row.applications}</td><td role="cell" data-label="Aprovadas">{row.approved}</td><td role="cell" data-label="Recusadas">{row.rejected}</td><td role="cell" data-label="Aprovação">{decidedCount ? `${Math.round(row.approved / decidedCount * 100)}%` : "—"}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>}
       {!rankingUnavailable && <ListPagination page={page} count={rows.length} pageSize={pageSize} href={href} label="Páginas do ranking" />}
     </section>}
   </div>;

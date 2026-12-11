@@ -28,7 +28,7 @@ function loadComponent(relative, pathname = "/loja") {
     if (name === "server-only") return {};
     if (name === "next/link") return { default: ({ children, ...props }) => React.createElement("a", props, children), __esModule: true };
     if (name === "next/image") return { default: (props) => React.createElement("img", { ...props, priority: undefined }), __esModule: true };
-    if (name === "next/navigation") return { usePathname: () => pathname };
+    if (name === "next/navigation") return { usePathname: () => pathname, useRouter: () => ({ push() {} }) };
     if (name === "@/lib/store/permissions" || (name === "./permissions" && relative === "lib/store/navigation.ts")) return loadComponent("lib/store/permissions.ts");
     if (name === "@/lib/store/navigation") return loadComponent("lib/store/navigation.ts");
     if (name === "@/lib/operator/permissions") return loadComponent("lib/operator/permissions.ts");
@@ -37,6 +37,8 @@ function loadComponent(relative, pathname = "/loja") {
     if (name === "@/lib/ui/navigation-preferences.mjs") return nativeRequire("../src/lib/ui/navigation-preferences.mjs");
     if (name === "@/app/actions/auth") return { signOut: "/sair" };
     if (name === "@/components/shell/app-shell-client") return loadComponent("components/shell/app-shell-client.tsx", pathname);
+    if (name === "@/components/chronicle/settings") return loadComponent("components/chronicle/settings.tsx", pathname);
+    if (name === "./page-header" && relative === "components/chronicle/settings.tsx") return loadComponent("components/chronicle/page-header.tsx", pathname);
     if (name === "@/components/shell/navigation-count") return loadComponent("components/shell/navigation-count.tsx");
     if (name.startsWith("@/")) return new Proxy({}, { get: () => () => null });
     return nativeRequire(name);
@@ -235,8 +237,10 @@ test("o diretório e a ajuda contextual compartilham os destinos permitidos", ()
   assert.ok(!tabs({ role: "store_staff", staff_profile: "vendedor", staff_permissions: { suporte_ler: false } }).includes("/loja/suporte"));
   const page = readFileSync(new URL("../src/app/loja/modulos/page.tsx", import.meta.url), "utf8");
   assert.match(page, /storeHelpNavigation\(membership\)/);
-  for (const [source, label, area] of [["cobrancas", "Financeiro", "financeiro"], ["orcamentos", "Mais ferramentas", "modulos#mais-ferramentas"], ["pos-venda", "Mais ferramentas", "modulos#mais-ferramentas"]]) {
-    assert.ok(readFileSync(new URL(`../src/app/loja/${source}/page.tsx`, import.meta.url), "utf8").includes(`parent="${label}" href="/loja/${area}"`));
+  const readStorePage = (source) => readFileSync(new URL(`../src/app/loja/${source}/page.tsx`, import.meta.url), "utf8");
+  assert.match(readStorePage("cobrancas"), /<FinanceHeading\b[^>]*backHref="\/loja\/financeiro"/);
+  for (const source of ["orcamentos", "pos-venda"]) {
+    assert.ok(readStorePage(source).includes('parent="Mais ferramentas" href="/loja/modulos#mais-ferramentas"'));
   }
 });
 
@@ -294,4 +298,23 @@ test("a prévia de solicitações usa modal nativo e devolve o foco ao botão da
   assert.match(table, /opener\.current = event\.currentTarget\.querySelector/);
   assert.match(table, /className="sl-name"[^\n]*opener\.current = event\.currentTarget;/);
   assert.doesNotMatch(table, /aria-modal="false"|sl-backdrop/);
+});
+
+test("settings uses a single section navigator with only the store member's available routes", () => {
+  const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/notificacoes/preferencias");
+  const render = (props) => renderToStaticMarkup(React.createElement(AppShell, { area: "store", ...props }, "CONTEUDO"));
+  const owner = render({ role: "store_admin" });
+  const nav = owner.match(/<nav class="settings-nav"[^>]*>(.*?)<\/nav>/s)?.[1];
+  assert.ok(nav);
+  assert.match(nav, /href="\/loja\/notificacoes\/preferencias" aria-current="page"/);
+  assert.equal([...nav.matchAll(/<a /g)].length, 7);
+  assert.doesNotMatch(owner, /class="module-tabs"/);
+  assert.match(owner, /value="\/loja\/notificacoes\/preferencias" selected=""/);
+  const seller = render({ role: "store_staff", staffProfile: "vendedor" });
+  const sellerNav = seller.match(/<nav class="settings-nav"[^>]*>(.*?)<\/nav>/s)?.[1];
+  assert.ok(sellerNav);
+  assert.doesNotMatch(sellerNav, /\/loja\/(equipe|contratos|integracoes|repasses\/conta)/);
+  const blocked = render({ role: "store_admin", blocked: true });
+  assert.doesNotMatch(blocked, /class="settings-nav"/);
+  assert.match(blocked, /CONTEUDO/);
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Star } from "lucide-react";
 import "../loja-mais.css";
@@ -30,19 +31,20 @@ export default async function StoreRatingsPage({ searchParams }: { searchParams:
   if (page > 1 && (list.error?.code === "PGRST103" || (!list.error && page > Math.max(1, Math.ceil((list.count ?? 0) / pageSize))))) { page = list.error ? 1 : Math.max(1, Math.ceil((list.count ?? 0) / pageSize)); list = await load(page); }
   const summaryError = distribution.some(item => item.error), total = distribution.reduce((sum, item) => sum + (item.count ?? 0), 0), average = total ? distribution.reduce((sum, item, index) => sum + (item.count ?? 0) * (index + 1), 0) / total : 0;
   const href = (next: number, selectedNote = note) => `/loja/avaliacoes?${new URLSearchParams({ nota: selectedNote, comentario: comments ? "sim" : "", ordem: oldest ? "antigas" : "recentes", pagina: String(next) })}`;
-  return <div className="page-content store-list-page store-complete store-ratings ob-page lm-page">
-    <header className="ob-hello om-rise"><div><StoreCrumb parent="Clientes" href="/loja/clientes">Avaliações</StoreCrumb><h1>Avaliações da loja</h1><p>Notas e comentários que os clientes enviam depois da compra.</p></div><div className="ob-acts"><Link className="ob-btn" href="/loja/suporte?novo=1#novo">Pedir ajuda</Link></div></header>
-    <section className="ob-card om-rise" aria-labelledby="av-notas"><div className="ob-head"><div><h2 id="av-notas"><Star size={16} className="mr-1 inline" aria-hidden />Notas dos clientes</h2><p>O resumo considera todas as avaliações. Selecione uma nota para filtrar a lista.</p></div></div>
-      {summaryError ? <ErrorNote retry>Não foi possível calcular o resumo. Use o filtro de nota na lista.</ErrorNote> : <div className="lm-rating">
-        <div><strong className="lm-score">{total ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(average) : "—"}</strong><p className="av-score-stars" aria-hidden><span style={{ width: `${average / 5 * 100}%` }}>★★★★★</span>☆☆☆☆☆</p><p className="lm-when">{total ? "de 5 · " : ""}<CountUp value={total} /> {total === 1 ? "avaliação" : "avaliações"}</p></div>
-        <ul className="lm-dist av-dist" aria-label="Distribuição das notas">{[...distribution].map((item, index) => ({ item, stars: index + 1 })).reverse().map(({ item, stars: value }) => <li key={value}>
+  return <div className="chronicle-page chronicle-queue store-list-page ratings-module">
+    <PageHeader title="Avaliações da loja" description="Veja as notas e os comentários enviados após as compras."
+      lead={<StoreCrumb parent="Clientes" href="/loja/clientes">Avaliações</StoreCrumb>} />
+    <section className="chronicle-widget" aria-labelledby="av-notas"><div className="chronicle-widget-header"><div><h2 id="av-notas"><Star size={16} className="mr-1 inline" aria-hidden />Notas dos clientes</h2><p>O resumo considera todas as avaliações. Selecione uma nota para filtrar a lista.</p></div></div>
+      {summaryError ? <ErrorNote retry>Não foi possível calcular o resumo. Use o filtro de nota na lista.</ErrorNote> : <div className="ratings-summary">
+        <div><strong className="rating-score">{total ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(average) : "—"}</strong><p className="av-score-stars" aria-hidden><span style={{ width: `${average / 5 * 100}%` }}>★★★★★</span>☆☆☆☆☆</p><p className="rating-when">{total ? "de 5 · " : ""}<CountUp value={total} /> {total === 1 ? "avaliação" : "avaliações"}</p></div>
+        <ul className="av-dist" aria-label="Distribuição das notas">{[...distribution].map((item, index) => ({ item, stars: index + 1 })).reverse().map(({ item, stars: value }) => <li key={value}>
           <Link href={`${href(1, String(value))}#lista-avaliacoes`} aria-current={note === String(value) ? "true" : undefined} aria-label={`Filtrar por ${value} ${value === 1 ? "estrela" : "estrelas"}. ${item.count ?? 0} avaliações.`}>
             <span>{value} {value === 1 ? "estrela" : "estrelas"}</span><span className="av-track" aria-hidden><i style={{ width: `${Math.round((item.count ?? 0) / Math.max(1, total) * 100)}%` }} /></span><b>{item.count ?? 0}</b>
           </Link>
         </li>)}</ul>
       </div>}
     </section>
-    <section className="ob-card av-list-filters" id="lista-avaliacoes" aria-labelledby="av-lista">
+    <section className="chronicle-widget av-list-filters" id="lista-avaliacoes" aria-labelledby="av-lista">
       <h2 id="av-lista" className="text-base font-bold">Lista de avaliações</h2>
       <ListToolbar action="/loja/avaliacoes" label="Filtrar avaliações" hidden={{ nota: summaryError ? "" : note }}
         sort={{ name: "ordem", value: oldest ? "antigas" : "recentes", options: [{ value: "recentes", label: "Mais recentes" }, { value: "antigas", label: "Mais antigas" }] }}
@@ -54,10 +56,10 @@ export default async function StoreRatingsPage({ searchParams }: { searchParams:
         clearHref={note || comments || oldest ? "/loja/avaliacoes" : undefined} />
       {!list.error && <p className="store-result-summary" role="status">{list.count ?? 0} {list.count === 1 ? "avaliação" : "avaliações"}{note ? ` com nota ${note}` : ""}.</p>}
     </section>
-    {list.error ? <ErrorNote retry>Não foi possível carregar as avaliações.</ErrorNote> : <>{!(list.data ?? []).length && <section className="ob-card">{note || comments
-      ? <EmptyGuide title="Nenhuma avaliação neste filtro" text="Mude a nota ou inclua as avaliações sem comentário." guide="avaliacoes"><Link className="ob-btn" href="/loja/avaliacoes#lista-avaliacoes">Ver todas as avaliações</Link></EmptyGuide>
-      : <EmptyGuide title="Nenhuma avaliação recebida" text="Os clientes podem avaliar o atendimento pelo app depois da compra." guide="avaliacoes"><Link className="ob-btn" href="/loja/pos-venda">Abrir pós-venda</Link></EmptyGuide>}</section>}
-      <div className="av-wall">{(list.data ?? []).map(row => <article key={row.id} className="detail-card complete-card av-quote"><p className="rating-stars"><span aria-hidden>{stars(row.store_stars)}</span><span className="screen-reader-only">{row.store_stars} de 5 estrelas</span></p><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><p className="complete-comment">{row.comment || "Sem comentário."}</p></article>)}</div>
+    {list.error ? <ErrorNote retry>Não foi possível carregar as avaliações.</ErrorNote> : <>{!(list.data ?? []).length && <section className="queue-empty">{note || comments
+      ? <EmptyGuide title="Nenhuma avaliação neste filtro" text="Mude a nota ou inclua as avaliações sem comentário." guide="avaliacoes"><Link className="chronicle-button" href="/loja/avaliacoes#lista-avaliacoes">Ver todas as avaliações</Link></EmptyGuide>
+      : <EmptyGuide title="Nenhuma avaliação recebida" text="Os clientes podem avaliar o atendimento pelo app depois da compra." guide="avaliacoes" />}</section>}
+      <div className="av-wall">{(list.data ?? []).map(row => <article key={row.id} className="chronicle-widget av-quote"><p className="rating-stars"><span aria-hidden>{stars(row.store_stars)}</span><span className="screen-reader-only">{row.store_stars} de 5 estrelas</span></p><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><p className="complete-comment">{row.comment || "Sem comentário."}</p></article>)}</div>
       <ListPagination page={page} count={list.count ?? 0} pageSize={pageSize} href={(next) => `${href(next)}#lista-avaliacoes`} label="Páginas de avaliações" />
     </>}
   </div>;

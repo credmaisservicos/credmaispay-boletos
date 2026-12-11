@@ -1,6 +1,7 @@
+import { PageHeader } from "@/components/chronicle/page-header";
 import "./ajuda.css";
 import Link from "next/link";
-import { BookOpen, Calculator, Clock, FileText, GraduationCap, LifeBuoy, Mail, Megaphone, MessageCircle, Phone, ScanSearch, Sparkles } from "lucide-react";
+import { BookOpen, Clock, GraduationCap, LifeBuoy, Mail, MessageCircle, Phone, Sparkles } from "lucide-react";
 import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { formatCents } from "@/lib/ui/labels";
@@ -71,31 +72,18 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
       || (adminRoutes.some(route => item.href!.startsWith(route)) && membership.role !== "store_admin"));
     return forbidden ? { ...item, href: undefined, link: undefined } : item;
   }) }));
-  const desk = [
-    { href: "/loja/consulta", label: "Buscar cliente pelo CPF", Icon: ScanSearch, visible: storeCan(membership, "clientes_ler") && storeCan(membership, "propostas_criar") },
-    { href: "/loja/solicitacoes/nova", label: "Nova solicitação", Icon: FileText, visible: storeCan(membership, "propostas_criar") },
-    { href: "/loja/simulador", label: "Simular parcelas", Icon: Calculator, visible: storeCan(membership, "propostas_criar") },
-    { href: "/loja/divulgacao", label: "Divulgar meu link", Icon: Megaphone, visible: true },
-  ].filter(item => item.visible);
   const startGuides = START_HERE.slice(0, 5).flatMap(slug => { const item = findGuide(slug); return item ? [item] : []; });
 
-  return <div className="page-content ob-page hc">
-    <header className="hc-hero">
-      <div>
-        <p className="hc-eyebrow">Central de ajuda</p>
-        <h1>Como podemos ajudar?</h1>
-        <p>Busque uma dúvida, pergunte ao assistente ou fale com a equipe CredMaisPay.</p>
-      </div>
-    </header>
-
+  return <div className="chronicle-page chronicle-queue hc">
+    <PageHeader title="Central de ajuda" description="Encontre respostas e guias para as tarefas do painel." />
     <nav className="hc-actions" aria-label="Formas de ajuda">
-      {assistant && <OpenAssistantButton className="hc-action is-primary"><Sparkles size={22} aria-hidden="true" /><span><strong>Perguntar ao assistente</strong><small>Resposta na hora, a qualquer momento</small></span></OpenAssistantButton>}
-      {newTicketHref && <Link className="hc-action" href={newTicketHref}><MessageCircle size={22} aria-hidden="true" /><span><strong>Abrir chamado</strong><small>Fale com a equipe CredMaisPay</small></span></Link>}
-      <Link className="hc-action" href="/loja/tutorial"><BookOpen size={22} aria-hidden="true" /><span><strong>Tutorial</strong><small>Passo a passo de cada tela</small></span></Link>
-      <Link className="hc-action" href="/loja/treinamento"><GraduationCap size={22} aria-hidden="true" /><span><strong>Treinamento</strong><small>Módulos e quizzes para a equipe</small></span></Link>
+      {assistant && <OpenAssistantButton className="chronicle-widget hc-action is-primary"><Sparkles size={22} aria-hidden="true" /><span><strong>Perguntar ao assistente</strong><small>Resposta na hora, a qualquer momento</small></span></OpenAssistantButton>}
+      {newTicketHref && <Link className="chronicle-widget hc-action" href={newTicketHref}><MessageCircle size={22} aria-hidden="true" /><span><strong>Abrir chamado</strong><small>Fale com a equipe CredMaisPay</small></span></Link>}
+      <Link className="chronicle-widget hc-action" href="/loja/tutorial"><BookOpen size={22} aria-hidden="true" /><span><strong>Tutorial</strong><small>Passo a passo de cada tela</small></span></Link>
+      <Link className="chronicle-widget hc-action" href="/loja/treinamento"><GraduationCap size={22} aria-hidden="true" /><span><strong>Treinamento</strong><small>Módulos e quizzes para a equipe</small></span></Link>
     </nav>
 
-    {(guide || relatedHelp.length > 0) && <section className="hc-card hc-context" aria-label="Ajuda da tela anterior">
+    {(guide || relatedHelp.length > 0) && <section className="chronicle-widget hc-card hc-context" aria-label="Ajuda da tela anterior">
       <h2>Sobre a tela que você estava</h2>
       {guide && <Link className="hc-link" href={`/loja/tutorial/${guide.slug}`}>Guia: {guide.title}</Link>}
       {relatedHelp.map(item => <details key={item.id}><summary>{item.title}</summary><p>{item.answer}</p></details>)}
@@ -104,23 +92,19 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
     <div className="hc-layout">
       <HelpCenterQuestions topics={visible} initialTerm={term} newTicketHref={newTicketHref} />
       <aside className="hc-aside" aria-label="Atalhos e contato">
-        {startGuides.length > 0 && <section className="hc-card">
+        {startGuides.length > 0 && <section className="chronicle-widget hc-card">
           <h2>Comece por aqui</h2>
-          <ol className="hc-steps">{startGuides.map((item, index) => <li key={item.slug}>
-            <Link href={`/loja/tutorial/${item.slug}`}><span className="hc-step-number" aria-hidden="true">{index + 1}</span><span><strong>{item.title}</strong><small>{item.summary}</small></span></Link>
+          <ol className="hc-steps">{startGuides.map((item) => <li key={item.slug}>
+            <Link href={`/loja/tutorial/${item.slug}`}><span><strong>{item.title}</strong><small>{item.summary}</small></span></Link>
           </li>)}</ol>
           <div className="hc-row"><Link className="hc-link" href="/loja/tutorial">Ver todos os guias</Link><RestartTourButton /></div>
         </section>}
-        {desk.length > 0 && <section className="hc-card">
-          <h2>Atalhos do balcão</h2>
-          <div className="hc-shortcuts">{desk.map(({ href, label, Icon }) => <Link key={href} href={href}><Icon size={17} aria-hidden="true" />{label}</Link>)}</div>
-        </section>}
-        <section className="hc-card hc-contact">
+        <section className="chronicle-widget hc-card hc-contact">
           <h2><LifeBuoy size={18} aria-hidden="true" /> Fale com a gente</h2>
           {hours && <p><Clock size={15} aria-hidden="true" />{hours}</p>}
           {settings?.support_phone && <p><Phone size={15} aria-hidden="true" /><a href={`tel:${String(settings.support_phone).replace(/\D/g, "")}`}>{settings.support_phone}</a></p>}
           {settings?.support_email && <p><Mail size={15} aria-hidden="true" /><a href={`mailto:${settings.support_email}`}>{settings.support_email}</a></p>}
-          {canReadSupport && <Link className="ob-btn is-dark" href="/loja/suporte">Meus chamados</Link>}
+          {canReadSupport && <Link className="chronicle-button" data-primary href="/loja/suporte">Meus chamados</Link>}
         </section>
         <InstallApp title="Instale o painel da loja" text="Abra o CredMaisPay Loja direto da tela inicial do celular ou do computador." />
       </aside>

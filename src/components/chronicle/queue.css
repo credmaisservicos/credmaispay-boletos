@@ -1,0 +1,226 @@
+/* The Chronicle Users and Tasks lists share a light toolbar and a framed table. */
+.chronicle-queue {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.chronicle-queue .queue-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.chronicle-queue .list-toolbar {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.store-shell .chronicle-queue .lt-form {
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.store-shell .chronicle-queue .lt-tabs {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.1875rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+
+.store-shell .chronicle-queue .lt-tab.is-on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--sh-shadow-xs);
+}
+
+.store-shell .chronicle-queue .lt-form :is(.lt-sort select, .lt-submit, .lt-more > summary) {
+  min-height: 2.75rem;
+}
+
+.chronicle-queue .lt-more[open] {
+  flex-basis: auto;
+}
+
+.chronicle-queue .lt-sort {
+  min-width: 0;
+}
+
+.chronicle-queue .lt-panel input,
+.chronicle-queue .lt-panel select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chronicle-queue :is(.queue-list-tools, .request-list-count, .request-selection) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  min-width: 0;
+}
+
+.chronicle-queue .queue-list-tools {
+  justify-content: space-between;
+}
+
+.chronicle-queue .request-selection {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  font-size: 0.8125rem;
+}
+
+.chronicle-queue .lv-check-all {
+  font-size: 0.8125rem;
+}
+
+.chronicle-queue .queue-records {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--chronicle-card-radius);
+  background: var(--surface);
+}
+
+.chronicle-queue .queue-table {
+  width: 100%;
+  margin: 0;
+}
+
+.chronicle-queue .queue-table th {
+  background: var(--surface-soft);
+}
+
+.chronicle-queue .queue-table small {
+  display: block;
+  color: var(--muted);
+}
+
+.chronicle-queue .queue-empty {
+  display: grid;
+  gap: 0.375rem;
+  padding: var(--chronicle-card-spacing);
+  border-radius: var(--chronicle-card-radius);
+  background: var(--surface);
+  box-shadow: var(--sh-shadow-xs);
+}
+
+.chronicle-queue .queue-empty h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.chronicle-queue .queue-empty p {
+  margin: 0;
+  color: var(--muted);
+}
+
+@container (width < 48rem) {
+  .store-shell .chronicle-queue .lt-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+  }
+
+  .store-shell .chronicle-queue .lt-form .lt-submit {
+    position: static;
+    order: 0;
+    width: auto;
+    height: auto;
+    padding-inline: 0.75rem;
+    clip-path: none;
+  }
+
+  .chronicle-queue .lt-sort {
+    grid-column: 1;
+    order: 1;
+  }
+
+  .chronicle-queue .lt-sort select {
+    width: 100%;
+  }
+
+  .chronicle-queue .lt-more {
+    grid-column: 2;
+    order: 2;
+  }
+
+  .chronicle-queue .lt-more[open] {
+    grid-column: 1 / -1;
+  }
+
+  .store-shell .chronicle-queue .lt-panel {
+    position: static;
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+    width: 100%;
+    max-height: none;
+    margin-top: 0.5rem;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .chronicle-queue .queue-records {
+    border: 0;
+    background: transparent;
+  }
+
+  .chronicle-queue .queue-table {
+    min-width: 0;
+  }
+
+  .chronicle-queue .queue-table tr {
+    background: var(--surface);
+  }
+}
+
+.chronicle-queue .queue-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.chronicle-queue .queue-summary > div {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: var(--chronicle-card-spacing);
+  box-shadow: inset 1px 0 var(--line);
+}
+
+.chronicle-queue .queue-summary dt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chronicle-queue .queue-summary dd {
+  margin: 0;
+  font-family: var(--chronicle-mono);
+  font-weight: 600;
+}
+
+.chronicle-queue .queue-summary dd {
+  font-size: 1.25rem;
+}
+
+@container (width < 22rem) {
+  .chronicle-queue .queue-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chronicle-queue .queue-summary > div:last-child {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+  }
+}

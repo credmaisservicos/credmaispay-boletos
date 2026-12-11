@@ -180,11 +180,11 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   // Landing state right after sending (?enviada=1): protocol, what happens next and the two follow-ups.
   const justSent = Boolean(enviada) && ["submitted", "in_review"].includes(application.status);
 
-  return <div className="page-content ob-page lv-page">
+  return <div className="chronicle-page request-flow lv-page">
     {awaitingAccept && <AutoRefresh seconds={8} />}
     <div className="no-print"><StoreCrumb parent={fichasQuery ? "Fichas online" : "Solicitações"} href={fichasQuery ? fichasListHref(fichasQuery) : applicationListHref(listQuery)}>{application.protocol}</StoreCrumb></div>
-    {justSent && <section className="ob-card ob-dark lv-sent om-rise" role="status" aria-labelledby="sent-title">
-      <div className="ob-head"><h2 id="sent-title"><CheckCircle2 size={18} aria-hidden /> Solicitação enviada para análise</h2><span className="om-live" aria-hidden="true" /></div>
+    {justSent && <section className="chronicle-widget request-card request-success lv-sent" role="status" aria-labelledby="sent-title">
+      <div className="chronicle-widget-header"><h2 id="sent-title"><CheckCircle2 size={18} aria-hidden /> Solicitação enviada para análise</h2></div>
       <div className="lv-sent-protocol"><span className="ob-label">Protocolo</span><strong>{application.protocol}</strong><CopyProtocol value={application.protocol} className="ob-btn" /></div>
       <ol className="lv-sent-steps">
         <li><strong>Análise humana</strong><span>A equipe da CredMaisPay confere os dados e os documentos da solicitação{application.customer_waiting ? ". O cliente aguardando na loja tem prioridade na fila" : ""}.</span></li>
@@ -192,15 +192,15 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         <li><strong>Como a loja fica sabendo</strong><span>A decisão aparece nesta ficha, em Notificações e num aviso no painel aberto. Aprovada, conclua a venda com o cliente dentro da validade.</span></li>
       </ol>
       <div className="lv-sent-acts no-print">
-        <a className="ob-btn is-dark" href="#dados-solicitacao"><FileText size={16} aria-hidden /> Abrir ficha</a>
-        {storeCan(membership, "propostas_criar") && <Link className="ob-btn" href={contextualQuery ? `/loja/solicitacoes/nova?${contextualQuery}` : "/loja/solicitacoes/nova"}><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}
+        <a className="chronicle-button" data-primary href="#dados-solicitacao"><FileText size={16} aria-hidden /> Abrir ficha</a>
+        {storeCan(membership, "propostas_criar") && <Link className="chronicle-button" href={contextualQuery ? `/loja/solicitacoes/nova?${contextualQuery}` : "/loja/solicitacoes/nova"}><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}
       </div>
     </section>}
     {query.gestao && <p className="info-banner" role="status">Solicitação atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só solicitações encerradas podem ser arquivadas. Para descartar, o rascunho precisa estar sem envio. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Solicitação arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
-    <header className="ob-hello scroll-mt-24" id="dados-solicitacao" tabIndex={-1}>
+    <header className="chronicle-page-header request-heading scroll-mt-24" id="dados-solicitacao" tabIndex={-1}>
       <div>
         {!justSent && <p className="flex flex-wrap items-center gap-2">Solicitação {application.protocol}<CopyProtocol value={application.protocol} className="ob-chip no-print" /></p>}
         <h1 className="break-words">{customer.full_name}</h1>
@@ -215,6 +215,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           : <ActionMenu title="Ações da solicitação">{moreActions}</ActionMenu>}
       </div>
     </header>
+
+    <nav className="request-sections no-print" aria-label="Seções da solicitação">
+      <a href="#condicoes">Condições</a>
+      {application.status !== "draft" && <a href="#conversa">Conversa</a>}
+      <a href="#documentos">Documentos</a>
+      {sale && <a href="#parcelas">Parcelas</a>}
+      <a href="#historico">Histórico</a>
+    </nav>
 
     {/* Result of the action just taken: right under the header, where the person is looking. */}
     {enviada && !justSent && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
@@ -238,8 +246,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       {canSensitive && application.status === "approved" && approvalValid && cashPrice != null && <p className="status-explainer">Antecipação prevista para a loja de {formatCents(cashPrice)}. O preço no crediário inclui {formatCents(application.proposed_sale_amount_cents - cashPrice)} de comissão. Acompanhe a liberação em Antecipações.</p>}
       {canSensitive && application.status === "approved" && approvalValid && cashPrice == null && commissionBps > 0 && <p className="status-explainer">Antecipação prevista para a loja de {formatCents(decision!.approved_sale_amount_cents - Math.round(decision!.approved_sale_amount_cents * commissionBps / 10000))} após a comissão de {(commissionBps / 100).toFixed(2).replace(".", ",")}%. Acompanhe a liberação em Antecipações.</p>}
     </div>
-    {application.status === "needs_information" && <section className="ob-card lv-asked scroll-mt-24" id="pendencia" tabIndex={-1} aria-labelledby="asked-title">
-      <div className="ob-head"><h2 id="asked-title">A análise pediu informações{askedAt ? <small> · {formatDateTime(askedAt)}</small> : null}</h2></div>
+    {application.status === "needs_information" && <section className="chronicle-widget request-card request-attention lv-asked scroll-mt-24" id="pendencia" tabIndex={-1} aria-labelledby="asked-title">
+      <div className="chronicle-widget-header"><h2 id="asked-title">A análise pediu informações{askedAt ? <small> · {formatDateTime(askedAt)}</small> : null}</h2></div>
       {decision?.reason && <blockquote>{decision.reason}</blockquote>}
       {missing.length > 0 ? <ul className="lv-asked-list">{missing.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : !decision?.reason && <p>Confira o pedido na <a className="table-link" href="#conversa">conversa com o analista</a>.</p>}
       {(documentsError || flagsError) && <ErrorNote retry>Não foi possível conferir todos os anexos e marcações da análise. Tente novamente antes de reenviar.</ErrorNote>}
@@ -247,10 +255,10 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       <div className="ob-acts no-print">{resumeHref && <Link className="button-primary" href={resumeHref}>Enviar documentos</Link>}{requestDocumentsHref && <a className="button-secondary" href={requestDocumentsHref} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Pedir pelo WhatsApp</a>}</div>
     </section>}
 
-    <div className="lv-split lv-ficha-top">
-    <section className="ob-card ob-dark lv-next" aria-labelledby="next-action">
-      <div className="ob-head"><h2 id="next-action">Condições da solicitação</h2>{["submitted", "in_review"].includes(application.status) && <span className="om-live" aria-hidden="true" />}</div>
-      <dl className="lv-facts om-stagger">
+    <div className="request-overview lv-ficha-top" id="condicoes" tabIndex={-1}>
+    <section className="chronicle-widget request-card" aria-labelledby="next-action">
+      <div className="chronicle-widget-header"><h2 id="next-action">Condições da solicitação</h2>{["submitted", "in_review"].includes(application.status) && <span className="om-live" aria-hidden="true" />}</div>
+      <dl className="request-facts">
         {cashPrice != null && <>
           <div><dt>Preço à vista</dt><dd>{formatCents(cashPrice)}</dd></div>
           <div><dt>Comissão incluída</dt><dd>{formatCents(application.proposed_sale_amount_cents - cashPrice)}</dd></div>
@@ -262,8 +270,8 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       </dl>
       {reminders.length > 0 && <div className="lv-quick no-print">{reminders.map((item) => item.href ? <a key={item.label} className="ob-chip" href={item.href} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> {item.label}</a> : null)}{phoneDigits.length < 10 && <small className="ob-quiet">Atualize o telefone do cliente para enviar pelo WhatsApp.</small>}</div>}
     </section>
-    <section className="ob-card" aria-labelledby="timeline-title">
-      <div className="ob-head"><h2 id="timeline-title">Andamento</h2></div>
+    <section className="chronicle-widget request-card" aria-labelledby="timeline-title">
+      <div className="chronicle-widget-header"><h2 id="timeline-title">Andamento</h2></div>
       <ol className="lv-vtimeline">{timeline.map((step, index) => <li key={index} className={`is-${step.state}`} aria-current={step.state === "current" || step.state === "turn" ? "step" : undefined}>
         <span className="lv-vt-dot" aria-hidden="true">{step.state === "done" ? <Check size={12} /> : index + 1}</span>
         <div><strong>{step.label}</strong><small>{step.at ? formatDateTime(step.at) : step.state === "done" ? "Concluída" : step.wait}</small></div>
@@ -276,9 +284,9 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
     {(flags ?? []).length > 0 && ["submitted", "in_review", "draft"].includes(application.status) && <div className="form-error" role="alert">A análise marcou {(flags ?? []).length} documento(s) com problema. <a className="table-link" href="#documentos">Confira os documentos anexados</a> e acompanhe o pedido da análise.</div>}
 
-    <div className="detail-main">
-      <div>
-        <section className="detail-card">
+    <div className="detail-main request-detail-grid">
+      <div className="request-detail-column">
+        <section className="chronicle-widget request-card">
           <h2>Dados da solicitação</h2><p>{application.sale_description || "Venda parcelada"}</p>
           <div className="detail-data-grid">
             <Data label={cashPrice != null ? "Preço no crediário antes dos juros" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
@@ -307,7 +315,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           </div>}
         </section>
 
-        {sale && <section className="detail-card scroll-mt-24" id="parcelas" tabIndex={-1}>
+        {sale && <section className="chronicle-widget request-card scroll-mt-24" id="parcelas" tabIndex={-1}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-xs text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-xs text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}.{canReadAdvance && <> <a className="underline" href="#antecipacao">Ver valor e situação da antecipação</a>.</>}</p>}</div>
             <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary"><ReceiptText size={16} /> Abrir carnê</Link>
@@ -345,7 +353,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {sale && canReadAdvance && <AdvanceCard sale={sale} contract={contractRow} payout={advance} protocol={application.protocol} hasPayoutAccount={Boolean(payoutStore?.payout_method)} unavailable={advanceUnavailable} />}
         {sale && agreement && <AgreementCard agreement={agreement} area="store" applicationId={application.id} today={today} policy={policy} payoutModel={sale.payout_model} />}
 
-        <section className="detail-card">
+        <section className="chronicle-widget request-card">
           <h2>Dados do cliente</h2><p>Informações enviadas pela equipe da loja.</p>
           <div className="detail-data-grid">
             <Data label="CPF" value={formatCpf(customer.cpf)} /><Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} />
@@ -357,7 +365,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         </section>
       </div>
 
-      <aside className="side-stack">
+      <aside className="request-detail-column" aria-label="Documentos e ações da solicitação">
         {canSell && ["approved", "sale_completed"].includes(application.status) && <div className="lv-stack [&_#verificacao]:scroll-mt-24">
           <VerificationCard applicationId={application.id} rows={renewVerification ? verificationRows.filter((row) => !row.verified_at) : verificationRows} canSend query={{ codigo: query.codigo, verificado: query.verificado, erro: query.erro }} />
           {renewVerification && lastVerificationAt && <p className="status-explainer">A confirmação de {formatDateTime(lastVerificationAt)} passou de 24 horas. Envie outro código para o aceite no balcão.</p>}
@@ -365,18 +373,18 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
         {storeCan(membership, "propostas_aceite") && sale && sale.status === "active" && contractRow?.status === "pending" && <CounterAccept saleId={sale.id} body={contractRow.body} sha256={contractRow.body_sha256} verified={verifiedRecently} />}
         {sale && sale.entry_cents > 0 && sale.entry_status !== "not_required" && <div id="entrada"><EntryChargeCard sale={sale as EntrySale} applicationId={application.id} error={erro} automatic={automatic} canCharge={canSensitive} /></div>}
         {canEditDelivery && sale && sale.status !== "cancelled" && (deliveryError
-          ? <section className="detail-card" id="entrega"><h2>Entrega do produto</h2><p role="alert">Não foi possível carregar o andamento da entrega.</p><a href={`${detailsHref}#entrega`} className="button-secondary">Tentar novamente</a></section>
+          ? <section className="chronicle-widget request-card" id="entrega"><h2>Entrega do produto</h2><p role="alert">Não foi possível carregar o andamento da entrega.</p><a href={`${detailsHref}#entrega`} className="button-secondary">Tentar novamente</a></section>
           : <DeliveryCard saleId={sale.id} delivery={delivery as Delivery | null} back={detailsHref} />)}
         {storeCan(membership, "propostas_aceite") && sale && sale.status !== "cancelled" && contractRow?.status !== "pending" && <PortalLinkCard saleId={sale.id} customerPhone={customer.phone} active={portalLink ? { createdAt: portalLink.created_at, lastViewedAt: portalLink.last_viewed_at, views: portalLink.view_count } : null} />}
         {sale && <Suspense fallback={null}><SignatureCard client={client} saleId={sale.id} storeId={storeId} customerName={customer.full_name} canSign={sale.status !== "cancelled"} /></Suspense>}
         {sale && canReadContract && <div id="contrato-status">{contractError
-          ? <section className="detail-card"><h2>Contrato</h2><p role="alert">Não foi possível carregar o status do contrato.</p><a href={`${detailsHref}#contrato-status`} className="button-secondary">Tentar novamente</a></section>
+          ? <section className="chronicle-widget request-card"><h2>Contrato</h2><p role="alert">Não foi possível carregar o status do contrato.</p><a href={`${detailsHref}#contrato-status`} className="button-secondary">Tentar novamente</a></section>
           : <><ContractCard contract={contractRow as SaleContract | null} area="store" saleId={sale.id} applicationId={application.id} canManage={false} />{contractRow?.status !== "accepted" && contractRow?.status !== "pending" && <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary">Pedir ajuda com o contrato</Link>}</>}</div>}
         {sale && <CancellationRequestCard saleId={sale.id} requests={(cancellationRows ?? []) as CancellationRequest[]} back={`/loja/solicitacoes/${application.id}`} saleActive={sale.status === "active"} blocked={cancelBlocker as string | null} preview={cancellationPreview as SaleCancellationPreview | null} canRequest={storeCan(membership, "vendas_cancelar")} />}
-        {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="detail-card no-print"><h2>Vendedor responsável</h2><ModalAction label="Transferir para outro vendedor" title="Transferir para outro vendedor"><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
+        {membership.role === "store_admin" && ((members ?? []) as { user_id: string; email: string }[]).length > 1 && <section className="chronicle-widget request-card no-print"><h2>Vendedor responsável</h2><ModalAction label="Transferir para outro vendedor" title="Transferir para outro vendedor"><p>O vendedor escolhido passa a ser o dono desta solicitação (útil quando cada funcionário vê só as suas).</p>
           <form action={transferApplication} className="inline-actions"><input type="hidden" name="application_id" value={application.id} /><label htmlFor="application-seller">Novo vendedor responsável</label><select id="application-seller" name="user_id" required defaultValue="">{[<option key="none" value="" disabled>Escolha…</option>, ...((members ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email}</option>)]}</select><button className="button-secondary" type="submit">Transferir</button></form></ModalAction></section>}
 
-        <section className="detail-card scroll-mt-24" id="documentos" tabIndex={-1}>
+        <section className="chronicle-widget request-card scroll-mt-24" id="documentos" tabIndex={-1}>
           <h2>Documentos anexados</h2><p>Cada abertura fica registrada na auditoria.{precheckOpen ? " A conferência da IA ajuda a revisar os arquivos. A decisão cabe à análise de crédito." : ""}</p>
           {(precheckPending.length > 0 || precheckRetry.length > 0) && <PrecheckRunner pending={precheckPending} retry={precheckRetry} />}
           <div className="documents-list-light">
@@ -398,7 +406,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           </details>}
         </section>
 
-        <details className="detail-card">
+        <details className="chronicle-widget request-card">
           <summary className="cursor-pointer disclosure-button"><h2 className="inline">Acessos aos documentos</h2></summary><p className="mt-1.5 mb-3 text-xs text-muted">Quem abriu os documentos desta solicitação (até 200 mais recentes).</p>
           {((documentAccess ?? []) as DocumentAccess[]).length === 0 && <p className="text-xs text-muted">Nenhum acesso registrado.</p>}
           <ol className="timeline">
@@ -406,12 +414,12 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           </ol>
         </details>
 
-        {storeCan(membership, "vendas_cancelar") && ["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
+        {storeCan(membership, "vendas_cancelar") && ["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="chronicle-widget request-card">
           <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Use quando o cliente desistir. A análise é encerrada e a aprovação, se houver, deixa de valer." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Cliente comprou à vista", "Dados enviados com erro", "Produto indisponível", "Condições não atenderam o cliente"]} />
         </section>}
 
         {decision && <RatingCard applicationId={application.id} rating={rating ?? null} />}
-        <details className="detail-card">
+        <details className="chronicle-widget request-card" id="historico">
           <summary className="cursor-pointer disclosure-button"><h2 className="inline">Histórico</h2></summary><p className="mt-1.5 mb-3 text-xs text-muted">Eventos registrados desta solicitação.</p>
           {(events ?? []).length === 0 && (decisions ?? []).length === 0 && <p className="text-xs text-muted">Nenhum evento registrado ainda.</p>}
           <ol className="timeline">

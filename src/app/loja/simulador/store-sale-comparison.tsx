@@ -59,7 +59,7 @@ type ComparisonRow = { method: string; customerTotal: number | null; outcome: Ou
 export function StoreCommissionPreview({ saleCents, commissionRateBps }: { saleCents: number | null; commissionRateBps: number }) {
   const [passToCustomer, setPassToCustomer] = useState(false);
   const result = calculateCommissionChoice(saleCents, commissionRateBps, passToCustomer);
-  return <section className="ob-card">
+  return <section className="chronicle-widget">
     <fieldset className="min-w-0" aria-describedby="sim-commission-note">
       <legend className="font-semibold">Quem assume a comissão?</legend>
       <div className="my-2 grid gap-2 sm:grid-cols-2">
@@ -71,12 +71,12 @@ export function StoreCommissionPreview({ saleCents, commissionRateBps }: { saleC
         </label>
       </div>
     </fieldset>
-    <div aria-live="polite">{result ? <dl className="detail-data-grid">
-      <div className="data-item"><dt className="ob-quiet">Comissão da credora</dt><dd><strong>{displayMoney(result.commissionCents)}</strong></dd></div>
-      <div className="data-item"><dt className="ob-quiet">Preço ao cliente antes dos juros</dt><dd><strong>{displayMoney(result.customerPriceCents)}</strong></dd></div>
-      <div className="data-item"><dt className="ob-quiet">Antecipação estimada à loja</dt><dd><strong>{displayMoney(result.storeAdvanceCents)}</strong></dd></div>
-    </dl> : <p className="ob-quiet">Informe um preço do produto dentro do limite para comparar a comissão.</p>}</div>
-    <p id="sim-commission-note" className="ob-quiet mt-2">Simulação interna. Esta escolha fica na tela. As parcelas e o envio da solicitação usam as condições atuais.</p>
+    <div aria-live="polite">{result ? <dl className="sim-financial-summary">
+      <div><dt className="sim-muted">Comissão da credora</dt><dd><strong>{displayMoney(result.commissionCents)}</strong></dd></div>
+      <div><dt className="sim-muted">Preço ao cliente antes dos juros</dt><dd><strong>{displayMoney(result.customerPriceCents)}</strong></dd></div>
+      <div><dt className="sim-muted">Antecipação estimada à loja</dt><dd><strong>{displayMoney(result.storeAdvanceCents)}</strong></dd></div>
+    </dl> : <p className="sim-muted">Informe um preço do produto dentro do limite para comparar a comissão.</p>}</div>
+    <p id="sim-commission-note" className="sim-muted">Simulação interna. Esta escolha fica na tela. As parcelas e o envio da solicitação usam as condições atuais.</p>
   </section>;
 }
 
@@ -105,10 +105,10 @@ export function StoreSaleComparison({ saleCents, commissionRateBps, financedCust
     providerRow("Cartão", card),
   ];
 
-  return <details className="ob-card" id="comparar-recebimentos">
-    <summary className="disclosure-button">Comparar margem e recebimento</summary>
+  return <details className="chronicle-widget" id="comparar-recebimentos">
+    <summary className="sim-disclosure">Comparar margem e recebimento</summary>
     <div className="mt-3 grid gap-4">
-      <p className="ob-quiet">Use o mesmo valor de venda para comparar crediário, Pix e cartão. A comparação fica nesta tela.</p>
+      <p className="sim-muted">Use o mesmo valor de venda para comparar crediário, Pix e cartão. A comparação fica nesta tela.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <ComparisonField id="sim-compare-cost" label="Custo desta venda (R$)" value={cost} setValue={setCost} inputMode="decimal"
           error={cost.trim() && costCents === null ? "Informe o custo em reais, com até duas casas decimais." : undefined} />
@@ -116,28 +116,28 @@ export function StoreSaleComparison({ saleCents, commissionRateBps, financedCust
           <input id="sim-compare-date" type="date" value={date} onChange={event => setDate(event.target.value)} />
         </label>
       </div>
-      <p className="ob-quiet">Informe as condições cobradas pelo seu banco ou operadora. Digite 0 quando não houver taxa, tarifa ou espera. Se o cartão cair em partes, use o prazo até receber a última.</p>
+      <p className="sim-muted">Informe as condições cobradas pelo seu banco ou operadora. Digite 0 quando não houver taxa, tarifa ou espera. Se o cartão cair em partes, use o prazo até receber a última.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <ProviderFields method="Pix" terms={pix} setTerms={setPix} />
         <ProviderFields method="Cartão" terms={card} setTerms={setCard} />
       </div>
-      {saleCents === null ? <p className="ob-quiet" role="status">Informe um valor de venda válido acima para comparar.</p> : <>
-        <p className="ob-quiet">Informe o custo para ver a sobra e a margem. A sobra desconta as tarifas e o custo. A margem divide a sobra pelo valor da venda.</p>
-        <div className="overflow-x-auto">
-          <table className="data-table store-cards">
+      {saleCents === null ? <p className="sim-muted" role="status">Informe um valor de venda válido acima para comparar.</p> : <>
+        <p className="sim-muted">Informe o custo para ver a sobra e a margem. A sobra desconta as tarifas e o custo. A margem divide a sobra pelo valor da venda.</p>
+        <div className="overflow-x-auto sim-table" role="region" aria-label="Estimativas por meio de pagamento" tabIndex={0}>
+          <table className="data-table store-cards" role="table">
             <caption className="screen-reader-only">Valores estimados para a loja por meio de pagamento</caption>
-            <thead><tr>
-              <th scope="col">Meio</th><th scope="col">Total do cliente</th><th scope="col">Taxas e tarifas</th><th scope="col">Líquido da loja</th>
-              <th scope="col">Sobra após custo</th><th scope="col">Margem</th><th scope="col">Quando recebe</th>
+            <thead className="store-card-table-head" role="rowgroup"><tr role="row">
+              <th scope="col" role="columnheader">Meio</th><th scope="col" role="columnheader">Total do cliente</th><th scope="col" role="columnheader">Taxas e tarifas</th><th scope="col" role="columnheader">Líquido da loja</th>
+              <th scope="col" role="columnheader">Sobra após custo</th><th scope="col" role="columnheader">Margem</th><th scope="col" role="columnheader">Quando recebe</th>
             </tr></thead>
-            <tbody>{rows.map(({ method, customerTotal, outcome, settlement }) => <tr key={method}>
-              <th scope="row">{method}</th>
-              <td data-label="Total do cliente">{customerTotal === null ? "—" : displayMoney(customerTotal)}</td>
-              <td data-label="Taxas e tarifas">{outcome ? displayMoney(outcome.feeCents) : "A informar"}</td>
-              <td data-label="Líquido da loja"><strong>{outcome ? displayMoney(outcome.netCents) : "—"}</strong></td>
-              <td data-label="Sobra após custo">{outcome?.contributionCents == null ? "—" : displayMoney(outcome.contributionCents)}</td>
-              <td data-label="Margem">{outcome?.marginBps == null ? "—" : percentage.format(outcome.marginBps / 10_000)}</td>
-              <td data-label="Quando recebe">{settlement}</td>
+            <tbody role="rowgroup">{rows.map(({ method, customerTotal, outcome, settlement }) => <tr key={method} role="row">
+              <th scope="row" role="rowheader">{method}</th>
+              <td role="cell" data-label="Total do cliente">{customerTotal === null ? "—" : displayMoney(customerTotal)}</td>
+              <td role="cell" data-label="Taxas e tarifas">{outcome ? displayMoney(outcome.feeCents) : "A informar"}</td>
+              <td role="cell" data-label="Líquido da loja"><strong>{outcome ? displayMoney(outcome.netCents) : "—"}</strong></td>
+              <td role="cell" data-label="Sobra após custo">{outcome?.contributionCents == null ? "—" : displayMoney(outcome.contributionCents)}</td>
+              <td role="cell" data-label="Margem">{outcome?.marginBps == null ? "—" : percentage.format(outcome.marginBps / 10_000)}</td>
+              <td role="cell" data-label="Quando recebe">{settlement}</td>
             </tr>)}</tbody>
           </table>
         </div>

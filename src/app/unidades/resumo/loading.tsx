@@ -1,6 +1,6 @@
 /** Same outline as the summary (filters, three cards) while the numbers load; no totals are shown before they exist. */
 export default function Loading() {
-  return <div className="units-main" aria-busy="true">
+  return <div className="chronicle-page units-main" aria-busy="true">
     <span className="screen-reader-only" role="status">Carregando o resumo das unidades…</span>
     <div className="unit-skeleton" aria-hidden="true">
       <i className="om-shimmer unit-skeleton-title" />

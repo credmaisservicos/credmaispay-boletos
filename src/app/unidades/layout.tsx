@@ -4,7 +4,10 @@ import StoreLayout from "@/app/loja/layout";
 import { getAccessContext } from "@/lib/auth/access";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import "@/styles/units.css";
+import "@/components/chronicle/theme.css";
+import "./network.css";
 import "@/styles/shadcn.css";
+import "@/styles/chronicle-store.css";
 
 export default async function UnitsLayout({ children }: { children: ReactNode }) {
   const context = await getAccessContext(["store_admin", "store_staff"]);
@@ -14,7 +17,7 @@ export default async function UnitsLayout({ children }: { children: ReactNode })
   }
   return <div className="units-page">
     <RegisterServiceWorker area="panel" />
-    <header className="units-top"><strong>CredMaisPay</strong><form action={signOut}><button className="button-secondary" type="submit">Sair</button></form></header>
+    <header className="chronicle-page units-top"><strong>CredMaisPay</strong><form action={signOut}><button className="chronicle-button" type="submit">Sair</button></form></header>
     <main id="conteudo">{children}</main>
   </div>;
 }

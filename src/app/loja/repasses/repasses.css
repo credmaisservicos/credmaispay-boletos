@@ -82,3 +82,16 @@
 .rp-facts dd.rp-note { display: grid; gap: 4px; }
 .rp-facts dd.rp-note small { display: block; }
 .store-financial-table td:first-child { min-width: 170px; }
+
+.rp-detail-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+}
+
+.rp-detail-values > div { display: grid; gap: .125rem; min-width: 0; padding: .625rem; border-radius: var(--radius-control); background: var(--surface-soft); }
+.rp-detail-values dt { color: var(--muted); font-size: .8125rem; }
+.rp-detail-values dd { margin: 0; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rp-detail-timeline { display: grid; gap: .75rem; min-width: 0; padding-top: .75rem; border-top: 1px solid var(--line); }

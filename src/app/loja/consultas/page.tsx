@@ -2,6 +2,9 @@ import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { BellRing, Wallet } from "lucide-react";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { ModalAction } from "@/components/modal-action";
+import "./bureau.css";
 import { saveLowBalanceAlert } from "@/app/actions/ux-wave";
 import { BureauConsultForm } from "@/components/bureau/consult-form";
 import { BureauHistory } from "@/components/bureau/history";
@@ -56,27 +59,29 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
   const opened = openDocument(params.ref) ?? "";
   const initialDocument = /^[0-9A-Z]{11,14}$/.test(opened) ? opened : "";
 
-  return <div className="page-content store-list-page store-bureau ob-page lv-page">
-    <header className="ob-hello task-workspace"><div><StoreCrumb parent="Loja" href="/loja">Consulta de crédito (bureau)</StoreCrumb><h1>Consulta de crédito (bureau)</h1><p>Serviço pago para consultar dados externos de CPF ou CNPJ. Confira os itens e o custo antes de usar o saldo da loja.</p></div>
-      {/* History, prices and top-up are the module tabs above; only the CPF search lives here. */}<div className="ob-acts">{storeCan(membership, "clientes_ler") && storeCan(membership, "propostas_criar") && <Link className="ob-btn" href="/loja/consulta">Buscar cliente pelo CPF</Link>}</div>
-    </header>
+  const canRead = storeCan(membership, "consultas_ler");
+  return <div className="chronicle-page chronicle-queue store-list-page bureau-module">
+    <PageHeader title="Consulta de crédito (bureau)" description="Confira os itens e o custo de uma consulta externa de CPF ou CNPJ."
+      lead={<StoreCrumb parent="Loja" href="/loja">Consultas de crédito</StoreCrumb>}
+      actions={canRead && <><Link className="chronicle-button" href="/loja/consultas/historico">Abrir histórico</Link><Link className="chronicle-button" href="/loja/consultas/precos">Tabela de preços</Link></>} />
     <StoreToast message={params.alerta ? "Alerta de saldo baixo salvo." : null} />
-    <section className={`ob-card task-workspace ${styles.balance}`} aria-labelledby="saldo-consultas"><div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 id="saldo-consultas" className="text-sm font-bold"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</h2><strong className={`lv-balance${lowBalance || cannotAfford ? " is-low" : ""}`}>{balanceError ? "—" : formatCents(balanceCents)}</strong></div>
-      {topUp && <Link className={cannotAfford ? "button-primary" : "button-secondary"} href="/loja/consultas/recarga">Recarregar saldo</Link>}
+    <div className="bureau-start-grid">
+    <section className={`chronicle-widget bureau-balance ${styles.balance}`} aria-labelledby="saldo-consultas"><div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h2 id="saldo-consultas" className="text-sm font-bold"><Wallet size={16} aria-hidden="true" className="mr-1 inline" />Saldo para consultas</h2><strong className={`bureau-balance-value${lowBalance || cannotAfford ? " is-low" : ""}`}>{balanceError ? "—" : formatCents(balanceCents)}</strong></div>
+      {topUp && <Link className="chronicle-button" data-primary={cannotAfford || undefined} href="/loja/consultas/recarga">Recarregar saldo</Link>}
     </div>
       {(cannotAfford || lowBalance) && <p className={styles.lowBalance} role={cannotAfford ? "alert" : "status"}><BellRing size={16} aria-hidden /> <span>{cannotAfford ? `Saldo insuficiente para o item de menor preço (${formatCents(cheapestCents!)}).` : `Saldo abaixo do alerta de ${formatCents(thresholdCents)}.`}{!topUp && " Peça uma recarga à pessoa responsável pelo financeiro."}</span></p>}
-      {balanceError ? <ErrorNote retry>Não foi possível carregar o saldo. Atualize para consultar ou editar o alerta.</ErrorNote> : <details open={params.erro === "alerta"}><summary className="disclosure-button">Alerta de saldo baixo · {thresholdCents > 0 ? formatCents(thresholdCents) : "desligado"}</summary>
+      {balanceError ? <ErrorNote retry>Não foi possível carregar o saldo. Atualize para consultar ou editar o alerta.</ErrorNote> : <ModalAction key={thresholdCents} label="Configurar alerta de saldo" subtitle={thresholdCents > 0 ? `Limite atual ${formatCents(thresholdCents)}` : "Alerta desligado"} defaultOpen={params.erro === "alerta"} triggerClassName="chronicle-button">
         <form action={saveLowBalanceAlert} className="grid gap-2">
           <label className="form-field !m-0">Avisar quando o saldo ficar abaixo de (R$)<input name="threshold" inputMode="decimal" defaultValue={(thresholdCents / 100).toFixed(2).replace(".", ",")} pattern="\d{1,5}([.,]\d{1,2})?" required aria-describedby={params.erro === "alerta" ? "alerta-saldo-erro" : undefined} aria-invalid={params.erro === "alerta" || undefined} /></label>
           {params.erro === "alerta" && <p id="alerta-saldo-erro" className="form-error" role="alert">Informe um valor entre R$ 0,00 e R$ 10.000,00.</p>}
-          <p className="ob-quiet">O aviso aparece nas notificações e nesta tela. Digite 0 para desligar.</p>
-          <div className="ob-acts"><PendingSubmit className="button-secondary" disabled={catalog.preview}>Salvar alerta</PendingSubmit></div>
+          <p className="form-microcopy">O aviso aparece nas notificações e nesta tela. Digite 0 para desligar.</p>
+          <div className="ob-acts"><PendingSubmit className="chronicle-button" disabled={catalog.preview}>Salvar alerta</PendingSubmit></div>
         </form>
-      </details>}
+      </ModalAction>}
     </section>
-    <section className={`ob-card ob-dark ${styles.consult}`} id="consultar" aria-labelledby="nova-consulta">
-      <div className="ob-head"><div><h2 id="nova-consulta">Nova consulta</h2><p>Informe o documento, escolha os itens e confirme a autorização ou finalidade legítima antes de enviar.</p></div></div>
+    <section className={`chronicle-widget bureau-consult ${styles.consult}`} id="consultar" aria-labelledby="nova-consulta">
+      <div className="chronicle-widget-header"><div><h2 id="nova-consulta">Nova consulta</h2><p>Informe o documento, escolha os itens e confirme a autorização ou finalidade legítima antes de enviar.</p></div></div>
       {params.erro && params.erro !== "alerta" && <p className="form-error" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</p>}
       {pendingSubmissionError && <ErrorNote retry>Não foi possível conferir se há uma consulta sem protocolo confirmado.</ErrorNote>}
       {pendingSubmission && <div className={`form-error ${styles.pending}`} role="alert"><p>Uma consulta aguarda confirmação do birô. Confira o andamento no histórico para evitar cobrança duplicada.</p><div className="inline-actions"><Link className="button-secondary" href="/loja/consultas/historico#consultas">Abrir histórico</Link><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></div></div>}
@@ -86,12 +91,13 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
         : catalog.items.length === 0 ? <p className="empty-state">Nenhum item disponível. <Link className="table-link action-control" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></p>
         : !balanceError && !consultationSubmissionBlocked && <>
           <BureauConsultForm key={initialDocument ? params.ref : undefined} items={catalog.items} balanceCents={balanceCents} requestNonce={randomUUID()} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />
-          <p className="ob-quiet">Os preços incluem a taxa da CredMaisPay{catalog.updatedAt ? ` e foram atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Itens que o birô não retornar serão estornados no saldo.</p>
+          <p className="form-microcopy">Os preços incluem a taxa da CredMaisPay{catalog.updatedAt ? ` e foram atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Itens que o birô não retornar serão estornados no saldo.</p>
         </>}
     </section>
-    <section className="ob-card">
-      <div className="ob-head"><div><h2>Últimas consultas</h2><p>Até cinco consultas da loja.</p></div></div>
-      {recentError ? <ErrorNote retry>Não foi possível carregar as consultas recentes.</ErrorNote> : recent?.length ? <BureauHistory rows={recent} /> : <p className="ob-quiet">O andamento e o laudo aparecem aqui após o envio da consulta.</p>}
+    </div>
+    <section className="chronicle-widget">
+      <div className="chronicle-widget-header"><div><h2>Últimas consultas</h2><p>Até cinco consultas da loja.</p></div></div>
+      {recentError ? <ErrorNote retry>Não foi possível carregar as consultas recentes.</ErrorNote> : recent?.length ? <BureauHistory rows={recent} /> : <p className="form-microcopy">O andamento e o laudo aparecem aqui após o envio da consulta.</p>}
     </section>
   </div>;
 }

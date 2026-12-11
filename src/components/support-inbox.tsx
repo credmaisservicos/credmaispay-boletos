@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReactNode } from "react";
-import { ArrowUpRight, Search } from "lucide-react";
+import { PageHeader } from "@/components/chronicle/page-header";
+import { ArrowUpRight, Headphones, Plus, Search } from "lucide-react";
 import { ErrorNote, FilterChips } from "@/components/ui";
 import { deadlineStatus } from "@/lib/operator/service-rules.mjs";
 import { ListPagination } from "@/components/list-pagination";
@@ -40,9 +41,9 @@ export function SupportStatus({ area, status, requested = false }: { area: Suppo
   return <span className={status === "closed" ? "status-pill" : status === "open" ? "status-pill status-pending" : "status-pill status-review"}>{label}</span>;
 }
 
-export async function SupportInbox({ client, area, query, userId, storeId, storeName, financial, payoutDisputes, selectedId, assistant }: {
+export async function SupportInbox({ client, area, query, userId, storeId, storeName, financial, payoutDisputes, selectedId, assistant, canWrite = true }: {
   client: SupabaseClient; area: SupportArea; query: URLSearchParams; userId: string;
-  storeId?: string; storeName?: string; financial?: boolean; payoutDisputes?: boolean; selectedId?: string; assistant?: ReactNode;
+  storeId?: string; storeName?: string; financial?: boolean; payoutDisputes?: boolean; selectedId?: string; assistant?: ReactNode; canWrite?: boolean;
 }) {
   const operator = area === "operator";
   const compact = Boolean(selectedId);
@@ -54,7 +55,7 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
   const category = list.get("categoria");
   const owner = list.get("responsavel");
   const priority = list.get("prioridade");
-  const creating = !compact && (query.get("novo") === "1" || query.has("solicitacao") || query.has("repasse") || query.has("mensalidade"));
+  const creating = !compact && canWrite && (query.get("novo") === "1" || query.has("solicitacao") || query.has("repasse") || query.has("mensalidade"));
   let page = storeListPage(list.get("pagina") ?? undefined);
   const pageSize = 20;
 
@@ -102,23 +103,29 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
   const now = clock();
 
   return <div className="support-inbox">
-    {!compact && <header className="ob-hello support-heading">
+    {!compact && (operator ? <header className="ob-hello support-heading">
       <h1>{operator ? "Suporte às lojas" : "Chamados de suporte"}</h1>
       <div className="support-actions">
         {operator && <Link className="button-secondary" href="/operador/relatorios/atendimentos">Relatório <ArrowUpRight size={14} aria-hidden /></Link>}
         {!operator && <Link className="button-secondary" href="/loja/ajuda">Guias do app</Link>}
         <Link className="button-primary" href={newHref}>{operator ? "Escrever para uma loja" : "Novo chamado"}</Link>
       </div>
-    </header>}
+    </header> : <PageHeader title="Chamados de suporte" description="Abra um chamado ou acompanhe a conversa com a CredMaisPay."
+      actions={<><Link className="chronicle-button" href="/loja/ajuda">Central de ajuda</Link>
+        {canWrite && <Link className="chronicle-button" data-primary href={newHref}><Plus size={16} aria-hidden /> Novo chamado</Link>}</>} />)}
     {formError && <p className="form-error" role="alert">Não foi possível concluir a ação. Confira o chamado e tente novamente.</p>}
     {creating && <NewSupportCase {...{ client, operator, userId, query, stores, storeId, storeName, financial, payoutDisputes, returnQuery, threadHref, cancelHref: href(page), selectedStore }} />}
     {!compact && assistant}
-    {!compact && <p className="form-microcopy">Prazos de resposta · Crítica em 1 hora, alta em 4 horas e normal em 1 dia útil.</p>}
+    {!compact && <p className="form-microcopy support-response-note">Prazos de resposta · Crítica em 1 hora, alta em 4 horas e normal em 1 dia útil.</p>}
     <section className="support-sheet" aria-label="Chamados">
       <div className="support-toolbar">
-        {!compact && <FilterChips active={active} items={tabs.map(({ key, label }) => ({
+        {!compact && (operator ? <FilterChips active={active} items={tabs.map(({ key, label }) => ({
           key, label: data ? label + " (" + (data.counts[key] ?? 0) + ")" : label, href: href(1, key),
-        }))} />}
+        }))} /> : <nav className="store-support-tabs" aria-label="Situação dos chamados">
+          {tabs.map(({ key, label }) => <Link key={key} href={href(1, key)} aria-current={key === active ? "page" : undefined}>
+            {label}{data && <span>{data.counts[key] ?? 0}</span>}
+          </Link>)}
+        </nav>)}
         <form method="get" action={base} className="support-search" role="search">
           {compact ? <label>Situação<select name="filtro" defaultValue={active}>
             {tabs.map(({ key, label }) => <option key={key} value={key}>{label}{data ? " (" + (data.counts[key] ?? 0) + ")" : ""}</option>)}
@@ -126,7 +133,7 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
           <div className="support-search-row">
             <label className="screen-reader-only" htmlFor="support-search">Buscar chamado por assunto, loja ou protocolo</label>
             <input id="support-search" name="q" defaultValue={term} type="search" maxLength={100} placeholder={operator ? "Loja ou protocolo" : "Assunto ou protocolo"} />
-            <button className="button-secondary" type="submit"><Search size={15} aria-hidden /> Buscar</button>
+            <button className={operator ? "button-secondary" : "chronicle-button"} type="submit"><Search size={15} aria-hidden /> Buscar</button>
           </div>
           {operator && <details className="support-filters" open={filtersApplied}>
             <summary>Filtros{filtersApplied && " aplicados"}</summary>
@@ -156,6 +163,7 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
         const severity = supportPriority(ticket.priority);
         return <li key={ticket.id}>
         <Link className="support-ticket" aria-current={ticket.id === selectedId ? "page" : undefined} href={threadHref(ticket.id)} prefetch={false}>
+          {!operator && <span className="store-support-icon"><Headphones size={16} aria-hidden /></span>}
           <span className="support-ticket-description">
             <strong>{ticket.subject}</strong>
             <span>{[operator && ticket.store_name, operator && ticket.store_city, operator && ticket.parent_name && ("Rede " + ticket.parent_name), supportProtocol(ticket.id), ticket.protocol].filter(Boolean).join(" · ")}</span>
@@ -204,7 +212,7 @@ async function NewSupportCase({ client, operator, userId, query, stores, storeId
   const current = stores.find(item => item.id === valid?.store_id);
 
   return <section className="support-sheet support-new" id="novo" aria-labelledby="new-support-title">
-    <header className="support-heading"><h2 id="new-support-title">{disputing ? "Contestar antecipação" : operator ? "Escrever para uma loja" : "Novo chamado"}</h2><Link className="button-secondary" href={cancelHref}>Cancelar</Link></header>
+    <header className="support-heading"><h2 id="new-support-title">{disputing ? "Contestar antecipação" : operator ? "Escrever para uma loja" : "Novo chamado"}</h2><Link className={operator ? "button-secondary" : "chronicle-button"} href={cancelHref}>Cancelar</Link></header>
     {!operator && <p className="form-microcopy">Unidade atual <strong>{storeName}</strong></p>}
     {reference && valid && <p className="form-microcopy">Vínculo <strong>{reference.name} {refInfo}</strong>{current && " · " + storeOption(current)}</p>}
     {(disputing || query.has("solicitacao") || query.has("repasse") || query.has("mensalidade")) && !valid && <p className="info-banner">{disputing ? "Antecipação indisponível nesta unidade ou neste acesso." : "Registro indisponível nesta unidade ou neste acesso. Você pode abrir um chamado geral."}</p>}

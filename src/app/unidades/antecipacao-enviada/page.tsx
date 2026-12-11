@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { redirect } from "next/navigation";
 import { UnitSelectButton } from "@/components/store/unit-select-button";
 import { getAccessContext, requireRole } from "@/lib/auth/access";
@@ -11,12 +12,11 @@ export default async function SentAdvanceNotice({ searchParams }: { searchParams
   await requireRole(["store_admin", "store_staff"], access);
   if (!unitId) redirect("/unidades?erro=acesso");
 
-  return <section className="units-panel">
-    <h1>Antecipações enviadas</h1>
-    <p>Abra o extrato da unidade que recebeu a antecipação.</p>
-    <div className="unit-return-actions">
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Antecipações enviadas" description="Abra o extrato da unidade que recebeu a antecipação." />
+    <section className="chronicle-widget unit-card-actions" aria-label="Abrir extrato da unidade">
       <UnitSelectButton key={unitId} unitId={unitId} destination="antecipacoes-enviadas" autoSubmit className="button-primary">Abrir extrato</UnitSelectButton>
       <Link href="/unidades" className="button-secondary">Ver minhas unidades</Link>
-    </div>
-  </section>;
+    </section>
+  </div>;
 }

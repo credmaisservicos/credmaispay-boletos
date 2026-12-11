@@ -8,13 +8,11 @@ Objetivo: telas organizadas e previsíveis, com o mesmo rigor do banco (regra nu
 - Camadas visuais que se sobrepõem por ordem de importação: `globals.css` → `tokens.css` → `mono.css` (skin monocromático, carregado depois para vencer as páginas) → `skin.css` → CSS de área (`loja-wave`, `loja-mobile`, `store-lists`, `operador-wave`) → CSS de página.
 - Consequência: cada ajuste de tela precisa vencer o skin com seletores mais fortes, e um ajuste global muda telas sem aviso.
 
-## Visual shadcn (06/12/2026)
+## Redesign Chronicle (10/12/2026)
 
-`src/styles/shadcn.css` aplica o visual dos templates square-ui (dashboard-1) e shadcn-dashboard-landing-template: fundo branco, paleta neutra, menu lateral fixo com borda, cabeçalho com borda inferior, cartões `rounded-xl` com borda de 1 px e sombra leve, controles `rounded-md` e abas no estilo Tabs. É importado por último no layout raiz e nos layouts de área (`loja`, `operador`, `unidades`, `rua`, `cliente`), mapeia os tokens existentes e não adiciona dependência (o release por cópia exige o mesmo lockfile). Ajuste visual geral entra nesse arquivo; no celular os alvos de toque continuam com 44 px.
+O Chronicle v3.0.0 passa a ser a base visual integral do painel da loja. A decisão substitui o plano anterior de misturar referências e adaptar telas isoladas. O shell, componentes, tokens e padrões de tela do template serão copiados e adaptados ao CredMais, e o skin antigo da loja será removido conforme as rotas migrarem. A cópia integral está em `/opt/credmais-sandbox/references/chronicle-v3`; a origem, commit, licença, limites e critérios estão em [`chronicle-adoption.md`](chronicle-adoption.md).
 
-## Redesign por etapas (10/12/2026)
-
-O redesign parte dessa base visual já instalada; não troca o Next.js nem substitui os dados e fluxos do produto pelos exemplos do template. A primeira tela piloto é o início da loja: atendimento do balcão, indicadores, solicitações recentes e ferramentas, nesta ordem. A implementação reorganiza apenas o grid da página; componentes, permissões e consultas continuam os atuais. Depois da revisão no sandbox, as próximas áreas seguem por fluxo diário da loja e, em seguida, pelo painel do operador.
+O painel usa apenas módulos, dados, ações e permissões do CredMais. As páginas e fixtures de demonstração do Chronicle não entram na experiência CredMais. Autenticação, RLS, isolamento entre lojas, unidade ativa, integrações e separação entre loja e operador permanecem como estão. A validação inicial e a prévia da migração ocorrem no sandbox. A promoção para produção segue o processo de release documentado.
 
 ## Regras para código novo
 

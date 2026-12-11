@@ -56,9 +56,9 @@ export function CompanyContactImport({ unitId }: { unitId: string }) {
 
   function run(action: () => Promise<void>) { startTransition(async () => { await action(); }); }
 
-  return <section className="ob-card" aria-labelledby="company-import-title">
-    <div className="ob-head"><div><h2 id="company-import-title">Importar empresas</h2><p>Cadastro PJ separado de clientes pessoa física e sem abertura de solicitação de crédito.</p></div>
-      <a className="ob-chip" href="/modelos/importacao/empresas-pj.csv" download>Baixar modelo CSV</a>
+  return <section className="chronicle-widget" aria-labelledby="company-import-title">
+    <div className="chronicle-widget-header"><div><h2 id="company-import-title">Importar empresas</h2><p>Cadastro PJ separado de clientes pessoa física e sem abertura de solicitação de crédito.</p></div>
+      <a className="chronicle-button" href="/modelos/importacao/empresas-pj.csv" download>Baixar modelo CSV</a>
     </div>
     <label className="store-filter-field" htmlFor="company-contact-file">Arquivo CSV, Excel (.xlsx) ou JSON
       <input ref={fileRef} id="company-contact-file" className="ci-file" type="file" accept=".csv,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={reading || pending} onChange={readFile} />
@@ -68,7 +68,7 @@ export function CompanyContactImport({ unitId }: { unitId: string }) {
       <p>{rows.length} empresas com CNPJ no lote{omitted ? ` · ${omitted} linhas sem CNPJ serão ignoradas` : ""}.</p>
       <label className="flex items-start gap-2"><input className="mt-1" type="checkbox" checked={confirmed} disabled={pending} onChange={event => setConfirmed(event.target.checked)} />
         Confirmo que a loja tem base legal para tratar os dados pessoais deste arquivo.</label>
-      <div><button className="ob-btn is-dark" type="button" disabled={pending || !confirmed} onClick={() => run(async () => {
+      <div><button className="chronicle-button" data-primary type="button" disabled={pending || !confirmed} onClick={() => run(async () => {
         const response = await previewCompanyContacts(unitId, rows, confirmed);
         if (response.error) setError(response.error); else setPreview(response.data ?? null);
       })}>{pending ? "Gerando…" : "Gerar prévia"}</button></div>
@@ -86,7 +86,7 @@ export function CompanyContactImport({ unitId }: { unitId: string }) {
         </tbody></table>
       </div>
       <div className="ob-acts">
-        {preview.rejected < preview.total && <button className="ob-btn is-dark" type="button" disabled={pending} onClick={() => run(async () => {
+        {preview.rejected < preview.total && <button className="chronicle-button" data-primary type="button" disabled={pending} onClick={() => run(async () => {
           const response = await applyCompanyContacts(unitId, rows, confirmed);
           if (response.error) setError(response.error); else setResult(response.data ?? null);
         })}>{pending ? "Aplicando…" : `Aplicar ${preview.total - preview.rejected} empresas válidas`}</button>}

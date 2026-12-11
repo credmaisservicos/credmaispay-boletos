@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { setNetworkGoal } from "@/app/actions/network-settings";
-import { FinanceHeading } from "@/components/finance-workspace";
+import { ModalAction } from "@/components/modal-action";
+import { PageHeader } from "@/components/chronicle/page-header";
 import { PendingSubmit } from "@/components/pending-submit";
 import { RetryButton } from "@/components/retry-button";
 import { requireRole } from "@/lib/auth/access";
@@ -34,8 +36,8 @@ export default async function NetworkGoalsPage({ searchParams }: { searchParams:
   const errorText = typeof params.erro === "string" && Object.hasOwn(ERRORS, params.erro) ? ERRORS[params.erro] : null;
   const totals = [...goals.values()].reduce((sum, row) => ({ target: sum.target + Number(row.target_cents ?? 0), done: sum.done + Number(row.done_cents) }), { target: 0, done: 0 });
 
-  return <div className="units-main">
-    <FinanceHeading title="Metas das unidades" description="Defina a meta de vendas no crediário de cada unidade e acompanhe o andamento do mês. A unidade vê a mesma meta no painel dela." />
+  return <div className="chronicle-page units-main">
+    <PageHeader title="Metas das unidades" description="Defina a meta de vendas no crediário de cada unidade e acompanhe o andamento do mês. A unidade vê a mesma meta no painel dela." />
     {units.length > 0 && <NetworkNavigation current="metas" />}
     {networkError && <p className="panel-error" role="alert">Não foi possível confirmar a administração da rede. <RetryButton /></p>}
     {!networkError && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>
@@ -51,7 +53,7 @@ export default async function NetworkGoalsPage({ searchParams }: { searchParams:
         <Link className="unit-period" href={`/unidades/metas?mes=${shift(1)}`}>Próximo mês</Link>
       </nav>
       <p className="status-explainer">Rede: {formatCents(totals.done)} vendidos{totals.target ? ` de ${formatCents(totals.target)} em metas (${Math.round(totals.done / totals.target * 100)}%)` : " · nenhuma meta definida"}.</p>
-      <ul className="unit-grid">{units.map((unit) => {
+      <ul className="units-grid">{units.map((unit) => {
         const row = goals.get(unit.store_id);
         const target = Number(row?.target_cents ?? 0), done = Number(row?.done_cents ?? 0);
         const share = target ? Math.min(100, Math.round(done / target * 100)) : 0;
@@ -59,12 +61,13 @@ export default async function NetworkGoalsPage({ searchParams }: { searchParams:
           <h3>{networkUnitLabel(unit)}</h3>
           <p><strong>{formatCents(done)}</strong> em {row?.sales ?? 0} venda(s){target ? ` · ${Math.round(done / target * 100)}% da meta de ${formatCents(target)}` : " · sem meta"}</p>
           {target > 0 && <progress max={100} value={share} aria-label={`Andamento da meta de ${networkUnitLabel(unit)}`}>{share}%</progress>}
-          <form action={setNetworkGoal} className="inline-actions">
+          <div><ModalAction key={randomUUID()} label={target ? "Editar meta" : "Definir meta"} subtitle={networkUnitLabel(unit)} triggerClassName="chronicle-button">
+          <form action={setNetworkGoal} className="grid gap-3">
             <input type="hidden" name="unidade" value={unit.store_id} /><input type="hidden" name="mes" value={month} />
             <label className="store-filter-field" htmlFor={`goal-${unit.store_id}`}>Meta do mês (R$)<input id={`goal-${unit.store_id}`} name="meta" inputMode="decimal"
               defaultValue={target ? (target / 100).toFixed(2).replace(".", ",") : ""} placeholder="Vazio remove a meta" /></label>
-            <PendingSubmit className="button-secondary" pendingLabel="Salvando…">Salvar</PendingSubmit>
-          </form>
+            <div><PendingSubmit className="button-primary" pendingLabel="Salvando…">Salvar meta</PendingSubmit></div>
+          </form></ModalAction></div>
         </li>;
       })}</ul>
     </>}

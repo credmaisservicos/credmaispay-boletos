@@ -37,15 +37,15 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
   const maxRow = Math.max(1, ...rows.map((row) => Number(row.amount_cents)));
   const maxSeller = Math.max(1, ...sellers.map((row) => Number(row.amount_cents)));
   const canExport = cash && received && retailSales && sellerRows && storeCan(membership, "financeiro_exportar");
-  return <div className="page-content store-list-page store-daily-cash ob-page cx-page">
-    <div className="no-print"><FinanceHeading title="Movimento do dia" backHref={`/loja/financeiro?dia=${day}`} description={`${storeName} · ${formatDay(day)}${isToday ? " · hoje, consulta parcial" : " · horário de Brasília"}`}>
+  return <div className="chronicle-page finance-module store-list-page store-daily-cash cx-page">
+    <div className="no-print"><FinanceHeading chronicle title="Movimento do dia" backHref={`/loja/financeiro?dia=${day}`} description={`${storeName} · ${formatDay(day)}${isToday ? " · hoje, consulta parcial" : " · horário de Brasília"}`}>
       <Link className="button-primary" href="/loja/caixa/operacao">Caixa em dinheiro</Link>
       {canExport && <a className="button-secondary" href={`/loja/caixa/exportar?${new URLSearchParams({ dia: day, unidade: storeId })}`}><Download size={16} aria-hidden="true" /> Exportar CSV do dia</a>}
       {cash && <PrintCarnetButton label={isToday || !canExport ? "Imprimir resumo parcial" : "Imprimir fechamento"} />}
       {unit.multi && membership.role === "store_admin" && <Link className="button-secondary" href={`/unidades/resumo?${new URLSearchParams({ unidade: storeId, de: day, ate: day })}`}>Resumo das unidades neste dia</Link>}
     </FinanceHeading></div>
     {requested && requested !== day && <div className="info-banner" role="status">A data informada é inválida ou está no futuro. Mostrando hoje, {formatDay(day)}.</div>}
-    <section className="ob-card cx-picker no-print om-rise" aria-label="Escolher dia do caixa">
+    <section className="chronicle-widget cx-picker no-print om-rise" aria-label="Escolher dia do caixa">
       <h2 className="screen-reader-only">Dia consultado</h2>
       <div className="cash-day-bar">
         <Link className="icon-action" href={`/loja/caixa?dia=${shiftDay(day, -1)}`} aria-label="Dia anterior" title="Dia anterior"><ChevronLeft size={17} aria-hidden /></Link>
@@ -84,8 +84,8 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
       </div>
 
       <div className="cx-side">
-      <section className="ob-card om-rise" id="vendas-loja">
-        <div className="ob-head"><div><h2>Recebido no balcão por forma</h2><p>Dinheiro, Pix e cartões de vendas registradas como pagas à loja.</p></div></div>
+      <section className="chronicle-widget om-rise" id="vendas-loja">
+        <div className="chronicle-widget-header"><div><h2>Recebido no balcão por forma</h2><p>Dinheiro, Pix e cartões de vendas registradas como pagas à loja.</p></div></div>
         {!retailSales ? <ErrorNote retry>Não foi possível conferir as vendas pagas diretamente à loja.</ErrorNote> : retailSales.methods.length === 0 ? <p className="ob-ghost">Nenhuma venda paga pela loja em {formatDay(day)}.</p> : <>
           <ul className="cx-bars om-stagger" aria-label="Vendas pagas pela loja por forma de pagamento">{retailSales.methods.map(row => <li key={row.method}>
             <span className="cx-bar-top"><span>{RETAIL_METHOD_LABELS[row.method]}</span><strong>{formatCents(Number(row.amount_cents))}</strong></span>
@@ -97,8 +97,8 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
         {(storeCan(membership, "caixa_lancar") || storeCan(membership, "propostas_ler")) && <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href={`/loja/vendas-pagas?de=${day}&ate=${day}#historico`}>Ver vendas pagas deste dia</Link></div>}
       </section>
 
-      {canReadPayouts && <section className="ob-card om-rise" id="repasses">
-        <div className="ob-head"><div><h2>Antecipações da unidade</h2><p>Valor líquido da loja, após a comissão da CredMaisPay.</p></div></div>
+      {canReadPayouts && <section className="chronicle-widget om-rise" id="repasses">
+        <div className="chronicle-widget-header"><div><h2>Antecipações da unidade</h2><p>Valor líquido da loja, após a comissão da CredMaisPay.</p></div></div>
         <div className="overflow-x-auto"><table className="data-table store-cards">
           <thead><tr><th>Situação</th><th>Quantidade</th><th>Valor</th></tr></thead>
           <tbody>
@@ -109,8 +109,8 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
         <div className="inline-actions store-dashboard-shortcuts"><Link className="button-secondary" href={`/loja/repasses?${new URLSearchParams({ de: day, ate: day, voltarDia: day })}#extrato`}>Ver geradas neste dia</Link><Link className="button-secondary" href={`/loja/repasses?credito=${day}#credito`}>Ver creditadas neste dia</Link></div>
       </section>}
 
-      <section className="ob-card om-rise" id="recebimentos">
-        <div className="ob-head"><div><h2>Pago à CredMaisPay por forma</h2><p>Entradas e parcelas do crediário registradas neste dia. A baixa manual identifica registro pela CredMaisPay fora do banco.</p></div></div>
+      <section className="chronicle-widget om-rise" id="recebimentos">
+        <div className="chronicle-widget-header"><div><h2>Pago à CredMaisPay por forma</h2><p>Entradas e parcelas do crediário registradas neste dia. A baixa manual identifica registro pela CredMaisPay fora do banco.</p></div></div>
         {!received ? <ErrorNote retry>Não foi possível confirmar todos os pagamentos deste dia.</ErrorNote> : rows.length === 0 ? <p className="ob-ghost">Nenhum recebimento registrado em {formatDay(day)}. Pix, boleto e baixas do dia aparecem aqui por forma.</p> : <><ul className="cx-bars om-stagger" aria-label="Recebimentos por tipo e forma">{rows.map((row) => <li key={row.key}>
           <span className="cx-bar-top"><span>{row.kind} · {row.method ?? "Sem forma registrada"}</span><strong>{formatCents(Number(row.amount_cents))}</strong></span>
           <span className="cx-track" aria-hidden><i className="om-grow" style={{ width: `${Math.round(Number(row.amount_cents) / maxRow * 100)}%` }} /></span>
@@ -118,7 +118,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
         </li>)}</ul><p className="store-result-summary">Total recebido: <strong>{formatCents(received.amount_cents)}</strong> · {received.count} pagamento(s).</p></>}
       </section>
 
-      <section className="ob-card om-rise" id="vendedores">
+      <section className="chronicle-widget om-rise" id="vendedores">
         <details><summary className="disclosure-button">Vendas por vendedor</summary>
         <p className="ob-quiet">Vendas agrupadas por quem cadastrou a solicitação.</p>
         {!sellerRows ? <ErrorNote retry>Não foi possível consultar as vendas por vendedor.</ErrorNote> : sellers.length === 0 ? <p className="ob-ghost">Nenhuma venda registrada em {formatDay(day)}. Consulte outro dia no seletor acima.</p> : <ol className="cx-bars om-stagger" aria-label="Vendas por vendedor">{sellers.map((row, index) => <li key={`${row.name}-${index}`}>

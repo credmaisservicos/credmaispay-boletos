@@ -1,24 +1,35 @@
-/* Repurchase: coupon cards with a perforated divider and the WhatsApp offer ready to send. */
-.rc-page { gap: 14px; }
-.rc-page .rc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); margin: 0; }
-.rc-kpis dt { color: var(--muted); font-size: 13px; }
-.rc-kpis dd { margin: 0; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.rc-filters { align-items: end; }
-.rc-page .ob-chip { min-height: 44px; }
-.rc-grid { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
-.rc-coupon { gap: 10px; }
-.rc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
-.rc-top > div { display: grid; gap: 2px; min-width: 0; }
-.rc-top .row-title { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
-.rc-top small, .rc-mid small { color: var(--muted); font-size: 12px; }
-/* Perforation: dashed line with notches cut into both card edges. */
-.rc-tear { position: relative; height: 0; margin: 2px -18px; border-top: 2px dashed var(--line); }
-.rc-tear::before, .rc-tear::after { content: ""; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%; background: var(--canvas); }
-.rc-tear::before { left: -10px; }
-.rc-tear::after { right: -10px; }
-.rc-mid { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
-.rc-mid > div { display: grid; gap: 6px; flex: 1 1 95px; min-width: 0; }
-.rc-mid strong { display: grid; justify-items: end; font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.rc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.rc-actions svg { flex: none; }
-html:root .rc-actions .ob-btn { flex: 1 1 auto; justify-content: center; white-space: normal; }
+.repurchase-module .repurchase-paid {
+  display: grid;
+  justify-items: start;
+  gap: 0.375rem;
+}
+
+.repurchase-module .repurchase-paid .progress-line {
+  width: min(100%, 8rem);
+  margin: 0;
+}
+
+.repurchase-module .repurchase-amount {
+  font-family: var(--chronicle-mono);
+  font-weight: 600;
+}
+
+.repurchase-module .record-actions-body form > button {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+}
+
+.repurchase-module .queue-table td:first-child .status-pill {
+  max-width: 100%;
+  margin-top: 0.375rem;
+  white-space: normal;
+}
+
+.repurchase-module .queue-table td:first-child .status-pill svg {
+  flex: none;
+}
+
+.repurchase-module .lt-sort select {
+  font-size: 0.875rem;
+}
