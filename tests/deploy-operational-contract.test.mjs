@@ -83,6 +83,12 @@ test("staging activation recreates the app in its own Compose project", () => {
   assert.match(script, /staging\)\s+compose=\/opt\/crediario-staging\s+compose_project=crediario_staging_app/);
 });
 
+test("production customer portal checks its actual customer login markup on new and legacy hosts", () => {
+  const script = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
+  assert.match(script, /https:\/\/cliente\.credcompras\.com\/cliente'[\s\S]*?grep -Fq 'class="auth-page capp-login"'/);
+  assert.match(script, /https:\/\/crediario\.sejacredmais\.com\/cliente'[\s\S]*?grep -Fq 'class="auth-page capp-login"'/);
+});
+
 test("legacy Coolify baseline requires the exact production digest, BUILD_ID and archived manifest", () => {
   const activate = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
   const common = readFileSync(new URL("../deploy/release/common.sh", import.meta.url), "utf8");
