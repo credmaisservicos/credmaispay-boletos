@@ -115,6 +115,26 @@ test("diretório da loja respeita o perfil da unidade e a situação de acesso",
   assert.ok(!restrictedImporter.includes("/loja/clientes/importar"));
 });
 
+test("consulta CPF e importação de clientes seguem as permissões de suas rotas", () => {
+  const { storeNavigation } = loadComponent("lib/store/navigation.ts");
+  const paths = staff_permissions => storeNavigation({ role: "store_staff", staff_profile: "vendedor", staff_permissions })
+    .flatMap(group => group.items.flatMap(item => item.tabs.map(tab => tab.href)));
+
+  const canConsult = paths({ clientes_ler: true, propostas_criar: true, propostas_ler: false });
+  assert.ok(canConsult.includes("/loja/consulta"));
+  const canOnlyRead = paths({ clientes_ler: true, propostas_criar: false, propostas_ler: true });
+  assert.ok(!canOnlyRead.includes("/loja/consulta"));
+  const cannotReadCustomers = paths({ clientes_ler: false, propostas_criar: true });
+  assert.ok(!cannotReadCustomers.includes("/loja/consulta"));
+  assert.ok(!cannotReadCustomers.includes("/loja/clientes"));
+
+  const importer = paths({ clientes_ler: false, clientes_importar: true });
+  assert.equal(importer.filter(path => path === "/loja/clientes/importar").length, 1);
+  assert.ok(!importer.includes("/loja/clientes"));
+  const regularImporter = paths({ clientes_ler: true, clientes_importar: true });
+  assert.equal(regularImporter.filter(path => path === "/loja/clientes/importar").length, 1);
+});
+
 test("atalhos móveis indicam Solicitações ao abrir uma solicitação", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/solicitacoes/nova");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", role: "store_admin" }));
