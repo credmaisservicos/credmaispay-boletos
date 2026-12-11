@@ -22,6 +22,9 @@ test("public pages opt in to indexing while the root and demo opt out", () => {
   const root = loadTs("src/app/layout.tsx", imports).metadata;
   assert.equal(root.metadataBase.origin, origin);
   assert.deepEqual(root.robots, { index: false, follow: false });
+  const publicRoot = loadTs("src/app/page.tsx").metadata;
+  assert.deepEqual(publicRoot.robots, { index: true, follow: true });
+  assert.equal(publicRoot.alternates.canonical, "/");
   assert.equal(loadTs("src/app/demo/page.tsx", imports).metadata?.robots, undefined);
   for (const path of pages.slice(1)) {
     const { metadata } = loadTs(`src/app${path}/page.tsx`, imports);
@@ -40,4 +43,22 @@ test("the production cutover can set a canonical origin for public pages", () =>
   const robots = loadTs("src/app/robots.ts", imports).default();
   assert.deepEqual(sitemap.map(entry => entry.url), pages.map(path => path === "/" ? "https://credcompras.com/" : `https://credcompras.com${path}`));
   assert.equal(robots.sitemap, "https://credcompras.com/sitemap.xml");
+});
+
+test("the root renders the public site only for the configured site host", async () => {
+  const publicHome = () => null;
+  const render = host => {
+    const { default: home } = loadTs("src/app/page.tsx", {
+      "next/headers": { headers: async () => new Headers({ host }) },
+      "next/navigation": { redirect: destination => { throw new Error(`redirect:${destination}`); } },
+      "react/jsx-runtime": { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
+      "lucide-react": { CircleAlert: "icon" },
+      "@/components/public-home": { PublicHome: publicHome },
+      "@/lib/supabase/env": { getPublicSupabaseConfig: () => null },
+      "./instalar/panel-host": { panelForHost: () => null },
+    }, { NODE_ENV: "production", APP_URL: "https://qa-loja.credcompras.com", PUBLIC_SITE_URL: "https://qa.credcompras.com" });
+    return home();
+  };
+  assert.equal((await render("qa.credcompras.com")).type, publicHome);
+  assert.equal((await render("qa-loja.credcompras.com")).type, "main");
 });
