@@ -72,6 +72,8 @@ O candidato Chronicle `a98afa1d` está publicado e validado no sandbox. Inclui o
 
 A marca CredCompras foi publicada e validada no sandbox no build `d7c0673c`. Os manifestos Android já apontam para o destino da migração. A ativação de produção e os pacotes assinados dependem dos acessos, da transferência do domínio e das associações Android. [Validação da marca](../SAUDE-PLATAFORMA.md#credcompras-no-sandbox--11122026).
 
+A revisão final publicou `82bdbaed` no sandbox com as correções da auditoria de dependências e do empacotamento do ExcelJS. A auditoria final retornou zero avisos e as verificações autenticadas passaram. [Relatório de validação](../SAUDE-PLATAFORMA.md#relatório-de-validação-final-do-credcompras--11122026).
+
 ## Dependências para concluir a homologação
 
 - O Asaas de produção mantém os dados bancários pendentes. O estorno real depende da autorização de ação crítica no provedor. O teste da cobrança conjunta depende da liberação do QR Pix no sandbox. [Provas e estado da conta](../qa/homologacao-asaas.md)

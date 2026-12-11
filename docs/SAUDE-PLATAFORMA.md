@@ -3,7 +3,7 @@
 ## Referência atual
 
 - Data: 2026-12-11
-- Commit publicado e validado no sandbox: `d7c0673c` (Chronicle e marca CredCompras).
+- Commit publicado e validado no sandbox: `82bdbaed` (Chronicle, marca CredCompras e revisão de segurança).
 - Prévia do painel em `https://credcompras.com/loja`. A publicação em produção está pendente de acesso.
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
@@ -271,6 +271,34 @@ A correção `0ce99a39` deu chaves distintas à barra de filtros, à seleção e
 - O build `d7c0673c` aplica a marca fornecida no login, no painel da loja e no app do cliente. Inclui ícones de instalação, favicons e as quatro capturas dos manifestos web. O painel do operador preserva a identificação CredMaisPay.
 - Passaram lint, TypeScript, build e 1.850 testes Node. A prévia autenticada abriu 63 endereços sem falha. O navegador confirmou a marca, os manifestos e os ícones em 390 e 1440 px, incluindo Claro, Escuro e Alto contraste na navegação da loja.
 - O domínio `credcompras.com` segue no sandbox. A publicação está pendente de acesso de escrita ao GitHub, acesso SSH à VPS e transferência coordenada do DNS. O plano de release a seco tem zero migrations sobre o último release registrado. [Migração de domínio](../deploy/release/README.md#domínio-do-app-credcompras)
+
+## Relatório de validação final do CredCompras — 11/12/2026
+
+O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcompras.com/loja). A revisão cobre o painel Chronicle, os fluxos internos do app, a marca CredCompras e a configuração do novo domínio.
+
+### Correções e verificações de segurança
+
+- A auditoria identificou três avisos na cadeia do ExcelJS e cinco nas ferramentas de desenvolvimento. O lockfile passou a usar `unzipper` 0.12.4, `uuid` 11.1.1, `glob` 14.0.6, `cross-spawn` 7.1.1 e `minimatch` 11.0.12. As auditorias completa e de produção retornaram zero avisos no lockfile final. [unzipper](https://github.com/advisories/GHSA-2756-j7rr-9464) · [uuid](https://github.com/advisories/GHSA-w5hq-g745-h8pq) · [glob](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) · [cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [minimatch](https://github.com/advisories/GHSA-c859-jr93-m5j4)
+- Durante o build, o Next.js tentou empacotar um adaptador opcional da biblioteca atualizada. O ExcelJS passou a usar a resolução do Node no servidor. O build concluiu e o pacote standalone abriu a planilha sintética com a versão corrigida do `unzipper`. Foi revisado também o pacote de navegador fornecido pelo ExcelJS. A chamada interna usa exclusivamente `uuid.v4`, fora dos métodos descritos no aviso.
+- Passaram as nove verificações HTTP de prontidão, sessão, redirecionamento entre os painéis, HSTS, bloqueio de iframe, cache privado e exigência de credencial para clientes e solicitações. A busca em 423 arquivos públicos do build encontrou zero ocorrências dos segredos de QA conferidos. A política de scripts da CSP segue em observação conforme o [registro de borda](security/configuracao-borda.md#acompanhar-a-política-de-conteúdo).
+- A suíte automatizada inclui MFA, permissões, isolamento entre unidades e acesso privado a anexos. Em PostgreSQL 16 descartável, 529 migrations foram aplicadas e 285 arquivos SQL passaram. A correção do empacotamento preserva o código de banco e a suíte SQL dessa rodada.
+
+### Aceite funcional e visual
+
+| Verificação | Resultado |
+| --- | --- |
+| Build e código | Lint, TypeScript, build de 326 páginas estáticas e 1.850 testes Node aprovados. |
+| Acesso e navegação | Login com segundo fator de QA e 63 endereços do painel autenticado passaram. |
+| Importação | Planilhas de clientes e produtos mapearam colunas em 390 e 1440 px. Foram preservados zeros à esquerda e preços em centavos com a confirmação de base legal exigida no cadastro de clientes. A importação de 20.000 linhas passou na suíte Node. A comparação visual mostrou quatro capturas dentro do limiar de 0,5%. |
+| Solicitações e Fichas online | Solicitações manteve uma barra após seis trocas de aba, uso do histórico e aplicação de filtro. Fichas passou na fila, abas, filtros, seleção e menus em 320 a 1440 px. |
+| Configurações, busca e temas | Sete rotas de Configurações passaram em seis larguras de 320 a 1920 px. A busca conferiu 27 endereços e 85 campos visíveis. O seletor mostrou os quatro modos de aparência em 320 px. |
+| Financeiro | Detalhes de antecipação, QR de mensalidade de teste, metas, integrações e contratos foram conferidos em 390 e 1440 px. Os dois registros financeiros sintéticos criados para o teste foram removidos. |
+
+### Publicação e homologação
+
+- A versão corrigida está ativa no sandbox. As verificações realizadas encerraram sem falhas pendentes no escopo testado.
+- A produção respondeu à prontidão e os logins públicos retornaram HTTP 200. A chave do sandbox para o GitHub é somente leitura e o computador com acesso à VPS segue offline. O lockfile atualizado também exige preparar uma imagem Linux compatível antes de promover o candidato.
+- A transferência de `credcompras.com`, a distribuição Android assinada e a validação com serviços financeiros e de bureau reais seguem pendentes. [Roteiro de migração](../deploy/release/README.md#domínio-do-app-credcompras)
 
 ## Definition of done antes de outra feature
 
