@@ -1,6 +1,8 @@
-# CredMaisPay no Android
+# CredCompras no Android
 
 Os manifestos preservam os IDs e rotas dos dois projetos Android existentes. O Cliente abre `/cliente/inicio`. A Loja abre `/loja` e usa a mesma origem para login e escolha de unidade. Os dois habilitam a delegação de notificações ao navegador. O projeto gerado fica em um diretório de build fora deste repositório.
+
+O host configurado nos manifestos é `credcompras.com`. Enquanto o domínio estiver no sandbox, use os manifestos para validação interna. A publicação assinada depende da transferência do domínio e da associação de cada pacote em produção. [Migração de domínio](../../deploy/release/README.md#domínio-do-app-credcompras)
 
 ## Preparar o pacote
 

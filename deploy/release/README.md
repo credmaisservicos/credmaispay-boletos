@@ -69,3 +69,13 @@ Para recriar a tag de rollback a partir do arquivo, execute `bash "$release/acti
 Para preparar uma recuperação em host isolado, use o [roteiro de recuperação](../../docs/runbooks/recuperacao-desastre.md) com o snapshot completo e a exportação da imagem validada.
 
 Depois de cada ativação em produção, `activate.sh` mantém em `/opt/crediario/releases` só as 15 pastas mais recentes, a atual e a apontada por `rollback-basis.txt`.
+
+## Domínio do app CredCompras
+
+A loja e o app do cliente usam `credcompras.com` como destino da migração. Enquanto o DNS atender o sandbox, mantenha os endereços da produção no Compose e a URL canônica de produção no build. Os manifestos Android do repositório já apontam para o domínio novo. A distribuição assinada depende de ele servir o ambiente correto.
+
+1. Mova a prévia de QA para um host separado antes de entregar tráfego de produção para `credcompras.com`. Atualize a lista de destinos proibidos do runner de QA e verifique a origem do DNS e do TLS.
+2. Prepare o host da loja no Coolify e na Cloudflare. No app de produção, ajuste `STORE_HOST=credcompras.com` e `APP_URL=https://credcompras.com`. Use `PUBLIC_SITE_URL=https://credcompras.com` no build e na execução para a URL canônica, o sitemap e a documentação da API. O painel administrativo e o Supabase de produção têm hosts próprios.
+3. Inclua o novo domínio nos retornos permitidos do Supabase Auth e no Turnstile, quando habilitado. Valide login, WhatsApp, recuperação de senha e aceite em uma sessão nova. Passkeys estão vinculadas ao domínio anterior. Os usuários podem entrar com código e cadastrar a passkey na origem nova.
+4. Preserve os links de ficha, convite, pagamento e carnê já enviados e os consumidores da API antiga. Verifique a compatibilidade pelo host anterior antes de retirar qualquer rota. Inclua o host novo nas verificações de prontidão e login do release e do monitor externo, com verificação do ambiente atendido.
+5. Confira `/.well-known/assetlinks.json` no domínio novo com os certificados de assinatura dos dois pacotes. Gere a atualização Android mantendo os IDs e o certificado de cada pacote e homologue os retornos de acesso em aparelho real. Consulte [instalação Android](../../apps/android/README.md).
