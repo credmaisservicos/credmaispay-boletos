@@ -40,6 +40,9 @@ As páginas de demonstração e dados de exemplo do Chronicle não são produto 
 - Corrigido o caminho do simulador para abrir uma solicitação com valor, entrada, parcelas e frequência; o convite comercial permanece no módulo Recompra.
 - Testes Node: 1.842 passaram. Lint, typecheck e build passaram (327 rotas). A prévia permanece exclusiva do sandbox.
 - A prévia atualizada foi conferida no navegador Orca em Solicitações (desktop): estado vazio, filtros e ação de nova solicitação carregaram sem erro.
+- As referências dos módulos Clientes, Suporte e Configurações são telas do próprio Chronicle: painel lateral de usuário, conversa em duas colunas e perfil/preferências. Clientes agora abre uma prévia lateral a partir de um registro da lista, mantendo filtros e página e exibindo CPF e telefone mascarados; acesso à ficha completa e nova solicitação continuam sujeitos às permissões CredMais.
+- Suporte recebeu um primeiro ajuste visual no painel de conversas. Ainda falta portar o módulo inteiro para a referência Bater papo; Configurações também continua pendente.
+- A suíte Node passou com 1.843/1.843, lint e typecheck passaram, e o build gerou 327 rotas. A lista Clientes foi conferida na sandbox e mostrou o estado vazio da loja QA. O painel lateral tem cobertura automatizada, mas ainda não pôde ser conferido com registro visível nessa conta.
 - A migração de todas as telas CredMais ainda está em andamento; o critério de conclusão deste documento não foi atingido.
 
 ## Critérios de conclusão

@@ -86,6 +86,9 @@ A aplicação principal pode ser usada com o Codex já autenticado no Orca local
 - Solicitações recebeu acabamento Chronicle e foi conferida no navegador Orca em desktop: filtros, estado vazio e ação principal estão visíveis.
 - O navegador autenticado mostrou Início e Produtos em desktop e Produtos em 390 px. A largura do documento ficou dentro da viewport; revisão visual da migração completa ainda está pendente.
 - O Chronicle já fornece a primeira camada de shell e componentes compartilhados. A migração visual das demais telas da loja ainda não terminou.
+- Referências Chronicle confirmadas para Clientes (lista de usuários com painel lateral), Suporte (conversas em duas colunas) e Configurações (perfil e preferências). Nesta etapa, Clientes ganhou painel lateral com CPF/telefone mascarados; Suporte recebeu apenas o ajuste visual inicial. Configurações permanece pendente.
+- A nova suíte Node passou com 1.843/1.843; lint, typecheck e build passaram (327 rotas). No navegador da sandbox, a lista de Clientes carregou após atualização completa e exibiu o estado vazio esperado da loja QA; sem registros de teste, não foi possível abrir o painel com um cliente real.
+- A prévia pública foi reconstruída. `/api/ready` respondeu `{"ready":true}`. Nenhuma mudança foi aplicada à produção.
 
 ## Definition of done antes de outra feature
 

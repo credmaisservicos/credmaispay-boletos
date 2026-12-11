@@ -103,6 +103,42 @@ function nodes(tree, predicate) {
   return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate), ...nodes(tree.props?.filters, predicate)];
 }
 
+test("customer list opens an in-place preview only for a listed customer and keeps private fields masked", async () => {
+  const customer = { id: "customer-1", full_name: "Cliente QA", cpf: "12345678901", phone: "11987654321", neighborhood: "Centro", city: "Recife", created_at: "2026-11-01T10:00:00Z", birth_date: null, purchase_count: 2, spent_cents: 25000, is_late: false, last_status: "sale_completed", last_at: "2026-11-05T10:00:00Z", application_count: 2, total_count: 51 };
+  const client = {
+    async rpc(name) { return { data: name === "store_customer_neighborhoods" ? [] : [customer], error: null }; },
+    from(table) {
+      const data = table === "customers" ? [{ id: customer.id, archived_at: null }] : [];
+      const result = { data, error: null };
+      const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve(result) : () => query });
+      return query;
+    },
+  };
+  const page = loadPage("../src/app/loja/clientes/page.tsx", {
+    "@/lib/auth/step-up-target": { fullCpfExportHref: href => href },
+    "@/lib/store/context": { requireStoreCan: async () => ({ client, storeId: "store-1", storeName: "Loja QA", user: { id: "user-1" }, membership: { role: "store_admin" } }) },
+    "@/lib/security/document-ref.mjs": { ...documentRef, searchTerm: params => ({ term: params.q ?? "", ref: params.ref }) },
+    "@/lib/store/list-filters": listFilters,
+    "@/lib/store/customer-tags": { normalizeCustomerTag: value => value ?? null },
+    "@/lib/ui/masks": { hideCpf: () => "***.***.***-**", hidePhone: () => "(**) *****-****" },
+    "./importar/csv-model": { CUSTOMER_TEMPLATE: "template.csv" },
+    "./live-search": { LiveSearchInput: "LiveSearchInput" },
+  });
+  const tree = await page({ searchParams: Promise.resolve({ q: "Cliente", filtro: "recorrentes", pagina: "2", ver: customer.id }) });
+  const [drawer] = nodes(tree, node => node.type === "PreviewDrawer");
+  assert.ok(drawer);
+  assert.equal(drawer.props.title, customer.full_name);
+  assert.match(drawer.props.closeHref, /q=Cliente/);
+  assert.match(drawer.props.closeHref, /filtro=recorrentes/);
+  assert.match(drawer.props.closeHref, /pagina=2/);
+  assert.doesNotMatch(drawer.props.closeHref, /ver=/);
+  assert.equal(nodes(tree, node => node.props?.["data-preview-id"] === customer.id).length, 1);
+  assert.doesNotMatch(JSON.stringify(drawer), /12345678901/);
+
+  const missing = await page({ searchParams: Promise.resolve({ q: "Cliente", ver: "customer-outside-current-list" }) });
+  assert.equal(nodes(missing, node => node.type === "PreviewDrawer").length, 0);
+});
+
 function applications() {
   const rows = Array.from({ length: 120 }, (_, index) => ({
     id: `application-${index}`, customer_id: `customer-${index}`, protocol: `CP-${index}`, store_id: "store-1", created_by: index % 2 ? "other-user" : "user-1",

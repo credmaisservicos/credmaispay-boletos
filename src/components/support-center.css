@@ -76,6 +76,11 @@
 .support-activity { display: grid; gap: 7px; padding: 0 0 0 16px; margin: 0; }
 .support-activity li > * { display: block; }
 .support-activity time { color: var(--muted); font-size: 12px; }
+.store-shell .support-center.support-split { grid-template-columns: minmax(280px, .7fr) minmax(0, 1.7fr); gap: 14px; align-items: stretch; }
+.store-shell .support-split > aside > .support-inbox > .support-sheet { overflow: hidden; }
+.store-shell .support-split .support-ticket[aria-current="page"] { box-shadow: inset 3px 0 var(--brand); background: color-mix(in srgb, var(--brand-soft) 45%, var(--surface)); }
+.store-shell .support-center .support-message.is-mine { background: var(--brand); }
+.store-shell .support-split .support-messages { min-height: min(360px, 50dvh); border-radius: var(--radius-card); background: var(--surface); }
 @media (min-width: 1280px) {
   .support-conversation { grid-template-columns: minmax(0, 1fr) minmax(225px, 30%); align-items: start; }
   .support-conversation > :not(.support-messages, .support-thread-tools) { grid-column: 1 / -1; }

@@ -48,7 +48,7 @@ export function PreviewRows({ children }: { children: ReactNode }) {
   return <div className="lv-preview-rows" onClick={(event) => {
     const target = event.target as HTMLElement;
     if (target.closest("a, button, input, select, textarea, summary, details, label, [role='menu']")) return;
-    const href = target.closest<HTMLElement>("tr[data-preview]")?.dataset.preview;
+    const href = target.closest<HTMLElement>("tr[data-preview], [data-preview-row][data-preview]")?.dataset.preview;
     if (href) router.push(href, { scroll: false });
   }}>{children}</div>;
 }

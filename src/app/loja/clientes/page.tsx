@@ -22,9 +22,10 @@ import { hideCpf, hidePhone } from "@/lib/ui/masks";
 import { normalizeCustomerTag } from "@/lib/store/customer-tags";
 import { StoreSavedFilters } from "@/components/store/saved-filters";
 import { StoreToast } from "@/components/store/store-toast";
+import { PreviewDrawer, PreviewRows } from "@/components/store/preview-drawer";
 
 
-export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string; etiqueta?: string; visao?: string; ref?: string }> }) {
+export default async function StoreCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; pagina?: string; filtro?: string; bairro?: string; valor?: string; etiqueta?: string; visao?: string; ref?: string; ver?: string }> }) {
   const { client, storeId, storeName, membership, user } = await requireStoreCan("clientes_ler");
   const canManage = storeCan(membership, "clientes_editar");
   const canExport = storeCan(membership, "clientes_exportar");
@@ -57,6 +58,8 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
     list = first.data; error = first.error; actualPage = 1;
   }
   const rows = (list ?? []) as CustomerRow[];
+  const selectedCustomer = rows.find((row) => row.id === params.ver) ?? null;
+  const canCreateRequest = storeCan(membership, "propostas_criar");
   const { data: actionStates, error: actionStatesError } = rows.length && storeCan(membership, "propostas_criar")
     ? await client.from("customers").select("id, archived_at").in("id", rows.map((row) => row.id))
     : { data: [], error: null };
@@ -66,6 +69,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const neighborhoods = ((hoods ?? []) as { neighborhood: string }[]).map((row) => row.neighborhood);
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const page = Math.min(pages, actualPage);
+  const previewPage = page > 1 ? String(page) : "";
   const link = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (rawQuery) search.set("q", rawQuery); if (params.filtro) search.set("filtro", params.filtro); if (bairro) search.set("bairro", params.bairro!); if (minSpentCents !== null) search.set("valor", params.valor!); if (tag) search.set("etiqueta", tag); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const value = search.toString(); return value ? `/loja/clientes?${value}` : "/loja/clientes"; };
 
   const listQuery = link({ pagina: page > 1 ? String(page) : "" }).split("?")[1] ?? "";
@@ -135,15 +139,15 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
         ? <EmptyGuide title="Nenhum cliente encontrado" text="Confira o nome ou CPF. Para voltar à lista completa, limpe os filtros acima." guide="lista-de-clientes" />
         : <EmptyGuide title="A loja ainda não tem clientes" text={canManage ? "Cadastre um cliente ou use Mais opções para importar vários de uma planilha." : "Os cadastros feitos pela equipe da loja aparecem aqui."} guide="cadastrar-cliente">
         </EmptyGuide>)}
-      {rows.length > 0 && <ul className="cl-list om-stagger">{rows.map((customer) => {
+      {rows.length > 0 && <PreviewRows><ul className="cl-list om-stagger">{rows.map((customer) => {
         const phone = storeContactPhone(customer.phone);
         const info = customer.last_status ? { status: customer.last_status, created_at: customer.last_at!, count: customer.application_count } : null;
         const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(birthday ? `Feliz aniversário, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Venha conhecer as novidades da loja.` : `Olá, ${customer.full_name.split(" ")[0]}! Aqui é da ${storeName}. Podemos ajudar?`)}` : null;
         const state = situation(customer);
-        return <li key={customer.id} className={`cl-row${birthday ? " is-birthday" : ""}`}>
+        return <li key={customer.id} className={`cl-row${birthday ? " is-birthday" : ""}`} data-preview-row data-preview={link({ ver: customer.id, pagina: previewPage })}>
           <span className={`cl-avatar is-${state.key}`} title={`Situação: ${state.label}`} aria-hidden>{initials(customer.full_name)}</span>
           <div className="cl-main">
-            <Link href={`/loja/clientes/${customer.id}${detailSuffix}`} className="row-title cl-open">{customer.full_name}<ChevronRight size={16} aria-hidden /></Link>
+            <Link href={link({ ver: customer.id, pagina: previewPage })} className="row-title cl-open" data-preview-id={customer.id}>{customer.full_name}<ChevronRight size={16} aria-hidden /></Link>
             <small>CPF {hideCpf(customer.cpf)} · {hidePhone(customer.phone)}{[customer.neighborhood, customer.city].filter(Boolean).length ? ` · ${[customer.neighborhood, customer.city].filter(Boolean).join(" · ")}` : ""}</small>
             <span className="cl-tags">
               {customer.purchase_count >= 2 && <span className="priority-tag !bg-[var(--good-soft)] !text-[var(--good)]">Recorrente · {customer.purchase_count} compras</span>}
@@ -157,8 +161,33 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
             {canManage && !actionStatesError && archivedById.has(customer.id) && <CustomerManagementMenu id={customer.id} archived={archivedById.get(customer.id)!} />}
           </div>
         </li>;
-      })}</ul>}
+      })}</ul></PreviewRows>}
       <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} />
     </section>
+    {selectedCustomer && <PreviewDrawer id={selectedCustomer.id} title={selectedCustomer.full_name} closeHref={link({ ver: "", pagina: previewPage })}>
+      <div className="cl-preview-person">
+        <span className={`cl-avatar is-${situation(selectedCustomer).key}`} aria-hidden>{initials(selectedCustomer.full_name)}</span>
+        <div><strong>{selectedCustomer.full_name}</strong><span className={`cl-preview-state${selectedCustomer.is_late ? " is-late" : ""}`}>{selectedCustomer.is_late ? "Parcela em atraso" : Number(selectedCustomer.purchase_count) ? "Cliente recorrente" : "Sem compras registradas"}</span></div>
+      </div>
+      <dl className="cl-preview-contact">
+        <div><dt>CPF</dt><dd>{hideCpf(selectedCustomer.cpf)}</dd></div>
+        <div><dt>Telefone</dt><dd>{hidePhone(selectedCustomer.phone) || "Não informado"}</dd></div>
+        {([selectedCustomer.neighborhood, selectedCustomer.city].filter(Boolean).length > 0) && <div><dt>Localidade</dt><dd>{[selectedCustomer.neighborhood, selectedCustomer.city].filter(Boolean).join(" · ")}</dd></div>}
+      </dl>
+      <section className="cl-preview-account" aria-label="Resumo de compras">
+        <div><span>Total comprado</span><strong>{Number(selectedCustomer.spent_cents) ? formatCents(Number(selectedCustomer.spent_cents)) : "—"}</strong></div>
+        <div><span>Compras</span><strong>{Number(selectedCustomer.purchase_count)}</strong></div>
+      </section>
+      <section className="cl-preview-activity" aria-label="Última atividade">
+        <h3>Relacionamento com a loja</h3>
+        {selectedCustomer.last_status && selectedCustomer.last_at ? <div><StoreApplicationStatus status={selectedCustomer.last_status} /><p>{formatDateTime(selectedCustomer.last_at)} · {selectedCustomer.application_count} proposta(s)</p></div>
+          : <p>Este cliente ainda não tem solicitações de crédito.</p>}
+      </section>
+      <div className="lv-drawer-acts cl-preview-actions">
+        <Link className="ob-btn" href={`/loja/clientes/${selectedCustomer.id}${detailSuffix}`}>Abrir ficha completa</Link>
+        {canCreateRequest && <Link className="ob-btn is-dark" href={`/loja/solicitacoes/nova?cliente=${encodeURIComponent(selectedCustomer.id)}`}>Nova solicitação</Link>}
+        {storeContactPhone(selectedCustomer.phone) && <a className="ob-btn" href={`https://wa.me/${storeContactPhone(selectedCustomer.phone)}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+      </div>
+    </PreviewDrawer>}
   </div>;
 }
