@@ -8,6 +8,8 @@
   --ink: oklch(0.19 0.028 264);
   --muted: oklch(0.445 0.03 262);
   --brand: oklch(0.515 0.19 263);
+  --lime: oklch(0.93 0.024 262);
+  --on-lime: oklch(0.42 0.17 263);
   --on-brand: oklch(0.985 0.006 255);
   --brand-soft: oklch(0.93 0.024 262);
   --brand-deep: oklch(0.42 0.17 263);
@@ -44,6 +46,8 @@ html[data-theme="dark"] .store-shell {
   --ink: oklch(0.95 0.008 255);
   --muted: oklch(0.72 0.025 258);
   --brand: oklch(0.67 0.16 262);
+  --lime: oklch(0.28 0.05 263);
+  --on-lime: oklch(0.86 0.07 262);
   --on-brand: oklch(0.16 0.03 264);
   --brand-soft: oklch(0.28 0.05 263);
   --brand-deep: oklch(0.78 0.12 262);
@@ -160,6 +164,37 @@ html[data-theme="dark"] .store-shell {
 
 .store-shell :is(.page-heading, .page-header, .module-heading) :is(p, .description, .subtitle) { color: var(--muted); }
 .store-shell :is(.metric-card, .panel, .card, .surface-card, .list-panel, .table-panel) { border-color: var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--sh-shadow-xs); }
+.store-shell .ob-hello { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin: 0 0 22px; }
+.store-shell .ob-hello h1 { margin: 0; color: var(--ink); font-size: clamp(24px, 2.2vw, 32px); font-weight: 650; letter-spacing: -0.04em; line-height: 1.15; }
+.store-shell .ob-hello p { max-width: 68ch; margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.store-shell .ob-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.store-shell .list-toolbar { display: grid; gap: 10px; margin: 0 0 14px; }
+.store-shell .lt-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--sh-shadow-xs); }
+.store-shell .lt-search { display: flex; align-items: center; gap: 8px; min-width: min(260px, 100%); min-height: 38px; flex: 1 1 240px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); }
+.store-shell .lt-search input { min-width: 0; min-height: 34px; flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); }
+.store-shell .lt-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.store-shell .lt-tab { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: 12px; font-weight: 500; text-decoration: none; }
+.store-shell .lt-tab:hover { background: var(--surface-soft); color: var(--ink); }
+.store-shell .lt-tab.is-on { background: var(--brand-soft); color: var(--brand-deep); font-weight: 600; }
+.store-shell .lt-count { display: inline-flex; min-width: 20px; height: 20px; align-items: center; justify-content: center; padding: 0 5px; border-radius: 999px; background: var(--surface-soft); color: var(--muted); font-size: 11px; }
+.store-shell .lt-submit, .store-shell .lt-more > summary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 550; cursor: pointer; }
+.store-shell .lt-more { position: relative; }
+.store-shell .lt-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 15; display: grid; gap: 12px; width: min(480px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--sh-shadow-sm); }
+.store-shell .lt-panel-actions { display: flex; justify-content: flex-end; }
+.store-shell .lt-active { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.store-shell .lt-chip, .store-shell .lt-clear { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; text-decoration: none; }
+.store-shell .lt-chip:hover, .store-shell .lt-clear:hover { border-color: var(--line-strong); color: var(--ink); }
+.store-shell .table-scroll { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--sh-shadow-xs); }
+.store-shell .table-scroll table { min-width: 100%; border-collapse: separate; border-spacing: 0; }
+.store-shell .table-scroll :is(th, td) { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+.store-shell .table-scroll th { background: var(--surface-soft); color: var(--muted); font-size: 11px; font-weight: 600; }
+.store-shell .table-scroll td { color: var(--ink); font-size: 12px; }
+.store-shell .table-scroll tbody tr:last-child td { border-bottom: 0; }
+.store-shell .button-primary { min-height: 36px; padding-inline: 13px; border: 1px solid var(--brand); border-radius: var(--radius-control); background: var(--brand); color: var(--on-brand); font-size: 12px; font-weight: 600; box-shadow: none; }
+.store-shell .button-primary:hover { background: var(--brand-deep); color: var(--on-brand); transform: none; }
+.store-shell .button-secondary { min-height: 36px; padding-inline: 11px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 550; }
+.store-shell .button-secondary:hover { border-color: var(--line-strong); background: var(--surface-soft); }
+.store-shell .status-pill { border: 1px solid color-mix(in oklch, currentColor 15%, transparent); border-radius: 999px; font-size: 11px; font-weight: 600; }
 .store-shell :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { border-color: var(--line-strong); border-radius: var(--radius-control); background-color: var(--surface); color: var(--ink); }
 .store-shell :is(input, select, textarea)::placeholder { color: var(--muted); opacity: 0.8; }
 .store-shell :is(table, [role="table"]) { color: var(--ink); }
@@ -174,4 +209,9 @@ html[data-theme="dark"] .store-shell {
   .store-shell .topbar { min-height: 54px; padding: 8px 14px; }
   .store-shell #conteudo { min-height: calc(100vh - 54px); padding: 18px 14px 88px; }
   .store-shell .app-sidebar { background: var(--surface); }
+  .store-shell .ob-hello { align-items: flex-start; flex-direction: column; }
+  .store-shell .ob-acts { width: 100%; justify-content: flex-start; }
+  .store-shell .lt-form { align-items: stretch; }
+  .store-shell .lt-search { flex-basis: 100%; }
+  .store-shell .lt-panel { position: fixed; top: auto; right: 12px; bottom: 72px; left: 12px; width: auto; max-height: min(72vh, 560px); overflow: auto; }
 }
