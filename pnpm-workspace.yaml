@@ -3,4 +3,8 @@ allowBuilds:
   unrs-resolver: false
 
 overrides:
-  "@typescript-eslint/typescript-estree>minimatch": "11.0.1"
+  "@typescript-eslint/typescript-estree>minimatch": "11.0.12"
+  "eslint>cross-spawn": "7.1.1"
+  "exceljs>unzipper": "0.12.4"
+  "exceljs>uuid": "11.1.1"
+  "archiver-utils>glob": "14.0.6"
