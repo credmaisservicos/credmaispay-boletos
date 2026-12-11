@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "https://crediario.sejacredmais.com",
+      "url": "https://api.credcompras.com",
       "description": "Produção (chaves cmp_live_)"
     }
   ],

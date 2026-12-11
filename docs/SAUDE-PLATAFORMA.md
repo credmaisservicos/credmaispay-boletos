@@ -270,7 +270,7 @@ A correção `0ce99a39` deu chaves distintas à barra de filtros, à seleção e
 
 - O build `d7c0673c` aplica a marca fornecida no login, no painel da loja e no app do cliente. Inclui ícones de instalação, favicons e as quatro capturas dos manifestos web. O painel do operador preserva a identificação CredMaisPay.
 - Passaram lint, TypeScript, build e 1.850 testes Node. A prévia autenticada abriu 63 endereços sem falha. O navegador confirmou a marca, os manifestos e os ícones em 390 e 1440 px, incluindo Claro, Escuro e Alto contraste na navegação da loja.
-- O domínio `credcompras.com` segue no sandbox. A publicação está pendente de acesso de escrita ao GitHub, acesso SSH à VPS e transferência coordenada do DNS. O plano de release a seco tem zero migrations sobre o último release registrado. [Migração de domínio](../deploy/release/README.md#domínio-do-app-credcompras)
+- O domínio `credcompras.com` segue servindo o sandbox até a transferência coordenada do DNS. O plano de release a seco tem zero migrations sobre o último release registrado. [Migração de domínio](../deploy/release/README.md#domínios-credcompras)
 
 ## Relatório de validação final do CredCompras — 11/12/2026
 
@@ -306,7 +306,15 @@ O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcomp
 
 - A versão corrigida está ativa no sandbox. As verificações realizadas encerraram sem falhas pendentes no escopo testado.
 - A produção respondeu à prontidão e os logins públicos retornaram HTTP 200. A chave do sandbox para o GitHub é somente leitura e o computador com acesso à VPS segue offline. O lockfile atualizado também exige preparar uma imagem Linux compatível antes de promover o candidato.
-- A transferência de `credcompras.com`, a distribuição Android assinada e a validação com serviços financeiros e de bureau reais seguem pendentes. [Roteiro de migração](../deploy/release/README.md#domínio-do-app-credcompras)
+- A transferência de `credcompras.com`, a distribuição Android assinada e a validação com serviços financeiros e de bureau reais seguem pendentes. [Roteiro de migração](../deploy/release/README.md#domínios-credcompras)
+
+## Plataforma pública CredCompras — 11/12/2026
+
+- O site institucional foi integrado ao app, com portal do cliente, documentação/OpenAPI para parceiros e links para termos, privacidade/LGPD e exclusão de conta existentes. Hosts finais: `credcompras.com`, `admin.credcompras.com`, `loja.credcompras.com`, `cliente.credcompras.com` e `api.credcompras.com`.
+- Endereços legados `crediario.sejacredmais.com`, `adminboletos.sejacredmais.com` e `api.sejacredmais.com` permanecem previstos como aliases.
+- A zona `credcompras.com` já está delegada à Cloudflare e os registros web `@`, `admin`, `api` e `www` estão proxied, mas ainda levam ao sandbox `179.197.233.78`. `loja` e `cliente` ainda não foram criados. MX, SPF e DMARC existentes foram preservados.
+- A VPS de produção está no `200.141.19.239` e o proxy atual ainda só roteia hosts antigos. O candidato precisa incluir os novos routers, inclusive `/api/v1/*` para o app e o restante de `api` para o Kong. Mantenha os endereços do sandbox em `qa.*` antes de mudar as origens de produção.
+- O site estático original foi copiado para `public/credcompras-site/`; a pasta de origem do usuário não foi alterada. O commit validado `546961fa` existe na `main` do sandbox e está rodando na imagem de produção; essa história ainda está sendo reconciliada com a `main` do GitHub antes do próximo release.
 
 ## Definition of done antes de outra feature
 

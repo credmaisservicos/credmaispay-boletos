@@ -1,7 +1,12 @@
-credcompras.com, admin.credcompras.com {
+qa.credcompras.com, qa-admin.credcompras.com, qa-loja.credcompras.com, qa-cliente.credcompras.com {
 	reverse_proxy 127.0.0.1:3200
 }
 
-api.credcompras.com {
+qa-api.credcompras.com {
+	handle /api/v1/* {
+		reverse_proxy 127.0.0.1:3200
+	}
+	handle {
 	reverse_proxy 127.0.0.1:54321
+	}
 }

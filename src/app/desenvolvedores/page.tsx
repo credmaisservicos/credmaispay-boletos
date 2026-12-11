@@ -9,15 +9,21 @@ import "./developers.css";
 export const metadata: Metadata = {
   title: "Documentação da API · CredMaisPay",
   description: "Autenticação, consultas e importações por unidade no crediário CredMaisPay.",
+  robots: { index: true, follow: true },
+  alternates: { canonical: "/desenvolvedores" },
 };
 
 export default function DeveloperGuidePage() {
   return <div className={`${styles.site} api-developer-page`}>
     <header className={`${styles.top} api-guide-controls`}>
-      <Link href="/crediario-digital" aria-label="CredMaisPay, página inicial">
+      <Link href="/" aria-label="CredCompras, página inicial">
         <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={168} height={57} className={styles.logo} />
       </Link>
-      <Link href="/loja/integracoes" className={styles.secondary}>Chaves da unidade</Link>
+      <nav className="api-guide-controls" aria-label="Atalhos públicos e da integração">
+        <Link href="/loja/integracoes" className={styles.secondary}>Chaves da unidade</Link>
+        <Link href="/termos" className={styles.secondary}>Termos de uso</Link>
+        <Link href="/privacidade" className={styles.secondary}>Privacidade e LGPD</Link>
+      </nav>
     </header>
     <main className={`${styles.main} space-y-10 py-10 sm:py-14`}>
       <header className="max-w-3xl space-y-4">

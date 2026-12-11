@@ -1,11 +1,12 @@
 #!/bin/sh
 # Run only against a separately deployed QA Compose project. "full" creates and removes QA fixtures.
 # Required: isolated project/app/db/source plus explicit QA values for Supabase URL, app URL,
-# store/admin hosts and all three internal endpoint overrides (set unused overrides to empty).
+# store/admin/customer hosts and all three internal endpoint overrides (set unused overrides to empty).
 # Runtime app settings must match these QA values exactly; known production hosts are rejected.
 #   CREDIMAISPAY_TEST_PROJECT=crediario_staging CREDIMAISPAY_TEST_APP=... CREDIMAISPAY_TEST_DB=... \
 #   CREDIMAISPAY_TEST_SRC=/opt/crediario-staging/qa-source CREDIMAISPAY_TEST_SUPABASE_URL=... \
 #   CREDIMAISPAY_TEST_APP_URL=... CREDIMAISPAY_TEST_STORE_HOST=... CREDIMAISPAY_TEST_ADMIN_HOST=... \
+#   CREDIMAISPAY_TEST_CUSTOMER_HOST=... \
 #   CREDIMAISPAY_TEST_SUPABASE_INTERNAL_URL= CREDIMAISPAY_TEST_SUPABASE_REST_INTERNAL_URL= \
 #   CREDIMAISPAY_TEST_SUPABASE_AUTH_INTERNAL_URL= sh deploy/run-tests.sh [full]
 set -u
@@ -18,6 +19,7 @@ fail() { echo "ERRO: $1" >&2; exit 2; }
 : "${CREDIMAISPAY_TEST_APP_URL:?set the application URL for the QA app}"
 : "${CREDIMAISPAY_TEST_STORE_HOST:?set the store host for the QA app}"
 : "${CREDIMAISPAY_TEST_ADMIN_HOST:?set the operator host for the QA app}"
+: "${CREDIMAISPAY_TEST_CUSTOMER_HOST:?set the customer host for the QA app}"
 : "${CREDIMAISPAY_TEST_SUPABASE_INTERNAL_URL?set the internal Supabase URL, empty when unused}"
 : "${CREDIMAISPAY_TEST_SUPABASE_REST_INTERNAL_URL?set the internal Supabase REST URL, empty when unused}"
 : "${CREDIMAISPAY_TEST_SUPABASE_AUTH_INTERNAL_URL?set the internal Supabase Auth URL, empty when unused}"
@@ -75,14 +77,19 @@ assert_host_target() {
 }
 reject_production_target() {
   target=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
-  case "$target" in
-    *api.sejacredmais.com*|*crediario.sejacredmais.com*|*adminboletos.sejacredmais.com*) fail "production host rejected from QA target $2" ;;
+  host=${target#*://}
+  host=${host%%/*}
+  host=${host%%:*}
+  host=${host%%\?*}
+  case "$host" in
+    credcompras.com|admin.credcompras.com|loja.credcompras.com|cliente.credcompras.com|api.credcompras.com|api.sejacredmais.com|crediario.sejacredmais.com|adminboletos.sejacredmais.com) fail "production host rejected from QA target $2" ;;
   esac
 }
 assert_required_target NEXT_PUBLIC_SUPABASE_URL "$CREDIMAISPAY_TEST_SUPABASE_URL"
 assert_required_target APP_URL "$CREDIMAISPAY_TEST_APP_URL"
 assert_host_target STORE_HOST "$CREDIMAISPAY_TEST_STORE_HOST"
 assert_host_target ADMIN_HOST "$CREDIMAISPAY_TEST_ADMIN_HOST"
+assert_host_target CUSTOMER_HOST "$CREDIMAISPAY_TEST_CUSTOMER_HOST"
 assert_optional_target SUPABASE_INTERNAL_URL "$CREDIMAISPAY_TEST_SUPABASE_INTERNAL_URL"
 assert_optional_target SUPABASE_REST_INTERNAL_URL "$CREDIMAISPAY_TEST_SUPABASE_REST_INTERNAL_URL"
 assert_optional_target SUPABASE_AUTH_INTERNAL_URL "$CREDIMAISPAY_TEST_SUPABASE_AUTH_INTERNAL_URL"
@@ -90,6 +97,7 @@ reject_production_target "$CREDIMAISPAY_TEST_SUPABASE_URL" "public Supabase URL"
 reject_production_target "$CREDIMAISPAY_TEST_APP_URL" "application URL"
 reject_production_target "$CREDIMAISPAY_TEST_STORE_HOST" "store host"
 reject_production_target "$CREDIMAISPAY_TEST_ADMIN_HOST" "operator host"
+reject_production_target "$CREDIMAISPAY_TEST_CUSTOMER_HOST" "customer host"
 reject_production_target "$CREDIMAISPAY_TEST_SUPABASE_INTERNAL_URL" "internal Supabase URL"
 reject_production_target "$CREDIMAISPAY_TEST_SUPABASE_REST_INTERNAL_URL" "internal Supabase REST URL"
 reject_production_target "$CREDIMAISPAY_TEST_SUPABASE_AUTH_INTERNAL_URL" "internal Supabase Auth URL"
@@ -99,10 +107,10 @@ DB=$CREDIMAISPAY_TEST_DB
 QA_TEST_DIR="/tmp/crediario-qa-tests-$$"
 QA_FIXTURES="$QA_TEST_DIR/fixtures"
 qa_exec() {
-  docker exec -e "STORE_HOST=$CREDIMAISPAY_TEST_STORE_HOST" -e "ADMIN_HOST=$CREDIMAISPAY_TEST_ADMIN_HOST" -e "QA_BASE=http://127.0.0.1:3000" -e "QA_FIXTURES=$QA_FIXTURES" "$APP" "$@"
+  docker exec -e "STORE_HOST=$CREDIMAISPAY_TEST_STORE_HOST" -e "ADMIN_HOST=$CREDIMAISPAY_TEST_ADMIN_HOST" -e "CUSTOMER_HOST=$CREDIMAISPAY_TEST_CUSTOMER_HOST" -e "QA_BASE=http://127.0.0.1:3000" -e "QA_FIXTURES=$QA_FIXTURES" "$APP" "$@"
 }
 qa_exec_stdin() {
-  docker exec -i -e "STORE_HOST=$CREDIMAISPAY_TEST_STORE_HOST" -e "ADMIN_HOST=$CREDIMAISPAY_TEST_ADMIN_HOST" -e "QA_FIXTURES=$QA_FIXTURES" "$APP" "$@"
+  docker exec -i -e "STORE_HOST=$CREDIMAISPAY_TEST_STORE_HOST" -e "ADMIN_HOST=$CREDIMAISPAY_TEST_ADMIN_HOST" -e "CUSTOMER_HOST=$CREDIMAISPAY_TEST_CUSTOMER_HOST" -e "QA_FIXTURES=$QA_FIXTURES" "$APP" "$@"
 }
 # Wait for the new container to answer (max ~60 s).
 i=0; until docker exec "$APP" node -e "fetch('http://127.0.0.1:3000/entrar').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; do i=$((i+1)); [ "$i" -ge 30 ] && break; sleep 2; done

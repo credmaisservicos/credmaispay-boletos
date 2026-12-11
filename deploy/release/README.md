@@ -10,7 +10,7 @@ py deploy/release/prepare.py --dry-run --base c0418e0 --output (Join-Path $env:T
 
 Uma imagem Linux mais antiga pode fornecer o runtime quando os arquivos de dependências, o Dockerfile, o rastreamento do Next.js e os documentos de contrato forem os mesmos do candidato. Informe o commit da imagem em `--runtime-base`. Ele precisa ser ancestral de `--base` e estar disponível na VPS com o rótulo de revisão correspondente. Reutilizar uma imagem mais antiga compatível evita acumular as camadas das publicações intermediárias. Se a configuração ou as dependências do runtime mudarem, prepare uma imagem Linux compatível na máquina de build adequada.
 
-O modo a seco produz o manifesto e o Dockerfile sem executar build, Docker ou SSH. Execute sem `--dry-run`, com `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` já configurados, para compilar, empacotar e gerar o SHA-256 do arquivo. Use um novo diretório a cada tentativa.
+O modo a seco produz o manifesto e o Dockerfile sem executar build, Docker ou SSH. Execute sem `--dry-run`, com `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PUBLIC_SITE_URL` e `PUBLIC_API_URL` configurados para produção, para compilar, empacotar e gerar o SHA-256 do arquivo. Use um novo diretório a cada tentativa.
 
 Num release autorizado, compare o inventário do banco com as migrations do manifesto. Envie o artefato, manifesto, Dockerfile e migrations conferidas ao diretório do release na VPS. Confira `sha256sum -c app.sha256`, extraia `app.tar.gz` e monte a imagem de cópia com a tag do manifesto e o rótulo `org.opencontainers.image.revision` apontando para o mesmo commit.
 
@@ -70,12 +70,23 @@ Para preparar uma recuperação em host isolado, use o [roteiro de recuperação
 
 Depois de cada ativação em produção, `activate.sh` mantém em `/opt/crediario/releases` só as 15 pastas mais recentes, a atual e a apontada por `rollback-basis.txt`.
 
-## Domínio do app CredCompras
+## Domínios CredCompras
 
-A loja e o app do cliente usam `credcompras.com` como destino da migração. Enquanto o DNS atender o sandbox, mantenha os endereços da produção no Compose e a URL canônica de produção no build. Os manifestos Android do repositório já apontam para o domínio novo. A distribuição assinada depende de ele servir o ambiente correto.
+A página institucional e as áreas do produto compartilham o app Next.js. O domínio raiz `credcompras.com` serve o site institucional; a aplicação redireciona os caminhos de operador, loja e cliente para seus hosts próprios. O host `api.credcompras.com` atende o Supabase no gateway existente e encaminha `/api/v1/*` para a API de parceiros no app.
 
-1. Mova a prévia de QA para um host separado antes de entregar tráfego de produção para `credcompras.com`. Atualize a lista de destinos proibidos do runner de QA e verifique a origem do DNS e do TLS.
-2. Prepare o host da loja no Coolify e na Cloudflare. No app de produção, ajuste `STORE_HOST=credcompras.com` e `APP_URL=https://credcompras.com`. Use `PUBLIC_SITE_URL=https://credcompras.com` no build e na execução para a URL canônica, o sitemap e a documentação da API. O painel administrativo e o Supabase de produção têm hosts próprios.
-3. Inclua o novo domínio nos retornos permitidos do Supabase Auth e no Turnstile, quando habilitado. Valide login, WhatsApp, recuperação de senha e aceite em uma sessão nova. Passkeys estão vinculadas ao domínio anterior. Os usuários podem entrar com código e cadastrar a passkey na origem nova.
-4. Preserve os links de ficha, convite, pagamento e carnê já enviados e os consumidores da API antiga. Verifique a compatibilidade pelo host anterior antes de retirar qualquer rota. Inclua o host novo nas verificações de prontidão e login do release e do monitor externo, com verificação do ambiente atendido.
-5. Confira `/.well-known/assetlinks.json` no domínio novo com os certificados de assinatura dos dois pacotes. Gere a atualização Android mantendo os IDs e o certificado de cada pacote e homologue os retornos de acesso em aparelho real. Consulte [instalação Android](../../apps/android/README.md).
+Configuração de produção no app:
+
+- `PUBLIC_SITE_URL=https://credcompras.com`
+- `PUBLIC_API_URL=https://api.credcompras.com`
+- `APP_URL=https://loja.credcompras.com`
+- `ADMIN_HOST=admin.credcompras.com`, `STORE_HOST=loja.credcompras.com`, `CUSTOMER_HOST=cliente.credcompras.com`
+- `ADMIN_HOST_ALIASES=adminboletos.sejacredmais.com`, `STORE_HOST_ALIASES=crediario.sejacredmais.com`
+- `NEXT_PUBLIC_SUPABASE_URL=https://api.credcompras.com`
+
+Antes da virada, mova o sandbox para `qa.credcompras.com`, `qa-admin.credcompras.com`, `qa-loja.credcompras.com`, `qa-cliente.credcompras.com` e `qa-api.credcompras.com`; esses registros apontam a `179.197.233.78` com proxy desligado. Os registros `@`, `admin`, `loja`, `cliente` e `api` de produção apontam a `200.141.19.239` com proxy Cloudflare ligado. Preserve `www`, MX, SPF, DMARC e quaisquer outros registros que não sejam de origem web.
+
+Na VPS, configure os routers dos hosts novos pela rede `crediario_edge`, com middleware `crediario-allow` e HSTS. Em `api.credcompras.com`, crie um router de prioridade maior para `Host(...) && PathPrefix('/api/v1')` apontando ao app; o router geral continua apontando ao Kong. Mantenha as rotas antigas de `sejacredmais.com` no mesmo serviço.
+
+Inclua os hosts web novos e aliases nos redirecionamentos permitidos do Supabase Auth. O widget Turnstile deve aceitar os hosts de operador, loja e cliente novos e os antigos enquanto ativos. Confira login, MFA, recuperação de senha, passkeys, OpenAPI, `/rest/v1/` anônimo (401), site, sitemap e aliases. Passkeys existentes continuam vinculadas ao host antigo; no novo host o cliente entra por código e cadastra outra.
+
+Confira também `/.well-known/assetlinks.json` e os certificados dos pacotes Android antes da distribuição assinada. Gere a atualização mantendo IDs e certificados existentes e homologue os retornos em aparelho real. Consulte [instalação Android](../../apps/android/README.md).

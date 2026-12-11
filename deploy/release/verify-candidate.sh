@@ -98,8 +98,8 @@ docker inspect "$app" --format '{{json .Config.Env}}' |
   python3 -I -c '
 import json, sys
 env = dict(item.split("=", 1) for item in json.load(sys.stdin) if "=" in item)
-required = ("ADMIN_HOST", "STORE_HOST", "APP_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY")
-optional = ("SUPABASE_INTERNAL_URL", "SUPABASE_REST_INTERNAL_URL", "SUPABASE_AUTH_INTERNAL_URL")
+required = ("ADMIN_HOST", "STORE_HOST", "CUSTOMER_HOST", "APP_URL", "PUBLIC_SITE_URL", "PUBLIC_API_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY")
+optional = ("ADMIN_HOST_ALIASES", "STORE_HOST_ALIASES", "SUPABASE_INTERNAL_URL", "SUPABASE_REST_INTERNAL_URL", "SUPABASE_AUTH_INTERNAL_URL")
 assert all(env.get(key) for key in required), "candidate configuration is incomplete"
 for key in (*required, *optional):
     value = env.get(key)

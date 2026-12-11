@@ -31,7 +31,7 @@ case "$target" in
     tag=crediario-boletos:latest
     rollback=crediario-boletos:rollback-pre-$short
     app_lock=.app-deploy.lock
-    hosts=(adminboletos.sejacredmais.com crediario.sejacredmais.com)
+    hosts=(admin.credcompras.com loja.credcompras.com adminboletos.sejacredmais.com crediario.sejacredmais.com)
     ;;
   *) exit 2 ;;
 esac
@@ -185,9 +185,31 @@ check_endpoints() {
     printf '%s public login HTTP %s\n' "$host" "$status"
   done
   if [ "$target" = production ]; then
-    status=$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' 'https://api.sejacredmais.com/rest/v1/')
-    test "$status" = 401
-    printf 'api.sejacredmais.com rejects anonymous access with HTTP %s\n' "$status"
+    response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://cliente.credcompras.com/cliente')
+    status=${response##*$'\n'}
+    test "$status" = 200
+    grep -Fq 'class="auth-page"' <<< "$response"
+    printf 'cliente.credcompras.com portal HTTP %s\n' "$status"
+    response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://crediario.sejacredmais.com/cliente')
+    status=${response##*$'\n'}
+    test "$status" = 200
+    grep -Fq 'class="auth-page"' <<< "$response"
+    printf 'crediario.sejacredmais.com customer alias HTTP %s\n' "$status"
+    response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://credcompras.com/')
+    status=${response##*$'\n'}
+    test "$status" = 200
+    grep -Fq '<title>CredCompras | Crediário para sua loja</title>' <<< "$response"
+    printf 'credcompras.com public site HTTP %s\n' "$status"
+    response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://api.credcompras.com/api/v1/openapi.json')
+    status=${response##*$'\n'}
+    test "$status" = 200
+    grep -Fq '"openapi":"3.1.0"' <<< "$response"
+    printf 'api.credcompras.com partner OpenAPI HTTP %s\n' "$status"
+    for api_host in api.credcompras.com api.sejacredmais.com; do
+      status=$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "https://$api_host/rest/v1/")
+      test "$status" = 401
+      printf '%s rejects anonymous Supabase access with HTTP %s\n' "$api_host" "$status"
+    done
   fi
 }
 

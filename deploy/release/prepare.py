@@ -149,8 +149,8 @@ def main():
             "manifestSha256": legacy_manifest_sha,
         }
     if not args.dry_run:
-        if not all(os.environ.get(key) for key in ("NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")):
-            raise SystemExit("Configure só as duas variáveis públicas do Supabase para o build.")
+        if not all(os.environ.get(key) for key in ("NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "PUBLIC_SITE_URL", "PUBLIC_API_URL", "ADMIN_HOST", "STORE_HOST", "CUSTOMER_HOST")):
+            raise SystemExit("Configure as URLs públicas e os hosts de operador, loja e cliente para o build.")
         subprocess.run(["pnpm.cmd" if os.name == "nt" else "pnpm", "build"], cwd=ROOT, check=True)
         if git("rev-parse", "HEAD") != commit or git("status", "--porcelain", "--untracked-files=no"):
             raise SystemExit("O checkout mudou durante o build.")
