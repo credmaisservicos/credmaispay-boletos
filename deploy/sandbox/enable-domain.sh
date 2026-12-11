@@ -7,7 +7,7 @@ root=/opt/credmais-sandbox
 test -f "$root/SANDBOX"
 repo="$root/current"
 public_ip=179.197.233.78
-hosts=(credcompras.com admin.credcompras.com api.credcompras.com)
+hosts=(qa.credcompras.com qa-admin.credcompras.com qa-loja.credcompras.com qa-cliente.credcompras.com qa-api.credcompras.com)
 
 for host in "${hosts[@]}"; do
   if ! getent ahostsv4 "$host" | awk -v ip="$public_ip" '$1 == ip { found=1 } END { exit !found }'; then
@@ -35,11 +35,16 @@ from pathlib import Path
 
 path = Path('/opt/credmais-sandbox/private/app.env')
 updates = {
-    'NEXT_PUBLIC_SUPABASE_URL': 'https://api.credcompras.com',
+    'NEXT_PUBLIC_SUPABASE_URL': 'https://qa-api.credcompras.com',
     'SUPABASE_INTERNAL_URL': 'http://127.0.0.1:54321',
-    'APP_URL': 'https://credcompras.com',
-    'ADMIN_HOST': 'admin.credcompras.com',
-    'STORE_HOST': 'credcompras.com',
+    'APP_URL': 'https://qa-loja.credcompras.com',
+    'PUBLIC_SITE_URL': 'https://qa.credcompras.com',
+    'PUBLIC_API_URL': 'https://qa-api.credcompras.com',
+    'ADMIN_HOST': 'qa-admin.credcompras.com',
+    'STORE_HOST': 'qa-loja.credcompras.com',
+    'CUSTOMER_HOST': 'qa-cliente.credcompras.com',
+    'ADMIN_HOST_ALIASES': '',
+    'STORE_HOST_ALIASES': '',
 }
 lines = path.read_text().splitlines()
 seen = set()
@@ -59,7 +64,7 @@ path.write_text('\n'.join(result) + '\n')
 path.chmod(0o600)
 PY
 
-printf '%s\n' 'API_EXTERNAL_URL=https://api.credcompras.com/auth/v1' > "$root/private/platform.env"
+printf '%s\n' 'API_EXTERNAL_URL=https://qa-api.credcompras.com/auth/v1' > "$root/private/platform.env"
 chown sandbox:sandbox "$root/private/platform.env"
 chmod 0600 "$root/private/platform.env"
 install -o root -g sandbox -m 0640 "$repo/deploy/sandbox/supabase.toml" "$root/platform/supabase/config.toml"
@@ -73,9 +78,12 @@ ufw allow 443/tcp
 systemctl enable --now caddy
 systemctl reload caddy
 for attempt in {1..60}; do
-  if curl --fail --silent --max-time 5 https://credcompras.com/entrar >/dev/null \
-    && curl --fail --silent --max-time 5 https://admin.credcompras.com/entrar >/dev/null \
-    && curl --fail --silent --max-time 5 https://api.credcompras.com/auth/v1/health >/dev/null; then
+  if curl --fail --silent --max-time 5 https://qa.credcompras.com/ >/dev/null \
+    && curl --fail --silent --max-time 5 https://qa-admin.credcompras.com/entrar >/dev/null \
+    && curl --fail --silent --max-time 5 https://qa-loja.credcompras.com/entrar >/dev/null \
+    && curl --fail --silent --max-time 5 https://qa-cliente.credcompras.com/cliente >/dev/null \
+    && curl --fail --silent --max-time 5 https://qa-api.credcompras.com/auth/v1/health >/dev/null \
+    && curl --fail --silent --max-time 5 https://qa-api.credcompras.com/api/v1/openapi.json >/dev/null; then
     echo 'HTTPS_HOSTS_READY'
     break
   fi

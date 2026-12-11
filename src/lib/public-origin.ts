@@ -1,4 +1,5 @@
 import "server-only";
+import { publicAppHosts } from "@/lib/public-app-hosts";
 
 /**
  * Public origin of the request. Behind the proxy, request.url carries the container address
@@ -6,8 +7,8 @@ import "server-only";
  * configured panel hosts (never an arbitrary header value).
  */
 export function publicOrigin(request: Request) {
-  const allowed = [process.env.STORE_HOST, process.env.ADMIN_HOST].filter((host): host is string => Boolean(host));
-  const forwarded = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().toLowerCase();
+  const allowed = publicAppHosts();
+  const forwarded = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().split(":")[0].toLowerCase();
   if (allowed.includes(forwarded)) return `https://${forwarded}`;
   if (allowed.length) return `https://${allowed[0]}`;
   // Single-host environments (staging) set only APP_URL.

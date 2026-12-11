@@ -1,5 +1,9 @@
 # Status da execução
 
+## Plataforma pública CredCompras — 11/12/2026
+
+A landing page fornecida pelo usuário foi integrada à aplicação. O portal do cliente, documentação/OpenAPI para parceiros, termos, privacidade/LGPD e exclusão de conta têm links públicos. Os hosts novos e aliases antigos estão configurados no código; publicação aguarda Cloudflare e o roteamento seguro até a VPS de produção. O DNS atual segue apontado ao sandbox.
+
 O inventário cobre os 278 itens do plano, dos prompts de entrega e da fase de infraestrutura. Cada linha indica a prova disponível ou a dependência ainda aberta.
 
 ## Baseline de saúde — 10/12/2026

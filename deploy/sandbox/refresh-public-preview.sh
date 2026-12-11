@@ -9,6 +9,12 @@ repo=$(realpath -- "$repo")
 test "$(git -C "$repo" rev-parse --show-toplevel)" = "$repo"
 cd "$repo"
 
+while IFS= read -r line; do
+  case "$line" in
+    NEXT_PUBLIC_SUPABASE_URL=*|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=*|PUBLIC_SITE_URL=*|PUBLIC_API_URL=*|ADMIN_HOST=*|STORE_HOST=*|CUSTOMER_HOST=*) export "$line" ;;
+  esac
+done < "$root/private/app.env"
+
 exec 9> "$root/public-preview.lock"
 flock -n 9 || { echo 'A public preview build is already running.' >&2; exit 1; }
 

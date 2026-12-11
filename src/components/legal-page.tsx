@@ -23,11 +23,13 @@ export const contactLine = (info: LegalInfo) => [info.phone, info.email].filter(
 export function LegalPage({ title, updated, current, children }: { title: string; updated: string; current: "/termos" | "/privacidade" | "/excluir-conta"; children: ReactNode }) {
   return <main className="portal-page">
     <article className="portal-card legal-text">
-      <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={150} height={50} className="portal-logo" />
+      <Link href="/" aria-label="Voltar ao site CredCompras"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={150} height={50} className="portal-logo" /></Link>
       <h1>{title}</h1>
       <p className="form-microcopy">Última atualização: {updated}</p>
       {children}
       <nav className="inline-actions form-microcopy mt-4" aria-label="Documentos legais relacionados">
+        <Link href="/desenvolvedores">Documentação da API</Link>
+        <Link href="https://cliente.credcompras.com/">Portal do cliente</Link>
         {current !== "/termos" && <Link href="/termos">Termos de uso</Link>}
         {current !== "/privacidade" && <Link href="/privacidade">Política de privacidade</Link>}
         {current !== "/excluir-conta" && <Link href="/excluir-conta">Como excluir a conta</Link>}

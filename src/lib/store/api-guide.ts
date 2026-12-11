@@ -1,4 +1,4 @@
-import { API_DEPRECATION, API_DOCS_PATH, API_VERSION, apiOperations, buildApiOpenApi, webhookEventData, webhookExample } from "./api-openapi.ts";
+import { API_BASE_URL, API_DEPRECATION, API_DOCS_PATH, API_VERSION, apiOperations, buildApiOpenApi, webhookEventData, webhookExample } from "./api-openapi.ts";
 
 export const API_PDF_PATH = `${API_DOCS_PATH}/guia.pdf`;
 export const API_COLLECTION_PATH = `${API_DOCS_PATH}/colecao.json`;
@@ -6,7 +6,7 @@ export const API_COLLECTION_PATH = `${API_DOCS_PATH}/colecao.json`;
 export const apiGuideSections = [
   { title: "Autenticação e ambiente", paragraphs: [
     "Em Configurações › Integrações, o responsável da unidade confirma o código de segurança e cria uma chave com os escopos necessários. O segredo aparece uma vez. Guarde em um cofre e envie Authorization: Bearer seguido da chave.",
-    "Endereço: https://crediario.sejacredmais.com/api/v1. Teste a chave com GET /api/v1/catalogo?desde=2020-01-01T00:00:00-03:00. Uma chave revogada deixa de funcionar na hora.",
+    `Endereço: ${API_BASE_URL}. Teste a chave com GET /api/v1/catalogo?desde=2020-01-01T00:00:00-03:00. Uma chave revogada deixa de funcionar na hora.`,
   ] },
   { title: "Limites, datas e valores", paragraphs: [
     "Limites: 60 chamadas por minuto por chave, 120 por minuto por origem e 10.000 por dia por unidade. Ao receber 429, aguarde os segundos de Retry-After.",
