@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileSignature, Loader2 } from "lucide-react";
 import { entryIssueMessage } from "@/lib/billing/entry-payment";
+import { CaptureForm } from "@/app/identidade/[token]/capture-form";
 
 const MESSAGES: Record<string, string> = {
-  identity_required: "A assinatura aguarda a conferência da sua identidade. Fale com a loja onde fez a compra para saber como prosseguir.",
+  identity_required: "Conclua a confirmação facial para liberar o aceite do contrato.",
   consent_required: "Marque a caixa para confirmar que leu e concorda com o contrato.",
   name_mismatch: "O nome digitado não confere com o cadastro. Digite seu nome completo, como no documento.",
   text_changed: "O texto do contrato foi atualizado. Recarregue a página.",
@@ -21,6 +22,25 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [requiresCode, setRequiresCode] = useState(false);
+  const [identityStatus, setIdentityStatus] = useState("checking");
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = async () => {
+      try {
+        const response = await fetch(`/api/cliente/aceite/identidade?sale_id=${encodeURIComponent(saleId)}`, { cache: "no-store" });
+        const payload = await response.json().catch(() => ({}));
+        if (!active) return;
+        const state = response.ok ? String(payload.state ?? "unavailable")
+          : payload.error === "invalid_session" ? "invalid_session"
+          : payload.error === "closed" ? "closed" : "unavailable";
+        setIdentityStatus(state);
+        if (state === "pending_review") timer = setTimeout(refresh, 5000);
+      } catch { if (active) setIdentityStatus("unavailable"); }
+    };
+    void refresh();
+    return () => { active = false; if (timer) clearTimeout(timer); };
+  }, [saleId, identityStatus]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setMessage("");
@@ -48,15 +68,23 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
     router.replace(`/cliente/compras/${saleId}?${query}`);
     window.scrollTo({ top: 0 });
   }
+  const identityRequired = !["not_required", "ready"].includes(identityStatus);
   return <form onSubmit={submit} className="acc-form" aria-busy={busy}>
     <div className="acc-form-heading"><h3>Confirme seu aceite</h3><p>Leia o termo, confira seu nome e confirme se estiver de acordo.</p></div>
+    {identityStatus === "checking" && <p className="acc-note" role="status">Verificando se este contrato precisa de confirmação facial…</p>}
+    {identityStatus === "collect" && <div className="acc-identity"><h4>Confirme sua identidade com a câmera</h4><p>Usaremos o documento que você já enviou na ficha. Não é necessário enviá-lo novamente.</p><CaptureForm token="" sessionContract={{ saleId }} onSessionStatus={setIdentityStatus} /></div>}
+    {identityStatus === "pending_review" && <p className="acc-error" role="status">Recebemos sua facial. A conferência está em análise; o aceite ficará disponível quando ela for concluída.</p>}
+    {identityStatus === "no_document" && <p className="acc-error" role="alert">Não encontramos uma imagem de documento na ficha. Fale com a loja para atualizar o cadastro.</p>}
+    {identityStatus === "invalid_session" && <p className="acc-error" role="alert">Sua sessão expirou. Entre novamente para continuar.</p>}
+    {identityStatus === "closed" && <p className="acc-error" role="status">Este contrato não está mais pendente. Atualize a página para ver a situação.</p>}
+    {identityStatus === "unavailable" && <p className="acc-error" role="alert">Não foi possível verificar a identidade agora. Recarregue a página em alguns instantes.</p>}
     <label className="acc-check"><input type="checkbox" name="accepted" required disabled={busy} /> <span>Li o termo completo e concordo com as condições da compra e do crédito.</span></label>
     <div className="acc-field"><label htmlFor="accept-name">Confirme seu nome completo</label>
       <input id="accept-name" name="full_name" required minLength={5} maxLength={180} autoComplete="name" defaultValue={defaultName} /></div>
     {requiresCode ? <div className="capp-form">
       <p className="acc-error" role="alert">Para assinar, confirme seu acesso com um novo código.</p>
       <Link className="capp-button" href={`/cliente?${new URLSearchParams({ confirmar_compra: saleId })}`}>Confirmar com código</Link>
-    </div> : <button className="acc-submit" type="submit" disabled={busy}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>}
+    </div> : <button className="acc-submit" type="submit" disabled={busy || identityRequired}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>}
     {message && <p className="acc-error" role="alert">{message}</p>}
     <p className="acc-note">Ao confirmar, registramos seu nome, data, hora, IP e a versão exata do termo. Aceitar não realiza um pagamento.</p>
   </form>;
