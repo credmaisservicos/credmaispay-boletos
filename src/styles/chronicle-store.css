@@ -1,5 +1,5 @@
 /* Chronicle v3.0.0: tema do painel de loja adaptado aos tokens e à moldura CredMais. */
-.store-shell {
+html:root :is(.store-shell) {
   --canvas: oklch(0.974 0.006 255);
   --surface: oklch(0.997 0.002 255);
   --surface-soft: oklch(0.948 0.01 255);
@@ -37,7 +37,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
-html[data-theme="dark"] .store-shell {
+html[data-theme="dark"]:root :is(.store-shell) {
   --canvas: oklch(0.165 0.016 264);
   --surface: oklch(0.205 0.019 264);
   --surface-soft: oklch(0.255 0.02 264);
@@ -60,6 +60,23 @@ html[data-theme="dark"] .store-shell {
   --bad-soft: oklch(0.3 0.06 24);
   --sh-sidebar: oklch(0.15 0.015 264);
   --sh-ring: oklch(0.67 0.16 262);
+}
+
+html[data-theme="contrast"]:root :is(.store-shell) {
+  --canvas: #fff;
+  --surface: #fff;
+  --surface-soft: #f3f6ff;
+  --line: #151515;
+  --line-strong: #151515;
+  --ink: #111;
+  --muted: #303030;
+  --brand: #03b;
+  --brand-soft: #eef3ff;
+  --brand-deep: #03b;
+  --on-brand: #fff;
+  --accent: #03b;
+  --sh-sidebar: #fff;
+  --sh-ring: #03b;
 }
 
 .store-shell :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
