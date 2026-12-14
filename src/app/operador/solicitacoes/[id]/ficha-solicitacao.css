@@ -1,15 +1,23 @@
 /* Ficha da solicitação: identity header, sticky tabs and two-column sections. */
 .sd-back .ob-btn, .sd-actions .ob-btn, .sd-pending .ob-btn { min-height: 44px; }
 .sd-page :is(.sd-id, .sd-pending, .sd-documents) { overflow-wrap: anywhere; }
-.sd-head { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 18px; }
+.sd-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); align-items: center; gap: 24px; }
 .sd-id { display: grid; gap: 8px; min-width: 0; }
+.sd-id > div:first-child { display: grid; gap: 4px; }
 .sd-id h1 { margin: 0; overflow-wrap: anywhere; font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.03em; }
 .sd-id p { margin: 0; }
 .sd-id a { color: var(--ink); text-decoration: underline; }
 .sd-id .ob-btn { text-decoration: none; background: var(--surface-soft); }
+.sd-quick-actions { margin-top: 2px; }
+.sd-offer { display: grid; gap: 8px; min-width: 0; padding-left: 20px; border-left: 1px solid var(--line); }
+.sd-offer > div { display: grid; gap: 2px; min-width: 0; }
+.sd-offer span, .sd-offer small { color: var(--muted); font-size: 12px; }
+.sd-offer strong { overflow-wrap: anywhere; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sd-offer > div:first-child strong { font-size: 26px; letter-spacing: -.03em; }
+.sd-offer-installments small { margin-top: 1px; }
 .sd-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; background: var(--canvas); }
 .sd-bar .ob-chip { min-height: 44px; }
-.sd-actions { align-items: start; }
+.sd-actions { align-items: center; justify-content: flex-end; }
 .sd-actions .ob-btn:not(.is-dark), .sd-back .ob-btn, .sd-pending .ob-btn { background: var(--surface); }
 .sd-options > summary { list-style: none; }
 .sd-options > summary::-webkit-details-marker { display: none; }
@@ -67,9 +75,13 @@ html:root .sd-page .reason-templates .filter-chip { height: auto; min-height: 44
 @media (max-width: 1100px) {
   .sd-grid, .sd-grid.is-even { grid-template-columns: minmax(0, 1fr); }
   .sd-analysis-overview { grid-template-columns: minmax(0, 1fr); }
+  .sd-bar { justify-content: flex-start; }
+  .sd-actions { justify-content: flex-start; }
 }
 @media (max-width: 760px) {
   .sd-head { grid-template-columns: minmax(0, 1fr); }
+  .sd-offer { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 0 0; border-top: 1px solid var(--line); border-left: 0; }
+  .sd-offer-installments { grid-column: 1 / -1; }
   .sd-bar { position: static; }
   .sd-page [id] { scroll-margin-top: 16px; }
   .sd-ledger { grid-template-columns: minmax(0, 1fr); }
