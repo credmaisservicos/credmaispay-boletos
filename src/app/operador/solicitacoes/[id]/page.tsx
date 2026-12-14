@@ -275,8 +275,36 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       </ul> : null}
       <Link className="ob-btn" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Acompanhar conversa</Link>
     </section>}
-    <div className="sd-grid">
-      <div className="sd-col">
+    <div className="sd-analysis-layout">
+      <section className="sd-analysis-group" aria-labelledby="sd-analysis-summary-title">
+        <h2 className="sd-analysis-section-title" id="sd-analysis-summary-title">Resumo da solicitação</h2>
+        <div className="sd-analysis-overview">
+          <section className="detail-card">
+            <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
+            <div className="detail-data-grid">
+              <Data label={application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
+              <Data label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
+              {paymentComposition({ saleAmountCents: application.proposed_sale_amount_cents, entryCents: application.proposed_entry_cents,
+                cashPriceCents: application.proposed_cash_price_cents }).map(({ label, cents }) => <Data key={label} label={label} value={formatCents(cents)} />)}
+              <Data label="Parcelamento proposto" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
+              <Data label="Primeiro vencimento" value={formatDay(application.proposed_first_due_on)} />
+              {!company && <Data label="Renda mensal informada" value={income == null ? "—" : formatCents(income)} />}
+            </div>
+          </section>
+          <section className="detail-card">
+            <h2>{company ? "Ficha do representante" : "Ficha do cliente"}</h2><p>Dados enviados pela loja {store?.name ?? ""}. A decisão é sempre manual.</p>
+            <div className="detail-data-grid">
+              <Data label="CPF" value={formatCpf(customer.cpf)} /><Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} />
+              <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
+              <Data label="Endereço" value={[customer.address_line, customer.address_number ?? "s/n", customer.address_complement].filter(Boolean).join(", ")} />
+              <Data label="Bairro / cidade" value={[customer.neighborhood, customer.city, customer.state].filter(Boolean).join(" · ")} />
+              {!company && <Data label="Profissão" value={customer.occupation ?? "—"} />}<Data label="CEP" value={customer.postal_code ? maskCep(customer.postal_code) : "—"} />
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <div className="sd-analysis-documents">
         {company && <CompanyCreditContext company={company} representative={customer.full_name} queryRef={companyRef} />}
         <section className="detail-card sd-documents" id="documentos" tabIndex={-1} aria-labelledby="sd-documents-title">
           <h2 id="sd-documents-title">Documentos para conferência</h2>
@@ -293,7 +321,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                   <div className="inline-actions sd-document-actions"><DocumentPreview id={document.id} mime={document.mime_type} label={label} preview={preview} /><a className="table-link action-control" href={documentSrc(document.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Abrir em nova aba: ${label}`}>Abrir em nova aba</a></div>
                 </div>
                 {flag && <small className="document-flag">Problema informado à loja: {flag.issue}</small>}
-                <DocumentPrecheckNote precheck={precheckOf.get(document.id)} />
+                <DocumentPrecheckNote precheck={precheckOf.get(document.id)} compact />
                 {before && <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · {before.storage_removed_at ? <span>versão anterior removida pela política de retenção</span> : <a className="table-link action-control" href={documentSrc(before.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Ver versão anterior de ${label} em nova aba (${formatDateTime(before.created_at)})`}>Ver versão anterior</a>}</small>}
                 {canCredit && <details className="boleto-details"><summary className="row-subtle-link">{flag ? "Alterar marcação" : "Marcar problema"}<span className="screen-reader-only"> em {label}</span></summary>
                   <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
@@ -318,43 +346,11 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>
         <ChecklistCard applicationId={application.id} checked={(checklist?.items as string[] | undefined) ?? []} updatedAt={checklist?.updated_at ?? null} canEdit={canCredit} company={Boolean(company)} />
       </div>
-      <div className="sd-col">
-        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
-        {inReview && !canDecide && <section className="detail-card" id="analise" tabIndex={-1}>
-          <h2>Decisão de crédito</h2>
-          <p>{canCredit ? "A solicitação está com outro analista. Somente ele ou um administrador pode registrar a decisão." : "A análise de crédito é feita por analistas e administradores."}</p>
-        </section>}
-        {!inReview && <section className="detail-card" id="analise" tabIndex={-1}>
-          <h2>{waitingStore ? "Decisão em espera" : "Análise encerrada"}</h2>
-          <p>{waitingStore ? "A decisão fica disponível quando a loja reenviar a solicitação." : `Situação atual: ${APPLICATION_STATUS_LABELS[application.status] ?? application.status}.`}</p>
-        </section>}
-      </div>
-    </div>
-    <div className="sd-grid">
-      <div className="sd-col">
+
+      <section className="sd-analysis-group" aria-labelledby="sd-analysis-context-title">
+        <h2 className="sd-analysis-section-title" id="sd-analysis-context-title">Análise complementar</h2>
+        <div className="sd-analysis-flow">
         <NotesCard applicationId={application.id} notes={(notes ?? []).map((note) => ({ id: note.id, body: note.body, created_at: note.created_at, mine: note.author_id === user.id }))} />
-        <section className="detail-card">
-          <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
-          <div className="detail-data-grid">
-            <Data label={application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
-            <Data label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
-            {paymentComposition({ saleAmountCents: application.proposed_sale_amount_cents, entryCents: application.proposed_entry_cents,
-              cashPriceCents: application.proposed_cash_price_cents }).map(({ label, cents }) => <Data key={label} label={label} value={formatCents(cents)} />)}
-            <Data label="Parcelamento proposto" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
-            <Data label="Primeiro vencimento" value={formatDay(application.proposed_first_due_on)} />
-            {!company && <Data label="Renda mensal informada" value={income == null ? "—" : formatCents(income)} />}
-          </div>
-        </section>
-        <section className="detail-card">
-          <h2>{company ? "Ficha do representante" : "Ficha do cliente"}</h2><p>Dados enviados pela loja {store?.name ?? ""}. A decisão é sempre manual.</p>
-          <div className="detail-data-grid">
-            <Data label="CPF" value={formatCpf(customer.cpf)} /><Data label="Nascimento" value={customer.birth_date ? formatDay(customer.birth_date) : "—"} />
-            <Data label="Telefone" value={customer.phone ? maskPhone(customer.phone) : customer.phone} /><Data label="E-mail" value={customer.email} />
-            <Data label="Endereço" value={[customer.address_line, customer.address_number ?? "s/n", customer.address_complement].filter(Boolean).join(", ")} />
-            <Data label="Bairro / cidade" value={[customer.neighborhood, customer.city, customer.state].filter(Boolean).join(" · ")} />
-            {!company && <Data label="Profissão" value={customer.occupation ?? "—"} />}<Data label="CEP" value={customer.postal_code ? maskCep(customer.postal_code) : "—"} />
-          </div>
-        </section>
         {decision && decision.id !== pendingRequest?.id && <section className="detail-card">
           <h2>Última decisão</h2><p>{DECISION_LABELS[decision.action] ?? decision.action} em {formatDateTime(decision.created_at)}.</p>
           {decision.action === "approved" && <div className="detail-data-grid mb-4">
@@ -392,10 +388,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
             <PendingSubmit className="button-primary" pendingLabel="Registrando…">Confirmar segunda revisão</PendingSubmit>
           </form>}
         </section>}
-      </div>
-      <aside className="sd-col">
         {!company && ["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
-        {!company && <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />}
+        {!company && <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} compactPrechecks />}
         {!company && <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.capacidade} />}
         {!company && <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.bureau} />}
         <FieldAgentNote client={client} applicationId={application.id} />
@@ -405,7 +399,20 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         {["draft", "submitted", "in_review", "needs_information", "approved"].includes(application.status) && <section className="detail-card">
           <CancelForm action={cancelApplication} hidden={{ application_id: application.id }} summary="Cancelar solicitação" warning="Encerra a solicitação sem decisão de crédito (ex.: cliente desistiu). Fica registrado com o motivo." button="Cancelar solicitação" reasons={["Cliente desistiu da compra", "Loja pediu o cancelamento", "Solicitação duplicada", "Dados enviados com erro", "Outro motivo"]} />
         </section>}
-      </aside>
+        </div>
+      </section>
+
+      <section className="sd-analysis-group sd-analysis-decision" aria-label="Decisão da solicitação">
+        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
+        {inReview && !canDecide && <section className="detail-card" id="analise" tabIndex={-1}>
+          <h2>Decisão de crédito</h2>
+          <p>{canCredit ? "A solicitação está com outro analista. Somente ele ou um administrador pode registrar a decisão." : "A análise de crédito é feita por analistas e administradores."}</p>
+        </section>}
+        {!inReview && <section className="detail-card" id="analise" tabIndex={-1}>
+          <h2>{waitingStore ? "Decisão em espera" : "Análise encerrada"}</h2>
+          <p>{waitingStore ? "A decisão fica disponível quando a loja reenviar a solicitação." : `Situação atual: ${APPLICATION_STATUS_LABELS[application.status] ?? application.status}.`}</p>
+        </section>}
+      </section>
     </div>
     </>}
 
