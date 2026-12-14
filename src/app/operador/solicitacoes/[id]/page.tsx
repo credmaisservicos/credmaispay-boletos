@@ -34,11 +34,10 @@ import { IdentityLinkForm } from "@/components/identity-link-form";
 import { VerificationCard, type VerificationRow } from "@/components/verification-card";
 import { flagDocument } from "@/app/actions/improvements";
 import { CollectionContactForm, CollectionHistory, type CollectionContact } from "@/components/billing/collection-contact";
-import { ApplicationStatus, StatusSteps } from "@/components/ui";
+import { ApplicationStatus } from "@/components/ui";
 import { formatInstallmentBreakdown, frequencyLabel, paymentComposition, storeMaxInstallments } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { contactLinks } from "@/lib/operator/service-rules.mjs";
-import { CountUp } from "@/components/operator/count-up";
 import { assignApplication, confirmCreditSecondReview } from "@/app/actions/improvements";
 import { PendingSubmit } from "@/components/pending-submit";
 import { setApplicationPriorityOnSheet } from "@/app/actions/application-detail";
@@ -176,7 +175,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       <div className="sd-id">
         <p className="ob-label">{application.protocol}</p>
         <h1>{company?.legal_name ?? customer.full_name}</h1>
-        <p className="ob-label">{store ? <Link href={`/operador/lojas/${store.id}`}>{store.name}</Link> : "Loja"} · {company ? `Representante: ${customer.full_name}` : `CPF ${formatCpf(customer.cpf)}`} · <Clock3 size={12} className="mr-1 inline" aria-hidden="true" />recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</p>
+        <p className="ob-label">{store ? <Link href={`/operador/lojas/${store.id}`}>{store.name}</Link> : "Loja"} · <Clock3 size={12} className="mr-1 inline" aria-hidden="true" />recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</p>
         <div className="ob-chips">
           <ApplicationStatus status={application.status} />
           {application.customer_waiting && application.status === "submitted" && <span className="ob-chip">Cliente aguardando na loja</span>}
@@ -185,11 +184,6 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </div>
         <div className="ob-acts">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}{!company && canCredit && <Link href={cpfHref(customer.cpf)} className="ob-btn">Visão do CPF</Link>}</div>
       </div>
-      <dl className="sd-facts">
-        <div><dt>Valor da venda</dt><dd className="ob-big"><CountUp value={Number(application.proposed_sale_amount_cents)} format="brl" /></dd></div>
-        <div><dt>Entrada</dt><dd>{Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"}</dd></div>
-        <div><dt>Prazo</dt><dd>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</dd><small>{frequencyLabel(application.proposed_payment_frequency)} · 1ª em {formatDay(application.proposed_first_due_on)}</small></div>
-      </dl>
     </header>
     <div className="sd-bar">
       <nav className="ob-chips" aria-label="Seções da solicitação">
@@ -198,7 +192,6 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     </div>
     <div className="ob-acts sd-actions">
       {(inReview || waitingStore) && <Link className="ob-btn is-dark" href={analysisAnchor(waitingStore ? "pendencia" : "documentos")}>{waitingStore ? "Ver pendência" : "Conferir documentos"}</Link>}
-      {canDecide && <Link className="ob-btn" href={analysisAnchor("analise")}>Registrar decisão</Link>}
       {canDecide && <Link className="ob-btn" href={`${tabHref("analise")}&pedir=documentos#analise`}>Pedir documentos</Link>}
       {canCredit && application.status === "submitted" && <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit">Assumir análise</button></form>}
       {(application.status !== "draft" || storeLine) && <details className="sd-options">
@@ -212,7 +205,6 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </div>
       </details>}
     </div>
-    <StatusSteps status={application.status} />
     <NextStepCard steps={operatorWorkflow.steps} closed={operatorWorkflow.closed} emptyText={operatorWorkflow.closed ? "A solicitação foi encerrada. O histórico continua disponível para auditoria." : undefined} />
     {query.prioridade && <div className="info-banner" role="status">Prioridade atualizada.</div>}
     {erro === "prioridade" && <div className="form-error mb-4" role="alert">Não foi possível mudar a prioridade. Atualize a página e confira o status.</div>}
@@ -389,7 +381,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           </form>}
         </section>}
         {!company && ["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
-        {!company && <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} compactPrechecks />}
+        {!company && <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />}
         {!company && <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.capacidade} />}
         {!company && <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="detalhe" notice={query.bureau} />}
         <FieldAgentNote client={client} applicationId={application.id} />
