@@ -129,7 +129,7 @@ function StructuredData({ data, depth = 0, exclude = new Set<string>() }: { data
 export function BureauResultView({ results, names }: { results: unknown; names: Record<string, string> }) {
   const list = (Array.isArray(results) ? results.filter(isRow) : []) as BureauResult[];
   if (!list.length) return <p className="empty-state">Sem dados retornados.</p>;
-  return <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">{list.map((result, index) => {
+  return <div className="bureau-results-grid">{list.map((result, index) => {
     const data = result.dados;
     const score = deepFind(data, /^(score|pontuacao|score_valor|valor_score)$/);
     const band = deepFind(data, /faixa|classificacao|risco|rating|nivel/);
