@@ -122,6 +122,19 @@ test("calendário real: teto mensal não autoriza a mesma parcela toda semana", 
   assert.equal(checkSchedule({ firstDueOn: "2026-12-01", frequency: "weekly", count: 2, installmentCents: 100 }, null).withinCap, null);
 });
 
+test("análise parcial não conclui que a proposta excede o teto", () => {
+  const proposal = { firstDueOn: "2026-11-01", frequency: "monthly", count: 6, installmentCents: 40000 };
+  const partial = analyzeCapacity(base([...salary(), ...rent(400000)], { proposal, extractionTruncated: true }));
+  const ready = analyzeCapacity(base([...salary(), ...rent(400000)], { proposal }));
+  assert.equal(partial.status, "partial");
+  assert.equal(partial.capCents, 30000);
+  assert.equal(partial.schedule.withinCap, null);
+  assert.equal(partial.schedule.maxInstallmentCents, null);
+  assert.equal(ready.status, "ready");
+  assert.equal(ready.schedule.withinCap, false);
+  assert.equal(ready.schedule.maxInstallmentCents, 30000);
+});
+
 test("sobrenome em comum não prova titularidade: Pix a outra pessoa conta como despesa", () => {
   const pix = months.map((m) => line(`${m}-10`, 400000, "out", "JOAO SOUZA LIMA", "PIX ENVIADO"));
   const result = analyzeCapacity(base([...salary(), ...pix]));

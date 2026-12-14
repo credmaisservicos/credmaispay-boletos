@@ -308,7 +308,8 @@ export function analyzeCapacity(input: CapacityInput): CapacityResult {
     policy: CAPACITY_POLICY.version, status, pendingReasons, monthsCovered, incomeCents, incomeSource: incomeSource ?? (declaredIncome ? "declarado" : null),
     fixedIncomeCents, variableIncomeCents, declaredIncomeCents: declaredIncome, perMonth, categories, extraCents, internalMonthlyCents, expensesCents,
     surplusCents, capCents, groups, lines, uncertainCount,
-    schedule: input.proposal && input.proposal.count > 0 && input.proposal.installmentCents > 0 ? checkSchedule(input.proposal, capCents) : null,
+    schedule: input.proposal && input.proposal.count > 0 && input.proposal.installmentCents > 0
+      ? checkSchedule(input.proposal, status === "ready" ? capCents : null) : null,
   };
 }
 

@@ -59,6 +59,16 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
   const watched = reviewGroups(result.groups);
   const spendTotal = spend ? SPEND_LABELS.reduce((sum, [key]) => sum + Number((spend as Record<string, number>)[key] ?? 0), 0) : 0;
   const limit = Number((spend as Record<string, number> | null)?.limit_cents ?? 1000);
+  let scheduleMessage: string | null = null;
+  if (result.schedule?.withinCap === null) {
+    scheduleMessage = result.status === "incomplete"
+      ? "Faltam dados de renda para comparar a proposta com um teto. A decisão continua sendo sua."
+      : "A análise está parcial; complete a conferência dos dados pendentes antes de comparar a proposta com um teto. A decisão continua sendo sua.";
+  } else if (result.schedule) {
+    scheduleMessage = result.schedule.withinCap
+      ? "Cabe no teto sugerido em todos os meses."
+      : `Passa do teto sugerido${result.schedule.maxInstallmentCents !== null ? `; a parcela que cabe seria de até ${formatCents(result.schedule.maxInstallmentCents)}` : ""}. A decisão continua sendo sua.`;
+  }
 
   return <section className="detail-card insights-card" id="capacidade">
     <div className="form-panel-heading"><span className="form-step"><Calculator size={15} /></span><div><h2>Capacidade de pagamento</h2><p>Renda menos todas as despesas e compromissos; a parcela sugerida é de até 30% da sobra. Sugestão: a decisão é sua.</p></div></div>
@@ -69,7 +79,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
       <div><dt>Renda mensal{result.incomeSource ? ` (${result.incomeSource})` : ""}</dt><dd>{result.incomeCents === null ? "Não comprovada" : formatCents(result.incomeCents)}</dd></div>
       <div><dt>Despesas e compromissos</dt><dd>{formatCents(result.expensesCents)}</dd></div>
       <div><dt>Sobra</dt><dd>{result.surplusCents === null ? "—" : formatCents(result.surplusCents)}</dd></div>
-      <div><dt>Parcela mensal máxima sugerida</dt><dd><strong>{result.capCents === null ? "Sem teto: faltam dados" : formatCents(result.capCents)}</strong></dd></div>
+      <div><dt>{result.status === "ready" ? "Parcela mensal máxima sugerida" : "Estimativa provisória de parcela máxima"}</dt><dd><strong>{result.capCents === null ? "Sem teto: faltam dados" : formatCents(result.capCents)}</strong></dd></div>
     </dl>
     {result.declaredIncomeCents !== null && <p className="status-explainer">Renda declarada pela loja: {formatCents(result.declaredIncomeCents)}. Renda fixa lida: {formatCents(result.fixedIncomeCents)}; variável (menor mês): {formatCents(result.variableIncomeCents)}.</p>}
     {result.pendingReasons.length > 0 && <ul className="insight-list">{result.pendingReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
@@ -77,7 +87,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
     {result.schedule && loaded.input.proposal && <div className="mt-2">
       <h3 className="insights-title">Proposta no calendário real</h3>
       <p>{loaded.input.proposal.count}× de {formatCents(loaded.input.proposal.installmentCents)} ({loaded.input.proposal.frequency === "monthly" ? "mensal" : loaded.input.proposal.frequency === "weekly" ? "semanal" : "quinzenal"}) · equivale a {formatCents(result.schedule.monthlyEquivalentCents)} por mês · mês mais carregado ({formatMonth(`${result.schedule.maxMonth}-01`)}): {formatCents(result.schedule.maxMonthCents)}.</p>
-      <p className={result.schedule.withinCap === false ? "form-error" : "info-banner"} role="status">{result.schedule.withinCap === null ? "Sem teto para comparar." : result.schedule.withinCap ? "Cabe no teto sugerido em todos os meses." : `Passa do teto sugerido${result.schedule.maxInstallmentCents !== null ? `; a parcela que cabe seria de até ${formatCents(result.schedule.maxInstallmentCents)}` : ""}. A decisão continua sendo sua.`}</p>
+      <p className={result.schedule.withinCap === false ? "form-error" : "info-banner"} role="status">{scheduleMessage}</p>
     </div>}
 
     {result.categories.length > 0 && <div className="mt-2 overflow-x-auto"><h3 className="insights-title">Despesas por categoria (mensal)</h3>
