@@ -46,7 +46,6 @@ export type CreditDecisionProps = {
   cashPrice?: number | null;
   proposedEntry: number;
   proposedInstallmentCount: number;
-  proposedInstallmentCents: number;
   paymentFrequency: PaymentFrequency;
   defaultAddonRateBps: number;
   maxInstallments: number;
@@ -61,7 +60,7 @@ export type CreditDecisionProps = {
  * Decision panel of the sequence screen. Choosing Aprovar/Ajuste/Recusar (button or key A/J/R) never sends anything:
  * "Registrar" starts an 8 s countdown with "Desfazer" and only then submits the form. The AI is not consulted here.
  */
-export function CreditDecision({ applicationId, company, exposure, storeExposure, customerName, proposedAmount, cashPrice, proposedEntry, proposedInstallmentCount, proposedInstallmentCents, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest }: CreditDecisionProps) {
+export function CreditDecision({ applicationId, company, exposure, storeExposure, customerName, proposedAmount, cashPrice, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest }: CreditDecisionProps) {
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [action, setAction] = useState<Action>("approved");
   const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
@@ -81,10 +80,11 @@ export function CreditDecision({ applicationId, company, exposure, storeExposure
   const entryTooHigh = saleCents > 0 && entryCents >= (cashPrice ?? saleCents);
   const saleTooHigh = saleCents > proposedAmount;
   const validQuote = quote && !entryTooHigh && !saleTooHigh ? quote : null;
-  const commitment = quote && incomeCents && paymentFrequency === "monthly" ? Math.round(quote.installmentCents / incomeCents * 100) : null;
+  const commitment = validQuote && incomeCents && paymentFrequency === "monthly" ? Math.round(validQuote.installmentCents / incomeCents * 100) : null;
   const overLimit = Boolean(quote && exposure && exposure.open_cents + saleCents - entryCents > exposure.limit_cents);
   const reasonRequired = action !== "approved" || overLimit;
   const invalid = (action === "approved" && (!quote || saleTooHigh || entryTooHigh)) || (action === "needs_information" && docs.length === 0) || (reasonRequired && reason.trim().length < 3);
+  const totalWithEntry = validQuote && paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: validQuote.totalCents }).find(({ label }) => label === "Total com entrada");
 
   // "Pedir novo envio" in the viewer and the keys A/J/R only prepare this panel; nothing is submitted.
   useEffect(() => {
@@ -143,25 +143,25 @@ export function CreditDecision({ applicationId, company, exposure, storeExposure
         <div className="cd-grid">
           <div><label htmlFor="approved_sale_amount">Valor aprovado (R$)</label><input id="approved_sale_amount" name="approved_sale_amount" type="text" placeholder="1.500,00" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} readOnly={cashPrice != null} required inputMode="decimal" aria-invalid={saleTooHigh || undefined} /></div>
           <div><label htmlFor="approved_entry">Entrada (R$)</label><input id="approved_entry" name="approved_entry" type="text" value={entry} onChange={(event) => setEntry(event.target.value)} required inputMode="decimal" aria-invalid={entryTooHigh || undefined} /></div>
-          <div><label htmlFor="approved_installment_count">Parcelas (máx. {maxInstallments})</label><input id="approved_installment_count" name="approved_installment_count" type="number" min="1" max={maxInstallments} value={count} onChange={(event) => setCount(event.target.value)} required /></div>
+          <div><label htmlFor="approved_installment_count">Parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}</label><input id="approved_installment_count" name="approved_installment_count" type="number" min="1" max={maxInstallments} value={count} onChange={(event) => setCount(event.target.value)} required /><small>Até {maxInstallments}x</small></div>
           <div><label htmlFor="approved_addon_percent">Acréscimo (%)</label><input id="approved_addon_percent" name="approved_addon_percent" type="number" min="0" max="100" step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} required inputMode="decimal" /></div>
         </div>
         {entryTooHigh && <p className="cd-error" role="alert">{cashPrice != null ? `A entrada precisa ser menor que o preço à vista de ${brl(cashPrice)}.` : "A entrada precisa ser menor que o valor aprovado."}</p>}
         {saleTooHigh && <p className="cd-error" role="alert">O valor aprovado precisa caber no valor solicitado.</p>}
         <div className="cd-sim" aria-live="polite">
-          <span>Simulador · a loja propôs {proposedInstallmentCount}× {brl(proposedInstallmentCents)} ({PAYMENT_FREQUENCY_LABELS[paymentFrequency].toLowerCase()})</span>
+          <span>Resumo da oferta</span>
           <strong>{validQuote ? formatInstallmentBreakdown(Number(count), validQuote.totalCents, brl) : "Confira os valores"}</strong>
           {validQuote && <>
-            <small>Total parcelado {brl(validQuote.totalCents)}{commitment !== null ? ` · comprometimento ${commitment}% da renda` : ""}</small>
-            <dl>{paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: validQuote.totalCents })
-              .map(({ label, cents }) => <div key={label} className="flex flex-wrap justify-between gap-x-2">
-                <dt><span>{label}</span></dt><dd><small className="tabular-nums">{brl(cents)}</small></dd>
-              </div>)}</dl>
-            <small>O CET anual é calculado no contrato com os vencimentos finais.</small>
+            <dl>
+              <div><dt>Total parcelado</dt><dd>{brl(validQuote.totalCents)}</dd></div>
+              {totalWithEntry && <div><dt>Total com entrada</dt><dd>{brl(totalWithEntry.cents)}</dd></div>}
+              {commitment !== null && <div><dt>Comprometimento da renda</dt><dd>{commitment}%</dd></div>}
+            </dl>
+            <small>CET anual informado no contrato.</small>
           </>}
           <div className="cd-counts" role="group" aria-label="Simular outra quantidade de parcelas">{[3, 6, 9, 12, 18, 24].filter((value) => value <= maxInstallments).map((value) => <button key={value} type="button" aria-pressed={Number(count) === value} onClick={() => setCount(String(value))}>{value}×</button>)}</div>
         </div>
-        <div><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, validDays)} required /></div>
+        <div><label htmlFor="valid_until">Aprovação válida até</label><input id="valid_until" name="valid_until" type="date" min={today} defaultValue={addDays(today, validDays)} required /><small>A loja só pode concluir a venda até esta data.</small></div>
       </>}
 
       <div><label htmlFor="decision-reason">{action === "approved" ? overLimit ? "Justificativa para exceder o limite (visível para a loja)" : "Observação para a loja (opcional)" : action === "rejected" ? "Motivo da recusa" : "Mensagem para a loja"}</label>
