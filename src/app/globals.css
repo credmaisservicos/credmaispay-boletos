@@ -1497,6 +1497,12 @@ html:has(.capp-nav) {
 .insight-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .insight-list li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: #fff8e8; color: #7a4d00; font-size: 12.5px; line-height: 1.4; }
 .insight-list svg { flex: none; margin-top: 1px; }
+.ai-review-result { margin: 0; }
+.insights-card .sd-ai-details { margin-top: 8px; }
+.insights-card .sd-ai-details > summary { width: fit-content; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; font-weight: 650; cursor: pointer; }
+.insights-card .sd-ai-details[open] > summary { margin-bottom: 10px; }
+.ai-review-summary { display: -webkit-box; margin: 0 0 10px; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.ai-review-summary-full { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .capacity-watch-list li { display: grid; grid-template-columns: minmax(0, 1fr); }
 .capacity-watch-copy, .capacity-watch-correction { min-width: 0; }
 .capacity-watch-correction > summary.disclosure-button { width: max-content; max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: normal; word-break: normal; }

@@ -32,6 +32,9 @@
 .aw-signal.is-ok { background: #eaf6ef; }
 .aw-timeline { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
 .aw-timeline li { padding-left: 12px; border-left: 2px solid var(--ink); overflow-wrap: anywhere; }
+.aw-history { display: grid; gap: 10px; }
+.aw-history > summary { width: fit-content; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; font-weight: 650; cursor: pointer; }
+.aw-history[open] > summary { margin-bottom: 2px; }
 .aw-note { display: grid; gap: 8px; }
 .aw-note textarea { min-height: 64px; }
 
@@ -71,6 +74,8 @@
 .aw-keys { margin: 0; font-size: 11px; }
 .aw-keys kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 5px; font-size: 10px; }
 .aw-check { display: grid; gap: 8px; }
+.aw-check-details > summary { min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; font-weight: 650; cursor: pointer; }
+.aw-check-details[open] > summary { margin-bottom: 10px; }
 .aw-check fieldset { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
 .aw-check legend { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
 .aw-check label { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 13px; }
@@ -87,9 +92,15 @@
 .cd label { font-size: 12px; }
 .cd input:not([type="radio"], [type="checkbox"]), .cd textarea { width: 100%; max-width: none; min-height: 44px; padding: 10px 12px; border-radius: 12px; }
 .cd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cd-grid > div { display: grid; gap: 4px; }
+.cd-grid small { color: var(--muted); font-size: 11px; }
 .cd-sim { display: grid; gap: 4px; padding: 12px; border-radius: 12px; background: var(--surface-soft); }
 .cd-sim span, .cd-sim small { color: var(--muted); font-size: 11px; }
 .cd-sim strong { font-size: 20px; letter-spacing: -.02em; }
+.cd-sim dl { display: grid; gap: 6px; margin: 4px 0 0; }
+.cd-sim dl > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+.cd-sim dt { color: var(--muted); }
+.cd-sim dd { margin: 0; font-weight: 650; white-space: nowrap; }
 .cd-counts, .cd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .cd-counts button, .cd-chips button, .cd-ghost { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--surface-soft); color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; }
 .cd-counts button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }

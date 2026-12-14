@@ -35,17 +35,19 @@ export function AiReviewCard({ review, prechecks = [] }: { review: AiReview | nu
   </section>;
   const [label, tone] = LABELS[review.recommendation] ?? LABELS.unavailable;
   const points = Array.isArray(review.points) ? review.points.filter((item): item is string => typeof item === "string") : [];
-  const findings = Array.isArray(review.document_findings) ? review.document_findings.filter((item): item is string => typeof item === "string") : [];
-  const hasDetails = points.length > 0 || findings.length > 0;
+  const findings = Array.isArray(review.document_findings) ? review.document_findings.filter((item): item is string => typeof item === "string" && !points.includes(item)) : [];
+  const detailCount = points.length + findings.length;
+  const autoReason = review.recommendation === "approve" && review.auto_result ? AUTO_REASONS[review.auto_result] : null;
   return <section className="detail-card insights-card">
-    <div className="form-panel-heading"><span className="form-step"><Sparkles size={15} /></span><div><h2>Parecer da IA</h2><p>Sugestão para apoiar a conferência; a decisão continua manual.</p></div></div>
-    <p><span className={`status-pill ${tone}`}>{label}</span></p>
-    <p>{review.summary}</p>
+    <div className="form-panel-heading"><span className="form-step"><Sparkles size={15} /></span><div><h2>Parecer da IA</h2><p>A decisão é sempre do analista.</p></div></div>
+    <p className="ai-review-result"><span className={`status-pill ${tone}`}>{label}</span></p>
+    <p className="ai-review-summary">{review.summary}</p>
+    {autoReason && <p className="status-explainer">Aprovação automática não aplicada: {autoReason}.</p>}
     {attentionLink}
-    {hasDetails && <details className="sd-ai-details"><summary>Ver detalhes do parecer</summary>
+    <details className="sd-ai-details"><summary>{detailCount ? `Ver parecer completo e ${detailCount} apontamentos` : "Ver parecer completo"}</summary>
+      <p className="ai-review-summary-full">{review.summary}</p>
       {points.length > 0 && <ul className="insight-list">{points.map((point) => <li key={point}>{point}</li>)}</ul>}
-      {findings.length > 0 && <><p className="status-explainer"><strong>Documentos {review.documents_ok ? "conferem com a ficha" : "com pendência"}</strong></p><ul className="insight-list">{findings.map((item) => <li key={item}><Tag text={item} /> {item}</li>)}</ul></>}
-    </details>}
-    {review.recommendation === "approve" && review.auto_result && AUTO_REASONS[review.auto_result] && <p className="status-explainer">Não aprovada automaticamente: {AUTO_REASONS[review.auto_result]}.</p>}
+      {findings.length > 0 && <><p className="status-explainer"><strong>Conferência dos documentos: {review.documents_ok ? "sem divergências" : "requer atenção"}</strong></p><ul className="insight-list">{findings.map((item) => <li key={item}><Tag text={item} /> {item}</li>)}</ul></>}
+    </details>
   </section>;
 }
