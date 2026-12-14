@@ -173,37 +173,44 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
     <header className="ob-card ob-dark sd-head om-rise">
       <div className="sd-id">
-        <p className="ob-label">{application.protocol}</p>
-        <h1>{company?.legal_name ?? customer.full_name}</h1>
-        <p className="ob-label">{store ? <Link href={`/operador/lojas/${store.id}`}>{store.name}</Link> : "Loja"} · <Clock3 size={12} className="mr-1 inline" aria-hidden="true" />recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</p>
+        <div>
+          <p className="ob-label">{application.protocol}</p>
+          <h1>{company?.legal_name ?? customer.full_name}</h1>
+          <p className="ob-label">{store ? <Link href={`/operador/lojas/${store.id}`}>{store.name}</Link> : "Loja"} · <Clock3 size={12} className="mr-1 inline" aria-hidden="true" />recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</p>
+        </div>
         <div className="ob-chips">
           <ApplicationStatus status={application.status} />
           {application.customer_waiting && application.status === "submitted" && <span className="ob-chip">Cliente aguardando na loja</span>}
           {prioritized && <span className="ob-chip is-on">Prioridade</span>}
           {assignment && <span className="ob-chip">{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</span>}
         </div>
-        <div className="ob-acts">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}{!company && canCredit && <Link href={cpfHref(customer.cpf)} className="ob-btn">Visão do CPF</Link>}</div>
+        <div className="ob-acts sd-quick-actions">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}{!company && canCredit && <Link href={cpfHref(customer.cpf)} className="ob-btn">Visão do CPF</Link>}</div>
       </div>
+      <section className="sd-offer" aria-label="Resumo da proposta">
+        <div><span>{application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da venda"}</span><strong>{formatCents(application.proposed_sale_amount_cents)}</strong></div>
+        <div><span>Entrada</span><strong>{Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"}</strong></div>
+        <div className="sd-offer-installments"><span>Prazo</span><strong>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</strong><small>{frequencyLabel(application.proposed_payment_frequency)} · 1ª em {formatDay(application.proposed_first_due_on)}</small></div>
+      </section>
     </header>
     <div className="sd-bar">
       <nav className="ob-chips" aria-label="Seções da solicitação">
         {tabs.map(([name, label]) => <Link key={name} className="ob-chip" href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
       </nav>
-    </div>
-    <div className="ob-acts sd-actions">
-      {(inReview || waitingStore) && <Link className="ob-btn is-dark" href={analysisAnchor(waitingStore ? "pendencia" : "documentos")}>{waitingStore ? "Ver pendência" : "Conferir documentos"}</Link>}
-      {canDecide && <Link className="ob-btn" href={`${tabHref("analise")}&pedir=documentos#analise`}>Pedir documentos</Link>}
-      {canCredit && application.status === "submitted" && <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit">Assumir análise</button></form>}
-      {(application.status !== "draft" || storeLine) && <details className="sd-options">
-        <summary className="ob-btn">Mais ações <span aria-hidden="true">▾</span></summary>
-        <div className="ob-acts">
-          {canCredit && inReview && <Link className="ob-btn" href={sequenceHref}>Analisar em sequência</Link>}
-          {canCredit && application.status === "in_review" && assignment?.user_id !== user.id && <form action={assignApplication}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="user_id" value={user.id}>Atribuir a mim</button></form>}
-          {canCredit && application.status === "submitted" && <form action={setApplicationPriorityOnSheet}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="priority" value={prioritized ? "0" : "1"}>{prioritized ? "Tirar prioridade" : "Marcar prioridade"}</button></form>}
-          {application.status !== "draft" && <Link className="ob-btn" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Abrir conversa</Link>}
-          {storeLine && <a className="ob-btn" href={storeLine.tel}><Phone size={14} aria-hidden="true" />Ligar para a loja</a>}
-        </div>
-      </details>}
+      <div className="ob-acts sd-actions">
+        {(inReview || waitingStore) && <Link className="ob-btn is-dark" href={analysisAnchor(waitingStore ? "pendencia" : "documentos")}>{waitingStore ? "Ver pendência" : "Conferir documentos"}</Link>}
+        {canDecide && <Link className="ob-btn" href={`${tabHref("analise")}&pedir=documentos#analise`}>Pedir documentos</Link>}
+        {canCredit && application.status === "submitted" && <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit">Assumir análise</button></form>}
+        {(application.status !== "draft" || storeLine) && <details className="sd-options">
+          <summary className="ob-btn">Mais ações <span aria-hidden="true">▾</span></summary>
+          <div className="ob-acts">
+            {canCredit && inReview && <Link className="ob-btn" href={sequenceHref}>Analisar em sequência</Link>}
+            {canCredit && application.status === "in_review" && assignment?.user_id !== user.id && <form action={assignApplication}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="user_id" value={user.id}>Atribuir a mim</button></form>}
+            {canCredit && application.status === "submitted" && <form action={setApplicationPriorityOnSheet}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="priority" value={prioritized ? "0" : "1"}>{prioritized ? "Tirar prioridade" : "Marcar prioridade"}</button></form>}
+            {application.status !== "draft" && <Link className="ob-btn" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Abrir conversa</Link>}
+            {storeLine && <a className="ob-btn" href={storeLine.tel}><Phone size={14} aria-hidden="true" />Ligar para a loja</a>}
+          </div>
+        </details>}
+      </div>
     </div>
     <NextStepCard steps={operatorWorkflow.steps} closed={operatorWorkflow.closed} emptyText={operatorWorkflow.closed ? "A solicitação foi encerrada. O histórico continua disponível para auditoria." : undefined} />
     {query.prioridade && <div className="info-banner" role="status">Prioridade atualizada.</div>}
