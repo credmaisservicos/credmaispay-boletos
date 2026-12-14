@@ -25,12 +25,13 @@ export type PrecheckLine = { label: string; status: string; summary: string | nu
 
 const Tag = ({ text }: { text: string }) => { const group = findingGroup(text); return group ? <span className={`finding-tag is-${group}`}>{FINDING_GROUP_LABELS[group]}</span> : null; };
 
-export function AiReviewCard({ review, prechecks = [] }: { review: AiReview | null; prechecks?: PrecheckLine[] }) {
+export function AiReviewCard({ review, prechecks = [], compactPrechecks = false }: { review: AiReview | null; prechecks?: PrecheckLine[]; compactPrechecks?: boolean }) {
   const attention = prechecks.filter((item) => item.status === "attention");
+  const precheckDetails = <ul className="insight-list">{attention.map((item) => <li key={item.label}><span className="finding-tag">{item.label}</span> {[item.summary, ...item.findings].filter(Boolean).join(" · ")}</li>)}</ul>;
   if (!review && !attention.length) return null;
   if (!review) return <section className="detail-card insights-card">
     <div className="form-panel-heading"><span className="form-step"><Sparkles size={15} /></span><div><h2>Pré-checagem da IA</h2><p>Conferência de cada documento feita no balcão. Sugestão; a decisão é sua.</p></div></div>
-    <ul className="insight-list">{attention.map((item) => <li key={item.label}><span className="finding-tag">{item.label}</span> {[item.summary, ...item.findings].filter(Boolean).join(" · ")}</li>)}</ul>
+    {compactPrechecks ? <details className="sd-ai-details"><summary>Ver {attention.length} documento(s) com atenção</summary>{precheckDetails}</details> : precheckDetails}
   </section>;
   const [label, tone] = LABELS[review.recommendation] ?? LABELS.unavailable;
   const points = Array.isArray(review.points) ? review.points.filter((item): item is string => typeof item === "string") : [];
@@ -40,8 +41,8 @@ export function AiReviewCard({ review, prechecks = [] }: { review: AiReview | nu
     <p><span className={`status-pill ${tone}`}>{label}</span></p>
     <p>{review.summary}</p>
     {points.length > 0 && <ul className="insight-list">{points.map((point) => <li key={point}>{point}</li>)}</ul>}
-    {findings.length > 0 && <><p className="status-explainer"><strong>Documentos {review.documents_ok ? "conferem com a ficha" : "com pendência"}</strong></p><ul className="insight-list">{findings.map((item) => <li key={item}><Tag text={item} /> {item}</li>)}</ul></>}
-    {attention.length > 0 && <><p className="status-explainer"><strong>Pré-checagem no balcão: {attention.length} documento(s) com atenção</strong></p><ul className="insight-list">{attention.map((item) => <li key={item.label}><span className="finding-tag">{item.label}</span> {[item.summary, ...item.findings].filter(Boolean).join(" · ")}</li>)}</ul></>}
+    {findings.length > 0 && <><p className="status-explainer"><strong>Documentos {review.documents_ok ? "conferem com a ficha" : "com pendência"}</strong></p>{compactPrechecks ? <details className="sd-ai-details"><summary>Ver detalhes dos documentos ({findings.length})</summary><ul className="insight-list">{findings.map((item) => <li key={item}><Tag text={item} /> {item}</li>)}</ul></details> : <ul className="insight-list">{findings.map((item) => <li key={item}><Tag text={item} /> {item}</li>)}</ul>}</>}
+    {attention.length > 0 && <><p className="status-explainer"><strong>Pré-checagem no balcão: {attention.length} documento(s) com atenção</strong></p>{compactPrechecks ? <details className="sd-ai-details"><summary>Ver achados já mostrados nos documentos</summary>{precheckDetails}</details> : precheckDetails}</>}
     {review.recommendation === "approve" && review.auto_result && AUTO_REASONS[review.auto_result] && <p className="status-explainer">Não aprovada automaticamente: {AUTO_REASONS[review.auto_result]}.</p>}
     <p className="status-explainer">Sugestão. A decisão é sua.</p>
   </section>;
