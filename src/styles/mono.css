@@ -64,7 +64,6 @@ html:root .renegotiation-facts dt { color: var(--muted); font-size: 12px; }
 html:root .closing-table tr.is-total :is(th, td) { background: var(--surface-soft); color: var(--ink); }
 html:root :is(.rate-example, .quote-card, .commitment, .sale-summary-grid div) { border-color: var(--line); background: var(--surface-soft); color: var(--ink); }
 html:root .boleto-details > summary { width: max-content; max-width: none; white-space: nowrap; }
-.boleto-details > summary:hover { border-color: var(--ink); background: var(--ink); color: var(--surface); }
 .retry-button { border-radius: 999px; }
 
 /* Sidebar and top bar. */
