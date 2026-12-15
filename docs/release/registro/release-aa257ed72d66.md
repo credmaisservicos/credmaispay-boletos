@@ -19,4 +19,4 @@
 - SHA-256 do manifesto do backup: `7619c8884a50b5b6bac03c368cd583eb492913f07a0e36cf5e8657e746cd6c09` (`SHA256SUMS`).
 - Rotinas pausadas para a ativação e retomadas em seguida.
 - App ficou `healthy`; `/api/ready` respondeu `{"ready":true}` dentro do contêiner e HTTP 200 no host público.
-- Observação pós-release de 30 minutos: em andamento.
+- Observação pós-release: 30/30 verificações passaram entre 00:15:53 e 00:45:02 UTC. Em todas, o app ficou `healthy`, readiness público respondeu HTTP 200 e não houve linha nova classificada como erro. Os heartbeats periódicos de saúde foram atualizados às 00:20, 00:30 e 00:40 UTC.
