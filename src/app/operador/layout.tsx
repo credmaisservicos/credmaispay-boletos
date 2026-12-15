@@ -16,6 +16,7 @@ import "@/styles/operador-wave.css";
 import "@/styles/operator-bento.css";
 import "@/styles/operator-motion.css";
 import "@/styles/shadcn.css";
+import "@/styles/operator-typography.css";
 
 export const metadata: Metadata = {
   title: "CredMaisPay Boletos",

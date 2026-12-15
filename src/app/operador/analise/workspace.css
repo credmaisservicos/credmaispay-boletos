@@ -139,6 +139,12 @@
 .aw-keymap > div { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--surface-soft); }
 .aw-keymap dd { margin: 0; font-size: 13px; }
 .aw-keymap kbd { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 8px; background: var(--surface); font: 800 13px/1 inherit; }
+
+/* Keep the review workspace at the same readable scale as the store forms. */
+.aw-ws :is(.aw-chip, .aw-fact .ob-label, .aw-match, .aw-signal, .aw-timeline, .aw-history > summary, .cv-note, .cv-acts :is(button, a), .cv-empty, .aw-btn, .aw-who span, .aw-check label, .aw-check-details > summary, .aw-check legend, .cd-kicker, .cd label, .cd-grid small, .cd-sim > span, .cd-sim small, .cd-sim dl > div, .cd-counts button, .cd-chips button, .cd-ghost, .cd-send, .cd-error, .cd-hint, .cd-toast, .cv-compare-pick) { font-size: 14px; line-height: 1.5; }
+.aw-ws .cd-grid :is(input, select, textarea) { min-height: 48px; font-size: 16px; }
+.aw-ws .cd-seg label { min-height: 48px; }
+.aw-ws .aw-btn { min-height: 48px; }
 @media (max-width: 1100px) { .aw-empty-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "hero hero" "s1 s2" "next next" "recent keys"; } }
 @media (max-width: 760px) { .aw-empty-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "s1" "s2" "next" "recent" "keys"; } }
 
