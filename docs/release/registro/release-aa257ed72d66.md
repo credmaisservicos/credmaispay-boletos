@@ -9,7 +9,7 @@
 ## Validação
 
 - Lint, geração de tipos e build de produção passaram.
-- A suíte Node completa apresentou duas falhas em `credit-payment-composition.test.mjs`. As mesmas falhas foram reproduzidas no checkout limpo de `origin/main` (`b3670733`): `DecisionForm` e `CreditDecision` não exibem o preço à vista esperado pelo teste. A mudança deste release limita-se ao layout do relatório de consultas.
+- A suíte Node completa apresentou duas falhas em `credit-payment-composition.test.mjs`. As mesmas falhas foram reproduzidas no checkout limpo `b3670733`, anterior a este release: `DecisionForm` e `CreditDecision` não exibem o preço à vista esperado pelo teste. A mudança deste release limita-se ao layout do relatório de consultas.
 - Verificação isolada da imagem passou para operadores, lojas, aliases antigos, portal do cliente, site, OpenAPI e rotas dos painéis.
 - Hosts públicos responderam HTTP 200; acesso Supabase anônimo respondeu 401.
 
