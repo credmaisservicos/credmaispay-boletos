@@ -96,7 +96,7 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
   // The daily work stays in sight. Settings and occasional tools wait closed below it; every route and permission is the same.
   const daily: NavGroup["items"] = [
         ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/pendencias", label: "Fila de pendências" }, { href: "/operador/tarefas", label: "Lembretes" }),
-        ...mod("Crédito", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/solicitacoes", label: "Todas as solicitações" }, { href: "/operador/analise", label: "Analisar em sequência", contextual: true }),
+        ...mod("Crédito", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/fichas", label: "Fichas online" }, { href: "/operador/solicitacoes", label: "Todas as solicitações" }, { href: "/operador/analise", label: "Analisar em sequência", contextual: true }),
         ...mod("Cobrança", PhoneCall,
           { href: "/operador/cobranca-hoje", label: "Hoje" },
           { href: "/operador/vencidas", label: "Em atraso e acordos" },
