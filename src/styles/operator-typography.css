@@ -1,0 +1,6 @@
+/* Match the store panel's readable base scale in the operator workspace. */
+.operator-shell { font-family: var(--font-ui); font-size: var(--text-body); }
+.operator-shell :is(.form-field label, .form-field small, .form-panel-heading p, .panel-header p, .status-explainer, .page-footnote, .form-microcopy, .privacy-note, .consent-check, .waiting-check, .upload-label span, .upload-status, .doc-checklist, .quote-card p, .quote-card dl, .detail-card p) { font-size: 14px; line-height: 1.5; }
+.operator-shell :is(.form-field input, .form-field select, .form-field textarea) { min-height: 48px; font-size: 16px; }
+.operator-shell :is(.button-primary, .button-secondary) { min-height: 48px; font-size: 14px; }
+.operator-shell .page-content .status-pill { font-size: 14px; }
