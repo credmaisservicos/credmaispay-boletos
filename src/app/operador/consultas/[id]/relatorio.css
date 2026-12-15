@@ -10,7 +10,15 @@
 .bq-items { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .bq-items li { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; }
 .bq-items li.is-bad { border-color: var(--bad); color: var(--bad); }
-.bq-report { display: grid; gap: 12px; }
+.bq-report { display: grid; min-width: 0; gap: 12px; container-type: inline-size; }
 .bq-report .detail-card { padding: 18px; }
+.bureau-results-grid { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
+.bq-report .cpf-result-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
 .bq-note { margin: 0; color: var(--muted); font-size: 12px; }
+@container (min-width: 760px) {
+  .bureau-results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 1180px) {
+  .bureau-results-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 760px) { .bq-head { grid-template-columns: minmax(0, 1fr); } }
