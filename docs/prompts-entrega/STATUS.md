@@ -82,7 +82,7 @@ O build `fdbb9c3b` inclui a validação do app do cliente no navegador móvel. P
 
 ## Fichas online no painel do operador — 15/12/2026
 
-A página `Crédito > Fichas online` lista os envios públicos novos e em atendimento de todas as lojas para operadores com permissão de crédito. O contador aparece na navegação. A ficha continua sendo pré-ficha: a loja completa os termos da venda e envia a solicitação formal. Sem migration ou decisão automática. Lint, typecheck e build passaram no commit `c1a7343c`. Deploy em produção em andamento.
+A página `Crédito > Fichas online` lista os envios públicos novos e em atendimento de todas as lojas para operadores com permissão de crédito. O contador aparece na navegação. A ficha continua sendo pré-ficha: a loja completa os termos da venda e envia a solicitação formal. Sem migration ou decisão automática. Lint, typecheck e build passaram. Publicado em produção no release `d8ed7b469d21`; endpoints e saúde confirmados. [Registro do release](../release/registro/release-d8ed7b469d21.md).
 
 ## Dependências para concluir a homologação
 
