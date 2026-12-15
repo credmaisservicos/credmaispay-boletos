@@ -80,6 +80,10 @@ A revisão final publicou `82bdbaed` no sandbox com as correções da auditoria 
 
 O build `fdbb9c3b` inclui a validação do app do cliente no navegador móvel. Passaram o aceite com e sem entrada, o PDF protegido e os próximos passos da compra. O calendário usa a marca CredCompras e o título padrão da compra foi corrigido. [Validação do app do cliente](../SAUDE-PLATAFORMA.md#app-do-cliente-em-celular).
 
+## Fichas online no painel do operador — 15/12/2026
+
+A página `Crédito > Fichas online` lista os envios públicos novos e em atendimento de todas as lojas para operadores com permissão de crédito. O contador aparece na navegação. A ficha continua sendo pré-ficha: a loja completa os termos da venda e envia a solicitação formal. Sem migration ou decisão automática. Lint, typecheck e build passaram no commit `c1a7343c`. Deploy em produção em andamento.
+
 ## Dependências para concluir a homologação
 
 - O Asaas de produção mantém os dados bancários pendentes. O estorno real depende da autorização de ação crítica no provedor. O teste da cobrança conjunta depende da liberação do QR Pix no sandbox. [Provas e estado da conta](../qa/homologacao-asaas.md)

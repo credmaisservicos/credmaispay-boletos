@@ -81,7 +81,7 @@ export const HELP_GUIDES = {
   fichas: {
     category: "solicitacao", capability: "sales", clues: ["ficha online", "ficha pelo link", "fichas online", "link da ficha"],
     title: "Fichas recebidas pelo link",
-    answer: "Abra Fichas online para revisar os envios recebidos. Depois da conferência, encaminhe a solicitação para análise no painel.",
+    answer: "A loja revisa o envio em Fichas online e completa as condições para encaminhar a solicitação. O operador também acompanha os envios pendentes em Crédito > Fichas online.",
     href: "/loja/fichas",
   },
   produtos: {
