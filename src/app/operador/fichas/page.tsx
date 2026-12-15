@@ -1,12 +1,12 @@
 import { PageHeader } from "@/components/chronicle/page-header";
 import { ErrorNote } from "@/components/ui";
-import { requireOperator } from "@/lib/operator/context";
+import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 
 const STATUS_LABELS: Record<string, string> = { new: "Nova", opened: "Em atendimento" };
 
 export default async function OperatorOnlineFormsPage() {
-  const { client } = await requireOperator();
+  const { client } = await requireOperatorPermission("credit");
   const { data: forms, error } = await client.from("pre_applications")
     .select("id, store_id, full_name, phone, product, amount_cents, status, created_at")
     .in("status", ["new", "opened"])
@@ -26,7 +26,7 @@ export default async function OperatorOnlineFormsPage() {
         {forms.map((form) => <li key={form.id}><div>
           <span className="ob-txt"><strong>{form.full_name}</strong>
             <small>{storeNames.get(form.store_id) ?? "Loja"} · {formatDateTime(form.created_at)} · {STATUS_LABELS[form.status] ?? form.status}</small>
-            <small>{form.product || "Produto não informado"}{form.amount_cents != null ? ` · ${formatCents(Number(form.amount_cents))}` : ""} · ${form.phone}</small>
+            <small>{form.product || "Produto não informado"}{form.amount_cents != null ? ` · ${formatCents(Number(form.amount_cents))}` : ""} · Telefone: {form.phone}</small>
           </span>
         </div></li>)}
       </ul> : <p className="ob-ghost">Nenhuma ficha online aguardando encaminhamento.</p>}

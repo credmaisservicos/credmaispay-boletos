@@ -12,6 +12,7 @@ import { loadPlatformNotice } from "@/lib/notice";
 import { loadOperatorAccess, requireOperator } from "@/lib/operator/context";
 import { OPERATOR_FUNCTION_HOME, OPERATOR_FUNCTION_LABELS } from "@/lib/operator/function-roles";
 import { loadOperatorCounts } from "@/lib/nav-counts";
+import { operatorCan } from "@/lib/operator/permissions";
 import "@/styles/operador-wave.css";
 import "@/styles/operator-bento.css";
 import "@/styles/operator-motion.css";
@@ -34,7 +35,7 @@ export default async function OperatorLayout({ children }: { children: ReactNode
   </>;
   const context = await requireOperator();
   const operatorRole = context.membership?.operator_role;
-  const counts = loadOperatorCounts(context.client, context.user.id, operatorRole === "admin").catch(() => ({}));
+  const counts = loadOperatorCounts(context.client, context.user.id, operatorRole === "admin", operatorCan(operatorRole, "credit")).catch(() => ({}));
   const notice = await loadPlatformNotice(context.client, context.membership);
   return <AppShell area="operator" navigationScope={context.user.id} role="operator" operatorRole={operatorRole} notice={notice} counts={counts}
     operatorTools={<><InstallApp variant="compact" /><TopbarTools /></>}>

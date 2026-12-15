@@ -316,6 +316,12 @@ O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcomp
 - A VPS de produção está no `200.141.19.239` e o proxy atual ainda só roteia hosts antigos. O candidato precisa incluir os novos routers, inclusive `/api/v1/*` para o app e o restante de `api` para o Kong. Mantenha os endereços do sandbox em `qa.*` antes de mudar as origens de produção.
 - O site estático original foi copiado para `public/credcompras-site/`; a pasta de origem do usuário não foi alterada. O commit validado `546961fa` existe na `main` do sandbox e está rodando na imagem de produção; essa história ainda está sendo reconciliada com a `main` do GitHub antes do próximo release.
 
+## Fichas online visíveis ao operador — 15/12/2026
+
+- Diagnóstico agregado da RX12 CELULARES: 21 fichas online pendentes, sendo 7 novas e 14 em atendimento; 11 ainda não tinham uma solicitação de crédito enviada. A ficha pública era gravada em `pre_applications` e notificava somente a equipe da loja.
+- O operador agora tem a página `Crédito > Fichas online`, com as fichas novas/em atendimento e contador. A rota exige permissão de crédito e usa a sessão/RLS existente. A loja continua responsável por completar condições da venda e enviar a solicitação formal; nenhuma condição de crédito é inferida.
+- A mudança não altera dados nem requer migration. Build, lint e typecheck serão registrados após a validação final; publicação em produção ainda pendente.
+
 ## Definition of done antes de outra feature
 
 1. O ciclo principal tem uma prova automatizada e uma prova de navegador quando a mudança for visual.

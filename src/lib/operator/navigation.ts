@@ -15,10 +15,11 @@ export function operatorHomeHref(role: string | null | undefined, searchParams?:
   return query.size ? `${path}?${query}` : path;
 }
 
-type Tab = { href: string; label: string; admin?: boolean; contextual?: boolean; description?: string };
+type Tab = { href: string; label: string; admin?: boolean; credit?: boolean; contextual?: boolean; description?: string };
 type NavGroup = { label: string; items: { href: string; label: string; icon: LucideIcon; tabs: Tab[] }[]; tools?: true; collapsible?: true };
 
 const descriptions: Record<string, string> = {
+  "/operador/fichas": "Veja as fichas enviadas pelos formulários das lojas.",
   "/operador/caixa": "Priorize o que pede ação hoje, entre crédito, atendimento, cobrança e antecipações.",
   "/operador/pendencias": "Acompanhe, atribua e conclua pendências no quadro da equipe.",
   "/operador/tarefas": "Registre lembretes com prazo e acompanhe seus retornos.",
@@ -89,14 +90,14 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
   const canManageCredit = operatorCan(operatorRole, "credit");
   const canManageFinance = operatorCan(operatorRole, "finance");
   const mod = (label: string, icon: LucideIcon, ...all: Tab[]): NavGroup["items"] => {
-    const tabs = all.filter((tab) => !tab.admin || canAdmin).map((tab) => ({ ...tab, description: descriptions[tab.href] }));
+    const tabs = all.filter((tab) => (!tab.admin || canAdmin) && (!tab.credit || canManageCredit)).map((tab) => ({ ...tab, description: descriptions[tab.href] }));
     return tabs.length ? [{ href: tabs[0].href, label, icon, tabs }] : [];
   };
   const page = (href: string, label: string, icon: LucideIcon, admin = false) => mod(label, icon, { href, label, admin });
   // The daily work stays in sight. Settings and occasional tools wait closed below it; every route and permission is the same.
   const daily: NavGroup["items"] = [
         ...mod("Caixa de entrada", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/pendencias", label: "Fila de pendências" }, { href: "/operador/tarefas", label: "Lembretes" }),
-        ...mod("Crédito", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/fichas", label: "Fichas online" }, { href: "/operador/solicitacoes", label: "Todas as solicitações" }, { href: "/operador/analise", label: "Analisar em sequência", contextual: true }),
+        ...mod("Crédito", FileText, { href: "/operador/fila", label: "Fila de análise" }, { href: "/operador/fichas", label: "Fichas online", credit: true }, { href: "/operador/solicitacoes", label: "Todas as solicitações" }, { href: "/operador/analise", label: "Analisar em sequência", contextual: true }),
         ...mod("Cobrança", PhoneCall,
           { href: "/operador/cobranca-hoje", label: "Hoje" },
           { href: "/operador/vencidas", label: "Em atraso e acordos" },

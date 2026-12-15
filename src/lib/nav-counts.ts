@@ -9,11 +9,11 @@ const count = async (query: PromiseLike<{ count: number | null }>) => (await que
 /** Rows returned by an RPC, or none when it fails (a badge must never break the page). */
 const rpcRows = async (query: PromiseLike<{ data: unknown }>) => { const { data } = await query; return Array.isArray(data) ? data : []; };
 
-export async function loadOperatorCounts(client: SupabaseClient, userId: string, administrator = false): Promise<NavCounts> {
+export async function loadOperatorCounts(client: SupabaseClient, userId: string, administrator = false, canSeeCredit = false): Promise<NavCounts> {
   const head = { count: "exact" as const, head: true };
   const [fila, onlineForms, tickets, requests, cancellations, tasks, contracts, failedPayouts, advances, lgpd, messages, reconciliation, prospects, review] = await Promise.all([
     count(client.from("applications").select("id", head).eq("status", "submitted")),
-    count(client.from("pre_applications").select("id", head).in("status", ["new", "opened"])),
+    canSeeCredit ? count(client.from("pre_applications").select("id", head).in("status", ["new", "opened"])) : Promise.resolve(0),
     count(client.from("support_tickets").select("id", head).eq("status", "open")),
     count(client.from("customer_requests").select("id", head).eq("status", "open")),
     count(client.from("sale_cancellation_requests").select("id", head).eq("status", "pending")),
