@@ -320,7 +320,7 @@ O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcomp
 
 - Diagnóstico agregado da RX12 CELULARES: 21 fichas online pendentes, sendo 7 novas e 14 em atendimento; 11 ainda não tinham uma solicitação de crédito enviada. A ficha pública era gravada em `pre_applications` e notificava somente a equipe da loja.
 - O operador agora tem a página `Crédito > Fichas online`, com as fichas novas/em atendimento e contador. A rota exige permissão de crédito e usa a sessão/RLS existente. A loja continua responsável por completar condições da venda e enviar a solicitação formal; nenhuma condição de crédito é inferida.
-- A mudança não altera dados nem requer migration. Build, lint e typecheck serão registrados após a validação final; publicação em produção ainda pendente.
+- A mudança não altera dados nem requer migration. Lint, typecheck e build passaram no commit `c1a7343c`; a rota `/operador/fichas` consta no build. A publicação em produção segue pendente.
 
 ## Definition of done antes de outra feature
 
