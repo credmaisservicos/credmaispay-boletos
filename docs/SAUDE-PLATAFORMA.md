@@ -2,9 +2,9 @@
 
 ## Referência atual
 
-- Data: 2026-12-11
-- Commit publicado e validado no sandbox: `fdbb9c3b` (Chronicle, CredCompras, revisão de segurança e app do cliente).
-- Prévia do painel em `https://credcompras.com/loja`. A publicação em produção está pendente de acesso.
+- Data: 2026-12-15
+- Commit publicado em produção: `d8ed7b469d21c03c0c8a01891be94ff3fa65c6b4` (release `release-d8ed7b469d21`); inclui o painel de fichas online do operador.
+- Produção ativa e saudável nos hosts CredCompras. A prévia de QA continua separada.
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
 
@@ -314,13 +314,15 @@ O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcomp
 - Endereços legados `crediario.sejacredmais.com`, `adminboletos.sejacredmais.com` e `api.sejacredmais.com` permanecem previstos como aliases.
 - A zona `credcompras.com` já está delegada à Cloudflare e os registros web `@`, `admin`, `api` e `www` estão proxied, mas ainda levam ao sandbox `179.197.233.78`. `loja` e `cliente` ainda não foram criados. MX, SPF e DMARC existentes foram preservados.
 - A VPS de produção está no `200.141.19.239` e o proxy atual ainda só roteia hosts antigos. O candidato precisa incluir os novos routers, inclusive `/api/v1/*` para o app e o restante de `api` para o Kong. Mantenha os endereços do sandbox em `qa.*` antes de mudar as origens de produção.
-- O site estático original foi copiado para `public/credcompras-site/`; a pasta de origem do usuário não foi alterada. O commit validado `546961fa` existe na `main` do sandbox e está rodando na imagem de produção; essa história ainda está sendo reconciliada com a `main` do GitHub antes do próximo release.
+- O release de produção `d8ed7b469d21` foi publicado a partir da `main` do GitHub; a pasta de origem do site estático não foi alterada.
 
 ## Fichas online visíveis ao operador — 15/12/2026
 
+- Publicação ativa às 14:01:43 UTC. Candidato isolado e health check passaram; veja o [registro do release](release/registro/release-d8ed7b469d21.md).
+
 - Diagnóstico agregado da RX12 CELULARES: 21 fichas online pendentes, sendo 7 novas e 14 em atendimento; 11 ainda não tinham uma solicitação de crédito enviada. A ficha pública era gravada em `pre_applications` e notificava somente a equipe da loja.
 - O operador agora tem a página `Crédito > Fichas online`, com as fichas novas/em atendimento e contador. A rota exige permissão de crédito e usa a sessão/RLS existente. A loja continua responsável por completar condições da venda e enviar a solicitação formal; nenhuma condição de crédito é inferida.
-- A mudança não altera dados nem requer migration. Lint, typecheck e build passaram no commit `c1a7343c`; a rota `/operador/fichas` consta no build. A publicação em produção segue pendente.
+- A mudança não altera dados nem requer migration. Lint e typecheck passaram no commit `c1a7343c`; build de produção `d8ed7b469d21` gerou 329 rotas e inclui `/operador/fichas`.
 
 ## Definition of done antes de outra feature
 
