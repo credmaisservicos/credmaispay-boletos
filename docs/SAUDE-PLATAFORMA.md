@@ -324,6 +324,12 @@ O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcomp
 - O operador agora tem a página `Crédito > Fichas online`, com as fichas novas/em atendimento e contador. A rota exige permissão de crédito e usa a sessão/RLS existente. A loja continua responsável por completar condições da venda e enviar a solicitação formal; nenhuma condição de crédito é inferida.
 - A mudança não altera dados nem requer migration. Lint e typecheck passaram no commit `c1a7343c`; build de produção `d8ed7b469d21` gerou 329 rotas e inclui `/operador/fichas`.
 
+## Simplificação da análise de solicitações — 16/12/2026
+
+- O candidato `3603a78f` compacta os lançamentos de capacidade financeira e recolhe evidências, tabelas e ações secundárias. Sinais, laudos do bureau e histórico facial mantêm status/resumo visível e detalhes sob demanda.
+- Lint, typecheck e build de 329 rotas passaram no sandbox. A tela de ficha fictícia foi conferida em celular. O modo de demonstração omite a capacidade financeira; por isso a disposição final desse bloco ainda requer validação visual autenticada.
+- Nenhuma migration, regra de crédito ou permissão foi alterada. A atualização ainda não está publicada em produção.
+
 ## Definition of done antes de outra feature
 
 1. O ciclo principal tem uma prova automatizada e uma prova de navegador quando a mudança for visual.

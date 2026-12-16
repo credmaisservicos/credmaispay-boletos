@@ -118,11 +118,12 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
     {rows.map((row) => {
       const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
       const reportDate = row.cached_at ?? row.finished_at;
-      return <div key={row.id} className="mt-3 grid gap-2">
-        <p className="text-[12px]"><span className={`status-pill ${tone}`}>{label}</span> {formatDateTime(row.created_at)} · {row.items.map((code: string) => names[code] ?? code).join(", ")} · custo {formatCents(Number(row.provider_cost_cents))}
-          {row.status === "concluido" && reportDate && <> · <strong>Laudo de <time dateTime={reportDate}>{formatDateTime(reportDate)}</time>{row.cached_at && " (reaproveitado)"}</strong></>}{row.status === "concluido" && (row.provider_id || row.provider_ref) && <> · <a className="table-link action-control" href={`/api/consultas/${row.id}/pdf`}>Baixar PDF</a></>}</p>
-        {row.status === "concluido" && <BureauResultView results={row.results} names={names} />}
-      </div>;
+      if (row.status === "concluido") return <details key={row.id} className="capacity-more bureau-report">
+        <summary><span className={`status-pill ${tone}`}>{label}</span><span>{formatDateTime(row.created_at)} · {row.items.map((code: string) => names[code] ?? code).join(", ")} · {formatCents(Number(row.provider_cost_cents))}</span><small>{reportDate ? `Laudo de ${formatDateTime(reportDate)}${row.cached_at ? " · reaproveitado" : ""}` : "Ver resultado"}</small></summary>
+        {(row.provider_id || row.provider_ref) && <p><a className="table-link action-control" href={`/api/consultas/${row.id}/pdf`}>Baixar PDF do laudo</a></p>}
+        <BureauResultView results={row.results} names={names} />
+      </details>;
+      return <p key={row.id} className="mt-3 text-[12px]"><span className={`status-pill ${tone}`}>{label}</span> {formatDateTime(row.created_at)} · {row.items.map((code: string) => names[code] ?? code).join(", ")} · custo {formatCents(Number(row.provider_cost_cents))}</p>;
     })}
   </section>;
 }
