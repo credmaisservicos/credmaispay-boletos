@@ -336,3 +336,18 @@ test("settings uses a single section navigator with only the store member's avai
   assert.doesNotMatch(blocked, /class="settings-nav"/);
   assert.match(blocked, /CONTEUDO/);
 });
+
+
+test("the finance module exposes expenses as a visible tab to finance roles", () => {
+  const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
+  const financeModule = operatorNavigation("admin").flatMap(group => group.items).find(item => item.tabs.some(tab => tab.href === "/operador/conciliacao"));
+  const expenses = financeModule?.tabs.find(tab => tab.href === "/operador/custos");
+  assert.equal(expenses?.label, "Despesas");
+  assert.equal(expenses?.contextual, undefined);
+  assert.ok(!operatorNavigation("analyst").flatMap(group => group.items).some(item => item.tabs.some(tab => tab.href === "/operador/custos")));
+
+  const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/conciliacao");
+  const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole: "admin" }));
+  const tabs = html.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  assert.match(tabs, /href="\/operador\/custos">Despesas/);
+});

@@ -112,7 +112,7 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
           ...(canManageFinance ? [{ href: "/operador/movimentacoes", label: "Movimentações" }] : []),
           { href: "/operador/fechamento", label: "Fechamento" },
           { href: "/operador/mensalidades", label: "Mensalidades" },
-          ...(canManageFinance ? [{ href: "/operador/custos", label: "Custos e resultado", contextual: true }, { href: "/operador/tesouraria", label: "Tesouraria", contextual: true }] : [])),
+          ...(canManageFinance ? [{ href: "/operador/custos", label: "Despesas" }, { href: "/operador/tesouraria", label: "Tesouraria", contextual: true }] : [])),
         ...mod("Atendimento", Headset, { href: "/operador/atendimentos", label: "Atendimento ao cliente" }, { href: "/operador/suporte", label: "Suporte às lojas" }),
         ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" }, { href: "/operador/lojas/cadastros", label: "Cadastros de lojas", admin: true }),
         ...mod("Vendas", ShoppingBag, { href: "/operador/vendas", label: "Vendas" }, { href: "/operador/contratos", label: "Aguardando aceite" }, { href: "/operador/cancelamentos", label: "Cancelamentos" }, { href: "/operador/pos-venda", label: "Pós-venda" }),
