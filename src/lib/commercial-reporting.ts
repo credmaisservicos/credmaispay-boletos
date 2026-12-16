@@ -1,4 +1,11 @@
+import { todayInBrazil } from "./format.ts";
+
 export const COMMERCIAL_PAGE_SIZE = 20;
+export type CommercialFunnel = { interests: number; quotes: number; proposals: number; approved: number; sales: number; sales_cents: number; cohort: { interests: number; quotes: number; proposals: number; approved: number; sales: number } };
+export function commercialPeriod(params: Record<string, string | undefined>) {
+ const today = todayInBrazil();
+ return { from: commercialDate(params.de) ?? `${today.slice(0, 7)}-01`, until: commercialDate(params.ate) ?? today, store: commercialUuid(params.loja), seller: commercialUuid(params.vendedor) };
+}
 export function commercialRange(value?: string) {
  const number=Number(value), page=Number.isSafeInteger(number)&&number>0?Math.min(number,1000000):1;
  return {page,from:(page-1)*COMMERCIAL_PAGE_SIZE,to:page*COMMERCIAL_PAGE_SIZE-1};
